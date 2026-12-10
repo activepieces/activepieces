@@ -59,8 +59,9 @@ export const addNoteToSubscriber = createAction({
       note_id: result.id ?? null,
       note_content: result.note ?? note,
       created_at: result.created_at ?? null,
+      _links: result._links ?? [],
     };
   },
 });
 
-type NoteResponse = { id?: number; note?: string; created_at?: string };
+type NoteResponse = { id?: number; note?: string; created_at?: string; _links?: unknown[] };

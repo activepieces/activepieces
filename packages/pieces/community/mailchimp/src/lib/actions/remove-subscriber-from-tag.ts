@@ -57,7 +57,7 @@ export const removeSubscriberFromTag = createAction({
     return {
       success: true,
       message: `Successfully removed subscriber ${email} from tag ${tag_name}`,
-      data: result ?? null,
+      data: result ?? { success: true },
       _links: [],
     };
   },

@@ -157,7 +157,7 @@ describe('existing actions keep their contract', () => {
     const seen = route({ [`POST /lists/L1/members/${HASH}/tags`]: { status: 204 } });
     const result = await removeSubscriberFromTag.run(ctx({ list_id: 'L1', email: 'ada@ap.test', tag_name: 'vip' }));
     expect(seen[0].body).toEqual({ tags: [{ name: 'vip', status: 'inactive' }] });
-    expect(result).toEqual({ success: true, message: 'Successfully removed subscriber ada@ap.test from tag vip', data: null, _links: [] });
+    expect(result).toEqual({ success: true, message: 'Successfully removed subscriber ada@ap.test from tag vip', data: { success: true }, _links: [] });
   });
 
   test('unsubscribe_email aiMetadata matches the always-update behaviour', () => {
