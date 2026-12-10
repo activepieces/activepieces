@@ -125,7 +125,7 @@ export const UpdateTemplateDialog = ({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
-          <DialogTitle>{t('Update Template')}</DialogTitle>
+          <DialogTitle>{t('Update template')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
@@ -141,7 +141,7 @@ export const UpdateTemplateDialog = ({
                     required
                     id="name"
                     aria-invalid={!!fieldState.error}
-                    placeholder={t('Template Name')}
+                    placeholder={t('Template name')}
                   />
                   <FormMessage />
                 </FormItem>
@@ -155,7 +155,7 @@ export const UpdateTemplateDialog = ({
                   <Input
                     {...field}
                     id="summary"
-                    placeholder={t('Template Summary')}
+                    placeholder={t('Template summary')}
                   />
                   <FormMessage />
                 </FormItem>
@@ -171,7 +171,7 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     required
                     id="description"
-                    placeholder={t('Template Description')}
+                    placeholder={t('Template description')}
                   />
 
                   <FormMessage />
@@ -187,7 +187,7 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     required
                     id="blogUrl"
-                    placeholder={t('Template Blog URL')}
+                    placeholder={t('Template blog URL')}
                   />
                   <FormMessage />
                 </FormItem>

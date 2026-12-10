@@ -41,7 +41,7 @@ export function RolesCard({
     <Tooltip>
       <TooltipTrigger>
         <AnimatedIconButton icon={PlusIcon} iconSize={16} disabled>
-          {t('New role')}
+          {t('Create role')}
         </AnimatedIconButton>
       </TooltipTrigger>
       <TooltipContent side="bottom">
@@ -55,7 +55,7 @@ export function RolesCard({
         iconSize={16}
         {...adminControl(AdminControl.ROLES_NEW_OPEN)}
       >
-        {t('New role')}
+        {t('Create role')}
       </AnimatedIconButton>
     </ProjectRoleDialog>
   );
@@ -74,7 +74,7 @@ export function RolesCard({
             )}
           </TabsTrigger>
           <TabsTrigger value="platform" className="gap-2">
-            {t('Platform roles')}
+            {t('Organization roles')}
             <span className="text-gray-11">{platformRolesCount}</span>
           </TabsTrigger>
         </TabsList>

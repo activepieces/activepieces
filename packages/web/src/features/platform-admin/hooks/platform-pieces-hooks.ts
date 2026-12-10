@@ -59,7 +59,7 @@ export const platformPiecesMutations = {
       },
       meta: {
         errorTitle: t("Couldn't save changes"),
-        success: { verb: 'saved', name: t('Piece selector') },
+        success: { verb: 'saved', name: t('App picker') },
         ...meta,
       },
     });
@@ -73,7 +73,7 @@ export const platformPiecesMutations = {
       onSuccess: () => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
       },
-      meta: { success: { verb: 'synced', name: t('Pieces') } },
+      meta: { success: { verb: 'synced', name: t('Apps') } },
     });
   },
 };

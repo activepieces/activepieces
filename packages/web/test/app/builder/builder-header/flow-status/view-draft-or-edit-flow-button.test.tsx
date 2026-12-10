@@ -15,7 +15,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { io } from 'socket.io-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EditFlowOrViewDraftButton } from '@/app/builder/builder-header/flow-status/view-draft-or-edit-flow-button';
+import {
+  EditFlowOrViewDraftButton,
+  useEditFlowAction,
+} from '@/app/builder/builder-header/flow-status/view-draft-or-edit-flow-button';
 import {
   BuilderStateContext,
   createBuilderStore,
@@ -86,7 +89,7 @@ function renderButton({ route }: { route: string }) {
             path="*"
             element={
               <>
-                <EditFlowOrViewDraftButton onCanvas={false} />
+                <EditFlowButton />
                 <Pathname />
               </>
             }
@@ -95,6 +98,10 @@ function renderButton({ route }: { route: string }) {
       </BuilderStateContext.Provider>
     </MemoryRouter>,
   );
+}
+
+function EditFlowButton() {
+  return <EditFlowOrViewDraftButton action={useEditFlowAction()} />;
 }
 
 function Pathname() {

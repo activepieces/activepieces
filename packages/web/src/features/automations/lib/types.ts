@@ -1,47 +1,35 @@
-import {
-  AgentSummary,
-  FolderDto,
-  PopulatedFlow,
-  Table,
-} from '@activepieces/shared';
+import { AgentSummary, PopulatedFlow, Table } from '@activepieces/shared';
 
-export type TreeItemType =
-  | 'folder'
-  | 'flow'
-  | 'table'
-  | 'agent'
-  | 'load-more-folder';
-
-export type SelectableItemType = 'folder' | 'flow' | 'table' | 'agent';
-
-export type SelectedItemsMap = Map<string, SelectableItemType>;
-
-export type TreeItem = {
-  id: string;
-  type: TreeItemType;
-  name: string;
-  data: FolderDto | PopulatedFlow | Table | AgentSummary | null;
-  depth: number;
-  folderId: string | null;
-  childCount?: number;
-  loadMoreCount?: number;
-};
-
-export type AutomationsFilters = {
-  searchTerm: string;
-  typeFilter: string[];
-  statusFilter: string[];
-  connectionFilter: string[];
-  ownerFilter: string[];
-  folderFilter: string[];
-};
-
-export type FolderContent = {
-  flows: PopulatedFlow[];
-  tables: Table[];
-  agents: AgentSummary[];
-};
+export type AutomationsKind = 'flow' | 'table' | 'agent';
 
 export type AutomationsSort = 'default' | 'name-asc' | 'name-desc';
 
-export type AutomationsKind = 'flow' | 'table';
+export type FolderView =
+  | { type: 'all' }
+  | { type: 'favorites' }
+  | { type: 'none' }
+  | { type: 'folder'; folderId: string };
+
+type ListItemBase = {
+  id: string;
+  name: string;
+  folderId: string | null;
+  updated: string;
+};
+
+export type FlowListItem = ListItemBase & { type: 'flow'; data: PopulatedFlow };
+export type TableListItem = ListItemBase & { type: 'table'; data: Table };
+export type AgentListItem = ListItemBase & {
+  type: 'agent';
+  data: AgentSummary;
+};
+export type ListItem = FlowListItem | TableListItem | AgentListItem;
+
+export type SelectedItemsMap = Map<string, ListItem>;
+
+export type AutomationsFilters = {
+  searchTerm: string;
+  statusFilter: string[];
+  connectionFilter: string[];
+  ownerFilter: string[];
+};

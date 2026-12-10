@@ -1,6 +1,10 @@
-export { AdminPage, AdminPageHeader, AdminSection } from './admin-page';
-export { AdminResources, AdminVideoDialog } from './admin-resources';
-export type { AdminResource } from './admin-resources';
+export {
+  AdminPage,
+  AdminPageHeader,
+  AdminSection,
+  AdminSectionScope,
+} from './admin-page';
+export type { AdminSectionId } from './admin-sections';
 export { adminDocs } from './admin-docs';
 export { adminPageResources } from './admin-page-resources';
 export { adminSurface } from './admin-surface';

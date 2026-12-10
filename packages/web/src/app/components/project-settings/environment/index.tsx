@@ -1,13 +1,19 @@
-import { Permission } from '@activepieces/core-utils';
-import { PlatformRole, ProjectType } from '@activepieces/shared';
+import { isNil, Permission, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   ConnectGitDialog,
   gitSyncHooks,
@@ -16,82 +22,69 @@ import {
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { userHooks } from '@/hooks/user-hooks';
+import { api } from '@/lib/api';
 
 export function GitSyncSettings() {
   const { platform } = platformHooks.useCurrentPlatform();
   const { project } = projectCollectionUtils.useCurrentProject();
   const { checkAccess } = useAuthorization();
-  const platformRole = userHooks.getCurrentUserPlatformRole();
   const environmentsEnabled = platform.plan.environmentsEnabled;
-  const showSensitive =
-    environmentsEnabled &&
-    (project.type === ProjectType.TEAM ||
-      (platform.plan.embeddingEnabled && platformRole === PlatformRole.ADMIN));
-  const canReadReleases = checkAccess(Permission.READ_PROJECT_RELEASE);
+  const canWriteProject = checkAccess(Permission.WRITE_PROJECT);
+
+  const setReleases = async (releasesEnabled: boolean) => {
+    const transaction = projectCollectionUtils.update(project.id, {
+      releasesEnabled,
+    });
+    const { error } = await tryCatch(() => transaction.isPersisted.promise);
+    if (!isNil(error)) {
+      toast.error(api.extractServerErrorMessage(error, internalErrorMessage()));
+    }
+  };
 
   return (
-    <div className="flex flex-col">
-      {showSensitive && (
-        <SettingRow
-          title={t('Sensitive project')}
-          description={t('Publishing a flow in this project needs approval.')}
-          control={
-            <Switch
-              data-testid="project-settings-sensitive"
-              aria-label={t('Sensitive project')}
-              checked={!!project.sensitive}
-              disabled={!checkAccess(Permission.WRITE_PROJECT)}
-              onCheckedChange={(sensitive) => {
-                projectCollectionUtils.update(project.id, { sensitive });
-                toast.success(t('Changes saved'));
-              }}
-            />
-          }
-        />
+    <LockedFeatureGuard
+      featureKey="ENVIRONMENT"
+      locked={!environmentsEnabled}
+      lockTitle={t('Unlock Git sync')}
+      lockDescription={t(
+        'Deploy flows across development, staging and production with version control.',
       )}
-      {canReadReleases && (
-        <LockedFeatureGuard
-          featureKey="ENVIRONMENT"
-          locked={!environmentsEnabled}
-          lockTitle={t('Unlock Git sync')}
-          lockDescription={t(
-            'Deploy flows across development, staging and production with version control.',
-          )}
-        >
-          <GitRepositoryRow projectId={project.id} />
-          <SettingRow
-            title={t('Releases')}
-            description={t('Create and apply releases in this project.')}
-            control={
+    >
+      <div className="flex flex-col">
+        <GitRepositoryRow projectId={project.id} />
+        <SettingRow
+          title={t('Releases')}
+          description={t('Create and apply releases in this project.')}
+          control={
+            <NeedsAccess allowed={canWriteProject}>
               <Switch
                 aria-label={t('Releases')}
                 checked={project.releasesEnabled}
-                onCheckedChange={(releasesEnabled) =>
-                  projectCollectionUtils.update(project.id, { releasesEnabled })
-                }
+                disabled={!canWriteProject}
+                onCheckedChange={setReleases}
               />
-            }
-          />
-        </LockedFeatureGuard>
-      )}
-    </div>
+            </NeedsAccess>
+          }
+        />
+      </div>
+    </LockedFeatureGuard>
   );
 }
 
 function GitRepositoryRow({ projectId }: { projectId: string }) {
   const { platform } = platformHooks.useCurrentPlatform();
+  const { checkAccess } = useAuthorization();
+  const canWrite = checkAccess(Permission.WRITE_PROJECT_RELEASE);
   const { gitSync, isLoading, refetch } = gitSyncHooks.useGitSync(
     projectId,
     platform.plan.environmentsEnabled,
   );
-  const { mutate: disconnect, isPending } =
-    gitSyncMutations.useDisconnectGitSync({
-      onSuccess: () => {
-        refetch();
-        toast.success(t('Git repository disconnected'));
-      },
-    });
+  const { mutateAsync: disconnect } = gitSyncMutations.useDisconnectGitSync({
+    onSuccess: () => {
+      refetch();
+      toast.success(t('Git repository disconnected'));
+    },
+  });
 
   return (
     <SettingRow
@@ -110,19 +103,55 @@ function GitRepositoryRow({ projectId }: { projectId: string }) {
         )
       }
       control={
-        isLoading ? null : gitSync ? (
-          <Button
-            variant="outline"
-            loading={isPending}
-            onClick={() => disconnect(gitSync.id)}
+        isLoading ? null : !canWrite ? (
+          <NeedsAccess allowed={false}>
+            <Button variant="outline" disabled>
+              {gitSync ? t('Disconnect') : t('Connect Git')}
+            </Button>
+          </NeedsAccess>
+        ) : gitSync ? (
+          <ConfirmationDeleteDialog
+            title={t('Disconnect Git repository')}
+            message={t(
+              'Releases in this project stop syncing with {repository}. Flows in this project are not changed.',
+              { repository: gitSync.remoteUrl },
+            )}
+            buttonText={t('Disconnect')}
+            isDanger
+            showToast={false}
+            mutationFn={async () => {
+              await disconnect(gitSync.id);
+            }}
           >
-            {t('Disconnect')}
-          </Button>
+            <Button variant="outline">{t('Disconnect')}</Button>
+          </ConfirmationDeleteDialog>
         ) : (
           <ConnectGitDialog showButton={true} />
         )
       }
     />
+  );
+}
+
+function NeedsAccess({
+  allowed,
+  children,
+}: {
+  allowed: boolean;
+  children: ReactNode;
+}) {
+  if (allowed) {
+    return children;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="inline-flex rounded-lg">
+          {children}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('Ask a project admin for access.')}</TooltipContent>
+    </Tooltip>
   );
 }
 

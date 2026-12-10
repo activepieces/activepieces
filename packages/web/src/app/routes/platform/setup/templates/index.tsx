@@ -10,7 +10,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
@@ -146,7 +145,7 @@ const PlatformTemplatesPage = () => {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Pieces')}
+          title={t('Apps')}
           icon={Puzzle}
         />
       ),
@@ -170,7 +169,7 @@ const PlatformTemplatesPage = () => {
               errorTitle={t("Couldn't delete templates")}
               buttonText={t('Delete')}
               pendingText={t('Deleting…')}
-              title={t('Delete Templates')}
+              title={t('Delete templates')}
               message={t(
                 'Are you sure you want to delete the selected templates?',
               )}
@@ -208,25 +207,19 @@ const PlatformTemplatesPage = () => {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Templates')}
-        description={t(
-          'Convert the most common automations into reusable templates',
-        )}
-        resources={adminPageResources.templates}
-      >
+      <AdminPageHeader>
         <CreateTemplateDialog onDone={() => refetch()}>
           <AnimatedIconButton
             {...adminControl(AdminControl.TEMPLATES_NEW_OPEN)}
             icon={PlusIcon}
             iconSize={16}
           >
-            {t('New Template')}
+            {t('Create template')}
           </AnimatedIconButton>
         </CreateTemplateDialog>
       </AdminPageHeader>
       <AdminDataTable
-        emptyStateTextTitle={t('No templates found')}
+        emptyStateTextTitle={t('No templates yet')}
         emptyStateTextDescription={t(
           'Create a template for your user to inspire them',
         )}

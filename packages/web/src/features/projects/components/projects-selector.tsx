@@ -28,7 +28,7 @@ export const ProjectSelector = ({
           className="flex flex-col gap-2"
           data-testid="project-selector"
         >
-          <Label>{t('Available for Projects')}</Label>
+          <Label>{t('Projects')}</Label>
           <MultiSelectPieceProperty
             placeholder={t('Select projects')}
             options={

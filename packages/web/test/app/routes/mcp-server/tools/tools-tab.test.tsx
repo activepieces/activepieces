@@ -47,9 +47,6 @@ vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
 vi.mock('@/app/routes/mcp-server/page-band', () => ({
   PageBand: ({ children }: WithChildren) => <div>{children}</div>,
 }));
-vi.mock('@/app/routes/mcp-server/project-picker', () => ({
-  ProjectPicker: () => null,
-}));
 vi.mock('@/app/routes/mcp-server/pieces/pieces-panel', () => ({
   PiecesPanel: ({
     isRunActionDisabled,
@@ -91,9 +88,7 @@ function piecesPanelFor({
     root.render(
       <ToolsTab
         projectId="project-1"
-        reachableProjectIds={null}
         segment="pieces"
-        onSelectProject={() => undefined}
         onSelectSegment={() => undefined}
       />,
     );
@@ -124,7 +119,7 @@ describe('ToolsTab, Run action on the Pieces segment', () => {
 });
 
 describe('ToolsTab, Built-in segment', () => {
-  it('gives the tool tiers the selected project, not the session project', () => {
+  it("gives the tool tiers the page's project", () => {
     server.disabledTools = [];
     server.platformDisabledTools = [];
     const container = document.createElement('div');
@@ -133,9 +128,7 @@ describe('ToolsTab, Built-in segment', () => {
       root.render(
         <ToolsTab
           projectId="project-1"
-          reachableProjectIds={null}
           segment="built-in"
-          onSelectProject={() => undefined}
           onSelectSegment={() => undefined}
         />,
       );

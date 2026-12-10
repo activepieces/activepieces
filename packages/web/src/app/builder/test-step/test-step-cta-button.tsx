@@ -49,6 +49,14 @@ const TestStepCTAButton = () => {
     currentStep.settings?.sampleData?.lastTestDate,
   );
   const onOpenPanel = () => setStepDataPanelOpen(true);
+  const lastTestDate = currentStep.settings?.sampleData?.lastTestDate as
+    | string
+    | undefined;
+  const untestedNote = isNil(lastTestDate)
+    ? t('This step has not been tested yet')
+    : (currentStep.lastUpdatedDate ?? '') > lastTestDate
+    ? t('This step has been updated since the last test')
+    : null;
 
   if (isFlowAction(currentStep)) {
     return (
@@ -58,6 +66,7 @@ const TestStepCTAButton = () => {
         onOpenPanel={onOpenPanel}
         saving={saving}
         hasRun={!isNil(run)}
+        untestedNote={untestedNote}
       />
     );
   }
@@ -78,6 +87,7 @@ const TestStepCTAButton = () => {
         onOpenPanel={onOpenPanel}
         saving={saving}
         hasRun={!isNil(run)}
+        untestedNote={untestedNote}
       />
     );
   }
@@ -99,6 +109,7 @@ type ActionCTAButtonProps = {
   onOpenPanel: () => void;
   saving: boolean;
   hasRun: boolean;
+  untestedNote: string | null;
 };
 
 const ActionCTAButton = ({
@@ -107,6 +118,7 @@ const ActionCTAButton = ({
   onOpenPanel,
   saving,
   hasRun,
+  untestedNote,
 }: ActionCTAButtonProps) => {
   const stepIsValid = currentStep.valid !== false;
   const { isLoadingDynamicProperties } = useContext(DynamicPropertiesContext);
@@ -140,6 +152,7 @@ const ActionCTAButton = ({
   const testDisabled = saving || !stepIsValid || isLoadingDynamicProperties;
   return (
     <CTAShell>
+      {untestedNote && <p className="text-xs text-gray-11">{untestedNote}</p>}
       {sampleDataExists && (
         <Button
           variant="outline"
@@ -184,6 +197,7 @@ type TriggerCTAButtonProps = {
   onOpenPanel: () => void;
   saving: boolean;
   hasRun: boolean;
+  untestedNote: string | null;
 };
 
 const TriggerCTAButton = ({
@@ -192,6 +206,7 @@ const TriggerCTAButton = ({
   onOpenPanel,
   saving,
   hasRun,
+  untestedNote,
 }: TriggerCTAButtonProps) => {
   const runner = useTriggerTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
@@ -222,6 +237,7 @@ const TriggerCTAButton = ({
   const testDisabled = saving || !runnerReady;
   return (
     <CTAShell>
+      {untestedNote && <p className="text-xs text-gray-11">{untestedNote}</p>}
       {sampleDataExists && (
         <Button
           variant="outline"

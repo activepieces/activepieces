@@ -38,7 +38,7 @@ const DownloadPiecesReportButton = () => {
       size={'sm'}
     >
       <Download />
-      {t('Download Report')}
+      {t('Download apps report')}
     </Button>
   );
 };

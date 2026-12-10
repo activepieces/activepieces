@@ -24,7 +24,6 @@ import {
   AdminPage,
   AdminPageHeader,
   StatusDot,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -78,11 +77,7 @@ export default function WorkersPage({ section }: WorkersPageProps) {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Workers')}
-        description={t('Check the health of your workers')}
-        resources={adminPageResources.workers}
-      />
+      <AdminPageHeader />
 
       {section === 'health' &&
         isCloud &&
@@ -100,7 +95,7 @@ export default function WorkersPage({ section }: WorkersPageProps) {
         fleetType === WorkerMachineType.DEDICATED && (
           <Alert variant="success">
             <Zap className="size-4" />
-            <AlertTitle>{t('Dedicated Workers Active')}</AlertTitle>
+            <AlertTitle>{t('Dedicated workers on')}</AlertTitle>
             <AlertDescription>
               {t(
                 'Your workers run exclusively for your platform. The execution pool stays warm with no sandboxing overhead, so your automations start instantly.',

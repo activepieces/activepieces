@@ -49,6 +49,6 @@ it('reopening the dialog after Escape clears the old key', async () => {
   await waitFor(() => expect(screen.queryByText('sk-old-secret')).toBeNull());
 
   fireEvent.click(screen.getByText('open'));
-  await screen.findByText('Create API Key');
+  await screen.findByText('Create API key');
   expect(screen.queryByText('sk-old-secret')).toBeNull();
 });

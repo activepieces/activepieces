@@ -1,5 +1,5 @@
 export const adminLayout = {
-  contentWidth: 'mx-auto max-w-4xl',
+  contentWidth: 'max-w-180',
   dialog: {
     sm: 'max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto',
     md: 'max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto',

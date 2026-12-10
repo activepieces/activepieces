@@ -1,17 +1,16 @@
 import { PlatformConfigurationSettings } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Activity, Server } from 'lucide-react';
-import { Control } from 'react-hook-form';
 
 import { SettingsPanel, SettingsRow } from '@/app/components/admin';
-import { FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Switch } from '@/components/ui/switch';
 
 import { TrackedEventsDialog } from './tracked-events-dialog';
 
 export const TelemetrySection = ({
-  control,
+  values,
   disabled,
+  onChange,
 }: TelemetrySectionProps) => {
   return (
     <SettingsPanel
@@ -33,20 +32,13 @@ export const TelemetrySection = ({
           </div>
         }
       >
-        <FormField
-          control={control}
-          name="isProductTelemetryEnabled"
-          render={({ field }) => (
-            <FormItem>
-              <Switch
-                aria-label={t('Product analytics')}
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                disabled={disabled}
-              />
-              <FormMessage />
-            </FormItem>
-          )}
+        <Switch
+          aria-label={t('Product analytics')}
+          checked={values.isProductTelemetryEnabled}
+          onCheckedChange={(checked) =>
+            onChange({ isProductTelemetryEnabled: checked })
+          }
+          disabled={disabled}
         />
       </SettingsRow>
       <SettingsRow
@@ -56,21 +48,14 @@ export const TelemetrySection = ({
           'Sends a snapshot of your Workers and Health pages, without IPs or hostnames, so we can answer your support questions faster.',
         )}
       >
-        <FormField
-          control={control}
-          name="isInfraSetupTelemetryEnabled"
-          render={({ field }) => (
-            <FormItem>
-              <Switch
-                aria-label={t('Deployment setup')}
-                data-testid="configurations-deployment-setup"
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                disabled={disabled}
-              />
-              <FormMessage />
-            </FormItem>
-          )}
+        <Switch
+          aria-label={t('Deployment setup')}
+          data-testid="configurations-deployment-setup"
+          checked={values.isInfraSetupTelemetryEnabled}
+          onCheckedChange={(checked) =>
+            onChange({ isInfraSetupTelemetryEnabled: checked })
+          }
+          disabled={disabled}
         />
       </SettingsRow>
     </SettingsPanel>
@@ -78,6 +63,7 @@ export const TelemetrySection = ({
 };
 
 type TelemetrySectionProps = {
-  control: Control<PlatformConfigurationSettings>;
+  values: PlatformConfigurationSettings;
   disabled: boolean;
+  onChange: (change: Partial<PlatformConfigurationSettings>) => void;
 };

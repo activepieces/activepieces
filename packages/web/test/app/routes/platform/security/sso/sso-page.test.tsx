@@ -254,7 +254,6 @@ describe('SSOPage', () => {
   it('shows the empty states when nothing is set up', async () => {
     await mount();
 
-    expect(screen.getByText('Authentication')).toBeDefined();
     expect(screen.getByText('No domain verified')).toBeDefined();
     expect(screen.getByText('No allowed domains')).toBeDefined();
     expect(findButton('Set up')).toBeDefined();

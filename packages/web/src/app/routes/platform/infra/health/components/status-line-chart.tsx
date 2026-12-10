@@ -91,7 +91,7 @@ export function StatusLineChart({ data, isLoading }: StatusLineChartProps) {
   const hasSelection = selectedSeries.length > 0;
 
   return (
-    <SettingsPanel title={t('Jobs Per Month')}>
+    <SettingsPanel title={t('Jobs per day')}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {SERIES.map((item) => (
           <label

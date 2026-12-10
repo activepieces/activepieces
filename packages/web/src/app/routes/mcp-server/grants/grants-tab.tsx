@@ -4,7 +4,7 @@ import {
   PLATFORM_WIDE_PROJECT_FILTER_VALUE,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { CheckIcon, FolderOpen, Plug, User } from 'lucide-react';
+import { CheckIcon, Plug, User } from 'lucide-react';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -24,7 +24,6 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
-import { projectCollectionUtils } from '@/features/projects';
 import { userHooks } from '@/hooks/user-hooks';
 
 import { mcpClientDisplay } from '../mcp-client-display';
@@ -37,29 +36,26 @@ import { buildGrantsColumns } from './grants-columns';
 const DOCS_URL = 'https://www.activepieces.com/docs/mcp/overview';
 const DEFAULT_PAGE_SIZE = 10;
 
-export function GrantsTab() {
+export function GrantsTab({ projectId }: { projectId: string }) {
   const nav = useMcpNav();
   const [searchParams] = useSearchParams();
   const { data: currentUser } = userHooks.useCurrentUser();
-  const { data: projects = [] } = projectCollectionUtils.useAll();
   const { data: users } = platformUserHooks.useUsers();
   const request = useMemo(
     () => ({
       cursor: searchParams.get(CURSOR_QUERY_PARAM) ?? undefined,
       limit: Number(searchParams.get(LIMIT_QUERY_PARAM)) || DEFAULT_PAGE_SIZE,
-      projectIds: undefinedIfEmpty(searchParams.getAll('project')),
+      projectIds: [projectId, PLATFORM_WIDE_PROJECT_FILTER_VALUE],
       memberIds: undefinedIfEmpty(searchParams.getAll('member')),
       clientKeys: undefinedIfEmpty(
         searchParams.getAll('client').filter(isClientKey),
       ),
     }),
-    [searchParams],
+    [searchParams, projectId],
   );
   const isLaterPage = request.cursor !== undefined;
   const isFiltered =
-    request.projectIds !== undefined ||
-    request.memberIds !== undefined ||
-    request.clientKeys !== undefined;
+    request.memberIds !== undefined || request.clientKeys !== undefined;
   const hasActiveFilters = isLaterPage || isFiltered;
 
   const { data, isLoading, isError, refetch } = mcpGrantsQueries.useGrants({
@@ -118,7 +114,7 @@ export function GrantsTab() {
         isError={isError}
         errorStateEntity={t('connected clients')}
         onRetry={refetch}
-        filters={buildFilters({ projects, members: users?.data ?? [] })}
+        filters={buildFilters({ members: users?.data ?? [] })}
         selectColumn={true}
         bordered={true}
         frameClassName="[&_table]:min-w-[720px]"
@@ -208,32 +204,11 @@ function isClientKey(value: string): value is McpOAuthClientKey {
 }
 
 function buildFilters({
-  projects,
   members,
 }: {
-  projects: { id: string; displayName: string }[];
   members: { id: string; email: string; firstName: string; lastName: string }[];
 }): DataTableFilters<string>[] {
   const filters: DataTableFilters<string>[] = [];
-
-  if (projects.length > 1) {
-    filters.push({
-      type: 'select',
-      title: t('Project'),
-      accessorKey: 'project',
-      icon: FolderOpen,
-      options: [
-        ...projects.map((project) => ({
-          label: project.displayName,
-          value: project.id,
-        })),
-        {
-          label: t('All projects'),
-          value: PLATFORM_WIDE_PROJECT_FILTER_VALUE,
-        },
-      ],
-    });
-  }
 
   if (members.length > 1) {
     filters.push({

@@ -115,7 +115,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
     },
     {
       id: 'release-integrity',
-      title: t('Release Integrity'),
+      title: t('Release integrity'),
       icon: <GitCompareArrows className="size-4" />,
       status: releaseIntegrityOk
         ? HealthCheckStatus.PASSED

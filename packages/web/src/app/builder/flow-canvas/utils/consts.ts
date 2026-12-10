@@ -3,7 +3,6 @@ import {
   FLOW_CANVAS_LOOP_VOFFSET,
   FLOW_CANVAS_ROUTER_VOFFSET,
   FLOW_CANVAS_STEP_HEIGHT,
-  FLOW_CANVAS_STEP_WIDTH,
   FLOW_CANVAS_VSPACE,
   NoteColorVariant,
 } from '@activepieces/shared';
@@ -66,11 +65,11 @@ const AP_NODE_SIZE: Record<
   },
   [ApNodeType.STEP]: {
     height: FLOW_CANVAS_STEP_HEIGHT,
-    width: FLOW_CANVAS_STEP_WIDTH,
+    width: flowCanvasLayoutConsts.STEP_NODE_SIZE.vertical.width,
   },
   [ApNodeType.LOOP_RETURN_NODE]: {
     height: FLOW_CANVAS_STEP_HEIGHT,
-    width: FLOW_CANVAS_STEP_WIDTH,
+    width: flowCanvasLayoutConsts.STEP_NODE_SIZE.vertical.width,
   },
   [ApNodeType.GRAPH_END_WIDGET]: {
     height: 0,

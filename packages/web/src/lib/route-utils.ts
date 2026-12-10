@@ -20,6 +20,8 @@ export const routesThatRequireProjectId = {
   releases: '/releases',
   singleRelease: '/releases/:releaseId',
   approvals: '/approvals',
+  mcp: '/mcp-server',
+  mcpTab: '/mcp-server/:tab',
 };
 
 export const CHAT_ROUTE = '/chat';

@@ -1,4 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
+import { ProjectWithLimits } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   Bot,
@@ -26,11 +27,35 @@ export function useProjectNavItems(): ProjectNavItem[] {
   const { platform } = platformHooks.useCurrentPlatform();
   const { checkAccess, isFetchingProjectRole } = useAuthorization();
   const { embedState } = useEmbedding();
-  const embedded = embedState.isEmbedded;
   const agentsVisible = useAgentsNavVisible();
-  const { reachesMcp } = mcpHooks.useMcpReach({ enabled: !embedded });
+  const { reachesProject } = mcpHooks.useMcpReach({
+    enabled: !embedState.isEmbedded,
+  });
   const { data: pendingApprovals } =
     flowApprovalsHooks.usePendingApprovalsBadge();
+  return buildProjectNavItems({
+    project,
+    checkAccess,
+    roleLoaded: !isFetchingProjectRole,
+    environmentsEnabled: platform.plan.environmentsEnabled,
+    embed: embedState,
+    agentsVisible,
+    reachesMcp: reachesProject(project.id),
+    pendingApprovals: pendingApprovals?.data.length,
+  });
+}
+
+export function buildProjectNavItems({
+  project,
+  checkAccess,
+  roleLoaded,
+  environmentsEnabled,
+  embed,
+  agentsVisible,
+  reachesMcp,
+  pendingApprovals,
+}: NavContext): ProjectNavItem[] {
+  const embedded = embed.isEmbedded;
   const inProject = (path: string) => `/projects/${project.id}${path}`;
   const canReadConnections = checkAccess(Permission.READ_APP_CONNECTION);
   const canReadVariables = checkAccess(Permission.READ_VARIABLE);
@@ -48,7 +73,7 @@ export function useProjectNavItems(): ProjectNavItem[] {
       to: inProject('/tables'),
       label: t('Tables'),
       icon: Table2,
-      show: checkAccess(Permission.READ_TABLE) && !embedState.hideTables,
+      show: checkAccess(Permission.READ_TABLE) && !embed.hideTables,
     },
     {
       id: 'agents',
@@ -79,11 +104,11 @@ export function useProjectNavItems(): ProjectNavItem[] {
       to: inProject('/approvals'),
       label: t('Approvals'),
       icon: ShieldCheck,
-      count: pendingApprovals?.data.length,
+      count: pendingApprovals,
       show:
-        platform.plan.environmentsEnabled &&
+        environmentsEnabled &&
         !!project.sensitive &&
-        !isFetchingProjectRole &&
+        roleLoaded &&
         checkAccess(Permission.PUBLISH_SENSITIVE_FLOW_ACCESS),
     },
     {
@@ -98,7 +123,7 @@ export function useProjectNavItems(): ProjectNavItem[] {
     },
     {
       id: 'mcp',
-      to: '/mcp-server',
+      to: inProject('/mcp-server'),
       label: t('MCP'),
       icon: Unplug,
       show: reachesMcp && !embedded,
@@ -116,6 +141,17 @@ const MAX_SHOWN_COUNT = 10;
 export const projectNavUtils = { formatCount };
 
 type NavCandidate = ProjectNavItem & { show: boolean };
+
+type NavContext = {
+  project: ProjectWithLimits;
+  checkAccess: (permission: Permission) => boolean;
+  roleLoaded: boolean;
+  environmentsEnabled: boolean;
+  embed: { isEmbedded: boolean; hideTables: boolean };
+  agentsVisible: boolean;
+  reachesMcp: boolean;
+  pendingApprovals?: number;
+};
 
 export type ProjectNavItem = {
   id: ProjectNavId;

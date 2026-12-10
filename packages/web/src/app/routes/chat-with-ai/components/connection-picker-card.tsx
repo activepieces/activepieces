@@ -11,6 +11,7 @@ import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
+import { useSharedReconnectConfirm } from '@/app/connections/reconnect-button-dialog';
 import { Button } from '@/components/ui/button';
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { appConnectionsApi } from '@/features/connections/api/app-connections';
@@ -316,16 +317,22 @@ export function ConnectionPickerCard({
     });
   };
 
+  const { requestReconnect, confirmDialog } = useSharedReconnectConfirm(
+    (fullConnection) => {
+      setResolveOnSave(reconnectOnly);
+      setReconnectProjectId(
+        filteredPicker.connections.find(
+          (c) => c.externalId === fullConnection.externalId,
+        )?.projectId ?? null,
+      );
+      setReconnectConnection(fullConnection);
+      setConnectDialogOpen(true);
+    },
+  );
   const handleReconnect = (externalId: string) => {
     const fullConnection = fullConnections[externalId];
     if (!fullConnection) return;
-    setResolveOnSave(reconnectOnly);
-    setReconnectProjectId(
-      filteredPicker.connections.find((c) => c.externalId === externalId)
-        ?.projectId ?? null,
-    );
-    setReconnectConnection(fullConnection);
-    setConnectDialogOpen(true);
+    requestReconnect(fullConnection);
   };
 
   const handleNewConnection = (resolveNow: boolean) => {
@@ -630,6 +637,7 @@ export function ConnectionPickerCard({
   return (
     <>
       {card}
+      {confirmDialog}
 
       {pieceModel && (
         <CreateOrEditConnectionDialog

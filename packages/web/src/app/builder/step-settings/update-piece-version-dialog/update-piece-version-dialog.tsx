@@ -2,7 +2,7 @@ import { formErrors, PieceAction, PieceTrigger } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowUp, ChevronDown } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -91,19 +91,24 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="xs"
+            className="h-6 shrink-0 px-1.5 font-normal text-gray-11 tabular-nums"
             onClick={handleOpen}
             loading={isLoading}
           >
+            {t('Version {version}', { version: currentVersion })}
             {hasNewerVersion ? (
-              <ArrowUp className="size-3.5 text-success-11" />
+              <span className="flex items-center gap-0.5 text-success-11">
+                <ArrowUp className="size-3" />
+                {t('Update')}
+              </span>
             ) : (
-              <ArrowUpDown className="size-3.5" />
+              <ChevronDown className="size-3" />
             )}
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          {hasNewerVersion ? t('New version available') : t('Switch version')}
+          {hasNewerVersion ? t('New version available') : t('Change version')}
         </TooltipContent>
       </Tooltip>
 

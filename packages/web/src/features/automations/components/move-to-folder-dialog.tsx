@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -43,10 +42,7 @@ export const MoveToFolderDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Move to Folder')}</DialogTitle>
-          <DialogDescription>
-            {t('Choose a destination folder for the selected items.')}
-          </DialogDescription>
+          <DialogTitle>{t('Move to folder')}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-2">
           <Label>{t('Folder')}</Label>
@@ -56,12 +52,12 @@ export const MoveToFolderDialog = ({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={UncategorizedFolderId}>
-                <FolderIcon className="mr-2 h-4 w-4" />
-                {t('Uncategorized (No Folder)')}
+                <FolderIcon className="size-4" />
+                {t('No folder')}
               </SelectItem>
               {folders?.map((folder) => (
                 <SelectItem key={folder.id} value={folder.id}>
-                  <FolderIcon className="mr-2 h-4 w-4" />
+                  <FolderIcon className="size-4" />
                   {folder.displayName}
                 </SelectItem>
               ))}

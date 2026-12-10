@@ -1,10 +1,6 @@
 import { RoleType } from '@activepieces/core-utils';
 import {
   ApiKeyResponseWithoutValue,
-  AppConnectionScope,
-  AppConnectionStatus,
-  AppConnectionType,
-  AppConnectionWithoutSensitiveData,
   ApplicationEvent,
   ApplicationEventName,
   buildMockEvent,
@@ -60,37 +56,6 @@ function auditEvents(): ApplicationEvent[] {
   }));
 }
 
-function globalConnections(): AppConnectionWithoutSensitiveData[] {
-  return [
-    { displayName: 'Slack', pieceName: '@activepieces/piece-slack' },
-    {
-      displayName: 'Google Sheets',
-      pieceName: '@activepieces/piece-google-sheets',
-    },
-    { displayName: 'Salesforce', pieceName: '@activepieces/piece-salesforce' },
-    { displayName: 'HubSpot', pieceName: '@activepieces/piece-hubspot' },
-  ].map((entry, index) => ({
-    id: `sample-connection-${index}`,
-    ...agedTimestamps((index + 2) * 26 * 60),
-    externalId: `sample-connection-${index}`,
-    displayName: entry.displayName,
-    type: AppConnectionType.SECRET_TEXT,
-    pieceName: entry.pieceName,
-    pieceVersion: '0.0.1',
-    projectIds: [],
-    platformId: SAMPLE_PLATFORM_ID,
-    scope: AppConnectionScope.PLATFORM,
-    status:
-      index === 3 ? AppConnectionStatus.ERROR : AppConnectionStatus.ACTIVE,
-    ownerId: null,
-    owner: null,
-    metadata: null,
-    flowIds: null,
-    preSelectForNewProjects: false,
-    usingSecretManager: false,
-  }));
-}
-
 function projectRoles(): ProjectRole[] {
   return [
     { name: 'Release Manager', userCount: 3 },
@@ -104,16 +69,6 @@ function projectRoles(): ProjectRole[] {
     platformId: SAMPLE_PLATFORM_ID,
     type: RoleType.CUSTOM,
     userCount: entry.userCount,
-  }));
-}
-
-function defaultProjects(): SampleDefaultProject[] {
-  return [
-    { displayName: 'Company Wide', memberCount: 41 },
-    { displayName: 'Revenue Ops', memberCount: 12 },
-  ].map((entry, index) => ({
-    id: `sample-default-project-${index}`,
-    ...entry,
   }));
 }
 
@@ -298,16 +253,8 @@ export const sampleData = {
   templatesPage: () => toPage(templates()),
   apiKeysPage: () => toPage(apiKeys()),
   auditEventsPage: () => toPage(auditEvents()),
-  globalConnectionsPage: () => toPage(globalConnections()),
   projectRolesPage: () => toPage(projectRoles()),
-  defaultProjects,
   eventDestinations,
   secretManagers,
   workerGroupsOverview,
-};
-
-export type SampleDefaultProject = {
-  id: string;
-  displayName: string;
-  memberCount: number;
 };

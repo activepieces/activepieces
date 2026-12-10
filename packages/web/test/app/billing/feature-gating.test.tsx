@@ -20,8 +20,8 @@ vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 vi.mock('lucide-react', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  Gem: (props: Record<string, unknown>) =>
-    React.createElement('span', { ...props, 'data-testid': 'gem' }),
+  Lock: (props: Record<string, unknown>) =>
+    React.createElement('span', { ...props, 'data-testid': 'lock' }),
   Plus: (props: Record<string, unknown>) =>
     React.createElement('span', { ...props, 'data-testid': 'plus' }),
 }));
@@ -143,20 +143,20 @@ beforeEach(() => {
 });
 
 describe('create project gating', () => {
-  it('marks the button with a gem when the plan includes no team projects', () => {
+  it('marks the button with a lock when the plan includes no team projects', () => {
     teamProjectsLimit = 0;
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(0)} />,
     );
-    expect(screen.getByTestId('gem')).toBeDefined();
+    expect(screen.getByTestId('lock')).toBeDefined();
   });
 
-  it('marks the button with a gem when the team project allowance is used up', () => {
+  it('marks the button with a lock when the team project allowance is used up', () => {
     teamProjectsLimit = 3;
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(3)} />,
     );
-    expect(screen.getByTestId('gem')).toBeDefined();
+    expect(screen.getByTestId('lock')).toBeDefined();
   });
 
   it('keeps the plus on the sidebar rail and names the lock in its label', () => {
@@ -168,7 +168,7 @@ describe('create project gating', () => {
       name: 'Create Project, Requires a plan upgrade',
     });
     expect(within(button).getByTestId('plus')).toBeDefined();
-    expect(screen.queryByTestId('gem')).toBeNull();
+    expect(screen.queryByTestId('lock')).toBeNull();
   });
 
   it.each([

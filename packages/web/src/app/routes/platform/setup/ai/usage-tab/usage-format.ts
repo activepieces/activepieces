@@ -151,7 +151,7 @@ function dimensionBadge({
     case 'agent':
       return t('Agent');
     case 'user':
-      return t('User');
+      return t('Member');
     case 'key':
       return t('Key');
     case 'model':

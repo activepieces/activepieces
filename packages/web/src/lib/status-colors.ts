@@ -14,6 +14,7 @@ import {
   CreditsSeverity,
   DataFetchStatus,
   DomainVerificationStatus,
+  FlowVersionStatus,
   HandlerFlowStatus,
   HealthCheckStatus,
   MemberStatus,
@@ -41,6 +42,7 @@ function colorsOf(status: Status): StatusColors {
     case PieceSelectionMode.INCLUDE_ALL:
     case WorkerHealth.ONLINE:
     case HandlerFlowStatus.PUBLISHED:
+    case FlowVersionStatus.PUBLISHED:
     case TestEventStatus.SUCCEEDED:
     case HealthCheckStatus.PASSED:
     case SignInMethodStatus.CONNECTED:
@@ -49,7 +51,6 @@ function colorsOf(status: Status): StatusColors {
       return SUCCESS;
     case FlowRunStatus.FAILED:
     case FlowRunStatus.INTERNAL_ERROR:
-    case FlowRunStatus.TIMEOUT:
     case FlowRunStatus.QUOTA_EXCEEDED:
     case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
     case FlowRunStatus.LOG_SIZE_EXCEEDED:
@@ -69,9 +70,11 @@ function colorsOf(status: Status): StatusColors {
     case ChatStatus.FAILED:
     case SaveBarStatus.FAILED:
       return DANGER;
+    case FlowRunStatus.PAUSED:
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
     case HandlerFlowStatus.DRAFT:
+    case FlowVersionStatus.UNPUBLISHED_CHANGES:
     case SignInMethodStatus.NOT_SET_UP:
     case DomainVerificationStatus.VERIFYING:
     case SaveBarStatus.UNSAVED:
@@ -84,11 +87,13 @@ function colorsOf(status: Status): StatusColors {
     case ChatStatus.NEEDS_YOU:
       return ACCENT;
     case FlowRunStatus.QUEUED:
-    case FlowRunStatus.PAUSED:
     case FlowRunStatus.CANCELED:
+    case FlowRunStatus.TIMEOUT:
     case StepOutputStatus.PAUSED:
     case AppConnectionStatus.MISSING:
     case FlowApprovalRequestState.PENDING:
+    case FlowVersionStatus.DRAFT:
+    case FlowVersionStatus.WAITING_FOR_APPROVAL:
     case UserStatus.INACTIVE:
     case PieceSelectionMode.EXCLUDE_ALL:
     case WorkerHealth.EMPTY:
@@ -112,6 +117,7 @@ function colorsOf(status: Status): StatusColors {
     case StepNodeBadgeStatus.NEEDS_TEST:
     case StepNodeBadgeStatus.UNTESTED:
     case StepNodeBadgeStatus.SKIPPED:
+    case FlowVersionStatus.OLD_VERSION:
     case CreditsSeverity.DEFAULT:
       return PLAIN;
   }
@@ -190,6 +196,7 @@ export type Status =
   | PieceSelectionMode
   | WorkerHealth
   | HandlerFlowStatus
+  | FlowVersionStatus
   | TestEventStatus
   | HealthCheckStatus
   | SignInMethodStatus

@@ -134,7 +134,7 @@ export const CreateTemplateDialog = ({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
-          <DialogTitle>{t('Create New Template')}</DialogTitle>
+          <DialogTitle>{t('Create template')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
@@ -151,7 +151,7 @@ export const CreateTemplateDialog = ({
                     id="name"
                     aria-invalid={!!fieldState.error}
                     data-testid="create-template-name-input"
-                    placeholder={t('Template Name')}
+                    placeholder={t('Template name')}
                   />
                   <FormMessage data-testid="create-template-name-error" />
                 </FormItem>
@@ -165,7 +165,7 @@ export const CreateTemplateDialog = ({
                   <Input
                     {...field}
                     id="summary"
-                    placeholder={t('Template Summary')}
+                    placeholder={t('Template summary')}
                   />
                   <FormMessage />
                 </FormItem>
@@ -181,7 +181,7 @@ export const CreateTemplateDialog = ({
                     {...field}
                     required
                     id="description"
-                    placeholder={t('Template Description')}
+                    placeholder={t('Template description')}
                   />
 
                   <FormMessage />
@@ -197,7 +197,7 @@ export const CreateTemplateDialog = ({
                     {...field}
                     required
                     id="blogUrl"
-                    placeholder={t('Template Blog URL')}
+                    placeholder={t('Template blog URL')}
                   />
                   <FormMessage />
                 </FormItem>

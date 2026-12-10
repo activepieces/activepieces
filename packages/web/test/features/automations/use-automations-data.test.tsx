@@ -5,16 +5,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-router-dom', () => ({
-  useParams: () => ({ projectId: 'test_project' }),
-}));
-vi.mock('@/components/providers/embed-provider', () => ({
-  useEmbedding: () => ({ embedState: { hideTables: false } }),
-}));
-vi.mock('@/lib/authentication-session', () => ({
-  authenticationSession: { getProjectId: () => 'test_project' },
-}));
-
 const listFlows = vi.fn();
 const listFolders = vi.fn();
 const listTables = vi.fn();
@@ -32,69 +22,51 @@ import { useAutomationsData } from '@/features/automations/hooks/use-automations
 import {
   AutomationsFilters,
   AutomationsKind,
+  FolderView,
 } from '@/features/automations/lib/types';
 
-const flow = {
-  id: 'flow_1',
-  created: '2026-01-01T00:00:00.000Z',
-  updated: '2026-01-02T00:00:00.000Z',
-  folderId: null,
-  version: { displayName: 'Linear sync flow' },
-  status: 'ENABLED',
-} as unknown as PopulatedFlow;
+const flows = Array.from({ length: 25 }, (_, index) => ({
+  id: `flow_${index}`,
+  updated: `2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+  folderId: index % 2 === 0 ? 'folder_1' : null,
+  ownerId: null,
+  version: { displayName: `Flow ${index}` },
+})) as unknown as PopulatedFlow[];
 
 const table = {
   id: 'table_1',
-  created: '2026-01-01T00:00:00.000Z',
   updated: '2026-01-02T00:00:00.000Z',
-  name: 'lifecycle_shadow',
+  name: 'Leads',
   folderId: null,
 } as unknown as Table;
 
 const folder = {
   id: 'folder_1',
   displayName: 'Marketing',
-  numberOfFlows: 1,
-  numberOfTables: 1,
+  numberOfFlows: 13,
+  numberOfTables: 0,
 } as unknown as FolderDto;
 
-const flowInFolder = {
-  ...flow,
-  id: 'flow_2',
-  folderId: 'folder_1',
-  version: {
-    displayName: 'Linear sync flow',
-    connectionIds: ['conn_external_id'],
-  },
-} as unknown as PopulatedFlow;
-
-const unrelatedFlowInFolder = {
-  ...flow,
-  id: 'flow_3',
-  folderId: 'folder_1',
-  version: { displayName: 'Unrelated flow', connectionIds: [] },
-} as unknown as PopulatedFlow;
-
-const tableInFolder = {
-  ...table,
-  id: 'table_2',
-  name: 'ea_reviews',
-  folderId: 'folder_1',
-} as unknown as Table;
-
-const emptyFilters: AutomationsFilters = {
+const noFilters: AutomationsFilters = {
   searchTerm: '',
-  typeFilter: [],
   statusFilter: [],
   connectionFilter: [],
   ownerFilter: [],
-  folderFilter: [],
 };
 
-function renderAutomationsData(
-  filters: AutomationsFilters,
-  kind: AutomationsKind = 'flow',
-) {
+function render({
+  kind = 'flow',
+  folderView = { type: 'all' },
+  filters = noFilters,
+  page = 0,
+  foldersEnabled = true,
+}: {
+  kind?: AutomationsKind;
+  folderView?: FolderView;
+  filters?: AutomationsFilters;
+  page?: number;
+  foldersEnabled?: boolean;
+}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -102,99 +74,77 @@ function renderAutomationsData(
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   return renderHook(
-    () => useAutomationsData({ kind, filters, sort: 'default' }),
-    {
-      wrapper,
-    },
+    () =>
+      useAutomationsData({
+        projectId: 'test_project',
+        kind,
+        filters,
+        folderView,
+        pinnedIds: new Set(),
+        sort: 'default',
+        page,
+        pageSize: 20,
+        foldersEnabled,
+      }),
+    { wrapper },
   );
 }
 
 describe('useAutomationsData', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    listFolders.mockResolvedValue([]);
-    listFlows.mockResolvedValue({ data: [flow], next: null, previous: null });
+    listFolders.mockResolvedValue([folder]);
+    listFlows.mockResolvedValue({ data: flows, next: null, previous: null });
     listTables.mockResolvedValue({ data: [table], next: null, previous: null });
   });
 
-  it('does not fetch or show tables when a connection filter is active', async () => {
-    const { result } = renderAutomationsData({
-      ...emptyFilters,
-      connectionFilter: ['conn_external_id'],
-    });
-
+  it('lists every flow flat, newest first, one page at a time', async () => {
+    const { result } = render({});
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-
+    expect(result.current.totalItems).toBe(25);
+    expect(result.current.items).toHaveLength(20);
+    expect(result.current.items[0].id).toBe('flow_24');
     expect(listTables).not.toHaveBeenCalled();
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'table'),
-    ).toEqual([]);
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'flow'),
-    ).toHaveLength(1);
+    expect(listFlows.mock.calls[0][0]).toMatchObject({ folderId: undefined });
   });
 
-  it('fetches and shows only tables on the tables page', async () => {
-    const { result } = renderAutomationsData(emptyFilters, 'table');
-
+  it('shows the rest on the next page', async () => {
+    const { result } = render({ page: 1 });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.items).toHaveLength(5);
+  });
 
-    expect(listTables).toHaveBeenCalled();
+  it('asks the server for one folder and keeps only its items', async () => {
+    const { result } = render({
+      folderView: { type: 'folder', folderId: 'folder_1' },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listFlows.mock.calls[0][0]).toMatchObject({ folderId: 'folder_1' });
+    expect(
+      result.current.items.every((item) => item.folderId === 'folder_1'),
+    ).toBe(true);
+  });
+
+  it('lists tables on the tables page', async () => {
+    const { result } = render({ kind: 'table' });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(listFlows).not.toHaveBeenCalled();
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'table'),
-    ).toHaveLength(1);
+    expect(result.current.items.map((item) => item.id)).toEqual(['table_1']);
   });
 
-  it('fetches and shows only flows on the flows page', async () => {
-    const { result } = renderAutomationsData(emptyFilters);
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(listTables).not.toHaveBeenCalled();
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'flow'),
-    ).toHaveLength(1);
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'table'),
-    ).toEqual([]);
-  });
-
-  it('keeps tables out of name-matched folder contents when a connection filter is active', async () => {
-    listFolders.mockResolvedValue([folder]);
-    listFlows.mockImplementation((request: { folderIds?: string[] }) =>
-      Promise.resolve({
-        data: request.folderIds ? [flowInFolder, unrelatedFlowInFolder] : [],
-        next: null,
-        previous: null,
-      }),
-    );
-    listTables.mockImplementation((request: { folderIds?: string[] }) =>
-      Promise.resolve({
-        data: request.folderIds ? [tableInFolder] : [table],
-        next: null,
-        previous: null,
-      }),
-    );
-
-    const { result } = renderAutomationsData({
-      ...emptyFilters,
-      searchTerm: 'mark',
-      connectionFilter: ['conn_external_id'],
+  it('ignores the folder view and skips folders when folders are hidden', async () => {
+    const { result } = render({
+      folderView: { type: 'folder', folderId: 'folder_1' },
+      foldersEnabled: false,
     });
-
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listFolders).not.toHaveBeenCalled();
+    expect(result.current.totalItems).toBe(25);
+  });
 
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'folder'),
-    ).toHaveLength(1);
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'table'),
-    ).toEqual([]);
-    const flowItems = result.current.treeItems.filter(
-      (item) => item.type === 'flow',
-    );
-    expect(flowItems).toHaveLength(1);
-    expect(flowItems[0].id).toBe('flow_2');
+  it('reports a failed first load', async () => {
+    listFlows.mockRejectedValue(new Error('boom'));
+    const { result } = render({});
+    await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });

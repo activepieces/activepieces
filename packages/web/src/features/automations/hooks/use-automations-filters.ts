@@ -2,25 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDebouncedCallback } from 'use-debounce';
 
-import { AutomationsFilters, AutomationsSort } from '../lib/types';
-import { hasActiveFilters } from '../lib/utils';
-
-const SEARCH_PARAM = 'search';
-const TYPE_PARAM = 'type';
-const STATUS_PARAM = 'status';
-const CONNECTION_PARAM = 'connection';
-const OWNER_PARAM = 'owner';
-const FOLDER_PARAM = 'folder';
-const SORT_PARAM = 'sort';
-
-const FILTER_PARAMS = [
-  SEARCH_PARAM,
-  TYPE_PARAM,
-  STATUS_PARAM,
-  CONNECTION_PARAM,
-  OWNER_PARAM,
-  FOLDER_PARAM,
-] as const;
+import { AutomationsFilters, AutomationsSort, FolderView } from '../lib/types';
+import { automationsUtils } from '../lib/utils';
 
 export function useAutomationsFilters() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,25 +11,21 @@ export function useAutomationsFilters() {
   const [searchInput, setSearchInput] = useState(
     () => searchParams.get(SEARCH_PARAM) ?? '',
   );
-  const [searchTerm, setSearchTerm] = useState(
-    () => searchParams.get(SEARCH_PARAM) ?? '',
+  const searchTerm = searchParams.get(SEARCH_PARAM) ?? '';
+  const statusKey = searchParams.getAll(STATUS_PARAM).join('\0');
+  const connectionKey = searchParams.getAll(CONNECTION_PARAM).join('\0');
+  const ownerKey = searchParams.getAll(OWNER_PARAM).join('\0');
+  const statusFilter = useMemo(() => splitKey(statusKey), [statusKey]);
+  const connectionFilter = useMemo(
+    () => splitKey(connectionKey),
+    [connectionKey],
   );
-  const [typeFilter, setTypeFilterState] = useState<string[]>(() =>
-    searchParams.getAll(TYPE_PARAM),
-  );
-  const [statusFilter, setStatusFilterState] = useState<string[]>(() =>
-    searchParams.getAll(STATUS_PARAM),
-  );
-  const [connectionFilter, setConnectionFilterState] = useState<string[]>(() =>
-    searchParams.getAll(CONNECTION_PARAM),
-  );
-  const [ownerFilter, setOwnerFilterState] = useState<string[]>(() =>
-    searchParams.getAll(OWNER_PARAM),
-  );
-  const folderParamStr = searchParams.getAll(FOLDER_PARAM).join('\0');
-  const folderFilter = useMemo(
-    () => searchParams.getAll(FOLDER_PARAM),
-    [folderParamStr],
+  const ownerFilter = useMemo(() => splitKey(ownerKey), [ownerKey]);
+  const folderParam =
+    searchParams.get(FOLDER_PARAM) ?? searchParams.get(LEGACY_FOLDER_PARAM);
+  const folderView = useMemo(
+    () => automationsUtils.parseFolderView(folderParam),
+    [folderParam],
   );
   const sort = parseSort(searchParams.get(SORT_PARAM));
 
@@ -73,7 +52,6 @@ export function useAutomationsFilters() {
   );
 
   const debouncedSetSearch = useDebouncedCallback((value: string) => {
-    setSearchTerm(value);
     updateParams({ [SEARCH_PARAM]: value || null });
   }, 300);
 
@@ -85,92 +63,78 @@ export function useAutomationsFilters() {
     [debouncedSetSearch],
   );
 
-  const setTypeFilter = useCallback(
-    (value: string[]) => {
-      setTypeFilterState(value);
-      updateParams({ [TYPE_PARAM]: value.length > 0 ? value : null });
-    },
-    [updateParams],
-  );
-
   const setStatusFilter = useCallback(
-    (value: string[]) => {
-      setStatusFilterState(value);
-      updateParams({ [STATUS_PARAM]: value.length > 0 ? value : null });
-    },
+    (value: string[]) =>
+      updateParams({ [STATUS_PARAM]: value.length > 0 ? value : null }),
     [updateParams],
   );
 
   const setConnectionFilter = useCallback(
-    (value: string[]) => {
-      setConnectionFilterState(value);
-      updateParams({ [CONNECTION_PARAM]: value.length > 0 ? value : null });
-    },
+    (value: string[]) =>
+      updateParams({ [CONNECTION_PARAM]: value.length > 0 ? value : null }),
     [updateParams],
   );
 
   const setOwnerFilter = useCallback(
-    (value: string[]) => {
-      setOwnerFilterState(value);
-      updateParams({ [OWNER_PARAM]: value.length > 0 ? value : null });
-    },
+    (value: string[]) =>
+      updateParams({ [OWNER_PARAM]: value.length > 0 ? value : null }),
     [updateParams],
   );
 
-  const setFolderFilter = useCallback(
-    (value: string[]) => {
-      updateParams({ [FOLDER_PARAM]: value.length > 0 ? value : null });
+  const setFolderView = useCallback(
+    (view: FolderView) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(LEGACY_FOLDER_PARAM);
+        const value = automationsUtils.folderViewToParam(view);
+        if (value) {
+          next.set(FOLDER_PARAM, value);
+        } else {
+          next.delete(FOLDER_PARAM);
+        }
+        return next;
+      });
     },
-    [updateParams],
+    [setSearchParams],
   );
 
   const setSort = useCallback(
-    (value: AutomationsSort) => {
-      updateParams({ [SORT_PARAM]: value === 'default' ? null : value });
-    },
+    (value: AutomationsSort) =>
+      updateParams({ [SORT_PARAM]: value === 'default' ? null : value }),
     [updateParams],
   );
 
   const filters: AutomationsFilters = {
     searchTerm,
-    typeFilter,
     statusFilter,
     connectionFilter,
     ownerFilter,
-    folderFilter,
   };
 
-  const filtersActive = hasActiveFilters(filters);
-
   const clearAllFilters = useCallback(() => {
+    debouncedSetSearch.cancel();
     setSearchInput('');
-    setSearchTerm('');
-    setTypeFilterState([]);
-    setStatusFilterState([]);
-    setConnectionFilterState([]);
-    setOwnerFilterState([]);
     updateParams(Object.fromEntries(FILTER_PARAMS.map((key) => [key, null])));
-  }, [updateParams]);
+  }, [updateParams, debouncedSetSearch]);
 
   return {
     searchInput,
     handleSearchChange,
-    typeFilter,
-    setTypeFilter,
-    statusFilter,
     setStatusFilter,
-    connectionFilter,
     setConnectionFilter,
-    ownerFilter,
     setOwnerFilter,
-    folderFilter,
-    setFolderFilter,
+    folderView,
+    setFolderView,
     sort,
     setSort,
     filters,
-    filtersActive,
+    filtersActive: automationsUtils.hasActiveFilters(filters),
     clearAllFilters,
   };
+}
+
+function splitKey(key: string): string[] {
+  return key.length > 0 ? key.split('\0') : [];
 }
 
 function parseSort(value: string | null): AutomationsSort {
@@ -182,3 +146,18 @@ function parseSort(value: string | null): AutomationsSort {
       return 'default';
   }
 }
+
+const SEARCH_PARAM = 'search';
+const STATUS_PARAM = 'status';
+const CONNECTION_PARAM = 'connection';
+const OWNER_PARAM = 'owner';
+const FOLDER_PARAM = 'folder';
+const LEGACY_FOLDER_PARAM = 'folderId';
+const SORT_PARAM = 'sort';
+
+const FILTER_PARAMS = [
+  SEARCH_PARAM,
+  STATUS_PARAM,
+  CONNECTION_PARAM,
+  OWNER_PARAM,
+] as const;

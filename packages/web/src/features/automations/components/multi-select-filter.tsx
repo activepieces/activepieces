@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -11,7 +12,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
 
 type MultiSelectFilterProps = {
   label: string;
@@ -61,11 +61,7 @@ export const MultiSelectFilter = ({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-2 whitespace-nowrap border-dashed"
-        >
+        <Button variant="outline" size="sm" className="gap-2 whitespace-nowrap">
           {icon}
           <span>{label}</span>
           {selectedValues.length > 0 && (
@@ -83,20 +79,20 @@ export const MultiSelectFilter = ({
                 ))
               ) : (
                 <Badge variant="outline" className="font-normal bg-gray-3">
-                  {selectedValues.length} selected
+                  {t('{count} selected', { count: selectedValues.length })}
                 </Badge>
               )}
             </div>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-0" align="start">
+      <PopoverContent className="w-64 p-0" align="start">
         {searchable && (
           <div className="px-2 pt-2 pb-1 border-b">
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-11" />
               <Input
-                placeholder={t('Search...')}
+                placeholder={t('Search…')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-8 pl-7 text-sm border-none shadow-none focus-visible:ring-0"
@@ -104,7 +100,7 @@ export const MultiSelectFilter = ({
             </div>
           </div>
         )}
-        <ScrollArea className="max-h-[300px]">
+        <div className="max-h-[300px] overflow-y-auto">
           <div className="p-2 space-y-1">
             {filteredOptions.length === 0 ? (
               <div className="px-2 py-4 text-sm text-center text-gray-11">
@@ -123,14 +119,16 @@ export const MultiSelectFilter = ({
                     onCheckedChange={() => toggleValue(option.value)}
                   />
                   {option.icon}
-                  <span className="text-sm flex-1 truncate">
-                    {option.label}
-                  </span>
+                  <TextWithTooltip tooltipMessage={option.label}>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {option.label}
+                    </span>
+                  </TextWithTooltip>
                 </div>
               ))
             )}
           </div>
-        </ScrollArea>
+        </div>
         {selectedValues.length > 0 && (
           <div className="border-t p-2">
             <Button
@@ -139,7 +137,7 @@ export const MultiSelectFilter = ({
               className="w-full"
               onClick={() => onChange([])}
             >
-              {t('Clear all')}
+              {t('Clear')}
             </Button>
           </div>
         )}
