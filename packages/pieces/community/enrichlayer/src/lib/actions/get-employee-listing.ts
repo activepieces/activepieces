@@ -1,7 +1,43 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "employees",
+      "label": "Employees",
+      "labelKey": "profile_url",
+      "listItems": [
+        {
+          "key": "profile_url",
+          "label": "Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    },
+    {
+      "key": "enriched_employee_count",
+      "label": "Enriched Employee Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getEmployeeListing = createAction({
   name: 'get_employee_listing',
@@ -10,6 +46,8 @@ export const getEmployeeListing = createAction({
   description:
     'Get a list of employees of a company (3 credits per employee returned)',
   audience: 'both',
+  classification: 'SEARCH',
+  outputSchema,
   aiMetadata: {
     description:
       'List a company\'s employees from its professional-network URL, filterable by employment status (current/past/all), country, and sortable by tenure. Read-only and safe to retry. Use this for a broad roster; to target a specific job title use Search Company Employees, and for just a head count use Get Employee Count. Boolean role filtering, sorting, and profile enrichment add credits.',
@@ -24,7 +62,8 @@ export const getEmployeeListing = createAction({
     }),
     page_size: Property.ShortText({
       displayName: 'Page Size',
-      description: 'Maximum results per call (1-9999, default: 10)',
+      description:
+        'Maximum results per call. Enrich Layer accepts 1-9999 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     employment_status: Property.StaticDropdown({
@@ -33,7 +72,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Current (default)', value: 'current' },
+          { label: 'Current', value: 'current' },
           { label: 'Past', value: 'past' },
           { label: 'All', value: 'all' },
         ],
@@ -45,7 +84,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
@@ -75,7 +114,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'None (default)', value: 'none' },
+          { label: 'None', value: 'none' },
           { label: 'Recently Joined', value: 'recently-joined' },
           { label: 'Recently Left', value: 'recently-left' },
           { label: 'Oldest', value: 'oldest' },
@@ -89,7 +128,7 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Include (default)', value: 'include' },
+          { label: 'Include', value: 'include' },
           { label: 'Exclude', value: 'exclude' },
         ],
       },
@@ -101,30 +140,31 @@ export const getEmployeeListing = createAction({
       required: false,
       options: {
         options: [
-          { label: 'False (default)', value: 'false' },
+          { label: 'False', value: 'false' },
           { label: 'True (+2 credits)', value: 'true' },
         ],
       },
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description: "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
-          { label: 'If Recent (+1-2 credits per result)', value: 'if-recent' },
+          { label: 'If Present', value: 'if-present' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.EMPLOYEE_LISTING,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.EMPLOYEE_LISTING,
+      queryParams: {
         url: context.propsValue.url,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         employment_status: context.propsValue.employment_status,
         enrich_profiles: context.propsValue.enrich_profiles,
         boolean_role_search: context.propsValue.boolean_role_search,
@@ -135,6 +175,6 @@ export const getEmployeeListing = createAction({
         resolve_numeric_id: context.propsValue.resolve_numeric_id,
         use_cache: context.propsValue.use_cache,
       },
-    );
+    });
   },
 });

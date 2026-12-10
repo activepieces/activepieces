@@ -13,6 +13,7 @@ import { authnRateLimit } from '../core/security/rate-limit'
 import { distributedLock } from '../database/redis-connections'
 import { platformMustBeOwnedByCurrentUser, platformMustHaveFeatureEnabled, projectMustBeTeamType } from '../ee/authentication/ee-authorization'
 import { assertRoleHasPermission } from '../ee/authentication/project-role/rbac-middleware'
+import { rbacService } from '../ee/authentication/project-role/rbac-service'
 import { platformPlanService } from '../ee/platform/platform-plan/platform-plan.service'
 import { projectRoleRepo, projectRoleService } from '../ee/projects/project-role/project-role.service'
 import { applicationEvents, MetaInformation } from '../helper/application-events'
@@ -257,7 +258,12 @@ async function getProjectIdAndAssertPermission<R extends Principal>(
         await assertPrincipalHasPermissionToProject(app, request, reply, principal, requestQuery.projectId, Permission.READ_INVITATION)
         return requestQuery.projectId
     }
-    return requestQuery.projectId ?? null
+    if (isNil(requestQuery.projectId)) {
+        await platformMustBeOwnedByCurrentUser.call(app, request, reply)
+        return null
+    }
+    await rbacService(request.log).assertPrinicpalAccessToProject({ principal, permission: Permission.READ_INVITATION, projectId: requestQuery.projectId })
+    return requestQuery.projectId
 }
 
 async function shouldAutoAcceptInvitation(principal: Principal, request: SendUserInvitationRequest, platformId: string, log: FastifyBaseLogger): Promise<boolean> {

@@ -27,7 +27,7 @@ export const xeroCreatePurchaseOrder = createAction({
     contact_id: props.contact_dropdown(true),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'At minimum, provide a Description.',
+      description: 'Key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Item',
@@ -35,36 +35,44 @@ export const xeroCreatePurchaseOrder = createAction({
     }),
     date: Property.ShortText({
       displayName: 'Date',
-      description: 'Date the purchase order was issued (YYYY-MM-DD). Optional.',
+      description: 'Order date, YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     delivery_date: Property.ShortText({
       displayName: 'Delivery Date',
-      description: 'Date goods are to be delivered (YYYY-MM-DD). Optional.',
+      description: 'Delivery date, YYYY-MM-DD.',
+      placeholder: '2026-02-14',
+      width: 'half',
       required: false,
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: false,
       options: {
         options: [
-          { label: 'Exclusive', value: 'Exclusive' },
-          { label: 'Inclusive', value: 'Inclusive' },
-          { label: 'NoTax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive' },
+          { label: 'Tax Inclusive', value: 'Inclusive' },
+          { label: 'No Tax', value: 'NoTax' },
         ],
       },
     }),
     purchase_order_number: Property.ShortText({
-      displayName: 'Purchase Order Number',
+      displayName: 'Order Number',
+      width: 'half',
       required: false,
     }),
     reference: Property.ShortText({
       displayName: 'Reference',
+      width: 'half',
       required: false,
     }),
     branding_theme_id: props.branding_theme_id(false),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      description: 'Draft unless you pick another status.',
       required: false,
       options: {
         options: [
@@ -83,10 +91,13 @@ export const xeroCreatePurchaseOrder = createAction({
     }),
     attention_to: Property.ShortText({
       displayName: 'Attention To',
+      width: 'half',
       required: false,
     }),
     telephone: Property.ShortText({
       displayName: 'Telephone',
+      placeholder: '+1 555 0100',
+      width: 'half',
       required: false,
     }),
     delivery_instructions: Property.LongText({
@@ -95,10 +106,34 @@ export const xeroCreatePurchaseOrder = createAction({
     }),
     expected_arrival_date: Property.ShortText({
       displayName: 'Expected Arrival Date',
-      description: 'YYYY-MM-DD. Optional.',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-02-14',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'order',
+      display: 'section',
+      label: 'Order',
+      icon: 'file',
+      props: ['tenant_id', 'contact_id', 'purchase_order_number', 'reference', 'date', 'delivery_date', 'status', 'branding_theme_id'],
+    },
+    {
+      key: 'line',
+      display: 'section',
+      label: 'Line Item',
+      icon: 'tag',
+      props: ['line_item', 'line_amount_types'],
+    },
+    {
+      key: 'delivery',
+      display: 'section',
+      label: 'Delivery',
+      icon: 'location',
+      props: ['delivery_address', 'attention_to', 'telephone', 'delivery_instructions', 'expected_arrival_date'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

@@ -239,7 +239,7 @@
   "Which kind of pipeline the stages belong to.": "Which kind of pipeline the stages belong to.",
   "The pipeline id, as returned by List Pipelines.": "The pipeline id, as returned by List Pipelines.",
   "Filter lists whose name contains this text. Omit to list all.": "Filter lists whose name contains this text. Omit to list all.",
-  "Maximum number of lists to return (HubSpot defaults to 20).": "Maximum number of lists to return (HubSpot defaults to 20).",
+  "Maximum number of lists HubSpot scans for this page (HubSpot defaults to 20). Only contact lists are returned, so a page can hold fewer lists than this.": "Maximum number of lists HubSpot scans for this page (HubSpot defaults to 20). Only contact lists are returned, so a page can hold fewer lists than this.",
   "Offset returned by a previous call; omit for the first page.": "Offset returned by a previous call; omit for the first page.",
   "The object type the association starts at, such as contact, company, deal or ticket.": "The object type the association starts at, such as contact, company, deal or ticket.",
   "The object type the association points at, such as company or deal.": "The object type the association points at, such as company or deal.",

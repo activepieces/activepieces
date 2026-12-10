@@ -258,11 +258,11 @@ describe('New Company behaviour', () => {
         expect(new Set(fired)).toEqual(new Set(future))
     }, 60_000)
 
-    it('test() ends with the newest company and every sampleData key exists in a real run', async () => {
+    it('test() starts with the newest company and every sampleData key exists in a real run', async () => {
         addCompany({ id: 'older' })
         addCompany({ id: 'newest' })
         const store = memoryStore()
-        expect(ids(await newCompanyTrigger.test(ctx({ store, propsValue: props }))).at(-1)).toBe('newest')
+        expect(ids(await newCompanyTrigger.test(ctx({ store, propsValue: props }))).at(0)).toBe('newest')
         await newCompanyTrigger.onEnable(ctx({ store, propsValue: props }))
         addCompany({ id: 'real' })
         const [real] = await newCompanyTrigger.run(ctx({ store, propsValue: props }))
@@ -345,11 +345,11 @@ describe('Updated Deal Stage behaviour', () => {
         expect(await dealStageUpdatedTrigger.run(ctx({ store, propsValue: props }))).toEqual([])
     })
 
-    it('test() returns the newest deals that entered the stage, oldest to newest', async () => {
+    it('test() returns the newest deals that entered the stage, newest first', async () => {
         const burst = ['s-1', 's-2', 's-3', 's-4', 's-5', 's-6']
         burst.forEach((id) => addDeal({ id }))
         burst.forEach((id) => moveDeal({ id, stage: 'closedwon' }))
-        expect(ids(await dealStageUpdatedTrigger.test(ctx({ store: memoryStore(), propsValue: props })))).toEqual(['s-2', 's-3', 's-4', 's-5', 's-6'])
+        expect(ids(await dealStageUpdatedTrigger.test(ctx({ store: memoryStore(), propsValue: props })))).toEqual(['s-6', 's-5', 's-4', 's-3', 's-2'])
     })
 })
 
@@ -380,11 +380,11 @@ describe('Updated Deal Stage on a custom pipeline stage without a date-entered p
         expect(crm.propertyLookups).toBe(1)
     })
 
-    it('test() works on the fallback and returns deals in the stage, oldest to newest', async () => {
+    it('test() works on the fallback and returns deals in the stage, newest first', async () => {
         const inStage = ['t-1', 't-2', 't-3']
         inStage.forEach((id) => addDeal({ id }))
         inStage.forEach((id) => moveDeal({ id, stage: '6400883929' }))
-        expect(ids(await dealStageUpdatedTrigger.test(ctx({ store: memoryStore(), propsValue: props })))).toEqual(['t-1', 't-2', 't-3'])
+        expect(ids(await dealStageUpdatedTrigger.test(ctx({ store: memoryStore(), propsValue: props })))).toEqual(['t-3', 't-2', 't-1'])
     })
 
     it('re-checks a missing property after a day and switches to the stage-entry property once HubSpot creates it', async () => {

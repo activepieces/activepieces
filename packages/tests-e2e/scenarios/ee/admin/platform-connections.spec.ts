@@ -37,8 +37,9 @@ test.describe('Platform connections', { tag: ['@feature:pconn', '@surface'] }, (
       await builderPage.nameNewFlow(e2eFlows.uniqueName('global connection'));
       await builderPage.selectTrigger({ piece: 'Webhook', trigger: 'Catch Webhook' });
       await builderPage.addStep({ after: 'trigger', piece: 'Activepieces Platform', action: 'Custom API Call' });
+      const propsUseTheConnection = builderPage.waitForPropsThatMention(echo.webhookUrl);
       await connectionsPage.pickConnectionInStep(connectionName);
-      await builderPage.expectStepPanelText(`relative to ${new URL(echo.webhookUrl).origin}`);
+      await propsUseTheConnection;
       await builderPage.setTextInput({ name: 'URL', value: '/' });
       await builderPage.testStep();
     });

@@ -1,6 +1,6 @@
 import { ActivepiecesError, ErrorCode, FlowId, isNil, PlatformId, ProjectId, tryCatch, unique, UserId } from '@activepieces/core-utils'
 import { PropertyType } from '@activepieces/pieces-framework'
-import { AppConnection, AppConnectionStatus, AppConnectionType, AppConnectionValue, AppConnectionWithoutSensitiveData, EngineResponse, EngineResponseStatus, ExecuteRefreshTokenAuthResponse, PopulatedFlow, WorkerJobType } from '@activepieces/shared'
+import { AppConnection, AppConnectionStatus, AppConnectionType, AppConnectionValue, AppConnectionWithoutSensitiveData, ApplicationEventName, EngineResponse, EngineResponseStatus, ExecuteRefreshTokenAuthResponse, PopulatedFlow, WorkerJobType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { lru, LRU } from 'tiny-lru'
@@ -8,6 +8,7 @@ import { ArrayContains } from 'typeorm'
 import { distributedLock } from '../../database/redis-connections'
 import { flowService } from '../../flows/flow/flow.service'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
+import { applicationEvents } from '../../helper/application-events'
 import { encryptUtils } from '../../helper/encryption'
 import { exceptionHandler } from '../../helper/exception-handler'
 import { getPiecePackageWithoutArchive, pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
@@ -157,11 +158,7 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                     const isOAuth2Error = oauth2Util(log).isUserError(e)
                     const isCustomAuthError = e instanceof CustomAuthRefreshError
                     if (!isNil(appConnection) && (isOAuth2Error || isCustomAuthError)) {
-                        appConnection.status = AppConnectionStatus.ERROR
-                        await appConnectionsRepo().update(appConnection.id, {
-                            status: appConnection.status,
-                            updated: dayjs().toISOString(),
-                        })
+                        appConnection = await saveConnectionStatus({ connection: appConnection, status: AppConnectionStatus.ERROR, platformId, projectId, log })
                     }
                 }
                 return appConnection
@@ -210,23 +207,13 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                     if (!isOAuth2Error && !isCustomAuthError) {
                         throw e
                     }
-                    appConnection.status = AppConnectionStatus.ERROR
-                    await appConnectionsRepo().update(appConnection.id, {
-                        status: AppConnectionStatus.ERROR,
-                        updated: dayjs().toISOString(),
-                    })
-                    return appConnection
+                    return saveConnectionStatus({ connection: appConnection, status: AppConnectionStatus.ERROR, platformId, projectId, log })
                 }
                 const { error } = await tryCatch(() => validate({ pieceName: appConnection.pieceName, value: appConnection.value }))
                 if (!isNil(error) && !(error instanceof ActivepiecesError && error.error.code === ErrorCode.INVALID_APP_CONNECTION)) {
                     throw error
                 }
-                appConnection.status = isNil(error) ? AppConnectionStatus.ACTIVE : AppConnectionStatus.ERROR
-                await appConnectionsRepo().update(appConnection.id, {
-                    status: appConnection.status,
-                    updated: dayjs().toISOString(),
-                })
-                return appConnection
+                return saveConnectionStatus({ connection: appConnection, status: isNil(error) ? AppConnectionStatus.ACTIVE : AppConnectionStatus.ERROR, platformId, projectId, log })
             },
         })
     },
@@ -333,6 +320,40 @@ async function findFlowIdsToRepublish({ flows, externalId }: FindFlowIdsToRepubl
         .andWhere('flow_version."connectionIds" && :externalIds', { externalIds: [externalId] })
         .getRawMany<{ flowId: FlowId }>()
     return new Set(rows.map((row) => row.flowId))
+}
+
+async function saveConnectionStatus({ connection, status, platformId, projectId, log }: SaveConnectionStatusParams): Promise<AppConnection> {
+    const updated = dayjs().toISOString()
+    await appConnectionsRepo().update(connection.id, { status, updated })
+    const savedConnection: AppConnection = { ...connection, status, updated }
+    if (status === AppConnectionStatus.ERROR && connection.status !== AppConnectionStatus.ERROR) {
+        applicationEvents(log).sendWorkerEvent({
+            platformId,
+            projectId,
+            action: ApplicationEventName.CONNECTION_FAILED,
+            data: {
+                connection: {
+                    id: savedConnection.id,
+                    externalId: savedConnection.externalId,
+                    displayName: savedConnection.displayName,
+                    pieceName: savedConnection.pieceName,
+                    type: savedConnection.type,
+                    status: savedConnection.status,
+                    created: savedConnection.created,
+                    updated: savedConnection.updated,
+                },
+            },
+        })
+    }
+    return savedConnection
+}
+
+type SaveConnectionStatusParams = {
+    connection: AppConnection
+    status: AppConnectionStatus
+    platformId: PlatformId
+    projectId: ProjectId
+    log: FastifyBaseLogger
 }
 
 type ReplaceConnectionInFlowsParams = {

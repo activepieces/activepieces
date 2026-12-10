@@ -7,7 +7,6 @@ import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -21,7 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { embedSubdomainMutations } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { StepShell } from '../stepper';
 
@@ -47,30 +46,24 @@ export const HostnameStep = ({
 };
 
 const EmbedHostnameForm = () => {
-  const { mutate, isPending } = embedSubdomainMutations.useUpsert();
-
   const form = useForm<GenerateEmbedSubdomainRequest>({
     resolver: zodResolver(GenerateEmbedSubdomainRequest),
     defaultValues: { hostname: '' },
     mode: 'onChange',
   });
 
+  const { mutate, isPending } = embedSubdomainMutations.useUpsert({
+    onError: (error) => {
+      form.setError('root.serverError', {
+        type: 'manual',
+        message: apiErrors.userFacingMessage(error, t("Couldn't save domain")),
+      });
+    },
+  });
+
   const handleSubmit = (values: GenerateEmbedSubdomainRequest) => {
     form.clearErrors('root.serverError');
-    mutate(values, {
-      onSuccess: () => {
-        toast.success(t('Domain saved'));
-      },
-      onError: (error) => {
-        form.setError('root.serverError', {
-          type: 'manual',
-          message: api.extractServerErrorMessage(
-            error,
-            t("Couldn't save domain"),
-          ),
-        });
-      },
-    });
+    mutate(values);
   };
 
   return (
@@ -115,8 +108,9 @@ const EmbedHostnameForm = () => {
 
 const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert();
+  const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert({
+    meta: { inlineError: true },
+  });
 
   const form = useForm<GenerateEmbedSubdomainRequest>({
     resolver: zodResolver(GenerateEmbedSubdomainRequest),
@@ -128,16 +122,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const isDirty = hostnameValue.trim() !== subdomain.hostname;
 
   const handleConfirm = async () => {
-    setErrorMessage(null);
-    try {
-      await mutateAsync({ hostname: hostnameValue.trim() });
-      toast.success(t('Domain updated'));
-    } catch (error) {
-      setErrorMessage(
-        api.extractServerErrorMessage(error, t("Couldn't update domain")),
-      );
-      throw error;
-    }
+    await mutateAsync({ hostname: hostnameValue.trim() });
   };
 
   return (
@@ -159,9 +144,6 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
             </FormItem>
           )}
         />
-        {errorMessage && (
-          <p className="text-sm text-danger-11">{errorMessage}</p>
-        )}
         <div className="flex justify-end mt-6">
           <Button
             {...adminControl(AdminControl.EMBEDDING_HOSTNAME_UPDATE_OPEN)}
@@ -174,6 +156,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
           </Button>
         </div>
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't change domain")}
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title={t('Change embed domain?')}
@@ -182,6 +165,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
           )}
           warning={t('This action cannot be undone.')}
           buttonText={t('Update domain')}
+          pendingText={t('Updating…')}
           entityName={t('domain')}
           mutationFn={handleConfirm}
           controlId={AdminControl.EMBEDDING_HOSTNAME_UPDATE_CONFIRM}

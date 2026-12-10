@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { dripCommon } from '../common';
 import { dripApi } from '../common/client';
@@ -9,53 +9,62 @@ export const dripUpsertSubscriberAction = createAction({
   auth: dripAuth,
   name: 'upsert_subscriber',
   classification: 'WRITE',
-  description: 'Create or Update Subscriber',
+  description: 'Creates a subscriber, or updates the one with this email.',
   audience: 'human',
   aiMetadata: { description: 'Creates a subscriber in a Drip account, or updates the existing one matched by email address, setting tags, custom fields, and contact details (name, address, phone, location). Use to add a new contact or keep an existing contact in sync. Idempotent: matched on the stable email, so repeating with the same input converges to the same record.', idempotent: true },
   displayName: 'Create or Update Subscriber',
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['account_id', 'subscriber'] },
+    { key: 'contact', display: 'section', label: 'Contact Details', icon: 'type', props: ['contactInfo', 'first_name', 'last_name', 'address', 'city', 'state', 'zip', 'country', 'phone'] },
+    { key: 'extra', display: 'section', label: 'Tags and Custom Fields', icon: 'tag', props: ['tags', 'custom_fields'] },
+  ],
   props: {
     account_id: dripCommon.account_id,
     subscriber: dripCommon.subscriber,
-    tags: dripCommon.tags,
-    custom_fields: dripCommon.custom_fields,
+    contactInfo: Property.MarkDown({
+      value: 'Untouched fields are not sent, so Drip keeps their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     first_name: Property.ShortText({
       displayName: 'First Name',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
       displayName: 'Last Name',
       required: false,
+      width: 'half',
     }),
-    zip: Property.ShortText({
-      displayName: 'Zip Code',
-      description: 'Postal code in which the subscriber resides',
-      required: false,
-    }),
-    country: Property.ShortText({
-      displayName: 'Country',
-      description: 'The country in which the subscriber resides',
-      required: false,
-    }),
-    state: Property.ShortText({
-      displayName: 'State',
-      description: 'The region in which the subscriber resides',
+    address: Property.ShortText({
+      displayName: 'Address',
       required: false,
     }),
     city: Property.ShortText({
       displayName: 'City',
-      description: 'The city in which the subscriber resides',
       required: false,
+      width: 'half',
+    }),
+    state: Property.ShortText({
+      displayName: 'State / Region',
+      required: false,
+      width: 'half',
+    }),
+    zip: Property.ShortText({
+      displayName: 'Postal Code',
+      required: false,
+      width: 'half',
+    }),
+    country: Property.ShortText({
+      displayName: 'Country',
+      required: false,
+      width: 'half',
     }),
     phone: Property.ShortText({
       displayName: 'Phone',
-      description: "The subscriber's primary phone number",
       required: false,
     }),
-    address: Property.ShortText({
-      displayName: 'Address',
-      description: "Address line 1 of the subscriber's mailing address",
-      required: false,
-    }),
+    tags: dripCommon.tags,
+    custom_fields: dripCommon.custom_fields,
   },
   outputSchema: dripOutputSchemas.legacySubscribersResponse,
   async run({ auth, propsValue }) {

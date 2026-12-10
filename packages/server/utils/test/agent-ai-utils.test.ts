@@ -190,6 +190,37 @@ describe('buildStepParts — ap_lazy_tool', () => {
     })
 })
 
+describe('buildStepParts — receipt title', () => {
+    const run = ({ toolName, input }: { toolName: string, input: Record<string, unknown> }): Record<string, unknown> | undefined => {
+        const content = [
+            { type: 'tool-call', toolCallId: 'r1', toolName, input },
+            { type: 'tool-result', toolCallId: 'r1', toolName, output: { type: 'json', value: { content: [{ type: 'text', text: 'ok' }] } } },
+        ]
+        return agentAiUtils.buildStepParts({ content }).find((part) => part.type === PersistedAgentPartType.ACTION_RECEIPT)
+    }
+    const action = { pieceName: '@activepieces/piece-google-sheets', actionName: 'insert_row' }
+
+    it('saves the resultTitle of a direct call as the receipt title, and leaves doneTitle out of it', () => {
+        const receipt = run({ toolName: 'ap_execute_action', input: { ...action, doneTitle: 'Added a row', resultTitle: '  Added 6 leads to the Leads sheet ' } })
+
+        expect(receipt).toMatchObject({ title: 'Added 6 leads to the Leads sheet' })
+    })
+
+    it('saves the resultTitle of a lazy call, set inside input or on the call', () => {
+        const inside = run({ toolName: 'ap_lazy_tool', input: { tool: 'ap_execute_action', input: { ...action, resultTitle: 'Added 6 leads' } } })
+        const outside = run({ toolName: 'ap_lazy_tool', input: { tool: 'ap_execute_action', resultTitle: 'Added 7 leads', input: action } })
+
+        expect([inside?.['title'], outside?.['title']]).toEqual(['Added 6 leads', 'Added 7 leads'])
+    })
+
+    it.each([
+        { name: 'blank', input: { ...action, resultTitle: '   ' } },
+        { name: 'missing', input: { ...action, doneTitle: 'Added a row' } },
+    ])('leaves the title key out when it is $name', ({ input }) => {
+        expect(run({ toolName: 'ap_execute_action', input })).not.toHaveProperty('title')
+    })
+})
+
 describe('buildStepParts — ap_set_build_plan', () => {
     it('emits a build-plan part carrying the buildId from output and the plan from input', () => {
         const content = [

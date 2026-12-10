@@ -1,6 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
   AI_TOOL_SERVICES,
   AIProviderModelType,
   AiProviderToolConfig,
@@ -19,10 +19,10 @@ import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -54,6 +54,7 @@ import {
   aiToolConfigMutations,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiCapabilitySources, AiToolCapabilityInfo } from './catalog';
 
@@ -132,7 +133,7 @@ function CapabilityForm({
   const firstEmbeddingModel = (sourceId: string): string => {
     const provider = aiProviders.find((p) => p.id === sourceId);
     return isEmbeddings && !isNil(provider)
-      ? AI_PROVIDER_CAPABILITIES[provider.provider].embeddingModels[0] ?? ''
+      ? aiProviderUtils.embeddingModelIds(provider)[0] ?? ''
       : '';
   };
   const savedServiceConfig = AiToolServiceConfig.safeParse(
@@ -193,15 +194,19 @@ function CapabilityForm({
   const source = form.watch('source');
   const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
     ? []
     : isEmbeddings
-    ? AI_PROVIDER_CAPABILITIES[selectedAiProvider.provider].embeddingModels.map(
-        (id) => ({ id, name: id }),
-      )
+    ? aiProviderUtils
+        .embeddingModelIds(selectedAiProvider)
+        .map((id) => ({ id, name: id }))
     : models.filter(
         (model) =>
           model.type === AIProviderModelType.IMAGE &&
@@ -215,16 +220,16 @@ function CapabilityForm({
   const saveCallbacks: SaveCallbacks = {
     onSuccess: () => {
       onSaved();
-      toast.success(t('Saved'));
       onClose();
     },
+    success: { verb: 'saved', name: capabilityInfo.name },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message:
-          error.response?.data?.params?.message ??
-          error.response?.data?.message ??
+        message: apiErrors.userFacingMessage(
+          error,
           t('Failed to save. Please check the API key and try again.'),
+        ),
       });
     },
   };
@@ -342,9 +347,13 @@ function CapabilityForm({
                   <FormLabel>
                     {isEmbeddings ? t('Embedding model') : t('Image model')}
                   </FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select
+                    key={source}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="ai-capability-model">
                         <SelectValue placeholder={t('Choose a model')}>
                           {selectedModel && (
                             <span className="flex min-w-0 items-baseline gap-2">
@@ -362,6 +371,14 @@ function CapabilityForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
                       {modelOptions.map((model) => (
                         <SelectItem key={model.id} value={model.id}>
                           <span className="flex flex-col">
@@ -385,7 +402,7 @@ function CapabilityForm({
           {isEmbeddings && sourceCount > 0 && (
             <p className="text-xs text-gray-11">
               {t(
-                'Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.',
+                'Files already in knowledge bases are re-indexed with the new key or model in the background.',
               )}
             </p>
           )}
@@ -394,7 +411,7 @@ function CapabilityForm({
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-gray-11">
                 {t(
-                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.',
+                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.',
                 )}
               </p>
               <Button asChild variant="outline" size="sm">
@@ -492,7 +509,10 @@ function CapabilityForm({
             </Button>
             <Button
               type="submit"
-              disabled={sourceCount === 0}
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
               loading={saving}
               {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
               data-testid="ai-capability-submit"

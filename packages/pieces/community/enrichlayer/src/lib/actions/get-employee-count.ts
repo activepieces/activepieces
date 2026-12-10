@@ -1,7 +1,22 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "verified_employee_count",
+      "label": "Verified Employee Count",
+      "format": "number"
+    },
+    {
+      "key": "estimated_employee_count",
+      "label": "Estimated Employee Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getEmployeeCount = createAction({
   name: 'get_employee_count',
@@ -10,6 +25,8 @@ export const getEmployeeCount = createAction({
   description:
     'Get the total number of employees of a company (1 credit)',
   audience: 'both',
+  classification: 'READ',
+  outputSchema,
   aiMetadata: {
     description:
       'Return only the total employee head count for a company from its professional-network URL, with optional current/past/all status and an as-of date. Read-only and safe to retry. Use when you need a size metric, not the people; to retrieve the actual employee roster use List Company Employees. Estimated-count and historical date options add credits.',
@@ -28,7 +45,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Current (default)', value: 'current' },
+          { label: 'Current', value: 'current' },
           { label: 'Past', value: 'past' },
           { label: 'All', value: 'all' },
         ],
@@ -41,7 +58,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Include (default)', value: 'include' },
+          { label: 'Include', value: 'include' },
           { label: 'Exclude', value: 'exclude' },
         ],
       },
@@ -53,7 +70,7 @@ export const getEmployeeCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Exclude (default)', value: 'exclude' },
+          { label: 'Exclude', value: 'exclude' },
           { label: 'Include (+1 credit)', value: 'include' },
         ],
       },
@@ -66,29 +83,39 @@ export const getEmployeeCount = createAction({
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description:
+        'Leave empty to use If Present. If Recent requires Include Estimated Count.',
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
+          { label: 'If Present', value: 'if-present' },
           { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.EMPLOYEE_COUNT,
-      {
+    const useCache = context.propsValue.use_cache ?? 'if-present';
+    if (
+      useCache === 'if-recent' &&
+      context.propsValue.estimated_employee_count !== 'include'
+    ) {
+      throw new Error(
+        'Cache Strategy "If Recent" requires Include Estimated Count to be set to "Include (+1 credit)".',
+      );
+    }
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.EMPLOYEE_COUNT,
+      queryParams: {
         url: context.propsValue.url,
         employment_status: context.propsValue.employment_status,
         coy_name_match: context.propsValue.coy_name_match,
         estimated_employee_count:
           context.propsValue.estimated_employee_count,
         at_date: context.propsValue.at_date,
-        use_cache: context.propsValue.use_cache,
+        use_cache: useCache,
       },
-    );
+    });
   },
 });

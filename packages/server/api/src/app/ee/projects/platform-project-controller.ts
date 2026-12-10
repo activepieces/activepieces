@@ -150,7 +150,7 @@ async function isProjectRolesEnabled({ platformId, log }: IsProjectRolesEnabledP
     return platformPlan.projectRolesEnabled
 }
 
-async function assertMaximumNumberOfProjectsReachedByEdition(platformId: string, log: FastifyBaseLogger): Promise<void> {
+export async function assertMaximumNumberOfProjectsReachedByEdition(platformId: string, log: FastifyBaseLogger): Promise<void> {
     const platform = await platformService(log).getOneWithPlanOrThrow(platformId)
     const billedTeamProjectsLimit = platform.plan.billedTeamProjectsLimit
 

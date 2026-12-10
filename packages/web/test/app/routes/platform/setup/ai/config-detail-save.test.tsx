@@ -48,7 +48,8 @@ vi.mock('i18next', () => ({
   t: (key: string) => key,
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: () => ({ data: [], isLoading: false }),
 }));
 
@@ -203,7 +204,7 @@ describe('ConfigDetail save (manual models)', () => {
   let onSave: Mock<React.ComponentProps<typeof ConfigDetail>['onSave']>;
 
   const render = (config: AIProviderWithoutSensitiveData = gatewayConfig) => {
-    onSave = vi.fn().mockResolvedValue({ error: null });
+    onSave = vi.fn().mockResolvedValue(undefined);
     act(() => {
       root.render(
         <MemoryRouter>

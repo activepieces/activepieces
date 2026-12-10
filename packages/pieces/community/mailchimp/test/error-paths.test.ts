@@ -60,35 +60,41 @@ const cases = [
     name: 'add note to subscriber',
     action: addNoteToSubscriber,
     propsValue: { list_id: 'L1', email: 'jane@example.com', note: 'Hello' },
-    prefix: 'Failed to add note to subscriber: ',
+    prefix: 'Mailchimp add note to subscriber failed (HTTP 400)',
   },
   {
     name: 'remove subscriber from tag',
     action: removeSubscriberFromTag,
     propsValue: { list_id: 'L1', email: 'jane@example.com', tag_name: 'Customers' },
-    prefix: 'Failed to remove subscriber from tag: ',
+    prefix: 'Mailchimp remove subscriber from tag failed (HTTP 400)',
   },
 ];
 
 describe.each(cases)('$name error path', ({ action, propsValue, prefix }) => {
   test('keeps the JSON detail and prefixes it once', async () => {
     stubMailchimp({ errorBody: JSON.stringify({ title: 'Resource Not Found', detail: 'The member does not exist.' }) });
-    await expect(runAction({ action, propsValue })).rejects.toThrow(
-      new Error(`${prefix}The member does not exist.`)
-    );
+    await expect(runAction({ action, propsValue })).rejects.toMatchObject({
+      name: 'MailchimpApiError',
+      status: 400,
+      message: `${prefix}: Resource Not Found - The member does not exist.`,
+    });
   });
 
   test('keeps a plain-text body as the detail', async () => {
     stubMailchimp({ errorBody: 'Upstream gateway error' });
-    await expect(runAction({ action, propsValue })).rejects.toThrow(
-      new Error(`${prefix}Upstream gateway error`)
-    );
+    await expect(runAction({ action, propsValue })).rejects.toMatchObject({
+      name: 'MailchimpApiError',
+      status: 400,
+      message: `${prefix}: Upstream gateway error`,
+    });
   });
 
   test('falls back to the HTTP status for an empty body', async () => {
     stubMailchimp({ errorBody: '' });
-    await expect(runAction({ action, propsValue })).rejects.toThrow(
-      new Error(`${prefix}HTTP 400: Bad Request`)
-    );
+    await expect(runAction({ action, propsValue })).rejects.toMatchObject({
+      name: 'MailchimpApiError',
+      status: 400,
+      message: prefix,
+    });
   });
 });

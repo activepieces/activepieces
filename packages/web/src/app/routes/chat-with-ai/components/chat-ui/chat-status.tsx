@@ -29,16 +29,11 @@ export function ChatStatusIcon({ status, className }: ChatStatusIconProps) {
 
 export function ChatStatusText({ status, children }: ChatStatusTextProps) {
   return (
-    <span
-      className={cn(
-        'flex shrink-0 items-center gap-1.5',
-        children === undefined && 'min-w-17',
-      )}
-    >
+    <span className="flex shrink-0 items-center justify-end gap-1.5 @chat-md/chat:min-w-19">
       <ChatStatusIcon status={status} />
       <span
         className={cn(
-          'text-xs leading-5 font-medium',
+          'sr-only text-[13px] leading-5 font-medium @chat-md/chat:not-sr-only',
           statusColors.of(status).text,
         )}
       >
@@ -84,6 +79,20 @@ function StatusGlyph({ status }: { status: ChatStatus }) {
           <circle cx="8" cy="8" r="2.5" fill="currentColor" />
         </>
       );
+    case ChatStatus.DONE:
+      return (
+        <>
+          <circle cx="8" cy="8" r="7" fill="currentColor" />
+          <path
+            d="M4.9 8.3l2.2 2.2 4-4.4"
+            fill="none"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="stroke-on-success"
+          />
+        </>
+      );
     case ChatStatus.FAILED:
       return (
         <>
@@ -98,6 +107,7 @@ function StatusGlyph({ status }: { status: ChatStatus }) {
         </>
       );
     case ChatStatus.INTERRUPTED:
+    case ChatStatus.STOPPED:
       return (
         <>
           <circle cx="8" cy="8" r="7" fill="currentColor" />

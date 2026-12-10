@@ -173,7 +173,7 @@ Connect a [LiteLLM proxy](https://docs.litellm.ai/docs/simple_proxy) to use its 
 4. **API key header**: `Authorization`, or `x-litellm-api-key` if your proxy uses that header.
 5. Click **Connect**.
 
-**Models.** On save, the key reads its models from your proxy (`/v1/model/info`, or `/v1/models` on older proxies). Chat and image models are added; embedding, audio and other models are skipped. Synced models show **Synced** and come back on every save, so remove them in LiteLLM, not here. Click **Refresh models** on the key page to sync again after you change your proxy.
+**Models.** On save, the key reads its models from your proxy (`/v1/model/info`, or `/v1/models` on older proxies). Chat, image and embedding models are added; audio and other models are skipped. Synced models show **Synced** and come back on every save, so remove them in LiteLLM, not here. Click **Refresh models** on the key page to sync again after you change your proxy.
 
 Type model ids by hand in **Models** (comma-separated) when:
 
