@@ -94,7 +94,7 @@ function RunsStatusChart() {
               {t('Last 7 days')}
             </p>
             <p className="text-xs text-gray-11 tabular-nums">
-              {t('{count, plural, =1 {1 run} other {# runs}}', {
+              {t('runsCount', {
                 count: total,
               })}
             </p>

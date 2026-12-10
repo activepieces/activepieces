@@ -158,7 +158,7 @@ function actionCopy(action: RunAction) {
   const excludedNote =
     excluded > 0
       ? ` ${t(
-          '{count, plural, =1 {1 run you unchecked is left out.} other {# runs you unchecked are left out.}}',
+          'runsUncheckedLeftOut',
           { count: excluded },
         )}`
       : '';
@@ -169,14 +169,14 @@ function actionCopy(action: RunAction) {
         title: isAll
           ? t('Retry all matching runs on the latest version?')
           : t(
-              '{count, plural, =1 {Retry run on the latest version?} other {Retry # runs on the latest version?}}',
+              'retryRunsOnLatestTitle',
               { count },
             ),
         message:
           t(
             "Each run starts again from the trigger on the flow's latest version. Its steps run again, so anything they sent to other apps can be sent twice.",
           ) + excludedNote,
-        button: t('{count, plural, =1 {Retry run} other {Retry runs}}', {
+        button: t('retryRunsButton', {
           count,
         }),
       };
@@ -185,14 +185,14 @@ function actionCopy(action: RunAction) {
         title: isAll
           ? t('Retry all matching runs from the failed step?')
           : t(
-              '{count, plural, =1 {Retry run from the failed step?} other {Retry # runs from the failed step?}}',
+              'retryRunsFromFailedStepTitle',
               { count },
             ),
         message:
           t(
             'Each run continues from the step that failed, on the same version. The steps after it run again.',
           ) + excludedNote,
-        button: t('{count, plural, =1 {Retry run} other {Retry runs}}', {
+        button: t('retryRunsButton', {
           count,
         }),
       };
@@ -200,12 +200,12 @@ function actionCopy(action: RunAction) {
       return {
         title: isAll
           ? t('Cancel all matching runs?')
-          : t('{count, plural, =1 {Cancel run?} other {Cancel # runs?}}', {
+          : t('cancelRunsTitle', {
               count,
             }),
         message:
           t("Paused and queued runs stop and won't continue.") + excludedNote,
-        button: t('{count, plural, =1 {Cancel run} other {Cancel runs}}', {
+        button: t('cancelRunsButton', {
           count,
         }),
       };
@@ -213,14 +213,14 @@ function actionCopy(action: RunAction) {
       return {
         title: isAll
           ? t('Archive all matching runs?')
-          : t('{count, plural, =1 {Archive run?} other {Archive # runs?}}', {
+          : t('archiveRunsTitle', {
               count,
             }),
         message:
           t(
             'Archived runs are hidden from this list. Turn on Show archived to see them.',
           ) + excludedNote,
-        button: t('{count, plural, =1 {Archive run} other {Archive runs}}', {
+        button: t('archiveRunsButton', {
           count,
         }),
       };
