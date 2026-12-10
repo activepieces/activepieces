@@ -13,26 +13,21 @@ import {
   Globe,
   Activity,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  StatusDot,
+  AdminRowMenu,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { PlusIcon } from '@/components/icons/plus';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { PieceIcon } from '@/features/pieces';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -136,87 +131,44 @@ const SecretManagersPage = () => {
           const { configured, connected } = row.original.connection;
           if (!configured) {
             return (
-              <StatusDot status={SecretManagerStatus.NOT_CONFIGURED}>
-                {t('Not configured')}
-              </StatusDot>
+              <StatusBadge
+                status={SecretManagerStatus.NOT_CONFIGURED}
+                icon="auto"
+                text={t('Not configured')}
+              />
             );
           }
           if (connected) {
             return (
-              <StatusDot status={SecretManagerStatus.CONNECTED}>
-                {t('Connected')}
-              </StatusDot>
+              <StatusBadge
+                status={SecretManagerStatus.CONNECTED}
+                icon="auto"
+                text={t('Connected')}
+              />
             );
           }
           return (
-            <StatusDot status={SecretManagerStatus.DISCONNECTED}>
-              {t('Disconnected')}
-            </StatusDot>
+            <StatusBadge
+              status={SecretManagerStatus.DISCONNECTED}
+              icon="auto"
+              text={t('Disconnected')}
+            />
           );
         },
       },
       {
         id: 'actions',
-        cell: ({ row }) => {
-          const connection = row.original;
-          return (
-            <div className="flex items-center gap-1 justify-end">
-              <AddEditSecretManagerConnectionDialog connection={connection}>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t('Edit')}
-                  {...adminControl(
-                    AdminControl.SECRET_MANAGERS_CONNECTION_EDIT_OPEN,
-                  )}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-              </AddEditSecretManagerConnectionDialog>
-              <SecretManagerClearCacheButton connection={connection} />
-              <ConfirmationDeleteDialog
-                errorTitle={t("Couldn't delete connection")}
-                buttonText={t('Delete')}
-                pendingText={t('Deleting…')}
-                title={t('Delete connection')}
-                message={t(
-                  'Are you sure you want to delete this secret manager connection?',
-                )}
-                warning={t(
-                  'Deleting this secret manager connection will break all flows/app connections using it.',
-                )}
-                entityName={connection.name}
-                controlId={
-                  AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_CONFIRM
-                }
-                mutationFn={() =>
-                  deleteConnection({
-                    id: connection.id,
-                    name: connection.name,
-                  })
-                }
-              >
-                <div>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t('Delete')}
-                        {...adminControl(
-                          AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_OPEN,
-                        )}
-                      >
-                        <Trash className="size-4 text-danger-11" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{t('Delete')}</TooltipContent>
-                  </Tooltip>
-                </div>
-              </ConfirmationDeleteDialog>
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <SecretManagerRowActions
+            connection={row.original}
+            onDelete={() =>
+              deleteConnection({
+                id: row.original.id,
+                name: row.original.name,
+              })
+            }
+          />
+        ),
       },
     ],
     [deleteConnection],
@@ -236,9 +188,9 @@ const SecretManagersPage = () => {
         </AddEditSecretManagerConnectionDialog>
       </AdminPageHeader>
       <AdminDataTable
-        emptyStateTextTitle={t('No connections found')}
+        emptyStateTextTitle={t('No secret managers yet')}
         emptyStateTextDescription={t(
-          'Add a secret manager connection to manage your secrets',
+          'Connect one to keep connection secrets in your own vault.',
         )}
         emptyStateIcon={<KeyRound />}
         columns={columns}
@@ -256,28 +208,65 @@ const SecretManagersPage = () => {
 
 export default SecretManagersPage;
 
-const SecretManagerClearCacheButton = ({
+const SecretManagerRowActions = ({
   connection,
+  onDelete,
 }: {
   connection: SecretManagerConnectionWithStatus;
+  onDelete: () => Promise<unknown>;
 }) => {
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const { mutate: clearCache, isPending: isClearingCache } =
     secretManagersHooks.useClearCache();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          loading={isClearingCache}
-          aria-label={t('Clear cache')}
-          onClick={() => clearCache(connection.id)}
-          {...adminControl(AdminControl.SECRET_MANAGERS_CACHE_RUN)}
-        >
-          <RefreshCcw className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{t('Clear cache')}</TooltipContent>
-    </Tooltip>
+    <>
+      <AdminRowMenu
+        items={[
+          {
+            label: t('Edit'),
+            icon: Pencil,
+            onSelect: () => setEditOpen(true),
+            controlId: AdminControl.SECRET_MANAGERS_CONNECTION_EDIT_OPEN,
+          },
+          {
+            label: isClearingCache ? t('Clearing cache…') : t('Clear cache'),
+            icon: RefreshCcw,
+            disabled: isClearingCache,
+            onSelect: () => clearCache(connection.id),
+            controlId: AdminControl.SECRET_MANAGERS_CACHE_RUN,
+          },
+          {
+            label: t('Delete'),
+            icon: Trash,
+            destructive: true,
+            onSelect: () => setDeleteOpen(true),
+            controlId: AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_OPEN,
+          },
+        ]}
+      />
+      <AddEditSecretManagerConnectionDialog
+        connection={connection}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+      />
+      <ConfirmationDeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        errorTitle={t("Couldn't delete secret manager")}
+        buttonText={t('Delete')}
+        pendingText={t('Deleting…')}
+        title={t('Delete secret manager?')}
+        itemName={connection.name}
+        message={t(
+          'Connections that get their secrets from it will stop working, and so will the flows that use them.',
+        )}
+        entityName={connection.name}
+        controlId={AdminControl.SECRET_MANAGERS_CONNECTION_DELETE_CONFIRM}
+        mutationFn={async () => {
+          await onDelete();
+        }}
+      />
+    </>
   );
 };

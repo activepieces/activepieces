@@ -130,7 +130,7 @@ function McpToolTestingDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full max-w-xl flex flex-col max-h-[90vh]">
         <DialogHeader>
-          <DialogTitle className="px-0.5">{t('Set Sample Data')}</DialogTitle>
+          <DialogTitle className="px-0.5">{t('Set sample data')}</DialogTitle>
           <DialogDescription className="px-0.5">
             {t('Provide sample values for testing this tool trigger.')}
           </DialogDescription>
@@ -200,7 +200,7 @@ function McpToolTestingDialog({
                 {t('Cancel')}
               </Button>
               <Button type="submit" loading={isSavingMockdata}>
-                {t('Use Sample Data')}
+                {t('Use sample data')}
               </Button>
             </DialogFooter>
           </form>

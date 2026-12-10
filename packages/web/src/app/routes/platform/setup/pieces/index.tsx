@@ -142,17 +142,16 @@ export const PiecesListTab = () => {
                 />
                 {row.original.pieceType === PieceType.CUSTOM && (
                   <ConfirmationDeleteDialog
-                    errorTitle={t("Couldn't delete piece")}
+                    errorTitle={t("Couldn't delete app")}
                     buttonText={t('Delete')}
                     pendingText={t('Deleting…')}
                     successVerb="deleted"
-                    title={t('Delete {name}', { name: row.original.name })}
+                    title={t('Delete app?')}
+                    itemName={row.original.displayName}
                     entityName={row.original.displayName}
                     showToast
                     controlId={AdminControl.PIECES_DELETE_CONFIRM}
-                    message={t(
-                      'This will permanently delete this piece, all steps using it will fail.',
-                    )}
+                    message={t('Steps that use it will fail.')}
                     mutationFn={async () => {
                       await piecesApi.delete(row.original.id!);
                       await refetchPieces();

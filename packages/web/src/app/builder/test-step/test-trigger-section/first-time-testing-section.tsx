@@ -52,7 +52,7 @@ export const FirstTimeTestingSection = ({
             loading={isSaving}
           >
             <Dot animation={true} variant={'primary'}></Dot>
-            {t('Test Trigger')}
+            {t('Test trigger')}
           </Button>
         </TestButtonTooltip>
 
@@ -65,7 +65,7 @@ export const FirstTimeTestingSection = ({
               onClick={() => onSaveMockAsSampleData(mockData)}
               loading={isSaving}
             >
-              {t('Use Mock Data')}
+              {t('Use mock data')}
             </Button>
           </>
         )}
@@ -87,7 +87,7 @@ export const FirstTimeTestingSection = ({
             disabled={!isValid || isLoadingDynamicProperties}
           >
             <Dot animation={true} variant={'primary'}></Dot>
-            {t('Test Tool')}
+            {t('Test tool')}
           </Button>
         </TestButtonTooltip>
       </div>
@@ -106,7 +106,7 @@ export const FirstTimeTestingSection = ({
           disabled={!isValid || isLoadingDynamicProperties}
         >
           <Dot animation={true} variant={'primary'}></Dot>
-          {t('Load Sample Data')}
+          {t('Load sample data')}
         </Button>
       </TestButtonTooltip>
     </div>

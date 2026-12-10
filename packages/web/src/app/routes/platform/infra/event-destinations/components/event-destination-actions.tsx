@@ -1,6 +1,6 @@
 import { EventDestination } from '@activepieces/shared';
 import { t } from 'i18next';
-import { MoreVertical, Pencil, Trash } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -10,6 +10,7 @@ import {
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuContent,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -23,6 +24,7 @@ const EventDestinationActions = ({
   destination: EventDestination;
 }) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
@@ -32,11 +34,16 @@ const EventDestinationActions = ({
         onOpenChange={setDropdownOpen}
       >
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={t('Open menu')}>
-            <MoreVertical className="h-4 w-4" />
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="text-gray-11"
+            aria-label={t('More actions')}
+          >
+            <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent align="end">
           <DropdownMenuItem
             {...adminControl(
               AdminControl.EVENT_DESTINATIONS_DESTINATION_EDIT_OPEN,
@@ -49,38 +56,39 @@ const EventDestinationActions = ({
             </Link>
           </DropdownMenuItem>
 
-          <ConfirmationDeleteDialog
-            errorTitle={t("Couldn't delete destination")}
-            title={t('Delete destination')}
-            message={t('Events will stop being sent to this destination.')}
-            entityName={t('Destination')}
-            buttonText={t('Delete')}
-            pendingText={t('Deleting…')}
-            successVerb="deleted"
-            showToast
-            mutationFn={() =>
-              eventDestinationsCollectionUtils.delete([destination.id])
-            }
-            isDanger
-            controlId={
-              AdminControl.EVENT_DESTINATIONS_DESTINATION_DELETE_CONFIRM
-            }
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            {...adminControl(
+              AdminControl.EVENT_DESTINATIONS_DESTINATION_DELETE_OPEN,
+            )}
+            variant="destructive"
+            onSelect={() => {
+              setDropdownOpen(false);
+              setDeleteOpen(true);
+            }}
           >
-            <DropdownMenuItem
-              {...adminControl(
-                AdminControl.EVENT_DESTINATIONS_DESTINATION_DELETE_OPEN,
-              )}
-              variant="destructive"
-              onSelect={(e) => {
-                e.preventDefault();
-              }}
-            >
-              <Trash className="h-4 w-4 mr-2" />
-              {t('Delete')}
-            </DropdownMenuItem>
-          </ConfirmationDeleteDialog>
+            <Trash className="h-4 w-4 mr-2" />
+            {t('Delete')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ConfirmationDeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        errorTitle={t("Couldn't delete destination")}
+        title={t('Delete destination?')}
+        itemName={destination.url}
+        message={t('Events will stop being sent to it.')}
+        entityName={t('Destination')}
+        buttonText={t('Delete')}
+        pendingText={t('Deleting…')}
+        successVerb="deleted"
+        showToast
+        mutationFn={() =>
+          eventDestinationsCollectionUtils.delete([destination.id])
+        }
+        controlId={AdminControl.EVENT_DESTINATIONS_DESTINATION_DELETE_CONFIRM}
+      />
     </div>
   );
 };

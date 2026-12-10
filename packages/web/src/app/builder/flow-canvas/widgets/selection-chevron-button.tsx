@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { ChevronDown } from 'lucide-react';
 import { useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,6 +15,7 @@ const showChevronNextToSelection = (targetDiv: HTMLElement) => {
     <Button
       variant="outline"
       size="icon"
+      aria-label={t('Selection actions')}
       className="absolute top-[10px] -left-10 z-50"
       {...{
         [`data-${flowCanvasConsts.SELECTION_RECT_CHEVRON_ATTRIBUTE}`]: true,

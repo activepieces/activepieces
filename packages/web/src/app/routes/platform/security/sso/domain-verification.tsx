@@ -145,7 +145,7 @@ const DomainEntry = ({
             loading={isPending}
             disabled={!form.formState.isValid}
           >
-            {t('Continue')}
+            {t('Add domain')}
           </Button>
         </FormActions>
       </form>

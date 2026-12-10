@@ -44,11 +44,17 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
   ),
   DropdownMenuItem: ({
     children,
-    onSelect: _onSelect,
+    onSelect,
     variant: _variant,
-  }: React.PropsWithChildren<{ onSelect?: unknown; variant?: string }>) => (
-    <div role="menuitem">{children}</div>
+  }: React.PropsWithChildren<{
+    onSelect?: (event: Event) => void;
+    variant?: string;
+  }>) => (
+    <div role="menuitem" onClick={() => onSelect?.(new Event('select'))}>
+      {children}
+    </div>
   ),
+  DropdownMenuSeparator: () => null,
 }));
 
 vi.mock('@/components/ui/dialog', async () => {

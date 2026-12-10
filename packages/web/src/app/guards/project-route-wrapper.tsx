@@ -29,7 +29,7 @@ export const TokenCheckerWrapper: React.FC<{ children: React.ReactNode }> = ({
     projectCollectionUtils.useHasAccessToProject(projectIdFromParams);
 
   if (!hasAccessToProject) {
-    toast.error(t('Invalid Access'), {
+    toast.error(t('Invalid access'), {
       description: t(
         'You tried to access a project that you do not have access to.',
       ),

@@ -34,14 +34,15 @@ export const DeleteFolderDialog = ({
     <ConfirmationDeleteDialog
       open={true}
       onOpenChange={onOpenChange}
-      title={t('Delete folder "{name}"?', { name: folder.displayName })}
+      title={t('Delete folder?')}
+      itemName={folder.displayName}
       message={describeContents({
         flows: folder.numberOfFlows,
         tables: folder.numberOfTables,
         agents: agentCount,
       })}
       mutationFn={() => onConfirm(folder)}
-      buttonText={t('Delete folder')}
+      buttonText={t('Delete')}
       warning={
         agentsQuery.isError
           ? t(

@@ -6,7 +6,7 @@ import {
 import { t } from 'i18next';
 import React, { useEffect, useRef, useState } from 'react';
 
-import { StatusDot, adminSurface } from '@/app/components/admin';
+import { StatusDot } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
@@ -544,11 +544,7 @@ export function FlowRow({
 }
 
 export function Frame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className={cn(adminSurface.listFrame, 'overflow-x-auto')}>
-      {children}
-    </div>
-  );
+  return <div className="overflow-x-auto">{children}</div>;
 }
 
 function projectSelectable(row: WorkerGroupProjectAssignment): SelectableRow {

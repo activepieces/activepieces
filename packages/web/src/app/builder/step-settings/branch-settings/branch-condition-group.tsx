@@ -51,7 +51,7 @@ const BranchConditionGroup = React.memo(
         )}
         {fields.map((condition, conditionIndex) => (
           <React.Fragment key={condition.id}>
-            {conditionIndex > 0 && <div>{t('And If')}</div>}
+            {conditionIndex > 0 && <div>{t('And if')}</div>}
             <BranchSingleCondition
               groupIndex={groupIndex}
               readonly={readonly}

@@ -10,7 +10,6 @@ import {
 import { t } from 'i18next';
 import { Gem } from 'lucide-react';
 
-import nonFreePlanBg from '@/assets/img/custom/non-free-plan-bg.jpg';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,49 +68,27 @@ export const CurrentSubscriptionCard = ({
     );
   }
 
-  if (isPaid) {
-    return (
-      <div
-        data-theme="light"
-        className="flex flex-col gap-6 rounded-xl bg-cover bg-center p-5"
-        style={{ backgroundImage: `url(${nonFreePlanBg})` }}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-2xl font-semibold text-gray-12">
-            {planName}
-          </span>
-          <Badge className="border-0 bg-panel text-accent-11 shadow-edge">
+  const canUpgrade = info.plan.plan !== PlanName.ENTERPRISE;
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border bg-panel p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-gray-11">{t('Current plan')}</span>
+        {isPaid && (
+          <Badge variant="outline">
             {isYearly ? t('Yearly') : t('Monthly')}
           </Badge>
-        </div>
+        )}
+      </div>
+      <div className="text-2xl font-semibold">{planName}</div>
+      {canUpgrade && (
         <Button
           {...adminControl(AdminControl.BILLING_UPGRADE_OPEN)}
-          className="w-full text-gray-12 shadow-edge"
+          className="w-full"
           onClick={onExplorePlans}
-          variant={'outline'}
         >
           {t('Upgrade')}
         </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn(
-        'flex flex-col gap-4 rounded-xl border border-accent-6 p-5',
-        'bg-accent-3',
       )}
-    >
-      <span className="text-sm text-gray-11">{t('Current plan')}</span>
-      <div className="text-2xl font-semibold">{planName}</div>
-      <Button
-        {...adminControl(AdminControl.BILLING_UPGRADE_OPEN)}
-        className="w-full"
-        onClick={onExplorePlans}
-      >
-        {t('Upgrade')}
-      </Button>
     </div>
   );
 };
@@ -127,13 +104,11 @@ export function SelfServeTrialBillingStatus() {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border border-accent-6 bg-accent-2 px-5 py-5',
+        'flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl border bg-panel px-5 py-5',
         enterpriseMotion.appear,
       )}
     >
-      <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent-3 text-accent-11">
-        <Gem className="size-5" />
-      </div>
+      <Gem className="size-5 shrink-0 text-gray-11" />
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <span className="text-base font-semibold">
           {t('Try the Enterprise plan free for {days} days', {
@@ -142,7 +117,7 @@ export function SelfServeTrialBillingStatus() {
         </span>
         <span className="max-w-3xl text-sm text-pretty text-gray-11">
           {t(
-            'Single sign-on, audit logs, your own AI providers and more, for everyone on your platform. No credit card, nothing to cancel.',
+            'Single sign-on, audit log, your own AI providers and more, for everyone in your organization. No credit card, nothing to cancel.',
           )}
         </span>
       </div>
@@ -169,7 +144,7 @@ export function SelfServeTrialSalesLink({
   return (
     <Button variant={variant} size={size} className={className} asChild>
       <a {...salesLink}>
-        {t('Talk to sales')}
+        {t('Contact sales')}
         <span className="sr-only"> {t('(opens in a new tab)')}</span>
       </a>
     </Button>

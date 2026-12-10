@@ -33,15 +33,16 @@ const ApFieldActionMenuItemRenderer = ({
     case FieldActionType.DELETE:
       return (
         <ConfirmationDeleteDialog
-          title={t('Delete field "{name}"?', { name: field.name })}
+          title={t('Delete field?')}
+          itemName={field.name}
           message={t(
-            "Its value in every record is deleted. Flows that use this field may fail. This can't be undone.",
+            'Its value in every record will be deleted too. Flows that use it may fail.',
           )}
           mutationFn={async () => {
             await deleteField(field.index);
           }}
           entityName={t('field')}
-          buttonText={t('Delete field')}
+          buttonText={t('Delete')}
         >
           <DropdownMenuItem
             onSelect={(e) => {

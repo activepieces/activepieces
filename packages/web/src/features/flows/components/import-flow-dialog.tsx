@@ -265,7 +265,7 @@ const ImportFlowDialog = (
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <div className="flex flex-col gap-3">
-            <DialogTitle>{t('Import Flow')}</DialogTitle>
+            <DialogTitle>{t('Import flow')}</DialogTitle>
           </div>
         </DialogHeader>
         <div className="flex flex-col gap-4">

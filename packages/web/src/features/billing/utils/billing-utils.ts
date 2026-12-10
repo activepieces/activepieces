@@ -33,10 +33,10 @@ function isPaidPlan(planName: string | null | undefined): planName is string {
 }
 
 function planDisplayName(info: PlanDisplayNameInfo | undefined): string {
-  return (
+  const name =
     info?.autumnPlanName ??
-    (info && isPaidPlan(info.plan.plan) ? info.plan.plan : t('Free'))
-  );
+    (info && isPaidPlan(info.plan.plan) ? info.plan.plan : t('Free'));
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function isYearlyPlan(info: IsYearlyPlanInfo): boolean {

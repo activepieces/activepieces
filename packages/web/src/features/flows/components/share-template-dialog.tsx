@@ -94,7 +94,7 @@ const ShareTemplateDialog: React.FC<{
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Share Template')}</DialogTitle>
+          <DialogTitle>{t('Share template')}</DialogTitle>
           <DialogDescription className="flex flex-col gap-2">
             <span>
               {t(

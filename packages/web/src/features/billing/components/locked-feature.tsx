@@ -49,12 +49,10 @@ export function SelfServeTrialLockedActions({
   const plan = usePlanThatHasFeature(featureKey);
   const { openDialog } = billingDialogHooks.useSelfServeTrialDialogStore();
   const upgradeClick = useUpgradeClick();
-  const explorePlans = (variant: 'default' | 'outline' | 'link') => (
+  const upgrade = (
     <Button
       {...adminControl(AdminControl.TRIAL_PLANS_OPEN)}
-      variant={variant}
       size={buttonSize}
-      className={variant === 'link' ? 'h-auto p-0' : undefined}
       onClick={() => {
         onAction?.();
         upgradeClick({
@@ -64,19 +62,37 @@ export function SelfServeTrialLockedActions({
         });
       }}
     >
-      {t('Explore plans')}
+      {t('Upgrade')}
     </Button>
   );
-
-  const salesLink = (variant: 'default' | 'link') => (
+  const learnMore = (href: string) => (
+    <Button variant={secondary} size={buttonSize} asChild>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={secondary === 'link' ? 'h-auto p-0' : undefined}
+      >
+        {t('Learn more')}
+        <span className="sr-only"> {t('(opens in a new tab)')}</span>
+      </a>
+    </Button>
+  );
+  const contactSales = (
     <SelfServeTrialSalesLink
       locationInWebApp={SalesLinkLocationInWebApp.LOCKED_FEATURE}
-      variant={variant}
+      variant="default"
       size={buttonSize}
-      className={variant === 'link' ? 'h-auto p-0' : undefined}
       featureKey={featureKey}
       onClick={onAction}
     />
+  );
+  // One order on every lock: secondary "Learn more" first, primary last.
+  const actions = (primary: ReactNode, docsUrl: string) => (
+    <div className="flex flex-wrap items-center gap-2">
+      {learnMore(docsUrl)}
+      {primary}
+    </div>
   );
 
   switch (actionWhenLocked) {
@@ -95,8 +111,7 @@ export function SelfServeTrialLockedActions({
             !small && '@3xl:flex-col @3xl:items-end @3xl:gap-y-1.5',
           )}
         >
-          <div className="flex flex-wrap items-center gap-2">
-            {explorePlans(secondary)}
+          {actions(
             <Button
               {...adminControl(AdminControl.TRIAL_START_OPEN)}
               size={buttonSize}
@@ -106,8 +121,9 @@ export function SelfServeTrialLockedActions({
               }}
             >
               {t('Start free trial')}
-            </Button>
-          </div>
+            </Button>,
+            PRICING_URL,
+          )}
           {!small && (
             <span className="text-xs text-gray-11">
               {t('{days}-day Enterprise plan trial. No credit card.', {
@@ -121,38 +137,19 @@ export function SelfServeTrialLockedActions({
       if (!showContactSales) {
         return null;
       }
-      return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <a
-            href={enterpriseDocs.switchToEnterpriseUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-medium text-accent-11 hover:underline"
-          >
-            {t('How to switch to the Enterprise edition')}
-          </a>
-          {salesLink('default')}
-        </div>
-      );
+      return actions(contactSales, enterpriseDocs.switchToEnterpriseUrl);
     case ActionWhenLocked.UPGRADE_AFTER_TRIAL:
     case ActionWhenLocked.UPGRADE:
-      if (plan.planThatHasFeature !== PlanName.ENTERPRISE) {
-        return (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {salesLink('link')}
-            {explorePlans('default')}
-          </div>
-        );
-      }
-
-      return (
-        <div className="flex flex-wrap items-center gap-2">
-          {explorePlans(secondary)}
-          {salesLink('default')}
-        </div>
+      return actions(
+        plan.planThatHasFeature === PlanName.ENTERPRISE
+          ? contactSales
+          : upgrade,
+        PRICING_URL,
       );
   }
 }
+
+const PRICING_URL = 'https://www.activepieces.com/pricing';
 
 export function LockedFeatureRow({
   unlocked,

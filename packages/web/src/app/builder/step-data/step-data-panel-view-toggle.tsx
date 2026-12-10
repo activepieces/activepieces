@@ -19,7 +19,7 @@ const StepDataPanelViewToggle = ({
 
   const isSplit = stepDataPanelView === 'split';
   const ToggleIcon = isSplit ? PanelBottom : PanelRight;
-  const toggleLabel = isSplit ? t('Bottom Panel') : t('Side by Side');
+  const toggleLabel = isSplit ? t('Bottom panel') : t('Side by side');
 
   return (
     <Button

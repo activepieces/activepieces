@@ -78,7 +78,7 @@ const EditableStepName: React.FC<EditableStepNameProps> = ({
             }}
             readonly={readonly}
             value={branchName}
-            tooltipContent={readonly ? '' : t('Edit Branch Name')}
+            tooltipContent={readonly ? '' : t('Edit branch name')}
             isEditing={isEditingStepOrBranchName}
             setIsEditing={setIsEditingStepOrBranchName}
           />
@@ -107,7 +107,7 @@ const EditableStepName: React.FC<EditableStepNameProps> = ({
                         }
                       }
                 }
-                aria-label={readonly ? undefined : t('Edit Step Name')}
+                aria-label={readonly ? undefined : t('Edit step name')}
                 className={cn(
                   'flex items-center gap-1.5 min-w-0',
                   !readonly &&
@@ -163,13 +163,13 @@ const EditableStepName: React.FC<EditableStepNameProps> = ({
                 size="icon-xs"
                 className="text-gray-11 hover:text-gray-12"
                 onClick={handleStartEditing}
-                aria-label={t('Edit Branch Name')}
+                aria-label={t('Edit branch name')}
               >
                 <Pencil className="size-3.5" />
               </Button>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {t('Edit Branch Name')}
+              {t('Edit branch name')}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>

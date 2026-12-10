@@ -62,7 +62,7 @@ export const Success = () => {
           icon: TrendingDown,
           iconBg: 'bg-warning-3',
           iconColor: 'text-warning-11',
-          title: t('Plan Downgraded'),
+          title: t('Plan downgraded'),
           description: t('Subscription updated successfully'),
         };
       case 'create':
@@ -127,7 +127,7 @@ export const Success = () => {
 
             <div className="flex flex-col gap-3 pt-2">
               <Button onClick={() => leave('/')} className="w-full">
-                {t('Go to Dashboard')}
+                {t('Go to dashboard')}
               </Button>
 
               <Button
@@ -135,7 +135,7 @@ export const Success = () => {
                 variant="outline"
                 className="w-full"
               >
-                {t('View Billing Details')}
+                {t('View billing details')}
               </Button>
             </div>
 

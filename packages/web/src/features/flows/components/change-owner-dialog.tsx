@@ -89,7 +89,7 @@ const ChangeOwnerDialog = ({
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Change Flow Owner')}</DialogTitle>
+          <DialogTitle>{t('Change flow owner')}</DialogTitle>
           <DialogDescription>
             {t('Select a team member to take ownership of this flow.')}
           </DialogDescription>
@@ -111,7 +111,7 @@ const ChangeOwnerDialog = ({
                     }
                   >
                     <SelectTrigger>
-                      <SelectValue placeholder={t('Select Owner')} />
+                      <SelectValue placeholder={t('Select owner')} />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>

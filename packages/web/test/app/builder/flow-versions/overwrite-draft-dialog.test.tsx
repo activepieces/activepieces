@@ -68,14 +68,14 @@ describe('OverwriteDraftDialog', () => {
     await waitFor(() => {
       expect(overwrite.hasAttribute('disabled')).toBe(true);
     });
-    expect(screen.getByText('Overwrite Draft')).toBeTruthy();
+    expect(screen.getByText('Overwrite draft')).toBeTruthy();
     expect(flowsApiMock.update).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
 
     pendingEdits.resolve();
 
     await waitFor(() => {
-      expect(screen.queryByText('Overwrite Draft')).toBeNull();
+      expect(screen.queryByText('Overwrite draft')).toBeNull();
     });
     expect(flowsApiMock.update).toHaveBeenCalledTimes(1);
     expect(onConfirm).toHaveBeenCalledTimes(1);

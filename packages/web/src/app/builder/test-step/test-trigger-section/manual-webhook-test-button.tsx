@@ -29,7 +29,7 @@ export const ManualWebhookTestButton = ({
           setIsWebhookTestingDialogOpen(true);
         }}
       >
-        {t('Generate Sample Data')}
+        {t('Generate sample data')}
       </Button>
 
       <TestWebhookDialog

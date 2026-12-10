@@ -79,7 +79,7 @@ const AddNpmDialog = ({ children, onAdd }: AddNpmDialogProps) => {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{t('Add NPM Package')}</DialogTitle>
+          <DialogTitle>{t('Add npm package')}</DialogTitle>
           <DialogDescription>
             {t('Type the name of the npm package you want to add.')}
           </DialogDescription>
@@ -94,7 +94,7 @@ const AddNpmDialog = ({ children, onAdd }: AddNpmDialogProps) => {
               name="packageName"
               render={({ field }) => (
                 <FormItem>
-                  <Label htmlFor="packageName">{t('Package Name')}</Label>
+                  <Label htmlFor="packageName">{t('Package name')}</Label>
                   <Input
                     {...field}
                     id="packageName"

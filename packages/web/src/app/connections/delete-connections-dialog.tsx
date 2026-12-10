@@ -41,7 +41,8 @@ function DeleteConnectionsDialog({
   ).length;
   const restCount = flows.length + agents.length - onCount;
   const breaksFlowsThatAreOn = onCount > 0;
-  const confirmText = !breaksFlowsThatAreOn
+  // Type the name when the dialog lists flows or agents that will break.
+  const confirmText = !stillUsed
     ? undefined
     : connections.length === 1
     ? connections[0].displayName

@@ -52,11 +52,11 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
         </Button>
       </SettingsRow>
       <ConfirmationDeleteDialog
-        errorTitle={t("Couldn't delete platform")}
+        errorTitle={t("Couldn't delete organization")}
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         contentClassName={adminLayout.dialog.sm}
-        title={t('Delete organization')}
+        title={t('Delete organization?')}
         message={
           <span className="flex flex-col gap-3">
             <span className="text-gray-12 font-medium">
@@ -79,7 +79,7 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
           </span>
         }
         confirmText={confirmationTarget}
-        buttonText={t('Delete organization')}
+        buttonText={t('Delete')}
         pendingText={t('Deleting…')}
         controlId={AdminControl.GENERAL_PLATFORM_DELETE_CONFIRM}
         mutationFn={() => deletePlatform()}

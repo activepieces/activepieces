@@ -139,7 +139,7 @@ const TestStepSectionImplementation = React.memo(
                   className="bg-accent-9 text-on-accent hover:bg-accent-9/90"
                 >
                   <Play className="size-3.5 fill-current" />
-                  {t('Test Step')}
+                  {t('Test step')}
                 </Button>
               </TestButtonTooltip>
             </div>

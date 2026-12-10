@@ -63,7 +63,7 @@ const ActionErrorHandlingForm = React.memo(
                       onCheckedChange={field.onChange}
                     />
                   </FormControl>
-                  <span>{t('Add Error Handler')}</span>
+                  <span>{t('Add error handler')}</span>
                 </FormLabel>
                 <ReadMoreDescription
                   text={t(
@@ -92,7 +92,7 @@ const ActionErrorHandlingForm = React.memo(
                       onCheckedChange={field.onChange}
                     />
                   </FormControl>
-                  <span>{t('Retry on Failure')}</span>
+                  <span>{t('Retry on failure')}</span>
                 </FormLabel>
                 <ReadMoreDescription
                   text={t('Retries up to 4 times before failing the step.')}

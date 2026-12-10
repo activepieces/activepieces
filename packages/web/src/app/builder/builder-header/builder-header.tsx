@@ -174,7 +174,6 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
     !isRunView &&
     versionStatus === FlowVersionStatus.UNPUBLISHED_CHANGES;
   const showBack = !embedState.isEmbedded;
-  const showLeft = !embedState.hidePageHeader;
 
   const historyTab =
     isRunView && canReadRuns
@@ -246,9 +245,9 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
   return (
     <header className="@container select-none border-b border-gray-6 bg-gray-1">
       <div className="flex h-12 items-center gap-4 px-2 @max-xl:gap-2">
-        <div className="flex min-w-0 grow items-center gap-1">
+        <div className="flex min-w-8 grow items-center gap-1">
           {embedState.isEmbedded && <HomeButton />}
-          {showLeft && showBack && !embedState.disableNavigationInBuilder && (
+          {showBack && !embedState.disableNavigationInBuilder && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -265,30 +264,28 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
               </TooltipContent>
             </Tooltip>
           )}
-          {showLeft && (
-            <nav
-              aria-label={t('Breadcrumb')}
-              className="flex min-w-0 items-center gap-1 text-sm"
-            >
-              {!embedState.disableNavigationInBuilder && (
-                <>
-                  <button
-                    type="button"
-                    onClick={goToFlowsPage}
-                    className="min-w-0 max-w-48 truncate rounded-md px-1 text-gray-11 hover:text-gray-12 @max-3xl:hidden"
-                  >
-                    {getProjectName(project)}
-                  </button>
-                  {!embedState.hideFlowNameInBuilder && (
-                    <span aria-hidden className="text-gray-11 @max-3xl:hidden">
-                      /
-                    </span>
-                  )}
-                </>
-              )}
-              {flowName}
-            </nav>
-          )}
+          <nav
+            aria-label={t('Breadcrumb')}
+            className="flex min-w-0 items-center gap-1 text-sm"
+          >
+            {!embedState.disableNavigationInBuilder && (
+              <>
+                <button
+                  type="button"
+                  onClick={goToFlowsPage}
+                  className="min-w-0 max-w-48 truncate rounded-md px-1 text-gray-11 hover:text-gray-12 @max-3xl:hidden"
+                >
+                  {getProjectName(project)}
+                </button>
+                {!embedState.hideFlowNameInBuilder && (
+                  <span aria-hidden className="text-gray-11 @max-3xl:hidden">
+                    /
+                  </span>
+                )}
+              </>
+            )}
+            {flowName}
+          </nav>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">
@@ -301,7 +298,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
             </div>
           )}
           <div
-            className="flex min-w-0 items-center gap-2 px-1 @max-xl:px-0"
+            className="flex shrink-0 items-center gap-2 px-1 @max-xl:px-0"
             data-ai-field={aiHighlightKey.flowStatus(flow.id)}
           >
             {run ? (
@@ -317,7 +314,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
           </div>
           {showOnSwitch && (
             <div
-              className={cn('border-l border-gray-6 pl-3', {
+              className={cn('shrink-0 border-l border-gray-6 pl-3', {
                 'border-0 pl-0': isNarrow,
               })}
             >

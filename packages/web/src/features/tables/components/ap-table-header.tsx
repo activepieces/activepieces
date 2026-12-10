@@ -353,12 +353,13 @@ export function ApTableHeader({
       <ConfirmationDeleteDialog
         open={deleteTableOpen}
         onOpenChange={setDeleteTableOpen}
-        title={t('Delete table "{name}"?', { name: tableName })}
+        title={t('Delete table?')}
+        itemName={tableName}
         message={t(
-          '{count, plural, =0 {The table and its fields are deleted. Flows that use this table will fail.} =1 {The table and its 1 record are deleted. Flows that use this table will fail.} other {The table and its # records are deleted. Flows that use this table will fail.}}',
+          '{count, plural, =0 {Its fields will be deleted too. Flows that use it will fail.} =1 {Its 1 record will be deleted too. Flows that use it will fail.} other {Its # records will be deleted too. Flows that use it will fail.}}',
           { count: records.length },
         )}
-        buttonText={t('Delete table')}
+        buttonText={t('Delete')}
         confirmText={tableName}
         mutationFn={async () => {
           await tablesApi.delete(table.id);
@@ -373,7 +374,7 @@ export function ApTableHeader({
           { count: selectedCount },
         )}
         message={t("This can't be undone.")}
-        buttonText={t('Delete records')}
+        buttonText={t('Delete')}
         mutationFn={deleteSelectedRecords}
       />
     </header>

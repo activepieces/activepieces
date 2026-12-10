@@ -91,12 +91,12 @@ export const UsersCard = ({ info, feature, className }: UsersCardProps) => {
             {hasAdditionalSeats ? (
               <>
                 <Pencil className="size-4" />
-                {t('Manage Seats')}
+                {t('Manage seats')}
               </>
             ) : (
               <>
                 <Plus className="size-4" />
-                {t('Add Seats')}
+                {t('Add seats')}
               </>
             )}
           </Button>

@@ -5,7 +5,7 @@ import {
   FlowVersionState,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { EllipsisVertical, Eye, Pencil } from 'lucide-react';
+import { MoreHorizontal, Eye, Pencil } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
@@ -129,11 +129,12 @@ const FlowVersionDetailsCard = React.memo(
             <Button
               variant="ghost"
               disabled={isPending}
-              size="icon-sm"
+              size="icon-xs"
+              className="text-gray-11"
               data-testid="flow-version-menu"
-              aria-label={t('Actions')}
+              aria-label={t('More actions')}
             >
-              <EllipsisVertical className="size-4" />
+              <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-44" align="end">

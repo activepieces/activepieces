@@ -25,7 +25,7 @@ describe('billingUtils.planDisplayName', () => {
         autumnPlanName: null,
         plan: { plan: 'plus' },
       }),
-    ).toBe('plus');
+    ).toBe('Plus');
   });
 
   it('says Free for the free plan, no plan, or no billing info', () => {

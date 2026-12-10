@@ -181,7 +181,7 @@ export const NewApiKeyDialog = ({
                   loadingText={t('Creating…')}
                   {...adminControl(AdminControl.API_KEYS_API_KEY_SUBMIT)}
                 >
-                  {t('Create')}
+                  {t('Create API key')}
                 </Button>
               </DialogFooter>
             </form>

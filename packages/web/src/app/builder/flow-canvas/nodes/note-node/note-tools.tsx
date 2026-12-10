@@ -44,6 +44,7 @@ export const NoteTools = ({ editor, currentColor, id }: NoteToolsProps) => {
             <Button
               variant="ghost"
               size="icon"
+              aria-label={t('Delete note')}
               onClick={() => {
                 deleteNote(id);
               }}
@@ -134,13 +135,11 @@ const ColorButton = forwardRef<HTMLButtonElement, ColorButtonProps>(
         variant="ghost"
         size="icon"
         role="button"
+        aria-label={t('Note color')}
         className={cn('size-5 shrink-0 grow flex items-center justify-center', {
           'size-6': big,
         })}
         onClick={onClick}
-        onFocus={() => {
-          console.log('focus');
-        }}
       >
         <div
           className={cn(

@@ -12,21 +12,15 @@ import {
   Shield,
   Clock,
   Activity,
-  Info,
   Mail,
   Hash,
 } from 'lucide-react';
 
-import { StatusDot } from '@/app/components/admin';
 import { RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { MemberStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
@@ -56,16 +50,6 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
 
       return (
         <div className="flex items-center gap-2">
-          {isInvitation && (
-            <Tooltip>
-              <TooltipTrigger>
-                <Info className="size-4 text-gray-11" />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{t('Invited')}</p>
-              </TooltipContent>
-            </Tooltip>
-          )}
           <div
             className={cn(
               'flex flex-col gap-0.5',
@@ -190,13 +174,21 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
       const status = getUserRowStatus(row.original);
       if (status === INVITED_USER_STATUS) {
         return (
-          <StatusDot status={MemberStatus.INVITED}>{t('Invited')}</StatusDot>
+          <StatusBadge
+            status={MemberStatus.INVITED}
+            icon="auto"
+            text={t('Invited')}
+          />
         );
       }
       return (
-        <StatusDot status={status}>
-          {status === UserStatus.ACTIVE ? t('Activated') : t('Deactivated')}
-        </StatusDot>
+        <StatusBadge
+          status={status}
+          icon="auto"
+          text={
+            status === UserStatus.ACTIVE ? t('Activated') : t('Deactivated')
+          }
+        />
       );
     },
   },

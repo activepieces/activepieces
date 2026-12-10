@@ -15,7 +15,7 @@ describe('StepDataPanelHeader', () => {
     );
 
     expect(view).toContain('Paused');
-    expect(view).not.toContain('Success');
+    expect(view).not.toContain('Succeeded');
     expect(view).not.toContain('bg-success-3');
   });
 
@@ -42,7 +42,7 @@ describe('StepDataPanelHeader', () => {
       <StepDataPanelHeader status="success" viewMode="run" />,
     );
 
-    expect(view).toContain('Success');
+    expect(view).toContain('Succeeded');
     expect(view).toContain('bg-success-3');
   });
 });

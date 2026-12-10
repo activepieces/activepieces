@@ -765,7 +765,7 @@ function determineInitiallySelectedStep(
 }
 const getStepDisplayName = (step: Step): string => {
   return step.type === FlowTriggerType.EMPTY
-    ? t('Select Trigger')
+    ? t('Select trigger')
     : step.displayName;
 };
 

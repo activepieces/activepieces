@@ -82,7 +82,7 @@ function groups(): PermissionGroup[] {
       rows: [
         {
           key: 'app-connections',
-          label: t('App connections'),
+          label: t('Connections'),
           view: Permission.READ_APP_CONNECTION,
           edit: Permission.WRITE_APP_CONNECTION,
         },

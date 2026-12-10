@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -67,14 +66,9 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
       open={props.open}
       onOpenChange={props.onOpenChange}
     >
-      <DialogContent>
+      <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('Create project')}</DialogTitle>
-          <DialogDescription>
-            {t(
-              'Set up a new project to organize your automations and connections.',
-            )}
-          </DialogDescription>
         </DialogHeader>
         {(!isLoadingConnections || !globalConnectionsEnabled) && (
           <NewProjectForm
@@ -216,7 +210,7 @@ const NewProjectForm = ({
             render={({ field }) => (
               <FormItem className="grid space-y-2">
                 <Label htmlFor="alertReceiverEmail">
-                  {t('Alert Receiver Email')}
+                  {t('Failure alert email')}
                 </Label>
                 <Input
                   {...field}
@@ -263,7 +257,7 @@ const NewProjectForm = ({
                 <FormItem className="grid space-y-2">
                   <Label>{t('Connections shared with this project')}</Label>
                   <MultiSelectPieceProperty
-                    placeholder={t('Select global connections')}
+                    placeholder={t('Select connections')}
                     options={
                       globalConnections.map((connection) => ({
                         value: connection.externalId,

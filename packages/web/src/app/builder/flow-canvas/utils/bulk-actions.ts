@@ -84,7 +84,7 @@ export async function pasteNodes(
     applyOperation(request);
   });
   if (addOperations.length === 0) {
-    toast(t('No Steps Pasted'), {
+    toast(t('No steps pasted'), {
       description: t(
         'Please make sure you have copied a step(s) and allowed permission to your clipboard',
       ),

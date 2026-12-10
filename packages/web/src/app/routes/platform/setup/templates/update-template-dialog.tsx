@@ -46,12 +46,18 @@ export const UpdateTemplateDialog = ({
   children,
   onDone,
   template,
+  open: controlledOpen,
+  onOpenChange,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
   onDone: () => void;
   template: Template;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) => {
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
   const [fileInputKey, setFileInputKey] = useState(0);
   const form = useForm<UpdateFlowTemplateSchema>({
     defaultValues: {
@@ -122,7 +128,7 @@ export const UpdateTemplateDialog = ({
         }
       }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
           <DialogTitle>{t('Update template')}</DialogTitle>

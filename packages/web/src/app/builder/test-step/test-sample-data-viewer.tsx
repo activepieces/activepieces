@@ -324,11 +324,11 @@ const RetestActionBar = ({
         disabled={disabled}
         keyboardShortcut="G"
         onKeyboardShortcut={onRetest}
-        className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+        className="w-full justify-center"
         size="sm"
       >
         <Play className="size-4 fill-current" />
-        {t('Retest Step')}
+        {t('Retest step')}
       </Button>
     </TestButtonTooltip>
   </div>
@@ -351,11 +351,11 @@ const CancelTestingBar = ({ onCancel }: CancelTestingBarProps) => (
       onClick={onCancel}
       disabled={!onCancel}
       variant="outline"
-      className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+      className="w-full justify-center"
       size="sm"
     >
       <Loader2 className="size-4 animate-spin" />
-      {t('Cancel Testing')}
+      {t('Cancel testing')}
     </Button>
   </div>
 );

@@ -78,7 +78,7 @@ export function SelfServeTrialEndingAlert() {
         'Want to keep the Enterprise plan? Talk to our team. Nothing is deleted either way.',
       )
     : t(
-        'Single sign-on, audit logs, your own AI providers and every other Enterprise plan feature are on for your whole platform.',
+        'Single sign-on, audit log, your own AI providers and every other Enterprise plan feature are on for your whole organization.',
       );
 
   return (
@@ -299,12 +299,11 @@ function useRememberedDismissal(key: string): RememberedDismissal {
 
 const TONE = {
   soon: {
-    surface: 'border-accent-7 bg-accent-3',
-    icon: 'text-accent-11',
-    secondary:
-      'border-accent-7 bg-transparent text-accent-11 hover:bg-accent-4',
+    surface: 'border-gray-6 bg-gray-2',
+    icon: 'text-gray-11',
+    secondary: '',
     primary: '',
-    dismiss: 'text-accent-11 hover:bg-accent-4 hover:text-accent-12',
+    dismiss: 'text-gray-11',
   },
   today: {
     surface: 'border-warning-7 bg-warning-3',

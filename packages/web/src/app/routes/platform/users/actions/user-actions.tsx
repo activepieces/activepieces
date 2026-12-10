@@ -6,7 +6,7 @@ import {
 import { t } from 'i18next';
 import {
   CircleMinus,
-  MoreVertical,
+  MoreHorizontal,
   Pencil,
   RotateCcw,
   Trash,
@@ -19,6 +19,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -49,6 +50,7 @@ export const UserActions = ({
   onUpdate,
 }: UserActionsProps) => {
   const [open, setOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const isInvitation = row.type === 'invitation';
   const isAdmin = !isInvitation && row.data.platformRole === PlatformRole.ADMIN;
   const isActive = !isInvitation && row.data.status === UserStatus.ACTIVE;
@@ -61,14 +63,15 @@ export const UserActions = ({
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            size="icon-sm"
-            aria-label={t('Actions')}
+            size="icon-xs"
+            className="text-gray-11"
+            aria-label={t('More actions')}
             data-testid="platform-user-actions"
           >
-            <MoreVertical className="h-4 w-4" />
+            <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent align="end">
           {!isInvitation && (
             <UpdateUserDialog
               userId={row.data.id}
@@ -111,42 +114,48 @@ export const UserActions = ({
               </DropdownMenuItem>
             </OwnAccountHint>
           )}
+          <DropdownMenuSeparator />
           <OwnAccountHint show={isSelf}>
-            <ConfirmationDeleteDialog
-              buttonText={t('Delete')}
-              pendingText={t('Deleting…')}
-              errorTitle={
-                isInvitation
-                  ? t("Couldn't delete invitation")
-                  : t("Couldn't delete user")
-              }
-              title={isInvitation ? t('Delete invitation') : t('Delete member')}
-              message={
-                isInvitation
-                  ? t('This invitation will be permanently deleted.')
-                  : t(
-                      'This user and all their data will be permanently deleted.',
-                    )
-              }
-              entityName={`${isInvitation ? t('Invitation') : t('Member')} ${
-                row.data.email
-              }`}
-              mutationFn={() => onDelete(row)}
-              controlId={AdminControl.USERS_DELETE_CONFIRM}
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={isSelf}
+              onSelect={() => {
+                setOpen(false);
+                setDeleteOpen(true);
+              }}
+              {...adminControl(AdminControl.USERS_DELETE_OPEN)}
             >
-              <DropdownMenuItem
-                variant="destructive"
-                disabled={isSelf}
-                onSelect={(e) => e.preventDefault()}
-                {...adminControl(AdminControl.USERS_DELETE_OPEN)}
-              >
-                <Trash className="h-4 w-4" />
-                {t('Delete')}
-              </DropdownMenuItem>
-            </ConfirmationDeleteDialog>
+              <Trash className="h-4 w-4" />
+              {t('Delete')}
+            </DropdownMenuItem>
           </OwnAccountHint>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ConfirmationDeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        buttonText={t('Delete')}
+        pendingText={t('Deleting…')}
+        errorTitle={
+          isInvitation
+            ? t("Couldn't delete invitation")
+            : t("Couldn't delete member")
+        }
+        title={isInvitation ? t('Delete invitation?') : t('Delete member?')}
+        itemName={row.data.email}
+        message={
+          isInvitation
+            ? t('The invite link will stop working.')
+            : t(
+                'They lose access to every project, and all their data is deleted.',
+              )
+        }
+        entityName={`${isInvitation ? t('Invitation') : t('Member')} ${
+          row.data.email
+        }`}
+        mutationFn={() => onDelete(row)}
+        controlId={AdminControl.USERS_DELETE_CONFIRM}
+      />
     </div>
   );
 };

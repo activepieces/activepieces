@@ -26,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FormError } from '@/components/ui/form';
@@ -121,6 +122,7 @@ function RoleDialogBody({
   );
   const [isRenaming, setIsRenaming] = useState(false);
   const [isEditingPermissions, setIsEditingPermissions] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [tab, setTab] = useState<RoleDialogTab>(initialTab);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [nameChecked, setNameChecked] = useState(false);
@@ -304,32 +306,36 @@ function RoleDialogBody({
                   <Pencil className="size-4" />
                   {t('Edit permissions')}
                 </DropdownMenuItem>
-                <ConfirmationDeleteDialog
-                  errorTitle={t("Couldn't delete role")}
-                  isDanger={true}
-                  title={t('Delete role')}
-                  message={t('deleteProjectRoleMessage', {
-                    count: projectRole.userCount,
-                  })}
-                  entityName={`${t('Project role')} ${projectRole.name}`}
-                  buttonText={t('Delete role')}
-                  pendingText={t('Deleting…')}
-                  mutationFn={async () => {
-                    await deleteRole(projectRole.name);
-                  }}
-                  controlId={AdminControl.ROLES_DELETE_CONFIRM}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setIsDeleteOpen(true)}
+                  {...adminControl(AdminControl.ROLES_DELETE_OPEN)}
                 >
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={(event) => event.preventDefault()}
-                    {...adminControl(AdminControl.ROLES_DELETE_OPEN)}
-                  >
-                    <Trash className="size-4" />
-                    {t('Delete role')}
-                  </DropdownMenuItem>
-                </ConfirmationDeleteDialog>
+                  <Trash className="size-4" />
+                  {t('Delete role')}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+          )}
+          {!isCreate && !isBuiltIn && projectRole && (
+            <ConfirmationDeleteDialog
+              open={isDeleteOpen}
+              onOpenChange={setIsDeleteOpen}
+              errorTitle={t("Couldn't delete role")}
+              title={t('Delete role?')}
+              itemName={projectRole.name}
+              message={t('deleteProjectRoleMessage', {
+                count: projectRole.userCount,
+              })}
+              entityName={`${t('Project role')} ${projectRole.name}`}
+              buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
+              mutationFn={async () => {
+                await deleteRole(projectRole.name);
+              }}
+              controlId={AdminControl.ROLES_DELETE_CONFIRM}
+            />
           )}
           {!isSaving && (
             <DialogClose asChild>

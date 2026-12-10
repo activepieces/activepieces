@@ -166,7 +166,7 @@ export default function UsersPage() {
           unlocked={!usersLockedFeature.locked}
           used={activeUsers}
           limit={usersLimit}
-          label={t('users')}
+          label={t('members')}
         >
           <Button
             {...adminControl(AdminControl.USERS_INVITE_OPEN)}

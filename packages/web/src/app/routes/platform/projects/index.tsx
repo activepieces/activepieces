@@ -12,6 +12,7 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
+  AdminRowMenu,
 } from '@/app/components/admin';
 import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -270,11 +271,14 @@ export default function ProjectsPage() {
                     }
                   >
                     <ConfirmationDeleteDialog
-                      title={t('Delete projects')}
+                      title={t(
+                        '{count, plural, =1 {Delete 1 project?} other {Delete # projects?}}',
+                        { count: deletableProjects.length },
+                      )}
                       message={
                         <>
                           {t(
-                            'The selected projects and all their data will be permanently deleted.',
+                            'Their flows, tables, connections and run history will be deleted, and members lose access.',
                           )}
                           {selectedDefaultProjects.length > 0 && (
                             <span className="block pt-2">
@@ -295,12 +299,8 @@ export default function ProjectsPage() {
                         </>
                       }
                       entityName={t('Projects')}
-                      buttonText={t('deleteProjectsCount', {
-                        count: deletableProjects.length,
-                      })}
-                      pendingText={t('deletingProjectsCount', {
-                        count: deletableProjects.length,
-                      })}
+                      buttonText={t('Delete')}
+                      pendingText={t('Deleting…')}
                       controlId={AdminControl.PROJECTS_DELETE_CONFIRM}
                       mutationFn={async () => {
                         const failures = await projectCollectionUtils.delete(
@@ -384,30 +384,21 @@ export default function ProjectsPage() {
   );
 
   const actions = [
-    (row: ProjectWithLimits) => {
-      return (
-        <div className="flex items-end justify-end">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                {...adminControl(AdminControl.PROJECTS_EDIT_OPEN)}
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setEditDialogProjectId(row.id);
-                  setEditDialogOpen(true);
-                }}
-              >
-                <Pencil className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t('Edit project')}</TooltipContent>
-          </Tooltip>
-        </div>
-      );
-    },
+    (row: ProjectWithLimits) => (
+      <AdminRowMenu
+        items={[
+          {
+            label: t('Edit'),
+            icon: Pencil,
+            onSelect: () => {
+              setEditDialogProjectId(row.id);
+              setEditDialogOpen(true);
+            },
+            controlId: AdminControl.PROJECTS_EDIT_OPEN,
+          },
+        ]}
+      />
+    ),
   ];
 
   return (
@@ -421,7 +412,7 @@ export default function ProjectsPage() {
           }
           used={teamProjectsCount}
           limit={platform.plan.billedTeamProjectsLimit}
-          label={t('team projects')}
+          label={t('projects')}
         >
           <CreateProjectButton variant="full" projects={allProjects} />
         </LockedFeatureUsage>

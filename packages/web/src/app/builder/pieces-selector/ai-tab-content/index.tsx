@@ -43,7 +43,7 @@ const AITabContent = ({ operation }: { operation: PieceSelectorOperation }) => {
     return (
       <div className="flex items-center justify-center h-full w-full">
         <p className="text-sm text-gray-11">
-          {t('AI piece is not available for this platform')}
+          {t('AI isn’t available in your organization')}
         </p>
       </div>
     );

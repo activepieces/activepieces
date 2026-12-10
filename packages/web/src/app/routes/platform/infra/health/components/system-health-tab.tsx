@@ -17,10 +17,10 @@ import semver from 'semver';
 import {
   SettingsPanel,
   SettingsRow,
-  StatusDot,
   adminSurface,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { healthQueries } from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -179,7 +179,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
 
   return (
     <>
-      <Alert variant="primary">
+      <Alert>
         <Info />
         <AlertDescription className="text-pretty">
           {t(
@@ -286,9 +286,7 @@ function HealthRowItem({ row, loading }: { row: HealthRow; loading: boolean }) {
       }
       description={row.message}
     >
-      <StatusDot status={status} pulse={status === HealthCheckStatus.LOADING}>
-        {STATUS_LABEL[status]()}
-      </StatusDot>
+      <StatusBadge status={status} icon="auto" text={STATUS_LABEL[status]()} />
     </SettingsRow>
   );
 }

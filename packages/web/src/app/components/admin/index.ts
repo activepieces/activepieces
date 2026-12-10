@@ -16,4 +16,5 @@ export { SettingsPanel, SettingsRow, DangerZone } from './settings-panel';
 export { SaveBar, useSaveBarGuard } from './save-bar';
 export type { SaveBarLock } from './save-bar';
 export { StatusDot } from './status-dot';
+export { AdminRowMenu } from './admin-row-menu';
 export { StatCard, StatGrid } from './stat-card';

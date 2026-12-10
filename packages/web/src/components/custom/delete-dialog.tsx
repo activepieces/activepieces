@@ -28,7 +28,9 @@ import { cn } from '@/lib/utils';
 
 type ConfirmationDeleteDialogProps = {
   title: string;
-  message: React.ReactNode | string;
+  /** Name of the item being deleted. Shown first in the body as "{name} will be deleted." */
+  itemName?: string;
+  message?: React.ReactNode | string;
   mutationFn: () => Promise<void>;
   children?: React.ReactNode;
   open?: boolean;
@@ -66,6 +68,7 @@ type SuccessToastProps =
 
 export const ConfirmationDeleteDialog = ({
   title,
+  itemName,
   message,
   mutationFn,
   showToast,
@@ -158,9 +161,20 @@ export const ConfirmationDeleteDialog = ({
       >
         <DialogHeader className="min-w-0">
           <DialogTitle className="pr-8 break-words">{title}</DialogTitle>
-          <DialogDescription className="pt-2 break-words">
-            {message}
-          </DialogDescription>
+          {(itemName || message) && (
+            <DialogDescription className="pt-2 break-words">
+              {itemName && (
+                <span className="block">
+                  {t('{name} will be deleted.', { name: itemName })}
+                </span>
+              )}
+              {itemName && message ? (
+                <span className="mt-2 block">{message}</span>
+              ) : (
+                message
+              )}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {warning && (
           <Alert variant="warning">

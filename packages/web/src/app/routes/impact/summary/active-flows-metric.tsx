@@ -27,8 +27,6 @@ export const ActiveFlowsMetric = ({ report }: ActiveFlowsMetricProps) => {
       subtitle={t('{total} total flows created', {
         total: totalFlows.toLocaleString(),
       })}
-      iconColor="text-swatch-1-mark"
-      iconBgColor="bg-swatch-1-surface"
     />
   );
 };

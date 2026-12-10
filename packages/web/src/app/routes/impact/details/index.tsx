@@ -79,7 +79,7 @@ export function FlowsDetails({
       {
         accessorKey: 'flowName',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Flow Name')} />
+          <DataTableColumnHeader column={column} title={t('Flow')} />
         ),
         cell: ({ row }) => (
           <div
@@ -116,7 +116,7 @@ export function FlowsDetails({
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('Time Saved Per Run')}
+            title={t('Time saved per run')}
             sortable
           />
         ),
@@ -139,7 +139,7 @@ export function FlowsDetails({
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-1.5 text-gray-11 cursor-not-allowed">
                     <Plus className="h-3.5 w-3.5" />
-                    <span>{t('Add Estimated Time')}</span>
+                    <span>{t('Add estimated time')}</span>
                   </div>
                 </TooltipTrigger>
                 <TooltipContent side="top">
@@ -175,7 +175,7 @@ export function FlowsDetails({
             >
               <div className="flex items-center gap-1.5 cursor-pointer text-accent-11 hover:underline">
                 <Plus className="h-3.5 w-3.5" />
-                <span>{t('Add Estimated Time')}</span>
+                <span>{t('Add estimated time')}</span>
               </div>
             </EditTimeSavedPopover>
           );
@@ -186,7 +186,7 @@ export function FlowsDetails({
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('Total Time Saved')}
+            title={t('Total time saved')}
             sortable
           />
         ),
@@ -202,7 +202,7 @@ export function FlowsDetails({
       {
         accessorKey: 'projectName',
         header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Project Name')} />
+          <DataTableColumnHeader column={column} title={t('Project')} />
         ),
         cell: ({ row }) => {
           const project = projects?.find(
@@ -329,7 +329,7 @@ export function FlowsDetails({
         errorStateEntity={t('flows')}
         clientPagination={true}
         initialSorting={[{ id: 'minutesSaved', desc: true }]}
-        emptyStateTextTitle={t('No Flows Found')}
+        emptyStateTextTitle={t('No flows found')}
         emptyStateTextDescription={
           filters.searchQuery
             ? t('Try adjusting your search')
@@ -352,7 +352,7 @@ function TimeSavedFilter({ filters }: { filters: FiltersReturn }) {
       <PopoverTrigger asChild>
         <Button variant="outline" className="gap-2 font-normal border-dashed">
           <Clock className="h-4 w-4" />
-          <span>{t('Total Time Saved')}</span>
+          <span>{t('Total time saved')}</span>
           {filters.timeSavedLabel && (
             <span className="rounded-md bg-gray-5 px-1.5 py-0.5 text-xs font-medium">
               {filters.timeSavedLabel}

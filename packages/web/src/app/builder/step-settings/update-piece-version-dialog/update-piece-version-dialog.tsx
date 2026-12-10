@@ -120,8 +120,8 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
           <DialogHeader className="mb-0">
             <DialogTitle>
               {view === 'upgrade'
-                ? t('New Version Available')
-                : t('Update Piece Version')}
+                ? t('New version available')
+                : t('Update version')}
             </DialogTitle>
           </DialogHeader>
           {view === 'upgrade' && latestVersion && (

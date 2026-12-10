@@ -273,7 +273,7 @@ function handlerFlowLabels({
     flowDescription: t(
       'Routes audit events into branches you can wire to Slack, Gmail, Teams, or any HTTP endpoint.',
     ),
-    webhookTriggerDisplayName: t('Catch Webhook'),
+    webhookTriggerDisplayName: t('Catch webhook'),
     eventTypeRouterDisplayName: t('Event type checker'),
     runStatusRouterDisplayName: t('Run status check'),
     failedRunBranchName: t('Failed run'),

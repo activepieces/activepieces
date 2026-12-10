@@ -39,7 +39,7 @@ const NoResultsFound = () => {
           }}
         >
           <MessageSquarePlusIcon className="size-4 mr-2" />
-          {t('Request Piece')}
+          {t('Request app')}
         </Button>
       )}
     </div>

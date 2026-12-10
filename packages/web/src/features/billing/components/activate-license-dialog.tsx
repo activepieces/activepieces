@@ -68,7 +68,7 @@ export const ActivateLicenseDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {isTrialKey ? t('Activate Trial Key') : t('Activate License Key')}
+            {isTrialKey ? t('Activate trial key') : t('Activate license key')}
           </DialogTitle>
           <DialogDescription>
             {isTrialKey

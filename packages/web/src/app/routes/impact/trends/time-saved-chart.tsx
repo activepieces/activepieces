@@ -25,9 +25,9 @@ export function TimeSavedChart({ report }: TimeSavedChartProps) {
 
   return (
     <AnalyticsAreaChart
-      title={t('Time Saved Over Time')}
+      title={t('Time saved over time')}
       subtitle={t('Time saved by flows over time')}
-      tooltipLabel={t('Time Saved')}
+      tooltipLabel={t('Time saved')}
       dataKey="minutesSaved"
       color="var(--swatch-8-mark)"
       gradientId="fillTimeSaved"

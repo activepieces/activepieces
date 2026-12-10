@@ -29,9 +29,10 @@ export const DeleteAgentDialog = ({
     <ConfirmationDeleteDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={t('Delete agent "{name}"?', { name: agent.displayName })}
+      title={t('Delete agent?')}
+      itemName={agent.displayName}
       message={t(
-        'Its instructions, its tools, and every conversation held with it are deleted for good. Any draft flow step using it will break.',
+        'Its instructions, tools and conversations will be deleted too. Draft flow steps that use it will break.',
       )}
       warning={
         stillInUse && usage !== undefined && withUsage !== undefined ? (
@@ -40,7 +41,7 @@ export const DeleteAgentDialog = ({
       }
       confirmDisabled={stillInUse}
       entityName={agent.displayName}
-      buttonText={t('Delete agent')}
+      buttonText={t('Delete')}
       mutationFn={async () => {
         await agentsApi.delete(agent.id);
         queryClient.removeQueries({ queryKey: ['agents', 'one', agent.id] });

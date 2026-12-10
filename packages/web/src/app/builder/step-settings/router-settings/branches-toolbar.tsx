@@ -19,7 +19,7 @@ const BranchesToolbar: React.FC<BranchesToolbarProps> = ({
         onClick={addButtonClicked}
       >
         <Plus className="w-4 h-4"></Plus>
-        {t('Add Branch')}
+        {t('Add branch')}
       </Button>
     </div>
   );

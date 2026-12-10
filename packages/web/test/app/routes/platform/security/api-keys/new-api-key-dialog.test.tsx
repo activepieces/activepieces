@@ -42,13 +42,13 @@ it('reopening the dialog after Escape clears the old key', async () => {
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'CI key' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create API key' }));
   await screen.findByText('sk-old-secret');
 
   fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
   await waitFor(() => expect(screen.queryByText('sk-old-secret')).toBeNull());
 
   fireEvent.click(screen.getByText('open'));
-  await screen.findByText('Create API key');
+  await screen.findByRole('button', { name: 'Create API key' });
   expect(screen.queryByText('sk-old-secret')).toBeNull();
 });

@@ -18,7 +18,7 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  StatusDot,
+  AdminRowMenu,
 } from '@/app/components/admin';
 import {
   CURSOR_QUERY_PARAM,
@@ -26,16 +26,11 @@ import {
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { AdminControl, adminControl } from '@/lib/admin-control';
+import { AdminControl } from '@/lib/admin-control';
 
 import { CreatePieceSetDialog } from './create-piece-set-dialog';
 import { DuplicatePieceSetDialog } from './duplicate-piece-set-dialog';
@@ -47,6 +42,7 @@ export const PieceSetsTab = () => {
   const [searchParams] = useSearchParams();
   const [duplicatingSet, setDuplicatingSet] = useState<PieceSet | null>(null);
   const [editingSet, setEditingSet] = useState<PieceSet | null>(null);
+  const [deletingSet, setDeletingSet] = useState<PieceSet | null>(null);
 
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limitParam = searchParams.get('limit');
@@ -109,9 +105,11 @@ export const PieceSetsTab = () => {
           const includesNewPieces =
             row.original.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
           return (
-            <StatusDot status={row.original.config.pieces.mode}>
-              {includesNewPieces ? t('Yes') : t('No')}
-            </StatusDot>
+            <StatusBadge
+              status={row.original.config.pieces.mode}
+              icon="auto"
+              text={includesNewPieces ? t('Yes') : t('No')}
+            />
           );
         },
       },
@@ -120,59 +118,34 @@ export const PieceSetsTab = () => {
         size: 80,
         notClickable: true,
         cell: ({ row }) => (
-          <div className="flex justify-end gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  {...adminControl(AdminControl.PIECE_SETS_EDIT_OPEN)}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setEditingSet(row.original)}
-                >
-                  <Settings2 className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('Edit details')}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  {...adminControl(AdminControl.PIECE_SETS_DUPLICATE_OPEN)}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDuplicatingSet(row.original)}
-                >
-                  <Copy className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t('Duplicate')}</TooltipContent>
-            </Tooltip>
-            <ConfirmationDeleteDialog
-              errorTitle={t("Couldn't delete piece set")}
-              buttonText={t('Delete')}
-              pendingText={t('Deleting…')}
-              title={t('Delete {name}', { name: row.original.name })}
-              entityName={t('App set')}
-              controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
-              message={t(
-                'Projects assigned to this set will be reassigned to the default set.',
-              )}
-              mutationFn={() => deleteSet(row.original)}
-            >
-              <Button
-                {...adminControl(AdminControl.PIECE_SETS_DELETE_OPEN)}
-                variant="ghost"
-                size="sm"
-                disabled={row.original.isDefault}
-              >
-                <Trash2 className="size-4 text-danger-11" />
-              </Button>
-            </ConfirmationDeleteDialog>
-          </div>
+          <AdminRowMenu
+            items={[
+              {
+                label: t('Edit details'),
+                icon: Settings2,
+                onSelect: () => setEditingSet(row.original),
+                controlId: AdminControl.PIECE_SETS_EDIT_OPEN,
+              },
+              {
+                label: t('Duplicate'),
+                icon: Copy,
+                onSelect: () => setDuplicatingSet(row.original),
+                controlId: AdminControl.PIECE_SETS_DUPLICATE_OPEN,
+              },
+              {
+                label: t('Delete'),
+                icon: Trash2,
+                destructive: true,
+                disabled: row.original.isDefault,
+                onSelect: () => setDeletingSet(row.original),
+                controlId: AdminControl.PIECE_SETS_DELETE_OPEN,
+              },
+            ]}
+          />
         ),
       },
     ],
-    [deleteSet, setDuplicatingSet, setEditingSet],
+    [setDuplicatingSet, setEditingSet],
   );
 
   return (
@@ -188,9 +161,7 @@ export const PieceSetsTab = () => {
         }
         emptyStateTextDescription={
           platform.plan.managePiecesEnabled
-            ? t(
-                'Create a piece set to control which pieces are available to specific projects',
-              )
+            ? t('Create an app set to choose which apps some projects can use.')
             : ''
         }
         emptyStateIcon={<Layers />}
@@ -210,7 +181,7 @@ export const PieceSetsTab = () => {
         }}
         isLoading={isLoading}
         isError={isError}
-        errorStateEntity={t('piece sets')}
+        errorStateEntity={t('app sets')}
         onRetry={refetch}
         onRowClick={(pieceSet) =>
           navigate(`/platform/pieces/piece-sets/${pieceSet.id}`)
@@ -226,6 +197,25 @@ export const PieceSetsTab = () => {
           sourceName={duplicatingSet.name}
         />
       )}
+      <ConfirmationDeleteDialog
+        open={!!deletingSet}
+        onOpenChange={(open) => {
+          if (!open) setDeletingSet(null);
+        }}
+        errorTitle={t("Couldn't delete app set")}
+        buttonText={t('Delete')}
+        pendingText={t('Deleting…')}
+        title={t('Delete app set?')}
+        itemName={deletingSet?.name ?? ''}
+        message={t('Projects that use it move to the default app set.')}
+        entityName={t('App set')}
+        controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
+        mutationFn={async () => {
+          if (deletingSet) {
+            await deleteSet(deletingSet);
+          }
+        }}
+      />
       {editingSet && (
         <EditPieceSetDialog
           open={!!editingSet}

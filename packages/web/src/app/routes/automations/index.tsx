@@ -541,21 +541,16 @@ const AutomationsPageContent = ({
           onOpenChange={(open) => !open && setItemToDelete(null)}
           title={
             itemToDelete.type === 'flow'
-              ? t('Delete flow "{name}"?', { name: itemToDelete.name })
-              : t('Delete table "{name}"?', { name: itemToDelete.name })
+              ? t('Delete flow?')
+              : t('Delete table?')
           }
+          itemName={itemToDelete.name}
           message={
             itemToDelete.type === 'flow'
-              ? t(
-                  'The flow, its versions and its run history are deleted. This can’t be undone.',
-                )
-              : t(
-                  'The table and all its rows are deleted. This can’t be undone.',
-                )
+              ? t('Its versions and run history will be deleted too.')
+              : t('All its records will be deleted too.')
           }
-          buttonText={
-            itemToDelete.type === 'flow' ? t('Delete flow') : t('Delete table')
-          }
+          buttonText={t('Delete')}
           warning={
             itemToDelete.type === 'flow' &&
             itemToDelete.data.status === FlowStatus.ENABLED
@@ -591,7 +586,7 @@ const AutomationsPageContent = ({
               )
             : undefined
         }
-        buttonText={bulkDeleteButton({ kind, count: selectedCount })}
+        buttonText={t('Delete')}
         mutationFn={() => mutations.bulkDelete(selection.selectedItems)}
         keepOpenOnOutsideClick
       />
@@ -714,29 +709,6 @@ function bulkDeleteTitle({
         '{count, plural, =1 {Delete 1 agent?} other {Delete # agents?}}',
         { count },
       );
-  }
-}
-
-function bulkDeleteButton({
-  kind,
-  count,
-}: {
-  kind: AutomationsKind;
-  count: number;
-}): string {
-  switch (kind) {
-    case 'flow':
-      return t('{count, plural, =1 {Delete flow} other {Delete # flows}}', {
-        count,
-      });
-    case 'table':
-      return t('{count, plural, =1 {Delete table} other {Delete # tables}}', {
-        count,
-      });
-    case 'agent':
-      return t('{count, plural, =1 {Delete agent} other {Delete # agents}}', {
-        count,
-      });
   }
 }
 

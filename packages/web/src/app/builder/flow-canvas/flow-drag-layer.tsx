@@ -189,7 +189,7 @@ function handleStepDragEnd({
         droppedAtNodeData.parentStepName,
       );
       if (isPartOfInnerFlow) {
-        toast(t('Invalid Move'), {
+        toast(t('Invalid move'), {
           description: t(
             'The destination location is a child of the dragged step',
           ),

@@ -7,7 +7,7 @@ import {
 } from '@activepieces/shared';
 import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
-import { CopyPlus, EllipsisVertical, Trash2 } from 'lucide-react';
+import { CopyPlus, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -156,12 +156,14 @@ const BranchLabel = (props: BaseBranchLabel) => {
                 onOpenChange={setIsDropdownMenuOpen}
               >
                 <DropdownMenuTrigger asChild>
-                  <div
+                  <button
+                    type="button"
+                    aria-label={t('Branch actions')}
                     className="h-5 shrink-0 border border-transparent hover:border-solid hover:border-accent-7 transition-all rounded-full w-5 flex items-center justify-center"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <EllipsisVertical className="h-4 w-4" />
-                  </div>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent
                   onClick={(e) => {
@@ -186,7 +188,7 @@ const BranchLabel = (props: BaseBranchLabel) => {
                   >
                     <div className="flex cursor-pointer  flex-row gap-2 items-center">
                       <CopyPlus className="h-4 w-4" />
-                      <span>{t('Duplicate Branch')}</span>
+                      <span>{t('Duplicate branch')}</span>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -210,7 +212,7 @@ const BranchLabel = (props: BaseBranchLabel) => {
                     <div className="flex cursor-pointer  flex-row gap-2 items-center">
                       <Trash2 className="h-4 w-4 text-danger-11" />
                       <span className="text-danger-11">
-                        {t('Delete Branch')}
+                        {t('Delete branch')}
                       </span>
                     </div>
                   </DropdownMenuItem>

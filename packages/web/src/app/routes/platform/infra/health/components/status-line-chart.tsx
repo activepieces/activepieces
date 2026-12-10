@@ -32,16 +32,16 @@ const SERIES: Array<{
   {
     status: FlowRunStatus.FAILED,
     label: 'Failed',
-    className: 'text-warning-9',
+    className: 'text-danger-9',
   },
   {
     status: FlowRunStatus.INTERNAL_ERROR,
     label: 'Internal error',
-    className: 'text-danger-9',
+    className: 'text-warning-9',
   },
   {
     status: FlowRunStatus.CANCELED,
-    label: 'Cancelled',
+    label: 'Stopped',
     className: 'text-gray-9',
   },
 ];

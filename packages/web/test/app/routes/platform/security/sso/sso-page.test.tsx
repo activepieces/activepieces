@@ -270,9 +270,9 @@ describe('SSOPage', () => {
       target: { value: ' Acme.com ' },
     });
     await waitFor(() =>
-      expect(findButton('Continue', dialog)?.disabled).toBe(false),
+      expect(findButton('Add domain', dialog)?.disabled).toBe(false),
     );
-    click(findButton('Continue', dialog));
+    click(findButton('Add domain', dialog));
 
     await waitFor(() =>
       expect(emailDomainApiMock.add).toHaveBeenCalledWith({
@@ -299,9 +299,9 @@ describe('SSOPage', () => {
       target: { value: 'beta.com' },
     });
     await waitFor(() =>
-      expect(findButton('Continue', addDialog)?.disabled).toBe(false),
+      expect(findButton('Add domain', addDialog)?.disabled).toBe(false),
     );
-    click(findButton('Continue', addDialog));
+    click(findButton('Add domain', addDialog));
     await waitFor(() => expect(refetchMock).toHaveBeenCalled());
 
     setDomains([]);
@@ -326,9 +326,9 @@ describe('SSOPage', () => {
       target: { value: 'beta.com' },
     });
     await waitFor(() =>
-      expect(findButton('Continue', addDialog)?.disabled).toBe(false),
+      expect(findButton('Add domain', addDialog)?.disabled).toBe(false),
     );
-    click(findButton('Continue', addDialog));
+    click(findButton('Add domain', addDialog));
 
     expect(await screen.findByText('acme.com')).toBeDefined();
     expect(await screen.findByText('Unlock multiple domains')).toBeDefined();
@@ -1671,8 +1671,8 @@ describe('SamlSetupPage', () => {
     fireEvent.change(screen.getByLabelText('Domain'), {
       target: { value: 'acme.com' },
     });
-    await waitFor(() => expect(findButton('Continue')?.disabled).toBe(false));
-    click(findButton('Continue'));
+    await waitFor(() => expect(findButton('Add domain')?.disabled).toBe(false));
+    click(findButton('Add domain'));
 
     await waitFor(() =>
       expect(emailDomainApiMock.add).toHaveBeenCalledWith({

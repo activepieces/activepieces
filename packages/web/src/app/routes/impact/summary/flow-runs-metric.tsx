@@ -27,8 +27,6 @@ export const FlowRunsMetric = ({ report }: FlowRunsMetricProps) => {
       title={t('Flow runs')}
       value={totalFlowRuns.toLocaleString()}
       description={t('Total flow runs')}
-      iconColor="text-swatch-3-mark"
-      iconBgColor="bg-swatch-3-surface"
     />
   );
 };

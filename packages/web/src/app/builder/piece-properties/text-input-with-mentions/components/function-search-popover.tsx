@@ -134,7 +134,7 @@ export function FunctionSearchPopover({
           className={cn(buttonVariants({ variant: 'link', size: 'xs' }))}
           onMouseDown={(e) => e.preventDefault()}
         >
-          {t('See All')}
+          {t('See all')}
           <ExternalLink className="w-3 h-3" />
         </a>
       )}
