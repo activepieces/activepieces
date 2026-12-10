@@ -9,9 +9,9 @@ import ICU from 'i18next-icu';
 import { initReactI18next } from 'react-i18next';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import translation from '../../../public/locales/en/translation.json';
-
 import { ChatIntro, ChatMessageList } from '@/features/chat';
+
+import translation from '../../../public/locales/en/translation.json';
 
 vi.mock('@/components/providers/theme-provider', () => ({
   useTheme: () => ({ resolvedTheme: 'light' }),
@@ -28,16 +28,19 @@ const OWNER_CHAT_UI: ChatUIResponse = {
 
 describe('flow chat page copy', () => {
   beforeAll(async () => {
-    await i18next.use(ICU).use(initReactI18next).init({
-      lng: 'pseudo',
-      fallbackLng: 'en',
-      keySeparator: false,
-      nsSeparator: false,
-      resources: {
-        en: { translation },
-        pseudo: { translation: pseudoTranslation() },
-      },
-    });
+    await i18next
+      .use(ICU)
+      .use(initReactI18next)
+      .init({
+        lng: 'pseudo',
+        fallbackLng: 'en',
+        keySeparator: false,
+        nsSeparator: false,
+        resources: {
+          en: { translation },
+          pseudo: { translation: pseudoTranslation() },
+        },
+      });
   });
 
   afterAll(async () => {
@@ -95,7 +98,7 @@ describe('flow chat page copy', () => {
       />,
     );
 
-    expect(container.textContent).toContain(expected);
+    expect(container).toHaveTextContent(new RegExp(expected));
   });
 
   it('keeps the link to the flow inside the translated sentence', () => {
@@ -110,20 +113,24 @@ describe('flow chat page copy', () => {
       />,
     );
 
-    expect(
-      screen.getByRole('link', { name: 'your flow' }).getAttribute('href'),
-    ).toBe('/projects/project-1/flows/flow-1');
+    expect(screen.getByRole('link', { name: 'your flow' })).toHaveAttribute(
+      'href',
+      '/projects/project-1/flows/flow-1',
+    );
   });
 
   it('names the platform logo after the bot', () => {
     render(
       <ChatIntro
-        chatUI={{ ...OWNER_CHAT_UI, platformLogoUrl: 'https://x.test/logo.png' }}
+        chatUI={{
+          ...OWNER_CHAT_UI,
+          platformLogoUrl: 'https://x.test/logo.png',
+        }}
         botName="Kiko"
       />,
     );
 
-    expect(screen.getByAltText('Kiko')).toBeTruthy();
+    expect(screen.getByAltText('Kiko')).toBeInTheDocument();
   });
 });
 

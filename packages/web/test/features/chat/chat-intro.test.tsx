@@ -6,9 +6,9 @@ import i18next from 'i18next';
 import ICU from 'i18next-icu';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import translation from '../../../public/locales/en/translation.json';
-
 import { ChatIntro } from '@/features/chat';
+
+import translation from '../../../public/locales/en/translation.json';
 
 const FULL_GREETING = 'How can I help you today?';
 const SHORT_GREETING = "Hi, I'm {botName}";
@@ -39,8 +39,8 @@ describe('flow chat greeting', () => {
   it('renders the greeting in the UI language with the bot name', () => {
     render(<ChatIntro chatUI={null} botName="Kiko" />);
 
-    expect(screen.getByText('ご用件をどうぞ。')).toBeTruthy();
-    expect(screen.getByText('こんにちは、Kikoです')).toBeTruthy();
+    expect(screen.getByText('ご用件をどうぞ。')).toBeInTheDocument();
+    expect(screen.getByText('こんにちは、Kikoです')).toBeInTheDocument();
   });
 
   it('ships both greetings as English source keys for Crowdin', () => {
