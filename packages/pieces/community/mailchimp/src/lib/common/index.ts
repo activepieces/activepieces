@@ -137,7 +137,7 @@ export const mailchimpCommon = {
     const campaigns: unknown[] = [];
     let totalItems = 0;
     for (let page = 0; page < CAMPAIGN_DROPDOWN_MAX_PAGES; page++) {
-      const response = await (mailchimp as any).campaigns.list({
+      const response: CampaignListPage = await (mailchimp as unknown as CampaignsSdk).campaigns.list({
         fields: ['campaigns.id', 'campaigns.settings.title', 'campaigns.status', 'total_items'],
         count: 1000,
         offset: page * 1000,
@@ -464,3 +464,6 @@ type EnableTriggerResponse = {
 };
 
 const CAMPAIGN_DROPDOWN_MAX_PAGES = 10;
+
+type CampaignListPage = { campaigns?: unknown[]; total_items?: number };
+type CampaignsSdk = { campaigns: { list: (params: Record<string, unknown>) => Promise<CampaignListPage> } };
