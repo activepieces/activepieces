@@ -137,7 +137,7 @@ describe('write actions', () => {
 
   test('add_note_to_subscriber posts the note through httpClient', async () => {
     const seen = route({ [`POST /lists/L1/members/${HASH}/notes`]: { status: 200, body: { id: 5, note: 'hi', created_at: '2026-11-17T00:00:00+00:00' } } });
-    expect(await addNoteToSubscriber.run(ctx({ list_id: 'L1', email: 'ada@ap.test', note: 'hi' }))).toMatchObject({ note_id: 5, note_content: 'hi' });
+    expect(await addNoteToSubscriber.run(ctx({ list_id: 'L1', email: 'ada@ap.test', note: 'hi' }))).toMatchObject({ note_id: 5, note_content: 'hi', _links: [] });
     expect(seen[0].body).toEqual({ note: 'hi' });
   });
 

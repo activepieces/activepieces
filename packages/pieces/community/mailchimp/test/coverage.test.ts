@@ -192,6 +192,12 @@ describe('dropdowns', () => {
     expect(seen.map((call) => call.query.get('offset'))).toEqual(['0', '1000']);
     route({ 'GET /campaigns': Array.from({ length: 5 }, (_, i) => ({ status: 200, body: { campaigns: page({ start: i * 1000, size: 1000 }), total_items: 6200 } })) });
     expect(await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: false, placeholder: 'Showing the newest 5000 of 6200 campaigns. Map a campaign ID to use an older one.' });
+    const draftSeen = route({ 'GET /campaigns': [{ status: 200, body: { campaigns: page({ start: 0, size: 1000 }), total_items: 1200 } }, { status: 200, body: { campaigns: [...page({ start: 999, size: 1 }), ...page({ start: 1000, size: 200 })], total_items: 1200 } }] });
+    const drafts = await mailchimpCommon.mailChimpDraftCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}));
+    expect(drafts.options).toHaveLength(1200);
+    expect(draftSeen.map((call) => call.query.get('status'))).toEqual(['save', 'save']);
+    route({ 'GET /campaigns': { status: 401, body: { title: 'API Key Invalid' } } });
+    expect(await mailchimpCommon.mailChimpDraftCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: true, placeholder: expect.stringContaining('HTTP 401') });
     route({ 'GET /campaigns': { status: 403, body: { title: 'Forbidden', detail: 'No access' } } });
     expect(await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: true, placeholder: expect.stringContaining('HTTP 403') });
   });
