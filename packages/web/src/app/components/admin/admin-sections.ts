@@ -23,6 +23,7 @@ import { FeatureKey, PLATFORM_FEATURES } from '@/features/billing';
 import { workerGroupsLock } from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { AdminControl } from '@/lib/admin-control';
 
 export function useAdminNav(): AdminNavGroup[] {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -282,6 +283,7 @@ function buildAdminNav({
             'Choose who can embed your flows and create the keys that sign each session.',
           ),
           docsPath: 'admin-guide/guides/embedding',
+          docsControl: AdminControl.EMBEDDING_DOCS_LINK,
           locked: !plan.embeddingEnabled,
           featureKey: PLATFORM_FEATURES.embedding.featureKey,
         },
@@ -405,6 +407,7 @@ export type AdminSection = {
   title: string;
   description: string;
   docsPath?: string;
+  docsControl?: AdminControl;
   locked?: boolean;
   featureKey?: FeatureKey;
   tabs?: AdminTab[];

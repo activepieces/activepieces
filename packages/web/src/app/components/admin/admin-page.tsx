@@ -149,7 +149,14 @@ function sectionHeader({
   );
   const docsPath = activeTab?.docsPath ?? section.docsPath;
   const resources: AdminResource[] = docsPath
-    ? [{ kind: 'doc', label: () => t('Docs'), url: adminDocs.url(docsPath) }]
+    ? [
+        {
+          kind: 'doc',
+          label: () => t('Docs'),
+          url: adminDocs.url(docsPath),
+          control: activeTab?.docsPath ? undefined : section.docsControl,
+        },
+      ]
     : [];
   return {
     title: section.title,
