@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/tooltip';
 import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
 import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
+import { RunStatus } from '@/features/flow-runs';
 import { FlowStatusToggle, flowHooks } from '@/features/flows';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
@@ -62,7 +63,6 @@ import {
   useRunNeighbours,
 } from '../run-view/run-nav-buttons';
 import { RunRetryMenu } from '../run-view/run-retry-menu';
-import { RunStatus } from '@/features/flow-runs';
 
 import { ApprovalActions } from './approval-actions';
 import { DiscardChangesDialog } from './discard-changes-dialog';

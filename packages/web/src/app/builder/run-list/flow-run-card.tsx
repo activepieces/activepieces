@@ -7,11 +7,11 @@ import { useNavigate } from 'react-router-dom';
 import { CardListItem } from '@/components/custom/card-list';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { Button } from '@/components/ui/button';
+import { RunStatus } from '@/features/flow-runs';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
 import { RunRetryMenu } from '../run-view/run-retry-menu';
-import { RunStatus } from '@/features/flow-runs';
 
 const FlowRunCard = React.memo(
   ({ run, viewedRunId, refetchRuns }: FlowRunCardProps) => {
