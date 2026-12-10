@@ -4334,7 +4334,6 @@
   "batchRetryRunCount": "{count, plural, =1 {1 run will be retried.} other {# runs will be retried.}}",
   "Keep running": "Keep running",
   "runsRetriedNote": "{runsCount, plural, =0 {0 runs retried} =1 {A run was retried} other {# runs were retried}}",
-  "Failed: {reason}": "Failed: {reason}",
   "Timed out": "Timed out",
   "runsUncheckedLeftOut": "{count, plural, =1 {1 run you unchecked is left out.} other {# runs you unchecked are left out.}}",
   "Retry all matching runs on the latest version?": "Retry all matching runs on the latest version?",

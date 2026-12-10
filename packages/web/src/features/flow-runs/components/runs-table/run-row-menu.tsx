@@ -66,7 +66,10 @@ export function RunRowMenu({
         {canRetry && (
           <PermissionNeededTooltip hasPermission={canWriteRun}>
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger disabled={!canWriteRun}>
+              <DropdownMenuSubTrigger
+                disabled={!canWriteRun}
+                className="data-[disabled]:opacity-50"
+              >
                 <RotateCw />
                 {t('Retry')}
               </DropdownMenuSubTrigger>

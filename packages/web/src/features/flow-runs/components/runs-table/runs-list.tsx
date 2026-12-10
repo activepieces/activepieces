@@ -83,13 +83,13 @@ export function RunsList({
                 }
               />
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-[30%]')}>{t('Flow')}</TableHead>
+            <TableHead className={cn(HEAD, 'w-[28%]')}>{t('Flow')}</TableHead>
             <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
             <TableHead className={HEAD}>{t('Reason')}</TableHead>
-            <TableHead className={cn(HEAD, 'w-36 text-right')}>
+            <TableHead className={cn(HEAD, 'w-32 text-right')}>
               {t('Started')}
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-28 text-right')}>
+            <TableHead className={cn(HEAD, 'w-24 text-right')}>
               {t('Duration')}
             </TableHead>
             <TableHead className="w-14">
@@ -102,7 +102,7 @@ export function RunsList({
             ? SKELETON_ROWS.map((key) => <SkeletonRow key={key} />)
             : runs.map((run) => <RunRow key={run.id} {...rowProps(run)} />)}
           {!isLoading && runs.length === 0 && state && (
-            <TableRow className="hover:bg-transparent">
+            <TableRow className="border-b-0 hover:bg-transparent">
               <TableCell colSpan={7} className="h-80 first:pl-6 last:pr-6">
                 {state}
               </TableCell>

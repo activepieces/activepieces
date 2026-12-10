@@ -83,12 +83,7 @@ function statusOptions() {
     icon: flowRunUtils.getStatusIcon(status),
   });
   const failedWith = (status: FlowRunStatus) =>
-    option(
-      status,
-      t('Failed: {reason}', {
-        reason: flowRunUtils.getFailureKindReason(status) ?? '',
-      }),
-    );
+    option(status, flowRunUtils.getFailureKindReason(status) ?? '');
   return [
     option(FlowRunStatus.SUCCEEDED, t('Succeeded')),
     option(FlowRunStatus.FAILED, t('Failed')),

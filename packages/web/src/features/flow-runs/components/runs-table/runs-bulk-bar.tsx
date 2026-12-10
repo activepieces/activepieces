@@ -45,11 +45,11 @@ export function RunsBulkBar({
     <div
       role="toolbar"
       aria-label={t('Selected runs')}
-      className="flex min-h-14 flex-wrap items-center gap-2 bg-gray-2 px-4 py-3 md:px-6"
+      className="flex min-h-14 flex-wrap items-center gap-2 bg-gray-2 py-3 pr-4 pl-2.5 md:pr-6 md:pl-4.5"
     >
       <Button
         variant="ghost"
-        size="icon-sm"
+        size="icon-xs"
         aria-label={t('Clear selection')}
         onClick={onClear}
       >
