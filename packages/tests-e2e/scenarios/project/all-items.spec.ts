@@ -5,6 +5,7 @@ import { test as allItemsTest } from '../../fixtures/all-items';
 import { e2eFlows } from '../../fixtures/flows';
 import { test as flowsListTest } from '../../fixtures/flows-list';
 import { test as listResponseTest } from '../../fixtures/list-response';
+import webhookEcho from '../../fixtures/templates/webhook-echo.json';
 import { AllItemsPage } from '../../pages/all-items.page';
 import { BuilderPage } from '../../pages/builder.page';
 
@@ -123,6 +124,111 @@ test.describe('All items › workflows', { tag: ['@feature:all-items', '@surface
     await allItemsPage.toggleFlow(live.flowName);
     await expect(allItemsPage.flowSwitch(live.flowName)).toBeChecked();
     await expect.poll(() => readFlow({ request, session, flowId: live.flowId }).then((flow) => flow.status)).toBe('ENABLED');
+  });
+
+  test('all flows row actions persist after reload', async ({ page, request, session, seed, cleanup, flowsList }) => {
+    const { flowId, flowName } = await seed.flow({ template: webhookEcho, publish: false });
+    const renamed = `${flowName} renamed`;
+    const copyName = `${renamed} - Copy`;
+    const folder = await flowsList.createFolder();
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(flowName);
+
+    await test.step('Rename the flow', async () => {
+      await allItemsPage.renameItem({ from: flowName, to: renamed });
+      await expect(allItemsPage.row(renamed)).toBeVisible();
+      await expect(allItemsPage.row(flowName)).toBeHidden();
+
+      await page.reload();
+      await allItemsPage.search(flowName);
+      await expect(allItemsPage.row(renamed)).toBeVisible();
+      await expect(allItemsPage.row(flowName)).toBeHidden();
+    });
+
+    await test.step('Duplicate the flow', async () => {
+      const copyId = await allItemsPage.duplicateFlow({ name: renamed, onCreated: (id) => cleanup.track({ resource: 'flows', id }) });
+      await expect(allItemsPage.row(copyName)).toBeVisible();
+      const original = await readFlow({ request, session, flowId });
+      await expect.poll(() => readFlow({ request, session, flowId: copyId }).then((copy) => JSON.stringify(copy.version.trigger.nextAction?.settings))).toBe(JSON.stringify(original.version.trigger.nextAction?.settings));
+
+      await page.reload();
+      await allItemsPage.search(flowName);
+      await expect(allItemsPage.row(copyName)).toBeVisible();
+      await expect(allItemsPage.row(renamed)).toBeVisible();
+    });
+
+    await test.step('Move the flow to a folder', async () => {
+      await allItemsPage.moveItemTo({ name: renamed, folderName: folder.displayName });
+      await expect.poll(() => readFlow({ request, session, flowId }).then((flow) => flow.folderId)).toBe(folder.id);
+
+      await page.reload();
+      await allItemsPage.search(flowName);
+      await expect(allItemsPage.row(renamed)).toBeVisible();
+      expect((await readFlow({ request, session, flowId })).folderId).toBe(folder.id);
+    });
+
+    await test.step('Delete the flow', async () => {
+      await allItemsPage.deleteItem(renamed);
+      await expect(allItemsPage.row(renamed)).toBeHidden();
+
+      await page.reload();
+      await allItemsPage.search(flowName);
+      await expect(allItemsPage.row(copyName)).toBeVisible();
+      await expect(allItemsPage.row(renamed)).toBeHidden();
+      expect(await flowStatusCode({ request, session, flowId })).toBe(404);
+    });
+  });
+
+  test('all flows bulk delete', async ({ page, request, session, flowsList }) => {
+    const prefix = flowsList.newPrefix();
+    const [first, second, kept] = await flowsList.seedFlows({ prefix, count: 3, publish: false });
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(prefix);
+    await expect(allItemsPage.row(kept.flowName)).toBeVisible();
+
+    await allItemsPage.selectRows([first.flowName, second.flowName]);
+    await expect(allItemsPage.selectionBar()).toContainText('2 selected');
+    await allItemsPage.deleteSelected();
+
+    await expect(allItemsPage.row(first.flowName)).toBeHidden();
+    await expect(allItemsPage.row(second.flowName)).toBeHidden();
+    await expect(allItemsPage.row(kept.flowName)).toBeVisible();
+    await expect(allItemsPage.selectionBar()).toBeHidden();
+
+    await page.reload();
+    await allItemsPage.search(prefix);
+    await expect(allItemsPage.row(kept.flowName)).toBeVisible();
+    await expect(allItemsPage.row(first.flowName)).toBeHidden();
+    expect(await Promise.all([first, second, kept].map((flow) => flowStatusCode({ request, session, flowId: flow.flowId })))).toEqual([404, 404, 200]);
+  });
+
+  test('all flows favorite stays on top after reload', async ({ page, flowsList }) => {
+    const prefix = flowsList.newPrefix();
+    const rowPrefix = `E2E ${prefix}`;
+    const flows = await flowsList.seedFlows({ prefix, count: 3, publish: false });
+    const names = flows.map((flow) => flow.flowName).sort((left, right) => left.localeCompare(right));
+    const [first, second, favorite] = names;
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(prefix);
+
+    await allItemsPage.sortBy('Name');
+    await allItemsPage.expectRowOrder(names);
+
+    await allItemsPage.addToFavorites(favorite);
+    await allItemsPage.expectRowOrder([favorite, first, second]);
+
+    await page.reload();
+    await allItemsPage.search(prefix);
+    await expect(allItemsPage.starButton({ name: favorite, favorite: true })).toBeVisible();
+    await allItemsPage.expectRowOrder([favorite, rowPrefix, rowPrefix]);
+
+    await allItemsPage.removeFromFavorites(favorite);
+    await page.reload();
+    await allItemsPage.search(prefix);
+    await expect(allItemsPage.starButton({ name: favorite, favorite: false })).toBeVisible();
   });
 
   test('all flows empty state', async ({ page, flowsList, listResponse }) => {
