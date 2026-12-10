@@ -1665,6 +1665,7 @@
   "No events match your search": "No events match your search",
   "{selected} of {total} selected": "{selected} of {total} selected",
   "Please fix the highlighted fields before saving": "Please fix the highlighted fields before saving",
+  "Some agent settings are invalid. Fix them, then save again.": "Some agent settings are invalid. Fix them, then save again.",
   "{selected} of {total} events selected": "{selected} of {total} events selected",
   "Step {current} of {total}": "Step {current} of {total}",
   "Create destination": "Create destination",
