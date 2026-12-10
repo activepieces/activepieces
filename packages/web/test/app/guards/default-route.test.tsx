@@ -50,7 +50,7 @@ describe('DefaultRoute', () => {
     embed.isEmbedded = true;
     renderAtRoot();
 
-    expect(screen.getByText('Automations page')).toBeTruthy();
+    expect(screen.getByText('Flows page')).toBeTruthy();
   });
 });
 
@@ -61,8 +61,8 @@ function renderAtRoot() {
         <Route path="/" element={<DefaultRoute />} />
         <Route path="/chat" element={<p>Chat page</p>} />
         <Route
-          path="/projects/p1/automations"
-          element={<p>Automations page</p>}
+          path="/projects/p1/flows"
+          element={<p>Flows page</p>}
         />
       </Routes>
     </MemoryRouter>,

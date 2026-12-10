@@ -20,7 +20,7 @@ export const HelpAndFeedback = () => {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger className="flex items-center w-full text-left px-2 py-1.5 text-sm rounded-md cursor-pointer">
         <CircleHelp className="size-4" />
-        {t('Help & Feedback')}
+        {t('Help and docs')}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="w-[220px]">
         <DropdownMenuItem asChild>
@@ -32,7 +32,7 @@ export const HelpAndFeedback = () => {
           >
             <div className="flex items-center gap-2">
               <BookOpen className="size-4" />
-              <span>Documentation</span>
+              <span>{t('Documentation')}</span>
             </div>
           </Link>
         </DropdownMenuItem>
@@ -54,7 +54,7 @@ export const HelpAndFeedback = () => {
         {showCommunity && (
           <>
             <div className="flex text-xs text-gray-11 items-center gap-2 px-2 py-1">
-              <span>Need Help?</span>
+              <span>{t('Need help?')}</span>
             </div>
             <DropdownMenuItem asChild>
               <Link

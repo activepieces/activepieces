@@ -32,7 +32,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Switch } from '@/components/ui/switch';
 import { workerGroupsLock } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -46,7 +45,6 @@ export type FormValues = {
   externalId?: string;
   maxConcurrentJobs?: number | null;
   activeFlowsLimit?: number | null;
-  sensitive?: boolean;
 };
 
 type GeneralSettingsProps = {
@@ -83,7 +81,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
         {showGeneralSettings && (
           <div>
             <Label htmlFor="projectName" className="text-sm font-medium">
-              {t('Project Name')}
+              {t('Project name')}
             </Label>
             <div className="flex mt-2">
               <FormField
@@ -160,7 +158,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                       {...field}
                       id="projectName"
                       data-testid="project-settings-name"
-                      placeholder={t('Project Name')}
+                      placeholder={t('Project name')}
                       className="rounded-l-none border-l-0"
                       disabled={form.formState.disabled}
                     />
@@ -195,33 +193,6 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             )}
           />
         )}
-        {platform.plan.environmentsEnabled && (
-          <FormField
-            name="sensitive"
-            render={({ field }) => (
-              <FormItem className="flex items-center justify-between gap-3 rounded-md border p-3">
-                <div className="space-y-1">
-                  <Label htmlFor="sensitive" className="text-sm font-medium">
-                    {t('Sensitive Project')}
-                  </Label>
-                  <FormDescription className="text-xs text-gray-11">
-                    {t(
-                      'When enabled, publishing flows in this project requires approval.',
-                    )}
-                  </FormDescription>
-                </div>
-                <Switch
-                  id="sensitive"
-                  data-testid="project-settings-sensitive"
-                  checked={!!field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={form.formState.disabled}
-                />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
         {workerGroupsLock.reason({ edition, plan: platform.plan }) !== null &&
           platformRole === PlatformRole.ADMIN && (
             <FormField
@@ -232,7 +203,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     htmlFor="maxConcurrentJobs"
                     className="text-sm font-medium"
                   >
-                    {t('Max Concurrent Jobs')}
+                    {t('Max concurrent jobs')}
                   </Label>
                   <ClearableInput
                     {...field}
@@ -292,7 +263,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     htmlFor="activeFlowsLimit"
                     className="text-sm font-medium"
                   >
-                    {t('Active Flows Limit')}
+                    {t('Active flows limit')}
                   </Label>
                   <ClearableInput
                     {...field}

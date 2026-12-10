@@ -5,47 +5,24 @@ import {
   FolderDto,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  Filter,
-  FolderIcon,
-  Link2,
-  Search,
-  Table2,
-  ToggleLeft,
-  User,
-  Workflow,
-  X,
-} from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { FolderIcon, Link2, Search, ToggleLeft, User, X } from 'lucide-react';
 
-import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { LogoPlate } from '@/components/custom/logo-plate';
-import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { DownloadIcon } from '@/components/icons/download';
-import { PlusIcon } from '@/components/icons/plus';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useOwnerOptions } from '@/features/automations/hooks/use-owner-options';
-import { TemplatesBrowseDialog } from '@/features/templates';
 import { formatUtils } from '@/lib/format-utils';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
-import { CreateNewMenu } from './create-new-menu';
+import { AutomationsKind } from '../lib/types';
+
 import { MultiSelectFilter } from './multi-select-filter';
 
 type AutomationsFiltersProps = {
+  kind: AutomationsKind;
   searchTerm: string;
   onSearchChange: (value: string) => void;
-  typeFilter: string[];
-  onTypeFilterChange: (value: string[]) => void;
   statusFilter: string[];
   onStatusFilterChange: (value: string[]) => void;
   connectionFilter: string[];
@@ -58,29 +35,14 @@ type AutomationsFiltersProps = {
   folders: FolderDto[];
   connections: AppConnectionWithoutSensitiveData[] | undefined;
   pieces: PieceMetadataModelSummary[] | undefined;
-  userHasPermissionToWriteFlow: boolean;
-  userHasPermissionToWriteTable: boolean;
-  userHasPermissionToWriteFolder: boolean;
-  userHasPermissionToWriteAgent: boolean;
-  agentsVisible: boolean;
-  onCreateFlow: () => void;
-  onCreateTable: () => void;
-  onCreateAgent: () => void;
-  onCreateFolder: () => void;
-  onImportFlow: () => void;
-  onImportTable: () => void;
   onClearAllFilters: () => void;
   hasActiveFilters: boolean;
-  isCreatingFlow?: boolean;
-  isCreatingTable?: boolean;
-  isCreatingAgent?: boolean;
 };
 
 export const AutomationsFilters = ({
+  kind,
   searchTerm,
   onSearchChange,
-  typeFilter,
-  onTypeFilterChange,
   statusFilter,
   onStatusFilterChange,
   connectionFilter,
@@ -93,33 +55,11 @@ export const AutomationsFilters = ({
   folders,
   connections,
   pieces,
-  userHasPermissionToWriteFlow,
-  userHasPermissionToWriteTable,
-  userHasPermissionToWriteFolder,
-  userHasPermissionToWriteAgent,
-  agentsVisible,
-  onCreateFlow,
-  onCreateTable,
-  onCreateAgent,
-  onCreateFolder,
-  onImportFlow,
-  onImportTable,
   onClearAllFilters,
   hasActiveFilters,
-  isCreatingFlow = false,
-  isCreatingTable = false,
-  isCreatingAgent = false,
 }: AutomationsFiltersProps) => {
-  const navigate = useNavigate();
   const { embedState } = useEmbedding();
   const ownerOptions = useOwnerOptions();
-  const [isTemplatesBrowseDialogOpen, setIsTemplatesBrowseDialogOpen] =
-    useState(false);
-  const typeOptions = [
-    { value: 'flow', label: t('Flows') },
-    ...(embedState.hideTables ? [] : [{ value: 'table', label: t('Tables') }]),
-    ...(agentsVisible ? [{ value: 'agent', label: t('Agents') }] : []),
-  ];
 
   const statusOptions = Object.values(FlowStatus).map((status) => ({
     value: status,
@@ -146,16 +86,15 @@ export const AutomationsFilters = ({
 
   return (
     <>
-      <div className={cn('@container mt-4 mb-4', DASHBOARD_CONTENT_PADDING_X)}>
+      <div className={cn('@container mb-4', DASHBOARD_CONTENT_PADDING_X)}>
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-11" />
             <Input
               data-testid="automations-search-input"
-              placeholder={searchPlaceholder({
-                hideTables: embedState.hideTables,
-                agentsVisible,
-              })}
+              placeholder={
+                kind === 'flow' ? t('Search flows') : t('Search tables')
+              }
               value={searchTerm}
               onChange={(e) => {
                 onSearchChange(e.target.value);
@@ -176,17 +115,8 @@ export const AutomationsFilters = ({
             )}
           </div>
           <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 @min-[1040px]:order-none @min-[1040px]:basis-auto">
-            <MultiSelectFilter
-              label={t('Type')}
-              icon={<Filter className="h-4 w-4" />}
-              options={typeOptions}
-              selectedValues={typeFilter}
-              onChange={(values) => {
-                onTypeFilterChange(values);
-                onFilterChange?.();
-              }}
-            />
-
+            {kind === 'flow' && (
+              <>
             <MultiSelectFilter
               label={t('Status')}
               icon={<ToggleLeft className="h-4 w-4" />}
@@ -209,6 +139,8 @@ export const AutomationsFilters = ({
               }}
               searchable
             />
+              </>
+            )}
 
             {!embedState.isEmbedded && (
               <MultiSelectFilter
@@ -253,99 +185,8 @@ export const AutomationsFilters = ({
             )}
           </div>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            {!embedState.hideExportAndImportFlow && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <AnimatedIconButton
-                    icon={DownloadIcon}
-                    iconSize={16}
-                    variant="outline"
-                  >
-                    {t('Import')}
-                  </AnimatedIconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <PermissionNeededTooltip
-                    hasPermission={userHasPermissionToWriteFlow}
-                  >
-                    <DropdownMenuItem
-                      disabled={!userHasPermissionToWriteFlow}
-                      onClick={onImportFlow}
-                      className="cursor-pointer"
-                    >
-                      <Workflow className="h-4 w-4 mr-2" />
-                      {t('Import Flow')}
-                    </DropdownMenuItem>
-                  </PermissionNeededTooltip>
-                  {!embedState.hideTables && (
-                    <PermissionNeededTooltip
-                      hasPermission={userHasPermissionToWriteTable}
-                    >
-                      <DropdownMenuItem
-                        disabled={!userHasPermissionToWriteTable}
-                        onClick={onImportTable}
-                        className="cursor-pointer"
-                      >
-                        <Table2 className="h-4 w-4 mr-2" />
-                        {t('Import Table')}
-                      </DropdownMenuItem>
-                    </PermissionNeededTooltip>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
-
-            <CreateNewMenu
-              scope="root"
-              align="end"
-              userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
-              userHasPermissionToWriteTable={userHasPermissionToWriteTable}
-              userHasPermissionToWriteFolder={userHasPermissionToWriteFolder}
-              isCreatingFlow={isCreatingFlow}
-              isCreatingTable={isCreatingTable}
-              isCreatingAgent={isCreatingAgent}
-              userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
-              onCreateFlow={onCreateFlow}
-              onCreateTable={onCreateTable}
-              onCreateAgent={agentsVisible ? onCreateAgent : undefined}
-              onCreateFolder={onCreateFolder}
-              onImportFlow={onImportFlow}
-              onImportTable={onImportTable}
-              onSelectTemplate={() => {
-                if (embedState.isEmbedded) {
-                  setIsTemplatesBrowseDialogOpen(true);
-                } else {
-                  navigate('/templates');
-                }
-              }}
-            >
-              <AnimatedIconButton icon={PlusIcon} iconSize={16}>
-                {t('Create New')}
-              </AnimatedIconButton>
-            </CreateNewMenu>
-          </div>
         </div>
       </div>
-      <TemplatesBrowseDialog
-        open={isTemplatesBrowseDialogOpen}
-        onOpenChange={setIsTemplatesBrowseDialogOpen}
-      />
     </>
   );
 };
-
-function searchPlaceholder({
-  hideTables,
-  agentsVisible,
-}: {
-  hideTables: boolean;
-  agentsVisible: boolean;
-}): string {
-  if (hideTables) {
-    return t('Search flows...');
-  }
-  return agentsVisible
-    ? t('Search flows, tables and agents...')
-    : t('Search flows and tables...');
-}

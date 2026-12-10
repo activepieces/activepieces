@@ -80,7 +80,6 @@ describe('projectSettingsFormDefaults', () => {
       externalId: 'org-9',
       maxConcurrentJobs: 12,
       activeFlowsLimit: 40,
-      sensitive: true,
     });
   });
 });

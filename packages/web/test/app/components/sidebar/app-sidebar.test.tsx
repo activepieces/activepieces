@@ -75,7 +75,7 @@ vi.mock('@/app/components/global-search/global-search-context', () => ({
 
 vi.mock('@/app/components/sidebar/app-nav', () => ({
   AppNav: () => null,
-  PlatformAdminNavItem: () => null,
+  AppFooterNav: () => null,
 }));
 
 vi.mock('@/app/components/sidebar/mobile-sidebar-bar', () => ({

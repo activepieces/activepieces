@@ -1,7 +1,8 @@
 import { Permission } from '@activepieces/core-utils';
 import { UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useCallback } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import {
   useLocation,
   useNavigate,
@@ -10,8 +11,10 @@ import {
 } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { Button } from '@/components/ui/button';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { AutomationsFilters as AutomationsFiltersComponent } from '@/features/automations/components/automations-filters';
 import { AutomationsNoResultsState } from '@/features/automations/components/automations-no-results-state';
@@ -19,7 +22,10 @@ import { AutomationsPagination } from '@/features/automations/components/automat
 import { AutomationsSelectionBar } from '@/features/automations/components/automations-selection-bar';
 import { AutomationsTable } from '@/features/automations/components/automations-table';
 import { CreateFolderDialog } from '@/features/automations/components/create-folder-dialog';
-import { CreateInFolderKind } from '@/features/automations/components/create-new-menu';
+import {
+  CreateInFolderKind,
+  CreateNewMenu,
+} from '@/features/automations/components/create-new-menu';
 import { MoveToFolderDialog } from '@/features/automations/components/move-to-folder-dialog';
 import { RenameDialog } from '@/features/automations/components/rename-dialog';
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';
@@ -32,25 +38,45 @@ import {
   hasMovableItems,
 } from '@/features/automations/hooks/use-automations-selection';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
-import { AutomationsSort, TreeItem } from '@/features/automations/lib/types';
-import { ROOT_ITEMS_LIMIT } from '@/features/automations/lib/utils';
+import {
+  AutomationsKind,
+  AutomationsSort,
+  TreeItem,
+} from '@/features/automations/lib/types';
+import {
+  hasActiveFilters,
+  ROOT_ITEMS_LIMIT,
+} from '@/features/automations/lib/utils';
 import { appConnectionsQueries } from '@/features/connections';
 import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
 import { projectMembersHooks } from '@/features/members';
 import { piecesHooks } from '@/features/pieces';
 import { projectCollectionUtils, getProjectName } from '@/features/projects';
 import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
+import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
-export const AutomationsPage = () => {
+export const AutomationsPage = ({ kind }: { kind: AutomationsKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
   const projectId = projectIdFromUrl ?? authenticationSession.getProjectId()!;
 
-  return <AutomationsPageContent key={projectId} projectId={projectId} />;
+  return (
+    <AutomationsPageContent
+      key={`${projectId}-${kind}`}
+      projectId={projectId}
+      kind={kind}
+    />
+  );
 };
 
-const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
+const AutomationsPageContent = ({
+  projectId,
+  kind,
+}: {
+  projectId: string;
+  kind: AutomationsKind;
+}) => {
   const [, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -71,8 +97,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
   const {
     searchInput,
     handleSearchChange,
-    typeFilter,
-    setTypeFilter,
     statusFilter,
     setStatusFilter,
     connectionFilter,
@@ -83,10 +107,13 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
     setFolderFilter,
     sort,
     setSort,
-    filters,
-    filtersActive,
+    filters: filtersFromUrl,
     clearAllFilters,
   } = useAutomationsFilters();
+  const filters = { ...filtersFromUrl, typeFilter: [] };
+  const filtersActive = hasActiveFilters(filters);
+  const [isTemplatesBrowseDialogOpen, setIsTemplatesBrowseDialogOpen] =
+    useState(false);
 
   const { pinnedList, isPinned, togglePin, unpinItem } = usePinnedItems();
 
@@ -95,8 +122,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
     folders,
     rootFlows,
     rootTables,
-    agents,
-    agentsVisible,
     isLoading,
     isError,
     expandedFolders,
@@ -112,7 +137,7 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
     invalidateAll,
     invalidateRoot,
     invalidateFolder,
-  } = useAutomationsData({ filters, pinnedList, sort });
+  } = useAutomationsData({ kind, filters, pinnedList, sort });
 
   const expandFolderIfCollapsed = useCallback(
     (folderId: string) => {
@@ -305,7 +330,6 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
   const hasAnyItems =
     rootFlows.length > 0 ||
     rootTables.length > 0 ||
-    agents.length > 0 ||
     folders.length > 0;
   const isSortTruncated =
     sort !== 'default' &&
@@ -317,25 +341,58 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
   const isNoResultsState =
     treeItems.length === 0 && filtersActive && !isLoading && !isErrorState;
 
-  if (isEmptyState) {
-    return (
-      <AutomationsEmptyState
-        onRefresh={() => invalidateAll()}
-        agentsVisible={agentsVisible}
-        userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
-        isCreatingAgent={mutations.isCreatingAgent}
-        onCreateAgent={() => mutations.createAgent()}
-      />
-    );
-  }
+  const header = (
+    <ProjectPageHeader
+      title={kind === 'flow' ? t('Flows') : t('Tables')}
+      actions={
+        <CreateNewMenu
+          kind={kind}
+          scope="root"
+          align="end"
+          userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
+          userHasPermissionToWriteTable={userHasPermissionToWriteTable}
+          userHasPermissionToWriteFolder={userHasPermissionToWriteFolder}
+          isCreatingFlow={mutations.isCreateFlowPending}
+          isCreatingTable={mutations.isCreatingTable}
+          onCreateFlow={() => mutations.createFlow()}
+          onCreateTable={() => mutations.createTable(t('New Table'))}
+          onCreateFolder={() => dialogs.setIsFolderDialogOpen(true)}
+          onImportFlow={() => {
+            dialogs.setImportTargetFolderId(undefined);
+            dialogs.setIsImportFlowDialogOpen(true);
+          }}
+          onImportTable={() => {
+            dialogs.setImportTargetFolderId(undefined);
+            dialogs.setIsImportTableDialogOpen(true);
+          }}
+          onSelectTemplate={() => {
+            if (embedState.isEmbedded) {
+              setIsTemplatesBrowseDialogOpen(true);
+            } else {
+              navigate('/templates');
+            }
+          }}
+        >
+          <Button data-testid="automations-create-button">
+            {kind === 'flow' ? t('Create flow') : t('Create table')}
+            <ChevronDown className="size-4" />
+          </Button>
+        </CreateNewMenu>
+      }
+    />
+  );
 
   return (
     <div className="flex flex-col w-full">
+      {header}
+      {isEmptyState ? (
+        <AutomationsEmptyState kind={kind} onRefresh={() => invalidateAll()} />
+      ) : (
+        <>
       <AutomationsFiltersComponent
+        kind={kind}
         searchTerm={searchInput}
         onSearchChange={handleSearchChange}
-        typeFilter={typeFilter}
-        onTypeFilterChange={setTypeFilter}
         statusFilter={statusFilter}
         onStatusFilterChange={setStatusFilter}
         connectionFilter={connectionFilter}
@@ -348,33 +405,13 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
         folders={folders}
         connections={connections?.data}
         pieces={pieces}
-        userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
-        userHasPermissionToWriteTable={userHasPermissionToWriteTable}
-        userHasPermissionToWriteFolder={userHasPermissionToWriteFolder}
-        userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
-        agentsVisible={agentsVisible}
-        onCreateFlow={() => mutations.createFlow()}
-        onCreateTable={() => mutations.createTable(t('New Table'))}
-        onCreateAgent={() => mutations.createAgent()}
-        onCreateFolder={() => dialogs.setIsFolderDialogOpen(true)}
-        onImportFlow={() => {
-          dialogs.setImportTargetFolderId(undefined);
-          dialogs.setIsImportFlowDialogOpen(true);
-        }}
-        onImportTable={() => {
-          dialogs.setImportTargetFolderId(undefined);
-          dialogs.setIsImportTableDialogOpen(true);
-        }}
         onClearAllFilters={clearAllFilters}
         hasActiveFilters={filtersActive}
-        isCreatingFlow={mutations.isCreateFlowPending}
-        isCreatingTable={mutations.isCreatingTable}
-        isCreatingAgent={mutations.isCreatingAgent}
       />
 
       {isErrorState ? (
         <DataFetchErrorState
-          entity={t('automations')}
+          entity={kind === 'flow' ? t('flows') : t('tables')}
           onRetry={invalidateAll}
           className="py-16"
         />
@@ -405,10 +442,9 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
             userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
             userHasPermissionToWriteTable={userHasPermissionToWriteTable}
             userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
-            agentsVisible={agentsVisible}
+            kind={kind}
             isCreatingFlow={mutations.isCreateFlowPending}
             isCreatingTable={mutations.isCreatingTable}
-            isCreatingAgent={mutations.isCreatingAgent}
             isMoving={mutations.isMoving}
             isDuplicating={mutations.isDuplicating}
             onLoadMoreInFolder={loadMoreInFolder}
@@ -434,6 +470,8 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
               onNextPage={handleNextPage}
             />
           </div>
+        </>
+      )}
         </>
       )}
 
@@ -493,7 +531,12 @@ const AutomationsPageContent = ({ projectId }: { projectId: string }) => {
         />
       </ImportFlowDialog>
 
-      {!embedState.hideTables && (
+      <TemplatesBrowseDialog
+        open={isTemplatesBrowseDialogOpen}
+        onOpenChange={setIsTemplatesBrowseDialogOpen}
+      />
+
+      {kind === 'table' && !embedState.hideTables && (
         <ImportTableDialog
           open={dialogs.isImportTableDialogOpen}
           setIsOpen={(open) => {

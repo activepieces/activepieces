@@ -49,7 +49,7 @@ import { cn } from '@/lib/utils';
 
 import { useGlobalSearch } from '../global-search/global-search-context';
 
-import { AppNav, PlatformAdminNavItem } from './app-nav';
+import { AppFooterNav, AppNav } from './app-nav';
 import { MobileSidebarBar } from './mobile-sidebar-bar';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
@@ -310,11 +310,11 @@ function AppFooterExtras() {
         <div className="min-h-0 overflow-hidden">
           <div className="flex flex-col gap-2 w-[calc(var(--sidebar-width)-1rem)]">
             <InviteRewardCard />
-            <SidebarUsageLimits />
+            <SidebarUsageLimits onlyWhenRelevant />
           </div>
         </div>
       </div>
-      <PlatformAdminNavItem />
+      <AppFooterNav />
     </>
   );
 }

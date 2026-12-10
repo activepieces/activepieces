@@ -9,6 +9,7 @@ import { CircleCheck, CircleX, Eye, ShieldAlert } from 'lucide-react';
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import {
   CURSOR_QUERY_PARAM,
   DataTable,
@@ -123,15 +124,8 @@ export function ApprovalsPage() {
   ];
 
   return (
-    <div className="flex flex-col w-full p-6 gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t('Pending approvals')}
-        </h1>
-        <p className="text-sm text-gray-11">
-          {t('Flows awaiting approval to publish.')}
-        </p>
-      </div>
+    <div className="flex flex-col w-full">
+      <ProjectPageHeader title={t('Approvals')} />
       <DataTable
         errorStateEntity={t('pending approvals')}
         isError={isError}

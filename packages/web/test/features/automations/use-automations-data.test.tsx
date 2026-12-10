@@ -1,9 +1,5 @@
 // @vitest-environment jsdom
 import {
-  AgentIcon,
-  AgentSummary,
-  AgentVisibility,
-  ColorName,
   FolderDto,
   PopulatedFlow,
   Table,
@@ -26,14 +22,6 @@ vi.mock('@/lib/authentication-session', () => ({
 const listFlows = vi.fn();
 const listFolders = vi.fn();
 const listTables = vi.fn();
-const listAgents = vi.fn();
-const agentsNavVisible = vi.fn();
-vi.mock('@/features/agents', () => ({
-  useAgentsNavVisible: () => agentsNavVisible(),
-}));
-vi.mock('@/features/agents/api/agents', () => ({
-  agentsApi: { list: (request: unknown) => listAgents(request) },
-}));
 vi.mock('@/features/flows/api/flows-api', () => ({
   flowsApi: { list: (request: unknown) => listFlows(request) },
 }));
@@ -45,7 +33,10 @@ vi.mock('@/features/tables/api/tables-api', () => ({
 }));
 
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';
-import { AutomationsFilters } from '@/features/automations/lib/types';
+import {
+  AutomationsFilters,
+  AutomationsKind,
+} from '@/features/automations/lib/types';
 
 const flow = {
   id: 'flow_1',
@@ -104,14 +95,17 @@ const emptyFilters: AutomationsFilters = {
   folderFilter: [],
 };
 
-function renderAutomationsData(filters: AutomationsFilters) {
+function renderAutomationsData(
+  filters: AutomationsFilters,
+  kind: AutomationsKind = 'flow',
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useAutomationsData({ filters, sort: 'default' }), {
+  return renderHook(() => useAutomationsData({ kind, filters, sort: 'default' }), {
     wrapper,
   });
 }
@@ -122,8 +116,6 @@ describe('useAutomationsData', () => {
     listFolders.mockResolvedValue([]);
     listFlows.mockResolvedValue({ data: [flow], next: null, previous: null });
     listTables.mockResolvedValue({ data: [table], next: null, previous: null });
-    agentsNavVisible.mockReturnValue(false);
-    listAgents.mockResolvedValue({ data: [], next: null, previous: null });
   });
 
   it('does not fetch or show tables when a connection filter is active', async () => {
@@ -143,15 +135,30 @@ describe('useAutomationsData', () => {
     ).toHaveLength(1);
   });
 
-  it('still fetches and shows tables when no filters are active', async () => {
-    const { result } = renderAutomationsData(emptyFilters);
+  it('fetches and shows only tables on the tables page', async () => {
+    const { result } = renderAutomationsData(emptyFilters, 'table');
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     expect(listTables).toHaveBeenCalled();
+    expect(listFlows).not.toHaveBeenCalled();
     expect(
       result.current.treeItems.filter((item) => item.type === 'table'),
     ).toHaveLength(1);
+  });
+
+  it('fetches and shows only flows on the flows page', async () => {
+    const { result } = renderAutomationsData(emptyFilters);
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    expect(listTables).not.toHaveBeenCalled();
+    expect(
+      result.current.treeItems.filter((item) => item.type === 'flow'),
+    ).toHaveLength(1);
+    expect(
+      result.current.treeItems.filter((item) => item.type === 'table'),
+    ).toEqual([]);
   });
 
   it('keeps tables out of name-matched folder contents when a connection filter is active', async () => {
@@ -191,147 +198,4 @@ describe('useAutomationsData', () => {
     expect(flowItems).toHaveLength(1);
     expect(flowItems[0].id).toBe('flow_2');
   });
-
-  it('never asks for agents when the plan or role does not show them', async () => {
-    const { result } = renderAutomationsData(emptyFilters);
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(listAgents).not.toHaveBeenCalled();
-    expect(result.current.agentsVisible).toBe(false);
-  });
-
-  it('shows unfiled agents at the root and counts filed ones in their folder', async () => {
-    agentsNavVisible.mockReturnValue(true);
-    listFolders.mockResolvedValue([folder]);
-    listFlows.mockResolvedValue({ data: [], next: null, previous: null });
-    listTables.mockResolvedValue({ data: [], next: null, previous: null });
-    listAgents.mockResolvedValue({
-      data: [
-        agent({ id: 'agent_root' }),
-        agent({ id: 'agent_filed', folderId: 'folder_1' }),
-      ],
-      next: null,
-      previous: null,
-    });
-
-    const { result } = renderAutomationsData(emptyFilters);
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    const byId = new Map(
-      result.current.treeItems.map((item) => [item.id, item]),
-    );
-    expect(byId.get('agent_root')?.depth).toBe(0);
-    expect(byId.get('agent_filed')?.folderId).toBe('folder_1');
-    expect(byId.get('folder_1')?.childCount).toBe(3);
-  });
-
-  it('walks every page of agents', async () => {
-    agentsNavVisible.mockReturnValue(true);
-    listAgents.mockImplementation((request: { cursor?: string }) =>
-      Promise.resolve(
-        request.cursor === 'page_2'
-          ? { data: [agent({ id: 'agent_2' })], next: null, previous: null }
-          : {
-              data: [agent({ id: 'agent_1' })],
-              next: 'page_2',
-              previous: null,
-            },
-      ),
-    );
-
-    const { result } = renderAutomationsData({
-      ...emptyFilters,
-      typeFilter: ['agent'],
-    });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(
-      result.current.treeItems
-        .filter((item) => item.type === 'agent')
-        .map((item) => item.id)
-        .sort(),
-    ).toEqual(['agent_1', 'agent_2']);
-    expect(listFlows).not.toHaveBeenCalled();
-  });
-
-  it('leaves agents out under flow-only filters', async () => {
-    agentsNavVisible.mockReturnValue(true);
-    listAgents.mockResolvedValue({
-      data: [agent({ id: 'agent_root' })],
-      next: null,
-      previous: null,
-    });
-
-    const { result } = renderAutomationsData({
-      ...emptyFilters,
-      statusFilter: ['ENABLED'],
-    });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(listAgents).not.toHaveBeenCalled();
-    expect(
-      result.current.treeItems.filter((item) => item.type === 'agent'),
-    ).toEqual([]);
-  });
-
-  it('matches agents by name while searching', async () => {
-    agentsNavVisible.mockReturnValue(true);
-    listFlows.mockResolvedValue({ data: [], next: null, previous: null });
-    listTables.mockResolvedValue({ data: [], next: null, previous: null });
-    listAgents.mockResolvedValue({
-      data: [
-        agent({ id: 'agent_triage', displayName: 'Ticket Triage' }),
-        agent({ id: 'agent_other', displayName: 'Researcher' }),
-      ],
-      next: null,
-      previous: null,
-    });
-
-    const { result } = renderAutomationsData({
-      ...emptyFilters,
-      searchTerm: 'triage',
-    });
-
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
-
-    expect(result.current.treeItems.map((item) => item.id)).toEqual([
-      'agent_triage',
-    ]);
-  });
 });
-
-function agent({
-  id,
-  displayName = id,
-  folderId = null,
-}: {
-  id: string;
-  displayName?: string;
-  folderId?: string | null;
-}): AgentSummary {
-  return {
-    id,
-    created: '2026-01-01T00:00:00.000Z',
-    updated: '2026-01-02T00:00:00.000Z',
-    projectId: 'test_project',
-    ownerId: 'owner_1',
-    externalId: id,
-    folderId,
-    displayName,
-    description: null,
-    icon: AgentIcon.BOT,
-    color: ColorName.PURPLE,
-    visibility: AgentVisibility.PROJECT,
-    sharedWithUserIds: [],
-    isPublished: true,
-    toolCount: 0,
-    toolPieceNames: [],
-    toolTypes: [],
-    projectDisplayName: 'Project',
-    projectIsPrivate: false,
-  };
-}

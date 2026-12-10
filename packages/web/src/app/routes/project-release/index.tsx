@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
@@ -162,7 +163,8 @@ const ProjectReleasesPage = () => {
   ];
 
   return (
-    <div className="flex-col w-full gap-4">
+    <div className="flex flex-col w-full">
+      <ProjectPageHeader title={t('Releases')} />
       <DataTable
         emptyStateTextTitle={t('No project releases found')}
         emptyStateTextDescription={t('Create a project release to get started')}

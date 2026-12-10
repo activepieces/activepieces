@@ -41,6 +41,8 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
+import { ConnectionsPageTop } from '../connections/connections-view';
+
 const copyReferenceToClipboard = (name: string) =>
   clipboardUtils.copy({
     value: `{{variables['${name}']}}`,
@@ -253,21 +255,18 @@ function VariablesPage() {
     [selectedRows, showBulkDeleteDialog, canWrite, deleteVariable],
   );
 
-  const toolbarButtons = [
-    <PermissionNeededTooltip key="new" hasPermission={canWrite}>
-      <Button
-        disabled={!canWrite}
-        size="sm"
-        onClick={() => setCreateOpen(true)}
-      >
-        <PlusIcon size={16} className="mr-1" />
-        {t('New variable')}
+  const createButton = (
+    <PermissionNeededTooltip hasPermission={canWrite}>
+      <Button disabled={!canWrite} onClick={() => setCreateOpen(true)}>
+        <PlusIcon size={16} />
+        {t('Create variable')}
       </Button>
-    </PermissionNeededTooltip>,
-  ];
+    </PermissionNeededTooltip>
+  );
 
   return (
     <div className="flex flex-col w-full">
+      <ConnectionsPageTop view="variables" actions={createButton} />
       <DataTable
         emptyStateTextTitle={t('No variables yet')}
         emptyStateTextDescription={t(
@@ -281,7 +280,6 @@ function VariablesPage() {
         errorStateEntity={t('variables')}
         onRetry={refetch}
         filters={filters}
-        toolbarButtons={toolbarButtons}
         selectColumn={true}
         onSelectedRowsChange={setSelectedRows}
         bulkActions={bulkActions}

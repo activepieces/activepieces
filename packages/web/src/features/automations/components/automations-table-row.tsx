@@ -57,7 +57,7 @@ import { ShareTemplateDialog } from '@/features/flows/components/share-template-
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { cn } from '@/lib/utils';
 
-import { TreeItem } from '../lib/types';
+import { AutomationsKind, TreeItem } from '../lib/types';
 
 import { CreateNewMenu, CreateInFolderKind } from './create-new-menu';
 
@@ -81,10 +81,9 @@ type AutomationsTableRowProps = {
   userHasPermissionToWriteFlow?: boolean;
   userHasPermissionToWriteTable?: boolean;
   userHasPermissionToWriteAgent: boolean;
-  agentsVisible?: boolean;
+  kind: AutomationsKind;
   isCreatingFlow?: boolean;
   isCreatingTable?: boolean;
-  isCreatingAgent?: boolean;
   isMoving: boolean;
   isDuplicating: boolean;
   onLoadMore?: () => void;
@@ -108,10 +107,9 @@ export const AutomationsTableRow = ({
   userHasPermissionToWriteFlow = true,
   userHasPermissionToWriteTable = true,
   userHasPermissionToWriteAgent,
-  agentsVisible = false,
+  kind,
   isCreatingFlow,
   isCreatingTable,
-  isCreatingAgent,
   isMoving,
   isDuplicating,
   onLoadMore,
@@ -244,22 +242,16 @@ export const AutomationsTableRow = ({
             onOpenChange={setIsCreateTooltipOpen}
           >
             <CreateNewMenu
+              kind={kind}
               scope="folder"
               align="end"
               userHasPermissionToWriteFlow={userHasPermissionToWriteFlow}
               userHasPermissionToWriteTable={userHasPermissionToWriteTable}
               userHasPermissionToWriteFolder={false}
-              userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
               isCreatingFlow={isCreatingFlow}
               isCreatingTable={isCreatingTable}
-              isCreatingAgent={isCreatingAgent}
               onCreateFlow={() => onCreateInFolder(item.id, 'flow')}
               onCreateTable={() => onCreateInFolder(item.id, 'table')}
-              onCreateAgent={
-                agentsVisible
-                  ? () => onCreateInFolder(item.id, 'agent')
-                  : undefined
-              }
               onImportFlow={() => onCreateInFolder(item.id, 'import-flow')}
               onImportTable={() => onCreateInFolder(item.id, 'import-table')}
               onOpenChange={(open) => {

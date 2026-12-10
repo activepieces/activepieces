@@ -27,7 +27,8 @@ import { billingUtils } from '../utils/billing-utils';
 import { CreditsActionButton } from './credits-action-button';
 import { SeatGraceLine, SelfServeTrialLine } from './self-serve-trial-sidebar';
 
-export const SidebarUsageLimits = React.memo(() => {
+export const SidebarUsageLimits = React.memo(
+  ({ onlyWhenRelevant = false }: { onlyWhenRelevant?: boolean }) => {
   const { project } = projectCollectionUtils.useCurrentProject();
   const {
     platformId,
@@ -53,6 +54,10 @@ export const SidebarUsageLimits = React.memo(() => {
   );
 
   if (edition === ApEdition.COMMUNITY) {
+    return null;
+  }
+
+  if (onlyWhenRelevant && !inWarning && isNil(noticeLine)) {
     return null;
   }
 
@@ -123,7 +128,8 @@ export const SidebarUsageLimits = React.memo(() => {
       {canManage && <CreditsActionButton className="w-full" />}
     </div>
   );
-});
+  },
+);
 
 SidebarUsageLimits.displayName = 'SidebarUsageLimits';
 

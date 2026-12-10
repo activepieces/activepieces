@@ -118,7 +118,7 @@ const ApTableEditorPage = () => {
   };
 
   const handleBack = () => {
-    navigate(`/projects/${projectId}/automations`);
+    navigate(`/projects/${projectId}/tables`);
   };
 
   return (
