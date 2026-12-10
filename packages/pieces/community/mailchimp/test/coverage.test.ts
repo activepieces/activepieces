@@ -184,8 +184,8 @@ describe('dropdowns', () => {
   });
 
   test('campaign dropdown pages past 1000 campaigns and shows the vendor error', async () => {
-    const page = (start: number, size: number) => Array.from({ length: size }, (_, i) => ({ id: `C${start + i}`, settings: { title: `T${start + i}` }, status: 'sent' }));
-    const seen = route({ 'GET /campaigns': [{ status: 200, body: { campaigns: page(0, 1000), total_items: 1500 } }, { status: 200, body: { campaigns: page(1000, 500), total_items: 1500 } }] });
+    const page = ({ start, size }: { start: number; size: number }) => Array.from({ length: size }, (_, i) => ({ id: `C${start + i}`, settings: { title: `T${start + i}` }, status: 'sent' }));
+    const seen = route({ 'GET /campaigns': [{ status: 200, body: { campaigns: page({ start: 0, size: 1000 }), total_items: 1500 } }, { status: 200, body: { campaigns: page({ start: 1000, size: 500 }), total_items: 1500 } }] });
     const result = await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}));
     expect(result.options).toHaveLength(1500);
     expect(seen.map((call) => call.query.get('offset'))).toEqual(['0', '1000']);
