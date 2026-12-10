@@ -23,6 +23,7 @@ import { tablesV2UndoHooks } from '../hooks/tables-v2-undo-hooks';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { HistoryEntryKind } from '../lib/table-v2-history';
 
+import { TableV2DeleteFieldDialog } from './table-v2-delete-field-dialog';
 import { tableV2GridColumns } from './table-v2-grid-columns';
 import { TableV2NoFieldsState } from './table-v2-no-fields-state';
 import { TableV2DeleteOptionDialog } from './table-v2-option-menu';
@@ -73,9 +74,11 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
     columns,
     sorting,
     columnVisibility,
+    columnPinning,
     columnWidths,
     onColumnSizingChange,
     onColumnVisibilityChange,
+    onColumnPinningChange,
   } = tableV2GridColumns.useColumnLayout({
     canEditTable,
     getIsColumnResizing: () =>
@@ -103,9 +106,11 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
       sorting,
       columnSizing: columnWidths,
       columnVisibility,
+      columnPinning,
     },
     onColumnSizingChange,
     onColumnVisibilityChange,
+    onColumnPinningChange,
     onDataChange,
     onColumnOrderChange,
     onRowsEndReached,
@@ -191,6 +196,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
         emptyState={null}
       />
       {fields.length === 0 && isNil(fieldInsert) && <TableV2NoFieldsState />}
+      <TableV2DeleteFieldDialog />
       <TableV2DeleteOptionDialog />
     </div>
   );
