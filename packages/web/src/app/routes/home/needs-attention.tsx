@@ -374,7 +374,6 @@ function failedMeta({ count, latest }: FailedFlow): string {
   });
 }
 
-
 const MAX_ROWS = 5;
 const MAX_COUNTED_APPROVALS = 10;
 const CONNECTIONS_LIMIT = 100;

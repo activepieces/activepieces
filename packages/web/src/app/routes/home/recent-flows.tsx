@@ -89,7 +89,7 @@ export function RecentFlows({
                       className="relative z-10"
                     />
                   </span>
-                  <div className="flex shrink-0 justify-end">
+                  <div className="flex w-28 shrink-0 justify-end">
                     <FlowOnCell item={item} />
                   </div>
                 </li>
