@@ -1,170 +1,107 @@
-import { DiffReleaseRequest, ProjectReleaseType } from '@activepieces/shared';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
-import { z } from 'zod';
 
 import { SearchableSelect } from '@/components/custom/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { FormField, FormItem, Form, FormMessage } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
-import { projectReleaseApi } from '@/features/project-releases';
 import { projectCollectionUtils } from '@/features/projects';
-
-import { CreateReleaseDialog } from '../create-release-dialog';
-
-const FormSchema = z.object({
-  selectedProject: z.string({ message: t('Please select project') }),
-});
-
-type FormSchema = z.infer<typeof FormSchema>;
-
-type ProjectSelectionDialogProps = {
-  projectId: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  onSuccess: () => void;
-};
 
 export function ProjectSelectionDialog({
   projectId,
   open,
   setOpen,
-  onSuccess,
+  onSelect,
 }: ProjectSelectionDialogProps) {
-  const { data: projects } = projectCollectionUtils.useAll();
-  const [isCreateReleaseDialogOpen, setIsCreateReleaseDialogOpen] =
-    useState(false);
-  const [syncPlan, setSyncPlan] = useState<any>(null);
-  const { mutate: loadSyncPlan, isPending: isDoingDiff } = useMutation({
-    mutationFn: (request: DiffReleaseRequest) =>
-      projectReleaseApi.diff(request),
-    onSuccess: (plan) => {
-      if (
-        (!plan.flows || plan.flows.length === 0) &&
-        (!plan.tables || plan.tables.length === 0)
-      ) {
-        toast(t('No Changes Found'), {
-          description: t('There are no differences to apply'),
-        });
-        return;
-      }
-      setSyncPlan(plan);
-      setOpen(false);
-      setIsCreateReleaseDialogOpen(true);
-    },
-  });
-
-  const form = useForm<FormSchema>({
-    resolver: zodResolver(FormSchema),
-    defaultValues: {
-      selectedProject: projects?.find((project) => project.id !== projectId)
-        ?.id,
-    },
-  });
-  const onSubmit = (data: FormSchema) => {
-    if (!data.selectedProject) {
-      form.setError('selectedProject', {
-        type: 'required',
-        message: t('Please select a project'),
-      });
-      return;
-    }
-    loadSyncPlan({
-      projectId,
-      type: ProjectReleaseType.PROJECT,
-      targetProjectId: data.selectedProject,
-    });
-  };
-
   return (
-    <>
-      <Dialog
-        open={open}
-        onOpenChange={(open) => {
-          setOpen(open);
-          if (open) {
-            form.reset();
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>{t('Create Release')}</DialogTitle>
-          </DialogHeader>
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="flex flex-col gap-4"
-            >
-              <FormField
-                control={form.control}
-                name="selectedProject"
-                render={({ field }) => (
-                  <FormItem className="grid gap-2">
-                    <Label>{t('Project')}</Label>
-                    <SearchableSelect
-                      onChange={field.onChange}
-                      value={field.value}
-                      placeholder={t('Search projects...')}
-                      options={(projects ?? [])
-                        .filter((project) => project.id !== projectId)
-                        .map((project) => ({
-                          label: project.displayName,
-                          value: project.id,
-                        }))}
-                    ></SearchableSelect>
-
-                    <FormMessage />
-                  </FormItem>
-                )}
-              ></FormField>
-
-              <DialogFooter>
-                <Button
-                  variant={'outline'}
-                  type="button"
-                  onClick={() => setOpen(false)}
-                >
-                  {t('Cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  onClick={() => form.handleSubmit(onSubmit)}
-                  loading={isDoingDiff}
-                >
-                  {t('Review Changes')}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
-      {isCreateReleaseDialogOpen && (
-        <CreateReleaseDialog
-          loading={isDoingDiff}
-          open={isCreateReleaseDialogOpen}
-          setOpen={setIsCreateReleaseDialogOpen}
-          refetch={onSuccess}
-          diffRequest={{
-            projectId,
-            targetProjectId: form.getValues('selectedProject'),
-            type: ProjectReleaseType.PROJECT,
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="sm:max-w-[400px]">
+        <ProjectSelectionForm
+          key={open ? 'open' : 'closed'}
+          projectId={projectId}
+          onCancel={() => setOpen(false)}
+          onSelect={(project) => {
+            setOpen(false);
+            onSelect(project);
           }}
-          plan={syncPlan}
         />
-      )}
-    </>
+      </DialogContent>
+    </Dialog>
   );
 }
+
+function ProjectSelectionForm({
+  projectId,
+  onCancel,
+  onSelect,
+}: {
+  projectId: string;
+  onCancel: () => void;
+  onSelect: (project: { id: string; displayName: string }) => void;
+}) {
+  const { data: projects } = projectCollectionUtils.useAll();
+  const options = (projects ?? [])
+    .filter((project) => project.id !== projectId)
+    .map((project) => ({ label: project.displayName, value: project.id }));
+  const [selected, setSelected] = useState<string | null>(
+    options[0]?.value ?? null,
+  );
+  const [showError, setShowError] = useState(false);
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const project = options.find((option) => option.value === selected);
+        if (!project) {
+          setShowError(true);
+          return;
+        }
+        onSelect({ id: project.value, displayName: project.label });
+      }}
+    >
+      <DialogHeader>
+        <DialogTitle>{t('Create release from another project')}</DialogTitle>
+        <DialogDescription>
+          {t('Pick the project to copy changes from. You review them next.')}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-2">
+        <Label>{t('Project')}</Label>
+        <SearchableSelect
+          onChange={(value) => {
+            setSelected(value);
+            setShowError(false);
+          }}
+          value={selected ?? undefined}
+          placeholder={t('Search projects...')}
+          options={options}
+        />
+        {showError && (
+          <p className="text-sm text-danger-11">{t('Please select a project')}</p>
+        )}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" type="button" onClick={onCancel}>
+          {t('Cancel')}
+        </Button>
+        <Button type="submit">{t('Review changes')}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+type ProjectSelectionDialogProps = {
+  projectId: string;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onSelect: (project: { id: string; displayName: string }) => void;
+};

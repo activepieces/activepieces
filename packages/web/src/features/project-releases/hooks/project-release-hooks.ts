@@ -12,12 +12,20 @@ export const projectReleaseKeys = {
 };
 
 export const projectReleaseQueries = {
-  useProjectReleases: () =>
+  useProjectReleases: ({
+    cursor,
+    limit,
+  }: {
+    cursor?: string;
+    limit?: number;
+  } = {}) =>
     useQuery({
-      queryKey: projectReleaseKeys.all,
+      queryKey: [...projectReleaseKeys.all, cursor ?? null, limit ?? null],
       queryFn: () =>
         projectReleaseApi.list({
           projectId: authenticationSession.getProjectId()!,
+          cursor,
+          limit,
         }),
     }),
   useProjectRelease: (releaseId: string, enabled: boolean) =>

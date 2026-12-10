@@ -150,7 +150,7 @@ export function NewFieldPopup({ children }: NewFieldDialogProps) {
                 render={({ field }) => (
                   <FormItem className="grid space-y-2">
                     <Label>{t('Type')}</Label>
-                    <ScrollArea className="max-h-[200px] rounded-md border">
+                    <ScrollArea className="rounded-md border">
                       <RadioGroup
                         value={field.value}
                         onValueChange={(value) => {

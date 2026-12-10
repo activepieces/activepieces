@@ -73,7 +73,9 @@ const ImportTableDialog = ({
       )}
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Import Table')}</DialogTitle>
+          <DialogTitle>
+            {formProps.tableId ? t('Import into this table') : t('Import table')}
+          </DialogTitle>
         </DialogHeader>
         <ImportTableForm {...formProps} onClose={() => setIsOpen?.(false)} />
       </DialogContent>

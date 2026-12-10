@@ -100,6 +100,20 @@ function ApprovalsGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function ReleasesGuard({ children }: { children: React.ReactNode }) {
+  const { project } = projectCollectionUtils.useCurrentProject();
+  if (!project.releasesEnabled) {
+    return <Navigate to={routesThatRequireProjectId.flows} replace />;
+  }
+  return (
+    <RoutePermissionGuard
+      requiredPermissions={Permission.READ_PROJECT_RELEASE}
+    >
+      {children}
+    </RoutePermissionGuard>
+  );
+}
+
 const agentEditorElement = (
   <AgentsFlagGuard>
     <RoutePermissionGuard requiredPermissions={[Permission.READ_AGENT]}>
@@ -189,11 +203,13 @@ export const projectRoutes = [
     path: routesThatRequireProjectId.singleRelease,
     handle: shellHandles.project,
     element: (
-      <PageTitle title="Releases">
-        <SuspenseWrapper>
-          <ViewRelease />
-        </SuspenseWrapper>
-      </PageTitle>
+      <ReleasesGuard>
+        <PageTitle title="Releases">
+          <SuspenseWrapper>
+            <ViewRelease />
+          </SuspenseWrapper>
+        </PageTitle>
+      </ReleasesGuard>
     ),
   }),
   ...ProjectRouterWrapper({
@@ -259,11 +275,13 @@ export const projectRoutes = [
     path: routesThatRequireProjectId.releases,
     handle: shellHandles.project,
     element: (
-      <PageTitle title="Releases">
-        <SuspenseWrapper>
-          <ProjectReleasesPage />
-        </SuspenseWrapper>
-      </PageTitle>
+      <ReleasesGuard>
+        <PageTitle title="Releases">
+          <SuspenseWrapper>
+            <ProjectReleasesPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </ReleasesGuard>
     ),
   }),
   ...ProjectRouterWrapper({
@@ -271,9 +289,7 @@ export const projectRoutes = [
     handle: shellHandles.project,
     element: (
       <ApprovalsGuard>
-        <RoutePermissionGuard
-          requiredPermissions={Permission.PUBLISH_SENSITIVE_FLOW_ACCESS}
-        >
+        <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
           <PageTitle title="Approvals">
             <SuspenseWrapper>
               <ApprovalsPage />

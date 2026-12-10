@@ -67,7 +67,7 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
               <GripVertical
                 onClick={(e) => e.stopPropagation()}
                 aria-hidden
-                className="size-3.5 shrink-0 cursor-grab active:cursor-grabbing"
+                className="size-3.5 shrink-0 cursor-grab opacity-0 group-hover:opacity-100 active:cursor-grabbing"
               />
             )}
             <Tooltip>
