@@ -5,13 +5,16 @@ import { useNavigate } from 'react-router-dom';
 import { ProjectFilter } from '@/components/custom/project-filter';
 import { SearchInput } from '@/components/custom/search-input';
 import { SortMenu } from '@/components/custom/sort-menu';
+import { ViewToggle } from '@/components/custom/view-toggle';
 import {
   AllItemsEntry,
   AllItemsLayout,
   AllItemsList,
   AllItemsStatus,
   AllItemsTableSkeleton,
+  TableCard,
   TableItem,
+  ProjectSection,
   allItemsEntries,
   allItemsHooks,
   allItemsToolbar,
@@ -66,6 +69,12 @@ export function AllTablesPage() {
             options={allItemsToolbar.sortOptions()}
             testId="all-items-sort"
           />
+          <ViewToggle
+            value={view.view}
+            onChange={view.setView}
+            options={allItemsToolbar.viewOptions()}
+            testIdPrefix="all-items-view"
+          />
         </>
       }
       action={null}
@@ -86,8 +95,26 @@ export function AllTablesPage() {
           }
           onRetry={refetch}
         />
-      ) : (
+      ) : view.view === 'table' ? (
         <AllItemsList key={view.listKey} entries={entries} onOpen={open} />
+      ) : (
+        allItemsEntries.groupByProject({ entries, projects }).map((group) => (
+          <ProjectSection
+            key={group.project.id}
+            project={group.project}
+            count={group.entries.length}
+          >
+            {group.entries.map((entry) =>
+              entry.kind === 'table' ? (
+                <TableCard
+                  key={allItemsEntries.key(entry)}
+                  item={entry.item}
+                  onOpen={() => open(entry)}
+                />
+              ) : null,
+            )}
+          </ProjectSection>
+        ))
       )}
     </AllItemsLayout>
   );

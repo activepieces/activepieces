@@ -1,4 +1,11 @@
 {
+  "Open {name}": "Open {name}",
+  "{rows} rows · {fields} fields": "{rows} rows · {fields} fields",
+  "Counting rows…": "Counting rows…",
+  "Updated {time}": "Updated {time}",
+  "No rows yet": "No rows yet",
+  "Table view": "Table view",
+  "Card view": "Card view",
   "Recently updated": "Recently updated",
   "Recently created": "Recently created",
   "Try another search or clear the filters.": "Try another search or clear the filters.",
