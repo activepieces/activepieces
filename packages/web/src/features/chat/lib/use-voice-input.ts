@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface SpeechRecognitionResult {
@@ -122,7 +123,7 @@ function useVoiceInput({
 
   const startRecording = useCallback(() => {
     if (!speechRecognitionConstructor) {
-      onError('Voice input is not available in this browser.');
+      onError(t('Voice input is not available in this browser.'));
       return;
     }
 
@@ -155,14 +156,14 @@ function useVoiceInput({
       }
       const errorMessages: Record<string, string> = {
         'not-allowed':
-          'Could not access microphone. Check browser permissions.',
+          t('Could not access microphone. Check browser permissions.'),
         'service-not-allowed':
-          'Could not access microphone. Check browser permissions.',
-        network: 'Voice input failed due to a network error.',
-        'audio-capture': 'No microphone detected. Check your audio device.',
+          t('Could not access microphone. Check browser permissions.'),
+        network: t('Voice input failed due to a network error.'),
+        'audio-capture': t('No microphone detected. Check your audio device.'),
       };
       onError(
-        errorMessages[event.error] ?? 'Voice input encountered an error.',
+        errorMessages[event.error] ?? t('Voice input encountered an error.'),
       );
       setIsRecording(false);
       recognitionRef.current = null;

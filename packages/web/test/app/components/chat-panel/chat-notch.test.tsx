@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup -- this vitest setup has no auto cleanup; layout checks read the DOM */
 import {
   act,
   cleanup,

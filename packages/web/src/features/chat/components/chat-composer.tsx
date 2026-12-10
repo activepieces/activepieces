@@ -198,8 +198,8 @@ export function ChatComposer({
     setInterimText('');
   }, []);
 
-  const handleVoiceError = useCallback((messageKey: string) => {
-    toast.error(t(messageKey));
+  const handleVoiceError = useCallback((message: string) => {
+    toast.error(message);
     setInterimText('');
   }, []);
 

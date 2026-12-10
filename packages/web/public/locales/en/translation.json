@@ -4772,5 +4772,10 @@
   "Show history": "Show history",
   "Starting points": "Starting points",
   "Build this flow for me: {name}. {summary}": "Build this flow for me: {name}. {summary}",
-  "Change this in Admin": "Change this in Admin"
+  "Change this in Admin": "Change this in Admin",
+  "Voice input is not available in this browser.": "Voice input is not available in this browser.",
+  "Could not access microphone. Check browser permissions.": "Could not access microphone. Check browser permissions.",
+  "Voice input failed due to a network error.": "Voice input failed due to a network error.",
+  "No microphone detected. Check your audio device.": "No microphone detected. Check your audio device.",
+  "Voice input encountered an error.": "Voice input encountered an error."
 }

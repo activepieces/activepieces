@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access -- this vitest setup has no auto cleanup; layout checks read the DOM */
 import { AgentConversation, AgentRunSource } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
