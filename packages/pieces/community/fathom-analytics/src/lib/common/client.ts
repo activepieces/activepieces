@@ -66,7 +66,7 @@ function vendorMessage(body: unknown): string | undefined {
   }
   if (isRecord(errors)) {
     const parts = Object.entries(errors).map(([field, messages]) =>
-      Array.isArray(messages) ? `${field}: ${messages.map(String).join(' ')}` : `${field}: ${String(messages)}`,
+      Array.isArray(messages) ? `${field}: ${messages.map(describeVendorEntry).join(' ')}` : `${field}: ${describeVendorEntry(messages)}`,
     );
     if (parts.length > 0) {
       return parts.join('; ');
@@ -279,12 +279,25 @@ function isRealDay(day: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
 }
 
+function describeVendorEntry(entry: unknown): string {
+  if (typeof entry === 'string') {
+    return entry;
+  }
+  if (isRecord(entry) && typeof entry['message'] === 'string') {
+    return entry['message'];
+  }
+  return JSON.stringify(entry) ?? String(entry);
+}
+
 function toStringList(value: unknown): string[] {
   if (value === undefined || value === null) {
     return [];
   }
   const raw = Array.isArray(value) ? value : String(value).split(',');
-  return raw.map((item) => String(item).trim()).filter((item) => item !== '');
+  return raw
+    .filter((item) => item !== undefined && item !== null)
+    .map((item) => String(item).trim())
+    .filter((item) => item !== '');
 }
 
 function parseFieldGrouping(value: unknown): string | undefined {
@@ -332,6 +345,9 @@ function parseFilters(value: unknown): string | undefined {
     if (typeof filterValue !== 'string' && typeof filterValue !== 'number' && typeof filterValue !== 'boolean') {
       throw new Error(`Filter ${index + 1} needs a "value" string.`);
     }
+    if (String(filterValue).trim() === '') {
+      throw new Error(`Filter ${index + 1} has an empty "value". Map a value or remove the filter.`);
+    }
     return { property: property.trim(), operator, value: String(filterValue) };
   });
   return filters.length === 0 ? undefined : JSON.stringify(filters);
@@ -341,7 +357,7 @@ function parseLimit({ value, max, label }: { value: unknown; max: number; label:
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  const limit = Number(value);
+  const limit = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
   if (!Number.isInteger(limit) || limit < 1 || limit > max) {
     throw new Error(`${label} must be a whole number between 1 and ${max}.`);
   }
@@ -397,7 +413,7 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
   }
   const query: Record<string, string | undefined> = {
     entity,
-    aggregates: metrics.join(','),
+    aggregates: [...new Set(metrics)].join(','),
     date_grouping: dateGrouping || undefined,
     field_grouping: parseFieldGrouping(fieldGrouping),
     date_from: normaliseDateTime({ value: dateFrom, label: 'Date From', endOfDay: false }),

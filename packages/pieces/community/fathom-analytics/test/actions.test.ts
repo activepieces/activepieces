@@ -145,12 +145,13 @@ describe('actions', () => {
   it('converts a zoned timestamp to the site timezone and dedupes field grouping', async () => {
     reply({ body: { id: 'S', timezone: 'Asia/Kolkata' } });
     reply({ body: [] });
-    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], date_from: '2024-01-01T00:00:00Z', date_to: '2024-01-02', field_grouping: ['browser', 'browser'] } });
+    await run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits', 'visits'], date_from: '2024-01-01T00:00:00Z', date_to: '2024-01-02', field_grouping: ['browser', null, 'browser'] } });
     expect(sent({ index: 0 }).url.pathname).toBe('/v1/sites/S');
     const query = sent({ index: 1 }).url.searchParams;
     expect(query.get('date_from')).toBe('2024-01-01 05:30:00');
     expect(query.get('date_to')).toBe('2024-01-02 23:59:59');
     expect(query.get('field_grouping')).toBe('browser');
+    expect(query.get('aggregates')).toBe('visits');
   });
 
   it('converts offsets to the Timezone prop when set, since Fathom then reports in it', async () => {

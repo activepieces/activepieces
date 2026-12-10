@@ -119,6 +119,14 @@ describe('fathomClient.listAll', () => {
   });
 });
 
+describe('fathomClient vendor errors', () => {
+  it('shows the message of an error object inside a field error list', async () => {
+    const error = await failure({ status: 422, body: { errors: { name: [{ message: 'is too long' }] } } });
+    expect(error.message).toContain('name: is too long');
+    expect(error.message).not.toContain('[object Object]');
+  });
+});
+
 describe('fathomInput', () => {
   it('normalises ISO and date-only values', () => {
     expect(fathomInput.normaliseDateTime({ value: '2024-01-01T00:00:00.000000Z', label: 'Date From', endOfDay: false })).toBe('2024-01-01 00:00:00');
@@ -136,6 +144,7 @@ describe('fathomInput', () => {
     expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'equals', value: '/' }])).toThrow(/invalid "operator"/);
     expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'is' }])).toThrow(/needs a "value"/);
     expect(() => fathomInput.parseFilters('not json')).toThrow(/JSON array/);
+    expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'is', value: '  ' }])).toThrow(/empty "value"/);
   });
 
   it('accepts legacy string field grouping and rejects browser_version', () => {
@@ -149,5 +158,6 @@ describe('fathomInput', () => {
     expect(fathomInput.parseLimit({ value: 1000, max: 1000, label: 'Limit' })).toBe('1000');
     expect(() => fathomInput.parseLimit({ value: 1001, max: 1000, label: 'Limit' })).toThrow(/between 1 and 1000/);
     expect(() => fathomInput.parseLimit({ value: 0, max: 100, label: 'Limit' })).toThrow();
+    expect(() => fathomInput.parseLimit({ value: true, max: 100, label: 'Limit' })).toThrow(/whole number/);
   });
 });
