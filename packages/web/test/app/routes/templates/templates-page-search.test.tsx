@@ -50,6 +50,9 @@ vi.mock('@/hooks/platform-hooks', () => ({
     }),
   },
 }));
+vi.mock('@/hooks/authorization-hooks', () => ({
+  useAuthorization: () => ({ checkAccess: () => true }),
+}));
 vi.mock('@/features/flows', () => ({
   flowHooks: {
     useStartFromScratch: () => ({ mutate: vi.fn(), isPending: false }),
@@ -126,7 +129,8 @@ function shownByCategory(): Record<string, string> {
 }
 
 function emptyStateTitle(): string | null | undefined {
-  return container.querySelector('[data-slot="empty-title"]')?.textContent;
+  return container.querySelector('[data-testid="templates-empty-state"] h2')
+    ?.textContent;
 }
 
 function shownInSelectedCategory(): string | null | undefined {

@@ -172,7 +172,7 @@ async function submitEmails(emails: string[]) {
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByTestId('enter-emails'));
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Invite members' }));
   await vi.waitFor(() => {
     expect(
       mocks.invite.mock.calls.length +
@@ -259,7 +259,7 @@ describe('InviteUserDialog counts after a partial invite', () => {
 
     await submitEmails(['a@acme.com', 'b@acme.com']);
     await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(2));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite members' }));
     await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(3));
 
     await vi.waitFor(() =>

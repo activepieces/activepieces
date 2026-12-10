@@ -14,6 +14,7 @@ export const EmptyTemplatesView = ({
   return (
     <ListMessage
       className="px-0"
+      testId="templates-empty-state"
       icon={hasFilters ? <SearchX /> : <LayoutTemplate />}
       title={hasFilters ? t('No templates found') : t('No templates yet')}
       description={
