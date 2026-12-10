@@ -154,6 +154,7 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
   }
   const url = buildUrl({ path, query });
   let response: Response;
+  let text: string;
   try {
     response = await fetch(url, {
       method,
@@ -161,6 +162,7 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    text = await response.text();
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
     const mayHaveApplied = method === HttpMethod.GET ? '' : ' The change may still have been applied; check Fathom before retrying.';
@@ -169,7 +171,6 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
       : `a network error occurred (${error instanceof Error ? error.message : String(error)})`;
     throw new Error(`Fathom could not ${operation}: ${reason}.${mayHaveApplied}`);
   }
-  const text = await response.text();
   if (!response.ok) {
     throw errorForStatus({
       status: response.status,

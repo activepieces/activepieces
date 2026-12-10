@@ -86,6 +86,14 @@ describe('fathomClient.request', () => {
   });
 });
 
+describe('fathomClient.request body read', () => {
+  it('maps a failure while reading the body and keeps the write warning', async () => {
+    const broken = new Error('terminated');
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers(), text: () => Promise.reject(broken) });
+    await expect(fathomClient.request({ token: 't', method: HttpMethod.POST, path: ['sites'], body: {}, operation: 'create the site' })).rejects.toThrow(/network error occurred \(terminated\).*may still have been applied/);
+  });
+});
+
 describe('fathomClient.listAll', () => {
   it('pages with starting_after until has_more is false', async () => {
     reply({ status: 200, body: { has_more: true, data: [{ id: 'A' }, { id: 'B' }] } });

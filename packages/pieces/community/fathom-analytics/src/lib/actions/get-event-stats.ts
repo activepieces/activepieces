@@ -52,7 +52,7 @@ export const getEventStats = createAction({
     }),
   },
   async run({ auth, propsValue }) {
-    return fathomClient.aggregate({
+    const rows = await fathomClient.aggregate({
       token: auth.secret_text,
       entity: 'event',
       siteId: propsValue.site_id,
@@ -62,6 +62,15 @@ export const getEventStats = createAction({
       dateFrom: propsValue.date_from,
       dateTo: propsValue.date_to,
       sortBy: propsValue.date_grouping ? 'timestamp:asc' : undefined,
+      limit: EVENT_STATS_ROW_LIMIT,
     });
+    if (rows.length >= EVENT_STATS_ROW_LIMIT) {
+      throw new Error(
+        `Fathom returned the maximum of ${EVENT_STATS_ROW_LIMIT} rows, so later dates may be missing. Use a shorter date range or a coarser Group By Date.`,
+      );
+    }
+    return rows;
   },
 });
+
+const EVENT_STATS_ROW_LIMIT = 1000;

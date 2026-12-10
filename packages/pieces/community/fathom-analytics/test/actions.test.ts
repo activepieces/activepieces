@@ -239,6 +239,12 @@ describe('actions', () => {
     const params = sent().url.searchParams;
     expect(params.get('entity')).toBe('event');
     expect(params.get('entity_name')).toBe('Buy');
+    expect(params.get('limit')).toBe('1000');
+  });
+
+  it('get_event_stats fails instead of returning a cut-off report', async () => {
+    reply({ body: Array.from({ length: 1000 }, (_, i) => ({ conversions: '1', date: String(i) })) });
+    await expect(run({ action: getEventStats, propsValue: { site_id: 'S', event_name: 'Buy', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['conversions'], date_grouping: 'day' } })).rejects.toThrow(/maximum of 1000 rows/);
   });
 
   it('get_current_visitors sends site_id and detailed', async () => {
