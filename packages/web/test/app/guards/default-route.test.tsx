@@ -61,10 +61,7 @@ function renderAtRoot() {
       <Routes>
         <Route path="/" element={<DefaultRoute />} />
         <Route path="/chat" element={<p>Chat page</p>} />
-        <Route
-          path="/projects/p1/flows"
-          element={<p>Flows page</p>}
-        />
+        <Route path="/projects/p1/flows" element={<p>Flows page</p>} />
       </Routes>
     </MemoryRouter>,
   );

@@ -212,7 +212,9 @@ describe('AppShellRoute on the chat page', () => {
   it('offers a retry when the chat crashes', () => {
     chat.on = true;
     chat.crash = true;
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     renderAt('/chat');
 
     expect(screen.getByRole('alert')).toBeTruthy();
