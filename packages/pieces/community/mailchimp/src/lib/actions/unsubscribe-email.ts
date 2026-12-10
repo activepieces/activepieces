@@ -91,7 +91,9 @@ export const unsubscribeEmail = createAction({
     }
     return {
       success: true,
-      message: `Email ${email} has been unsubscribed`,
+      message: allErrors.length > errors.length
+        ? `Email ${email} is already in the audience and was left unchanged (Update Existing is off)`
+        : `Email ${email} has been unsubscribed`,
       new_members: result.new_members ?? [],
       updated_members: result.updated_members ?? [],
       errors,
