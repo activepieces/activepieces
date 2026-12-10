@@ -113,14 +113,12 @@ function RunsFilterControls({
     <>
       <DataTableSelectPopover
         title={t('Flow')}
-        className={COMPACT_CONTROL}
         options={flowOptions}
         selectedValues={new Set(searchParams.getAll(PARAM.flowId))}
         handleFilterChange={(values) => setMany(PARAM.flowId, values)}
       />
       <DataTableSelectPopover
         title={t('Status')}
-        className={COMPACT_CONTROL}
         listClassName="max-h-[380px]"
         options={runsFilters.statusOptions()}
         selectedValues={
@@ -133,7 +131,7 @@ function RunsFilterControls({
         handleFilterChange={(values) => setMany(PARAM.status, values)}
       />
       <DateTimePickerWithRange
-        className="[&>button]:h-8 [&>button]:w-full [&>button]:border-solid [&>button]:px-2.5"
+        className="[&>button]:w-full"
         presetType="past"
         defaultSelectedRange={DEFAULT_DATE_PRESET}
         from={searchParams.get(PARAM.createdAfter) ?? undefined}
@@ -249,8 +247,6 @@ function countActive(searchParams: URLSearchParams): number {
   ).length;
   return narrowing + (runsFilters.isDefaultDateRange(searchParams) ? 0 : 1);
 }
-
-const COMPACT_CONTROL = 'h-8 border-solid px-2.5';
 
 const SEARCH_DEBOUNCE_MS = 400;
 

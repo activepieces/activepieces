@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
 export type PresetKey =
@@ -78,10 +79,10 @@ const PRESETS: Record<PresetKey, () => { from: Date; to: Date }> = {
 const getPresetLabel = (value: string) => {
   const labels: Record<string, string> = {
     today: t('Today'),
-    '7days': t('Last 7 Days'),
-    '14days': t('Last 14 Days'),
-    '30days': t('Last 30 Days'),
-    '90days': t('Last 90 Days'),
+    '7days': t('Last 7 days'),
+    '14days': t('Last 14 days'),
+    '30days': t('Last 30 days'),
+    '90days': t('Last 90 days'),
     '7': t('Next 7 days'),
     '14': t('Next 14 days'),
     '30': t('Next 30 days'),
@@ -168,6 +169,7 @@ export function DateTimePickerWithRange({
     initialPreset,
   );
 
+  const isMobile = useIsMobile();
   const isDefaultApplied = React.useRef(!!initialPreset && !from && !to);
 
   React.useEffect(() => {
@@ -231,11 +233,10 @@ export function DateTimePickerWithRange({
         <PopoverTrigger asChild>
           <Button
             variant="outline"
-            className={cn(
-              'min-w-[90px] border-dashed justify-start text-left font-normal',
-            )}
+            size="sm"
+            className="min-w-[90px] justify-start gap-2 text-left whitespace-nowrap"
           >
-            <CalendarIcon className="mr-2 h-4 w-4" />
+            <CalendarIcon />
             {selectedPreset ? (
               <span>{getPresetLabel(selectedPreset)}</span>
             ) : date?.from ? (
@@ -253,7 +254,12 @@ export function DateTimePickerWithRange({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-2" align="start">
+        <PopoverContent
+          className="flex max-h-(--radix-popover-content-available-height) w-auto max-w-[calc(100vw-16px)] flex-col p-0"
+          align="start"
+          collisionPadding={8}
+        >
+          <div className="min-h-0 overflow-y-auto p-2">
           <div className="flex space-x-2 mb-2">
             <Select
               onValueChange={handlePresetChange}
@@ -266,10 +272,10 @@ export function DateTimePickerWithRange({
                 {presetType === 'past' ? (
                   <>
                     <SelectItem value="today">{t('Today')}</SelectItem>
-                    <SelectItem value="7days">{t('Last 7 Days')}</SelectItem>
-                    <SelectItem value="14days">{t('Last 14 Days')}</SelectItem>
-                    <SelectItem value="30days">{t('Last 30 Days')}</SelectItem>
-                    <SelectItem value="90days">{t('Last 90 Days')}</SelectItem>
+                    <SelectItem value="7days">{t('Last 7 days')}</SelectItem>
+                    <SelectItem value="14days">{t('Last 14 days')}</SelectItem>
+                    <SelectItem value="30days">{t('Last 30 days')}</SelectItem>
+                    <SelectItem value="90days">{t('Last 90 days')}</SelectItem>
                   </>
                 ) : (
                   <>
@@ -289,7 +295,7 @@ export function DateTimePickerWithRange({
             defaultMonth={date?.from}
             selected={date}
             onSelect={handleSelect}
-            numberOfMonths={2}
+            numberOfMonths={isMobile ? 1 : 2}
             weekStartsOn={1}
             toDate={maxDate}
             fromDate={minDate}
@@ -299,7 +305,7 @@ export function DateTimePickerWithRange({
 
           <div className="flex gap-1.5 px-2 items-center text-sm mb-3">
             <Clock className="w-4 h-4 text-gray-11" />
-            {t('Select Time Range')}
+            {t('Time range')}
           </div>
 
           <div className="flex gap-3 items-center px-2 mb-2">
@@ -336,7 +342,8 @@ export function DateTimePickerWithRange({
             />
           </div>
 
-          <div className="flex justify-center mt-3">
+          </div>
+          <div className="flex shrink-0 justify-center border-t border-gray-6 p-2">
             <Button
               variant="ghost"
               size="sm"

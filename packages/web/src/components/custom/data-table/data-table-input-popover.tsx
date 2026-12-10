@@ -11,7 +11,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
 
 const DEBOUNCE_MS = 500;
 
@@ -29,19 +28,19 @@ const DataTableInputPopover = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="border-dashed">
-          <SearchIcon className="mr-2 size-4" />
-          {title}
+        <Button variant="outline" size="sm" className="gap-2 whitespace-nowrap">
+          <SearchIcon />
+          <span>{title}</span>
           {filterValue.length > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
+            <div className="ml-1 flex items-center gap-1">
+              <div className="h-4 w-px bg-gray-6" />
               <Badge
-                variant="secondary"
-                className="font-normal max-w-40 truncate"
+                variant="outline"
+                className="max-w-40 min-w-0 bg-gray-3 font-normal"
               >
-                {filterValue}
+                <span className="truncate">{filterValue}</span>
               </Badge>
-            </>
+            </div>
           )}
         </Button>
       </PopoverTrigger>

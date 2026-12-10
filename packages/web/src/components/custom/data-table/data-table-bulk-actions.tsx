@@ -1,9 +1,9 @@
 import { t } from 'i18next';
 import { X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
 import React from 'react';
 
 import { Button } from '@/components/ui/button';
+import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 interface DataTableBulkActionsProps<TData> {
   selectedRows: TData[];
@@ -14,48 +14,41 @@ interface DataTableBulkActionsProps<TData> {
     ) => React.ReactNode;
   }>;
   resetSelection: (keepIds?: string[]) => void;
+  className?: string;
 }
 
 export function DataTableBulkActions<TData>({
   selectedRows,
   actions,
   resetSelection,
+  className,
 }: DataTableBulkActionsProps<TData>) {
   return (
-    <>
-      {selectedRows.length > 0 && <div aria-hidden className="h-20 shrink-0" />}
-      <AnimatePresence>
-        {selectedRows.length > 0 && (
-          <motion.div
-            initial={{ y: 80, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 80, opacity: 0 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
-          >
-            <div className="flex items-center bg-panel border rounded-xl shadow-lg py-2 pl-1 pr-1.5">
-              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12">
-                {t('{count} selected', { count: selectedRows.length })}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => resetSelection()}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-              <div className="border-l h-6 mx-2" />
-              <div className="flex items-center gap-1.5">
-                {actions.map((action, index) => (
-                  <React.Fragment key={index}>
-                    {action.render(selectedRows, resetSelection)}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+    <div
+      role="toolbar"
+      aria-label={t('Bulk actions')}
+      data-testid="data-table-bulk-bar"
+      className={cn(
+        'flex min-h-14 flex-wrap items-center gap-2 py-3',
+        className ?? DASHBOARD_CONTENT_PADDING_X,
+      )}
+    >
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t('Clear selection')}
+        onClick={() => resetSelection()}
+      >
+        <X />
+      </Button>
+      <span className="pr-2 text-sm font-medium text-gray-12 tabular-nums">
+        {t('{count} selected', { count: selectedRows.length })}
+      </span>
+      {actions.map((action, index) => (
+        <React.Fragment key={index}>
+          {action.render(selectedRows, resetSelection)}
+        </React.Fragment>
+      ))}
+    </div>
   );
 }

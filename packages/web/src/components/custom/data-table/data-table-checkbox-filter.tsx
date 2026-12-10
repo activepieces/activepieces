@@ -18,8 +18,9 @@ export function DataTableInputCheckbox({
     <Button
       type="button"
       variant="outline"
+      size="sm"
       className={cn(
-        'flex items-center space-x-2 border-dashed',
+        'flex items-center gap-2',
         checked && 'bg-gray-3 border-gray-8 text-gray-12',
       )}
       onClick={() => handleCheckedChange(!checked)}

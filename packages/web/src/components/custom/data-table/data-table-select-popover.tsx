@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { CheckIcon, ListFilterIcon } from 'lucide-react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
@@ -18,7 +19,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 
 type DataTableSelectPopoverProps = {
@@ -47,35 +47,34 @@ const DataTableSelectPopover = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" className={cn('border-dashed', className)}>
-          <ListFilterIcon className="size-4" />
-          {title}
+        <Button
+          variant="outline"
+          size="sm"
+          className={cn('gap-2 whitespace-nowrap', className)}
+        >
+          <ListFilterIcon />
+          <span>{title}</span>
           {selectedValues?.size > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
-              <Badge variant="secondary" className="font-normal lg:hidden">
-                {selectedValues.size}
-              </Badge>
-              <div className="hidden space-x-1 lg:flex">
-                {selectedValues.size > 2 ? (
-                  <Badge variant="secondary" className="font-normal">
-                    {selectedValues.size} selected
-                  </Badge>
-                ) : (
-                  options
-                    .filter((option) => selectedValues.has(option.value))
-                    .map((option) => (
-                      <Badge
-                        variant="secondary"
-                        key={option.value}
-                        className="font-normal"
-                      >
-                        {option.label}
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
+            <div className="ml-1 flex items-center gap-1">
+              <div className="h-4 w-px bg-gray-6" />
+              {selectedValues.size > 2 ? (
+                <Badge variant="outline" className="bg-gray-3 font-normal">
+                  {t('{count} selected', { count: selectedValues.size })}
+                </Badge>
+              ) : (
+                options
+                  .filter((option) => selectedValues.has(option.value))
+                  .map((option) => (
+                    <Badge
+                      variant="outline"
+                      key={option.value}
+                      className="max-w-[15vw] min-w-0 bg-gray-3 font-normal"
+                    >
+                      <span className="truncate">{option.label}</span>
+                    </Badge>
+                  ))
+              )}
+            </div>
           )}
         </Button>
       </PopoverTrigger>
@@ -86,7 +85,7 @@ const DataTableSelectPopover = ({
         <Command>
           <CommandInput placeholder={title} />
           <CommandList className={listClassName}>
-            <CommandEmpty>No results found.</CommandEmpty>
+            <CommandEmpty>{t('No results')}</CommandEmpty>
 
             <CommandGroup>
               <ScrollArea
@@ -152,7 +151,7 @@ const DataTableSelectPopover = ({
                     onSelect={() => handleFilterChange([])}
                     className="justify-center text-center"
                   >
-                    Clear filters
+                    {t('Clear filters')}
                   </CommandItem>
                 </CommandGroup>
               </>

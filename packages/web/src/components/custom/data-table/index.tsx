@@ -352,15 +352,31 @@ export function DataTable<
     enabled: virtualizeRows,
   });
 
+  const hasToolbar =
+    filters.length > 0 ||
+    (customFilters && customFilters.length > 0) ||
+    (toolbarButtons && toolbarButtons.length > 0);
+  const showBulkBar =
+    bulkActions.length > 0 && selectedRowOriginals.length > 0;
+  const hasMorePages = clientPagination
+    ? table.getPageCount() > 1
+    : !isNil(nextPageCursor) || !isNil(previousPageCursor);
+
   return (
     <div
       className={cn(
         virtualizeRows ? 'flex flex-col flex-1 min-h-0' : undefined,
       )}
     >
-      {((filters && filters.length > 0) ||
-        (customFilters && customFilters.length > 0) ||
-        (toolbarButtons && toolbarButtons.length > 0)) && (
+      {showBulkBar ? (
+        <DataTableBulkActions
+          className={toolbarClassName ?? (bordered ? 'px-0' : undefined)}
+          selectedRows={selectedRowOriginals}
+          actions={bulkActions}
+          resetSelection={resetSelection}
+        />
+      ) : (
+        hasToolbar && (
         <DataTableToolbar
           className={toolbarClassName ?? (bordered ? 'px-0' : undefined)}
         >
@@ -388,6 +404,7 @@ export function DataTable<
             )}
           </div>
         </DataTableToolbar>
+        )
       )}
 
       <div
@@ -439,7 +456,7 @@ export function DataTable<
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableRow className="hover:bg-gray-1">
+              <TableRow className="hover:bg-transparent">
                 <TableCell
                   colSpan={visibleColumnCount}
                   className="h-24 text-center"
@@ -470,7 +487,7 @@ export function DataTable<
                         className={cn(
                           'cursor-pointer',
                           {
-                            'hover:bg-gray-1 cursor-default': isNil(onRowClick),
+                            'hover:bg-transparent cursor-default': isNil(onRowClick),
                           },
                           getRowClassName?.(row.original, rowIndex),
                         )}
@@ -562,7 +579,7 @@ export function DataTable<
                     className={cn(
                       'cursor-pointer',
                       {
-                        'hover:bg-gray-1 cursor-default': isNil(onRowClick),
+                        'hover:bg-transparent cursor-default': isNil(onRowClick),
                       },
                       getRowClassName?.(row.original, rowIndex),
                     )}
@@ -649,25 +666,28 @@ export function DataTable<
                 </TableCell>
               </TableRow>
             ) : (
-              <TableRow className="hover:bg-gray-1">
-                <TableCell
-                  colSpan={visibleColumnCount}
-                  className="h-[350px] text-center"
-                >
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={visibleColumnCount} className="p-0!">
                   <div
-                    className="flex flex-col items-center justify-center gap-2"
+                    className="flex flex-col items-start gap-2 px-4 py-12 text-left whitespace-normal"
                     data-testid="data-table-empty-state"
                   >
-                    {emptyStateIcon ? emptyStateIcon : <></>}
-                    <p className="text-lg font-semibold">
+                    {emptyStateIcon && (
+                      <span className="text-gray-11 [&_svg]:size-5">
+                        {emptyStateIcon}
+                      </span>
+                    )}
+                    <h2 className="text-base font-semibold text-gray-12">
                       {emptyStateTextTitle}
-                    </p>
+                    </h2>
                     {emptyStateTextDescription && (
-                      <p className="text-sm text-gray-11 ">
+                      <p className="text-sm text-gray-11">
                         {emptyStateTextDescription}
                       </p>
                     )}
-                    {emptyStateAction}
+                    {emptyStateAction && (
+                      <div className="pt-2">{emptyStateAction}</div>
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -675,7 +695,7 @@ export function DataTable<
           </TableBody>
         </Table>
       </div>
-      {!hidePagination && !virtualizeRows && (
+      {!hidePagination && !virtualizeRows && hasMorePages && (
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 px-2 py-4 text-sm">
           <div className="flex items-center gap-2">
             <span className="text-gray-11 whitespace-nowrap">
@@ -746,19 +766,12 @@ export function DataTable<
           </div>
         </div>
       )}
-      {bulkActions.length > 0 && (
-        <DataTableBulkActions
-          selectedRows={selectedRowOriginals}
-          actions={bulkActions}
-          resetSelection={resetSelection}
-        />
-      )}
     </div>
   );
 }
 
 const STICKY_HEADER_CLASS_NAME =
-  'sticky top-0 z-10 border-t-0 bg-[color-mix(in_srgb,var(--gray-3)_70%,var(--gray-1))] shadow-[inset_0_1px_0_var(--gray-6),inset_0_-1px_0_var(--gray-6)] [&>tr]:border-b-0';
+  'sticky top-0 z-10 bg-panel shadow-[inset_0_-1px_0_var(--gray-6)] [&>tr]:border-b-0';
 
 export const PAGE_SIZE_OPTIONS = [10, 30, 50];
 
@@ -813,6 +826,7 @@ function SelectRowCell<TData, TValue>({ row }: CellContext<TData, TValue>) {
   return (
     <div className="flex items-center h-full">
       <Checkbox
+        aria-label={t('Select row')}
         checked={row.getIsSelected()}
         disabled={!row.getCanSelect()}
         onCheckedChange={(value) => row.toggleSelected(!!value)}

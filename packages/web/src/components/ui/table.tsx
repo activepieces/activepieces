@@ -25,7 +25,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
   return (
     <thead
       data-slot="table-header"
-      className={cn('border-t bg-gray-3/70 [&_tr]:border-b', className)}
+      className={cn('[&_tr]:border-b [&_tr]:border-gray-6', className)}
       {...props}
     />
   );
@@ -53,7 +53,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b transition-colors hover:bg-gray-3/50 data-[state=selected]:bg-gray-3',
+        'border-b border-gray-6 hover:bg-gray-2 data-[state=selected]:bg-accent-3',
         className,
       )}
       {...props}
@@ -66,7 +66,7 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
     <th
       data-slot="table-head"
       className={cn(
-        'py-2.5 px-2 text-left align-middle text-xs font-medium text-gray-12 first:pl-8 last:pr-8 [&:has([role=checkbox])]:pl-4 [&:has([role=checkbox])]:pr-2',
+        'py-2.5 px-2 text-left align-middle text-xs font-medium text-gray-11 first:pl-8 last:pr-8 [&:has([role=checkbox])]:pl-4 [&:has([role=checkbox])]:pr-2',
         className,
       )}
       {...props}
