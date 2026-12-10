@@ -192,9 +192,9 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
   }
 }
 
-async function listAll<T>({ token, path, operation, cursorOf, query }: ListAllParams<T>): Promise<T[]> {
+async function listAll<T>({ token, path, operation, cursorOf, query, startAfter }: ListAllParams<T>): Promise<T[]> {
   const items: T[] = [];
-  let startingAfter: string | undefined;
+  let startingAfter: string | undefined = startAfter;
   const startedAt = Date.now();
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
     if (page > 0 && Date.now() - startedAt > LIST_TIME_BUDGET_MS) {
@@ -455,6 +455,7 @@ type ListAllParams<T> = {
   operation: string;
   cursorOf: (item: T) => string;
   query?: Record<string, string | undefined>;
+  startAfter?: string;
 };
 
 type AggregateParams = {

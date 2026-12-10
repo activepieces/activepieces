@@ -53,12 +53,14 @@ describe('new_site trigger', () => {
     const context = makeContext({ propsValue: {}, data });
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await newSite.onEnable(context);
-    reply({ body: { has_more: true, data: [{ id: 'A' }, { id: 'B' }] } });
-    reply({ body: { has_more: false, data: [{ id: 'C' }] } });
-    await expect(newSite.run(context)).resolves.toEqual([{ id: 'C' }]);
-    expect(String(fetchMock.mock.calls[2][0])).toContain('starting_after=B');
-    reply({ body: { has_more: false, data: [{ id: 'B' }, { id: 'C' }] } });
+    reply({ body: { has_more: true, data: [{ id: 'C' }] } });
+    reply({ body: { has_more: false, data: [{ id: 'D' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'C' }, { id: 'D' }]);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('starting_after=B');
+    expect(String(fetchMock.mock.calls[2][0])).toContain('starting_after=C');
+    reply({ body: { has_more: false, data: [] } });
     await expect(newSite.run(context)).resolves.toEqual([]);
+    expect(String(fetchMock.mock.calls[3][0])).toContain('starting_after=D');
   });
 
   it('still detects a new site after the newest one was deleted', async () => {
@@ -66,8 +68,11 @@ describe('new_site trigger', () => {
     const context = makeContext({ propsValue: {}, data });
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await newSite.onEnable(context);
-    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'D' }] } });
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }));
+    reply({ body: { has_more: false, data: [{ id: 'D' }] } });
     await expect(newSite.run(context)).resolves.toEqual([{ id: 'D' }]);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('starting_after=B');
+    expect(String(fetchMock.mock.calls[2][0])).toContain('starting_after=A');
   });
   it('keeps its checkpoint across a republish (onDisable then onEnable)', async () => {
     const data = new Map();
@@ -78,7 +83,7 @@ describe('new_site trigger', () => {
     await newSite.onDisable(republish);
     await newSite.onEnable(republish);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    reply({ body: { has_more: false, data: [{ id: 'B' }] } });
     await expect(newSite.run(context)).resolves.toEqual([{ id: 'B' }]);
   });
 
@@ -90,7 +95,7 @@ describe('new_site trigger', () => {
     await newSite.onDisable(context);
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await newSite.onEnable(makeContext({ propsValue: {}, data, isRepublish: true }));
-    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    reply({ body: { has_more: false, data: [] } });
     await expect(newSite.run(context)).resolves.toEqual([]);
   });
 
@@ -102,7 +107,7 @@ describe('new_site trigger', () => {
     await newSite.onDisable(context);
     reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
     await newSite.onEnable(context);
-    reply({ body: { has_more: false, data: [{ id: 'A' }, { id: 'B' }] } });
+    reply({ body: { has_more: false, data: [] } });
     await expect(newSite.run(context)).resolves.toEqual([]);
   });
 });
@@ -128,14 +133,14 @@ describe('new_event_name trigger', () => {
     reply({ body: { has_more: true, data: [{ name: 'A' }, { name: 'B' }] } });
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'busy' }), { status: 503 }));
     await expect(newEventName.run(context)).rejects.toThrow(/503/);
-    expect(data.get('fathom_new_event_name_seen_S')).toHaveLength(1);
+    expect(data.get('fathom_new_event_name_seen_S_0')).toHaveLength(1);
   });
   it('stores short fingerprints, not the names, so long names fit the store', async () => {
     const data = new Map();
     const context = makeContext({ propsValue: { site_id: 'S' }, data });
     reply({ body: { has_more: false, data: [{ name: 'x'.repeat(255) }] } });
     await newEventName.onEnable(context);
-    expect(data.get('fathom_new_event_name_seen_S')).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
+    expect(data.get('fathom_new_event_name_seen_S_0')).toEqual([expect.stringMatching(/^[0-9a-f]{16}$/)]);
     reply({ body: { has_more: false, data: [{ name: 'x'.repeat(255) }, { name: 'y' }] } });
     await expect(newEventName.run(context)).resolves.toEqual([{ name: 'y' }]);
   });
@@ -162,12 +167,27 @@ describe('new_event_name trigger', () => {
     await expect(newEventName.run(context)).resolves.toEqual([{ name: 'B' }]);
   });
 
-  it('fails clearly above 20,000 event names', async () => {
+  it('tracks more than 20,000 event names across store chunks that each fit the store limit', async () => {
     const data = new Map();
     const context = makeContext({ propsValue: { site_id: 'S' }, data });
-    const names = Array.from({ length: 20001 }, (_, index) => ({ name: `e${index}` }));
+    const names = Array.from({ length: 25000 }, (_, index) => ({ name: `e${index}` }));
     reply({ body: { has_more: false, data: names } });
-    await expect(newEventName.onEnable(context)).rejects.toThrow(/more than 20,000 event names/);
+    await newEventName.onEnable(context);
+    expect(data.get('fathom_new_event_name_seen_S_n')).toBe(2);
+    expect(JSON.stringify(data.get('fathom_new_event_name_seen_S_0')).length).toBeLessThan(512 * 1024);
+    reply({ body: { has_more: false, data: [...names, { name: 'fresh' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([{ name: 'fresh' }]);
+  });
+
+  it('does not fire again for a name that leaves the list and comes back', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: { site_id: 'S' }, data });
+    reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
+    await newEventName.onEnable(context);
+    reply({ body: { has_more: false, data: [{ name: 'A' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([]);
+    reply({ body: { has_more: false, data: [{ name: 'A' }, { name: 'B' }] } });
+    await expect(newEventName.run(context)).resolves.toEqual([]);
   });
 
   it('keeps a separate checkpoint per site', async () => {
@@ -179,7 +199,7 @@ describe('new_event_name trigger', () => {
     await newEventName.onEnable(other);
     reply({ body: { has_more: false, data: [{ name: 'X' }, { name: 'Y' }, { name: 'Z' }] } });
     await expect(newEventName.run(other)).resolves.toEqual([{ name: 'Z' }]);
-    expect(data.get('fathom_new_event_name_seen_S')).toHaveLength(1);
+    expect(data.get('fathom_new_event_name_seen_S_0')).toHaveLength(1);
   });
 });
 

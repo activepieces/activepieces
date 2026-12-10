@@ -1,18 +1,44 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { fathomAuth } from '../auth';
-import { fathomClient, FathomSite } from '../common/client';
+import { fathomClient, FathomApiError, FathomSite } from '../common/client';
 import { fathomSchemas } from '../common/schemas';
 
-const SEEN_KEY = 'fathom_new_site_seen_ids';
+const CURSOR_KEY = 'fathom_new_site_cursor_ids';
 const DISABLED_KEY = 'fathom_new_site_disabled';
+const CURSOR_DEPTH = 20;
 
-async function fetchSites(token: string): Promise<FathomSite[]> {
+async function fetchSites({ token, startAfter }: { token: string; startAfter?: string }): Promise<FathomSite[]> {
   return fathomClient.listAll<FathomSite>({
     token,
     path: ['sites'],
     operation: 'list sites',
     cursorOf: (site) => site.id,
+    startAfter,
   });
+}
+
+function isMissingCursor(error: unknown): boolean {
+  return error instanceof FathomApiError && (error.status === 404 || error.status === 400);
+}
+
+async function fetchAfter({ token, cursorIds }: { token: string; cursorIds: string[] }): Promise<FathomSite[] | null> {
+  if (cursorIds.length === 0) {
+    return fetchSites({ token });
+  }
+  for (const id of [...cursorIds].reverse()) {
+    try {
+      return await fetchSites({ token, startAfter: id });
+    } catch (error) {
+      if (!isMissingCursor(error)) {
+        throw error;
+      }
+    }
+  }
+  return null;
+}
+
+function lastIds(sites: FathomSite[]): string[] {
+  return sites.slice(-CURSOR_DEPTH).map((site) => site.id);
 }
 
 export const newSite = createTrigger({
@@ -20,7 +46,7 @@ export const newSite = createTrigger({
   name: 'new_site',
   displayName: 'New Site',
   description:
-    'Triggers when a new site is added to the Fathom account. Each check lists all sites (up to 10,000; above that the check fails), and every API request counts toward your Fathom usage.',
+    'Triggers when a new site is added to the Fathom account. Turning it on lists all sites once; each check after that reads only the sites added since the last check, and every API request counts toward your Fathom usage.',
   classification: 'READ',
   aiMetadata: {
     description: 'Fires once for each Fathom Analytics site that appears in the account after the trigger is turned on. The payload is the site object.',
@@ -37,14 +63,14 @@ export const newSite = createTrigger({
     created_at: '2026-11-30 10:00:00',
   },
   async onEnable({ auth, store, isRepublish }) {
-    const seen = await store.get<string[]>(SEEN_KEY);
+    const cursor = await store.get<string[]>(CURSOR_KEY);
     const wasDisabled = (await store.get<boolean>(DISABLED_KEY)) === true;
     await store.delete(DISABLED_KEY);
-    if (isRepublish && !wasDisabled && Array.isArray(seen)) {
+    if (isRepublish && !wasDisabled && Array.isArray(cursor)) {
       return;
     }
-    const sites = await fetchSites(auth.secret_text);
-    await store.put(SEEN_KEY, sites.map((site) => site.id));
+    const sites = await fetchSites({ token: auth.secret_text });
+    await store.put(CURSOR_KEY, lastIds(sites));
   },
   async onDisable({ store, isRepublish }) {
     if (!isRepublish) {
@@ -52,19 +78,27 @@ export const newSite = createTrigger({
     }
   },
   async test({ auth }) {
-    const sites = await fetchSites(auth.secret_text);
+    const sites = await fetchSites({ token: auth.secret_text });
     return sites.slice(-5).reverse();
   },
   async run({ auth, store }) {
-    const sites = await fetchSites(auth.secret_text);
-    const seen = await store.get<string[]>(SEEN_KEY);
-    if (!Array.isArray(seen)) {
-      await store.put(SEEN_KEY, sites.map((site) => site.id));
+    const cursor = await store.get<string[]>(CURSOR_KEY);
+    if (!Array.isArray(cursor)) {
+      const sites = await fetchSites({ token: auth.secret_text });
+      await store.put(CURSOR_KEY, lastIds(sites));
       return [];
     }
-    const seenIds = new Set(seen);
-    const fresh = sites.filter((site) => !seenIds.has(site.id));
-    await store.put(SEEN_KEY, sites.map((site) => site.id));
+    const after = await fetchAfter({ token: auth.secret_text, cursorIds: cursor });
+    if (after === null) {
+      const sites = await fetchSites({ token: auth.secret_text });
+      await store.put(CURSOR_KEY, lastIds(sites));
+      return [];
+    }
+    const known = new Set(cursor);
+    const fresh = after.filter((site) => !known.has(site.id));
+    if (fresh.length > 0) {
+      await store.put(CURSOR_KEY, [...cursor, ...fresh.map((site) => site.id)].slice(-CURSOR_DEPTH));
+    }
     return fresh;
   },
 });
