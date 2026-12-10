@@ -29,6 +29,19 @@ export class TablesV2Page extends BasePage {
     return saved;
   }
 
+  async clearRange({ from, to }: { from: CellRef; to: CellRef }): Promise<Response> {
+    await this.cell(from).click();
+    await this.cell(to).click({ modifiers: ['Shift'] });
+    const saved = this.page.waitForResponse(isRecordsUpdate);
+    await this.page.keyboard.press('Delete');
+    return saved;
+  }
+
+  async undo(): Promise<Response> {
+    const saved = this.page.waitForResponse(isRecordsUpdate);
+    await this.page.keyboard.press('ControlOrMeta+z');
+    return saved;
+  }
 }
 
 function isRecordsList(response: Response): boolean {
