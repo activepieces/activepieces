@@ -1,6 +1,6 @@
 {
   "Open-source alternative to Calendly": "Alternativa de código aberto ao Calendly",
-  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.",
+  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "Para obter sua chave de API:\n1. Abra [Configurações → Desenvolvedor → Chaves de API](https://app.cal.com/settings/developer/api-keys) no Cal.com.\n2. Crie uma nova chave e escolha quando ela expira.\n3. Copie a chave (ela começa com `cal_`) e cole-a aqui.",
   "List Event Types": "Listar Tipos de Evento",
   "Get Event Type": "Obter Tipo de Evento",
   "Create Event Type": "Criar Tipo de Evento",
@@ -165,11 +165,11 @@
   "Request": "Solicitação",
   "Data to send": "Dados para enviar",
   "Booking Cancelled": "Reserva cancelada",
-  "New Booking": "New Booking",
+  "New Booking": "Nova Reserva",
   "Booking Rescheduled": "Reserva reagendada",
-  "Triggers when a Cal.com booking is cancelled.": "Triggers when a Cal.com booking is cancelled.",
-  "Triggers when someone books a meeting with you on Cal.com.": "Triggers when someone books a meeting with you on Cal.com.",
-  "Triggers when a Cal.com booking is moved to a new time.": "Triggers when a Cal.com booking is moved to a new time.",
+  "Triggers when a Cal.com booking is cancelled.": "Aciona quando uma reserva do Cal.com é cancelada.",
+  "Triggers when someone books a meeting with you on Cal.com.": "Aciona quando alguém agenda uma reunião com você no Cal.com.",
+  "Triggers when a Cal.com booking is moved to a new time.": "Aciona quando uma reserva do Cal.com é movida para um novo horário.",
   "Markdown": "Markdown",
   "This webhook is added to your Cal.com account when you publish the flow and removed when you turn it off. It fires for bookings on the account that owns the API key.": "Este webhook é adicionado à sua conta Cal.com quando você publica o fluxo e removido quando você o desativa. Ele é acionado para reservas na conta que possui a chave de API."
 }
