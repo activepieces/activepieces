@@ -56,9 +56,12 @@ function emptyCopy(kind: RunsEmptyStateKind, activeFilters: string[]) {
         title: t('No runs match these filters'),
         description:
           activeFilters.length > 0
-            ? t('Filtered by {filters}. Change or clear them to see more runs.', {
-                filters: activeFilters.join(', '),
-              })
+            ? t(
+                'Filtered by {filters}. Change or clear them to see more runs.',
+                {
+                  filters: activeFilters.join(', '),
+                },
+              )
             : t('Change or clear the filters to see more runs.'),
       };
   }

@@ -256,7 +256,9 @@ export const RunsTable = () => {
       )}
       {!canWriteRun && (
         <p className="px-4 pb-2 text-xs text-gray-11 md:px-6">
-          {t('View only. Retrying, cancelling and archiving runs need edit access.')}
+          {t(
+            'View only. Retrying, cancelling and archiving runs need edit access.',
+          )}
         </p>
       )}
       <RunsList
