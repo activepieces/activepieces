@@ -118,10 +118,10 @@ export const AutomationsTable = ({
               </button>
             </TableHead>
             {columns.folder && (
-              <TableHead className={cn(HEAD, 'w-36')}>{t('Folder')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-32')}>{t('Folder')}</TableHead>
             )}
             {kind === 'flow' && columns.owner && (
-              <TableHead className={cn(HEAD, 'w-40')}>{t('Owner')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-36')}>{t('Owner')}</TableHead>
             )}
             <TableHead className={cn(HEAD, 'w-28 text-right')}>
               {t('Updated')}
@@ -194,6 +194,7 @@ export const AutomationsTable = ({
                           <FlowOnCell item={item} />
                           <FailedBadge
                             flowId={item.id}
+                            published={!isNil(item.data.publishedVersionId)}
                             count={failedCounts.get(item.id)}
                             since={failedSince}
                           />
@@ -264,6 +265,7 @@ export const AutomationsTable = ({
                         <FlowOnCell item={item} />
                         <FailedBadge
                           flowId={item.id}
+                          published={!isNil(item.data.publishedVersionId)}
                           count={failedCounts.get(item.id)}
                           since={failedSince}
                         />
@@ -361,14 +363,16 @@ function NameCell({
 
 function FailedBadge({
   flowId,
+  published,
   count,
   since,
 }: {
   flowId: string;
+  published: boolean;
   count: number | undefined;
   since: string;
 }) {
-  if (isNil(count) || count === 0) {
+  if (isNil(count) || count === 0 || !published) {
     return null;
   }
   const params = new URLSearchParams({
