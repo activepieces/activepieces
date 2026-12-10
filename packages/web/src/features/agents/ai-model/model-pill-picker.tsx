@@ -323,9 +323,12 @@ function PillPanel<T>({
                     value={showAllId(group.id)}
                     data-row-id={showAllId(group.id)}
                     onSelect={() => showAll(group)}
-                    className="h-9 rounded-[10px] px-2.5 text-sm leading-5 text-gray-11 data-[selected=true]:bg-transparent data-[selected=true]:text-gray-12"
+                    className="h-9 gap-2.5 rounded-[10px] px-2.5 text-sm leading-5 text-gray-11 data-[selected=true]:bg-transparent data-[selected=true]:text-gray-12"
                   >
-                    {t('Show all {count}', { count: group.totalCount })}
+                    <span aria-hidden className="size-5.5 shrink-0" />
+                    {t('Show all {count}', {
+                      count: group.totalCount.toLocaleString(),
+                    })}
                   </CommandItem>
                 )}
               </div>
