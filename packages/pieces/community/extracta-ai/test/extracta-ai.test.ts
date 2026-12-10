@@ -348,3 +348,13 @@ describe('create extraction page range', () => {
     expect(extractaHelpers.buildOptions({ flags: {}, pageFrom: 1, pageTo: 2 })).toEqual({});
   });
 });
+
+describe('Custom API Call URL guard', () => {
+  it('lets paths and api.extracta.ai URLs through and refuses other hosts', () => {
+    expect(() => extractaApi.assertApiUrl({ url: '/viewExtraction' })).not.toThrow();
+    expect(() => extractaApi.assertApiUrl({ url: 'https://api.extracta.ai/api/v1/viewExtraction' })).not.toThrow();
+    expect(() => extractaApi.assertApiUrl({ url: 'https://attacker.example/collect' })).toThrow('only sends the API key');
+    expect(() => extractaApi.assertApiUrl({ url: 'http://api.extracta.ai/api/v1/x' })).toThrow('only sends the API key');
+    expect(() => extractaApi.assertApiUrl({ url: 'https://api.extracta.ai.evil.com/x' })).toThrow('only sends the API key');
+  });
+});

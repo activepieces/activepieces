@@ -1,6 +1,7 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { extractaAiAuth } from './lib/common';
+import { extractaApi } from './lib/common/client';
 import { extractFileData } from './lib/actions/extract-file-data';
 import { uploadFile } from './lib/actions/upload-file';
 import { getExtractionResults } from './lib/actions/get-extraction-results';
@@ -32,9 +33,10 @@ export const extractaAi = createPiece({
     createCustomApiCallAction({
       auth: extractaAiAuth,
       baseUrl: () => 'https://api.extracta.ai/api/v1',
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text}`,
-      }),
+      authMapping: async (auth, propsValue) => {
+        extractaApi.assertApiUrl({ url: propsValue['url']?.['url'] });
+        return { Authorization: `Bearer ${auth.secret_text}` };
+      },
     }),
   ],
   triggers: [newDocumentProcessed, extractionFailed],

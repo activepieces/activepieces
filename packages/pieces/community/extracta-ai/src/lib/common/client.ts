@@ -459,7 +459,18 @@ const LANGUAGES = [
   'Vietnamese',
 ];
 
-export const extractaApi = { request, updateExtraction };
+function assertApiUrl({ url }: { url: unknown }): void {
+  const text = typeof url === 'string' ? url.trim() : '';
+  if (!/^https?:\/\//i.test(text)) {
+    return;
+  }
+  const parsed = URL.canParse(text) ? new URL(text) : undefined;
+  if (!parsed || parsed.protocol !== 'https:' || parsed.hostname !== API_HOST) {
+    throw new Error(`Custom API Call only sends the API key to https://${API_HOST}. Use a path such as /viewExtraction, or a full URL on that host.`);
+  }
+}
+
+export const extractaApi = { request, updateExtraction, assertApiUrl };
 
 export const extractaHelpers = {
   isRecord,
@@ -560,3 +571,5 @@ type DeleteBodyInput = {
   batchId?: string;
   fileId?: string;
 };
+
+const API_HOST = 'api.extracta.ai';
