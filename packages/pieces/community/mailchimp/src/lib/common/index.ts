@@ -125,32 +125,17 @@ export const mailchimpCommon = {
   }),
 
   getUserCampaigns: async (authProp: OAuth2PropertyValue, options?: { status?: string }) => {
-    const access_token = authProp.access_token;
-    const mailChimpServerPrefix =
-      await mailchimpCommon.getMailChimpServerPrefix(access_token!);
-    mailchimp.setConfig({
-      accessToken: access_token,
-      server: mailChimpServerPrefix,
-    });
-
-    // Get campaigns with essential fields for dropdown
-    const campaigns: unknown[] = [];
-    let totalItems = 0;
-    for (let page = 0; page < CAMPAIGN_DROPDOWN_MAX_PAGES; page++) {
-      const response: CampaignListPage = await (mailchimp as unknown as CampaignsSdk).campaigns.list({
-        fields: ['campaigns.id', 'campaigns.settings.title', 'campaigns.status', 'total_items'],
-        count: 1000,
-        offset: page * 1000,
+    const client = createMailchimpClient({ accessToken: authProp.access_token });
+    const campaigns = await client.listAll<unknown>({
+      path: '/campaigns',
+      itemsKey: 'campaigns',
+      queryParams: {
+        fields: 'campaigns.id,campaigns.settings.title,campaigns.status,total_items',
         ...(options?.status ? { status: options.status } : {}),
-      });
-      const batch: unknown[] = Array.isArray(response?.campaigns) ? response.campaigns : [];
-      totalItems = typeof response?.total_items === 'number' ? response.total_items : campaigns.length + batch.length;
-      campaigns.push(...batch);
-      if (batch.length < 1000 || campaigns.length >= totalItems) {
-        break;
-      }
-    }
-    return { campaigns, total_items: totalItems };
+      },
+      operation: 'list campaigns',
+    });
+    return { campaigns, total_items: campaigns.length };
   },
 
   mailChimpDraftCampaignIdDropdown: Property.Dropdown<string,true,typeof mailchimpAuth >({
@@ -462,8 +447,3 @@ type EnableTriggerResponse = {
   url: string;
   list_id: string;
 };
-
-const CAMPAIGN_DROPDOWN_MAX_PAGES = 10;
-
-type CampaignListPage = { campaigns?: unknown[]; total_items?: number };
-type CampaignsSdk = { campaigns: { list: (params: Record<string, unknown>) => Promise<CampaignListPage> } };
