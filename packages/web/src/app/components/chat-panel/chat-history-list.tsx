@@ -229,7 +229,9 @@ export function ChatHistoryList({
           ) : isError && all.length === 0 ? (
             <CenteredState>
               <TriangleAlert className="size-5 text-warning-11" aria-hidden />
-              <p className="text-sm text-gray-12">{t("Couldn't load history")}</p>
+              <p className="text-sm text-gray-12">
+                {t("Couldn't load history")}
+              </p>
               <Button
                 variant="outline"
                 size="sm"

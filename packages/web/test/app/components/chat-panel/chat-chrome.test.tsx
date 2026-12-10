@@ -242,7 +242,7 @@ describe('ChatChrome', () => {
     });
     renderChrome();
     fireEvent.click(await screen.findByRole('button', { name: /Old title/ }));
-    fireEvent.click(await screen.findByText('All chats…'));
+    fireEvent.click(await screen.findByText('All history'));
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
     ).toBeTruthy();

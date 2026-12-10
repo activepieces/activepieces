@@ -33,9 +33,7 @@ export function AdminChangeCard({
   };
 
   return (
-    <StatusCard
-      className="motion-safe:animate-none"
-    >
+    <StatusCard className="motion-safe:animate-none">
       <AdminChangeHeader
         title={adminChangeFormat.text(summary.headline)}
         meta={t('Platform Admin')}

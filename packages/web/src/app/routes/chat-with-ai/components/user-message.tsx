@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 
 import { getTextFromParts } from '../lib/message-parsers';
 
-
 export const UserMessage = memo(function UserMessage({
   message,
   isLastMessage = false,

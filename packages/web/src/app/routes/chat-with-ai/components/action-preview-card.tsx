@@ -72,9 +72,7 @@ function ActionPreviewBody({
   };
 
   return (
-    <StatusCard
-      className="motion-safe:animate-none"
-    >
+    <StatusCard className="motion-safe:animate-none">
       <StatusCardHeader
         tile={
           preview.pieceName ? (

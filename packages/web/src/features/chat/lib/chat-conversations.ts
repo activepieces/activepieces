@@ -15,9 +15,7 @@ import { chatHistoryUtils } from './chat-history-utils';
 import { usePendingDeletes } from './chat-pending-deletes';
 import { chatQueryKeys } from './chat-query-keys';
 
-export function useChatConversations({
-  agentId,
-}: { agentId?: string } = {}) {
+export function useChatConversations({ agentId }: { agentId?: string } = {}) {
   const query = useInfiniteQuery<
     SeekPage<AgentConversation>,
     Error,

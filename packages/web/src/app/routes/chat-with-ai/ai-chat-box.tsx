@@ -419,7 +419,6 @@ function ChatBoxContent({
     }
   };
 
-
   const loadingReason = historyLoading ? t('Loading…') : undefined;
   const reloadText = t('Load this chat again before you reply.');
   const sendBlock = historyFailed

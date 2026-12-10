@@ -59,6 +59,7 @@ vi.mock('@/features/chat/lib/chat-pending-deletes', async (importOriginal) => {
 });
 
 vi.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenuSeparator: () => <hr />,
   DropdownMenu: ({ children }: React.PropsWithChildren) => <>{children}</>,
   DropdownMenuTrigger: ({ children }: React.PropsWithChildren) => (
     <>{children}</>
@@ -77,7 +78,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 }));
 
 const NOW = new Date();
-const NO_MATCH = 'No chats match “{query}”';
+const NO_MATCH = 'Nothing matches “{query}”';
 
 afterEach(() => {
   cleanup();
@@ -262,8 +263,8 @@ describe('ChatHistoryList', () => {
     listReturns([]);
     renderList();
 
-    expect(await screen.findByText('No chats yet')).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(await screen.findByText('No history yet')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Search history' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
 
@@ -277,7 +278,7 @@ describe('ChatHistoryList', () => {
       });
     renderList();
 
-    expect(await screen.findByText("Couldn't load chats")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load history")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('First')).toBeTruthy();
@@ -288,7 +289,7 @@ describe('ChatHistoryList', () => {
     mocks.listConversations.mockReturnValue(new Promise(() => undefined));
     renderList();
 
-    expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search history' })).toBeNull();
     expect(consoleError).not.toHaveBeenCalledWith(
       expect.stringContaining('same key'),
       expect.anything(),
@@ -301,19 +302,19 @@ describe('ChatHistoryList', () => {
     listReturns(manyConversations(8));
     renderList();
     await screen.findByText('Chat 8');
-    expect(screen.queryByRole('textbox', { name: 'Search chats' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search history' })).toBeNull();
     cleanup();
 
     listReturns(manyConversations(9));
     renderList();
     await screen.findByText('Chat 9');
-    expect(screen.getByRole('textbox', { name: 'Search chats' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Search history' })).toBeTruthy();
   });
 
   it('filters by title and says when nothing matches', async () => {
     listReturns(manyConversations(9));
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
 
     fireEvent.change(search, { target: { value: 'Chat 3' } });
     expect(screen.getByText('Chat 3')).toBeTruthy();
@@ -329,7 +330,7 @@ describe('ChatHistoryList', () => {
       [conversation({ id: 'old', title: 'Ancient report' })],
     ]);
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
 
     fireEvent.change(search, { target: { value: 'Ancient' } });
 
@@ -338,7 +339,7 @@ describe('ChatHistoryList', () => {
       expect.objectContaining({ cursor: 'page-2' })
     );
     expect(
-      screen.queryByRole('button', { name: 'Search older chats' })
+      screen.queryByRole('button', { name: 'Search older history' })
     ).toBeNull();
   });
 
@@ -351,7 +352,7 @@ describe('ChatHistoryList', () => {
       })
       .mockReturnValueOnce(new Promise(() => undefined));
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
 
     await waitFor(() =>
@@ -365,7 +366,7 @@ describe('ChatHistoryList', () => {
       [conversation({ id: 'old', title: 'Ancient report' })],
     ]);
     renderList();
-    const again = await screen.findByRole('textbox', { name: 'Search chats' });
+    const again = await screen.findByRole('textbox', { name: 'Search history' });
     fireEvent.change(again, { target: { value: 'zzz' } });
 
     expect(await screen.findByText(NO_MATCH)).toBeTruthy();
@@ -391,7 +392,7 @@ describe('ChatHistoryList', () => {
         previous: null,
       });
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
     fireEvent.scroll(
       screen.getByRole('navigation').firstElementChild as Element,
     );
@@ -424,7 +425,7 @@ describe('ChatHistoryList', () => {
       )
       .mockResolvedValueOnce({ data: [], next: null, previous: null });
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
     await waitFor(() =>
       expect(mocks.listConversations).toHaveBeenCalledTimes(2),
@@ -456,7 +457,7 @@ describe('ChatHistoryList', () => {
         previous: null,
       });
     renderList();
-    const search = await screen.findByRole('textbox', { name: 'Search chats' });
+    const search = await screen.findByRole('textbox', { name: 'Search history' });
     fireEvent.change(search, { target: { value: 'Ancient' } });
 
     const alert = await screen.findByRole('alert');

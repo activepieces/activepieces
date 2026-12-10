@@ -20,9 +20,7 @@ export function AskCard({
       onKeyDownCapture={onKeyDownCapture}
       onBlurCapture={onBlurCapture}
     >
-      <StatusCard className="motion-safe:animate-none">
-        {children}
-      </StatusCard>
+      <StatusCard className="motion-safe:animate-none">{children}</StatusCard>
     </motion.div>
   );
 }

@@ -409,7 +409,10 @@ function FlowActions({
         <Button
           size="sm"
           variant={state === 'on' ? 'outline' : 'default'}
-          className={cn(state === 'on' && 'text-gray-11', loading && 'invisible')}
+          className={cn(
+            state === 'on' && 'text-gray-11',
+            loading && 'invisible',
+          )}
           loading={state === 'locked'}
           disabled={state !== 'ready' || !onSendPrompt || chatBusy}
           onClick={() => {

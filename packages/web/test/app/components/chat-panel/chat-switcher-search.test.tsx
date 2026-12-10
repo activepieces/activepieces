@@ -80,7 +80,7 @@ describe('ChatSwitcher search', () => {
         />
       </QueryClientProvider>,
     );
-    const search = await screen.findByPlaceholderText('Search chats');
+    const search = await screen.findByPlaceholderText('Search history');
     fireEvent.change(search, { target: { value: 'zzz' } });
 
     const kept = fireEvent.keyDown(search, { key: 'Tab' });

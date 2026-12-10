@@ -65,9 +65,7 @@ export function ShowcaseTile({
           <p
             className={cn(
               'truncate text-gray-12',
-              isList
-                ? 'text-base font-semibold'
-                : 'text-sm font-medium',
+              isList ? 'text-base font-semibold' : 'text-sm font-medium',
             )}
           >
             {tile.title}

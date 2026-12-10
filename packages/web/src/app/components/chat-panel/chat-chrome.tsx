@@ -58,33 +58,33 @@ export function ChatChrome() {
   const [railOpen, setRailOpen] = useState(true);
   return (
     <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
-        {railed && railOpen && (
-          <aside
-            data-chat-rail=""
-            aria-label={t('History')}
-            className="shrink-0 overflow-hidden border-r border-gray-6"
+      {railed && railOpen && (
+        <aside
+          data-chat-rail=""
+          aria-label={t('History')}
+          className="shrink-0 overflow-hidden border-r border-gray-6"
+        >
+          <div
+            style={{ width: RAIL_WIDTH_PX }}
+            className="flex h-full flex-col"
           >
-            <div
-              style={{ width: RAIL_WIDTH_PX }}
-              className="flex h-full flex-col"
-            >
-              <div className="flex h-14 shrink-0 items-center gap-1 pr-3 pl-4">
-                <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-gray-12">
-                  {t('Chat')}
-                </h1>
-                <NewChatButton onClick={chatPanelUtils.startNewChat} />
-                <RailToggle open onOpenChange={setRailOpen} />
-              </div>
-              <div className="min-h-0 flex-1">
-                <ChatHistoryList
-                  selectedId={conversationId}
-                  onSelect={chatPanelUtils.showOnFullPage}
-                  onCurrentDeleted={chatPanelUtils.startNewChat}
-                />
-              </div>
+            <div className="flex h-14 shrink-0 items-center gap-1 pr-3 pl-4">
+              <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-gray-12">
+                {t('Chat')}
+              </h1>
+              <NewChatButton onClick={chatPanelUtils.startNewChat} />
+              <RailToggle open onOpenChange={setRailOpen} />
             </div>
-          </aside>
-        )}
+            <div className="min-h-0 flex-1">
+              <ChatHistoryList
+                selectedId={conversationId}
+                onSelect={chatPanelUtils.showOnFullPage}
+                onCurrentDeleted={chatPanelUtils.startNewChat}
+              />
+            </div>
+          </div>
+        </aside>
+      )}
       <div className={full ? 'flex min-w-0 flex-1 flex-col' : 'contents'}>
         <ChatPane railOpen={railOpen} onRailOpenChange={setRailOpen} />
       </div>

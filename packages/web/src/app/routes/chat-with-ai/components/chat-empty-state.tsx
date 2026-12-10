@@ -48,7 +48,11 @@ export function ChatEmptyState({
     return (
       <div className="h-full">
         <div data-empty-state="narrow" className="h-full @chat-md/chat:hidden">
-          <StartingPoints incognito={incognito} onSend={onSend} onFill={onFill} />
+          <StartingPoints
+            incognito={incognito}
+            onSend={onSend}
+            onFill={onFill}
+          />
         </div>
         <div
           data-empty-state="wide"
@@ -182,13 +186,11 @@ function useStarterTemplates({ enabled }: { enabled: boolean }) {
     queryKey: ['templates', 'chat-starters', type],
     queryFn: async () => {
       const page = await templatesApi.list({ type });
-      return page.data
-        .slice(0, STARTER_COUNT)
-        .map((template) => ({
-          name: template.name,
-          summary: template.summary,
-          pieces: template.pieces,
-        }));
+      return page.data.slice(0, STARTER_COUNT).map((template) => ({
+        name: template.name,
+        summary: template.summary,
+        pieces: template.pieces,
+      }));
     },
     staleTime: 5 * 60 * 1000,
     enabled,
@@ -249,15 +251,30 @@ function adminSuggestions(): StartingItem[] {
     t("Who hasn't signed in for 30 days?"),
     t('Rename the Marketing project'),
     t('What can an operator do?'),
-  ].map((text) => ({ key: text, title: text, prompt: text, kind: 'ask', pieces: [] }));
+  ].map((text) => ({
+    key: text,
+    title: text,
+    prompt: text,
+    kind: 'ask',
+    pieces: [],
+  }));
 }
 
 function generalSuggestions(): StartingItem[] {
   return [
     { text: t('Build me a flow for new leads'), kind: 'build' as const },
-    { text: t('Which flows saved the most time this month?'), kind: 'ask' as const },
+    {
+      text: t('Which flows saved the most time this month?'),
+      kind: 'ask' as const,
+    },
     { text: t('Why did my last run fail?'), kind: 'ask' as const },
-  ].map(({ text, kind }) => ({ key: text, title: text, prompt: text, kind, pieces: [] }));
+  ].map(({ text, kind }) => ({
+    key: text,
+    title: text,
+    prompt: text,
+    kind,
+    pieces: [],
+  }));
 }
 
 export function SetupRequiredState() {

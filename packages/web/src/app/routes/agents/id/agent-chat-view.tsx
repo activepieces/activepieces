@@ -77,7 +77,10 @@ export const AgentChatView = ({
           </div>
         ) : (
           <div className="flex h-full w-12 shrink-0 flex-col items-center gap-1 pt-2">
-            <IconButton label={t('Show history')} onClick={onExpandConversations}>
+            <IconButton
+              label={t('Show history')}
+              onClick={onExpandConversations}
+            >
               <History />
             </IconButton>
             <IconButton label={t('New chat')} onClick={onNewConversation}>
