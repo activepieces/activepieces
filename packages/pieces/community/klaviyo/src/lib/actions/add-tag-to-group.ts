@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
-import { klaviyoApi, pathFor, normalizeProfileIds } from '../common/client';
+import { klaviyoApi, pathFor, normalizeProfileIds, requirePrivateKey } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
@@ -10,10 +10,10 @@ export const addTagToGroup = createAction({
   name: 'add_tag_to_group',
   classification: 'WRITE',
   displayName: 'Add Tag to List or Segment',
-  description: 'Tag lists or segments so you can organise them in Klaviyo.',
+  description: 'Tag lists or segments so you can organise them in Klaviyo. Needs a Private API Key connection.',
   audience: 'both',
   aiMetadata: {
-    description: 'Adds an existing tag to one or more Klaviyo lists or segments. Use to organise groups by tag; find the tag ID with Find Tag by Name and list or segment IDs with List Lists, Find List by Name or List Segments. Idempotent: tagging a group that already has the tag changes nothing.',
+    description: 'Adds an existing tag to one or more Klaviyo lists or segments. Use to organise groups by tag; find the tag ID with Find Tag by Name and list or segment IDs with List Lists, Find List by Name or List Segments. Idempotent: tagging a group that already has the tag changes nothing. Needs a Private API Key connection; on an OAuth connection it fails without calling Klaviyo.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.tagGroupAdded,
@@ -53,6 +53,7 @@ export const addTagToGroup = createAction({
     if (targetIds.length > MAX_TARGETS) {
       throw new Error(`Provide at most ${MAX_TARGETS} list or segment IDs per call.`);
     }
+    requirePrivateKey({ auth, scopes: targetType === 'segment' ? ['tags:write', 'segments:write'] : ['tags:write'] });
     await klaviyoApi.send({
       auth,
       method: HttpMethod.POST,

@@ -30,14 +30,14 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
   - lists:read
   - lists:write
   - tags:read
-  - tags:write
   - segments:read
   - events:read
   - events:write
-  - metrics:read
   - subscriptions:read
   - subscriptions:write
-  - accounts:read`,
+  - accounts:read
+
+Tagging lists or segments and picking a metric (New Event, List Metrics) need a **Private API Key** connection: OAuth connections don't get the tags:write, segments:write and metrics:read permissions.`,
     authUrl: 'https://www.klaviyo.com/oauth/authorize',
     tokenUrl: 'https://a.klaviyo.com/oauth/token',
     required: true,
@@ -47,11 +47,9 @@ To connect via OAuth2, follow the [Klaviyo OAuth setup guide](https://developers
       'lists:read',
       'lists:write',
       'tags:read',
-      'tags:write',
       'segments:read',
       'events:read',
       'events:write',
-      'metrics:read',
       'subscriptions:read',
       'subscriptions:write',
       'accounts:read',

@@ -90,6 +90,17 @@ export function authorizationOf(auth: KlaviyoAuthValue): string {
   return `Bearer ${auth.access_token}`;
 }
 
+export function requirePrivateKey({ auth, scopes }: { auth: KlaviyoAuthValue; scopes: string[] }): void {
+  if (auth.type !== AppConnectionType.SECRET_TEXT) {
+    throw new Error(privateKeyMessage(scopes));
+  }
+}
+
+export function privateKeyMessage(scopes: string[]): string {
+  const names = scopes.join(' and ');
+  return `This needs a Klaviyo Private API Key connection (OAuth connections don't have the ${names} permission${scopes.length > 1 ? 's' : ''}).`;
+}
+
 export function pathFor(segments: string[]): string {
   return segments.map((segment) => `/${encodeURIComponent(segment)}`).join('');
 }

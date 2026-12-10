@@ -202,6 +202,15 @@ describe('klaviyo human actions', () => {
     expect(seen[0].body).toEqual({ data: [{ type: 'segment', id: 'S1' }] });
   });
 
+  test('tag actions on an OAuth connection fail with the Private API Key message and call nothing', async () => {
+    const seen = stub({ replies: [{ status: 204 }] });
+    const oauth = { ...createMockActionContext({ propsValue: { tag_id: 'T1', target_type: 'list', target_ids: ['L1'] } }), auth: OAUTH };
+    await expect(addTagToGroup.run(oauth)).rejects.toThrow("This needs a Klaviyo Private API Key connection (OAuth connections don't have the tags:write permission).");
+    const segment = { ...createMockActionContext({ propsValue: { tag_id: 'T1', target_type: 'segment', target_ids: ['S1'] } }), auth: OAUTH };
+    await expect(removeTagFromGroup.run(segment)).rejects.toThrow("OAuth connections don't have the tags:write and segments:write permissions");
+    expect(seen).toHaveLength(0);
+  });
+
   test('remove tag sends DELETE to the list or segment relationship and caps the ids at 100', async () => {
     const seen = stub({ replies: [{ status: 204 }] });
     await removeTagFromGroup.run(context({ propsValue: { tag_id: 'T1', target_type: 'list', target_ids: ['L1', 'L1', 'L2'] } }));
@@ -310,6 +319,8 @@ describe('klaviyo human actions', () => {
     expect(result.message).toContain('more exist');
   });
 });
+
+const OAUTH: { type: AppConnectionType.OAUTH2; access_token: string; data: Record<string, unknown>; props: Record<string, unknown> } = { type: AppConnectionType.OAUTH2, access_token: 'tok', data: {}, props: {} };
 
 const AUTH: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = { type: AppConnectionType.SECRET_TEXT, secret_text: 'pk_test' };
 

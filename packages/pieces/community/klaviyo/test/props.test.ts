@@ -91,6 +91,13 @@ describe('klaviyo dropdowns', () => {
     expect(state.placeholder).toContain('More than 10 lists');
   });
 
+  test('the metric dropdown on an OAuth connection is disabled with the Private API Key message and calls nothing', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [] } }] });
+    const state = await metricOptions({ auth: { type: AppConnectionType.OAUTH2, access_token: 'tok', data: {}, props: {} } });
+    expect(state).toEqual({ disabled: true, placeholder: "This needs a Klaviyo Private API Key connection (OAuth connections don't have the metrics:read permission).", options: [] });
+    expect(seen).toHaveLength(0);
+  });
+
   test('a metric dropdown that runs out of time returns what it found and says the search was partial', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'metric', id: 'M1', attributes: { name: 'Placed Order' } }], links: { next: 'https://a.klaviyo.com/api/metrics?page%5Bcursor%5D=c2' } } }] });
     const realNow = Date.now();

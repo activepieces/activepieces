@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { klaviyoAuth } from '../../common/auth';
-import { equalsFilter, isRecord, klaviyoApi, KlaviyoResource } from '../../common/client';
+import { equalsFilter, isRecord, klaviyoApi, KlaviyoResource, requirePrivateKey } from '../../common/client';
 import { klaviyoInputs } from '../../common/ai-props';
 import { klaviyoOutputSchemas } from '../../common/output-schemas';
 
@@ -12,7 +12,7 @@ export const listMetricsAi = createAction({
   description: 'List Klaviyo metrics (event types), one page at a time.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Lists Klaviyo metrics, the event types such as "Placed Order" or "Opened Email", with their IDs and source integration. Use to find the metric ID needed by List Events. Pass next_cursor back as cursor for more. Read-only and idempotent.',
+    description: 'Lists Klaviyo metrics, the event types such as "Placed Order" or "Opened Email", with their IDs and source integration. Use to find the metric ID needed by List Events. Pass next_cursor back as cursor for more. Needs a Private API Key connection; OAuth connections lack metrics:read. Read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.aiMetricPage,
@@ -21,6 +21,7 @@ export const listMetricsAi = createAction({
     cursor: klaviyoInputs.cursorProp(),
   },
   async run({ auth, propsValue }) {
+    requirePrivateKey({ auth, scopes: ['metrics:read'] });
     const integration = klaviyoInputs.optionalText(propsValue.integration_name);
     const page = await klaviyoApi.listPage({
       auth,

@@ -61,11 +61,11 @@ describe('klaviyo auth validate', () => {
     expect(result.error).not.toContain('Invalid API key');
   });
 
-  test('oauth scopes include metrics:read and tags:write', () => {
+  test('oauth scopes match the published list, without tags:write, metrics:read or segments:write', () => {
     const variant = klaviyoAuth[1];
     if (variant.type !== PropertyType.OAUTH2) {
       throw new Error('klaviyoAuth[1] is not OAuth2');
     }
-    expect(variant.scope).toEqual(expect.arrayContaining(['metrics:read', 'tags:write', 'accounts:read']));
+    expect(variant.scope).toEqual(['profiles:read', 'profiles:write', 'lists:read', 'lists:write', 'tags:read', 'segments:read', 'events:read', 'events:write', 'subscriptions:read', 'subscriptions:write', 'accounts:read']);
   });
 });

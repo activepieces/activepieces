@@ -221,6 +221,13 @@ describe('klaviyo AI actions', () => {
     expect(result.items).toEqual([{ id: 'M1', name: 'Placed Order', created: 'c', updated: 'u', integration: { name: 'Shopify', category: 'eCommerce' } }]);
   });
 
+  test('list metrics on an OAuth connection fails with the Private API Key message and calls nothing', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: [] } }] });
+    const oauth = { ...createMockActionContext({ propsValue: {} }), auth: { type: AppConnectionType.OAUTH2 as const, access_token: 'tok', data: {}, props: {} } };
+    await expect(listMetricsAi.run(oauth)).rejects.toThrow("This needs a Klaviyo Private API Key connection (OAuth connections don't have the metrics:read permission).");
+    expect(seen).toHaveLength(0);
+  });
+
   test('list segment members reads the encoded segment path', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: [{ type: 'profile', id: 'P1', attributes: { email: 'a@b.com', joined_group_at: '2026-01-01T00:00:00+00:00' } }] } }] });
     const result = await listSegmentMembersAi.run(context({ propsValue: { segment_id: 'S/1' } }));

@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
-import { klaviyoApi, pathFor, normalizeProfileIds } from '../common/client';
+import { klaviyoApi, pathFor, normalizeProfileIds, requirePrivateKey } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
@@ -10,10 +10,10 @@ export const removeTagFromGroup = createAction({
   name: 'remove_tag_from_group',
   classification: 'DESTRUCTIVE',
   displayName: 'Remove Tag from List or Segment',
-  description: 'Remove a tag from lists or segments. The tag itself is kept.',
+  description: 'Remove a tag from lists or segments. The tag itself is kept. Needs a Private API Key connection.',
   audience: 'both',
   aiMetadata: {
-    description: 'Removes a tag from one or more Klaviyo lists or segments; the tag itself and the groups are kept. Find the tag ID with Find Tag by Name and list or segment IDs with List Lists, Find List by Name or List Segments. Idempotent: removing a tag the group does not have changes nothing.',
+    description: 'Removes a tag from one or more Klaviyo lists or segments; the tag itself and the groups are kept. Find the tag ID with Find Tag by Name and list or segment IDs with List Lists, Find List by Name or List Segments. Idempotent: removing a tag the group does not have changes nothing. Needs a Private API Key connection; on an OAuth connection it fails without calling Klaviyo.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.tagGroupRemoved,
@@ -53,6 +53,7 @@ export const removeTagFromGroup = createAction({
     if (targetIds.length > MAX_TARGETS) {
       throw new Error(`Provide at most ${MAX_TARGETS} list or segment IDs per call.`);
     }
+    requirePrivateKey({ auth, scopes: targetType === 'segment' ? ['tags:write', 'segments:write'] : ['tags:write'] });
     await klaviyoApi.send({
       auth,
       method: HttpMethod.DELETE,

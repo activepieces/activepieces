@@ -31,7 +31,7 @@ export const newEventTrigger = createTrigger({
   props: {
     metric_id: Property.Dropdown({
       displayName: 'Metric',
-      description: 'The event type to watch.',
+      description: 'The event type to watch. Listing metrics needs a Private API Key connection.',
       required: true,
       auth: klaviyoAuth,
       refreshers: ['auth'],

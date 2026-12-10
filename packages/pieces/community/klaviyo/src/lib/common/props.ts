@@ -1,4 +1,4 @@
-import { Property } from '@activepieces/pieces-framework';
+import { AppConnectionType, Property } from '@activepieces/pieces-framework';
 import { klaviyoAuth, KlaviyoAuthValue } from './auth';
 import {
   equalsFilter,
@@ -8,6 +8,7 @@ import {
   klaviyoApi,
   KlaviyoResource,
   pathFor,
+  privateKeyMessage,
   textOf,
 } from './client';
 
@@ -22,6 +23,9 @@ export async function segmentOptions({ auth, searchValue }: { auth: KlaviyoAuthV
 export async function metricOptions({ auth, searchValue }: { auth: KlaviyoAuthValue | undefined; searchValue?: string }): Promise<DropdownResult> {
   if (!auth) {
     return { disabled: true, placeholder: 'Connect your account', options: [] };
+  }
+  if (auth.type !== AppConnectionType.SECRET_TEXT) {
+    return { disabled: true, placeholder: privateKeyMessage(['metrics:read']), options: [] };
   }
   const search = textOf(searchValue?.trim())?.toLowerCase();
   try {
