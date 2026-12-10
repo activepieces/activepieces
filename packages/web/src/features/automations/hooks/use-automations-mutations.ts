@@ -59,6 +59,8 @@ export function useAutomationsMutations({
       invalidateAll();
       navigate(`/flows/${flow.id}?${NEW_FLOW_QUERY_PARAM}=true`);
     },
+    onError: () => toast.error(t("Couldn't create the flow. Try again.")),
+    meta: { inlineError: true },
   });
 
   const { mutate: createTable, isPending: isCreatingTable } = useMutation<
@@ -79,6 +81,8 @@ export function useAutomationsMutations({
         `/projects/${projectId}/tables/${table.id}?${NEW_TABLE_QUERY_PARAM}=true`,
       );
     },
+    onError: () => toast.error(t("Couldn't create the table. Try again.")),
+    meta: { inlineError: true },
   });
 
   const { mutate: createAgent, isPending: isCreatingAgent } = useMutation<
@@ -94,7 +98,9 @@ export function useAutomationsMutations({
       invalidateAll();
       navigate(`/projects/${agent.projectId}/agents/${agent.id}`, {
         state: { backTo: `${location.pathname}${location.search}` },
-      });
+        onError: () => toast.error(t("Couldn't create the agent. Try again.")),
+    meta: { inlineError: true },
+  });
     },
   });
 
@@ -159,7 +165,9 @@ export function useAutomationsMutations({
               return flowsApi.update(item.id, {
                 type: FlowOperationType.CHANGE_FOLDER,
                 request: { folderId },
-              });
+                onError: () => toast.error(t("Couldn't move. Try again.")),
+    meta: { inlineError: true },
+  });
             case 'table':
               return tablesApi.update(item.id, { folderId });
             case 'agent':
@@ -209,7 +217,9 @@ export function useAutomationsMutations({
       }
     },
     onSuccess: () => invalidateAll(),
+    onError: () => toast.error(t("Couldn't rename. Try again.")),
     meta: {
+      inlineError: true,
       success: ({ newName }: { newName: string }) => ({
         verb: 'updated',
         name: newName,
