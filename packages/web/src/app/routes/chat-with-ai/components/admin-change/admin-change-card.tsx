@@ -38,7 +38,7 @@ export function AdminChangeCard({
       className={cn(
         'motion-safe:animate-none',
         !running &&
-          'chat-question-gradient-border border-transparent shadow-glow-primary',
+          'chat-question-gradient-border border-transparent',
       )}
     >
       <AdminChangeHeader

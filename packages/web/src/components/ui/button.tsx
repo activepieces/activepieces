@@ -6,23 +6,35 @@ import { Shortcut } from '@/components/custom/shortcut';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { cn } from '@/lib/utils';
 
+const PRESS =
+  'motion-safe:not-aria-disabled:active:scale-[0.97]';
+
+const OUTLINE = cn(
+  'border border-gray-7 bg-transparent text-gray-12 enabled:hover:bg-gray-3 enabled:hover:text-gray-12',
+  PRESS,
+);
+
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-normal whitespace-nowrap transition-all outline-none focus-visible:border-gray-8 focus-visible:ring-[3px] focus-visible:ring-gray-8/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger-9 aria-invalid:ring-danger-9/20 dark:aria-invalid:ring-danger-9/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,scale] duration-(--dur-micro) ease-(--ease-ap-out) outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-gray-9 disabled:pointer-events-none aria-disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger-9 aria-invalid:ring-danger-9/20 dark:aria-invalid:ring-danger-9/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
+        default: cn(
           'bg-accent-9 stroke-on-accent text-on-accent enabled:hover:bg-accent-9/90',
-        basic: 'text-accent-11 font-medium enabled:hover:bg-gray-4',
-        secondary:
-          'text-gray-12 bg-gray-3 enabled:hover:bg-gray-4 enabled:hover:text-gray-12',
-        destructive:
-          'bg-danger-9 text-on-danger enabled:hover:bg-danger-9/90 focus-visible:ring-danger-9/20 dark:focus-visible:ring-danger-9/40',
-        outline:
-          'border-gray-6 bg-gray-1 enabled:hover:bg-gray-4 enabled:hover:text-gray-12 border',
-        field:
-          'border border-gray-8 bg-field shadow-xs enabled:hover:bg-gray-4 enabled:hover:text-gray-12',
-        ghost: 'hover:bg-gray-4 hover:text-gray-12',
+          PRESS,
+        ),
+        basic: cn('text-accent-11 enabled:hover:bg-gray-4', PRESS),
+        secondary: OUTLINE,
+        destructive: cn(
+          'bg-danger-9 text-on-danger enabled:hover:bg-danger-9/90 focus-visible:outline-danger-9',
+          PRESS,
+        ),
+        outline: OUTLINE,
+        field: cn(
+          'border border-gray-8 bg-field enabled:hover:bg-gray-4 enabled:hover:text-gray-12',
+          PRESS,
+        ),
+        ghost: cn('hover:bg-gray-4 hover:text-gray-12', PRESS),
         link: 'text-accent-11 underline-offset-4 hover:underline',
       },
       size: {

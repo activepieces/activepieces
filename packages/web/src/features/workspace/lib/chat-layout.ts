@@ -101,34 +101,15 @@ const MOTION = {
   easeOutCss: cssBezier(EASE_OUT),
   easeDrawerCss: cssBezier(EASE_DRAWER),
   micro: 0.1,
-  fast: 0.12,
-  base: 0.16,
-  move: 0.2,
-  sheet: 0.26,
+  fast: 0.15,
+  base: 0.2,
+  move: 0.3,
+  sheet: 0.3,
   highlightMax: 0.6,
 };
 
 function cssBezier([x1, y1, x2, y2]: CubicBezier): string {
   return `cubic-bezier(${x1}, ${y1}, ${x2}, ${y2})`;
-}
-
-function motionCssVars(): Record<string, string> {
-  const ms = (seconds: number) => `${Math.round(seconds * 1000)}ms`;
-  return {
-    '--ease-ap-out': MOTION.easeOutCss,
-    '--ease-ap-drawer': MOTION.easeDrawerCss,
-    '--dur-micro': ms(MOTION.micro),
-    '--dur-fast': ms(MOTION.fast),
-    '--dur-base': ms(MOTION.base),
-    '--dur-move': ms(MOTION.move),
-    '--dur-sheet': ms(MOTION.sheet),
-  };
-}
-
-function applyMotionVars({ root }: { root: HTMLElement }): void {
-  for (const [name, value] of Object.entries(motionCssVars())) {
-    root.style.setProperty(name, value);
-  }
 }
 
 const chatLayoutUtils = {
@@ -139,8 +120,6 @@ const chatLayoutUtils = {
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
-  motionCssVars,
-  applyMotionVars,
   DOCK_MIN_WIDTH,
   DOCK_MAX_WIDTH,
   DOCK_DEFAULT_WIDTH,
