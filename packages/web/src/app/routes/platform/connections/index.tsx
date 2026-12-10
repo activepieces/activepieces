@@ -184,7 +184,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'status',
-      size: 130,
+      size: 190,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
