@@ -99,7 +99,7 @@ export default function AuditLogsPage() {
     },
     {
       type: 'select',
-      title: t('Performed By'),
+      title: t('Performed by'),
       accessorKey: 'userId',
       options:
         users?.data?.map((user) => {
@@ -142,15 +142,11 @@ export default function AuditLogsPage() {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Audit Logs')}
-        description={t('Track activities done within your platform')}
-        resources={adminPageResources.auditLogs}
-      >
+      <AdminPageHeader>
         {!isSample && <AuditLogRetentionButton />}
       </AdminPageHeader>
       <AdminDataTable
-        emptyStateTextTitle={t('No audit logs found')}
+        emptyStateTextTitle={t('No events yet')}
         emptyStateTextDescription={t(
           'Come back later when you have some activity to audit',
         )}
@@ -203,7 +199,7 @@ export default function AuditLogsPage() {
             header: ({ column }) => (
               <DataTableColumnHeader
                 column={column}
-                title={t('Performed By')}
+                title={t('Performed by')}
                 icon={User}
               />
             ),
@@ -294,7 +290,7 @@ export default function AuditLogsPage() {
               <div className="grid grid-cols-[150px_1fr] gap-y-3 text-sm">
                 {selectedEvent?.userEmail && (
                   <>
-                    <span className="text-gray-11">{t('Performed By')}</span>
+                    <span className="text-gray-11">{t('Performed by')}</span>
                     <span className="font-medium">
                       {selectedEvent.userEmail}
                     </span>
@@ -327,7 +323,7 @@ export default function AuditLogsPage() {
                 <Separator />
                 <div className="px-6 py-5 flex flex-col gap-4">
                   <p className="text-xs font-semibold text-gray-11">
-                    {t('Event Details')}
+                    {t('Event details')}
                   </p>
                   <div className="grid grid-cols-[150px_1fr] gap-y-3 text-sm">
                     {extractEventDetails(selectedEvent).map(
@@ -349,7 +345,7 @@ export default function AuditLogsPage() {
             <Separator />
             <div className="px-6 py-5 flex flex-col gap-4">
               <p className="text-xs font-semibold text-gray-11">
-                {t('Full Payload')}
+                {t('Full payload')}
               </p>
               <SimpleJsonViewer data={selectedEvent?.data ?? {}} />
             </div>
@@ -368,7 +364,7 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.FLOW_RUN_RETRIED:
       return {
         icon: <Logs className="size-4" />,
-        tooltip: t('Flow Run'),
+        tooltip: t('Run'),
       };
     case ApplicationEventName.FLOW_CREATED:
     case ApplicationEventName.FLOW_DELETED:
@@ -423,12 +419,12 @@ function convertToIcon(event: ApplicationEvent) {
     case ApplicationEventName.USER_EMAIL_CHANGED:
       return {
         icon: <Users className="size-4" />,
-        tooltip: t('User'),
+        tooltip: t('Member'),
       };
     case ApplicationEventName.SIGNING_KEY_CREATED:
       return {
         icon: <Key className="size-4" />,
-        tooltip: t('Signing Key'),
+        tooltip: t('Signing key'),
       };
     case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED:
       return {
@@ -508,19 +504,19 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
       ];
       if (flowRun.triggeredBy) {
         rows.push({
-          label: t('Triggered By'),
+          label: t('Triggered by'),
           value: formatUtils.convertEnumToHumanReadable(flowRun.triggeredBy),
         });
       }
       if (flowRun.startTime) {
         rows.push({
-          label: t('Start Time'),
+          label: t('Start time'),
           value: new Date(flowRun.startTime).toLocaleString(),
         });
       }
       if (flowRun.finishTime) {
         rows.push({
-          label: t('Finish Time'),
+          label: t('Finish time'),
           value: new Date(flowRun.finishTime).toLocaleString(),
         });
       }
@@ -564,7 +560,7 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
       const { connection } = event.data;
       return [
         { label: t('Connection'), value: connection.displayName },
-        { label: t('Piece'), value: connection.pieceName ?? t('N/A') },
+        { label: t('App'), value: connection.pieceName ?? t('N/A') },
         {
           label: t('Type'),
           value: formatUtils.convertEnumToHumanReadable(connection.type),
@@ -649,7 +645,7 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
       ];
     case ApplicationEventName.SIGNING_KEY_CREATED:
       return [
-        { label: t('Key Name'), value: event.data.signingKey.displayName },
+        { label: t('Key name'), value: event.data.signingKey.displayName },
       ];
     case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED: {
       const { previousRetentionDays, retentionDays, instanceLimitDays } =
@@ -708,7 +704,7 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
             ]
           : []),
         ...(projectRole
-          ? [{ label: t('Project Role'), value: projectRole.name }]
+          ? [{ label: t('Project role'), value: projectRole.name }]
           : []),
       ];
     }
@@ -791,7 +787,7 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
     case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED: {
       const { piece } = event.data;
       return [
-        { label: t('Piece'), value: piece.displayName },
+        { label: t('App'), value: piece.displayName },
         {
           label: t('Version'),
           value: isNil(piece.previousVersion)

@@ -1,6 +1,7 @@
 import {
   AppConnectionScope,
   AppConnectionStatus,
+  AppConnectionWithoutSensitiveData,
   MAX_PLATFORM_APP_CONNECTION_OWNERS,
   PlatformAppConnectionsListItem,
 } from '@activepieces/shared';
@@ -8,15 +9,18 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Activity,
+  ArrowUpRight,
   CheckIcon,
   Clock,
   Folder,
-  Globe,
   Puzzle,
   Shield,
+  Trash,
   Unplug,
   User,
 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
 import {
@@ -24,27 +28,43 @@ import {
   AdminPage,
   AdminPageHeader,
   StatusDot,
-  adminPageResources,
 } from '@/app/components/admin';
+import { DeleteConnectionsDialog } from '@/app/connections/delete-connections-dialog';
+import { NewConnectionDialog } from '@/app/connections/new-connection-dialog';
+import { ReconnectButtonDialog } from '@/app/connections/reconnect-button-dialog';
+import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
 import {
+  BulkAction,
   DataTableFilters,
   RowDataWithActions,
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import { Badge } from '@/components/ui/badge';
+import { PlusIcon } from '@/components/icons/plus';
+import { Button } from '@/components/ui/button';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { LockedGem, useLockedFeature } from '@/features/billing';
+import {
+  EditGlobalConnectionDialog,
+  globalConnectionsMutations,
+} from '@/features/connections';
 import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
 import { platformAppConnectionsQueries } from '@/features/platform-admin/hooks/platform-app-connections-hooks';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
-import { AdminControl } from '@/lib/admin-control';
+import { platformHooks } from '@/hooks/platform-hooks';
+import { AdminControl, adminControl } from '@/lib/admin-control';
+import {
+  bulkDeleteFailureToast,
+  sharedFailureReason,
+} from '@/lib/bulk-delete-failure-toast';
 import { formatUtils } from '@/lib/format-utils';
+import { successToast } from '@/lib/success-toast';
 
 export default function PlatformConnectionsPage() {
   const {
@@ -56,6 +76,18 @@ export default function PlatformConnectionsPage() {
   const { data: owners } = platformAppConnectionsQueries.useOwners();
   const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
   const { pieces } = piecesHooks.usePieces({});
+  const { platform } = platformHooks.useCurrentPlatform();
+  const [selectedRows, setSelectedRows] = useState<
+    AppConnectionWithoutSensitiveData[]
+  >([]);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const createLock = useLockedFeature({
+    unlocked: platform.plan.globalConnectionsEnabled,
+    featureKey: 'GLOBAL_CONNECTIONS',
+  });
+  const bulkDelete =
+    globalConnectionsMutations.useBulkDeleteGlobalConnections(refetch);
+  const totalProjects = projects?.length ?? 0;
 
   const filters: DataTableFilters<
     keyof PlatformAppConnectionsListItem | 'ownerIds'
@@ -78,7 +110,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       type: 'select',
-      title: t('Piece'),
+      title: t('App'),
       accessorKey: 'pieceName',
       icon: Puzzle,
       options: (pieces ?? []).map((piece) => ({
@@ -159,20 +191,8 @@ export default function PlatformConnectionsPage() {
       ),
     },
     {
-      accessorKey: 'projects',
-      size: 220,
-      header: ({ column }) => (
-        <DataTableColumnHeader
-          column={column}
-          title={t('Project')}
-          icon={Folder}
-        />
-      ),
-      cell: ({ row }) => <ProjectsCell projects={row.original.projects} />,
-    },
-    {
       accessorKey: 'scope',
-      size: 120,
+      size: 220,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
@@ -180,7 +200,9 @@ export default function PlatformConnectionsPage() {
           icon={Shield}
         />
       ),
-      cell: ({ row }) => <ScopeBadge scope={row.original.scope} />,
+      cell: ({ row }) => (
+        <ScopeCell connection={row.original} totalProjects={totalProjects} />
+      ),
     },
     {
       accessorKey: 'owner',
@@ -210,7 +232,7 @@ export default function PlatformConnectionsPage() {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Connected At')}
+          title={t('Updated')}
           icon={Clock}
         />
       ),
@@ -218,17 +240,114 @@ export default function PlatformConnectionsPage() {
         <FormattedDate date={new Date(row.original.updated)} />
       ),
     },
+    {
+      id: 'actions',
+      size: 96,
+      cell: ({ row }) => (
+        <RowActions connection={row.original} onChanged={refetch} />
+      ),
+    },
   ];
+
+  const bulkActions: BulkAction<PlatformAppConnectionsListItem>[] = useMemo(
+    () => [
+      {
+        render: (_rows, resetSelection) => (
+          <div onClick={(event) => event.stopPropagation()}>
+            <DeleteConnectionsDialog
+              connections={selectedRows}
+              title={t('Delete connections?')}
+              message={t(
+                'The selected connections will be deleted. Flows that use them will fail.',
+              )}
+              open={showDeleteDialog}
+              onOpenChange={setShowDeleteDialog}
+              controlId={AdminControl.CONNECTIONS_CONNECTION_DELETE_CONFIRM}
+              showToast={false}
+              errorTitle={t("Couldn't delete connections")}
+              mutationFn={async () => {
+                const result = await bulkDelete.mutateAsync(selectedRows);
+                if (result.done.length === 0 && result.failed.length > 0) {
+                  const reason = sharedFailureReason(result.failed);
+                  throw reason ? new Error(reason) : result.failed[0].error;
+                }
+                resetSelection(result.failed.map(({ item }) => item.id));
+                if (result.failed.length === 0) {
+                  successToast.show({
+                    success: {
+                      verb: 'deleted',
+                      name:
+                        result.done.length > 1
+                          ? t('Connections')
+                          : result.done[0].item.displayName,
+                    },
+                    variables: undefined,
+                    data: undefined,
+                  });
+                  return;
+                }
+                bulkDeleteFailureToast({
+                  title: (
+                    <Trans
+                      i18nKey="<b>{failed} of {total} connections</b> couldn't be deleted"
+                      values={{
+                        failed: result.failed.length,
+                        total: result.done.length + result.failed.length,
+                      }}
+                      components={{ b: <span className="font-semibold" /> }}
+                    />
+                  ),
+                  failed: result.failed,
+                });
+              }}
+            >
+              {selectedRows.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger-11 hover:text-danger-11"
+                  {...adminControl(
+                    AdminControl.CONNECTIONS_CONNECTION_DELETE_OPEN,
+                  )}
+                >
+                  <Trash className="size-4" />
+                  {t('Delete')}
+                </Button>
+              )}
+            </DeleteConnectionsDialog>
+          </div>
+        ),
+      },
+    ],
+    [bulkDelete, selectedRows, showDeleteDialog],
+  );
+
+  const createButton = (
+    <AnimatedIconButton
+      icon={PlusIcon}
+      iconSize={16}
+      onClick={createLock.locked ? createLock.showLockedDialog : undefined}
+      {...adminControl(AdminControl.CONNECTIONS_CONNECTION_OPEN)}
+    >
+      {createLock.locked && <LockedGem />}
+      {t('Create connection')}
+    </AnimatedIconButton>
+  );
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Connections')}
-        description={t(
-          'All app connections across every project on this platform',
+      <AdminPageHeader>
+        {createLock.locked ? (
+          createButton
+        ) : (
+          <NewConnectionDialog
+            isGlobalConnection={true}
+            onConnectionCreated={() => refetch()}
+          >
+            {createButton}
+          </NewConnectionDialog>
         )}
-        resources={adminPageResources.connections}
-      />
+      </AdminPageHeader>
       <div className="flex flex-col gap-2">
         {owners?.truncated && (
           <p className="text-xs text-gray-11">
@@ -238,9 +357,9 @@ export default function PlatformConnectionsPage() {
           </p>
         )}
         <AdminDataTable
-          emptyStateTextTitle={t('No connections found')}
+          emptyStateTextTitle={t('No connections yet')}
           emptyStateTextDescription={t(
-            'Connections created in any project on this platform will appear here.',
+            'Connections made in any project show up here.',
           )}
           emptyStateIcon={<Unplug />}
           columns={columns}
@@ -250,64 +369,118 @@ export default function PlatformConnectionsPage() {
           errorStateEntity={t('connections')}
           onRetry={refetch}
           filters={filters}
+          selectColumn={true}
+          getRowId={(row) => row.id}
+          isRowSelectionDisabled={(row) =>
+            row.scope !== AppConnectionScope.PLATFORM
+          }
+          onSelectedRowsChange={setSelectedRows}
+          bulkActions={bulkActions}
         />
       </div>
     </AdminPage>
   );
 }
 
-const ScopeBadge = ({ scope }: { scope: AppConnectionScope }) => {
-  if (scope === AppConnectionScope.PLATFORM) {
-    return (
-      <Badge variant="secondary">
-        <Globe />
-        {t('Global')}
-      </Badge>
-    );
-  }
-  return <Badge variant="outline">{t('Project')}</Badge>;
-};
-
-const ProjectsCell = ({
-  projects,
+function ScopeCell({
+  connection,
+  totalProjects,
 }: {
-  projects: PlatformAppConnectionsListItem['projects'];
-}) => {
-  if (projects.length === 0) {
-    return <span className="text-gray-11">{t('N/A')}</span>;
-  }
-  if (projects.length === 1) {
-    const project = projects[0];
+  connection: PlatformAppConnectionsListItem;
+  totalProjects: number;
+}) {
+  if (connection.scope !== AppConnectionScope.PLATFORM) {
+    const project = connection.projects[0];
+    if (!project) {
+      return <span className="text-gray-11">—</span>;
+    }
     const name = getProjectName(project);
     return (
-      <Link to={`/projects/${project.id}`}>
-        <TextWithTooltip tooltipMessage={name}>
-          <span className="truncate max-w-[200px] text-accent-11 hover:underline">
-            {name}
-          </span>
-        </TextWithTooltip>
-      </Link>
+      <TextWithTooltip tooltipMessage={name}>
+        <span className="truncate max-w-[200px]">{name}</span>
+      </TextWithTooltip>
     );
   }
-  const label = t('{count, plural, =1 {1 project} other {# projects}}', {
-    count: projects.length,
-  });
+  const count = connection.projectIds.length;
+  const label =
+    count === 0
+      ? t('No projects')
+      : totalProjects > 0 && count >= totalProjects
+      ? t('All projects')
+      : t('{count, plural, =1 {1 project} other {# projects}}', { count });
+  const names = connection.projects.map((project) => getProjectName(project));
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="cursor-default underline decoration-dashed underline-offset-2">
-          {label}
+    <span className="flex min-w-0 flex-col">
+      {names.length === 0 ? (
+        <span>{label}</span>
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="w-fit cursor-default text-left underline decoration-dashed decoration-gray-8 underline-offset-2"
+            >
+              {label}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <ul className="flex max-w-[260px] flex-col gap-1">
+              {names.map((name) => (
+                <li key={name} className="truncate">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      )}
+      {connection.preSelectForNewProjects && (
+        <span className="text-xs text-gray-11">
+          {t('Added to new projects')}
         </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        <ul className="flex flex-col gap-1 max-w-[260px]">
-          {projects.map((project) => (
-            <li key={project.id} className="truncate">
-              {getProjectName(project)}
-            </li>
-          ))}
-        </ul>
-      </TooltipContent>
-    </Tooltip>
+      )}
+    </span>
   );
-};
+}
+
+function RowActions({
+  connection,
+  onChanged,
+}: {
+  connection: PlatformAppConnectionsListItem;
+  onChanged: () => void;
+}) {
+  if (connection.scope === AppConnectionScope.PLATFORM) {
+    return (
+      <div className="flex items-center justify-end gap-1">
+        <EditGlobalConnectionDialog
+          connectionId={connection.id}
+          currentName={connection.displayName}
+          projectIds={connection.projectIds}
+          preSelectForNewProjects={connection.preSelectForNewProjects ?? false}
+          userHasPermissionToEdit={true}
+          onEdit={onChanged}
+        />
+        <ReconnectButtonDialog
+          connection={connection}
+          onConnectionCreated={onChanged}
+          hasPermission={true}
+        />
+      </div>
+    );
+  }
+  const project = connection.projects[0];
+  if (!project) {
+    return null;
+  }
+  return (
+    <div className="flex justify-end">
+      <Button variant="ghost" size="sm" asChild>
+        <Link to={`/projects/${project.id}/connections`}>
+          {t('Open in project')}
+          <ArrowUpRight className="size-3.5" />
+        </Link>
+      </Button>
+    </div>
+  );
+}

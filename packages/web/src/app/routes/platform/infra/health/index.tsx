@@ -73,11 +73,7 @@ export default function SettingsHealthPage({
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader
-        title={t('Health')}
-        description={t('Check the status of your platform and its components')}
-        resources={adminPageResources.health}
-      >
+      <AdminPageHeader>
         {(section === 'runs' || section === 'queue') && (
           <Select value={selectedMonth} onValueChange={handleMonthChange}>
             <SelectTrigger size="sm" className="w-auto">

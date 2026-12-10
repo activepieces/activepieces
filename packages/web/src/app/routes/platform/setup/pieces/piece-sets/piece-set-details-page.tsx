@@ -83,7 +83,7 @@ const PieceSetDetailsPage = () => {
     return <PieceSetNotFoundRedirect />;
   }
 
-  const back = { label: t('Piece Sets'), to: '/platform/pieces/piece-sets' };
+  const back = { label: t('App sets'), to: '/platform/pieces/piece-sets' };
 
   if (isLoadingError) {
     return (
@@ -131,7 +131,7 @@ const PieceSetDetailsPage = () => {
           className="w-full shrink-0 justify-start border-b border-gray-6"
         >
           <TabsTrigger variant="outline" value="pieces">
-            {t('Pieces')}
+            {t('Apps')}
           </TabsTrigger>
           <TabsTrigger variant="outline" value="requiredActions">
             {t('Required actions')}
@@ -148,7 +148,7 @@ const PieceSetDetailsPage = () => {
               <PieceSetProjectsDialog pieceSet={pieceSet} />
             </SettingsRow>
             <SettingsRow
-              title={t('Include new pieces')}
+              title={t('Include new apps')}
               description={t(
                 'Applies only to pieces that don’t exist yet — actions are governed per piece below.',
               )}
@@ -156,7 +156,7 @@ const PieceSetDetailsPage = () => {
               <Switch
                 {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
                 data-testid="piece-set-include-new-pieces"
-                aria-label={t('Include new pieces')}
+                aria-label={t('Include new apps')}
                 checked={
                   pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL
                 }

@@ -74,7 +74,7 @@ export function RolesCard({
             )}
           </TabsTrigger>
           <TabsTrigger value="platform" className="gap-2">
-            {t('Platform roles')}
+            {t('Organization roles')}
             <span className="text-gray-11">{platformRolesCount}</span>
           </TabsTrigger>
         </TabsList>

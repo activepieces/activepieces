@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import { ArrowLeft } from 'lucide-react';
 import {
   ReactNode,
@@ -7,14 +8,22 @@ import {
   createContext,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, matchPath, useLocation } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { cn } from '@/lib/utils';
 
 import { adminLayout } from './admin-layout';
+import { adminDocs } from './admin-docs';
 import { AdminResource, AdminResources } from './admin-resources';
+import {
+  AdminSection,
+  AdminSectionId,
+  AdminTab,
+  useAdminSection,
+} from './admin-sections';
 import { adminSurface } from './admin-surface';
+import { AdminTabs } from './admin-tabs';
 
 export function AdminPage({
   width = 'full',
@@ -76,6 +85,20 @@ export function AdminPage({
   );
 }
 
+export function AdminSectionScope({
+  id,
+  children,
+}: {
+  id: AdminSectionId;
+  children: ReactNode;
+}) {
+  return (
+    <AdminSectionContext.Provider value={id}>
+      {children}
+    </AdminSectionContext.Provider>
+  );
+}
+
 export function AdminPageHeader({
   title,
   description,
@@ -87,14 +110,20 @@ export function AdminPageHeader({
   const { embedState } = useEmbedding();
   const headerSlot = useContext(AdminPageHeaderSlotContext);
   const lock = useAdminPageLock();
+  const sectionId = useContext(AdminSectionContext);
+  const section = useAdminSection(back ? null : sectionId);
+  const { pathname } = useLocation();
   const locked = headerSlot !== null || lock !== null;
   const actions = locked ? null : children;
+  const fromSection = section ? sectionHeader({ section, pathname }) : null;
   const content = headerContent({
-    title,
-    description,
+    title: fromSection?.title ?? title,
+    description: fromSection?.description ?? description,
     back,
     badge,
-    resources,
+    resources: fromSection?.resources ?? resources,
+    tabs: fromSection?.tabs,
+    tabsLabel: section?.title,
     actions,
     hidden: embedState.hidePageHeader,
     embedded: embedState.isEmbedded,
@@ -105,35 +134,67 @@ export function AdminPageHeader({
   return headerSlot.target ? createPortal(content, headerSlot.target) : null;
 }
 
+function sectionHeader({
+  section,
+  pathname,
+}: {
+  section: AdminSection;
+  pathname: string;
+}) {
+  const tabs = (section.tabs ?? []).filter((tab) => !tab.hidden);
+  const activeTab = tabs.find(
+    (tab) => matchPath({ path: tab.to, end: tab.end ?? false }, pathname) !== null,
+  );
+  const docsPath = activeTab?.docsPath ?? section.docsPath;
+  const resources: AdminResource[] = docsPath
+    ? [{ kind: 'doc', label: () => t('Docs'), url: adminDocs.url(docsPath) }]
+    : [];
+  return {
+    title: section.title,
+    description: activeTab?.description ?? section.description,
+    resources,
+    tabs: tabs.length > 1 ? tabs : undefined,
+  };
+}
+
 function headerContent({
   title,
   description,
   back,
   badge,
   resources,
+  tabs,
+  tabsLabel,
   actions,
   hidden,
   embedded,
 }: Omit<AdminPageHeaderProps, 'children'> & {
+  tabs: AdminTab[] | undefined;
+  tabsLabel: string | undefined;
   actions: ReactNode;
   hidden: boolean;
   embedded: boolean;
 }): ReactNode {
+  const tabBar = tabs ? (
+    <AdminTabs tabs={tabs} label={tabsLabel ?? t('Sections')} />
+  ) : null;
   if (hidden) {
-    if (!back && !actions) {
+    if (!back && !actions && !tabBar) {
       return null;
     }
     return (
-      <div
-        data-slot="admin-page-actions"
-        className="flex shrink-0 flex-wrap items-center justify-between gap-2"
-      >
-        {back && <AdminBackLink back={back} />}
-        {actions && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {actions}
+      <div data-slot="admin-page-actions" className="flex shrink-0 flex-col gap-4">
+        {(back || actions) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {back && <AdminBackLink back={back} />}
+            {actions && (
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                {actions}
+              </div>
+            )}
           </div>
         )}
+        {tabBar}
       </div>
     );
   }
@@ -150,7 +211,7 @@ function headerContent({
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {typeof title === 'string' ? (
-              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
+              <h1 className="min-w-0 break-words text-xl font-semibold tracking-tight text-balance text-gray-12">
                 {title}
               </h1>
             ) : (
@@ -167,8 +228,11 @@ function headerContent({
         </div>
       )}
       {description && (
-        <div className="max-w-3xl text-sm text-gray-11">{description}</div>
+        <div className="max-w-prose text-sm text-pretty text-gray-11">
+          {description}
+        </div>
       )}
+      {tabBar && <div className="pt-4">{tabBar}</div>}
     </header>
   );
 }
@@ -221,7 +285,6 @@ function AdminBackLink({ back }: { back: AdminPageBack }) {
 const WIDTH_CLASS: Record<AdminPageWidth, string> = {
   full: '',
   content: adminLayout.contentWidth,
-  wide: 'mx-auto max-w-5xl',
 };
 
 export function useAdminPageLock() {
@@ -230,12 +293,14 @@ export function useAdminPageLock() {
 
 export const AdminPageLockContext = createContext<AdminPageLock | null>(null);
 
+const AdminSectionContext = createContext<AdminSectionId | null>(null);
+
 export const AdminPageHeaderSlotContext =
   createContext<AdminPageHeaderSlot | null>(null);
 
 type AdminPageBack = { label: string; to: string };
 
-type AdminPageWidth = 'full' | 'content' | 'wide';
+type AdminPageWidth = 'full' | 'content';
 
 type AdminPageProps = {
   width?: AdminPageWidth;
@@ -246,7 +311,7 @@ type AdminPageProps = {
 };
 
 type AdminPageHeaderProps = {
-  title: ReactNode;
+  title?: ReactNode;
   description?: ReactNode;
   back?: AdminPageBack;
   badge?: ReactNode;

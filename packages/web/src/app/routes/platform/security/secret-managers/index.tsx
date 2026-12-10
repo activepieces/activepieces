@@ -118,7 +118,7 @@ const SecretManagersPage = () => {
         cell: ({ row }) => {
           const connection = row.original;
           if (connection.scope === SecretManagerConnectionScope.PLATFORM) {
-            return <Badge variant="outline">{t('Platform')}</Badge>;
+            return <Badge variant="outline">{t('Organization')}</Badge>;
           }
           return <Badge variant="outline">{t('Project')}</Badge>;
         },
@@ -179,7 +179,7 @@ const SecretManagersPage = () => {
                 errorTitle={t("Couldn't delete connection")}
                 buttonText={t('Delete')}
                 pendingText={t('Deleting…')}
-                title={t('Delete Connection')}
+                title={t('Delete connection')}
                 message={t(
                   'Are you sure you want to delete this secret manager connection?',
                 )}
@@ -225,18 +225,14 @@ const SecretManagersPage = () => {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Secret Managers')}
-        description={t('Manage Secret Manager connections')}
-        resources={adminPageResources.secretManagers}
-      >
+      <AdminPageHeader>
         <AddEditSecretManagerConnectionDialog>
           <AnimatedIconButton
             icon={PlusIcon}
             iconSize={16}
             {...adminControl(AdminControl.SECRET_MANAGERS_CONNECTION_OPEN)}
           >
-            {t('New Connection')}
+            {t('Connect secret manager')}
           </AnimatedIconButton>
         </AddEditSecretManagerConnectionDialog>
       </AdminPageHeader>
@@ -275,14 +271,14 @@ const SecretManagerClearCacheButton = ({
           variant="ghost"
           size="icon-sm"
           loading={isClearingCache}
-          aria-label={t('Clear Cache')}
+          aria-label={t('Clear cache')}
           onClick={() => clearCache(connection.id)}
           {...adminControl(AdminControl.SECRET_MANAGERS_CACHE_RUN)}
         >
           <RefreshCcw className="size-4" />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{t('Clear Cache')}</TooltipContent>
+      <TooltipContent>{t('Clear cache')}</TooltipContent>
     </Tooltip>
   );
 };

@@ -102,7 +102,7 @@ export const PieceSetsTab = () => {
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('Include new pieces')}
+            title={t('Include new apps')}
             icon={ToggleLeft}
           />
         ),
@@ -133,7 +133,7 @@ export const PieceSetsTab = () => {
                   <Settings2 className="size-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{t('Edit Details')}</TooltipContent>
+              <TooltipContent>{t('Edit details')}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -153,7 +153,7 @@ export const PieceSetsTab = () => {
               buttonText={t('Delete')}
               pendingText={t('Deleting…')}
               title={t('Delete {name}', { name: row.original.name })}
-              entityName={t('Piece Set')}
+              entityName={t('App set')}
               controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
               message={t(
                 'Projects assigned to this set will be reassigned to the default set.',
@@ -178,20 +178,14 @@ export const PieceSetsTab = () => {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Piece Sets')}
-        description={t(
-          'A piece set decides which pieces (actions/triggers) a project can see. It can also set required actions that a flow must include before it can be published.',
-        )}
-        resources={adminPageResources.pieces}
-      >
+      <AdminPageHeader>
         <CreatePieceSetDialog onCreated={() => refetch()} />
       </AdminPageHeader>
       <AdminDataTable
         emptyStateTextTitle={
           platform.plan.managePiecesEnabled
-            ? t('No piece sets found')
-            : t('No piece sets yet')
+            ? t('No app sets found')
+            : t('No app sets yet')
         }
         emptyStateTextDescription={
           platform.plan.managePiecesEnabled
@@ -205,7 +199,7 @@ export const PieceSetsTab = () => {
         filters={[
           {
             type: 'input',
-            title: t('Set Name'),
+            title: t('Set name'),
             accessorKey: 'name',
             icon: CheckIcon,
           },

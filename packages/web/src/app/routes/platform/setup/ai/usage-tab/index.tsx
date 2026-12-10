@@ -40,13 +40,7 @@ export function UsageTab() {
     });
   return (
     <>
-      <AdminPageHeader
-        title={t('AI usage')}
-        description={t(
-          'Where your AI spend goes across flows, agents and chat.',
-        )}
-        resources={adminPageResources.aiUsage}
-      >
+      <AdminPageHeader>
         <UsageHeaderControls view={view} />
       </AdminPageHeader>
       <UsageBody

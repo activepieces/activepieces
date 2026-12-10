@@ -55,7 +55,7 @@ export function ProjectsUsageTable({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <h2 className="text-base font-semibold text-gray-12">
-          {t('Credits Usage by Project')}
+          {t('Usage by project')}
         </h2>
         <DateTimePickerWithRange
           presetType="past"
@@ -125,7 +125,7 @@ const COLUMNS: ColumnDef<RowDataWithActions<ProjectUsageRow>, unknown>[] = [
   },
   {
     accessorKey: 'aiCreditsUsed',
-    header: () => <span className="text-sm">{t('AI Usage')}</span>,
+    header: () => <span className="text-sm">{t('AI credits')}</span>,
     cell: ({ row }) => (
       <span className="text-sm" data-testid="usage-project-ai-credits">
         {Math.round(row.original.aiCreditsUsed).toLocaleString()}
@@ -134,7 +134,7 @@ const COLUMNS: ColumnDef<RowDataWithActions<ProjectUsageRow>, unknown>[] = [
   },
   {
     id: 'runsCreditsUsed',
-    header: () => <span className="text-sm">{t('Runs Usage')}</span>,
+    header: () => <span className="text-sm">{t('Run credits')}</span>,
     cell: ({ row }) => (
       <span className="text-sm" data-testid="usage-project-runs-credits">
         {Math.round(

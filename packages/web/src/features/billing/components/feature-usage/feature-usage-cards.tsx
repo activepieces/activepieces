@@ -16,16 +16,23 @@ import { cn } from '@/lib/utils';
 
 import { billingUtils } from '../../utils/billing-utils';
 
-const HIDE_WHEN_UNLIMITED = ['active-flows', 'team-projects'];
+const HIDE_WHEN_UNLIMITED: UsageMetricKey[] = ['active-flows', 'team-projects'];
 
 export function FeatureUsageCards({
   platformSubscription,
   cardClassName,
+  exclude = [],
 }: {
   platformSubscription: PlatformBillingInformation;
   cardClassName?: string;
+  exclude?: UsageMetricKey[];
 }) {
-  const metrics = resolveUsageMetrics(platformSubscription);
+  const metrics = resolveUsageMetrics(platformSubscription).filter(
+    (metric) => !exclude.includes(metric.key),
+  );
+  if (metrics.length === 0) {
+    return null;
+  }
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {metrics.map((metric) => (
@@ -65,7 +72,7 @@ function UsageMetricCard({
           <Icon className="size-4" />
         </span>
         <span className="text-sm font-medium text-gray-12">
-          {t(metric.label)}
+          {metric.label}
         </span>
         {isUnlimited && (
           <Badge variant="secondary" className="font-normal">
@@ -118,14 +125,14 @@ function resolveUsageMetrics(info: PlatformBillingInformation): UsageMetric[] {
   const metrics: UsageMetric[] = [
     {
       key: 'credits',
-      label: 'Credits',
+      label: t('Credits'),
       icon: Coins,
       used: usage.creditsUsed,
       included: plan.includedCredits > 0 ? plan.includedCredits : null,
     },
     {
       key: 'users',
-      label: 'Users',
+      label: t('Members'),
       icon: Users,
       used: usage.users,
       included: usersLimit,
@@ -133,14 +140,14 @@ function resolveUsageMetrics(info: PlatformBillingInformation): UsageMetric[] {
     },
     {
       key: 'active-flows',
-      label: 'Active Flows',
+      label: t('Flows turned on'),
       icon: Zap,
       used: usage.activeFlows,
       included: plan.activeFlowsLimit ?? null,
     },
     {
       key: 'team-projects',
-      label: 'Team Projects',
+      label: t('Projects'),
       icon: Folder,
       used: usage.teamProjects,
       included: plan.billedTeamProjectsLimit ?? null,
@@ -150,7 +157,7 @@ function resolveUsageMetrics(info: PlatformBillingInformation): UsageMetric[] {
     metrics.push({
       key: 'appsumo-ai-credits',
       label:
-        plan.plan === PlanName.APPSUMO ? 'AppSumo AI Credits' : 'AI Credits',
+        plan.plan === PlanName.APPSUMO ? t('AppSumo AI credits') : t('AI credits'),
       icon: Sparkles,
       used: usage.appSumoAiCreditsUsed,
       included:
@@ -163,8 +170,15 @@ function resolveUsageMetrics(info: PlatformBillingInformation): UsageMetric[] {
   );
 }
 
+type UsageMetricKey =
+  | 'credits'
+  | 'users'
+  | 'active-flows'
+  | 'team-projects'
+  | 'appsumo-ai-credits';
+
 type UsageMetric = {
-  key: string;
+  key: UsageMetricKey;
   label: string;
   icon: LucideIcon;
   used: number;

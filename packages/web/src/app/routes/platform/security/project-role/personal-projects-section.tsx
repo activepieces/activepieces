@@ -88,7 +88,7 @@ export function PersonalProjectsSection() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium">{t('Personal projects')}</h2>
+        <h3 className="text-sm font-medium text-gray-12">{t('Personal projects')}</h3>
         <p className="max-w-2xl text-sm text-gray-11">
           {t('A private project for each member.')}
         </p>

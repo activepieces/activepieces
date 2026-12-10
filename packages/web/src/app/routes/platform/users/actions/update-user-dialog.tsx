@@ -139,7 +139,7 @@ export const UpdateUserDialog = ({
         showCloseButton={!isPending}
       >
         <DialogHeader>
-          <DialogTitle>{t('Update User Role')}</DialogTitle>
+          <DialogTitle>{t('Change role')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>

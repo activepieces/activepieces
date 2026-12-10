@@ -161,13 +161,7 @@ export default function UsersPage() {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-        title={t('Users')}
-        description={t(
-          'Manage, delete, activate and deactivate users on platform',
-        )}
-        resources={adminPageResources.users}
-      >
+      <AdminPageHeader>
         <LockedFeatureUsage
           featureKey="USERS"
           unlocked={!usersLockedFeature.locked}
@@ -195,19 +189,19 @@ export default function UsersPage() {
             ) : (
               <UserRoundPlusIcon size={16} />
             )}
-            {t('Invite')}
+            {t('Invite members')}
           </Button>
         </LockedFeatureUsage>
       </AdminPageHeader>
       <InviteRewardHint />
       <AdminDataTable
         emptyStateTextTitle={
-          isFiltered ? t('No users match this filter') : t('No users found')
+          isFiltered ? t('No users match this filter') : t('No members yet')
         }
         emptyStateTextDescription={
           isFiltered
             ? t('Try changing the status filter')
-            : t('Start inviting users to your project')
+            : t('Invite people to your organization.')
         }
         emptyStateIcon={<User />}
         columns={columns}

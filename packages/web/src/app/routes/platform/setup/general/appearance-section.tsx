@@ -14,7 +14,7 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import React, { ReactNode, useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -294,27 +294,24 @@ export const AppearanceSection = ({
       }
     : undefined;
 
+  const submit = (event?: React.BaseSyntheticEvent) => {
+    if (!brandingLocked) {
+      form
+        .handleSubmit(() => updatePlatform({ includeBranding: true }))(event)
+        .catch(() => undefined);
+      return;
+    }
+    event?.preventDefault();
+    if (previewingLockedBranding && !nameDirty) return;
+    form
+      .trigger('name')
+      .then((nameIsValid) => {
+        if (nameIsValid) updatePlatform({ includeBranding: false });
+      })
+      .catch(() => undefined);
+  };
+
   return (
-    <Form {...form}>
-      <form
-        className="flex flex-1 flex-col"
-        onSubmit={(event) => {
-          if (!brandingLocked) {
-            form.handleSubmit(() => updatePlatform({ includeBranding: true }))(
-              event,
-            );
-            return;
-          }
-          event.preventDefault();
-          if (previewingLockedBranding && !nameDirty) return;
-          form
-            .trigger('name')
-            .then((nameIsValid) => {
-              if (nameIsValid) updatePlatform({ includeBranding: false });
-            })
-            .catch(() => undefined);
-        }}
-      >
         <AdminPage
           width="content"
           footer={
@@ -333,11 +330,14 @@ export const AppearanceSection = ({
                 clearImages();
               }}
               saveControl={AdminControl.GENERAL_APPEARANCE_SUBMIT}
+              onSave={() => submit()}
             />
           }
         >
           {header}
-          <SettingsPanel title={t('Platform')} flush>
+          <Form {...form}>
+          <form className="flex flex-col gap-6" onSubmit={submit}>
+          <SettingsPanel title={t('Organization')} flush>
             <FormField
               control={form.control}
               name="name"
@@ -345,7 +345,7 @@ export const AppearanceSection = ({
                 <FormItem className="space-y-0">
                   <SettingsRow
                     title={
-                      <FormLabel htmlFor="name">{t('Platform Name')}</FormLabel>
+                      <FormLabel htmlFor="name">{t('Organization name')}</FormLabel>
                     }
                     description={
                       fieldState.error ? (
@@ -361,7 +361,7 @@ export const AppearanceSection = ({
                         required
                         id="name"
                         data-testid="general-platform-name"
-                        placeholder={t('Platform Name')}
+                        placeholder={t('Organization name')}
                         className="w-full sm:w-64"
                       />
                     </FormControl>
@@ -468,10 +468,10 @@ export const AppearanceSection = ({
               </div>
             </div>
           </SettingsPanel>
+          </form>
+          </Form>
           {children}
         </AdminPage>
-      </form>
-    </Form>
   );
 };
 

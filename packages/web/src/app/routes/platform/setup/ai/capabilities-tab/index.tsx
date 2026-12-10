@@ -71,11 +71,7 @@ export function CapabilitiesTab() {
 
   return (
     <>
-      <AdminPageHeader
-        title={t('Capabilities')}
-        description={t('Extra skills for chat, agents and knowledge bases.')}
-        resources={adminPageResources.aiCapabilities}
-      />
+      <AdminPageHeader/>
       {isError ? (
         <DataFetchErrorState entity={t('AI tools')} onRetry={refetch} />
       ) : (

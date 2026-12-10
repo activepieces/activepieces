@@ -98,13 +98,7 @@ export function TiersTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminPageHeader
-        title={t('Tiers')}
-        description={t(
-          "Named model groups your builders pick. Change a tier's model and every flow and agent using it switches right away.",
-        )}
-        resources={adminPageResources.aiTiers}
-      >
+      <AdminPageHeader>
         {!isError && !noKeys && (
           <div className="flex shrink-0 items-center gap-2">
             {showPreview && (

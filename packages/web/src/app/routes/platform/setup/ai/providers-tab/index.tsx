@@ -221,29 +221,14 @@ export function ProvidersTab() {
 
   const page = (
     <>
-      <AdminPageHeader
-        title={t('Providers')}
-        badge={
+      <AdminPageHeader badge={
           locked && configs.length > 0 ? (
             <Badge variant="secondary" className="gap-1 rounded-full px-2">
               <Lock className="size-3" />
               {t('Read-only')}
             </Badge>
           ) : undefined
-        }
-        description={
-          locked && configs.length > 0
-            ? t(
-                "Your plan doesn't include your own AI keys. You can still delete them.",
-              )
-            : configs.length === 0
-            ? t(
-                'Connect a provider to turn on chat, agents, and AI steps across your platform.',
-              )
-            : t('Each key has its own models and project access.')
-        }
-        resources={adminPageResources.aiProviders}
-      >
+        }>
         {!locked && (
           <Button
             onClick={() => openConnect()}

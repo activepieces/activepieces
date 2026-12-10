@@ -18,34 +18,7 @@ export default function PlatformMcpPage({ section }: PlatformMcpPageProps) {
   const { platform } = platformHooks.useCurrentPlatform();
   return (
     <AdminPage width={section === 'activity' ? 'full' : 'content'}>
-      <AdminPageHeader
-        title={section === 'access' ? t('MCP Tools') : t('MCP Activity')}
-        resources={adminPageResources.mcp}
-        description={
-          section === 'access' ? (
-            <>
-              {t(
-                "Choose which tools MCP clients can use in every project and in AI Chat. Clients act with the signed-in user's permissions.",
-              )}
-              {platform.plan.projectRolesEnabled && (
-                <>
-                  {' '}
-                  <Link
-                    to="/platform/users/roles"
-                    className="text-accent-11 underline underline-offset-4"
-                  >
-                    {t('Manage roles')}
-                  </Link>
-                </>
-              )}
-            </>
-          ) : (
-            t(
-              'Piece actions run by MCP clients, like Claude and Cursor. Other tool calls are not logged.',
-            )
-          )
-        }
-      />
+      <AdminPageHeader/>
       {section === 'access' ? <AccessContent /> : <ActivityContent />}
     </AdminPage>
   );

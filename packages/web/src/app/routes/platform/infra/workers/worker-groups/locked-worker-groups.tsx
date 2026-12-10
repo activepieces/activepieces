@@ -29,11 +29,7 @@ export function LockedWorkerGroups({
 
   return (
     <AdminPage className="max-w-6xl">
-      <AdminPageHeader
-        title={t('Worker groups')}
-        description={modelSentence()}
-        resources={adminPageResources.workerGroups}
-      />
+      <AdminPageHeader/>
       <div
         data-testid="worker-groups-locked"
         className={cn(adminSurface.card, '@container shrink-0 p-5')}

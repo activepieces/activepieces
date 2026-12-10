@@ -139,24 +139,7 @@ const EmbedPage = () => {
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader
-        title={t('Embed Onboarding')}
-        description={
-          <>
-            {description}{' '}
-            <a
-              {...adminControl(AdminControl.EMBEDDING_DOCS_LINK)}
-              href="https://www.activepieces.com/docs/embedding/overview"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent-11 underline"
-            >
-              {t('Read more')}
-            </a>
-          </>
-        }
-        resources={adminPageResources.embedding}
-      />
+      <AdminPageHeader/>
 
       {showActivepiecesAiTrialNote && (
         <Alert>

@@ -82,11 +82,7 @@ export function WorkerGroupsPage() {
 
   return (
     <AdminPage className="max-w-6xl">
-      <AdminPageHeader
-        title={t('Worker groups')}
-        description={groupParam && !searching ? undefined : modelSentence()}
-        resources={adminPageResources.workerGroups}
-      />
+      <AdminPageHeader/>
       {overviewQuery.isLoadingError ? (
         <DataFetchErrorState
           entity={t('worker groups')}

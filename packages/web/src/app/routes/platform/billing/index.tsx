@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import {
   AdminPage,
   AdminPageHeader,
+  AdminSection,
   adminSurface,
 } from '@/app/components/admin';
 import { BillingPageShell } from '@/app/components/billing-page-shell';
@@ -30,6 +31,8 @@ import {
   planSelectorUtils,
   LicenseKey,
   UsersCard,
+  FeatureUsageCards,
+  ProjectsUsageTable,
   billingMutations,
   billingUtils,
   SelfServeTrialBillingStatus,
@@ -41,32 +44,18 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-import { UsageTab } from './usage-tab';
 
 export function BillingPlanTab() {
   return (
-    <BillingPageShell lockTitle={t('Unlock Billing & Usage')}>
+    <BillingPageShell lockTitle={t('Unlock billing')}>
       {({ platform, info }) => (
         <AdminPage>
-          <AdminPageHeader
-            title={t('Billing & subscription')}
-            description={t(
-              'For questions about billing contact us at support@activepieces.com',
-            )}
-          >
+          <AdminPageHeader>
             <BillingRefreshButton />
           </AdminPageHeader>
           <PlanTab platform={platform} info={info} />
         </AdminPage>
       )}
-    </BillingPageShell>
-  );
-}
-
-export function BillingUsageTab() {
-  return (
-    <BillingPageShell lockTitle={t('Unlock Billing & Usage')}>
-      {({ platform, info }) => <UsageTab platform={platform} info={info} />}
     </BillingPageShell>
   );
 }
@@ -223,6 +212,28 @@ function PlanTab({ platform, info }: PlanTabProps) {
           </>
         )}
 
+        {!isCommunity && (
+          <>
+            <Separator />
+            <BillingSection
+              title={t('Plan limits')}
+              description={t(
+                'What your plan includes beyond credits and seats. Figures can be a few minutes behind.',
+              )}
+            >
+              <FeatureUsageCards
+                platformSubscription={info}
+                cardClassName={adminSurface.card}
+                exclude={
+                  isNil(seatsFeature)
+                    ? ['credits']
+                    : ['credits', 'users']
+                }
+              />
+            </BillingSection>
+          </>
+        )}
+
         {isPaid && !isComped && (
           <>
             <Separator />
@@ -287,6 +298,17 @@ function PlanTab({ platform, info }: PlanTabProps) {
             </BillingSection>
           </>
         )}
+        {!isCommunity && (
+          <>
+            <Separator />
+            <AdminSection>
+              <ProjectsUsageTable
+                platformId={platform.id}
+                frameClassName={adminSurface.listFrame}
+              />
+            </AdminSection>
+          </>
+        )}
       </div>
       {deactivateUsersDialog}
       <CancelSubscriptionDialog
@@ -328,7 +350,7 @@ function licenseKeySectionCopy({
       return null;
     }
     return {
-      title: t('Trial Keys'),
+      title: t('Trial key'),
       description: t('Got a trial key from our team? Activate it here.'),
     };
   }

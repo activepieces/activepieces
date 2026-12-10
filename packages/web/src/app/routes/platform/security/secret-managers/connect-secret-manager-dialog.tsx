@@ -67,7 +67,7 @@ const AddEditSecretManagerConnectionDialog = ({
           <DialogTitle>
             {connection
               ? `${t('Edit')} ${connection.name}`
-              : t('New Secret Manager Connection')}
+              : t('Connect a secret manager')}
           </DialogTitle>
         </DialogHeader>
         <AddEditSecretManagerForm
@@ -211,7 +211,7 @@ const AddEditSecretManagerForm = ({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={SecretManagerConnectionScope.PLATFORM}>
-                      {t('Platform')}
+                      {t('Organization')}
                     </SelectItem>
                     <SelectItem value={SecretManagerConnectionScope.PROJECT}>
                       {t('Project')}

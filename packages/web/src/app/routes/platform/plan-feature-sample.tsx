@@ -12,7 +12,7 @@ export function PlanFeatureSample({
   children,
 }: PlanFeatureSampleProps) {
   const { platform } = platformHooks.useCurrentPlatform();
-  const { isLocked, teaser } = PLAN_FEATURE_SAMPLES[feature];
+  const { isLocked, teaser } = planFeatureSamples()[feature];
 
   return (
     <FeatureSample
@@ -30,7 +30,7 @@ export function PlanFeatureGuard({
   children,
 }: PlanFeatureSampleProps) {
   const { platform } = platformHooks.useCurrentPlatform();
-  const { isLocked, teaser } = PLAN_FEATURE_SAMPLES[feature];
+  const { isLocked, teaser } = planFeatureSamples()[feature];
 
   return (
     <LockedFeatureGuard
@@ -49,110 +49,114 @@ export function PlanFeatureGuard({
   );
 }
 
-const PLAN_FEATURE_SAMPLES: Record<PlanFeature, PlanFeatureSampleSpec> = {
-  sso: {
-    isLocked: (plan) => !plan.ssoEnabled,
-    teaser: {
-      featureKey: 'SSO',
-      title: 'Enable Single Sign On',
-      description:
-        'Let your users sign in with your current SSO provider or give them self serve sign up access',
+function planFeatureSamples(): Record<PlanFeature, PlanFeatureSampleSpec> {
+  return {
+    sso: {
+      isLocked: (plan) => !plan.ssoEnabled,
+      teaser: {
+        featureKey: 'SSO',
+        title: t('Unlock single sign-on'),
+        description: t(
+          'Let members sign in with your identity provider, or let them sign up on their own.',
+        ),
+      },
     },
-  },
-  projectRoles: {
-    isLocked: (plan) => !plan.projectRolesEnabled,
-    teaser: {
-      featureKey: 'CUSTOM_ROLES',
-      title: 'Enable Roles & Access',
-      description:
-        'Create custom roles, set default projects for new members, and choose whether they get a personal project.',
+    projectRoles: {
+      isLocked: (plan) => !plan.projectRolesEnabled,
+      teaser: {
+        featureKey: 'CUSTOM_ROLES',
+        title: t('Unlock roles'),
+        description: t(
+          'Create custom roles and choose what each one can view and edit in a project.',
+        ),
+      },
     },
-  },
-  globalConnections: {
-    isLocked: (plan) => !plan.globalConnectionsEnabled,
-    teaser: {
-      featureKey: 'GLOBAL_CONNECTIONS',
-      title: 'Enable Global Connections',
-      description: 'Manage platform-wide connections to external systems.',
+    templates: {
+      isLocked: (plan) => !plan.manageTemplatesEnabled,
+      teaser: {
+        featureKey: 'TEMPLATES',
+        title: t('Unlock templates'),
+        description: t(
+          'Turn your most common flows into templates members can start from in one click.',
+        ),
+      },
     },
-  },
-  templates: {
-    isLocked: (plan) => !plan.manageTemplatesEnabled,
-    teaser: {
-      featureKey: 'TEMPLATES',
-      title: 'Unlock Templates',
-      description:
-        'Convert the most common automations into reusable templates 1 click away from your users',
+    embedding: {
+      isLocked: (plan) => !plan.embeddingEnabled,
+      teaser: {
+        featureKey: 'SIGNING_KEYS',
+        title: t('Unlock embedding'),
+        description: t(
+          'Embed flows in your own product and sign each session with your keys.',
+        ),
+      },
     },
-  },
-  embedding: {
-    isLocked: (plan) => !plan.embeddingEnabled,
-    teaser: {
-      featureKey: 'SIGNING_KEYS',
-      title: 'Unlock Embedding Through JS SDK',
-      description: 'Enable signing keys to access embedding functionalities.',
+    apiKeys: {
+      isLocked: (plan) => !plan.apiKeysEnabled,
+      teaser: {
+        featureKey: 'API',
+        title: t('Unlock API keys'),
+        description: t('Create keys that let scripts and services use the API.'),
+      },
     },
-  },
-  apiKeys: {
-    isLocked: (plan) => !plan.apiKeysEnabled,
-    teaser: {
-      featureKey: 'API',
-      title: 'Enable API Keys',
-      description: 'Create and manage API keys to access Activepieces APIs.',
+    secretManagers: {
+      isLocked: (plan) => !plan.secretManagersEnabled,
+      teaser: {
+        featureKey: 'SECRET_MANAGERS',
+        title: t('Unlock secret managers'),
+        description: t(
+          'Keep connection secrets in your own vault and read them from there.',
+        ),
+      },
     },
-  },
-  secretManagers: {
-    isLocked: (plan) => !plan.secretManagersEnabled,
-    teaser: {
-      featureKey: 'SECRET_MANAGERS',
-      title: 'Enable Secret Managers',
-      description: 'Manage your secrets from a single and secure place',
+    auditLogs: {
+      isLocked: (plan) => !plan.auditLogEnabled,
+      teaser: {
+        featureKey: 'AUDIT_LOGS',
+        title: t('Unlock the audit log'),
+        description: t(
+          'Meet your security policies with a record of who did what, and when.',
+        ),
+      },
     },
-  },
-  auditLogs: {
-    isLocked: (plan) => !plan.auditLogEnabled,
-    teaser: {
-      featureKey: 'AUDIT_LOGS',
-      title: 'Unlock Audit Logs',
-      description:
-        'Comply with internal and external security policies by tracking activities done within your account',
+    eventStreaming: {
+      isLocked: (plan) => !plan.eventStreamingEnabled,
+      teaser: {
+        featureKey: 'EVENT_DESTINATIONS',
+        title: t('Unlock audit log streaming'),
+        description: t(
+          'Stream every audit event in OpenTelemetry (OTLP) format to Datadog, PostHog, Grafana Loki, or any OTLP backend. Or send it as raw JSON to a webhook or a handler flow.',
+        ),
+        documentationUrl:
+          'https://www.activepieces.com/docs/admin-guide/guides/event-streaming',
+      },
     },
-  },
-  eventStreaming: {
-    isLocked: (plan) => !plan.eventStreamingEnabled,
-    teaser: {
-      featureKey: 'EVENT_DESTINATIONS',
-      title: 'Unlock Event Streaming',
-      description:
-        'Stream every audit event in OpenTelemetry (OTLP) format to Datadog, PostHog, Grafana Loki, or any OTLP backend. Or send it as raw JSON to a webhook or a handler flow.',
-      documentationUrl:
-        'https://www.activepieces.com/docs/admin-guide/guides/event-streaming',
+    pieces: {
+      isLocked: (plan) => !plan.managePiecesEnabled,
+      teaser: {
+        featureKey: 'PIECES',
+        title: t('Choose which apps your members see'),
+        description: t(
+          'Hide apps your teams shouldn’t use and add custom apps for your own systems.',
+        ),
+      },
     },
-  },
-  pieces: {
-    isLocked: (plan) => !plan.managePiecesEnabled,
-    teaser: {
-      featureKey: 'PIECES',
-      title: 'Choose which pieces your users see',
-      description:
-        'Hide what your teams should not use and add private pieces for your own systems.',
+    aiProviders: {
+      isLocked: (plan) => !plan.aiProvidersEnabled,
+      teaser: {
+        featureKey: 'UNIVERSAL_AI',
+        title: t('Bring your own AI keys'),
+        description: t(
+          'Connect your AI provider keys and choose the models your flows use.',
+        ),
+      },
     },
-  },
-  aiProviders: {
-    isLocked: (plan) => !plan.aiProvidersEnabled,
-    teaser: {
-      featureKey: 'UNIVERSAL_AI',
-      title: 'Unlock AI Center',
-      description:
-        'Bring your own AI provider keys and choose the models that power your automations',
-    },
-  },
-};
+  };
+}
 
-type PlanFeature =
+export type PlanFeature =
   | 'sso'
   | 'projectRoles'
-  | 'globalConnections'
   | 'templates'
   | 'embedding'
   | 'apiKeys'

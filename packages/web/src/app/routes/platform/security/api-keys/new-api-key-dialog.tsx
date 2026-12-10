@@ -90,7 +90,7 @@ export const NewApiKeyDialog = ({
       >
         <DialogHeader>
           <DialogTitle>
-            {apiKey ? t('API Key Created') : t('Create API Key')}
+            {apiKey ? t('API key created') : t('Create API key')}
           </DialogTitle>
           {!apiKey && (
             <DialogDescription>
@@ -149,7 +149,7 @@ export const NewApiKeyDialog = ({
                       <Input
                         {...field}
                         required
-                        placeholder={t('API Key Name')}
+                        placeholder={t('API key name')}
                         data-testid="api-keys-name-input"
                       />
                     </FormControl>

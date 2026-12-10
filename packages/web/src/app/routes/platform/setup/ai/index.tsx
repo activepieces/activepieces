@@ -29,7 +29,7 @@ function AICenter({ section }: { section: AISection }) {
   }
 
   return (
-    <AdminPage width="wide">
+    <AdminPage>
       {section === 'providers' ? (
         <ProvidersTab />
       ) : section === 'tiers' ? (

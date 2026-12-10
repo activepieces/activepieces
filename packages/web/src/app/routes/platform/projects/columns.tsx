@@ -70,7 +70,7 @@ export const projectsTableColumns = ({
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Active Users')}
+          title={t('Active members')}
           icon={Users}
           className="w-full"
         />
@@ -94,7 +94,7 @@ export const projectsTableColumns = ({
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Active Flows')}
+          title={t('Flows turned on')}
           icon={Workflow}
           className="w-full"
         />
@@ -142,7 +142,7 @@ export const projectsTableColumns = ({
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title={t('Global Connections')}
+          title={t('Connections')}
           icon={Link2}
           className="w-full"
         />
