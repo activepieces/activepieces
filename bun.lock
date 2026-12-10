@@ -9533,6 +9533,20 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/tinyfish": {
+      "name": "@activepieces/piece-tinyfish",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/tl-dv": {
       "name": "@activepieces/piece-tl-dv",
       "version": "0.1.8",
@@ -13031,6 +13045,8 @@
     "@activepieces/piece-timelines-ai": ["@activepieces/piece-timelines-ai@workspace:packages/pieces/community/timelines-ai"],
 
     "@activepieces/piece-tiny-talk-ai": ["@activepieces/piece-tiny-talk-ai@workspace:packages/pieces/community/tiny-talk-ai"],
+
+    "@activepieces/piece-tinyfish": ["@activepieces/piece-tinyfish@workspace:packages/pieces/community/tinyfish"],
 
     "@activepieces/piece-tl-dv": ["@activepieces/piece-tl-dv@workspace:packages/pieces/community/tl-dv"],
 
