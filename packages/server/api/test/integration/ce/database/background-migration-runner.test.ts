@@ -12,8 +12,8 @@ import { databaseConnection } from '../../../../src/app/database/database-connec
 import { BackgroundMigrationNotCompleteError, migrationHelpers } from '../../../../src/app/database/migration-helpers'
 import { BackfillPieceTranslation1874000000000 } from '../../../../src/app/database/migration/postgres/background/1874000000000-BackfillPieceTranslation'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from '../../../../src/app/database/migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
-import { DropFlowRunLegacyListIndexes1889000000000 } from '../../../../src/app/database/migration/postgres/background/1889000000000-DropFlowRunLegacyListIndexes'
 import { RefetchMissingPieceTranslations1879000000000 } from '../../../../src/app/database/migration/postgres/background/1879000000000-RefetchMissingPieceTranslations'
+import { DropFlowRunLegacyListIndexes1889000000000 } from '../../../../src/app/database/migration/postgres/background/1889000000000-DropFlowRunLegacyListIndexes'
 import { getBackgroundMigrations } from '../../../../src/app/database/postgres-connection'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
