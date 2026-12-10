@@ -3,11 +3,13 @@ import { ReactNode } from 'react';
 import { Navigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
+import { projectCollectionUtils } from '@/features/projects';
 
 export function McpReachGuard({ children }: { children: ReactNode }) {
   const { projectId, tab } = useParams();
   const [params] = useSearchParams();
   const { isResolved, reachesMcp, projectIds } = mcpHooks.useMcpReach();
+  const { data: projects } = projectCollectionUtils.useAll();
 
   if (!isResolved) {
     return null;
@@ -22,6 +24,7 @@ export function McpReachGuard({ children }: { children: ReactNode }) {
       projectId ?? null,
     ],
     reachableProjectIds: projectIds,
+    knownProjectIds: projects.map((project) => project.id),
   });
   if (isNil(target)) {
     return <Navigate to="/404" replace />;
@@ -45,16 +48,17 @@ export function McpReachGuard({ children }: { children: ReactNode }) {
 function resolveProject({
   candidates,
   reachableProjectIds,
+  knownProjectIds,
 }: {
   candidates: (string | null)[];
   reachableProjectIds: string[] | null;
+  knownProjectIds: string[];
 }): string | null {
-  const reachable = candidates.find(
-    (id): id is string =>
-      !isNil(id) &&
-      (isNil(reachableProjectIds) || reachableProjectIds.includes(id)),
-  );
-  return reachable ?? reachableProjectIds?.[0] ?? null;
+  const usable = (id: string | null): id is string =>
+    !isNil(id) &&
+    knownProjectIds.includes(id) &&
+    (isNil(reachableProjectIds) || reachableProjectIds.includes(id));
+  return candidates.find(usable) ?? reachableProjectIds?.find(usable) ?? null;
 }
 
 const PROJECT_PARAM = 'project';

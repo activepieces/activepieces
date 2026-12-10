@@ -24,6 +24,15 @@ vi.mock('@/app/components/project-settings/mcp-server/utils/mcp-api', () => ({
   mcpApi: { reach },
 }));
 
+const OTHER_PROJECT = 'abcdefghijklmnopqrstu';
+vi.mock('@/features/projects', () => ({
+  projectCollectionUtils: {
+    useAll: () => ({
+      data: ['project-1', 'project-2', OTHER_PROJECT].map((id) => ({ id })),
+    }),
+  },
+}));
+
 const { McpReachGuard } = await import(
   '@/app/routes/mcp-server/mcp-reach-guard'
 );
@@ -122,13 +131,23 @@ describe('McpReachGuard', () => {
   });
 
   it('turns an old ?project= link into that project page', async () => {
-    const other = 'abcdefghijklmnopqrstu';
+    const other = OTHER_PROJECT;
     reach.mockResolvedValue({ projectIds: null });
     await renderGuard(
       `/projects/project-1/mcp-server/tools?project=${other}&segment=pieces`,
     );
     expect(container.textContent).toBe(
       `mcp page /projects/${other}/mcp-server/tools?segment=pieces`,
+    );
+  });
+
+  it('ignores a ?project= id the user has no project for', async () => {
+    reach.mockResolvedValue({ projectIds: null });
+    await renderGuard(
+      '/projects/project-1/mcp-server?project=zzzzzzzzzzzzzzzzzzzzz',
+    );
+    expect(container.textContent).toBe(
+      'mcp page /projects/project-1/mcp-server',
     );
   });
 
