@@ -4793,5 +4793,8 @@
   "Add filter rule": "Add filter rule",
   "Add filter group": "Add filter group",
   "A group to nest more filters": "A group to nest more filters",
-  "Add to advanced filter": "Add to advanced filter"
+  "Add to advanced filter": "Add to advanced filter",
+  "Filter": "Filter",
+  "Add advanced filter": "Add advanced filter",
+  "{count, plural, =1 {1 rule} other {# rules}}": "{count, plural, =1 {1 rule} other {# rules}}"
 }
