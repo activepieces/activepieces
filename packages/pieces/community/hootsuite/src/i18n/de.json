@@ -45,6 +45,6 @@
   "Data to send": "Zu sendende Daten",
   "New Scheduled Post": "Neuer geplanter Beitrag",
   "New Published Post": "Neuer veröffentlichter Beitrag",
-  "Triggers when a new post is scheduled in Hootsuite.": "Wird ausgelöst, wenn ein neuer Beitrag in Hootsuite geplant ist.",
+  "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.": "Wird einmal für jeden Beitrag ausgelöst, der in Hootsuite neu geplant wird. Beiträge, die mehr als 4 Wochen im Voraus geplant sind, lösen aus, sobald sie innerhalb von 4 Wochen vor ihrer Sendezeit liegen.",
   "Triggers when a post is published (sent) in Hootsuite.": "Wird ausgelöst, wenn ein Beitrag in Hootsuite veröffentlicht wird (gesendet)."
 }
