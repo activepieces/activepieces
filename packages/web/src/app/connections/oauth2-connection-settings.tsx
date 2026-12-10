@@ -94,7 +94,10 @@ const OAuth2ConnectionSettings = forwardRef<
       return false;
     }
     if (oauth2App.oauth2Type === AppConnectionType.OAUTH2 && !useDiscovery) {
-      if (errors?.value?.client_id || !values.client_secret) {
+      if (
+        errors?.value?.client_id ||
+        !form.getValues('request.value.client_secret')
+      ) {
         return false;
       }
     }

@@ -11,9 +11,11 @@ import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 export function ConnectionsPageTop({
   view,
   actions,
+  note,
 }: {
   view: ConnectionsView;
   actions?: ReactNode;
+  note?: ReactNode;
 }) {
   const { checkAccess } = useAuthorization();
   const navigate = useNavigate();
@@ -41,6 +43,9 @@ export function ConnectionsPageTop({
             <TabsTrigger value="variables">{t('Variables')}</TabsTrigger>
           </TabsList>
         </Tabs>
+      )}
+      {note && (
+        <div className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}>{note}</div>
       )}
     </>
   );

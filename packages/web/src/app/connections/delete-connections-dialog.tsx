@@ -1,10 +1,12 @@
-import { AppConnectionWithoutSensitiveData } from '@activepieces/shared';
+import {
+  AppConnectionWithoutSensitiveData,
+  FlowStatus,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { BotIcon, WorkflowIcon } from 'lucide-react';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { DeleteConnectionWarning } from '@/components/custom/global-connection-utils';
-import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { appConnectionsQueries } from '@/features/connections';
 import { AdminControl } from '@/lib/admin-control';
@@ -20,6 +22,8 @@ function DeleteConnectionsDialog({
   showToast = true,
   errorTitle,
   children,
+  projectId,
+  buttonText,
 }: DeleteConnectionsDialogProps) {
   const {
     data: usage,
@@ -28,10 +32,19 @@ function DeleteConnectionsDialog({
   } = appConnectionsQueries.useFlowsAndAgentsUsingConnections({
     connections,
     enabled: open,
+    projectId,
   });
   const flows = usage?.flows ?? [];
   const agents = usage?.agents ?? [];
   const stillUsed = flows.length > 0 || agents.length > 0;
+  const breaksFlowsThatAreOn = flows.some(
+    (flow) => flow.status === FlowStatus.ENABLED,
+  );
+  const confirmText = !breaksFlowsThatAreOn
+    ? undefined
+    : connections.length === 1
+    ? connections[0].displayName
+    : t('delete');
 
   return (
     <ConfirmationDeleteDialog
@@ -44,32 +57,34 @@ function DeleteConnectionsDialog({
           <DeleteConnectionWarning />
         ) : stillUsed ? (
           <div className="flex flex-col gap-2">
-            {t(
-              'These still use the connection and stop working if you delete it:',
-            )}
-            <ScrollArea viewPortClassName="max-h-[250px]">
-              <div className="flex flex-wrap gap-1.5">
+            {t('usedByWillStopWorking', {
+              count: flows.length + agents.length,
+            })}
+            <ScrollArea viewPortClassName="max-h-[200px]">
+              <ul className="flex flex-col gap-1">
                 {flows.map((flow) => (
-                  <Badge
-                    key={flow.id}
-                    variant="secondary"
-                    className="max-w-[200px]"
-                  >
-                    <WorkflowIcon className="w-3 h-3 shrink-0" />
-                    <span className="truncate">{flow.version.displayName}</span>
-                  </Badge>
+                  <li key={flow.id} className="flex min-w-0 items-center gap-2">
+                    <WorkflowIcon className="size-4 shrink-0" />
+                    <span className="truncate">
+                      {flow.version.displayName || t('Untitled')}
+                    </span>
+                    {flow.status === FlowStatus.ENABLED && (
+                      <span className="shrink-0 text-xs font-medium">
+                        {t('On')}
+                      </span>
+                    )}
+                  </li>
                 ))}
                 {agents.map((agent) => (
-                  <Badge
+                  <li
                     key={agent.id}
-                    variant="secondary"
-                    className="max-w-[200px]"
+                    className="flex min-w-0 items-center gap-2"
                   >
-                    <BotIcon className="w-3 h-3 shrink-0" />
+                    <BotIcon className="size-4 shrink-0" />
                     <span className="truncate">{agent.displayName}</span>
-                  </Badge>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </ScrollArea>
           </div>
         ) : undefined
@@ -80,9 +95,10 @@ function DeleteConnectionsDialog({
           ? t('Connections')
           : connections[0]?.displayName ?? t('Connection')
       }
-      buttonText={t('Delete')}
+      buttonText={buttonText ?? t('Delete')}
       pendingText={t('Deleting…')}
       confirmDisabled={isLoading || isError}
+      confirmText={confirmText}
       controlId={controlId}
       {...(showToast
         ? ({ showToast: true, successVerb: 'deleted' } as const)
@@ -107,4 +123,6 @@ type DeleteConnectionsDialogProps = {
   showToast?: boolean;
   errorTitle?: string;
   children?: React.ReactNode;
+  projectId?: string;
+  buttonText?: string;
 };

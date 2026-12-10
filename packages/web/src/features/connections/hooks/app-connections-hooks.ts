@@ -52,7 +52,7 @@ type UseReplaceConnectionsProps = {
 };
 
 type UseRenameAppConnectionProps = {
-  currentName: string;
+  connection: AppConnectionWithoutSensitiveData;
   setIsRenameDialogOpen: (isOpen: boolean) => void;
   renameConnectionForm: UseFormReturn<{
     displayName: string;
@@ -235,34 +235,28 @@ export const appConnectionsMutations = {
   },
 
   useRenameAppConnection: ({
-    currentName,
+    connection,
     setIsRenameDialogOpen,
     renameConnectionForm,
     refetch,
   }: UseRenameAppConnectionProps) => {
+    const isGlobalConnection = connection.scope === AppConnectionScope.PLATFORM;
     return useMutation({
-      mutationFn: async ({
-        connectionId,
-        displayName,
-      }: {
-        connectionId: string;
-        displayName: string;
-      }) => {
-        const existingConnection = await isConnectionNameUnique({
-          isGlobalConnection: false,
+      mutationFn: async ({ displayName }: { displayName: string }) => {
+        const isUnique = await isConnectionNameUnique({
+          isGlobalConnection,
           displayName,
         });
-        if (!existingConnection && displayName !== currentName) {
+        if (!isUnique && displayName !== connection.displayName) {
           throw new ConnectionNameAlreadyExists();
         }
-        return appConnectionsApi.update(connectionId, { displayName });
+        return isGlobalConnection
+          ? globalConnectionsApi.update(connection.id, { displayName })
+          : appConnectionsApi.update(connection.id, { displayName });
       },
       onSuccess: () => {
         refetch();
-        toast.success(t('Success'), {
-          description: t('Connection has been renamed.'),
-          duration: 3000,
-        });
+        toast.success(t('Connection renamed'), { duration: 3000 });
         setIsRenameDialogOpen(false);
       },
       onError: (error) => {

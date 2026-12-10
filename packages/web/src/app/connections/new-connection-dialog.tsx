@@ -5,18 +5,16 @@ import { t } from 'i18next';
 import React, { useState } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Skeleton } from '@/components/ui/skeleton';
 import { piecesHooks } from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
@@ -80,55 +78,48 @@ const NewConnectionDialog = React.memo(
           }}
         >
           <DialogTrigger asChild>{children}</DialogTrigger>
-          <DialogContent className="min-w-[700px] max-w-[700px] h-[680px] max-h-[680px] flex flex-col">
-            <DialogHeader>
-              <DialogTitle>{t('New Connection')}</DialogTitle>
+          <DialogContent className="flex h-[min(680px,85dvh)] w-[calc(100%-2rem)] flex-col gap-4 sm:max-w-[700px]">
+            <DialogHeader className="mb-0">
+              <DialogTitle>{t('Choose an app')}</DialogTitle>
             </DialogHeader>
-            <div className="mb-4">
-              <Input
-                placeholder={t('Search')}
-                aria-label={t('Search')}
-                data-testid="new-connection-search"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <ScrollArea className="grow overflow-y-auto ">
-              <div className="grid grid-cols-4 gap-4">
-                {(isLoading ||
-                  (filteredPieces && filteredPieces.length === 0)) && (
-                  <div className="text-center">{t('No pieces found')}</div>
-                )}
-                {!isLoading &&
-                  filteredPieces &&
-                  filteredPieces.map((piece, index) => (
+            <Input
+              placeholder={t('Search apps')}
+              aria-label={t('Search apps')}
+              data-testid="new-connection-search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            <ScrollArea className="min-h-0 grow">
+              {isLoading ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {Array.from({ length: 8 }, (_, index) => (
+                    <Skeleton key={index} className="h-28 rounded-xl" />
+                  ))}
+                </div>
+              ) : filteredPieces && filteredPieces.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {filteredPieces.map((piece) => (
                     <button
                       type="button"
-                      key={index}
+                      key={piece.name}
                       data-testid="new-connection-piece"
                       onClick={() => clickPiece(piece.name)}
                       {...adminControl(AdminControl.CONNECTIONS_PIECE_OPEN)}
-                      className="border p-2 h-[150px] w-[150px] flex flex-col items-center justify-center hover:bg-gray-4 hover:text-gray-12 cursor-pointer rounded-xl"
+                      className="flex h-28 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-sm transition-colors hover:bg-gray-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
                     >
-                      <LogoPlate
-                        className="size-[52px] p-1.5"
-                        src={piece.logoUrl}
-                        alt=""
-                      />
-                      <span className="mt-2 text-center">
+                      <LogoPlate className="size-10 p-1" src={piece.logoUrl} alt="" />
+                      <span className="line-clamp-2 text-center">
                         {piece.displayName}
                       </span>
                     </button>
                   ))}
-              </div>
+                </div>
+              ) : (
+                <p className="py-8 text-sm text-gray-11">
+                  {t('No apps match "{search}"', { search: searchTerm })}
+                </p>
+              )}
             </ScrollArea>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="ghost">
-                  {t('Close')}
-                </Button>
-              </DialogClose>
-            </DialogFooter>
           </DialogContent>
         </Dialog>
       </>
