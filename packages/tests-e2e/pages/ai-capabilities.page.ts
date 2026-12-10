@@ -66,7 +66,7 @@ export class AiCapabilitiesPage extends BasePage {
     await this.webSearchCard().hover();
     await this.webSearchCard().getByTestId('ai-capability-reset').click();
     const deleted = this.page.waitForResponse((response) => response.request().method() === 'DELETE' && new URL(response.url()).pathname.startsWith('/api/v1/ai-tools/'));
-    await this.page.getByRole('button', { name: 'Remove' }).click();
+    await this.page.getByRole('button', { name: 'Reset', exact: true }).click();
     expect((await deleted).ok()).toBe(true);
   }
 
