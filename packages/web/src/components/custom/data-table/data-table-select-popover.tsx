@@ -32,6 +32,7 @@ type DataTableSelectPopoverProps = {
   facets?: Map<any, number>;
   handleFilterChange: (filterValue: string[]) => void;
   className?: string;
+  listClassName?: string;
 };
 
 const DataTableSelectPopover = ({
@@ -41,6 +42,7 @@ const DataTableSelectPopover = ({
   handleFilterChange,
   facets,
   className,
+  listClassName,
 }: DataTableSelectPopoverProps) => {
   return (
     <Popover>
@@ -83,11 +85,14 @@ const DataTableSelectPopover = ({
       >
         <Command>
           <CommandInput placeholder={title} />
-          <CommandList>
+          <CommandList className={listClassName}>
             <CommandEmpty>No results found.</CommandEmpty>
 
             <CommandGroup>
-              <ScrollArea viewPortClassName="max-h-[200px]">
+              <ScrollArea
+                showGradient
+                viewPortClassName={cn('max-h-[200px]', listClassName)}
+              >
                 {options.map((option, index) => {
                   const isSelected = selectedValues.has(option.value);
                   return (

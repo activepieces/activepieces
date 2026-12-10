@@ -4,11 +4,12 @@ import {
   FLOW_CANVAS_LOOP_VOFFSET,
   FLOW_CANVAS_ROUTER_VOFFSET,
   FLOW_CANVAS_STEP_HEIGHT,
-  FLOW_CANVAS_STEP_WIDTH,
   FLOW_CANVAS_VSPACE,
 } from '@activepieces/shared';
 
 import { ApNodeType, CanvasOrientation } from './types';
+
+const STEP_CARD_WIDTH = 264;
 
 const ARC_LENGTH = FLOW_CANVAS_ARC;
 const HORIZONTAL_LAYOUT_SPACE_BETWEEN_STEPS = 80;
@@ -23,7 +24,7 @@ const STEP_NODE_SIZE: Record<
   { width: number; height: number }
 > = {
   vertical: {
-    width: FLOW_CANVAS_STEP_WIDTH,
+    width: STEP_CARD_WIDTH,
     height: FLOW_CANVAS_STEP_HEIGHT,
   },
   horizontal: {
@@ -34,7 +35,7 @@ const STEP_NODE_SIZE: Record<
 const ORIENTATION_LAYOUT: Record<CanvasOrientation, OrientationLayout> = {
   vertical: {
     stepAlongSize: FLOW_CANVAS_STEP_HEIGHT,
-    stepCrossSize: FLOW_CANVAS_STEP_WIDTH,
+    stepCrossSize: STEP_CARD_WIDTH,
     spaceAlongBetweenSteps: FLOW_CANVAS_VSPACE,
     loopOffsetAlong: FLOW_CANVAS_LOOP_VOFFSET,
     routerOffsetAlong: FLOW_CANVAS_ROUTER_VOFFSET,

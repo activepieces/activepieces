@@ -32,7 +32,6 @@ const SHELLS = ['project', 'builder', 'platform'] as const;
 
 const shellHandles = {
   project: { shell: 'project' },
-  projectWithHeader: { shell: 'project', projectHeader: true },
   publicProject: { shell: 'project', allowAnonymous: true },
   projectRedirect: { shell: 'project', redirectOnly: true },
   publicRedirect: {
@@ -67,7 +66,6 @@ export {
 export type RouteHandle = {
   shell: (typeof SHELLS)[number];
   chat?: 'full';
-  projectHeader?: true;
   allowAnonymous?: true;
   standalone?: 'sharedTemplate';
   redirectOnly?: true;

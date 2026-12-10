@@ -1,90 +1,93 @@
 import { Permission } from '@activepieces/core-utils';
-import { FlowVersionState } from '@activepieces/shared';
 import { t } from 'i18next';
-import { EyeIcon, PencilIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { authenticationSession } from '@/lib/authentication-session';
+import { isEditableTarget } from '@/lib/dom-utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
 import { flowCanvasHooks } from '../../flow-canvas/hooks';
-import { AboveTriggerButton } from '../../flow-canvas/widgets/above-trigger-button';
 
-const EditFlowOrViewDraftButton = ({ onCanvas }: { onCanvas: boolean }) => {
+const useEditFlowAction = ({ backToDraft = false } = {}) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { checkAccess } = useAuthorization();
   const { switchToDraft, isSwitchingToDraftPending } =
     flowCanvasHooks.useSwitchToDraft();
-  const [flowVersion, flowId, readonly, run] = useBuilderStateContext(
-    (state) => [state.flowVersion, state.flow.id, state.readonly, state.run],
-  );
-  const isViewingDraft = flowVersion.state === FlowVersionState.DRAFT;
+  const flowId = useBuilderStateContext((state) => state.flow.id);
   const permissionToEditFlow = checkAccess(Permission.WRITE_FLOW);
-  if (!readonly || (isViewingDraft && !run)) {
-    return null;
-  }
+  const isRunsPage = location.pathname.includes('/runs/');
   const handleClick = () => {
-    if (location.pathname?.includes('/runs')) {
-      navigate(`/flows/${flowId}`);
-    } else {
-      switchToDraft();
+    if (isRunsPage) {
+      navigate(
+        authenticationSession.appendProjectRoutePrefix(`/flows/${flowId}`),
+      );
+      return;
     }
+    switchToDraft();
   };
-  const { text, icon } = getButtonTextAndIcon({
-    hasPermissionToEditFlow: permissionToEditFlow,
-  });
+  const latest = useRef(handleClick);
+  latest.current = handleClick;
+  useEffect(() => {
+    const keydownHandler = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        isEditableTarget(event.target) ||
+        document.querySelector(
+          '[role="dialog"],[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper]',
+        )
+      ) {
+        return;
+      }
+      latest.current();
+    };
+    window.addEventListener('keydown', keydownHandler);
+    return () => window.removeEventListener('keydown', keydownHandler);
+  }, []);
 
+  const text = backToDraft
+    ? t('Back to draft')
+    : permissionToEditFlow
+    ? t('Edit flow')
+    : t('View draft');
+
+  return { text, onClick: handleClick, pending: isSwitchingToDraftPending };
+};
+type EditFlowAction = ReturnType<typeof useEditFlowAction>;
+
+const EditFlowOrViewDraftButton = ({
+  action,
+  variant = 'outline',
+}: {
+  action: EditFlowAction;
+  variant?: 'outline' | 'default';
+}) => {
   return (
-    <>
-      {onCanvas && (
-        <AboveTriggerButton
-          shortCutIsEscape={true}
-          showPrimaryBg={false}
-          onClick={handleClick}
-          text={text}
-        ></AboveTriggerButton>
-      )}
-
-      {!onCanvas && (
+    <Tooltip>
+      <TooltipTrigger asChild>
         <Button
-          size={'sm'}
-          variant={'basic'}
-          loading={isSwitchingToDraftPending}
-          className="gap-2"
-          onClick={() => {
-            if (location.pathname?.includes('/runs')) {
-              navigate(`/flows/${flowId}`);
-            } else {
-              switchToDraft();
-            }
-          }}
+          size="sm"
+          variant={variant}
+          loading={action.pending}
+          loadingText={action.text}
+          onClick={action.onClick}
         >
-          {icon}
-          {text}
+          {action.text}
         </Button>
-      )}
-    </>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{`${action.text} (Esc)`}</TooltipContent>
+    </Tooltip>
   );
 };
 EditFlowOrViewDraftButton.displayName = 'EditFlowOrViewDraftButton';
-export { EditFlowOrViewDraftButton };
-function getButtonTextAndIcon({
-  hasPermissionToEditFlow,
-}: {
-  hasPermissionToEditFlow: boolean;
-}) {
-  const text = hasPermissionToEditFlow ? t('Edit flow') : t('View draft');
-
-  if (hasPermissionToEditFlow) {
-    return {
-      icon: <PencilIcon className="size-4" />,
-      text,
-    };
-  }
-  return {
-    icon: <EyeIcon className="size-4" />,
-    text,
-  };
-}
+export { EditFlowOrViewDraftButton, useEditFlowAction };
+export type { EditFlowAction };

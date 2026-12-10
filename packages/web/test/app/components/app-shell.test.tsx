@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-text-content, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
 import { TemplateType } from '@activepieces/shared';
 import {
   act,
@@ -85,13 +86,6 @@ vi.mock('@/app/components/sidebar/app-sidebar', () => ({
 vi.mock('@/hooks/authorization-hooks', () => ({
   useIsPlatformAdmin: () => admin.value,
 }));
-
-vi.mock(
-  '@/app/components/project-layout/project-dashboard-layout-header',
-  () => ({
-    ProjectDashboardLayoutHeader: () => null,
-  }),
-);
 
 vi.mock('@/components/ui/sidebar-shadcn', () => ({
   SidebarInset: ({ children }: React.PropsWithChildren) => <>{children}</>,
@@ -218,7 +212,9 @@ describe('AppShellRoute on the chat page', () => {
   it('offers a retry when the chat crashes', () => {
     chat.on = true;
     chat.crash = true;
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     renderAt('/chat');
 
     expect(screen.getByRole('alert')).toBeTruthy();

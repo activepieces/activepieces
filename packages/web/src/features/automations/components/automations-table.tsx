@@ -23,7 +23,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-import { AutomationsSort, SelectedItemsMap, TreeItem } from '../lib/types';
+import {
+  AutomationsKind,
+  AutomationsSort,
+  SelectedItemsMap,
+  TreeItem,
+} from '../lib/types';
 import { groupTreeItemsByFolder, nextSort } from '../lib/utils';
 
 import { AutomationsTableRow } from './automations-table-row';
@@ -52,10 +57,9 @@ type AutomationsTableProps = {
   userHasPermissionToWriteFlow?: boolean;
   userHasPermissionToWriteTable?: boolean;
   userHasPermissionToWriteAgent: boolean;
-  agentsVisible: boolean;
+  kind: AutomationsKind;
   isCreatingFlow?: boolean;
   isCreatingTable?: boolean;
-  isCreatingAgent?: boolean;
   isMoving: boolean;
   isDuplicating: boolean;
   onLoadMoreInFolder: (folderId: string) => void;
@@ -126,10 +130,9 @@ export const AutomationsTable = ({
   userHasPermissionToWriteFlow,
   userHasPermissionToWriteTable,
   userHasPermissionToWriteAgent,
-  agentsVisible,
+  kind,
   isCreatingFlow,
   isCreatingTable,
-  isCreatingAgent,
   isMoving,
   isDuplicating,
   onLoadMoreInFolder,
@@ -255,10 +258,9 @@ export const AutomationsTable = ({
                         userHasPermissionToWriteAgent={
                           userHasPermissionToWriteAgent
                         }
-                        agentsVisible={agentsVisible}
+                        kind={kind}
                         isCreatingFlow={isCreatingFlow}
                         isCreatingTable={isCreatingTable}
-                        isCreatingAgent={isCreatingAgent}
                         isMoving={isMoving}
                         isDuplicating={isDuplicating}
                         onLoadMore={undefined}
@@ -275,6 +277,7 @@ export const AutomationsTable = ({
                           }
                         >
                           <AutomationsTableRow
+                            kind={kind}
                             item={child}
                             isSelected={isItemSelected(child)}
                             isExpanded={false}
@@ -320,6 +323,7 @@ export const AutomationsTable = ({
                   }
                 >
                   <AutomationsTableRow
+                    kind={kind}
                     item={group.item}
                     isSelected={isItemSelected(group.item)}
                     isExpanded={false}

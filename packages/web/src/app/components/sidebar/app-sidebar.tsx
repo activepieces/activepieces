@@ -1,4 +1,4 @@
-import { ApEdition, ApFlagId } from '@activepieces/shared';
+import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ChevronsUpDown,
@@ -38,7 +38,11 @@ import {
   SidebarUsageLimits,
 } from '@/features/billing';
 import { InviteRewardCard } from '@/features/members';
-import { PlatformSwitcher } from '@/features/projects';
+import {
+  getProjectName,
+  PlatformSwitcher,
+  projectCollectionUtils,
+} from '@/features/projects';
 import { useRailOpenState } from '@/features/workspace/lib/rail-collapsed';
 import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -49,7 +53,7 @@ import { cn } from '@/lib/utils';
 
 import { useGlobalSearch } from '../global-search/global-search-context';
 
-import { AppNav, PlatformAdminNavItem } from './app-nav';
+import { AppFooterNav, AppNav } from './app-nav';
 import { MobileSidebarBar } from './mobile-sidebar-bar';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
@@ -216,10 +220,14 @@ function PlatformHeader() {
   const { checkAccess } = useAuthorization();
   const { toggleSidebar } = useSidebar();
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   const defaultRoute = determineDefaultRoute({
     checkAccess,
-    chatEnabled: chatOn,
+    chatEnabled: chatOn && isNil(project),
   });
+  const backLabel = isNil(project)
+    ? t('Back to app')
+    : t('Back to {project}', { project: getProjectName(project) });
 
   return (
     <SidebarHeader>
@@ -227,7 +235,7 @@ function PlatformHeader() {
         <SidebarMenuItem className="flex items-center gap-1">
           <SidebarMenuButton
             asChild
-            tooltip={t('Back to app')}
+            tooltip={backLabel}
             className="min-w-0 flex-1"
           >
             <Link
@@ -236,8 +244,8 @@ function PlatformHeader() {
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
               <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
-              <span className={sidebarStyles.labelFade}>
-                {t('Back to app')}
+              <span className={cn('truncate', sidebarStyles.labelFade)}>
+                {backLabel}
               </span>
             </Link>
           </SidebarMenuButton>
@@ -310,11 +318,11 @@ function AppFooterExtras() {
         <div className="min-h-0 overflow-hidden">
           <div className="flex flex-col gap-2 w-[calc(var(--sidebar-width)-1rem)]">
             <InviteRewardCard />
-            <SidebarUsageLimits />
+            <SidebarUsageLimits onlyWhenRelevant />
           </div>
         </div>
       </div>
-      <PlatformAdminNavItem />
+      <AppFooterNav />
     </>
   );
 }

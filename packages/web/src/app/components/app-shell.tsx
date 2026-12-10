@@ -27,14 +27,12 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
-import { projectCollectionUtils } from '@/features/projects';
 import { templatesHooks } from '@/features/templates';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
-import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { authenticationSession } from '@/lib/authentication-session';
 import { errorReporting } from '@/lib/error-reporting';
 import { RouteHandle, useShellMatch } from '@/lib/shell-handle';
@@ -54,7 +52,7 @@ import {
 } from './chat-panel/chat-window';
 import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
-import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
+import { LegacySettingsLinkRedirect } from './project-settings/legacy-settings-link';
 import { AppSidebar } from './sidebar/app-sidebar';
 
 export function AppShellRoute() {
@@ -110,7 +108,6 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const embedded = useEmbedding().embedState.isEmbedded;
   const chatOn = useChatOn();
-  const projectId = useSessionProjectId();
   const isPlatformAdmin = useIsPlatformAdmin();
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
@@ -118,10 +115,6 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const notchShown = useNotchShown();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
-  const headerProjectId =
-    handle.projectHeader === true && !isNil(projectId) && projectId !== ''
-      ? projectId
-      : null;
   const pageRef = usePageScrollReset();
   const shellRef = useRef<HTMLDivElement>(null);
 
@@ -142,9 +135,11 @@ function AppShell({ handle }: { handle: RouteHandle }) {
           !embedded && 'max-md:h-svh max-md:flex-col',
         )}
       >
-        <div className="contents" inert={chatWidth === 'sheet'}>
-          <AppSidebar mode={isPlatform ? 'platform' : 'app'} />
-        </div>
+        {!isBuilder && (
+          <div className="contents" inert={chatWidth === 'sheet'}>
+            <AppSidebar mode={isPlatform ? 'platform' : 'app'} />
+          </div>
+        )}
         <div
           className={cn(
             'flex h-svh flex-1 min-w-0',
@@ -166,8 +161,8 @@ function AppShell({ handle }: { handle: RouteHandle }) {
               <div
                 className={cn(
                   'relative flex h-full overflow-clip [view-transition-name:ap-card]',
-                  isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',
-                  !embedded && 'rounded-xl shadow-panel border',
+                  isPlatform ? 'bg-(--admin-page)' : 'bg-panel',
+                  !embedded && 'rounded-xl border border-gray-6',
                   embedded && isBuilder && 'border-l',
                 )}
               >
@@ -195,9 +190,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                 )}
                 <ChatContentColumn>
                   {!isBuilder && <SelfServeTrialEndingAlert />}
-                  {!isNil(headerProjectId) && (
-                    <ProjectHeader projectId={headerProjectId} />
-                  )}
+                  {handle.shell === 'project' && <LegacySettingsLinkRedirect />}
                   {handle.shell === 'project' && <ProjectCreditsAlert />}
                   <div
                     ref={pageRef}
@@ -306,13 +299,6 @@ function ProjectCreditsAlert() {
       <InviteRewardNotifier />
     </>
   );
-}
-
-function ProjectHeader({ projectId }: { projectId: string }) {
-  const hasAccess = projectCollectionUtils.useHasAccessToProject(projectId);
-  if (!hasAccess) return null;
-  authenticationSession.switchToProject(projectId);
-  return <ProjectDashboardLayoutHeader key={projectId} />;
 }
 
 const PAGE_CLASS: Record<RouteHandle['shell'], string> = {

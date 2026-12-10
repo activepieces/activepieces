@@ -209,7 +209,7 @@ export function ChatPanel({
           className={cn(
             'fixed inset-0 z-40 cursor-default bg-scrim transition-opacity motion-reduce:duration-(--dur-fast)',
             sheetOpen
-              ? 'duration-(--dur-sheet) ease-(--ease-ap-drawer)'
+              ? 'duration-(--dur-move) ease-(--ease-drawer)'
               : 'pointer-events-none opacity-0 duration-(--dur-move) ease-(--ease-ap-out)',
           )}
         />
@@ -232,7 +232,7 @@ export function ChatPanel({
             ? [
                 'fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-xl border bg-gray-1 shadow-over transition-[translate,opacity,visibility] motion-reduce:transition-[opacity,visibility] motion-reduce:duration-(--dur-fast)',
                 sheetOpen
-                  ? 'transition-[translate,opacity] duration-(--dur-sheet) ease-(--ease-ap-drawer) motion-reduce:transition-opacity'
+                  ? 'transition-[translate,opacity] duration-(--dur-move) ease-(--ease-drawer) motion-reduce:transition-opacity'
                   : 'invisible translate-y-full duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:translate-y-0 motion-reduce:opacity-0',
               ]
             : [

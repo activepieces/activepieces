@@ -27,12 +27,10 @@ import { cn } from '@/lib/utils';
 
 import { NewProjectDialog } from './new-project-dialog';
 
-export function CreateProjectButton({
-  variant,
+export function useCreateProject({
   projects,
   onCreate,
-  className,
-}: CreateProjectButtonProps) {
+}: Pick<CreateProjectButtonProps, 'projects' | 'onCreate'>) {
   const { hasReachedLimit, used, limit } = useTeamProjectLimitGuard({
     projects,
   });
@@ -59,20 +57,43 @@ export function CreateProjectButton({
       },
     });
   };
+  const open = () => {
+    if (!lockedFeature.locked) {
+      setCreateOpen(true);
+      return;
+    }
+    reportBlocked();
+    lockedFeature.showLockedDialog();
+  };
+  const dialog = (
+    <NewProjectDialog
+      open={createOpen}
+      onOpenChange={setCreateOpen}
+      onCreate={onCreate}
+      limitReached={lockedFeature.locked}
+      onLimitReached={() => {
+        reportBlocked();
+        lockedFeature.showLockedDialog();
+      }}
+    />
+  );
+  return { open, locked: lockedFeature.locked, expanded: createOpen, dialog };
+}
+
+export function CreateProjectButton({
+  variant,
+  projects,
+  onCreate,
+  className,
+}: CreateProjectButtonProps) {
+  const createProject = useCreateProject({ projects, onCreate });
 
   const trigger = triggerFor({
     variant,
     className,
-    locked: lockedFeature.locked,
-    expanded: createOpen,
-    onClick: () => {
-      if (!lockedFeature.locked) {
-        setCreateOpen(true);
-        return;
-      }
-      reportBlocked();
-      lockedFeature.showLockedDialog();
-    },
+    locked: createProject.locked,
+    expanded: createProject.expanded,
+    onClick: createProject.open,
   });
 
   const triggerNode =
@@ -80,7 +101,7 @@ export function CreateProjectButton({
       <TooltipTrigger
         asChild
         aria-label={
-          lockedFeature.locked
+          createProject.locked
             ? `${t('Create Project')}, ${t('Requires a plan upgrade')}`
             : t('Create Project')
         }
@@ -94,16 +115,7 @@ export function CreateProjectButton({
   const dialog = (
     <>
       {triggerNode}
-      <NewProjectDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreate={onCreate}
-        limitReached={lockedFeature.locked}
-        onLimitReached={() => {
-          reportBlocked();
-          lockedFeature.showLockedDialog();
-        }}
-      />
+      {createProject.dialog}
     </>
   );
 
@@ -117,7 +129,7 @@ export function CreateProjectButton({
       <TooltipContent side="bottom">
         <span className="flex flex-col">
           <span>{t('Create Project')}</span>
-          {lockedFeature.locked && (
+          {createProject.locked && (
             <span className="opacity-70">{t('Requires a plan upgrade')}</span>
           )}
         </span>

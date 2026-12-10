@@ -97,7 +97,7 @@ function ProjectNameLink({
   const navigate = useNavigate();
   const goToProjectHome = () => {
     projectCollectionUtils.setCurrentProject(projectId);
-    navigate(authenticationSession.appendProjectRoutePrefix('/automations'));
+    navigate(authenticationSession.appendProjectRoutePrefix('/flows'));
   };
   return (
     <TextWithTooltip tooltipMessage={projectName}>

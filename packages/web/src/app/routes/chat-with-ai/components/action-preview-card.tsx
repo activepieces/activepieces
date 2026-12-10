@@ -76,8 +76,7 @@ function ActionPreviewBody({
     <StatusCard
       className={cn(
         'motion-safe:animate-none',
-        !running &&
-          'chat-question-gradient-border border-transparent shadow-glow-primary',
+        !running && 'chat-question-gradient-border border-transparent',
       )}
     >
       <StatusCardHeader

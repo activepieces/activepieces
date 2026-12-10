@@ -6,7 +6,6 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
-  Bot,
   ChevronRight,
   Plus,
   Sparkles,
@@ -34,6 +33,8 @@ import { useGradientFromPieces } from '@/features/templates/hooks/use-gradient-f
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+
+import { AutomationsKind } from '../lib/types';
 
 type ActionRowProps = {
   icon: React.ReactNode;
@@ -195,19 +196,13 @@ const TemplateCardSkeleton = () => {
 };
 
 type AutomationsEmptyStateProps = {
+  kind: AutomationsKind;
   onRefresh: () => void;
-  agentsVisible: boolean;
-  userHasPermissionToWriteAgent: boolean;
-  isCreatingAgent: boolean;
-  onCreateAgent: () => void;
 };
 
 export const AutomationsEmptyState = ({
+  kind,
   onRefresh,
-  agentsVisible,
-  userHasPermissionToWriteAgent,
-  isCreatingAgent,
-  onCreateAgent,
 }: AutomationsEmptyStateProps) => {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
@@ -267,60 +262,62 @@ export const AutomationsEmptyState = ({
           })}
         </h2>
         <div className="flex flex-col @2xl:flex-row gap-4">
-          <GetStartedCard
-            icon={<Workflow className="h-5 w-5 text-accent-11" />}
-            iconBgClass="bg-accent-3"
-            title={t('Build a Flow')}
-            description={t('Create automated workflows')}
-          >
-            <ActionRow
-              icon={<Plus className="h-4 w-4" />}
-              label={t('Start from scratch')}
-              onClick={() => createFlow()}
-              disabled={isCreateFlowPending}
-              hasPermission={userHasPermissionToWriteFlow}
-            />
-            <PermissionNeededTooltip
-              hasPermission={userHasPermissionToWriteFlow}
+          {kind === 'flow' && (
+            <GetStartedCard
+              icon={<Workflow className="h-5 w-5 text-accent-11" />}
+              iconBgClass="bg-accent-3"
+              title={t('Create a flow')}
+              description={t('Create automated workflows')}
             >
-              <ImportFlowDialog
-                insideBuilder={false}
-                onRefresh={onRefresh}
-                folderId={UncategorizedFolderId}
+              <ActionRow
+                icon={<Plus className="h-4 w-4" />}
+                label={t('Start from scratch')}
+                onClick={() => createFlow()}
+                disabled={isCreateFlowPending}
+                hasPermission={userHasPermissionToWriteFlow}
+              />
+              <PermissionNeededTooltip
+                hasPermission={userHasPermissionToWriteFlow}
               >
-                <button
-                  disabled={!userHasPermissionToWriteFlow}
-                  className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t"
+                <ImportFlowDialog
+                  insideBuilder={false}
+                  onRefresh={onRefresh}
+                  folderId={UncategorizedFolderId}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-gray-11">
-                      <Upload className="h-4 w-4" />
-                    </span>
-                    <span className="text-sm font-medium">{t('Import')}</span>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-gray-11" />
-                </button>
-              </ImportFlowDialog>
-            </PermissionNeededTooltip>
-            <ActionRow
-              icon={<Sparkles className="h-4 w-4" />}
-              label={t('Use Templates')}
-              onClick={() => {
-                if (embedState.isEmbedded) {
-                  setIsTemplatesBrowseDialogOpen(true);
-                } else {
-                  navigate('/templates');
-                }
-              }}
-              hasPermission={userHasPermissionToWriteFlow}
-            />
-          </GetStartedCard>
+                  <button
+                    disabled={!userHasPermissionToWriteFlow}
+                    className="flex items-center justify-between w-full px-4 py-3 text-left hover:bg-gray-3/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border-t"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="text-gray-11">
+                        <Upload className="h-4 w-4" />
+                      </span>
+                      <span className="text-sm font-medium">{t('Import')}</span>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-gray-11" />
+                  </button>
+                </ImportFlowDialog>
+              </PermissionNeededTooltip>
+              <ActionRow
+                icon={<Sparkles className="h-4 w-4" />}
+                label={t('Start from a template')}
+                onClick={() => {
+                  if (embedState.isEmbedded) {
+                    setIsTemplatesBrowseDialogOpen(true);
+                  } else {
+                    navigate('/templates');
+                  }
+                }}
+                hasPermission={userHasPermissionToWriteFlow}
+              />
+            </GetStartedCard>
+          )}
 
-          {!embedState.hideTables && (
+          {kind === 'table' && !embedState.hideTables && (
             <GetStartedCard
               icon={<Table2 className="h-5 w-5 text-accent-11" />}
               iconBgClass="bg-accent-3"
-              title={t('Create a Table')}
+              title={t('Create a table')}
               description={t('Organize and manage data')}
             >
               <ActionRow
@@ -338,31 +335,14 @@ export const AutomationsEmptyState = ({
               />
             </GetStartedCard>
           )}
-
-          {agentsVisible && (
-            <GetStartedCard
-              icon={<Bot className="h-5 w-5 text-accent-11" />}
-              iconBgClass="bg-accent-3"
-              title={t('Build an Agent')}
-              description={t('Delegate tasks to AI')}
-            >
-              <ActionRow
-                icon={<Plus className="h-4 w-4" />}
-                label={t('Start from scratch')}
-                onClick={onCreateAgent}
-                disabled={isCreatingAgent}
-                hasPermission={userHasPermissionToWriteAgent}
-              />
-            </GetStartedCard>
-          )}
         </div>
       </div>
 
-      {(hasTemplates || isLoadingTemplates) && (
+      {kind === 'flow' && (hasTemplates || isLoadingTemplates) && (
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-sm font-medium text-gray-11 flex items-center gap-2">
-              {t('Templates For You')}
+              {t('Templates for you')}
               <Sparkles className="h-4 w-4 text-swatch-6-mark" />
             </h2>
             <button

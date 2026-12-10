@@ -164,7 +164,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
       type: 'folder' as const,
       label: folder.displayName,
       href:
-        authenticationSession.appendProjectRoutePrefix('/automations') +
+        authenticationSession.appendProjectRoutePrefix('/flows') +
         `?folder=${folder.id}`,
       projectName: currentProjectName,
     }));
@@ -178,7 +178,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
       id: `project-${project.id}`,
       type: 'project' as const,
       label: name,
-      href: `/projects/${project.id}/automations`,
+      href: `/projects/${project.id}/flows`,
       iconBgColor: palette?.color,
       iconTextColor: palette?.textColor,
       iconLetter: name.charAt(0).toUpperCase(),

@@ -1,11 +1,15 @@
 import { Permission } from '@activepieces/core-utils';
+import { t } from 'i18next';
 import React, { Suspense } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
+import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { projectCollectionUtils } from '@/features/projects';
 import { ApTableStateProvider } from '@/features/tables';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { shellHandles } from '@/lib/shell-handle';
@@ -19,7 +23,7 @@ import { ApprovalsPage } from './approvals';
 import { AutomationsPage } from './automations';
 import { LegacyPiecesRedirect } from './mcp-server/legacy-pieces-redirect';
 import { McpReachGuard } from './mcp-server/mcp-reach-guard';
-import { RedirectKeepingHash } from './redirect-keeping-hash';
+import { RedirectKeepingLocation } from './redirect-keeping-location';
 
 const AgentEditorPage = lazyWithRetry(
   () => import('./agents/id').then((m) => ({ default: m.AgentEditorPage })),
@@ -49,29 +53,31 @@ const FlowRunPage = lazyWithRetry(
   () => import('./runs/id').then((m) => ({ default: m.FlowRunPage })),
   'flow-run',
 );
-const AppConnectionsPage = lazyWithRetry(
-  () =>
-    import('./connections').then((m) => ({ default: m.AppConnectionsPage })),
-  'connections',
-);
-const VariablesPage = lazyWithRetry(
-  () => import('./variables').then((m) => ({ default: m.VariablesPage })),
-  'variables',
-);
 const ApTableEditorPage = lazyWithRetry(
   () => import('./tables/id').then((m) => ({ default: m.ApTableEditorPage })),
   'table-editor',
 );
 
-const SettingsRerouter = () => {
-  const { hash } = useLocation();
-  const fragmentWithoutHash = hash.slice(1).toLowerCase();
-  return fragmentWithoutHash ? (
-    <Navigate to={`/settings/${fragmentWithoutHash}`} replace />
-  ) : (
-    <Navigate to="/settings/team" replace />
+const ConnectionsAndVariablesPage = lazyWithRetry(
+  () =>
+    import('./connections/connections-and-variables').then((m) => ({
+      default: m.ConnectionsAndVariablesPage,
+    })),
+  'connections',
+);
+const ProjectSettingsPage = lazyWithRetry(
+  () => import('./settings').then((m) => ({ default: m.ProjectSettingsPage })),
+  'project-settings',
+);
+
+function RunsRoute() {
+  return (
+    <div className="flex flex-col">
+      <ProjectPageHeader title={t('Runs')} />
+      <RunsPage />
+    </div>
   );
-};
+}
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<RouteLoadingBar />}>{children}</Suspense>;
@@ -80,16 +86,19 @@ function SuspenseWrapper({ children }: { children: React.ReactNode }) {
 function HideTablesGuard({ children }: { children: React.ReactNode }) {
   const { embedState } = useEmbedding();
   if (embedState.hideTables) {
-    return <Navigate to={routesThatRequireProjectId.automations} replace />;
+    return <Navigate to={routesThatRequireProjectId.flows} replace />;
   }
   return <>{children}</>;
 }
 
-const automationsPagePermissions = [
-  Permission.READ_FLOW,
-  Permission.READ_TABLE,
-  Permission.READ_FOLDER,
-];
+function ApprovalsGuard({ children }: { children: React.ReactNode }) {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { project } = projectCollectionUtils.useCurrentProject();
+  if (!platform.plan.environmentsEnabled || !project.sensitive) {
+    return <Navigate to={routesThatRequireProjectId.flows} replace />;
+  }
+  return <>{children}</>;
+}
 
 const agentEditorElement = (
   <AgentsFlagGuard>
@@ -116,22 +125,20 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.automations,
-    handle: shellHandles.projectWithHeader,
-    element: (
-      <RoutePermissionGuard requiredPermissions={automationsPagePermissions}>
-        <PageTitle title="Flows">
-          <SuspenseWrapper>
-            <AutomationsPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </RoutePermissionGuard>
-    ),
+    handle: shellHandles.project,
+    element: <AutomationsRedirect />,
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.flows,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
-      <RedirectKeepingHash to={routesThatRequireProjectId.automations} />
+      <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
+        <PageTitle title="Flows">
+          <SuspenseWrapper>
+            <AutomationsPage kind="flow" />
+          </SuspenseWrapper>
+        </PageTitle>
+      </RoutePermissionGuard>
     ),
   }),
   ...ProjectRouterWrapper({
@@ -167,12 +174,12 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.runs,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_RUN}>
         <PageTitle title="Runs">
           <SuspenseWrapper>
-            <RunsPage />
+            <RunsRoute />
           </SuspenseWrapper>
         </PageTitle>
       </RoutePermissionGuard>
@@ -180,7 +187,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleRelease,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
       <PageTitle title="Releases">
         <SuspenseWrapper>
@@ -191,9 +198,17 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.tables,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
-      <RedirectKeepingHash to={routesThatRequireProjectId.automations} />
+      <HideTablesGuard>
+        <RoutePermissionGuard requiredPermissions={Permission.READ_TABLE}>
+          <PageTitle title="Tables">
+            <SuspenseWrapper>
+              <AutomationsPage kind="table" />
+            </SuspenseWrapper>
+          </PageTitle>
+        </RoutePermissionGuard>
+      </HideTablesGuard>
     ),
   }),
   ...ProjectRouterWrapper({
@@ -215,14 +230,17 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.connections,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
       <RoutePermissionGuard
-        requiredPermissions={Permission.READ_APP_CONNECTION}
+        requiredPermissions={[
+          Permission.READ_APP_CONNECTION,
+          Permission.READ_VARIABLE,
+        ]}
       >
         <PageTitle title="Connections">
           <SuspenseWrapper>
-            <AppConnectionsPage />
+            <ConnectionsAndVariablesPage />
           </SuspenseWrapper>
         </PageTitle>
       </RoutePermissionGuard>
@@ -230,20 +248,16 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.variables,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
-      <RoutePermissionGuard requiredPermissions={Permission.READ_VARIABLE}>
-        <PageTitle title="Variables">
-          <SuspenseWrapper>
-            <VariablesPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </RoutePermissionGuard>
+      <RedirectKeepingLocation
+        to={`${routesThatRequireProjectId.connections}?view=variables`}
+      />
     ),
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.releases,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
       <PageTitle title="Releases">
         <SuspenseWrapper>
@@ -254,38 +268,75 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.approvals,
-    handle: shellHandles.projectWithHeader,
+    handle: shellHandles.project,
     element: (
-      <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
-        <PageTitle title="Pending approvals">
-          <SuspenseWrapper>
-            <ApprovalsPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </RoutePermissionGuard>
+      <ApprovalsGuard>
+        <RoutePermissionGuard
+          requiredPermissions={Permission.PUBLISH_SENSITIVE_FLOW_ACCESS}
+        >
+          <PageTitle title="Approvals">
+            <SuspenseWrapper>
+              <ApprovalsPage />
+            </SuspenseWrapper>
+          </PageTitle>
+        </RoutePermissionGuard>
+      </ApprovalsGuard>
     ),
   }),
-  ...ProjectRouterWrapper({
-    path: routesThatRequireProjectId.settings,
-    handle: shellHandles.projectWithHeader,
-    element: <SettingsRerouter></SettingsRerouter>,
-  }),
+  ...[
+    routesThatRequireProjectId.settings,
+    routesThatRequireProjectId.settingsSection,
+  ].flatMap((path) =>
+    ProjectRouterWrapper({
+      path,
+      handle: shellHandles.project,
+      element: (
+        <PageTitle title="Settings">
+          <SuspenseWrapper>
+            <ProjectSettingsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      ),
+    }),
+  ),
   {
     path: '/mcp-server/pieces',
     handle: shellHandles.project,
     element: <LegacyPiecesRedirect />,
   },
-  {
-    path: '/mcp-server/:tab?',
-    handle: shellHandles.project,
-    element: (
-      <McpReachGuard>
-        <PageTitle title="MCP Server">
-          <SuspenseWrapper>
-            <McpServerPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      </McpReachGuard>
-    ),
-  },
+  ...[
+    routesThatRequireProjectId.mcp,
+    routesThatRequireProjectId.mcpTab,
+  ].flatMap((path) =>
+    ProjectRouterWrapper({
+      path,
+      handle: shellHandles.project,
+      element: (
+        <McpReachGuard>
+          <PageTitle title="MCP">
+            <SuspenseWrapper>
+              <McpServerPage />
+            </SuspenseWrapper>
+          </PageTitle>
+        </McpReachGuard>
+      ),
+    }),
+  ),
 ];
+
+function AutomationsRedirect() {
+  const { search } = useLocation();
+  const types = new URLSearchParams(search).getAll('type');
+  const onlyTables =
+    types.length > 0 && types.every((type) => type === 'table');
+  return (
+    <RedirectKeepingLocation
+      to={
+        onlyTables
+          ? routesThatRequireProjectId.tables
+          : routesThatRequireProjectId.flows
+      }
+      dropParams={['type']}
+    />
+  );
+}
