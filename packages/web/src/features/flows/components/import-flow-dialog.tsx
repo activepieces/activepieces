@@ -75,7 +75,11 @@ const readTemplateJson = async (
 };
 
 const ImportFlowDialog = (
-  props: ImportFlowDialogProps & { children: React.ReactNode },
+  props: ImportFlowDialogProps & {
+    children?: React.ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+  },
 ) => {
   const { capture } = useTelemetry();
   const { embedState } = useEmbedding();
@@ -83,7 +87,12 @@ const ImportFlowDialog = (
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [errorMessage, setErrorMessage] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isDialogOpen = props.open ?? internalOpen;
+  const setIsDialogOpen = (open: boolean) => {
+    setInternalOpen(open);
+    props.onOpenChange?.(open);
+  };
   const [failedFiles, setFailedFiles] = useState<string[]>([]);
   const [isReadingFile, setIsReadingFile] = useState(false);
   const [selectedFolderId, setSelectedFolderId] = useState<string | undefined>(
@@ -250,7 +259,9 @@ const ImportFlowDialog = (
         }
       }}
     >
-      <DialogTrigger asChild>{props.children}</DialogTrigger>
+      {props.children && (
+        <DialogTrigger asChild>{props.children}</DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <div className="flex flex-col gap-3">

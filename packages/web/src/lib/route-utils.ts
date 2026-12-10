@@ -3,6 +3,7 @@ import { Permission } from '@activepieces/core-utils';
 import { authenticationSession } from './authentication-session';
 
 export const routesThatRequireProjectId = {
+  home: '/home',
   runs: '/runs',
   singleRun: '/runs/:runId',
   flows: '/flows',
@@ -26,14 +27,29 @@ export const routesThatRequireProjectId = {
 
 export const CHAT_ROUTE = '/chat';
 
+const HOME_PERMISSIONS = [
+  Permission.READ_FLOW,
+  Permission.READ_RUN,
+  Permission.READ_APP_CONNECTION,
+];
+
+export const canSeeHome = (checkAccess: (permission: Permission) => boolean) =>
+  HOME_PERMISSIONS.some((permission) => checkAccess(permission));
+
 export const determineDefaultRoute = ({
   checkAccess,
   chatEnabled,
+  embedded = false,
 }: {
   checkAccess: (permission: Permission) => boolean;
   chatEnabled?: boolean;
+  embedded?: boolean;
 }) => {
-  if (chatEnabled) {
+  const inProject = authenticationSession.getProjectId() !== null;
+  if (!embedded && inProject && canSeeHome(checkAccess)) {
+    return authenticationSession.appendProjectRoutePrefix('/home');
+  }
+  if (chatEnabled && !embedded) {
     return CHAT_ROUTE;
   }
   if (checkAccess(Permission.READ_FLOW)) {

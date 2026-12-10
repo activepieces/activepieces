@@ -4,6 +4,7 @@ import { t } from 'i18next';
 import {
   Bot,
   History,
+  House,
   LucideIcon,
   Package,
   PlugZap,
@@ -19,6 +20,7 @@ import { flowApprovalsHooks } from '@/features/flow-approvals';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { canSeeHome } from '@/lib/route-utils';
 
 import { mcpHooks } from '../project-settings/mcp-server/utils/mcp-hooks';
 
@@ -61,6 +63,13 @@ export function buildProjectNavItems({
   const canReadVariables = checkAccess(Permission.READ_VARIABLE);
 
   const candidates: NavCandidate[] = [
+    {
+      id: 'home',
+      to: inProject('/home'),
+      label: t('Home'),
+      icon: House,
+      show: !embedded && canSeeHome(checkAccess),
+    },
     {
       id: 'flows',
       to: inProject('/flows'),
@@ -163,6 +172,7 @@ export type ProjectNavItem = {
 };
 
 export type ProjectNavId =
+  | 'home'
   | 'flows'
   | 'tables'
   | 'agents'

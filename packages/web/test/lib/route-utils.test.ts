@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { determineDefaultRoute } from '@/lib/route-utils';
 
+const session = vi.hoisted(() => ({ projectId: 'p1' as string | null }));
+
 vi.mock('@/lib/authentication-session', () => ({
   authenticationSession: {
     appendProjectRoutePrefix: (path: string) => path,
+    getProjectId: () => session.projectId,
   },
 }));
 
@@ -15,15 +18,60 @@ const allow =
     permissions.includes(permission);
 
 describe('determineDefaultRoute', () => {
-  it('routes based on the user permissions', () => {
+  it('lands on Home when the role can see a Home section', () => {
     expect(
       determineDefaultRoute({ checkAccess: allow([Permission.READ_FLOW]) }),
-    ).toBe('/flows');
+    ).toBe('/home');
     expect(
       determineDefaultRoute({ checkAccess: allow([Permission.READ_RUN]) }),
+    ).toBe('/home');
+    expect(
+      determineDefaultRoute({
+        checkAccess: allow([Permission.READ_APP_CONNECTION]),
+        chatEnabled: true,
+      }),
+    ).toBe('/home');
+  });
+
+  it('keeps the old landing when embedded', () => {
+    expect(
+      determineDefaultRoute({
+        checkAccess: allow([Permission.READ_FLOW]),
+        embedded: true,
+      }),
+    ).toBe('/flows');
+    expect(
+      determineDefaultRoute({
+        checkAccess: allow([Permission.READ_RUN]),
+        chatEnabled: true,
+        embedded: true,
+      }),
     ).toBe('/runs');
+  });
+
+  it('falls back to the first readable page without Home sections', () => {
+    expect(
+      determineDefaultRoute({ checkAccess: allow([Permission.READ_TABLE]) }),
+    ).toBe('/tables');
+    expect(
+      determineDefaultRoute({
+        checkAccess: allow([Permission.READ_TABLE]),
+        chatEnabled: true,
+      }),
+    ).toBe('/chat');
     expect(determineDefaultRoute({ checkAccess: () => false })).toBe(
       '/settings',
     );
+  });
+
+  it('skips Home when there is no current project', () => {
+    session.projectId = null;
+    expect(
+      determineDefaultRoute({
+        checkAccess: allow([Permission.READ_FLOW]),
+        chatEnabled: true,
+      }),
+    ).toBe('/chat');
+    session.projectId = 'p1';
   });
 });

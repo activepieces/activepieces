@@ -23,6 +23,7 @@ import { ProjectRouterWrapper } from '../guards/project-route-wrapper';
 
 import { ApprovalsPage } from './approvals';
 import { AutomationsPage } from './automations';
+import { HomePage } from './home';
 import { LegacyPiecesRedirect } from './mcp-server/legacy-pieces-redirect';
 import { McpReachGuard } from './mcp-server/mcp-reach-guard';
 import { RedirectKeepingLocation } from './redirect-keeping-location';
@@ -127,6 +128,15 @@ const agentEditorElement = (
 );
 
 export const projectRoutes = [
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.home,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Home">
+        <HomePage />
+      </PageTitle>
+    ),
+  }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleAgent,
     handle: shellHandles.project,

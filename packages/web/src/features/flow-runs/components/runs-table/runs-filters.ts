@@ -8,13 +8,16 @@ import {
 } from '@/components/custom/data-table';
 import { getDefaultRange } from '@/components/custom/date-time-picker-range';
 import { DEFAULT_DATE_PRESET } from '@/features/flow-runs/hooks/flow-run-hooks';
-import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
+import {
+  FAILED_RUN_STATUSES,
+  flowRunUtils,
+} from '@/features/flow-runs/utils/flow-run-utils';
 
 function expandStatuses(statuses: FlowRunStatus[]): FlowRunStatus[] {
   if (!statuses.includes(FlowRunStatus.FAILED)) {
     return statuses;
   }
-  return Array.from(new Set([...statuses, ...FAILURE_KINDS]));
+  return Array.from(new Set([...statuses, ...FAILED_RUN_STATUSES]));
 }
 
 function read(searchParams: URLSearchParams) {
@@ -118,13 +121,6 @@ function failedStatuses(): FlowRunStatus[] {
 function isFlowRunStatus(value: string): value is FlowRunStatus {
   return Object.values<string>(FlowRunStatus).includes(value);
 }
-
-const FAILURE_KINDS = [
-  FlowRunStatus.MEMORY_LIMIT_EXCEEDED,
-  FlowRunStatus.QUOTA_EXCEEDED,
-  FlowRunStatus.LOG_SIZE_EXCEEDED,
-  FlowRunStatus.INTERNAL_ERROR,
-];
 
 const DEFAULT_LIMIT = 10;
 
