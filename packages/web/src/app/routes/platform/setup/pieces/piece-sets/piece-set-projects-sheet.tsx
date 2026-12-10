@@ -142,9 +142,8 @@ function AssignProjectsForm({
 }) {
   const [selected, setSelected] = useState<string[]>(serverAssignedIds);
   const [search, setSearch] = useState('');
-  const assignMutation = pieceSetMutations.useAssignProjects();
-  const removeMutation = pieceSetMutations.useBulkRemoveProjects();
-  const isSaving = assignMutation.isPending || removeMutation.isPending;
+  const saveMutation = pieceSetMutations.useSaveProjects();
+  const isSaving = saveMutation.isPending;
 
   const defaultSetName =
     allPieceSets.find((set) => set.isDefault)?.name ?? t('the default set');
@@ -181,21 +180,14 @@ function AssignProjectsForm({
       return;
     }
 
-    const promises: Promise<unknown>[] = [];
-    if (added.length > 0) {
-      promises.push(
-        assignMutation.mutateAsync({ id: pieceSet.id, projectIds: added }),
-      );
-    }
-    if (removed.length > 0) {
-      promises.push(
-        removeMutation.mutateAsync({ id: pieceSet.id, projectIds: removed }),
-      );
-    }
-
-    const { error } = await tryCatch(() => Promise.all(promises));
+    const { data: result, error } = await tryCatch(() =>
+      saveMutation.mutateAsync({ id: pieceSet.id, added, removed }),
+    );
     if (error) {
-      toast.error(t('Failed to save changes. Please try again.'));
+      return;
+    }
+    if (result.failed.length > 0) {
+      toast.error(t("Couldn't save changes"));
       return;
     }
     onOpenChange(false);
