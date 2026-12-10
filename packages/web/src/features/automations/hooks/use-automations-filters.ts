@@ -16,7 +16,10 @@ export function useAutomationsFilters() {
   const connectionKey = searchParams.getAll(CONNECTION_PARAM).join('\0');
   const ownerKey = searchParams.getAll(OWNER_PARAM).join('\0');
   const statusFilter = useMemo(() => splitKey(statusKey), [statusKey]);
-  const connectionFilter = useMemo(() => splitKey(connectionKey), [connectionKey]);
+  const connectionFilter = useMemo(
+    () => splitKey(connectionKey),
+    [connectionKey],
+  );
   const ownerFilter = useMemo(() => splitKey(ownerKey), [ownerKey]);
   const folderParam =
     searchParams.get(FOLDER_PARAM) ?? searchParams.get(LEGACY_FOLDER_PARAM);
