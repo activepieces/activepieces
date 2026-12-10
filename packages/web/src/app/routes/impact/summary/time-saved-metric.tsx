@@ -64,7 +64,7 @@ export const TimeSavedMetric = ({
       icon={Clock}
       title={t('Time Saved')}
       value={`${formatUtils.formatNumber(totalMinutes)} mins`}
-      description={t('Total time saved by automation')}
+      description={t('Total time saved by flows')}
       subtitle={t('{days} workdays saved', {
         days: equivalentWorkdays.toLocaleString(),
       })}

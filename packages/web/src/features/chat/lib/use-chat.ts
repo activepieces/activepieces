@@ -708,7 +708,7 @@ export function useAgentChat({
       } else if (!hasReply && !opts?.suppressNoReply) {
         updateSendStatus({
           type: 'error',
-          message: t('The assistant did not respond. Please try again.'),
+          message: t('The assistant did not respond. Try again.'),
         });
       }
       clearStreamingState(gen);
@@ -1193,7 +1193,7 @@ export function useAgentChat({
             type: 'error',
             message: failureIsInTranscript
               ? null
-              : t('The last reply did not finish. Please try again.'),
+              : t('The last reply did not finish. Try again.'),
           });
         }
       }

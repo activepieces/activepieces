@@ -69,7 +69,7 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('Create Project')}</DialogTitle>
+          <DialogTitle>{t('Create project')}</DialogTitle>
           <DialogDescription>
             {t(
               'Set up a new project to organize your automations and connections.',
@@ -198,14 +198,14 @@ const NewProjectForm = ({
             render={({ field, fieldState }) => (
               <FormItem className="grid space-y-2">
                 <Label htmlFor="displayName" showRequiredIndicator>
-                  {t('Project Name')}
+                  {t('Name')}
                 </Label>
                 <Input
                   {...field}
                   id="displayName"
                   aria-invalid={!!fieldState.error}
                   data-testid="new-project-name"
-                  placeholder={t('Project Name')}
+                  placeholder={t('Name')}
                 />
                 <FormMessage data-testid="new-project-name-error" />
               </FormItem>
@@ -238,7 +238,7 @@ const NewProjectForm = ({
               render={({ field }) => (
                 <FormItem className="flex items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="sensitive">{t('Sensitive Project')}</Label>
+                    <Label htmlFor="sensitive">{t('Sensitive project')}</Label>
                     <FormDescription>
                       {t(
                         'When enabled, publishing flows in this project requires approval.',
@@ -261,7 +261,7 @@ const NewProjectForm = ({
               name="globalConnectionExternalIds"
               render={({ field }) => (
                 <FormItem className="grid space-y-2">
-                  <Label>{t('Global Connections')}</Label>
+                  <Label>{t('Connections shared with this project')}</Label>
                   <MultiSelectPieceProperty
                     placeholder={t('Select global connections')}
                     options={
@@ -315,7 +315,7 @@ const NewProjectForm = ({
                 submit(e);
               }}
             >
-              {t('Create Project')}
+              {t('Create project')}
             </Button>
           </DialogFooter>
         </form>

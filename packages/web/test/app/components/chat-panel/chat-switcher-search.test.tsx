@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { AgentConversation, AgentRunSource } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -80,7 +81,7 @@ describe('ChatSwitcher search', () => {
         />
       </QueryClientProvider>,
     );
-    const search = await screen.findByPlaceholderText('Search chats');
+    const search = await screen.findByPlaceholderText('Search history');
     fireEvent.change(search, { target: { value: 'zzz' } });
 
     const kept = fireEvent.keyDown(search, { key: 'Tab' });

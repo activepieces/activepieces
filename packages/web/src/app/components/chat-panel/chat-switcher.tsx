@@ -17,7 +17,6 @@ import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 
 import { SettingsHubDialog } from '@/app/components/settings-hub/settings-hub-dialog';
-import { Dot } from '@/components/custom/dot';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
@@ -59,13 +58,17 @@ import {
   followAlong,
   useFollowAlong,
 } from '@/features/chat/lib/follow/follow-along';
-import { useConversationIndicators } from '@/features/chat/lib/use-conversation-indicators';
+import {
+  ConversationIndicatorState,
+  useConversationIndicators,
+} from '@/features/chat/lib/use-conversation-indicators';
 import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
+import { ChatRowStatus } from './chat-row-status';
 import { ChatTitleEditor } from './chat-title-editor';
 
 export function ChatSwitcher({
@@ -478,7 +481,7 @@ function SwitcherMenu({
 
   return (
     <Command
-      label={t('Search chats')}
+      label={t('Search history')}
       shouldFilter={false}
       loop
       value={value}
@@ -488,7 +491,7 @@ function SwitcherMenu({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder={t('Search chats')}
+        placeholder={t('Search history')}
         containerClassName="mx-2 mt-2 mb-1 h-8 shrink-0 rounded-lg border border-gray-8 bg-field px-2.5 transition-[border-color,box-shadow] duration-(--dur-micro) ease-[ease] focus-within:border-gray-9 focus-within:ring-[1px] focus-within:ring-gray-8/50"
         className="h-full"
         onKeyDown={(event) => {
@@ -525,7 +528,7 @@ function SwitcherMenu({
                 key={conversation.id}
                 conversation={conversation}
                 current={conversation.id === conversationId}
-                waiting={getIndicator(conversation) === 'waiting'}
+                indicator={getIndicator(conversation)}
                 onPick={() => pick(conversation.id)}
               />
             ))}
@@ -536,13 +539,13 @@ function SwitcherMenu({
                 className="h-9"
               >
                 <History />
-                {t('All chats…')}
+                {t('All history')}
               </CommandItem>
             )}
           </CommandGroup>
         ) : searching && older !== 'loading' ? (
           <p className="px-4 py-3 text-sm text-gray-11">
-            {t('No chats match “{query}”', { query: query.trim() })}
+            {t('Nothing matches “{query}”', { query: query.trim() })}
           </p>
         ) : null}
         <OlderChatsItem state={older} onLoad={loadOlder} />
@@ -610,12 +613,12 @@ function SwitcherMenu({
 function ChatRow({
   conversation,
   current,
-  waiting,
+  indicator,
   onPick,
 }: {
   conversation: AgentConversation;
   current: boolean;
-  waiting: boolean;
+  indicator: ConversationIndicatorState | null;
   onPick: () => void;
 }) {
   const title = chatUtils.displayTitle(conversation.title);
@@ -630,24 +633,14 @@ function ChatRow({
         className={cn(
           'min-w-0 flex-1 truncate',
           current && 'font-medium text-gray-12',
+          indicator === 'unread' && 'font-semibold',
         )}
       >
         {title}
       </span>
-      {waiting && (
-        <Dot variant="primary" className="size-1.5 shrink-0">
-          <span className="sr-only">{t('Needs you')}</span>
-        </Dot>
-      )}
-      <time
-        dateTime={conversation.updated}
-        className="shrink-0 text-xs text-gray-11 tabular-nums"
-      >
-        {chatHistoryUtils.shortTime({
-          date: chatHistoryUtils.lastActivity(conversation),
-          now: new Date(),
-        })}
-      </time>
+      <span className="flex shrink-0 items-center text-xs text-gray-11 tabular-nums">
+        <ChatRowStatus conversation={conversation} indicator={indicator} />
+      </span>
     </CommandItem>
   );
 }
@@ -669,7 +662,7 @@ function OlderChatsItem({
         <CommandGroup>
           <CommandItem value={SEARCH_OLDER} onSelect={onLoad} className="h-9">
             <Search />
-            {t('Search older chats')}
+            {t('Search older history')}
           </CommandItem>
         </CommandGroup>
       );
@@ -679,7 +672,7 @@ function OlderChatsItem({
           <CommandItem value={RETRY_OLDER} onSelect={onLoad} className="h-9">
             <RefreshCw />
             <span className="min-w-0 flex-1 truncate">
-              {t("Couldn't load older chats.")}
+              {t("Couldn't load older history")}
             </span>
             <span className="text-xs text-gray-11">{t('Retry')}</span>
           </CommandItem>

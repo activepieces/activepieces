@@ -1,4 +1,5 @@
 import {
+  AppConnectionWithoutSensitiveData,
   ConnectionReplaceSource,
   TelemetryEventName,
 } from '@activepieces/shared';
@@ -49,9 +50,14 @@ const ReplaceConnectionForProjectDialog = ({
   onConnectionMerged,
   children,
   projectId,
+  source,
+  open,
+  onOpenChange,
 }: ReplaceConnectionForProjectDialogProps) => {
   const { capture } = useTelemetry();
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const dialogOpen = open ?? uncontrolledOpen;
+  const setDialogOpen = onOpenChange ?? setUncontrolledOpen;
   return (
     <Dialog
       open={dialogOpen}
@@ -67,11 +73,12 @@ const ReplaceConnectionForProjectDialog = ({
         setDialogOpen(open);
       }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="flex flex-col">
+      {children && <DialogTrigger asChild>{children}</DialogTrigger>}
+      <DialogContent className="flex w-[calc(100%-2rem)] flex-col sm:max-w-[600px]">
         <ReplaceConnectionForProjectForm
           key={dialogOpen ? 'open' : 'closed'}
           projectId={projectId}
+          source={source}
           onConnectionMerged={onConnectionMerged}
           setDialogOpen={setDialogOpen}
         />
@@ -82,6 +89,7 @@ const ReplaceConnectionForProjectDialog = ({
 
 function ReplaceConnectionForProjectForm({
   projectId,
+  source,
   onConnectionMerged,
   setDialogOpen,
 }: ReplaceConnectionForProjectFormProps) {
@@ -127,6 +135,9 @@ function ReplaceConnectionForProjectForm({
   const form = useForm<ProjectReplaceFormValues>({
     defaultValues: {
       ...replaceConnectionSelectionUtils.emptySelection(),
+      ...(source
+        ? { pieceName: source.pieceName, sourceConnectionId: source.id }
+        : {}),
       applyToPublishedVersions: false,
     },
     mode: 'onSubmit',
@@ -350,12 +361,16 @@ const PIECES_WITHOUT_REPLACE = [
 
 type ReplaceConnectionForProjectDialogProps = {
   onConnectionMerged: () => void;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   projectId: string;
+  source?: AppConnectionWithoutSensitiveData;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 type ReplaceConnectionForProjectFormProps = {
   projectId: string;
+  source?: AppConnectionWithoutSensitiveData;
   onConnectionMerged: () => void;
   setDialogOpen: (open: boolean) => void;
 };

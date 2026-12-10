@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   AgentMessageSource,
   AgentPageContext,
@@ -29,7 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
-import { useHasConversations } from '@/features/chat/lib/chat-conversations';
+import { ComposerHandle } from '@/features/chat/components/chat-composer';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
 import {
@@ -44,6 +44,7 @@ import { useAgentChat } from '@/features/chat/lib/use-chat';
 import { useCreditsState } from '@/features/chat/lib/use-credits-state';
 import { usePersonalization } from '@/features/chat/lib/use-personalization';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { userHooks } from '@/hooks/user-hooks';
@@ -57,7 +58,6 @@ import {
   MessageSkeletons,
   SetupRequiredState,
 } from './components/chat-empty-state';
-import { ComposerHandle } from './components/chat-input';
 import {
   ExposeScrollToBottom,
   KeepBottomOnFooterGrowth,
@@ -92,6 +92,7 @@ export function AIChatBox(props: AIChatBoxProps) {
 function ChatBoxContent({
   incognito,
   initialPrompt,
+  initialFiles,
   agentId,
   builder,
   onTurnEnd,
@@ -279,25 +280,24 @@ function ChatBoxContent({
     return handleSendRef.current(text).catch(() => false);
   }, []);
 
-  const [hasInput, setHasInput] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
   const [promptOpen, setPromptOpen] = useState(false);
   const sentInitialPrompt = useRef(false);
 
   useEffect(() => {
     const shouldSendInitialPrompt =
-      initialPrompt !== undefined &&
-      initialPrompt.trim().length > 0 &&
+      ((initialPrompt?.trim().length ?? 0) > 0 ||
+        (initialFiles?.length ?? 0) > 0) &&
       !initialConversationId &&
       gate === 'ready' &&
       !sentInitialPrompt.current;
     if (!shouldSendInitialPrompt) return;
     const timer = setTimeout(() => {
       sentInitialPrompt.current = true;
-      handleSend(initialPrompt).catch(() => undefined);
+      handleSend(initialPrompt ?? '', initialFiles).catch(() => undefined);
     }, 0);
     return () => clearTimeout(timer);
-  }, [initialPrompt, initialConversationId, handleSend, gate]);
+  }, [initialPrompt, initialFiles, initialConversationId, handleSend, gate]);
 
   const handleRetry = useCallback(() => {
     const lastUser = messages.findLast((m) => m.role === 'user');
@@ -363,7 +363,9 @@ function ChatBoxContent({
     currentUser?.platformRole !== PlatformRole.ADMIN;
   const showOnboardingCard =
     isEmpty && !incognito && !compact && (isFirstRun || promptOpen);
+  const canBuildFlows = useAuthorization().checkAccess(Permission.WRITE_FLOW);
   const showPersonalizationDonut =
+    canBuildFlows &&
     isEmpty &&
     !incognito &&
     !compact &&
@@ -420,8 +422,6 @@ function ChatBoxContent({
     }
   };
 
-  const hasConversations = useHasConversations();
-
   const loadingReason = historyLoading ? t('Loading…') : undefined;
   const reloadText = t('Load this chat again before you reply.');
   const sendBlock = historyFailed
@@ -468,9 +468,7 @@ function ChatBoxContent({
             {emptyState ?? (
               <ChatEmptyState
                 incognito={incognito}
-                hasInput={hasInput}
                 onboarding={showOnboardingCard}
-                showFlowCards={!hasConversations}
                 onSend={(text) => handleSend(text).catch(() => undefined)}
                 onFill={(text) => composerRef.current?.fill(text)}
               />
@@ -566,7 +564,10 @@ function ChatBoxContent({
 
                 <ChatContainerScrollAnchor />
               </ChatContainerContent>
-              <ScrollButton className="absolute bottom-4 right-1/2 translate-x-1/2" />
+              <ScrollButton
+                aria-label={t('Scroll to bottom')}
+                className="absolute bottom-4 right-1/2 translate-x-1/2"
+              />
               <ScrolledEdge />
               <MatchScrollGutter footerRef={footerRef} />
               <KeepBottomOnFooterGrowth footerRef={footerRef} />
@@ -614,7 +615,6 @@ function ChatBoxContent({
             isStreaming={isStreaming}
             onSend={handleSend}
             onStop={cancelStream}
-            onInputChange={setHasInput}
             replyStopped={wasCancelled || failed}
             composerRef={composerRef}
             chatSession={session}
@@ -777,6 +777,7 @@ const HISTORY_SKELETON_DELAY_MS = 150;
 type AIChatBoxProps = {
   incognito: boolean;
   initialPrompt?: string;
+  initialFiles?: File[];
   agentId?: string;
   builder?: boolean;
   onTurnEnd?: () => void;

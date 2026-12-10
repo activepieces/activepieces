@@ -52,7 +52,7 @@ const formatError = (
           </span>
         );
       }
-      return <span>{t('Something went wrong. Please try again.')}</span>;
+      return <span>{t('Something went wrong. Try again.')}</span>;
     case ErrorCode.VALIDATION:
       return (
         <span>
@@ -60,7 +60,7 @@ const formatError = (
         </span>
       );
     default:
-      return <span>{t('Something went wrong. Please try again.')}</span>;
+      return <span>{t('Something went wrong. Try again.')}</span>;
   }
 };
 

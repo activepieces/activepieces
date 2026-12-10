@@ -63,8 +63,8 @@ export function StatusMark({ status }: { status: SubagentActivity['status'] }) {
   }
   if (status === 'blocked') {
     return (
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-3">
-        <Hand className="size-3 text-accent-11" />
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-warning-3">
+        <Hand className="size-3 text-warning-11" />
       </span>
     );
   }

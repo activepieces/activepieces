@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { AgentConversation, AgentRunSource } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -169,7 +170,7 @@ describe('ChatSwitcher', () => {
     fireEvent.click(await titleButton(), { detail: 1 });
 
     const search = await screen.findByRole('combobox', {
-      name: 'Search chats',
+      name: 'Search history',
     });
     await waitFor(() => expect(document.activeElement).toBe(search));
     expect(switcher().getAttribute('data-opened-by')).toBe('pointer');
@@ -185,7 +186,7 @@ describe('ChatSwitcher', () => {
     fireEvent.mouseUp(title, { button: 0 });
     fireEvent.click(title, { detail: 1 });
 
-    await screen.findByRole('combobox', { name: 'Search chats' });
+    await screen.findByRole('combobox', { name: 'Search history' });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(switcher()).toBeTruthy();
     expect(title.getAttribute('aria-expanded')).toBe('true');
@@ -195,8 +196,7 @@ describe('ChatSwitcher', () => {
     const rect = vi
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: Element) {
-        return this.isConnected &&
-          this.matches('[data-slot="popover-anchor"]')
+        return this.isConnected && this.matches('[data-slot="popover-anchor"]')
           ? new DOMRect(0, 0, HEADER_WIDTH_PX, HEADER_HEIGHT_PX)
           : new DOMRect();
       });
@@ -219,7 +219,7 @@ describe('ChatSwitcher', () => {
     renderChrome();
     fireEvent.click(await titleButton(), { detail: 0 });
 
-    await screen.findByRole('combobox', { name: 'Search chats' });
+    await screen.findByRole('combobox', { name: 'Search history' });
     expect(switcher().getAttribute('data-opened-by')).toBe('keyboard');
   });
 
@@ -229,7 +229,7 @@ describe('ChatSwitcher', () => {
 
     pressSwitcherShortcut();
     const search = await screen.findByRole('combobox', {
-      name: 'Search chats',
+      name: 'Search history',
     });
     await waitFor(() => expect(document.activeElement).toBe(search));
     expect(switcher().getAttribute('data-opened-by')).toBe('keyboard');
@@ -248,7 +248,7 @@ describe('ChatSwitcher', () => {
     expect(screen.getByText('Recent')).toBeTruthy();
     expect(option('Chat 1').getAttribute('aria-current')).toBe('true');
     expect(option('Chat 2').getAttribute('aria-current')).toBeNull();
-    const marks = within(switcher()).getAllByText('Needs you');
+    const marks = within(switcher()).getAllByText('Needs your answer');
     expect(marks).toHaveLength(1);
     expect(option('Chat 3').contains(marks[0])).toBe(true);
   });
@@ -291,7 +291,7 @@ describe('ChatSwitcher', () => {
     expect(within(switcher()).queryByText('Rename')).toBeNull();
 
     typeSearch('nothing');
-    expect(screen.getByText('No chats match “nothing”')).toBeTruthy();
+    expect(screen.getByText('Nothing matches “nothing”')).toBeTruthy();
   });
 
   it('searches loaded chats only, then older ones on request, with a retry', async () => {
@@ -312,12 +312,12 @@ describe('ChatSwitcher', () => {
     await screen.findByText('Chat 6');
 
     typeSearch('Ancient');
-    await screen.findByText('No chats match “Ancient”');
+    await screen.findByText('Nothing matches “Ancient”');
     expect(mocks.listConversations).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(option(await screen.findByText('Search older chats')));
+    fireEvent.click(option(await screen.findByText('Search older history')));
     fireEvent.click(
-      option(await screen.findByText("Couldn't load older chats.")),
+      option(await screen.findByText("Couldn't load older history")),
     );
 
     expect(option(await screen.findByText('Ancient report'))).toBeTruthy();
@@ -340,7 +340,7 @@ describe('ChatSwitcher', () => {
     renderChrome();
     await openSwitcher();
 
-    fireEvent.click(option(await screen.findByText('All chats…')));
+    fireEvent.click(option(await screen.findByText('All history')));
 
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
@@ -380,7 +380,7 @@ describe('ChatSwitcher', () => {
     await screen.findByText('Follow along');
 
     expect(screen.queryByText('Recent')).toBeNull();
-    expect(screen.queryByText('All chats…')).toBeNull();
+    expect(screen.queryByText('All history')).toBeNull();
   });
 
   it('renames in the title: Enter saves and puts focus back on the title', async () => {
@@ -523,7 +523,7 @@ describe('ChatSwitcher', () => {
   it('closes History, not the chat, on Escape', async () => {
     renderChrome();
     await openSwitcher();
-    fireEvent.click(option(await screen.findByText('All chats…')));
+    fireEvent.click(option(await screen.findByText('All history')));
     const back = screen.getByRole('button', { name: 'Back to chat' });
     back.focus();
     const panelMayClose: boolean[] = [];
@@ -541,7 +541,7 @@ describe('ChatSwitcher', () => {
   it('shows the chat, not History, when the chat opens again', async () => {
     renderChrome();
     await openSwitcher();
-    fireEvent.click(option(await screen.findByText('All chats…')));
+    fireEvent.click(option(await screen.findByText('All history')));
     expect(historyList()).not.toBeNull();
 
     act(() => useChatPanel.getState().setOpen(false));
@@ -584,7 +584,7 @@ async function titleButton(name = 'Chat 1') {
 
 async function openSwitcher({ title = 'Chat 1' }: { title?: string } = {}) {
   fireEvent.click(await titleButton(title), { detail: 1 });
-  return screen.findByRole('combobox', { name: 'Search chats' });
+  return screen.findByRole('combobox', { name: 'Search history' });
 }
 
 async function rename({ from, to }: { from: string; to: string }) {
@@ -605,9 +605,7 @@ function switcher() {
 
 function option(target: string | HTMLElement): HTMLElement {
   const element =
-    typeof target === 'string'
-      ? within(switcher()).getByText(target)
-      : target;
+    typeof target === 'string' ? within(switcher()).getByText(target) : target;
   const row = element.closest<HTMLElement>('[role="option"]');
   if (!row) throw new Error('not an option');
   return row;
@@ -620,7 +618,7 @@ function optionLabels(): string[] {
 }
 
 function typeSearch(text: string) {
-  fireEvent.change(screen.getByRole('combobox', { name: 'Search chats' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Search history' }), {
     target: { value: text },
   });
 }
@@ -762,10 +760,10 @@ describe('Full-page chat header', () => {
     const title = await screen.findByRole('heading', { name: 'Chat 1' });
     expect(title.closest('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
-    const column = screen.getByRole('complementary', { name: 'Chats' });
+    const column = screen.getByRole('complementary', { name: 'History' });
     expect(
       within(column)
-        .getByRole('button', { name: 'Hide chats' })
+        .getByRole('button', { name: 'Hide history' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     expect(screen.getAllByRole('button', { name: 'New chat' })).toEqual([
@@ -777,10 +775,10 @@ describe('Full-page chat header', () => {
     renderChrome({ fullPage: true });
     await screen.findByRole('heading', { name: 'Chat 1' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide chats' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide history' }));
 
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
-    const show = screen.getByRole('button', { name: 'Show chats' });
+    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
+    const show = screen.getByRole('button', { name: 'Show history' });
     expect(show.getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
   });
@@ -790,13 +788,11 @@ describe('Full-page chat header', () => {
     await screen.findByRole('heading', { name: 'Chat 1' });
 
     pressSwitcherShortcut();
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'History' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 
     pressSwitcherShortcut();
-    expect(
-      screen.getByRole('complementary', { name: 'Chats' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'History' })).toBeTruthy();
   });
 
   it('renames in place from the … menu', async () => {

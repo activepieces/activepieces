@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -242,7 +243,7 @@ describe('ChatChrome', () => {
     });
     renderChrome();
     fireEvent.click(await screen.findByRole('button', { name: /Old title/ }));
-    fireEvent.click(await screen.findByText('All chats…'));
+    fireEvent.click(await screen.findByText('All history'));
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
     ).toBeTruthy();

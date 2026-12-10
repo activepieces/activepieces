@@ -10,11 +10,7 @@ import { t } from 'i18next';
 import { Globe, Key, ListChecks, ShieldCheck, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
-import {
-  AdminPage,
-  AdminPageHeader,
-  adminPageResources,
-} from '@/app/components/admin';
+import { AdminPage, AdminPageHeader } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -25,7 +21,6 @@ import {
 } from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { sampleData } from '../../sample-data';
 
@@ -124,14 +119,6 @@ const EmbedPage = () => {
     setViewingIndex(index === activeStepIndex ? null : index);
   };
 
-  const description = isCloud
-    ? t(
-        'Run embedded workflows under your own domain — four quick steps to get set up.',
-      )
-    : t(
-        'Configure who can embed your workflows and create the signing keys to authenticate sessions.',
-      );
-
   const displayedStep = steps[displayedIndex];
   const subdomainStepFailed =
     isSubdomainError &&
@@ -139,24 +126,7 @@ const EmbedPage = () => {
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader
-        title={t('Embed Onboarding')}
-        description={
-          <>
-            {description}{' '}
-            <a
-              {...adminControl(AdminControl.EMBEDDING_DOCS_LINK)}
-              href="https://www.activepieces.com/docs/embedding/overview"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent-11 underline"
-            >
-              {t('Read more')}
-            </a>
-          </>
-        }
-        resources={adminPageResources.embedding}
-      />
+      <AdminPageHeader />
 
       {showActivepiecesAiTrialNote && (
         <Alert>

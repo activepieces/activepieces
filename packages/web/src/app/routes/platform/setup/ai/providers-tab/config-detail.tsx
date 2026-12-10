@@ -384,7 +384,7 @@ export function ConfigDetail({
                     )
                   : draft.projectScope === 'selected'
                   ? t('Only these projects can use this key.')
-                  : t('Every project on this platform can use it.')
+                  : t('Every project in your organization can use it.')
               }
               action={
                 <ScopeSelect

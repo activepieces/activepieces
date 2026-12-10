@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,13 +27,32 @@ vi.mock('@/hooks/user-hooks', () => ({
 }));
 
 vi.mock('@/features/pieces/hooks/pieces-hooks', () => ({
-  piecesHooks: { usePieces: () => ({ pieces: [], isLoading: false }) },
+  piecesHooks: {
+    usePieceSummariesByNames: () => ({ summaries: [], isLoading: false }),
+  },
 }));
 
-const role = vi.hoisted(() => ({ admin: true }));
+vi.mock('@/hooks/platform-hooks', () => ({
+  platformHooks: {
+    useCurrentPlatform: () => ({
+      platform: { plan: { manageTemplatesEnabled: false } },
+    }),
+  },
+}));
+
+const templates = vi.hoisted(() => ({
+  list: vi.fn(),
+}));
+
+vi.mock('@/features/templates/api/templates-api', () => ({
+  templatesApi: { list: templates.list },
+}));
+
+const role = vi.hoisted(() => ({ admin: true, canWriteFlows: true }));
 
 vi.mock('@/hooks/authorization-hooks', () => ({
   useIsPlatformAdmin: () => role.admin,
+  useAuthorization: () => ({ checkAccess: () => role.canWriteFlows }),
 }));
 
 vi.mock('@/app/routes/chat-with-ai/components/onboarding-welcome', () => ({
@@ -40,18 +60,24 @@ vi.mock('@/app/routes/chat-with-ai/components/onboarding-welcome', () => ({
 }));
 
 describe('ChatEmptyState', () => {
-  afterEach(cleanup);
+  beforeEach(() => {
+    templates.list.mockResolvedValue({ data: [] });
+  });
 
-  it('picks the narrow or wide state with the chat container query, without measuring', () => {
-    vi.stubGlobal('ResizeObserver', undefined);
+  afterEach(() => {
+    cleanup();
+    role.admin = true;
+    role.canWriteFlows = true;
+  });
+
+  it('shows onboarding on wide chats and the starting points on narrow ones', async () => {
     renderEmptyState({ onboarding: true });
-    vi.unstubAllGlobals();
 
     /* eslint-disable testing-library/no-node-access -- the layout class sits on the state wrapper */
     expect(
-      screen
-        .getByText('Hi Maya, what can I help with?')
-        .closest('[data-empty-state="narrow"]')?.className,
+      (await screen.findByText('Hi Maya, what can I help with?')).closest(
+        '[data-empty-state="narrow"]',
+      )?.className,
     ).toContain('@chat-md/chat:hidden');
     expect(
       screen.getByText('Onboarding').closest('[data-empty-state="wide"]')
@@ -59,37 +85,59 @@ describe('ChatEmptyState', () => {
     ).toContain('@chat-md/chat:block');
     /* eslint-enable testing-library/no-node-access */
   });
-});
 
-describe('ChatEmptyState suggestions', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
+  it('offers three real templates as starting points and fills a build prompt', async () => {
+    templates.list.mockResolvedValue({
+      data: [
+        'Invoices to Sheets',
+        'Leads to Slack',
+        'Daily digest',
+        'Extra',
+      ].map((name) => ({ name, summary: `${name} summary`, pieces: [] })),
+    });
+    const { onFill } = renderEmptyState({ onboarding: false });
+
+    fireEvent.click(await screen.findByText('Leads to Slack'));
+
+    expect(screen.queryByText('Extra')).toBeNull();
+    expect(onFill).toHaveBeenCalledWith(
+      'Build this flow for me: Leads to Slack. {summary}',
     );
   });
 
-  afterEach(() => {
-    cleanup();
-    vi.unstubAllGlobals();
-    role.admin = true;
-  });
-
-  it('suggests admin questions on a platform admin page for an admin', () => {
+  it('suggests admin questions on a platform admin page for an admin', async () => {
     renderEmptyState({ onboarding: false, path: '/platform/users' });
 
-    expect(screen.getByText('What can an operator do?')).toBeTruthy();
+    expect(await screen.findByText('What can an operator do?')).toBeTruthy();
     expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
   });
 
-  it('keeps the general suggestions on a project page', () => {
-    renderEmptyState({ onboarding: false, path: '/projects/p1/automations' });
+  it('offers viewers questions they can ask, never a build, and sends them', async () => {
+    role.canWriteFlows = false;
+    templates.list.mockClear();
+    templates.list.mockResolvedValue({
+      data: [{ name: 'Leads to Slack', summary: 's', pieces: [] }],
+    });
+    const { onFill, onSend } = renderEmptyState({
+      onboarding: false,
+      path: '/projects/p1/flows',
+    });
 
-    expect(screen.getByText('Build me a flow for new leads')).toBeTruthy();
+    fireEvent.click(await screen.findByText('Why did my last run fail?'));
+
+    expect(onSend).toHaveBeenCalledWith('Why did my last run fail?');
+    expect(onFill).not.toHaveBeenCalled();
+    expect(screen.queryByText('Leads to Slack')).toBeNull();
+    expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
+    expect(templates.list).not.toHaveBeenCalled();
+  });
+
+  it('falls back to general suggestions when there are no templates', async () => {
+    renderEmptyState({ onboarding: false, path: '/projects/p1/flows' });
+
+    expect(
+      await screen.findByText('Build me a flow for new leads'),
+    ).toBeTruthy();
     expect(screen.queryByText('What can an operator do?')).toBeNull();
   });
 });
@@ -101,18 +149,25 @@ function renderEmptyState({
   onboarding: boolean;
   path?: string;
 }) {
+  const onFill = vi.fn();
+  const onSend = vi.fn();
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <ChatEmptyState
-        incognito={false}
-        hasInput={false}
-        onboarding={onboarding}
-        showFlowCards={false}
-        onSend={vi.fn()}
-        onFill={vi.fn()}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter initialEntries={[path]}>
+        <ChatEmptyState
+          incognito={false}
+          onboarding={onboarding}
+          onSend={onSend}
+          onFill={onFill}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
+  return { onFill, onSend };
 }
 
 describe('SetupRequiredState', () => {

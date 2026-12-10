@@ -16,9 +16,9 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  ChatInput,
+  ChatComposer,
   ComposerHandle,
-} from '@/app/routes/chat-with-ai/components/chat-input';
+} from '@/features/chat/components/chat-composer';
 import { NoteStrip } from '@/features/chat/components/note-strip';
 import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatDom } from '@/features/chat/lib/chat-dom';
@@ -48,7 +48,7 @@ vi.mock('@/features/chat/lib/use-voice-input', () => ({
   }),
 }));
 
-describe('ChatInput queue', () => {
+describe('ChatComposer queue', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'matchMedia',
@@ -585,7 +585,7 @@ function input({
   return (
     <MemoryRouter initialEntries={[path]}>
       <div id={chatLayoutUtils.PANEL_ID}>
-        <ChatInput
+        <ChatComposer
           isStreaming={isStreaming}
           replying={replying ?? isStreaming}
           holdQueued={holdQueued}

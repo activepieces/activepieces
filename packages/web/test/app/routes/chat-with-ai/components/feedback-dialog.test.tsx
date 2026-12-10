@@ -74,7 +74,7 @@ it('starts clean, with no old error, after it was closed', async () => {
     target: { value: 'It froze' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Send feedback' }));
-  await screen.findByText("Couldn't submit feedback. Please try again.");
+  await screen.findByText("Couldn't submit feedback. Try again.");
 
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(screen.getByRole('button', { name: 'reopen' }));

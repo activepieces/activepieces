@@ -30,7 +30,7 @@ describe('resourceRegistry routes', () => {
         projectId: 'p2',
         name: 'Leads',
       }),
-    ).toBe('/projects/p2/automations');
+    ).toBe('/projects/p2/tables');
   });
 
   it('matches the resource page and its sub-pages only', () => {

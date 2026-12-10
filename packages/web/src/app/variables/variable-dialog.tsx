@@ -7,7 +7,6 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -18,7 +17,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -28,6 +26,7 @@ import {
   FormControl,
   FormField,
   FormItem,
+  FormDescription,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
@@ -64,7 +63,7 @@ export function VariableDialog(props: VariableDialogProps) {
   const { open, onOpenChange, existing, onSaved } = props;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[600px]">
         <VariableForm
           key={open ? `${existing?.id ?? 'new'}-open` : 'closed'}
           existing={existing}
@@ -80,7 +79,6 @@ function VariableForm(props: VariableFormProps) {
   const { existing, onOpenChange, onSaved } = props;
   const isEdit = !!existing;
   const projectId = authenticationSession.getProjectId();
-  const [showValueField, setShowValueField] = useState(!isEdit);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -136,72 +134,77 @@ function VariableForm(props: VariableFormProps) {
         className="flex flex-col gap-4"
         onSubmit={form.handleSubmit(handleSubmit)}
       >
-        <DialogHeader>
+        <DialogHeader className="mb-0">
           <DialogTitle>
-            {isEdit ? t('Edit variable') : t('New variable')}
+            {isEdit
+              ? t('Rotate value of {name}', { name: existing?.name ?? '' })
+              : t('Create variable')}
           </DialogTitle>
-          <DialogDescription>
-            {t(
-              'Store an API key, token, or other value you can reuse across flow steps without exposing it.',
-            )}
-          </DialogDescription>
         </DialogHeader>
         <FormField
           control={form.control}
           name="name"
           render={({ field }) => (
-            <FormItem>
+            <FormItem className="flex flex-col gap-2">
               <FormLabel>{t('Name')}</FormLabel>
               <FormControl>
-                <Input {...field} disabled={isEdit} placeholder="STRIPE_PROD" />
+                <Input
+                  {...field}
+                  readOnly={isEdit}
+                  className="font-mono"
+                  placeholder="STRIPE_PROD"
+                  autoComplete="off"
+                />
               </FormControl>
+              <FormDescription>
+                <ReferenceHint
+                  reference={`{{variables['${field.value || 'NAME'}']}}`}
+                />
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        {(!isEdit || showValueField) && (
-          <FormField
-            control={form.control}
-            name="value"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>{t('Value')}</FormLabel>
-                <FormControl>
-                  <MaskedInput
-                    {...field}
-                    placeholder={
-                      isEdit ? t('Enter new value') : t('Enter the value')
-                    }
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        )}
-        {isEdit && !showValueField && (
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => setShowValueField(true)}
-          >
-            {t('Rotate value')}
-          </Button>
-        )}
-        <DialogFooter>
+        <FormField
+          control={form.control}
+          name="value"
+          render={({ field }) => (
+            <FormItem className="flex flex-col gap-2">
+              <FormLabel>{isEdit ? t('New value') : t('Value')}</FormLabel>
+              <FormControl>
+                <MaskedInput {...field} autoFocus={isEdit} />
+              </FormControl>
+              <FormDescription>
+                {t("You can't view the value again after saving.")}
+              </FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <DialogFooter className="mt-0">
           <DialogClose asChild>
             <Button type="button" variant="outline">
-              {isEdit && !showValueField ? t('Close') : t('Cancel')}
+              {t('Cancel')}
             </Button>
           </DialogClose>
-          {(!isEdit || showValueField) && (
-            <Button type="submit" loading={isPending}>
-              {isEdit ? t('Save new value') : t('Create')}
-            </Button>
-          )}
+          <Button type="submit" loading={isPending}>
+            {isEdit ? t('Save new value') : t('Create variable')}
+          </Button>
         </DialogFooter>
       </form>
     </Form>
+  );
+}
+
+function ReferenceHint({ reference }: { reference: string }) {
+  const [before, after] = t('Use it in a step as {reference}', {
+    reference: '\u0000',
+  }).split('\u0000');
+  return (
+    <>
+      {before}
+      <code className="font-mono">{reference}</code>
+      {after}
+    </>
   );
 }

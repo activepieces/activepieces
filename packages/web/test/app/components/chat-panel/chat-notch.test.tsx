@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import {
   act,
   cleanup,
@@ -38,39 +39,38 @@ describe('ChatNotch', () => {
 
   afterEach(cleanup);
 
-  it('opens the dock when the chat is closed', () => {
+  it('stays hidden while nothing waits for an answer', () => {
     renderNotch();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('opens the dock when the chat waits for an answer', () => {
+    useChatPanel.setState({ gateOpen: true });
+    renderNotch();
+
+    fireEvent.click(screen.getByRole('button', { name: WAITING }));
 
     expect(useChatPanel.getState().open).toBe(true);
   });
 
   it('steps out of the way while the dock is open', () => {
+    useChatPanel.setState({ gateOpen: true });
     renderNotch();
 
     act(() => useChatPanel.getState().setOpen(true));
 
-    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
-  });
-
-  it('says the chat is waiting for an answer while a card is open', () => {
-    useChatPanel.setState({ gateOpen: true });
-    renderNotch();
-
-    expect(
-      screen.getByRole('button', { name: 'Chat is waiting for your answer' }),
-    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: WAITING })).toBeNull();
   });
 
   it('comes back when the dock closes', () => {
-    useChatPanel.setState({ open: true, mode: 'right' });
+    useChatPanel.setState({ open: true, mode: 'right', gateOpen: true });
     renderNotch();
 
     act(() => useChatPanel.getState().setOpen(false));
 
     expect(
-      screen.getByRole('button', { name: 'Chat' }).getAttribute('tabindex'),
+      screen.getByRole('button', { name: WAITING }).getAttribute('tabindex'),
     ).toBe('0');
   });
 });
@@ -82,3 +82,5 @@ function renderNotch() {
     </MemoryRouter>,
   );
 }
+
+const WAITING = 'Chat is waiting for your answer';

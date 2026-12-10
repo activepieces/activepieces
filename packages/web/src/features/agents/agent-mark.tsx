@@ -59,50 +59,6 @@ const SIZES = {
   welcome: { box: 'size-[60px] rounded-[14px]', canvas: 44 },
 } as const;
 
-const TRIO: TrioGlyph[] = [
-  {
-    shape: 'circle',
-    fill: 'var(--swatch-9-mark)',
-    size: 72,
-    left: 20,
-    top: 24,
-    rotate: -8,
-    shadow:
-      '0 4px 9px color-mix(in oklab, var(--swatch-9-mark), transparent 70%)',
-  },
-  {
-    shape: 'hexagon',
-    fill: 'var(--swatch-6-mark)',
-    size: 74,
-    left: 146,
-    top: 22,
-    rotate: 8,
-    shadow:
-      '0 4px 9px color-mix(in oklab, var(--swatch-6-mark), transparent 70%)',
-  },
-  {
-    shape: 'roundedSquare',
-    fill: 'var(--accent-9)',
-    ink: 'var(--on-accent)',
-    size: 84,
-    left: 76,
-    top: 6,
-    rotate: 0,
-    shadow: '0 5px 11px color-mix(in oklab, var(--accent-9), transparent 64%)',
-  },
-];
-
-type TrioGlyph = {
-  shape: MarkShape;
-  fill: string;
-  ink?: string;
-  size: number;
-  left: number;
-  top: number;
-  rotate: number;
-  shadow: string;
-};
-
 type AgentGlyphProps = {
   shape: MarkShape;
   fill: string;
@@ -148,29 +104,5 @@ export const AgentMark = ({
       fill={PROJECT_COLOR_PALETTE[color].color}
       size={SIZES[size].canvas}
     />
-  </div>
-);
-
-export const AgentTrioMark = ({ className }: { className?: string }) => (
-  <div className={cn('relative h-[104px] w-[236px] shrink-0', className)}>
-    {TRIO.map((glyph) => (
-      <div
-        key={glyph.shape}
-        className="absolute origin-top-left"
-        style={{
-          left: glyph.left,
-          top: glyph.top,
-          rotate: `${glyph.rotate}deg`,
-          filter: `drop-shadow(${glyph.shadow})`,
-        }}
-      >
-        <AgentGlyph
-          shape={glyph.shape}
-          fill={glyph.fill}
-          ink={glyph.ink}
-          size={glyph.size}
-        />
-      </div>
-    ))}
   </div>
 );

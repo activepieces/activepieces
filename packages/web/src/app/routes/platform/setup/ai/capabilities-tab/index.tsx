@@ -22,7 +22,6 @@ import { Link } from 'react-router-dom';
 import {
   AdminPageHeader,
   AdminSection,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -71,11 +70,7 @@ export function CapabilitiesTab() {
 
   return (
     <>
-      <AdminPageHeader
-        title={t('Capabilities')}
-        description={t('Extra skills for chat, agents and knowledge bases.')}
-        resources={adminPageResources.aiCapabilities}
-      />
+      <AdminPageHeader />
       {isError ? (
         <DataFetchErrorState entity={t('AI tools')} onRetry={refetch} />
       ) : (

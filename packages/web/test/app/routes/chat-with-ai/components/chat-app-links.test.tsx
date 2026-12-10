@@ -15,9 +15,7 @@ describe('chatAppLinkUtils.label', () => {
 
   it('names list pages', () => {
     expect(chatAppLinkUtils.label('/projects/p1/runs')).toBe('Runs');
-    expect(chatAppLinkUtils.label('/projects/p1/automations')).toBe(
-      'Automations',
-    );
+    expect(chatAppLinkUtils.label('/projects/p1/automations')).toBe('Flows');
   });
 
   it('names platform pages', () => {
@@ -27,9 +25,7 @@ describe('chatAppLinkUtils.label', () => {
   });
 
   it('never shows a raw path for pages it does not know', () => {
-    expect(chatAppLinkUtils.label('/platform/setup?tab=1')).toBe(
-      'Platform Admin',
-    );
+    expect(chatAppLinkUtils.label('/platform/setup?tab=1')).toBe('Admin');
     expect(chatAppLinkUtils.label('/projects/p1/unknown/x')).toBe('Open page');
   });
 });

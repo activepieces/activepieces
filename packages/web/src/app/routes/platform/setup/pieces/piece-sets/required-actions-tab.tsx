@@ -430,7 +430,7 @@ function EditRequiredActionsDialogContent({
       <div className="flex flex-col gap-5">
         {!isEditing && (
           <div className="flex flex-col gap-2">
-            <Label>{t('Piece')}</Label>
+            <Label>{t('App')}</Label>
             <PieceSelect
               pieces={piecesInSet}
               value={pieceName}
@@ -461,7 +461,7 @@ function EditRequiredActionsDialogContent({
               </div>
             ) : actions.length === 0 ? (
               <span className="rounded-xl border px-3 py-4 text-sm text-gray-11">
-                {t('This piece has no actions.')}
+                {t('This app has no actions.')}
               </span>
             ) : (
               <div className="flex flex-col rounded-xl border">

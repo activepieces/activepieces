@@ -429,7 +429,7 @@ const InviteUserDialogInternal = ({
   const dialogTitle = hasLinks
     ? t('Invitation Links')
     : isPlatformInvite
-    ? t('Invite to platform')
+    ? t('Invite members')
     : t('Add Members');
 
   const dialogDescription = getDialogDescription({
@@ -486,7 +486,7 @@ const InviteUserDialogInternal = ({
                         <UserSuggestionsPopover
                           value={field.value}
                           onChange={handleEmailsChange}
-                          placeholder={t('Invite users by email')}
+                          placeholder={t('Email addresses')}
                           invitationType={invitationType}
                           onOpenChange={setSuggestionsOpen}
                           existingEmails={existingEmails}
@@ -849,9 +849,7 @@ function getDialogDescription({
   }
 
   if (invitationType === InvitationType.PLATFORM) {
-    const base = t(
-      'Invite team members to collaborate and build amazing flows together.',
-    );
+    const base = t('Invite people to your organization.');
     return isSmtpConfigured
       ? base
       : base +

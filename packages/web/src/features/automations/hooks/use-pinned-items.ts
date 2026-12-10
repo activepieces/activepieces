@@ -1,7 +1,5 @@
-import { t } from 'i18next';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -11,10 +9,6 @@ function getStorageKey(projectId: string, userId: string): string {
   return `${STORAGE_KEY_PREFIX}${projectId}_${userId}`;
 }
 
-/**
- * Stored as an ordered array where index 0 = most recently pinned (shown first).
- * New pins are prepended so "last pinned = very top".
- */
 function readPinnedList(projectId: string, userId: string): string[] {
   try {
     const raw = localStorage.getItem(getStorageKey(projectId, userId));
@@ -50,24 +44,15 @@ export function usePinnedItems() {
     readPinnedList(projectId, userId),
   );
 
-  const pinnedIds = new Set(pinnedList);
+  const pinnedIds = useMemo(() => new Set(pinnedList), [pinnedList]);
 
   const isPinned = useCallback(
     (itemId: string) => pinnedList.includes(itemId),
     [pinnedList],
   );
 
-  const pinOrder = useCallback(
-    (itemId: string) => {
-      const idx = pinnedList.indexOf(itemId);
-      return idx === -1 ? Infinity : idx;
-    },
-    [pinnedList],
-  );
-
   const togglePin = useCallback(
     (itemId: string) => {
-      const wasPinned = pinnedList.includes(itemId);
       setPinnedList((prev) => {
         const idx = prev.indexOf(itemId);
         let next: string[];
@@ -79,13 +64,8 @@ export function usePinnedItems() {
         writePinnedList(projectId, userId, next);
         return next;
       });
-      if (wasPinned) {
-        toast.success(t('Removed from favorites.'));
-      } else {
-        toast.success(t('Favorited and moved to the top.'));
-      }
     },
-    [projectId, userId, pinnedList],
+    [projectId, userId],
   );
 
   const unpinItem = useCallback(
@@ -100,5 +80,5 @@ export function usePinnedItems() {
     [projectId, userId],
   );
 
-  return { pinnedIds, pinnedList, isPinned, pinOrder, togglePin, unpinItem };
+  return { pinnedIds, isPinned, togglePin, unpinItem };
 }

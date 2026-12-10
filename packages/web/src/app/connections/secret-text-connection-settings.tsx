@@ -11,7 +11,7 @@ import {
   FormLabel,
 } from '@/components/ui/form';
 
-import { SecretInput } from './secret-input';
+import { RequiredFieldError, SecretInput } from './secret-input';
 
 type SecretTextConnectionSettingsProps = {
   authProperty: SecretTextProperty<boolean>;
@@ -37,6 +37,7 @@ const SecretTextConnectionSettings = React.memo(
             <FormControl>
               <SecretInput {...field} type="password" />
             </FormControl>
+            <RequiredFieldError label={authProperty.displayName} />
           </FormItem>
         )}
       ></FormField>

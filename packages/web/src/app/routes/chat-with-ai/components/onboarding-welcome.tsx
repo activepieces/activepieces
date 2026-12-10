@@ -17,18 +17,9 @@ export function OnboardingWelcome() {
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
-            className="text-balance font-serif text-3xl font-semibold leading-tight"
+            className="text-balance text-2xl font-semibold tracking-tight text-gray-12"
           >
-            <span
-              className="bg-clip-text font-semibold leading-tight text-transparent"
-              style={{
-                backgroundImage:
-                  'linear-gradient(100deg, color-mix(in oklch, var(--accent-9) 80%, var(--swatch-2-mark)) 0%, var(--accent-9) 45%, color-mix(in oklch, var(--accent-9) 70%, var(--swatch-11-mark)) 100%)',
-              }}
-            >
-              {t('Who am I teaming up with?')}
-            </span>
-            <span aria-hidden> 👋</span>
+            {t('Who am I teaming up with?')}
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 4 }}

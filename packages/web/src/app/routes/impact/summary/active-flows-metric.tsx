@@ -21,9 +21,9 @@ export const ActiveFlowsMetric = ({ report }: ActiveFlowsMetricProps) => {
   return (
     <MetricCard
       icon={Workflow}
-      title={t('Active Flows')}
+      title={t('Flows turned on')}
       value={activeFlows.toLocaleString()}
-      description={t('Number of currently active flows')}
+      description={t('Flows that are on now')}
       subtitle={t('{total} total flows created', {
         total: totalFlows.toLocaleString(),
       })}
