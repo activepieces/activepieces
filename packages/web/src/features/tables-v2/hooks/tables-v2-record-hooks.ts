@@ -1,4 +1,4 @@
-import { chunk, SeekPage } from '@activepieces/core-utils';
+import { apId, chunk, SeekPage } from '@activepieces/core-utils';
 import { isNil, tableV2FilterGroup, TableV2Record } from '@activepieces/shared';
 import {
   keepPreviousData,
@@ -8,12 +8,15 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query';
+import { t } from 'i18next';
 import { useRef } from 'react';
+import { toast } from 'sonner';
 
 import { CellChange } from '@/components/custom/data-grid/lib/data-grid-types';
 import { internalErrorToast } from '@/components/ui/sonner';
 
-import { tablesV2Api } from '../api/tables-v2-api';
+import { RecordDraft, tablesV2Api } from '../api/tables-v2-api';
+import { tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { RecordPages, tableV2RecordPages } from '../lib/table-v2-record-pages';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
@@ -53,6 +56,21 @@ function waitForPendingChanges({
     });
     signal.addEventListener('abort', onAbort);
   });
+}
+
+function refreshRecordCount({
+  queryClient,
+  tableExternalId,
+}: {
+  tableExternalId: string;
+  queryClient: QueryClient;
+}): void {
+  queryClient
+    .invalidateQueries({
+      queryKey: tablesV2QueryKeys.table({ tableExternalId }),
+      exact: true,
+    })
+    .catch(() => undefined);
 }
 
 async function restartRunningReloads({
@@ -115,6 +133,152 @@ export const tablesV2RecordHooks = {
       placeholderData: keepPreviousData,
       refetchOnMount: 'always',
       refetchOnWindowFocus: false,
+    });
+  },
+
+  useInsertRecords: () => {
+    const queryClient = useQueryClient();
+    const tableExternalId = tablesV2UiHooks.useTableExternalId();
+    return useMutation({
+      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      mutationFn: async (
+        recordDrafts: RecordDraft[],
+      ): Promise<TableV2Record[]> => {
+        const insertedRecords: TableV2Record[] = [];
+        for (const records of chunk(recordDrafts, MAX_RECORDS_PER_REQUEST)) {
+          const response = await tablesV2Api.insertRecords({
+            tableExternalId,
+            request: { records, typecast: true },
+          });
+          insertedRecords.push(...response.records);
+        }
+        return insertedRecords;
+      },
+      onMutate: () => restartRunningReloads({ queryClient, tableExternalId }),
+      onSuccess: () => refreshRecordCount({ queryClient, tableExternalId }),
+      onError: (_error, recordDrafts) => {
+        internalErrorToast();
+        const recordIds = new Set(
+          recordDrafts.flatMap((draft) => (isNil(draft.id) ? [] : [draft.id])),
+        );
+        queryClient.setQueriesData<RecordPages>(
+          { queryKey: tablesV2QueryKeys.records({ tableExternalId }) },
+          (recordPages) =>
+            recordPages
+              ? tableV2RecordPages.filterOutRecords({ recordPages, recordIds })
+              : recordPages,
+        );
+      },
+    });
+  },
+
+  useInsertRecordsShownAtOnceInGrid: () => {
+    const queryClient = useQueryClient();
+    const viewRecordsQueryKey = tablesV2QueryKeys.viewRecords(
+      tablesV2UiHooks.useViewSortAndFilters(),
+    );
+    const fields = tablesV2UiHooks.useLoadedFields();
+    const { mutate: insertRecords } = tablesV2RecordHooks.useInsertRecords();
+    return ({
+      count,
+      filledFields,
+    }: {
+      count: number;
+      filledFields: Record<string, unknown>;
+    }): TableV2Record[] => {
+      const now = new Date().toISOString();
+      const shownFields = Object.fromEntries(
+        fields.map((field) => [
+          field.externalId,
+          tableV2GridRows.parseCellValueForGrid({
+            field,
+            value: filledFields[field.externalId],
+          }),
+        ]),
+      );
+      const records = Array.from({ length: count }, () => ({
+        id: apId(),
+        created: now,
+        updated: now,
+        fields: shownFields,
+      }));
+      queryClient.setQueryData<RecordPages>(
+        viewRecordsQueryKey,
+        (recordPages) =>
+          recordPages
+            ? tableV2RecordPages.appendRecordsToLastRecordPage({
+                recordPages,
+                records,
+              })
+            : recordPages,
+      );
+      insertRecords(
+        records.map((record) => ({ id: record.id, fields: filledFields })),
+      );
+      return records;
+    };
+  },
+
+  useRestoreRecords: () => {
+    const queryClient = useQueryClient();
+    const viewSortAndFilters = tablesV2UiHooks.useViewSortAndFilters();
+    const { mutate: insertRecords } = tablesV2RecordHooks.useInsertRecords();
+    return (recordDrafts: RecordDraft[]) =>
+      insertRecords(recordDrafts, {
+        onSuccess: (records) => {
+          if (viewSortAndFilters.sort.length === 0) {
+            toast(
+              t(
+                '{count, plural, =1 {Record restored. It moves to the bottom of the table.} other {Records restored. They move to the bottom of the table.}}',
+                { count: records.length },
+              ),
+            );
+          }
+          queryClient
+            .invalidateQueries({
+              queryKey: tablesV2QueryKeys.viewRecords(viewSortAndFilters),
+              exact: true,
+            })
+            .catch(() => undefined);
+        },
+      });
+  },
+
+  useDeleteRecords: () => {
+    const queryClient = useQueryClient();
+    const tableExternalId = tablesV2UiHooks.useTableExternalId();
+    const recordsKey = tablesV2QueryKeys.records({ tableExternalId });
+    return useMutation({
+      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      mutationFn: async (recordIds: string[]) => {
+        for (const ids of chunk(recordIds, MAX_RECORDS_PER_REQUEST)) {
+          await tablesV2Api.deleteRecords({
+            tableExternalId,
+            request: { ids },
+          });
+        }
+      },
+      onMutate: async (recordIds) => {
+        await restartRunningReloads({ queryClient, tableExternalId });
+        const deletedRecordIds = new Set(recordIds);
+        queryClient.setQueriesData<RecordPages>(
+          { queryKey: recordsKey },
+          (recordPages) =>
+            recordPages
+              ? tableV2RecordPages.filterOutRecords({
+                  recordPages,
+                  recordIds: deletedRecordIds,
+                })
+              : recordPages,
+        );
+      },
+      onSuccess: () => refreshRecordCount({ queryClient, tableExternalId }),
+      onError: () => {
+        internalErrorToast();
+        queryClient
+          .invalidateQueries({ queryKey: recordsKey })
+          .catch(() => undefined);
+      },
     });
   },
 
