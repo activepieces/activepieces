@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { cmsAuth } from '../auth';
 import { totalcmsApi } from '../common/client';
 import { totalcmsProps } from '../common/props';
@@ -18,11 +18,16 @@ export const saveBlogPostAction = createAction({
     idempotent: false,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'blog', label: 'Blog' }),
+    keep_note: Property.MarkDown({
+      value: 'Fields you leave empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'blog', label: 'Blog', width: 'half' }),
     post_id: totalcmsProps.objectIdText({
       displayName: 'Post ID',
-      description:
-        'The post ID (URL slug), for example my-first-post. If a post with this ID exists it is updated, otherwise a new post is created. Leave empty to create a new post with an ID made from the title.',
+      description: 'Updates this post or creates it. Empty: an ID from the title.',
+      placeholder: 'my-first-post',
+      width: 'half',
       required: false,
     }),
     title: Property.ShortText({
@@ -33,32 +38,37 @@ export const saveBlogPostAction = createAction({
     date: Property.DateTime({
       displayName: 'Date',
       description: 'The publication date. Defaults to now for new posts.',
+      width: 'half',
       required: false,
     }),
-    author: Property.ShortText({ displayName: 'Author', required: false }),
+    author: Property.ShortText({ displayName: 'Author', placeholder: 'Jane Doe', width: 'half', required: false }),
     summary: Property.LongText({ displayName: 'Summary', description: 'HTML is allowed.', required: false }),
     content: Property.LongText({ displayName: 'Content', description: 'The post body. HTML is allowed.', required: false }),
     extra: Property.LongText({ displayName: 'Extra Content', description: 'HTML is allowed.', required: false }),
     media: Property.ShortText({
       displayName: 'Media URL',
       description: 'A link to related media, such as a video or podcast episode.',
+      placeholder: 'https://youtu.be/abc123XYZ',
       required: false,
     }),
     categories: Property.ShortText({
       displayName: 'Categories',
-      description:
-        'Replaces the post categories. Separate them with commas, or map a list. Use a JSON list such as ["News, Events"] when a name contains a comma. Leave empty to keep the current ones.',
+      description: 'Replaces the current categories. Separate with commas, or map a list.',
+      placeholder: 'News, Events',
+      width: 'half',
       required: false,
     }),
     tags: Property.ShortText({
       displayName: 'Tags',
-      description:
-        'Replaces the post tags. Separate them with commas, or map a list. Use a JSON list such as ["News, Events"] when a name contains a comma. Leave empty to keep the current ones.',
+      description: 'Replaces the current tags. Separate with commas, or map a list.',
+      placeholder: 'launch, product',
+      width: 'half',
       required: false,
     }),
     draft: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Leave empty to keep the current status (new posts are published).',
+      description: 'New posts are published unless set to Draft.',
+      width: 'half',
       required: false,
       options: {
         options: [
@@ -69,7 +79,7 @@ export const saveBlogPostAction = createAction({
     }),
     featured: Property.StaticDropdown({
       displayName: 'Featured',
-      description: 'Leave empty to keep the current value.',
+      width: 'half',
       required: false,
       options: {
         options: [
@@ -79,6 +89,12 @@ export const saveBlogPostAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'post', display: 'section', label: 'Post', icon: 'inbox', props: ['keep_note', 'collection', 'post_id'] },
+    { key: 'content', display: 'section', label: 'Content', icon: 'text', props: ['title', 'summary', 'content', 'extra'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'tag', props: ['date', 'author', 'categories', 'tags', 'media'] },
+    { key: 'publishing', display: 'section', label: 'Publishing', icon: 'send', props: ['draft', 'featured'] },
+  ],
   outputSchema: totalcmsOutputSchemas.savedBlogPost,
   async run(context) {
     const { propsValue, auth } = context;

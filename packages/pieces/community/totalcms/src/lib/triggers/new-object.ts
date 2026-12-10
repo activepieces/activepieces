@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { cmsAuth } from '../auth';
 import { totalcmsPolling } from '../common/polling';
 import { totalcmsProps } from '../common/props';
@@ -16,10 +16,15 @@ export const newObjectTrigger = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   props: {
-    collection: totalcmsProps.collection({
-      description: 'The collection to watch. Its schema must have a "created" date field.',
+    requirement_note: Property.MarkDown({
+      value: 'The collection\'s schema needs a "created" date field in its index.',
+      variant: MarkdownVariant.INFO,
     }),
+    collection: totalcmsProps.collection(),
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Collection to Watch', icon: 'inbox', props: ['requirement_note', 'collection'] },
+  ],
   sampleData: totalcmsSamples.object,
   async onEnable(context) {
     await totalcmsPolling.enable({

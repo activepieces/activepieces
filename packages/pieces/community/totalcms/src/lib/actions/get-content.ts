@@ -21,6 +21,9 @@ export const getContentAction = createAction({
     collection: totalcmsProps.collection(),
     object_id: totalcmsProps.object(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Get', icon: 'inbox', props: ['collection', 'object_id'] },
+  ],
   outputSchema: totalcmsOutputSchemas.object,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection' });
