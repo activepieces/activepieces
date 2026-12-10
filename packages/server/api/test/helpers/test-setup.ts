@@ -46,6 +46,7 @@ async function createFreshEnvironment(): Promise<FastifyInstance> {
     }
     resetDatabaseConnection()
     await initializeDatabase({ runMigrations: false })
+    await databaseConnection().query('CREATE SEQUENCE IF NOT EXISTS "table_record_seq"')
     const app = await setupServer()
     giveInjectedRequestsASocketThatCanBeClosed(app)
     setGlobalState({ app })
