@@ -288,7 +288,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
           </nav>
         </div>
 
-        <div className="flex min-w-0 items-center gap-2 @max-xl:gap-1">
+        <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">
           {showConnections && (
             <ReconnectNeededChip onClick={() => setConnectionsOpen(true)} />
           )}
@@ -298,7 +298,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
             </div>
           )}
           <div
-            className="flex min-w-0 items-center gap-2 px-1 @max-xl:px-0"
+            className="flex shrink-0 items-center gap-2 px-1 @max-xl:px-0"
             data-ai-field={aiHighlightKey.flowStatus(flow.id)}
           >
             {run ? (
