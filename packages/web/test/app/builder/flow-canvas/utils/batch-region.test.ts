@@ -17,7 +17,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { batchRegionUtils } from '@/app/builder/flow-canvas/utils/batch-region';
 import { flowCanvasUtils } from '@/app/builder/flow-canvas/utils/flow-canvas-utils';
-import { flowCanvasLayoutConsts } from '@/app/builder/flow-canvas/utils/layout-consts';
 import {
   ApBatchRegionNode,
   ApGraph,
@@ -215,9 +214,7 @@ const addButtonCentre = (graph: ApGraph, edgeId: string) => {
 };
 
 const HORIZONTAL_STEP_SIZE = 80;
-const STEP_WIDTH =
-  flowCanvasLayoutConsts.ORIENTATION_LAYOUT.vertical
-    .stepCrossSize;
+const STEP_WIDTH = 264;
 const STEP_HEIGHT = 60;
 const CROSS_PADDING = 24;
 const RAIL_PADDING = 64;
