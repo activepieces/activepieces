@@ -5,7 +5,7 @@ import { CloroApiError, cloroApi } from './common/client';
 export const cloroAuth = PieceAuth.SecretText({
   displayName: 'API Key',
   description: `To get your API key:
-1. Sign in to the [cloro dashboard](https://dashboard.cloro.dev/api-keys).
+1. Sign in to the [cloro dashboard](https://dashboard.cloro.com/api-keys).
 2. Go to **API Keys** and create a key.
 3. Copy the key and paste it here.
 
