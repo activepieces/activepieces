@@ -6,6 +6,7 @@ import {
   tryCatch,
 } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 
 import { RightSideBarType } from '@/app/builder/types';
@@ -133,6 +134,7 @@ export const ApprovalActions = ({
           {moreItems}
           {withdrawInMenu && (
             <DropdownMenuItem disabled={busy} onSelect={handleWithdraw}>
+              <Undo2 className="size-4" />
               {t('Withdraw request')}
             </DropdownMenuItem>
           )}
@@ -141,6 +143,7 @@ export const ApprovalActions = ({
               disabled={busy}
               onSelect={() => setRejectOpen(true)}
             >
+              <X className="size-4" />
               {t('Reject')}
             </DropdownMenuItem>
           )}

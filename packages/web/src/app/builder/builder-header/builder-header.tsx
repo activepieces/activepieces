@@ -164,7 +164,8 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
     isLatestVersion && !isRunView && !embedState.hideConnectionsInBuilder;
   const showOnSwitch =
     !isNil(flow.publishedVersionId) &&
-    ((isRunView && !isNarrow) ||
+    !(isRunView && isNarrow) &&
+    (isRunView ||
       flowVersion.id === flow.publishedVersionId ||
       flowVersion.state === FlowVersionState.DRAFT);
   const canDiscard =

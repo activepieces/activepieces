@@ -167,6 +167,15 @@ const BuilderPage = () => {
   const [hasCanvasBeenInitialised, setHasCanvasBeenInitialised] =
     useState(false);
 
+  const lockCard =
+    lockedBy && canEditFlow ? (
+      <ResourceLockWidget
+        lockedBy={lockedBy}
+        takeOver={takeOver}
+        className="pointer-events-auto"
+      />
+    ) : null;
+
   return (
     <div className="flex h-full w-full flex-col relative max-h-[100vh]">
       <div className="z-40">
@@ -191,13 +200,9 @@ const BuilderPage = () => {
                 ></CanvasControls>
               )}
 
-            {lockedBy && canEditFlow && (
+            {lockCard && !isMobile && (
               <div className="pointer-events-none absolute inset-x-0 top-3 z-40 flex justify-center px-3">
-                <ResourceLockWidget
-                  lockedBy={lockedBy}
-                  takeOver={takeOver}
-                  className="pointer-events-auto"
-                />
+                {lockCard}
               </div>
             )}
             {platform?.plan.showPoweredBy && (
@@ -238,7 +243,9 @@ const BuilderPage = () => {
           maxSize={
             rightSidebar === RightSideBarType.NONE
               ? '0%'
-              : isMobile || prefersSplitLayout
+              : isMobile
+              ? '100%'
+              : prefersSplitLayout
               ? '95%'
               : '60%'
           }
@@ -266,6 +273,11 @@ const BuilderPage = () => {
         </ResizablePanel>
       </ResizablePanelGroup>
 
+      {lockCard && isMobile && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-50 flex justify-center px-3">
+          {lockCard}
+        </div>
+      )}
       <ChatDrawer />
     </div>
   );
