@@ -118,16 +118,16 @@ export const AutomationsTable = ({
               </button>
             </TableHead>
             {columns.folder && (
-              <TableHead className={cn(HEAD, 'w-44')}>{t('Folder')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-36')}>{t('Folder')}</TableHead>
             )}
             {kind === 'flow' && columns.owner && (
-              <TableHead className={cn(HEAD, 'w-44')}>{t('Owner')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-40')}>{t('Owner')}</TableHead>
             )}
             <TableHead className={cn(HEAD, 'w-28 text-right')}>
               {t('Updated')}
             </TableHead>
             {kind === 'flow' && (
-              <TableHead className={cn(HEAD, 'w-40')}>{t('On')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-32')}>{t('On')}</TableHead>
             )}
             {kind === 'agent' && (
               <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
@@ -342,7 +342,7 @@ function NameCell({
       {item.type === 'flow' && !compact && (
         <PieceIconList
           trigger={item.data.version.trigger}
-          maxNumberOfIconsToShow={3}
+          maxNumberOfIconsToShow={2}
           size="xs"
           className="relative z-10 flex shrink-0 gap-0.5"
         />
