@@ -107,7 +107,10 @@ export const AutomationsTable = ({
                 onCheckedChange={onToggleAll}
               />
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-full')} aria-sort={ARIA_SORT[sort]}>
+            <TableHead
+              className={cn(HEAD, 'w-full')}
+              aria-sort={ARIA_SORT[sort]}
+            >
               <button
                 type="button"
                 onClick={() => onSortChange(automationsUtils.nextSort(sort))}
