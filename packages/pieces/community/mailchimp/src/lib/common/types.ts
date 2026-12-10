@@ -234,8 +234,8 @@ export interface CampaignGetOptions {
 }
 
 export interface CampaignReportOptions {
-  fields?: string;
-  exclude_fields?: string;
+  fields?: string[];
+  exclude_fields?: string[];
 }
 
 export interface CampaignReport {

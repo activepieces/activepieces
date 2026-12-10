@@ -274,6 +274,7 @@ export const mailchimpOutputSchemas = {
       { key: 'share_report', label: 'Share Report', children: [{ key: 'share_url', label: 'Share URL', format: 'url' }] },
       { key: 'error', label: 'Error' },
       { key: 'message', label: 'Message' },
+      { key: 'detail', label: 'Detail' },
     ],
   },
   createAudience: {

@@ -55,11 +55,11 @@ export const getCampaignReport = createAction({
       const options: CampaignReportOptions = {};
       
       if (context.propsValue.fields && context.propsValue.fields.trim()) {
-        options.fields = context.propsValue.fields.trim();
+        options.fields = splitFieldList(context.propsValue.fields);
       }
       
       if (context.propsValue.exclude_fields && context.propsValue.exclude_fields.trim()) {
-        options.exclude_fields = context.propsValue.exclude_fields.trim();
+        options.exclude_fields = splitFieldList(context.propsValue.exclude_fields);
       }
 
       const report = await client.reports.getCampaignReport(context.propsValue.campaign_id!, options);
@@ -217,3 +217,7 @@ export const getCampaignReport = createAction({
     }
   },
 });
+
+function splitFieldList(value: string): string[] {
+  return value.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
+}
