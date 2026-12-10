@@ -24,6 +24,7 @@ import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { HistoryEntryKind } from '../lib/table-v2-history';
 
 import { tableV2GridColumns } from './table-v2-grid-columns';
+import { TableV2DeleteOptionDialog } from './table-v2-option-menu';
 
 export function TableV2Grid() {
   const { sort, filters } = tablesV2UiHooks.useViewSortAndFilters();
@@ -76,6 +77,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
     (state) => state.addHistoryEntry,
   );
   const { undo, redo } = tablesV2UndoHooks.useUndoRedo();
+
   const { table, ...dataGridProps } = useDataGrid({
     onUndo: undo,
     onRedo: redo,
@@ -178,6 +180,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
         }
         emptyState={null}
       />
+      <TableV2DeleteOptionDialog />
     </div>
   );
 }

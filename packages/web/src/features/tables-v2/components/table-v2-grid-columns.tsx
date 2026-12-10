@@ -21,6 +21,9 @@ import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
 import { tableV2FieldType } from '../lib/table-v2-field-type';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
 
+import { TableV2OptionBadge } from './table-v2-option-badge';
+import { TableV2OptionPicker } from './table-v2-option-picker';
+
 function useColumnLayout({
   canEditTable,
   getIsColumnResizing,
@@ -135,12 +138,30 @@ function toColumn({
     id: field.externalId,
     accessorFn: (row) => row[field.externalId],
     header: field.name,
+    ...(field.type === FieldType.STATIC_DROPDOWN && {
+      cell: ({ getValue }) => {
+        const value = getValue();
+        const option = field.options.find(
+          (candidate) => candidate.value === value,
+        );
+        return option ? (
+          <TableV2OptionBadge
+            value={option.value}
+            color={option.color}
+            className="align-top"
+          />
+        ) : null;
+      },
+    }),
     meta: {
       ...toColumnMeta(field),
       icon: tableV2FieldType.findFieldTypeIcon(field.type),
       iconLabel: tableV2FieldType.findFieldTypeLabel(field.type),
       description: field.description ?? undefined,
       wrap,
+      ...(field.type === FieldType.STATIC_DROPDOWN && {
+        editor: TableV2OptionPicker,
+      }),
       parseValue: (text) =>
         tableV2GridRows.parseCellValueForGrid({ field, value: text }),
     },
