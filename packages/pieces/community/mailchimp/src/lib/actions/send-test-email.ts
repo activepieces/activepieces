@@ -16,7 +16,7 @@ export const sendTestEmail = createAction({
     description: 'Sends a test copy of a campaign (campaign_id) to the given addresses only, not to the audience. Mailchimp limits how many tests an account can send per day (lower on the free plan). Not idempotent: every call sends another email.',
     idempotent: false,
   },
-  outputSchema: mailchimpOutputSchemas['campaignAction'],
+  outputSchema: mailchimpOutputSchemas['campaignTestEmail'],
   props: {
     campaign_id: mailchimpCommon.mailChimpCampaignIdDropdown,
     test_emails: Property.Array({

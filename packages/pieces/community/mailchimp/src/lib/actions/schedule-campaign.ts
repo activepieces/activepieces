@@ -16,7 +16,7 @@ export const scheduleCampaign = createAction({
     description: 'Schedules a draft campaign (campaign_id) to send to its audience at a future time, which must be on a quarter hour (:00, :15, :30, :45) in UTC. Scheduling needs a paid Mailchimp plan; free accounts get an error. Not idempotent: scheduling an already scheduled campaign fails, unschedule it first.',
     idempotent: false,
   },
-  outputSchema: mailchimpOutputSchemas['campaignAction'],
+  outputSchema: mailchimpOutputSchemas['campaignScheduled'],
   props: {
     campaign_id: mailchimpCommon.mailChimpDraftCampaignIdDropdown,
     schedule_time: Property.DateTime({
