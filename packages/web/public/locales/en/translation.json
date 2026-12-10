@@ -4741,7 +4741,6 @@
   "unsubscribeAlertsConfirmDescription": "Unsubscribe {email} from email alerts on {count, plural, =1 {1 selected project} other {# selected projects}}.",
   "Unsubscribe": "Unsubscribe",
   "Platforms": "Platforms",
-  "Available for Projects": "Available for Projects",
   "Select projects": "Select projects",
   "Cache": "Cache",
   "Table renamed": "Table renamed",
