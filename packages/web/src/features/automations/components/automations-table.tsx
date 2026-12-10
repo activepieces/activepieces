@@ -127,7 +127,7 @@ export const AutomationsTable = ({
               {t('Updated')}
             </TableHead>
             {kind === 'flow' && (
-              <TableHead className={cn(HEAD, 'w-32')}>{t('On')}</TableHead>
+              <TableHead className={cn(HEAD, 'w-48')}>{t('On')}</TableHead>
             )}
             {kind === 'agent' && (
               <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
@@ -170,8 +170,6 @@ export const AutomationsTable = ({
                         pinned={isPinned(item.id)}
                         onTogglePin={() => onTogglePin(item.id)}
                         onOpen={onOpen}
-                        failedCount={failedCounts.get(item.id)}
-                        failedSince={failedSince}
                       />
                     </TableCell>
                     {columns.folder && (
@@ -192,7 +190,14 @@ export const AutomationsTable = ({
                     </TableCell>
                     {item.type === 'flow' && (
                       <TableCell className="px-2">
-                        <FlowOnCell item={item} />
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FlowOnCell item={item} />
+                          <FailedBadge
+                            flowId={item.id}
+                            count={failedCounts.get(item.id)}
+                            since={failedSince}
+                          />
+                        </div>
                       </TableCell>
                     )}
                     {item.type === 'agent' && (
@@ -237,8 +242,6 @@ export const AutomationsTable = ({
                       pinned={isPinned(item.id)}
                       onTogglePin={() => onTogglePin(item.id)}
                       onOpen={onOpen}
-                      failedCount={undefined}
-                      failedSince={failedSince}
                       compact
                     />
                     <div className="flex min-w-0 items-center gap-2 text-xs text-gray-11">
@@ -257,7 +260,7 @@ export const AutomationsTable = ({
                     </div>
                     {item.type === 'agent' && <AgentStatus item={item} />}
                     {item.type === 'flow' && (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
                         <FlowOnCell item={item} />
                         <FailedBadge
                           flowId={item.id}
@@ -281,16 +284,12 @@ function NameCell({
   pinned,
   onTogglePin,
   onOpen,
-  failedCount,
-  failedSince,
   compact = false,
 }: {
   item: ListItem;
   pinned: boolean;
   onTogglePin: () => void;
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
-  failedCount: number | undefined;
-  failedSince: string;
   compact?: boolean;
 }) {
   const href = automationsItemHref(item);
@@ -356,9 +355,6 @@ function NameCell({
           />
         </div>
       )}
-      {item.type === 'flow' && !compact && (
-        <FailedBadge flowId={item.id} count={failedCount} since={failedSince} />
-      )}
     </div>
   );
 }
@@ -398,10 +394,14 @@ function FailedBadge({
 function FlowOnCell({ item }: { item: ListItem }) {
   if (item.type !== 'flow') return null;
   if (isNil(item.data.publishedVersionId)) {
-    return <span className="text-gray-11">{t('Not published')}</span>;
+    return (
+      <span className="min-w-0 truncate text-gray-11">
+        {t('Not published')}
+      </span>
+    );
   }
   return (
-    <div className="relative z-10 min-w-0">
+    <div className="relative z-10 shrink-0">
       <FlowStatusToggle flow={item.data} />
     </div>
   );

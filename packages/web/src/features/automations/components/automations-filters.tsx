@@ -96,8 +96,8 @@ export const AutomationsFilters = ({
         <Input
           data-testid="automations-search-input"
           type="search"
-          aria-label={kind === 'flow' ? t('Search flows') : t('Search tables')}
-          placeholder={kind === 'flow' ? t('Search flows') : t('Search tables')}
+          aria-label={searchLabel(kind)}
+          placeholder={searchLabel(kind)}
           value={searchInput}
           onChange={(e) => onSearchChange(e.target.value)}
           className="h-8 pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
@@ -166,3 +166,14 @@ type AutomationsFiltersProps = {
   onClearAllFilters: () => void;
   leading?: ReactNode;
 };
+
+function searchLabel(kind: AutomationsKind): string {
+  switch (kind) {
+    case 'flow':
+      return t('Search flows');
+    case 'table':
+      return t('Search tables');
+    case 'agent':
+      return t('Search agents');
+  }
+}
