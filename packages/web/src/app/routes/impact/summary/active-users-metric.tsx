@@ -24,7 +24,7 @@ export const ActiveUsersMetric = ({ report }: ActiveUsersMetricProps) => {
   return (
     <MetricCard
       icon={Users}
-      title={t('Active Users')}
+      title={t('Active members')}
       value={activeUsers.toLocaleString()}
       description={t('Users actively using the platform')}
       subtitle={t('{rate}% adoption rate ({total} total users)', {

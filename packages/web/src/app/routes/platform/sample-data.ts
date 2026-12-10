@@ -72,16 +72,6 @@ function projectRoles(): ProjectRole[] {
   }));
 }
 
-function defaultProjects(): SampleDefaultProject[] {
-  return [
-    { displayName: 'Company Wide', memberCount: 41 },
-    { displayName: 'Revenue Ops', memberCount: 12 },
-  ].map((entry, index) => ({
-    id: `sample-default-project-${index}`,
-    ...entry,
-  }));
-}
-
 function eventDestinations(): EventDestination[] {
   return [
     {
@@ -264,14 +254,8 @@ export const sampleData = {
   apiKeysPage: () => toPage(apiKeys()),
   auditEventsPage: () => toPage(auditEvents()),
   projectRolesPage: () => toPage(projectRoles()),
-  defaultProjects,
   eventDestinations,
   secretManagers,
   workerGroupsOverview,
 };
 
-export type SampleDefaultProject = {
-  id: string;
-  displayName: string;
-  memberCount: number;
-};

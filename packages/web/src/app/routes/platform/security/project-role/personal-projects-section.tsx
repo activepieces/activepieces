@@ -45,13 +45,9 @@ export function PersonalProjectsSection() {
   const [membersToOffer, setMembersToOffer] = useState(0);
   const isPending = isUpdating || isCreatingMissing || isCheckingMembers;
 
-  const isEnabled = lockedFeature.locked || platform.autoCreatePersonalProjects;
+  const isEnabled = platform.autoCreatePersonalProjects;
 
   const onCheckedChange = async (checked: boolean) => {
-    if (lockedFeature.locked) {
-      lockedFeature.showLockedDialog();
-      return;
-    }
     if (!checked) {
       refetchSummary();
       setOpenDialog('turn-off');
@@ -109,7 +105,7 @@ export function PersonalProjectsSection() {
         <ItemActions>
           <Switch
             checked={isEnabled}
-            disabled={isPending}
+            disabled={isPending || lockedFeature.locked}
             aria-label={t('Auto-create personal projects')}
             onCheckedChange={onCheckedChange}
             {...adminControl(AdminControl.PROJECTS_AUTO_PERSONAL_TOGGLE)}

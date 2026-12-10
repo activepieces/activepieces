@@ -6,6 +6,7 @@ import { TelemetrySettings } from '@/app/routes/platform/infra/configurations';
 import { DefaultProjectsSection } from '@/app/routes/platform/security/project-role/default-projects-section';
 import { PersonalProjectsSection } from '@/app/routes/platform/security/project-role/personal-projects-section';
 import { AppearanceSection } from '@/app/routes/platform/setup/general/appearance-section';
+import { LockedFeatureRow } from '@/features/billing';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -26,6 +27,11 @@ export const GeneralPage = () => {
         title={t('New members')}
         description={t('Where people land when they join.')}
       >
+        <LockedFeatureRow
+          unlocked={platform.plan.projectRolesEnabled}
+          featureKey="CUSTOM_ROLES"
+          line={t('Changing where new members land is locked.')}
+        />
         <PersonalProjectsSection />
         <DefaultProjectsSection />
       </AdminSection>

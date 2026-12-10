@@ -150,7 +150,7 @@ const PieceSetDetailsPage = () => {
             <SettingsRow
               title={t('Include new apps')}
               description={t(
-                'Applies only to pieces that don’t exist yet — actions are governed per piece below.',
+                'Applies only to apps added later. Set actions per app below.',
               )}
             >
               <Switch

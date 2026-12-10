@@ -108,9 +108,6 @@ function UsageBody({
         period={view.period}
         ranges={ranges}
         history={history}
-        note={usageAdapters.creditsNote({
-          managedCredits: totals.managedCredits,
-        })}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -18,21 +18,22 @@ import { billingUtils } from '../../utils/billing-utils';
 
 const HIDE_WHEN_UNLIMITED: UsageMetricKey[] = ['active-flows', 'team-projects'];
 
-export function FeatureUsageCards({
-  platformSubscription,
-  cardClassName,
-  exclude = [],
-}: {
-  platformSubscription: PlatformBillingInformation;
-  cardClassName?: string;
-  exclude?: UsageMetricKey[];
-}) {
-  const metrics = resolveUsageMetrics(platformSubscription).filter(
+export function featureUsageMetrics(
+  info: PlatformBillingInformation,
+  exclude: UsageMetricKey[] = [],
+): UsageMetric[] {
+  return resolveUsageMetrics(info).filter(
     (metric) => !exclude.includes(metric.key),
   );
-  if (metrics.length === 0) {
-    return null;
-  }
+}
+
+export function FeatureUsageCards({
+  metrics,
+  cardClassName,
+}: {
+  metrics: UsageMetric[];
+  cardClassName?: string;
+}) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {metrics.map((metric) => (

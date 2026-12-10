@@ -32,6 +32,7 @@ import {
   LicenseKey,
   UsersCard,
   FeatureUsageCards,
+  featureUsageMetrics,
   ProjectsUsageTable,
   billingMutations,
   billingUtils,
@@ -113,6 +114,10 @@ function PlanTab({ platform, info }: PlanTabProps) {
     info.plan.plan === PlanName.FREE_LEGACY;
   const hasLicenseKey = !isNil(platform.plan.licenseKey);
   const isTrialKeySection = isCloud && !hasLicenseKey;
+  const planLimitMetrics = featureUsageMetrics(
+    info,
+    isNil(seatsFeature) ? ['credits'] : ['credits', 'users'],
+  );
   const licenseKeyCopy = licenseKeySectionCopy({
     hasLicenseKey,
     isCloud,
@@ -199,7 +204,7 @@ function PlanTab({ platform, info }: PlanTabProps) {
             <BillingSection
               title={t('Seats')}
               description={t(
-                'Manage how many members can join your platform. New seats are available immediately.',
+                'How many members can join your organization. New seats are available immediately.',
               )}
             >
               <UsersCard
@@ -211,7 +216,7 @@ function PlanTab({ platform, info }: PlanTabProps) {
           </>
         )}
 
-        {!isCommunity && (
+        {!isCommunity && planLimitMetrics.length > 0 && (
           <>
             <Separator />
             <BillingSection
@@ -221,11 +226,8 @@ function PlanTab({ platform, info }: PlanTabProps) {
               )}
             >
               <FeatureUsageCards
-                platformSubscription={info}
+                metrics={planLimitMetrics}
                 cardClassName={adminSurface.card}
-                exclude={
-                  isNil(seatsFeature) ? ['credits'] : ['credits', 'users']
-                }
               />
             </BillingSection>
           </>

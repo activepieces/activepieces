@@ -4,6 +4,7 @@ import {
   AppConnectionWithoutSensitiveData,
   MAX_PLATFORM_APP_CONNECTION_OWNERS,
   PlatformAppConnectionsListItem,
+  ProjectWithLimits,
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
@@ -50,10 +51,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { LockedGem, useLockedFeature } from '@/features/billing';
-import {
-  EditGlobalConnectionDialog,
-  globalConnectionsMutations,
-} from '@/features/connections';
+import { globalConnectionsMutations } from '@/features/connections';
 import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
 import { platformAppConnectionsQueries } from '@/features/platform-admin/hooks/platform-app-connections-hooks';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
@@ -65,6 +63,9 @@ import {
 } from '@/lib/bulk-delete-failure-toast';
 import { formatUtils } from '@/lib/format-utils';
 import { successToast } from '@/lib/success-toast';
+import { cn } from '@/lib/utils';
+
+import { EditConnectionSharingDialog } from './connection-sharing';
 
 export default function PlatformConnectionsPage() {
   const {
@@ -87,7 +88,7 @@ export default function PlatformConnectionsPage() {
   });
   const bulkDelete =
     globalConnectionsMutations.useBulkDeleteGlobalConnections(refetch);
-  const totalProjects = projects?.length ?? 0;
+  const liveProjects = projects ?? [];
 
   const filters: DataTableFilters<
     keyof PlatformAppConnectionsListItem | 'ownerIds'
@@ -165,11 +166,19 @@ export default function PlatformConnectionsPage() {
               showTooltip={false}
               size="sm"
             />
-            <TextWithTooltip tooltipMessage={row.original.displayName}>
-              <span className="truncate max-w-[160px] 2xl:max-w-[260px]">
-                {row.original.displayName}
+            <div className="flex min-w-0 flex-col">
+              <TextWithTooltip tooltipMessage={row.original.displayName}>
+                <span className="truncate max-w-[240px] 2xl:max-w-[360px]">
+                  {row.original.displayName}
+                </span>
+              </TextWithTooltip>
+              <span className="flex flex-wrap items-center gap-x-3 text-xs text-gray-11 md:hidden">
+                <StatusDot status={row.original.status}>
+                  {formatUtils.convertEnumToHumanReadable(row.original.status)}
+                </StatusDot>
+                <ScopeCell connection={row.original} projects={liveProjects} />
               </span>
-            </TextWithTooltip>
+            </div>
           </div>
         </CopyTextTooltip>
       ),
@@ -201,7 +210,7 @@ export default function PlatformConnectionsPage() {
         />
       ),
       cell: ({ row }) => (
-        <ScopeCell connection={row.original} totalProjects={totalProjects} />
+        <ScopeCell connection={row.original} projects={liveProjects} />
       ),
     },
     {
@@ -244,7 +253,11 @@ export default function PlatformConnectionsPage() {
       id: 'actions',
       size: 96,
       cell: ({ row }) => (
-        <RowActions connection={row.original} onChanged={refetch} />
+        <RowActions
+          connection={row.original}
+          projects={liveProjects}
+          onChanged={refetch}
+        />
       ),
     },
   ];
@@ -256,7 +269,10 @@ export default function PlatformConnectionsPage() {
           <div onClick={(event) => event.stopPropagation()}>
             <DeleteConnectionsDialog
               connections={selectedRows}
-              title={t('Delete connections?')}
+              title={t(
+                '{count, plural, =1 {Delete 1 connection?} other {Delete # connections?}}',
+                { count: selectedRows.length },
+              )}
               message={t(
                 'The selected connections will be deleted. Flows that use them will fail.',
               )}
@@ -348,7 +364,12 @@ export default function PlatformConnectionsPage() {
           </NewConnectionDialog>
         )}
       </AdminPageHeader>
-      <div className="flex flex-col gap-2">
+      <div
+        className={cn(
+          'flex flex-col gap-2',
+          'max-md:[&_tr>*:nth-child(n+3):not(:last-child)]:hidden',
+        )}
+      >
         {owners?.truncated && (
           <p className="text-xs text-gray-11">
             {t('Owner filter is limited to the first {count} owners', {
@@ -384,10 +405,10 @@ export default function PlatformConnectionsPage() {
 
 function ScopeCell({
   connection,
-  totalProjects,
+  projects,
 }: {
   connection: PlatformAppConnectionsListItem;
-  totalProjects: number;
+  projects: LiveProject[];
 }) {
   if (connection.scope !== AppConnectionScope.PLATFORM) {
     const project = connection.projects[0];
@@ -402,10 +423,13 @@ function ScopeCell({
     );
   }
   const count = connection.projectIds.length;
+  const reachesAllProjects =
+    projects.length > 0 &&
+    projects.every((project) => connection.projectIds.includes(project.id));
   const label =
     count === 0
       ? t('No projects')
-      : totalProjects > 0 && count >= totalProjects
+      : reachesAllProjects
       ? t('All projects')
       : t('{count, plural, =1 {1 project} other {# projects}}', { count });
   const names = connection.projects.map((project) => getProjectName(project));
@@ -445,20 +469,22 @@ function ScopeCell({
 
 function RowActions({
   connection,
+  projects,
   onChanged,
 }: {
   connection: PlatformAppConnectionsListItem;
+  projects: LiveProject[];
   onChanged: () => void;
 }) {
   if (connection.scope === AppConnectionScope.PLATFORM) {
     return (
       <div className="flex items-center justify-end gap-1">
-        <EditGlobalConnectionDialog
+        <EditConnectionSharingDialog
           connectionId={connection.id}
           currentName={connection.displayName}
           projectIds={connection.projectIds}
           preSelectForNewProjects={connection.preSelectForNewProjects ?? false}
-          userHasPermissionToEdit={true}
+          projects={projects}
           onEdit={onChanged}
         />
         <ReconnectButtonDialog
@@ -484,3 +510,5 @@ function RowActions({
     </div>
   );
 }
+
+type LiveProject = Pick<ProjectWithLimits, 'id' | 'type' | 'displayName'>;

@@ -15,7 +15,7 @@ const ProjectRolePage = () => {
   const roles = isSample ? sampleData.projectRolesPage() : data;
 
   return (
-    <AdminPage width="content">
+    <AdminPage>
       <AdminPageHeader />
       <RolesCard
         projectRoles={roles}

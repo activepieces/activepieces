@@ -9,11 +9,9 @@ import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import { Item, ItemContent, ItemTitle } from '@/components/ui/item';
-import { LockedGem, useLockedFeature } from '@/features/billing';
+import { useLockedFeature } from '@/features/billing';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { platformHooks } from '@/hooks/platform-hooks';
-
-import { sampleData } from '../../sample-data';
 
 import { AddDefaultProjectsDialog } from './add-default-projects-dialog';
 
@@ -42,27 +40,17 @@ export function DefaultProjectsSection() {
     setIsDialogOpen(false);
   };
 
-  const defaultProjects: DefaultProject[] = lockedFeature.locked
-    ? sampleData.defaultProjects()
-    : teamProjects
-        .filter((project) => platform.defaultProjectIds.includes(project.id))
-        .map((project) => ({
-          id: project.id,
-          displayName: project.displayName,
-          memberCount: project.analytics.totalUsers,
-        }));
+  const defaultProjects = teamProjects
+    .filter((project) => platform.defaultProjectIds.includes(project.id))
+    .map((project) => ({
+      id: project.id,
+      displayName: project.displayName,
+      memberCount: project.analytics.totalUsers,
+    }));
   const visibleProjects = showsAll
     ? defaultProjects
     : defaultProjects.slice(0, VISIBLE_PROJECT_LIMIT);
   const hiddenCount = defaultProjects.length - visibleProjects.length;
-
-  const openDialog = () => {
-    if (lockedFeature.locked) {
-      lockedFeature.showLockedDialog();
-      return;
-    }
-    setIsDialogOpen(true);
-  };
 
   const removeDefaultProject = async (projectId: string) => {
     await setDefaultProjects({ add: [], remove: [projectId] });
@@ -79,17 +67,18 @@ export function DefaultProjectsSection() {
             {t('New members join these as Editors.')}
           </p>
         </div>
-        <AnimatedIconButton
-          icon={PlusIcon}
-          iconSize={16}
-          size="sm"
-          variant="outline"
-          className="shrink-0"
-          onClick={openDialog}
-        >
-          {lockedFeature.locked && <LockedGem />}
-          {t('Add project')}
-        </AnimatedIconButton>
+        {!lockedFeature.locked && (
+          <AnimatedIconButton
+            icon={PlusIcon}
+            iconSize={16}
+            size="sm"
+            variant="outline"
+            className="shrink-0"
+            onClick={() => setIsDialogOpen(true)}
+          >
+            {t('Add project')}
+          </AnimatedIconButton>
+        )}
       </div>
       {defaultProjects.length === 0 ? (
         <Item variant="outline" size="sm" className="bg-panel">
@@ -114,12 +103,7 @@ export function DefaultProjectsSection() {
                   {t('projectMemberCount', { count: project.memberCount })}
                 </span>
                 <span className="flex w-8 shrink-0 justify-center">
-                  {lockedFeature.locked ? (
-                    removeIconButton({
-                      projectName: project.displayName,
-                      onClick: lockedFeature.showLockedDialog,
-                    })
-                  ) : (
+                  {!lockedFeature.locked && (
                     <RemoveDefaultProjectButton
                       projectName={project.displayName}
                       onRemove={() => removeDefaultProject(project.id)}
@@ -172,39 +156,21 @@ function RemoveDefaultProjectButton({
       pendingText={t('Removing…')}
       mutationFn={onRemove}
     >
-      {removeIconButton({ projectName })}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-gray-11"
+        aria-label={t('Remove {project}', { project: projectName })}
+      >
+        <X className="size-4" />
+      </Button>
     </ConfirmationDeleteDialog>
-  );
-}
-
-function removeIconButton({ projectName, onClick }: RemoveIconButtonParams) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className="text-gray-11"
-      aria-label={t('Remove {project}', { project: projectName })}
-      onClick={onClick}
-    >
-      <X className="size-4" />
-    </Button>
   );
 }
 
 const VISIBLE_PROJECT_LIMIT = 5;
 
-type RemoveIconButtonParams = {
-  projectName: string;
-  onClick?: () => void;
-};
-
 type RemoveDefaultProjectButtonProps = {
   projectName: string;
   onRemove: () => Promise<void>;
-};
-
-type DefaultProject = {
-  id: string;
-  displayName: string;
-  memberCount: number;
 };

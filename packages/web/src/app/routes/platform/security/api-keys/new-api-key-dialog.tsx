@@ -95,7 +95,7 @@ export const NewApiKeyDialog = ({
           {!apiKey && (
             <DialogDescription>
               {t(
-                'Create a new API key for programmatic access to the platform.',
+                'Create an API key for programmatic access to your organization.',
               )}
             </DialogDescription>
           )}

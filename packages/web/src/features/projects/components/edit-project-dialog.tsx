@@ -182,11 +182,11 @@ const EditProjectForm = ({
           }}
           render={({ field }) => (
             <FormItem>
-              <Label htmlFor="displayName">{t('Project Name')}</Label>
+              <Label htmlFor="displayName">{t('Name')}</Label>
               <Input
                 {...field}
                 id="displayName"
-                placeholder={t('Project Name')}
+                placeholder={t('Name')}
               />
               <FormMessage />
             </FormItem>
@@ -221,7 +221,7 @@ const EditProjectForm = ({
               render={({ field }) => (
                 <FormItem className="flex items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="sensitive">{t('Sensitive Project')}</Label>
+                    <Label htmlFor="sensitive">{t('Sensitive project')}</Label>
                     <FormDescription>
                       {t(
                         'When enabled, publishing flows in this project requires approval.',
@@ -245,7 +245,7 @@ const EditProjectForm = ({
             name="globalConnectionExternalIds"
             render={({ field }) => (
               <FormItem>
-                <Label>{t('Global Connections')}</Label>
+                <Label>{t('Connections shared with this project')}</Label>
                 <MultiSelectPieceProperty
                   placeholder={t('Select global connections')}
                   options={globalConnections.map((connection) => ({

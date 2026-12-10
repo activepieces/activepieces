@@ -115,7 +115,7 @@ const SamlSetup = ({
       <AdminPageHeader
         title={t('Single sign-on')}
         description={t('Connect a SAML 2.0 identity provider.')}
-        back={{ label: t('Authentication'), to: ssoPaths.authentication }}
+        back={{ label: t('Sign-in'), to: ssoPaths.authentication }}
         resources={adminPageResources.sso}
       />
       <SettingsPanel>
@@ -167,7 +167,7 @@ const RemoveSamlSetupRow = ({
       <SettingsRow
         title={t('Delete SAML setup')}
         description={t(
-          'Deletes the SAML setup. Your verified domain stays, so you can set it up again later. To pause single sign-on instead, turn it off on the Authentication page.',
+          'Deletes the SAML setup. Your verified domain stays, so you can set it up again later. To pause single sign-on instead, turn it off on the Sign-in page.',
         )}
       >
         <ConfirmationDeleteDialog
