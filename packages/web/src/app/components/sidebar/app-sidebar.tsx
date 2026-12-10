@@ -182,7 +182,7 @@ function AppHeader() {
   return (
     <SidebarHeader className="gap-0 overflow-hidden">
       <SidebarMenu>
-        <SidebarMenuItem>
+        <SidebarMenuItem className="max-md:flex max-md:items-center max-md:gap-1">
           {brandButton}
           <HeaderActions>
             <HeaderIconButton
@@ -279,7 +279,7 @@ function HeaderActions({ children }: { children: React.ReactNode }) {
   return (
     <div
       inert={state === 'collapsed' && !isMobile}
-      className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] items-center justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
+      className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] shrink-0 items-center max-md:static justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
     >
       {children}
     </div>
@@ -371,7 +371,7 @@ function HeaderIconButton({
 }
 
 const BRAND_BUTTON =
-  'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
+  'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5 max-md:min-w-0 max-md:flex-1 max-md:pr-1.5';
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;

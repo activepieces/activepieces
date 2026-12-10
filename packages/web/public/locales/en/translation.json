@@ -4846,6 +4846,7 @@
   "record": "record",
   "records": "records",
   "recordsImported": "{count, plural, =1 {1 record imported} other {# records imported}}",
+  "Search pages, flows, tables…": "Search pages, flows, tables…",
   "Project color": "Project color",
   "View all {count} connections that need attention": "View all {count} connections that need attention",
   "Each flow sends at most one failure email a day. Other failures arrive in a daily summary.": "Each flow sends at most one failure email a day. Other failures arrive in a daily summary.",

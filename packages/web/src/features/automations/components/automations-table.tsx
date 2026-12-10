@@ -170,7 +170,7 @@ export const AutomationsTable = ({
                         onCheckedChange={() => onToggleItem(item)}
                       />
                     </TableCell>
-                    <TableCell className="px-2 py-1.5">
+                    <TableCell className="w-full max-w-0 px-2 py-1.5">
                       <NameCell
                         item={item}
                         pinned={isPinned(item.id)}

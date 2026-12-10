@@ -395,7 +395,7 @@ function AppConnectionsPage() {
                 onOpenChange={setShowBulkDelete}
               >
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   className="text-danger-11 hover:text-danger-11"
                   disabled={!!bulkDeleteReason}

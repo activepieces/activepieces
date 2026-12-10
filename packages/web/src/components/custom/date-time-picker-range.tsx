@@ -314,7 +314,7 @@ export function DateTimePickerWithRange({
               {t('Time range')}
             </div>
 
-            <div className="flex gap-3 items-center px-2 mb-2">
+            <div className="flex flex-wrap gap-3 items-center px-2 mb-2">
               <TimePicker
                 date={timeDate.from}
                 name="from"
