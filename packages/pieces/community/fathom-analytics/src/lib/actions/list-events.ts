@@ -1,63 +1,53 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { fathomAuth, FATHOM_API_BASE } from '../auth';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { fathomAuth } from '../auth';
+import { fathomClient, fathomInput, FathomEvent, FathomList } from '../common/client';
+import { fathomProps } from '../common/props';
+import { fathomSchemas } from '../common/schemas';
 
 export const listEvents = createAction({
   name: 'list_events',
   displayName: 'List Events',
-  description: 'List all custom events (goals) for a specific site.',
+  description: 'List the custom events tracked on a site, sorted by name. Fathom returns up to 1000 events per page.',
   audience: 'both',
-  aiMetadata: { description: 'List the custom events (conversion goals) defined on a Fathom Analytics site, identified by site ID, with optional cursor pagination and a per-page limit. Use it to discover event IDs and names before aggregating event metrics or creating new goals. Read-only and safe to repeat.', idempotent: true },
+  classification: 'SEARCH',
+  aiMetadata: {
+    description:
+      'List the custom events tracked on a Fathom Analytics site, sorted by name, up to 1000 per page. Events have no ID: the event name is the identifier used by Get Event Stats and Create Event. When has_more is true, call again with starting_after set to the last event name. Read-only and safe to repeat.',
+    idempotent: true,
+  },
   auth: fathomAuth,
+  outputSchema: fathomSchemas.eventList,
   props: {
-    site_id: Property.ShortText({
-      displayName: 'Site ID',
-      description: 'The unique identifier for the Fathom site.',
-      required: true,
-    }),
+    site_id: fathomProps.site(),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Number of events to return (1–100). Default is 10.',
+      description: 'No longer used: Fathom ignores it and returns up to 1000 events per page.',
       required: false,
-      defaultValue: 10,
     }),
     starting_after: Property.ShortText({
       displayName: 'Starting After (Cursor)',
-      description: 'Cursor for forward pagination — the last event ID from the previous page.',
+      description: 'Cursor for the next page — the last event name from the previous page.',
       required: false,
     }),
     ending_before: Property.ShortText({
       displayName: 'Ending Before (Cursor)',
-      description: 'Cursor for backward pagination — the first event ID from the previous page.',
+      description: 'Cursor for the previous page — the first event name of the current page.',
       required: false,
     }),
   },
-  async run(context) {
-    const { auth, propsValue } = context;
-    const params: Record<string, string> = {};
-
-    if (propsValue.limit != null) params['limit'] = String(propsValue.limit);
-    if (propsValue.starting_after) params['starting_after'] = propsValue.starting_after;
-    if (propsValue.ending_before) params['ending_before'] = propsValue.ending_before;
-
-    const response = await httpClient.sendRequest<{
-      data: Array<{
-        id: string;
-        object: string;
-        name: string;
-        site_id: string;
-        created_at: string;
-      }>;
-      has_more: boolean;
-    }>({
+  async run({ auth, propsValue }) {
+    const startingAfter = propsValue.starting_after?.trim();
+    const endingBefore = propsValue.ending_before?.trim();
+    if (startingAfter && endingBefore) {
+      throw new Error('Fill in either Starting After or Ending Before, not both.');
+    }
+    return fathomClient.request<FathomList<FathomEvent>>({
+      token: auth.secret_text,
       method: HttpMethod.GET,
-      url: `${FATHOM_API_BASE}/sites/${propsValue.site_id}/events`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: params,
+      path: ['sites', fathomInput.requireText({ value: propsValue.site_id, label: 'Site ID' }), 'events'],
+      query: { starting_after: startingAfter, ending_before: endingBefore },
+      operation: 'list events',
     });
-
-    return response.body;
   },
 });

@@ -8,6 +8,23 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Fathom Analytics 0.2.0: Get Aggregation is builder only, Create Event sets the event currency, and some saved inputs now fail
+
+- **Get Aggregation** is now available only in the flow builder. AI agents and MCP clients use the new **Get Pageview Stats** and **Get Event Stats** actions instead.
+- **Field Grouping** in Get Aggregation is now a multi-select. Steps saved with one value keep working. The `browser_version` option is removed because Fathom rejects it; a step that still uses it now fails with a clear error.
+- **Limit** in Get Aggregation no longer defaults to 20. When it is empty, Fathom returns up to 500 grouped rows.
+- A pageview report in Get Aggregation with no site ID now fails before the request with "Site ID (for Pageviews) is required." instead of Fathom's 400.
+- **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the report's timezone (the site's, or the Timezone field when it is set), and a date alone in Date To means the end of that day.
+- **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. It needs a **Currency** (pick "None" for no value), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
+- **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint.
+
+#### What you need to do
+
+- If an AI agent or MCP setup called Get Aggregation as a tool, switch it to Get Pageview Stats or Get Event Stats.
+- If a step groups by `browser_version`, pick another grouping such as `browser`.
+- If a Get Aggregation step relied on the 20-row default, set Limit to 20.
+- Open each Create Event step, pick a Currency, and remap any later step that used its `id`, `site_id` or `created_at`.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
