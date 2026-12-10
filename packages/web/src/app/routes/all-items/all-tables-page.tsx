@@ -1,8 +1,12 @@
+import { UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { ProjectFilter } from '@/components/custom/project-filter';
+import { ProjectPickerButton } from '@/components/custom/project-picker-button';
 import { SearchInput } from '@/components/custom/search-input';
 import { SortMenu } from '@/components/custom/sort-menu';
 import { ViewToggle } from '@/components/custom/view-toggle';
@@ -13,34 +17,42 @@ import {
   AllItemsStatus,
   AllItemsTableSkeleton,
   ItemCardsSkeleton,
+  ProjectSection,
   TableCard,
   TableItem,
-  ProjectSection,
   allItemsEntries,
   allItemsHooks,
   allItemsToolbar,
+  useAllItemsPins,
   useAllItemsView,
 } from '@/features/all-items';
+import { tableHooks } from '@/features/tables';
 
 export function AllTablesPage() {
   const navigate = useNavigate();
   const { projects, items, isLoading, isError, refetch } =
     allItemsHooks.useAllTables();
+  const projectIds = useMemo(
+    () => projects.map((project) => project.id),
+    [projects],
+  );
+  const pins = useAllItemsPins(projectIds);
   const view = useAllItemsView({
     items,
     projects,
     nameOf,
     projectIdOf,
   });
+  const createTable = tableHooks.useCreateTable(UncategorizedFolderId);
 
   const entries = useMemo(
     () =>
       allItemsEntries.arrange({
         entries: view.matching.map(toEntry),
         sort: view.sort,
-        rank: notPinned,
+        rank: pins.rank,
       }),
-    [view.matching, view.sort],
+    [view.matching, view.sort, pins.rank],
   );
   const open = (entry: AllItemsEntry) => navigate(allItemsEntries.path(entry));
 
@@ -78,7 +90,23 @@ export function AllTablesPage() {
           />
         </>
       }
-      action={null}
+      action={
+        <ProjectPickerButton
+          projects={view.projectOptions}
+          pending={createTable.isPending}
+          onCreate={(projectId) =>
+            createTable.mutate(
+              { name: t('New table'), projectId },
+              { onError: () => toast.error(t('Failed to create table')) },
+            )
+          }
+          size="sm"
+          className="px-3.5 text-gray-11"
+          icon={<Plus size={15} />}
+          label={t('New table')}
+          testId="all-items-new-table"
+        />
+      }
     >
       {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
         <AllItemsStatus
@@ -103,7 +131,12 @@ export function AllTablesPage() {
           onRetry={refetch}
         />
       ) : view.renderedView === 'table' ? (
-        <AllItemsList key={view.listKey} entries={entries} onOpen={open} />
+        <AllItemsList
+          key={view.listKey}
+          entries={entries}
+          pins={pins}
+          onOpen={open}
+        />
       ) : (
         allItemsEntries.groupByProject({ entries, projects }).map((group) => (
           <ProjectSection
@@ -137,8 +170,4 @@ function projectIdOf(item: TableItem): string {
 
 function toEntry(item: TableItem): AllItemsEntry {
   return { kind: 'table', item };
-}
-
-function notPinned(): number {
-  return Number.POSITIVE_INFINITY;
 }

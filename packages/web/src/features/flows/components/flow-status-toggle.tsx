@@ -31,7 +31,7 @@ const FlowStatusToggle = ({ flow, onStatusChanged }: FlowStatusToggleProps) => {
       : flow;
   const isFlowOn = currentFlow.status === FlowStatus.ENABLED;
 
-  const { checkAccess } = useAuthorization();
+  const { checkAccess } = useAuthorization(flow.projectId);
   const userHasPermissionToToggleFlowStatus = checkAccess(
     Permission.UPDATE_FLOW_STATUS,
   );
