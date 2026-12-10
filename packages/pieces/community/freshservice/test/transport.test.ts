@@ -25,7 +25,7 @@ describe('transport', () => {
     const dispatcher = { name: 'verified-tls-agent' };
     vi.spyOn(freshserviceTransport, 'getDispatcher').mockResolvedValue(dispatcher);
     const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
-    await freshserviceApiCall({ method: HttpMethod.GET, endpoint: 'tickets', auth: auth as never });
+    await freshserviceApiCall({ method: HttpMethod.GET, endpoint: 'tickets', auth });
     const [request, options] = send.mock.calls[0];
     expect(options).toEqual({ dispatcher });
     expect(request).toMatchObject({ followRedirects: false, redactBodyInErrors: true, url: 'https://acme.freshservice.com/api/v2/tickets' });

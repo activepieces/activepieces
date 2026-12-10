@@ -28,6 +28,10 @@ function okResponse(body: unknown) {
   return { status: 200, headers: {}, body };
 }
 
+function readId(item: unknown): unknown {
+  return typeof item === 'object' && item !== null && 'id' in item ? item.id : undefined;
+}
+
 function makeStore(initial: Record<string, unknown>) {
   const data: Record<string, unknown> = { ...initial };
   return {
@@ -176,13 +180,13 @@ describe('triggers', () => {
 
   it('updated ticket requests oldest-first and returns every record when the last page is short', async () => {
     const lastPoll = Date.parse('2026-10-01T00:00:00Z');
-    const rows = (count: number, offset: number) =>
+    const rows = ({ count, offset }: { count: number; offset: number }) =>
       Array.from({ length: count }, (_, i) => ({ id: offset + i, updated_at: new Date(lastPoll + (offset + i + 1) * 1000).toISOString() }));
     const spy = vi
       .spyOn(httpClient, 'sendRequest')
-      .mockResolvedValueOnce(okResponse({ tickets: rows(100, 0) }))
-      .mockResolvedValueOnce(okResponse({ tickets: rows(100, 100) }))
-      .mockResolvedValueOnce(okResponse({ tickets: rows(7, 200) }));
+      .mockResolvedValueOnce(okResponse({ tickets: rows({ count: 100, offset: 0 }) }))
+      .mockResolvedValueOnce(okResponse({ tickets: rows({ count: 100, offset: 100 }) }))
+      .mockResolvedValueOnce(okResponse({ tickets: rows({ count: 7, offset: 200 }) }));
     const result = await updatedTicket.run({ auth, propsValue: {}, store: makeStore({ lastPoll }), files: {} });
     expect(result).toHaveLength(207);
     expect(spy).toHaveBeenCalledTimes(3);
@@ -198,7 +202,7 @@ describe('triggers', () => {
     const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () =>
       okResponse({
         tickets: Array.from({ length: 100 }, () => ({ id: ++n, updated_at: new Date(lastPoll + n * 1000).toISOString() })),
-      }) as never
+      }),
     );
     await expect(updatedTicket.run({ auth, propsValue: {}, store, files: {} })).rejects.toThrow(
       /More than 20000 Freshservice records changed since the last poll/
@@ -217,7 +221,7 @@ describe('triggers', () => {
       .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at(5) }, { id: 2, updated_at: at(5) }] }))
       .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at(5) }, { id: 2, updated_at: at(5) }] }))
       .mockResolvedValueOnce(okResponse({ tickets: [{ id: 2, updated_at: at(9) }] }));
-    const ids = async () => (await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).map((item) => (item as { id: number }).id);
+    const ids = async () => (await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).map(readId);
     expect(await ids()).toEqual([1]);
     expect(await ids()).toEqual([2]);
     expect(await ids()).toEqual([]);
