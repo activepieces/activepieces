@@ -50,13 +50,9 @@ export const platformPiecesMutations = {
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async ({
-        successMessage: _successMessage,
-        ...request
-      }: {
+      mutationFn: async (request: {
         pieceSelectorConfig: PieceSelectorConfig | null;
         pinnedPieces: string[];
-        successMessage?: string;
       }) => {
         await platformApi.update(request, platformId);
         await refetch();

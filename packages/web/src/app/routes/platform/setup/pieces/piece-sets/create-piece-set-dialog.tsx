@@ -29,7 +29,7 @@ import { pieceSetMutations } from '@/features/piece-sets';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-const formSchema = CreatePieceSetRequestBody;
+const formSchema = CreatePieceSetRequestBody.pick({ name: true });
 
 type FormValues = z.infer<typeof formSchema>;
 
