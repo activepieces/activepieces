@@ -55,7 +55,7 @@ describe('projectDeleteUtils.describeFailures', () => {
         failure(name, defaultProjectError),
       ),
       expected:
-        'Alpha, Beta and Gamma are default projects. Remove them in Roles & Access first.',
+        'Alpha, Beta and Gamma are default projects. Remove them from default projects in Admin › General first.',
     },
     {
       name: 'names three of five failed projects, then counts the rest',

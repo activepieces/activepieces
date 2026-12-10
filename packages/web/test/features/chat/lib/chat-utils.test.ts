@@ -295,16 +295,16 @@ describe('chatUtils — tool pill active/done labels', () => {
   it('names admin reads and guides by the page they touch', () => {
     const read = toolPart('ap_platform_read', { path: '/api/v1/api-keys' });
     expect(chatUtils.formatToolActionName({ part: read })).toBe(
-      'Checking the API Keys page',
+      'Checking the API keys page',
     );
     expect(chatUtils.formatToolDoneTitle({ part: read })).toBe(
-      'Checked the API Keys page',
+      'Checked the API keys page',
     );
     const guide = toolPart('ap_platform_guide', {
       page: 'admin-guide/guides/permissions',
     });
     expect(chatUtils.formatToolDoneTitle({ part: guide })).toBe(
-      'Checked the Users guide',
+      'Checked the Members guide',
     );
   });
 
