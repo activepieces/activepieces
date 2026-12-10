@@ -56,9 +56,7 @@ export function AccountRow({
         <span id={labelId} className="text-sm font-medium text-gray-12">
           {label}
         </span>
-        {value && (
-          <div className="min-w-0 text-sm text-gray-11">{value}</div>
-        )}
+        {value && <div className="min-w-0 text-sm text-gray-11">{value}</div>}
         {description && (
           <div className="text-sm text-gray-11 text-pretty">{description}</div>
         )}

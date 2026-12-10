@@ -284,10 +284,14 @@ export const ChatNotFound = () => {
       icon={MessageSquareOff}
       title={t("This chat isn't available")}
       description={t(
-        "It may not be published yet, or it was removed. Ask the person who shared it for a new link.",
+        'It may not be published yet, or it was removed. Ask the person who shared it for a new link.',
       )}
       actions={
-        <Button size="lg" variant="outline" onClick={() => window.location.reload()}>
+        <Button
+          size="lg"
+          variant="outline"
+          onClick={() => window.location.reload()}
+        >
           {t('Try again')}
         </Button>
       }

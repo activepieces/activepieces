@@ -258,7 +258,9 @@ function AuthStep({
       <>
         <AuthHeader
           back={<AuthBackButton onClick={() => setStep('method')} />}
-          title={isSignUp ? t('Create your account') : t('Sign in with password')}
+          title={
+            isSignUp ? t('Create your account') : t('Sign in with password')
+          }
         />
         {isSignUp ? (
           <SignUpForm
@@ -297,7 +299,9 @@ function AuthStep({
     <>
       <AuthHeader
         title={
-          isSignUp ? t('Create your account') : t('Sign in or create an account')
+          isSignUp
+            ? t('Create your account')
+            : t('Sign in or create an account')
         }
       />
       {showThirdParty && (
@@ -322,7 +326,9 @@ function AuthStep({
           onClick={() => setStep('password')}
           testId="auth-use-password"
         >
-          {isSignUp ? t('Sign up with a password') : t('Sign in with a password')}
+          {isSignUp
+            ? t('Sign up with a password')
+            : t('Sign in with a password')}
         </AuthTextButton>
       </AuthFooter>
       <LegalNote />
@@ -452,7 +458,9 @@ function EmailStep({
             </FormItem>
           )}
         />
-        <AuthFormError message={form.formState.errors.root?.serverError?.message} />
+        <AuthFormError
+          message={form.formState.errors.root?.serverError?.message}
+        />
         <Button
           type="submit"
           size="lg"
@@ -543,7 +551,9 @@ function NameStep({ onSessionRejected }: NameStepProps) {
             </FormItem>
           )}
         />
-        <AuthFormError message={form.formState.errors.root?.serverError?.message} />
+        <AuthFormError
+          message={form.formState.errors.root?.serverError?.message}
+        />
         <Button
           type="submit"
           size="lg"
@@ -761,7 +771,10 @@ const EmailZodSchema = z.object({
   email: z
     .string()
     .trim()
-    .regex(formatUtils.emailRegex, 'Enter an email address like name@work.com.'),
+    .regex(
+      formatUtils.emailRegex,
+      'Enter an email address like name@work.com.',
+    ),
 });
 
 type EmailSchema = z.infer<typeof EmailZodSchema>;

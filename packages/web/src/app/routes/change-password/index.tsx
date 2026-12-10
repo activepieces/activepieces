@@ -1,6 +1,10 @@
 import { t } from 'i18next';
 
-import { AuthCard, AuthLogo, ChangePasswordForm } from '@/features/authentication';
+import {
+  AuthCard,
+  AuthLogo,
+  ChangePasswordForm,
+} from '@/features/authentication';
 
 const ChangePasswordPage = () => {
   return (

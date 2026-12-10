@@ -93,7 +93,10 @@ VerifyEmail.displayName = 'VerifyEmail';
 
 export { VerifyEmail };
 
-function verifyCopy(state: VerifyState): { title: string; description: string } {
+function verifyCopy(state: VerifyState): {
+  title: string;
+  description: string;
+} {
   switch (state) {
     case 'verifying':
       return {

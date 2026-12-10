@@ -22,7 +22,9 @@ export const templatesHooks = {
         if (type !== TemplateType.OFFICIAL) {
           const all = await templatesApi.list({ type });
           return [
-            ...new Set(all.data.flatMap((template) => template.categories ?? [])),
+            ...new Set(
+              all.data.flatMap((template) => template.categories ?? []),
+            ),
           ].sort((a, b) => a.localeCompare(b));
         }
         const result = await templatesApi.getCategories();

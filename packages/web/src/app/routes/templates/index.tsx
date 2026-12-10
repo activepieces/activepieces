@@ -118,10 +118,7 @@ const TemplatesPage = () => {
         }
       />
       <div
-        className={cn(
-          'flex flex-col gap-6 pt-2',
-          DASHBOARD_CONTENT_PADDING_X,
-        )}
+        className={cn('flex flex-col gap-6 pt-2', DASHBOARD_CONTENT_PADDING_X)}
       >
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <div className="w-full max-w-80">

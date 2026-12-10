@@ -37,9 +37,12 @@ const CheckEmailNote = ({ email, type }: CreateOtpRequestBody) => {
     >
       <p className="text-gray-12 text-pretty">
         {type === OtpType.EMAIL_VERIFICATION
-          ? t('We sent a link to {email}. Open it to finish creating your account.', {
-              email,
-            })
+          ? t(
+              'We sent a link to {email}. Open it to finish creating your account.',
+              {
+                email,
+              },
+            )
           : t('We sent a link to {email}. Open it to set a new password.', {
               email,
             })}

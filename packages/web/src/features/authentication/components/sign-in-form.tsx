@@ -214,7 +214,10 @@ const SignInZodSchema = z.object({
   email: z
     .string()
     .trim()
-    .regex(formatUtils.emailRegex, 'Enter an email address like name@work.com.'),
+    .regex(
+      formatUtils.emailRegex,
+      'Enter an email address like name@work.com.',
+    ),
   password: z.string().min(1, 'Enter your password.'),
 });
 

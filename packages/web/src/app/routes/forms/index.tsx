@@ -30,7 +30,7 @@ export const FormPage = () => {
           icon={FileX}
           title={t("This form isn't available")}
           description={t(
-            "It may not be published yet, or it was removed. Ask the person who shared it for a new link.",
+            'It may not be published yet, or it was removed. Ask the person who shared it for a new link.',
           )}
           actions={
             <Button size="lg" variant="outline" onClick={() => refetch()}>

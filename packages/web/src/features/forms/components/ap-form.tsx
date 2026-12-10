@@ -186,12 +186,13 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
         }
       },
       onError: (error) => {
-        const notFound =
-          api.isError(error) && error.response?.status === 404;
+        const notFound = api.isError(error) && error.response?.status === 404;
         setSubmitResult({
           kind: 'error',
           message: notFound
-            ? t("This form isn't connected to a published flow anymore. Ask the person who shared it for a new link.")
+            ? t(
+                "This form isn't connected to a published flow anymore. Ask the person who shared it for a new link.",
+              )
             : t("Your response couldn't be processed. Try again in a moment."),
         });
         console.error(error);
@@ -210,137 +211,133 @@ const ApForm = ({ form, useDraft }: ApFormProps) => {
             <h1 className="mb-6 text-xl font-semibold tracking-tight text-gray-12 text-balance">
               {form?.title}
             </h1>
-                <div className="flex w-full flex-col gap-4">
-                  {inputs.current.map((input) => {
-                    return (
-                      <FormField
-                        key={input.name}
-                        control={reactForm.control}
-                        name={input.name}
-                        render={({ field }) => (
-                          <>
-                            {input.type === FormInputType.TOGGLE && (
-                              <FormItem className="flex flex-col gap-2 space-y-0">
-                                <div className="flex items-center gap-2">
-                                  <FormControl>
-                                    <Checkbox
-                                      id={input.name}
-                                      data-testid={`form-field-${input.name}`}
-                                      onCheckedChange={(e) => field.onChange(e)}
-                                      checked={field.value === true}
-                                    ></Checkbox>
-                                  </FormControl>
-                                  <FormLabel
-                                    htmlFor={input.name}
-                                    className="flex items-center gap-1"
-                                    showRequiredIndicator={input.required}
-                                  >
-                                    {input.displayName}
-                                  </FormLabel>
-                                </div>
-                                {input.description && (
-                                  <ReadMoreDescription
-                                    text={input.description}
-                                  />
-                                )}
-                                <FormMessage />
-                              </FormItem>
+            <div className="flex w-full flex-col gap-4">
+              {inputs.current.map((input) => {
+                return (
+                  <FormField
+                    key={input.name}
+                    control={reactForm.control}
+                    name={input.name}
+                    render={({ field }) => (
+                      <>
+                        {input.type === FormInputType.TOGGLE && (
+                          <FormItem className="flex flex-col gap-2 space-y-0">
+                            <div className="flex items-center gap-2">
+                              <FormControl>
+                                <Checkbox
+                                  id={input.name}
+                                  data-testid={`form-field-${input.name}`}
+                                  onCheckedChange={(e) => field.onChange(e)}
+                                  checked={field.value === true}
+                                ></Checkbox>
+                              </FormControl>
+                              <FormLabel
+                                htmlFor={input.name}
+                                className="flex items-center gap-1"
+                                showRequiredIndicator={input.required}
+                              >
+                                {input.displayName}
+                              </FormLabel>
+                            </div>
+                            {input.description && (
+                              <ReadMoreDescription text={input.description} />
                             )}
-                            {input.type !== FormInputType.TOGGLE && (
-                              <FormItem className="flex flex-col gap-2 space-y-0">
-                                <FormLabel
-                                  htmlFor={input.name}
-                                  className="flex items-center gap-1"
-                                  showRequiredIndicator={input.required}
-                                >
-                                  {input.displayName}
-                                </FormLabel>
-                                {input.type === FormInputType.TEXT_AREA && (
-                                  <FormControl>
-                                    <Textarea
-                                      {...field}
-                                      name={input.name}
-                                      id={input.name}
-                                      data-testid={`form-field-${input.name}`}
-                                      onChange={field.onChange}
-                                      value={String(field.value ?? '')}
-                                    />
-                                  </FormControl>
-                                )}
-                                {input.type === FormInputType.TEXT && (
-                                  <FormControl>
-                                    <Input
-                                      {...field}
-                                      onChange={field.onChange}
-                                      id={input.name}
-                                      name={input.name}
-                                      data-testid={`form-field-${input.name}`}
-                                      value={String(field.value ?? '')}
-                                    />
-                                  </FormControl>
-                                )}
-                                {input.type === FormInputType.FILE && (
-                                  <FormControl>
-                                    <Input
-                                      name={input.name}
-                                      id={input.name}
-                                      data-testid={`form-field-${input.name}`}
-                                      onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        if (file) {
-                                          field.onChange(file);
-                                        }
-                                      }}
-                                      type="file"
-                                    />
-                                  </FormControl>
-                                )}
-                                {input.description && (
-                                  <ReadMoreDescription
-                                    text={input.description}
-                                  />
-                                )}
-                                <FormMessage />
-                              </FormItem>
-                            )}
-                          </>
+                            <FormMessage />
+                          </FormItem>
                         )}
-                      />
-                    );
-                  })}
-                </div>
-                {submitResult?.kind === 'error' && (
-                  <FormError role="alert" className="mt-4">
-                    {submitResult.message}
-                  </FormError>
-                )}
-                {submitResult?.kind === 'received' && (
-                  <p
-                    role="status"
-                    className="mt-4 flex items-center gap-1.5 text-sm text-success-11"
-                  >
-                    <CircleCheck className="size-4 shrink-0" aria-hidden />
-                    {t('Response sent')}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  size="lg"
-                  className="mt-6 w-full"
-                  loading={isPending}
-                  data-testid="form-submit"
-                >
-                  {t('Submit')}
-                </Button>
+                        {input.type !== FormInputType.TOGGLE && (
+                          <FormItem className="flex flex-col gap-2 space-y-0">
+                            <FormLabel
+                              htmlFor={input.name}
+                              className="flex items-center gap-1"
+                              showRequiredIndicator={input.required}
+                            >
+                              {input.displayName}
+                            </FormLabel>
+                            {input.type === FormInputType.TEXT_AREA && (
+                              <FormControl>
+                                <Textarea
+                                  {...field}
+                                  name={input.name}
+                                  id={input.name}
+                                  data-testid={`form-field-${input.name}`}
+                                  onChange={field.onChange}
+                                  value={String(field.value ?? '')}
+                                />
+                              </FormControl>
+                            )}
+                            {input.type === FormInputType.TEXT && (
+                              <FormControl>
+                                <Input
+                                  {...field}
+                                  onChange={field.onChange}
+                                  id={input.name}
+                                  name={input.name}
+                                  data-testid={`form-field-${input.name}`}
+                                  value={String(field.value ?? '')}
+                                />
+                              </FormControl>
+                            )}
+                            {input.type === FormInputType.FILE && (
+                              <FormControl>
+                                <Input
+                                  name={input.name}
+                                  id={input.name}
+                                  data-testid={`form-field-${input.name}`}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                      field.onChange(file);
+                                    }
+                                  }}
+                                  type="file"
+                                />
+                              </FormControl>
+                            )}
+                            {input.description && (
+                              <ReadMoreDescription text={input.description} />
+                            )}
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      </>
+                    )}
+                  />
+                );
+              })}
+            </div>
+            {submitResult?.kind === 'error' && (
+              <FormError role="alert" className="mt-4">
+                {submitResult.message}
+              </FormError>
+            )}
+            {submitResult?.kind === 'received' && (
+              <p
+                role="status"
+                className="mt-4 flex items-center gap-1.5 text-sm text-success-11"
+              >
+                <CircleCheck className="size-4 shrink-0" aria-hidden />
+                {t('Response sent')}
+              </p>
+            )}
+            <Button
+              type="submit"
+              size="lg"
+              className="mt-6 w-full"
+              loading={isPending}
+              data-testid="form-submit"
+            >
+              {t('Submit')}
+            </Button>
 
-                {markdownResponse && (
-                  <div
-                    className="mt-6 border-t border-gray-6 pt-6"
-                    data-testid="form-response"
-                  >
-                    <ApMarkdown markdown={markdownResponse} />
-                  </div>
-                )}
+            {markdownResponse && (
+              <div
+                className="mt-6 border-t border-gray-6 pt-6"
+                data-testid="form-response"
+              >
+                <ApMarkdown markdown={markdownResponse} />
+              </div>
+            )}
           </form>
         </Form>
         <ShowPoweredBy position="static" show={showPoweredBy ?? false} />

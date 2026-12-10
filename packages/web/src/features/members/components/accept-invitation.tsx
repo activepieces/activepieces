@@ -106,7 +106,11 @@ const AcceptInvitation = () => {
     );
   }
   return (
-    <AuthCard label={t('Join {platformName}', { platformName: invitation.platformName })}>
+    <AuthCard
+      label={t('Join {platformName}', {
+        platformName: invitation.platformName,
+      })}
+    >
       <PlatformLogo invitation={invitation} />
       <h1 className="text-2xl font-semibold tracking-tight text-gray-12 text-balance">
         {t('Join {platformName}', {
