@@ -45,6 +45,6 @@
   "Data to send": "Data to send",
   "New Scheduled Post": "New Scheduled Post",
   "New Published Post": "New Published Post",
-  "Triggers when a new post is scheduled in Hootsuite.": "Triggers when a new post is scheduled in Hootsuite.",
+  "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.": "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.",
   "Triggers when a post is published (sent) in Hootsuite.": "Triggers when a post is published (sent) in Hootsuite."
 }

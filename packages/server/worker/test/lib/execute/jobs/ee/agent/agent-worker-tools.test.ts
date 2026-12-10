@@ -345,6 +345,39 @@ describe('agentWorkerTools', () => {
         })
     })
 
+    describe('ap_execute_action receipt title', () => {
+        const run = async (resultTitle: string) => {
+            const receipts: ActionReceiptEvent[] = []
+            const eventEmitter: AgentEventEmitter = {
+                emitToolProgress: () => {},
+                emitActionPreview: () => {},
+                emitActionReceipt: (data: ActionReceiptEvent) => { receipts.push(data) },
+            }
+            const executeTool = vi.fn().mockResolvedValue(mcpSuccess('added'))
+            const tools = agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: vi.fn().mockResolvedValue({ outcome: 'approved' }), guides: {}, taintState: { tainted: false } })
+            await tools.ap_execute_action.execute({
+                pieceName: 'slack',
+                actionName: 'send_message',
+                input: { channel: 'C01', text: 'Hi' },
+                resultTitle,
+            }, { toolCallId: 'rt1', messages: [], abortSignal: undefined as unknown as AbortSignal })
+            return receipts
+        }
+
+        it('saves the trimmed resultTitle as the receipt title', async () => {
+            const receipts = await run(' Added 6 leads ')
+
+            expect(receipts[0].title).toBe('Added 6 leads')
+        })
+
+        it('leaves the title out when the resultTitle is blank', async () => {
+            const receipts = await run('  ')
+
+            expect(receipts).toHaveLength(1)
+            expect('title' in receipts[0]).toBe(false)
+        })
+    })
+
     describe('ap_execute_action taint gate', () => {
         it('forces the approval gate for a non-read-only action once the turn is tainted', async () => {
             const { eventEmitter } = makeMockEventEmitter()
@@ -810,6 +843,21 @@ describe('agentWorkerTools', () => {
             expect(receipts[0].status).toBe('success')
         })
 
+        it('puts the resultTitle on the receipt as its title, and keeps the heading from title', async () => {
+            const { tools, receipts } = setup()
+            await tools.ap_send_email.execute(
+                { to: [SELF_EMAIL], subject: 'FYI', body: 'hi', title: 'Recap email', doneTitle: 'Sent a recap', resultTitle: ' Sent the recap to me ' },
+                { ...callOptions, toolCallId: 'e-title' },
+            )
+            await tools.ap_send_email.execute(
+                { to: [SELF_EMAIL], subject: 'FYI', body: 'hi', resultTitle: '  ' },
+                { ...callOptions, toolCallId: 'e-blank' },
+            )
+
+            expect(receipts[0]).toMatchObject({ title: 'Sent the recap to me', actionDisplayName: 'Sent a recap' })
+            expect(receipts[1]).not.toHaveProperty('title')
+        })
+
         it('requires confirmation for an external recipient and sends once approved', async () => {
             const { tools, previews, sendEmail, waitForApproval } = setup({ approved: true })
             await tools.ap_send_email.execute(
@@ -842,6 +890,15 @@ describe('agentWorkerTools', () => {
             )
             expect(sendEmail).toHaveBeenCalledOnce()
             expect(receipts[0].status).toBe('failed')
+        })
+
+        it('names a failed send by what it tried to do, not in past tense', async () => {
+            const { tools, receipts } = setup({ sendImpl: async () => ({ sent: false, message: 'rate limit reached' }) })
+            await tools.ap_send_email.execute(
+                { to: [SELF_EMAIL], subject: 'Hi', body: 'hi', title: 'Send a recap', doneTitle: 'Sent a recap' },
+                { ...callOptions, toolCallId: 'e5' },
+            )
+            expect(receipts[0]).toMatchObject({ status: 'failed', actionDisplayName: 'Send a recap' })
         })
     })
 })
@@ -944,6 +1001,145 @@ describe('buildPlanSync', () => {
         expect(next).toMatchObject({ phase: 'building', flowId: 'f1' })
     })
 
+    describe('the setup problem of a broken step', () => {
+        const withProblem = (problem: string | undefined) => ({ structuredContent: { flowId: 'f1', displayName: 'Email triage', flowSteps: [{ name: 'step_1', displayName: 'Classify urgency', state: 'ok' }, { name: 'step_2', displayName: 'Ping me on Slack', state: 'problem', ...(problem === undefined ? {} : { problem }) }] } })
+        const twinsOf = (steps: { name: string, problem?: string }[]) => ({ structuredContent: { flowId: 'f1', displayName: 'Email triage', flowSteps: steps.map(({ name, problem }) => ({ name, displayName: 'Classify urgency', state: 'problem', ...(problem === undefined ? {} : { problem }) })) } })
+        const fixed = result({ flowId: 'f1', name: 'Email triage', steps: [['Classify urgency', 'ok'], ['Ping me on Slack', 'ok']] })
+        const planAt = async ({ phase }: { phase: 'building' | 'failed' }) => {
+            const plans: BuildPlanEvent[] = []
+            const { eventEmitter } = makeMockEventEmitter()
+            const { tools, onFlowToolResult } = agentWorkerTools.createBuildPlanTools({ eventEmitter: { ...eventEmitter, emitBuildPlan: (plan) => { plans.push(plan) } }, getProjectId: () => null })
+            await tools['ap_set_build_plan'].execute?.({ phase, flowName: PLAN.flowName, tagline: PLAN.tagline, iconName: PLAN.iconName, steps: PLAN.steps }, CALL)
+            return { plans, onFlowToolResult }
+        }
+
+        it('goes on its row, and only there, when the build failed', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Choose a Slack connection for this step') })
+
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Slack connection for this step'])
+        })
+
+        it('stays off the rows while the build is still going', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'building' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Choose a Slack connection for this step') })
+
+            expect(plans.at(-1)?.steps.map((step) => step.status)).toEqual(['done', 'in_progress'])
+            expect(plans.at(-1)?.steps.some((step) => 'error' in step)).toBe(false)
+        })
+
+        it('is kept while a later result leaves the same step failed without text, and gone once it is ok', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+            const errors = () => plans.at(-1)?.steps.map((step) => step.error)
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Choose a Slack connection for this step') })
+            onFlowToolResult({ toolName: 'ap_add_step', result: withProblem(undefined) })
+            expect(errors()).toEqual([undefined, 'Choose a Slack connection for this step'])
+
+            onFlowToolResult({ toolName: 'ap_add_step', result: fixed })
+            expect(errors()).toEqual([undefined, undefined])
+        })
+
+        it('stays with its own step when two steps share a label, even after the other one is deleted', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: twinsOf([{ name: 'step_1', problem: 'Fill in Subject' }, { name: 'step_2' }]) })
+            onFlowToolResult({ toolName: 'ap_add_step', result: twinsOf([{ name: 'step_1' }, { name: 'step_2' }]) })
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual(['Fill in Subject', undefined])
+
+            onFlowToolResult({ toolName: 'ap_delete_step', result: twinsOf([{ name: 'step_2' }]) })
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined])
+        })
+
+        it('is dropped for the trigger only when the trigger is updated', () => {
+            const previous = built(twinsOf([{ name: 'trigger', problem: 'Choose a Gmail connection for this step' }, { name: 'step_1', problem: 'Fill in Body' }]))
+            const next = built(twinsOf([{ name: 'trigger' }, { name: 'step_1' }]))
+
+            const kept = buildPlanSync.keepProblems({ previous, built: next, editedStepName: 'trigger' })
+
+            expect(kept.steps.map((step) => step.problem)).toEqual([undefined, 'Fill in Body'])
+        })
+
+        it('treats the first step as the trigger when ap_update_trigger comes back', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: twinsOf([{ name: 'trigger', problem: 'Choose a Gmail connection for this step' }, { name: 'step_1', problem: 'Fill in Body' }]) })
+            onFlowToolResult({ toolName: 'ap_update_trigger', result: twinsOf([{ name: 'trigger' }, { name: 'step_1' }]) })
+
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined, undefined])
+        })
+
+        it('is not kept after ap_apply_flow_operations, which sends its own text', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Choose a Slack connection for this step') })
+            onFlowToolResult({ toolName: 'ap_apply_flow_operations', result: withProblem(undefined) })
+
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined, undefined])
+        })
+
+        it('is dropped only for the step a field edit touched', async () => {
+            const previous = built(twinsOf([{ name: 'step_1', problem: 'Fill in Subject' }, { name: 'step_2', problem: 'Fill in Body' }]))
+            const next = built(twinsOf([{ name: 'step_1' }, { name: 'step_2' }]))
+
+            const kept = buildPlanSync.keepProblems({ previous, built: next, editedStepName: 'step_1' })
+
+            expect(kept.steps.map((step) => step.problem)).toEqual([undefined, 'Fill in Body'])
+        })
+
+        it('is not carried over when the new result reports a problem of its own', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Fill in Channel') })
+            onFlowToolResult({ toolName: 'ap_add_step', result: withProblem('Choose a Slack connection for this step') })
+
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Slack connection for this step'])
+        })
+
+        it('is dropped when a field edit leaves the step failed without text', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Fill in Channel') })
+            onFlowToolResult({ toolName: 'ap_update_step', input: { stepName: 'step_2' }, result: withProblem(undefined) })
+
+            expect(plans.at(-1)?.steps.map((step) => step.error)).toEqual([undefined, undefined])
+        })
+
+        it('is gone once the same flow comes back fixed', async () => {
+            const { plans, onFlowToolResult } = await planAt({ phase: 'failed' })
+
+            onFlowToolResult({ toolName: 'ap_build_flow', result: withProblem('Choose a Slack connection for this step') })
+            onFlowToolResult({ toolName: 'ap_apply_flow_operations', result: fixed })
+
+            expect(plans.at(-1)?.steps.some((step) => 'error' in step)).toBe(false)
+        })
+    })
+
+    it('marks only the step with the problem failed in a failed build, and the unfinished ones after it pending', () => {
+        const flow = built({ structuredContent: { flowId: 'f1', displayName: 'Email triage', flowSteps: [
+            { displayName: 'Step one', state: 'ok' },
+            { displayName: 'Step two', state: 'problem', problem: 'Choose a Gmail connection for this step' },
+            { displayName: 'Step three', state: 'problem' },
+        ] } })
+        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: [flow], plannedRows: [] })
+
+        expect(rows(next)).toEqual(['Step one=done', 'Step two=failed', 'Step three=pending'])
+        expect(next.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Gmail connection for this step', undefined])
+    })
+
+    it('stops at the first unfinished step of a failed build, with or without text', () => {
+        const flow = built({ structuredContent: { flowId: 'f1', displayName: 'Email triage', flowSteps: [
+            { displayName: 'Step one', state: 'ok' },
+            { displayName: 'Step two', state: 'problem' },
+            { displayName: 'Step three', state: 'problem', problem: 'Fill in Subject' },
+        ] } })
+        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: [flow], plannedRows: [] })
+
+        expect(rows(next)).toEqual(['Step one=done', 'Step two=failed', 'Step three=pending'])
+    })
+
     it('shows one row per flow for a solution of several flows', () => {
         const flows = [
             built(result({ flowId: 'f1', name: 'Morning task digest', steps: [['every_day', 'ok'], ['Send morning digest', 'ok']] })),
@@ -964,18 +1160,60 @@ describe('buildPlanSync', () => {
         const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [flow], plannedRows })
 
         expect(rows(next)).toEqual(['Morning digest flow=done', 'Midday check-in flow=pending', 'Evening recap flow=pending'])
+        expect(next.steps.slice(1).map((step) => step.flowName)).toEqual(['Midday check-in flow', 'Evening recap flow'])
+        expect(next.steps.map((step) => step.flowId)).toEqual(['f1', undefined, undefined])
     })
 
-    it('shows a planned flow once when two rows name it', () => {
+    describe('planned flows and built flows', () => {
         const plannedRows = [
-            { id: 'build', label: 'Build the digest', status: 'pending' as const, flowName: 'Morning digest flow' },
-            { id: 'test', label: 'Test the digest', status: 'pending' as const, flowName: 'Morning digest flow' },
+            { id: 'digest', label: 'Morning digest', status: 'pending' as const, flowName: 'Morning digest flow' },
+            { id: 'deals', label: 'Deals to Slack', status: 'pending' as const, flowName: 'Post new deals to Slack' },
         ]
-        const flow = built(result({ flowId: 'f1', name: 'Morning digest flow', steps: [['every_day', 'ok']] }))
+        const digest = built(result({ flowId: 'fDigest', name: 'Morning digest flow', steps: [['every_day', 'ok']] }))
+        const deals = built(result({ flowId: 'fDeals', name: 'Post new deals to Slack', steps: [['new_deal', 'ok']] }))
+        const renamedDeals = built(result({ flowId: 'fDeals', name: 'Post new HubSpot deals to Slack', steps: [['new_deal', 'ok']] }))
+        const helper = built(result({ flowId: 'fHelper', name: 'Shared error handler', steps: [['catch_webhook', 'ok']] }))
+        const shown = (plan: BuildPlanEvent) => plan.steps.map((step) => `${step.label}=${step.status}=${step.flowId ?? '-'}`)
 
-        const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [flow], plannedRows })
+        it('puts flows built out of order on their own planned rows', () => {
+            const firstBuilt = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [deals], plannedRows })
+            expect(shown(firstBuilt)).toEqual(['Morning digest=pending=-', 'Post new deals to Slack=done=fDeals'])
 
-        expect(next.steps.map((step) => step.id)).toEqual(['f1'])
+            const bothBuilt = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: [deals, digest], plannedRows })
+            expect(shown(bothBuilt)).toEqual(['Morning digest flow=done=fDigest', 'Post new deals to Slack=done=fDeals'])
+        })
+
+        it('never lets a flow built under another name take a row that is not its own', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: PLAN, builtFlows: [renamedDeals], plannedRows: plannedRows.map((row) => ({ ...row, status: 'in_progress' as const })) })
+
+            expect(shown(next)).toEqual(['Morning digest=in_progress=-', 'Deals to Slack=in_progress=-', 'Post new HubSpot deals to Slack=done=fDeals'])
+        })
+
+        it('shows a helper flow the plan never named as its own row, and drops a planned flow never built once the build is done', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'done' }, builtFlows: [helper, deals], plannedRows })
+
+            expect(shown(next)).toEqual(['Post new deals to Slack=done=fDeals', 'Shared error handler=done=fHelper'])
+        })
+
+        it('keeps a planned flow that was never built pending when the build stops, even if the model marked it done', () => {
+            const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: [deals], plannedRows: [{ ...plannedRows[0], status: 'done' as const }, plannedRows[1]] })
+
+            expect(shown(next)).toEqual(['Morning digest=pending=-', 'Post new deals to Slack=done=fDeals'])
+        })
+    })
+
+    it('carries the first setup problem onto a failed flow row', () => {
+        const flows = [
+            built(result({ flowId: 'f1', name: 'Morning digest', steps: [['every_day', 'ok']] })),
+            built({ structuredContent: { flowId: 'f2', displayName: 'Deals to Slack', flowSteps: [
+                { displayName: 'New deal', state: 'ok' },
+                { displayName: 'Post to Slack', state: 'problem', problem: 'Choose a Slack connection for this step' },
+            ] } }),
+        ]
+
+        const next = buildPlanSync.withBuiltRows({ plan: { ...PLAN, phase: 'failed' }, builtFlows: flows, plannedRows: [] })
+
+        expect(next.steps.map((step) => step.error)).toEqual([undefined, 'Choose a Slack connection for this step'])
     })
 
     it('tells apart planned flows named in a non-Latin script', () => {

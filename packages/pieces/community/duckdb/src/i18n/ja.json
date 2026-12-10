@@ -16,6 +16,8 @@
   "Tables": "テーブル",
   "Query": "クエリ",
   "Arguments": "引数",
+  "Output Format": "出力形式",
+  "File Options": "ファイルオプション",
   "SQL Query": "SQLクエリ",
   "Parameters": "パラメータ",
   "Rows": "行",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "データベースに作成するテーブルのリスト",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "SQLインジェクションを避けるためにパラメータ化されたクエリには、$1、$2などを使用してください。",
   "Arguments to be used in the query": "クエリで使用する引数",
+  "Return rows inline, or write them to a file (best for large results).": "行をインラインで返すか、ファイルに書き込んでください（大きな結果に最適です）。",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "各テーブル名をその行に対応付ける JSON オブジェクト。例: {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. 列は行のキーから取得され、型は値から検出されます。入れ子のオブジェクトは 1 つの STRUCT 列のままで、ドット記法（meta.city）で参照します。各テーブルには少なくとも1行必要です。",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "上のテーブルに対する1つの DuckDB SQL 文。例: SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. 通常の識別子でないテーブル名または列名は二重引用符で囲んでください。",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "クエリ内の $1, $2, … に順番にバインドされる値の JSON 配列。例: [\"IN\", 10, null]。文字列、数値、ブール値、または null。",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "行オブジェクトの JSON 配列。空でもかまいません。",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "重複を識別する列名。例: [\"email\"]。空のままにすると、完全に同一の行のみを重複として扱います。",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "各重複グループについて、行の位置に基づいてどの出現を保持するか。既定は最初です。",
+  "Rows (default)": "行（デフォルト）",
+  "JSON file": "JSONファイル",
+  "CSV file": "CSVファイル",
   "First": "最初",
   "Last": "最後"
 }

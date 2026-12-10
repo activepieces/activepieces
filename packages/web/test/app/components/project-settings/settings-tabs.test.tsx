@@ -58,7 +58,9 @@ vi.mock('@/app/components/project-avatar', () => ({
   ProjectAvatar: () => null,
 }));
 
-vi.mock('@/components/ui/sonner', () => ({ INTERNAL_ERROR_MESSAGE: 'error' }));
+vi.mock('@/components/ui/sonner', () => ({
+  internalErrorMessage: () => 'error',
+}));
 
 vi.mock('@/lib/api', () => ({ api: {} }));
 

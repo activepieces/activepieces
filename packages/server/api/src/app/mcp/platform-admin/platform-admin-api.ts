@@ -1,12 +1,13 @@
 import { assertNotNullOrUndefined, isNil, isObject } from '@activepieces/core-utils'
 import { PrincipalType } from '@activepieces/shared'
-import { FastifyBaseLogger, FastifyInstance, FastifyRequest, HTTPMethods, RouteOptions } from 'fastify'
+import { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods, RouteOptions } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { accessTokenManager } from '../../authentication/lib/access-token-manager'
 import { userIdentityService } from '../../authentication/user-identity/user-identity-service'
 import { AuthorizationType, RouteKind } from '../../core/security/authorization/common'
 import { userService } from '../../user/user-service'
+import { adminChange } from './admin-change/admin-change'
 
 let server: FastifyInstance | null = null
 let exposedRoutesCache: ExposedRoute[] | null = null
@@ -18,7 +19,19 @@ function collectRoutes(app: FastifyInstance): void {
     exposedRoutesCache = null
     app.addHook('onRoute', (route) => {
         registeredRoutes.push(route)
+        route.preHandler = [...toArray(route.preHandler), describeAfterRouteChecks]
     })
+}
+
+function toArray<T>(value: T | T[] | undefined): T[] {
+    return isNil(value) ? [] : Array.isArray(value) ? value : [value]
+}
+
+async function describeAfterRouteChecks(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> {
+    if (isMcpCall(request) && !isNil(request.headers[MCP_DESCRIBE_HEADER])) {
+        return adminChange.answer(request, reply)
+    }
+    return undefined
 }
 
 function guardMcpCalls(app: FastifyInstance): void {
@@ -68,6 +81,10 @@ function exposedRoutes(): ExposedRoute[] {
     return exposedRoutesCache
 }
 
+function docs(): string[] {
+    return [...new Set(exposedRoutes().map((route) => route.doc))].sort()
+}
+
 function exposedDoc({ mcp, method }: { mcp: McpRouteConfig | undefined, method: string }): string | null {
     const doc = mcp?.doc
     const isReadOrAllowlistedWrite = method === 'GET' || !isNil(mcp?.writableFields)
@@ -103,7 +120,7 @@ function describeSchema(schema: RouteOptions['schema']): Record<string, unknown>
         : []))
 }
 
-async function call({ userId, method, path, query, body, log }: PlatformAdminCallParams): Promise<CallResult> {
+async function call({ userId, method, path, query, body, describe = false, log }: PlatformAdminCallParams): Promise<CallResult> {
     if (isNil(server)) {
         throw new Error('platformAdminApi.collectRoutes was not called')
     }
@@ -121,7 +138,7 @@ async function call({ userId, method, path, query, body, log }: PlatformAdminCal
         url: path,
         query,
         payload: body,
-        headers: { authorization: `Bearer ${token}`, [MCP_ORIGIN_HEADER]: 'true' },
+        headers: { authorization: `Bearer ${token}`, [MCP_ORIGIN_HEADER]: 'true', ...(describe ? { [MCP_DESCRIBE_HEADER]: 'true' } : {}) },
     })
     const routeHeader = response.headers[MCP_ROUTE_HEADER]
     return {
@@ -137,11 +154,13 @@ export const platformAdminApi = {
     page,
     routes,
     exposedRoutes,
+    docs,
     call,
 }
 
 const MCP_ORIGIN_HEADER = 'x-ap-mcp-origin'
 const MCP_ROUTE_HEADER = 'x-ap-mcp-route'
+const MCP_DESCRIBE_HEADER = 'x-ap-mcp-describe'
 const TOKEN_TTL_SECONDS = 60
 
 export type McpRouteConfig = {
@@ -173,6 +192,7 @@ export type PlatformAdminCallParams = {
     path: string
     query?: Record<string, string>
     body?: Record<string, unknown>
+    describe?: boolean
     log: FastifyBaseLogger
 }
 

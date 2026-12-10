@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "tools om gegevensstructuur te bewerken",
+  "Reshape data from earlier steps into a new object.": "Gegevens herschikken uit eerdere stappen tot een nieuw object.",
   "Advanced Mapping": "Geavanceerde mapping",
-  "Map data from one format to another": "Kaart gegevens van het ene formaat naar het andere",
+  "Rename, pick or nest fields from earlier steps into one object.": "Hernoem, selecteer of nest velden uit eerdere stappen in één object.",
+  "Markdown": "Markdown",
   "Mapping": "Toewijzing",
-  "The mapping to use": "De te gebruiken mapping",
+  "This step returns the object below, with inserted values filled in.": "Deze stap geeft het onderstaande object terug, met ingevulde ingevoegde waarden.",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "Sleutels worden uitvoervelden. Zet ingevoegde tekstwaarden tussen \"aanhalingstekens\".",
   "Data Mapper": "Gegevens maker"
 }

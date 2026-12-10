@@ -31,9 +31,7 @@ export const mcpGrantsMutations = {
         toast.success(t('Access ended. The client will ask to sign in again.'));
         queryClient.invalidateQueries({ queryKey: GRANTS_QUERY_KEY });
       },
-      onError: () => {
-        toast.error(t('Could not revoke access. Try again.'));
-      },
+      meta: { inlineError: true },
     });
   },
 };

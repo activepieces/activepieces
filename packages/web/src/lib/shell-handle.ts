@@ -53,7 +53,7 @@ const shellHandles = {
 const CHAT_ALLOWED: Record<RouteHandle['shell'], boolean> = {
   project: true,
   builder: true,
-  platform: false,
+  platform: true,
 };
 
 export {
