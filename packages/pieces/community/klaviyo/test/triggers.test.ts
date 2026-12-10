@@ -203,6 +203,28 @@ describe('klaviyo New Event trigger', () => {
     expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ checkpoint: '2026-11-11T09:50:00.000Z', resumeFrom: '2026-11-11T09:42:00+00:00' });
   });
 
+  test('a one-second tie still running after 50 s saves its page cursor and the next poll continues there', async () => {
+    const pages = Array.from({ length: 3 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `T${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=t${page + 1}` }));
+    stub({ replies: pages });
+    const realNow = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValueOnce(realNow).mockReturnValue(realNow + 51_000);
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] } } });
+    const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(first).toHaveLength(200);
+    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ tie: { cursor: 't1' } });
+  });
+
+  test('a saved tie cursor Klaviyo rejects is dropped and the poll goes on after that second', async () => {
+    const tie = { cursor: 'old', windowStart: '2026-11-11T09:55:00.000Z', boundary: '2026-11-11T09:58:00+00:00' };
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [], resumeFrom: tie.boundary, tie } } });
+    const seen = stub({ replies: [{ status: 400, body: { errors: [{ detail: 'Invalid page cursor' }] } }, eventsPage({ ids: ['AFTER'], next: null, datetime: '2026-11-11T09:59:00+00:00' })] });
+    const events = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(events.map(idOf)).toEqual(['AFTER']);
+    expect(seen[1].searchParams.get('filter')).toContain('greater-or-equal(datetime,2026-11-11T09:58:01.000Z)');
+    expect(seen[1].searchParams.get('page[cursor]')).toBeNull();
+    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('tie');
+  });
+
   test('an event at the whole second where the next look-back starts fires once', async () => {
     const seen = stub({ replies: [eventsPage({ ids: ['E1'], next: null, datetime: '2026-11-11T09:50:00+00:00' })] });
     const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.500Z', recentIds: [] } } });

@@ -58,6 +58,13 @@ describe('klaviyo human actions', () => {
     expect(seen[0].body).toEqual({ data: { type: 'profile', id: 'P1', attributes: { first_name: 'Ana', organization: null, location: { city: null } } } });
   });
 
+  test('update profile refuses a NaN coordinate and a field both filled and picked to clear', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: { type: 'profile', id: 'P1', attributes: {} } } }] });
+    await expect(updateProfile.run(context({ propsValue: { profile_id: 'P1', latitude: Number.NaN } }))).rejects.toThrow('Latitude must be a number');
+    await expect(updateProfile.run(context({ propsValue: { profile_id: 'P1', city: 'Oslo', clear_fields: ['city'] } }))).rejects.toThrow('City is filled and also picked under Fields to Clear');
+    expect(seen).toHaveLength(0);
+  });
+
   test('update profile PATCHes the encoded id', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: { type: 'profile', id: 'P/1', attributes: {} } } }] });
     await updateProfile.run(context({ propsValue: { profile_id: 'P/1', first_name: 'Ana' } }));

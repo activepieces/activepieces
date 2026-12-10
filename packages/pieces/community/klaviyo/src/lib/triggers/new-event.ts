@@ -10,6 +10,7 @@ import {
   isRecord,
   joinFilters,
   klaviyoApi,
+  KlaviyoApiError,
   KlaviyoPage,
   KlaviyoResource,
   textOf,
@@ -107,7 +108,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const baseMs = resumeFrom === undefined || Number.isNaN(resumeMs) ? lookbackStart : resumeMs;
   const floorWins = !Number.isNaN(floorMs) && floorMs > baseMs;
   const tie = tieOf(state.tie);
-  const windowStart = tie?.windowStart ?? (floorWins ? new Date(floorMs).toISOString() : resumeFrom ?? new Date(lookbackStart).toISOString());
+  let windowStart = tie?.windowStart ?? (floorWins ? new Date(floorMs).toISOString() : resumeFrom ?? new Date(lookbackStart).toISOString());
   const events: KlaviyoResource[] = [];
   let cursor: string | null = tie?.cursor ?? null;
   let boundary: string | undefined = tie?.boundary;
@@ -115,17 +116,28 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const deadline = Date.now() + POLL_TIME_BUDGET_MS;
   const stopAt = Date.now() + POLL_HARD_STOP_MS;
   for (;;) {
-    const page: KlaviyoPage = await klaviyoApi.listPage({
-      auth,
-      path: '/events',
-      query: {
-        filter: joinFilters([eventFilter({ metricId, profileId }), `greater-or-equal(datetime,${windowStart})`]),
-        sort: 'datetime',
-        'page[size]': PAGE_SIZE,
-      },
-      cursor,
-      stopAt,
-    });
+    let page: KlaviyoPage;
+    try {
+      page = await klaviyoApi.listPage({
+        auth,
+        path: '/events',
+        query: {
+          filter: joinFilters([eventFilter({ metricId, profileId }), `greater-or-equal(datetime,${windowStart})`]),
+          sort: 'datetime',
+          'page[size]': PAGE_SIZE,
+        },
+        cursor,
+        stopAt,
+      });
+    } catch (error) {
+      if (tie === undefined || cursor !== tie.cursor || !(error instanceof KlaviyoApiError) || error.status !== 400) {
+        throw error;
+      }
+      windowStart = new Date(wholeSecond(Date.parse(tie.boundary)) + 1000).toISOString();
+      cursor = null;
+      boundary = undefined;
+      continue;
+    }
     events.push(...page.items);
     if (!page.has_more || page.items.length === 0) {
       break;

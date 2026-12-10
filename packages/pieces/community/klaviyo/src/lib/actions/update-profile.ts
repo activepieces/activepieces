@@ -6,7 +6,28 @@ import { klaviyoApi, pathFor } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
-const CLEARABLE_FIELDS = ['email', 'phone_number', 'external_id', 'anonymous_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image', 'address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip', 'latitude', 'longitude'];
+const CLEARABLE_FIELDS: { value: string; label: string }[] = [
+  { value: 'email', label: 'Email' },
+  { value: 'phone_number', label: 'Phone Number' },
+  { value: 'external_id', label: 'External ID' },
+  { value: 'anonymous_id', label: 'Anonymous ID' },
+  { value: 'first_name', label: 'First Name' },
+  { value: 'last_name', label: 'Last Name' },
+  { value: 'organization', label: 'Organization' },
+  { value: 'locale', label: 'Locale' },
+  { value: 'title', label: 'Title' },
+  { value: 'image', label: 'Image URL' },
+  { value: 'address1', label: 'Address 1' },
+  { value: 'address2', label: 'Address 2' },
+  { value: 'city', label: 'City' },
+  { value: 'country', label: 'Country' },
+  { value: 'region', label: 'Region' },
+  { value: 'zip', label: 'Zip Code' },
+  { value: 'timezone', label: 'Timezone' },
+  { value: 'ip', label: 'IP Address' },
+  { value: 'latitude', label: 'Latitude' },
+  { value: 'longitude', label: 'Longitude' },
+];
 
 export const updateProfile = createAction({
   auth: klaviyoAuth,
@@ -16,7 +37,7 @@ export const updateProfile = createAction({
   description: 'Update existing profile data and preferences.',
   audience: 'human',
   aiMetadata: {
-    description: 'Updates an existing Klaviyo profile by its profile ID, overwriting only the supplied identity, location, and custom-property fields. Does not change marketing consent. Idempotent: re-running with the same input leaves the profile in the same state.',
+    description: 'Updates an existing Klaviyo profile by its profile ID, overwriting only the supplied identity, location, and custom-property fields; blank fields keep their value and fields listed in Fields to Clear are erased. Does not change marketing consent. Idempotent: re-running with the same input leaves the profile in the same state.',
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.rawProfile,
@@ -125,10 +146,10 @@ export const updateProfile = createAction({
     }),
     clear_fields: Property.StaticMultiSelectDropdown({
       displayName: 'Fields to Clear',
-      description: 'Empty fields keep their current value. Pick fields here to erase them on the profile.',
+      description: 'Fields to erase. Empty fields above keep their value.',
       required: false,
       options: {
-        options: CLEARABLE_FIELDS.map((field) => ({ label: field.replace(/_/g, ' '), value: field })),
+        options: CLEARABLE_FIELDS,
       },
     }),
     include_subscriptions: Property.Checkbox({
@@ -151,6 +172,7 @@ export const updateProfile = createAction({
     const textFields: UpdateTextField[] = ['email', 'phone_number', 'external_id', 'anonymous_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image'];
     for (const field of textFields) {
       const value = propsValue[field];
+      checkNotBoth({ field, value, toClear });
       if (toClear.has(field)) {
         attributes[field] = null;
       } else if (hasValue(value)) {
@@ -161,6 +183,10 @@ export const updateProfile = createAction({
     const locationFields: UpdateLocationField[] = ['address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip', 'latitude', 'longitude'];
     for (const field of locationFields) {
       const value = propsValue[field];
+      checkNotBoth({ field, value, toClear });
+      if (typeof value === 'number' && !Number.isFinite(value)) {
+        throw new Error(`${field === 'latitude' ? 'Latitude' : field === 'longitude' ? 'Longitude' : field} must be a number.`);
+      }
       if (toClear.has(field)) {
         location[field] = null;
       } else if (hasValue(value)) {
@@ -187,6 +213,13 @@ export const updateProfile = createAction({
     return response.body;
   },
 });
+
+function checkNotBoth({ field, value, toClear }: { field: string; value: unknown; toClear: Set<string> }): void {
+  if (toClear.has(field) && hasValue(value)) {
+    const label = CLEARABLE_FIELDS.find((item) => item.value === field)?.label ?? field;
+    throw new Error(`${label} is filled and also picked under Fields to Clear. Empty the field or remove it from Fields to Clear.`);
+  }
+}
 
 function hasValue(value: unknown): boolean {
   return value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
