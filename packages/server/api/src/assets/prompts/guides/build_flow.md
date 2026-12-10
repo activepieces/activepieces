@@ -71,7 +71,7 @@ How to build one:
 5. **Caller:** a `callFlow` step with `flowId` = the subflow's **externalId** (from `ap_build_flow`, not its flow id), `mode: "simple"`, every sample-data key in `flowProps.payload` as an object, and `waitForResponse` only when the subflow returns a response.
 6. **Tables steps:** `table_id` is the table's **externalId**; form `values` are keyed by field externalId.
 7. **Check the whole solution:** once every flow passes its own checks, run `ap_validate_flow({folderName})` and fix what it lists until it returns ✅. Use it too to check an existing solution.
-8. **Build card:** one for the whole solution: `flowName` is the solution name, one step per flow and table, `flowId` the entry flow.
+8. **Build card:** one for the whole solution: `flowName` is the solution name, one step per flow and table, each flow row with its `flowName` and its `id` passed as `planStepId` when you build that flow, `flowId` the entry flow.
 
 Testing: a Call Flow only reaches a published subflow, so a caller's test fails at that step while the subflow is a draft. Test each subflow on its own with `ap_test_flow` and trigger data shaped `{"data": <its sample data>}`, and test the caller's steps before the Call Flow.
 Turning it on: one "Turn it on?" card for the whole solution; on yes, publish the subflows first and their callers last.

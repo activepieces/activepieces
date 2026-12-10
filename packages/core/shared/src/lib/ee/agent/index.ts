@@ -78,6 +78,7 @@ const PersistedThinkingStatusPartSchema = z.object({
 
 const PersistedBatchProgressPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.BATCH_PROGRESS),
+    toolCallId: z.string().optional(),
     data: z.record(z.string(), z.unknown()),
 })
 
@@ -85,6 +86,7 @@ const PersistedActionReceiptPartSchema = z.object({
     type: z.literal(PersistedAgentPartType.ACTION_RECEIPT),
     toolCallId: z.string(),
     actionDisplayName: z.string(),
+    title: z.string().optional(),
     pieceName: z.string(),
     connectionLabel: z.string().optional(),
     status: z.enum(['success', 'failed']),
@@ -426,9 +428,10 @@ export type AgentAllowedMimeType = typeof CHAT_ALLOWED_MIME_TYPES[number]
 export { CHAT_ALLOWED_MIME_TYPES }
 
 export * from './agent'
+export { agentReceiptTitle } from './receipt-title'
 export { agentToolClassification, MISSING_AUTH_INPUT_TEXT } from './tool-classification'
 export { CHAT_CREDITS_PER_TOOL_CALL, chatBilling, type ChatToolCall, type TurnCredits } from './chat-billing'
 export { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, agentToolPhases, type AgentPhase } from './tool-phases'
-export { AGENT_SKILLS, agentToolSkills, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING, type AgentSkill, type SkillSurface } from './tool-skills'
+export { AGENT_SKILLS, agentToolSkills, CARD_TITLE_KEYS, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING, type AgentSkill, type SkillSurface } from './tool-skills'
 export { chatVisibility, type ResolveChatEnabledParams } from './chat-visibility'
 export * from './chat-personalization'

@@ -63,6 +63,8 @@ const renderList = (
       tiersByModel={new Map([['gpt-main', ['Smart']]])}
       selection={{ modelScope: 'selected', modelIds: ['gpt-main'] }}
       isLoading={false}
+      isError={false}
+      onRetry={vi.fn()}
       onChange={onChange}
       {...props}
     />,

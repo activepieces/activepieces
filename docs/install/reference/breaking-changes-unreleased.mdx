@@ -8,6 +8,88 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Klaviyo 0.3.0: four profile actions are no longer agent tools
+
+From Klaviyo 0.3.0, **Create Profile**, **Update Profile**, **Subscribe Profile** and **Unsubscribe Profile** are no longer offered to AI agents and MCP clients. They stay available as flow steps with the same inputs, and Update Profile adds a Fields to Clear input. Agents use the new tools instead: **Create or Update Profile** in place of Create Profile and Update Profile, **Subscribe Profile to Marketing** and **Unsubscribe Profile from Marketing**. Subscribe Profile can now pick any profile in the account, not only members of the chosen list, and its `job_id` output is empty when Klaviyo returns no job ID. The raw outputs of **Find List by Name** (`rawresponse`) and **Find Profile by Email/Phone** (`raw_response`) no longer include the top-level page `links`; each record keeps its own `links`. **Update Profile** no longer erases a field when its mapped value is `null` or blank; pick the field under Fields to Clear to erase it. Subscribe Profile now stops with an error when Consent Date is filled but Historical Import is off (it used to ignore the date), and Subscribe and Unsubscribe Profile stop before changing anything when a selected profile has no email or phone for a chosen channel. The new tagging steps (Add Tag to List or Segment, Remove Tag from List or Segment), List Metrics and the New Event trigger's metric picker need a Private API Key connection: on an OAuth connection they stop with "This needs a Klaviyo Private API Key connection" and call nothing, because the OAuth app does not request `tags:write`, `segments:write` or `metrics:read`. On new Subscribe Profile and Unsubscribe Profile steps the email checkbox is no longer ticked by default. **Custom API Call** no longer has a Follow Redirects input (redirects are never followed), now refuses absolute URLs outside `https://a.klaviyo.com/api`, and a `revision` or `Accept` header set on the step now overrides the default. The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+Point any Run Agent step or MCP client that used the four actions at the matching new tool. To tag lists or segments, list metrics or use New Event, connect Klaviyo with a Private API Key.
+
+#### Constant Contact 0.4.0: reconnect to use campaign and sender-address actions
+
+Constant Contact 0.4.0 asks for more permissions when you connect: email campaigns (`campaign_data`), account sender addresses (`account_read`) and offline access (`offline_access`). Connections created before 0.4.0 keep working for contact actions and triggers, but the new campaign and sender-address actions fail with a permission error until the connection is reconnected. On upgraded **Create or Update Contact** steps, the Phone Number input is now saved to the contact; it was silently ignored before. A phone number longer than 25 characters, or one Constant Contact rejects, now fails the step instead of being dropped. **Custom API Call** now only sends requests to `https://api.cc.email/v3`: a full URL on another host, or on another API version, fails the step instead of being sent with your Constant Contact token. Its Follow redirects option is removed: redirects are never followed, so a 3xx response is returned as the step output. The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+Reconnect your Constant Contact connection if you want to use the campaign or sender-address actions. Check that Create or Update Contact steps pass a valid phone number of at most 25 characters, or leave Phone Number empty. Change Custom API Call steps that use a full URL outside `https://api.cc.email/v3` to a path under it, and handle a 3xx response in steps that relied on Follow redirects.
+
+#### Code steps: assigning to an undeclared variable now fails
+
+A code step that imports nothing and uses no CommonJS syntax (`require`, `exports`, `module.exports`, `__filename`, `__dirname`) now runs as a native ES module, which starts faster. ES modules run in strict mode, so assigning to a variable that was never declared throws `ReferenceError: <name> is not defined` instead of silently creating a global variable. Steps that import a package or use CommonJS syntax run as before.
+
+Strict mode also means that writing to a frozen object or a read-only property throws `TypeError` instead of being ignored.
+
+#### What you need to do
+
+- In each affected code step, declare the variable where it is first assigned: change `total = 0` to `let total = 0`, and `for (item of items)` to `for (const item of items)`.
+- Publish the flow again.
+
+#### Brave Search 0.3.0: Web Search is no longer an AI agent tool
+
+**Web Search** is now shown only in the flow builder. AI agents and MCP clients get **Search the Web** instead, which returns a compact result list (title, URL, description, age, extra snippets) rather than Brave's full raw response.
+
+After you upgrade:
+
+- Existing flows that use Web Search keep working unchanged.
+- Web Search still clamps **Number of Results** to 1–20 as before. It now checks the query length (400 characters, 50 words) before calling Brave, so a query that is too long fails with a clear message instead of Brave's 422 error.
+
+#### What you need to do
+
+- Agents that used Web Search as a tool: switch to Search the Web.
+
+#### AltTextify 0.3.0: Generate Image Alt Text returns a new output
+
+**Generate Image Alt Text** used to return AltTextify's raw response. From AltTextify 0.3.0 it returns `asset_id` (the stored image's ID, which Get Alt Text and Delete Image accept; when the step cannot find the stored record it is the job ID and `note` says so), `job_id`, `alt_text` as one string (several alt texts are joined with a new line), `created_at` and `note`. Other fields of the raw response are no longer returned.
+
+#### What you need to do
+
+- If a later step maps a field other than `asset_id`, `alt_text` or `created_at` from Generate Image Alt Text, or reads `alt_text` as a list, update that mapping after upgrading the step.
+
+#### Capsule CRM 0.2.0: existing actions are no longer AI agent tools, and Create/Update Contact return the contact itself
+
+The 10 existing Capsule CRM actions (Create Contact, Update Contact, Create Opportunity, Update Opportunity, Create Project, Create Task, Add Note to Entity, Find Contact, Find Opportunity, Find Project) are now shown only in the flow builder. AI agents and MCP clients get the new Capsule CRM agent tools instead (Search Contacts, Create Person, Create Organisation, Update Contact, Create Opportunity, Add Note, Create Task and others).
+
+**Create Contact** and **Update Contact** now return the contact record itself, with `id` at the top level, instead of a `{ party: { ... } }` wrapper.
+
+#### What you need to do
+
+- Agents that used the old actions as tools: switch to the new Capsule CRM agent tools.
+- Steps that read `party.id` (or any `party.*` field) from Create Contact or Update Contact: read `id` (or the field) directly instead.
+
+#### Captain Data 0.3.0: the v3 actions are retired, and the piece now uses Captain Data's v1 API
+
+Captain Data shut down its v3 API on January 9, 2026. **Launch a workflow** and **Get job results** are now marked (Deprecated), are shown only in the flow builder, and fail with a message that explains the shutdown. Their Workflow and Job dropdowns are now plain text fields. AI agents and MCP clients get the new people and company tools instead (Find Person, Search People, Enrich Person, Find Company, Search Companies, Enrich Company, Find Company Employees and others).
+
+The connection's **Project ID** is no longer required or used. **Custom API Call** now goes to `https://api.captaindata.com/v1` with the `X-API-Key` header.
+
+#### What you need to do
+
+- Replace steps that use Launch a workflow or Get job results with the new people and company actions.
+- Custom API Call steps that called v3 paths: update them to the v1 endpoints.
+
+#### HubSpot 0.15.0: New Form Submission keys answers of fields that share a label separately, and List Lists returns only contact lists
+
+This only affects forms where two fields share a label. Before, those flows lost an answer or failed on every poll. In **New Form Submission**, when two or more fields on a form share a label, the first field in form order keeps the label as its key and each later field gets the key `Label (internal_name)`. Before, the last answer overwrote the earlier ones, or the trigger failed on every poll when a checkbox shared its label with another field. Labels such as `constructor` or `toString` no longer make the trigger fail. Forms without shared labels give the same output as before.
+
+**List Lists** and the **Contact List** dropdown of **New Contact in List** now show only contact lists. Company, deal and custom-object lists are left out. A List Lists page can now hold fewer lists than **Limit**, and `total` still counts lists of every object type.
+
+#### What you need to do
+
+If a flow reads the answer of a field whose label is shared with another field, map the `Label (internal_name)` key for the later fields. If a flow used List Lists to find a non-contact list, use the HubSpot Custom API Call action instead.
+
+Steps keep running on the version they were built with until you upgrade them.
+
 #### Front 0.3.0: message, comment and tag triggers deliver every event, including replies
 
 **New Inbound Message**, **New Outbound Message**, **New Comment** and **New Tag Added to Message** read only the newest page of Front events on each check, so when more events arrived between two checks than fit on that page, the older ones never started a flow. From 0.3.0 the triggers page back to the last event they delivered and start one run per event, oldest first. A very large burst is spread over the next checks instead of being dropped: when one check cannot page through all events of the last two hours, the next checks page back through the older ones before the trigger moves on. If more than about 15,000 events are waiting while older ones are still being paged, the oldest are skipped and a warning is logged. **New Outbound Message** now also fires for replies sent from Front (`out_reply` events), as its description says. Events are tracked in the order Front records them, so mail that arrives late still fires once (usually within about 15 minutes; on very busy accounts it can take longer), and history that Front imports from a connected mailbox (older than about two hours) does not fire.

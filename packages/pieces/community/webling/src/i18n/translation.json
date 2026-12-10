@@ -10,5 +10,5 @@
   "New or Updated Event": "New or Updated Event",
   "On Changed Data": "On Changed Data",
   "Triggers when an event is added or updated.": "Triggers when an event is added or updated.",
-  "Triggers when anything was added, updated or deleted since last request.": "Triggers when anything was added, updated or deleted since last request."
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger."
 }

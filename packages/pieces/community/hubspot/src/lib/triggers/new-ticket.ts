@@ -3,11 +3,11 @@ import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 
 import { getDefaultPropertiesForObject, standardObjectPropertiesDropdown } from '../common/props';
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
+import { createHubspotClient } from '../common/client';
 import { hubspotPolling } from '../common/polling';
 import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { OBJECT_TYPE } from '../common/constants';
-import { Client } from '@hubspot/api-client';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 
 type Props = {
@@ -18,7 +18,7 @@ import { crmObjectOutputSchema } from '../output-schemas';
 const polling = {
 	strategy: DedupeStrategy.TIMEBASED,
 	async items({ auth, propsValue, lastFetchEpochMS, store }) {
-		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
+		const client = createHubspotClient(auth);
 
 		const additionalProperties = propsValue.additionalPropertiesToRetrieve ?? [];
 		const defaultTicketProperties = getDefaultPropertiesForObject(OBJECT_TYPE.TICKET);
@@ -66,7 +66,7 @@ Pick more below.`,
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });

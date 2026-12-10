@@ -53,6 +53,69 @@ type FormField = {
 	fieldType: string;
 };
 
+type MappedFormField = { fieldType: string; key: string };
+
+function uniqueKey({ base, suffix, usedKeys }: { base: string; suffix: string; usedKeys: Set<string> }): string {
+	if (!usedKeys.has(base)) {
+		return base;
+	}
+	const candidate = `${base} (${suffix})`;
+	if (!usedKeys.has(candidate)) {
+		return candidate;
+	}
+	let counter = 2;
+	while (usedKeys.has(`${candidate} ${counter}`)) {
+		counter += 1;
+	}
+	return `${candidate} ${counter}`;
+}
+
+function buildFieldMapping({ fields }: { fields: FormField[] }): Map<string, MappedFormField> {
+	const mapping = new Map<string, MappedFormField>();
+	const usedKeys = new Set<string>();
+	for (const field of fields ?? []) {
+		if (mapping.has(field.name)) {
+			continue;
+		}
+		const key = uniqueKey({ base: field.label, suffix: field.name, usedKeys });
+		usedKeys.add(key);
+		mapping.set(field.name, { fieldType: field.fieldType, key });
+	}
+	return mapping;
+}
+
+function formatSubmissionValues({
+	values,
+	fieldMapping,
+	allowMultipleFiles,
+}: {
+	values: Array<{ name: string; value: string }>;
+	fieldMapping: Map<string, MappedFormField>;
+	allowMultipleFiles: boolean;
+}): Record<string, unknown> {
+	const usedKeys = new Set<string>([...fieldMapping.values()].map((field) => field.key));
+	const unmappedKeys = new Map<string, string>();
+	const formatted = new Map<string, string | string[]>();
+	for (const fieldValue of values) {
+		const field = fieldMapping.get(fieldValue.name);
+		if (field) {
+			const isArray = field.fieldType === 'checkbox' || (field.fieldType === 'file' && allowMultipleFiles);
+			const existing = formatted.get(field.key);
+			formatted.set(
+				field.key,
+				isArray ? [...(Array.isArray(existing) ? existing : []), fieldValue.value] : fieldValue.value,
+			);
+			continue;
+		}
+		const knownKey = unmappedKeys.get(fieldValue.name);
+		const key = knownKey ?? uniqueKey({ base: fieldValue.name, suffix: 'unmapped', usedKeys });
+		unmappedKeys.set(fieldValue.name, key);
+		usedKeys.add(key);
+		formatted.set(key, fieldValue.value);
+	}
+	return Object.fromEntries(formatted);
+}
+
 const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Props> = {
 	strategy: DedupeStrategy.TIMEBASED,
 	async items({ auth, propsValue, lastFetchEpochMS, store }) {
@@ -76,42 +139,16 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Pr
 			},
 		});
 
-		const fieldMapping = formFields.body.reduce((acc, field) => {
-			acc[field.name] = { label: field.label, fieldType: field.fieldType };
-			return acc;
-		}, {} as Record<string, { label: string; fieldType: string }>);
+		const fieldMapping = buildFieldMapping({ fields: formFields.body });
 
-		const items = [];
-
-		for (const submission of submissions) {
-			const formattedValues: Record<string, any> = {};
-
-			const submissionData = submission.values ?? [];
-			for (const fieldValue of submissionData) {
-				const field = fieldMapping[fieldValue.name];
-
-				if (field) {
-					const { label, fieldType } = field;
-
-					// return an array
-					if (
-						fieldType === 'checkbox' ||
-						(fieldType === 'file' && propsValue.allowMultipleFiles)
-					) {
-						formattedValues[label] = formattedValues[label] || [];
-						formattedValues[label].push(fieldValue.value);
-					} else {
-						formattedValues[label] = fieldValue.value;
-					}
-				} else {
-					formattedValues[fieldValue.name] = fieldValue.value;
-				}
-			}
-			items.push({
-				...submission,
-				values: formattedValues,
-			});
-		}
+		const items = submissions.map((submission) => ({
+			...submission,
+			values: formatSubmissionValues({
+				values: submission.values ?? [],
+				fieldMapping,
+				allowMultipleFiles: propsValue.allowMultipleFiles,
+			}),
+		}));
 
 		if (!isTestMode) {
 			const next = hubspotPolling.advanceTie({
@@ -319,7 +356,7 @@ export const newFormSubmissionTrigger = createTrigger({
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });

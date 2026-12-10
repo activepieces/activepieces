@@ -16,6 +16,8 @@
   "Tables": "表",
   "Query": "Query",
   "Arguments": "Arguments",
+  "Output Format": "Output Format",
+  "File Options": "檔案選項",
   "SQL Query": "SQL Query",
   "Parameters": "Parameters",
   "Rows": "Rows",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "List of tables to create in the database",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.",
   "Arguments to be used in the query": "Arguments to be used in the query",
+  "Return rows inline, or write them to a file (best for large results).": "以內嵌方式回傳列，或將它們寫入檔案（最適合大型結果）。",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "一個 JSON 物件，將每個表名稱對應到其列資料，例如 {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. 欄位來自列鍵，類型則由值推斷；巢狀物件會保留為一個 STRUCT 欄位，並以點記法查詢（meta.city）。每個表至少需要一列。",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "針對上述資料表的一個 DuckDB SQL 陳述式，例如 SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL。若資料表或欄位名稱不是純識別字，請用雙引號包住。",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "依序對應查詢中 $1、$2、… 的一個 JSON 值陣列，例如 [\"IN\", 10, null]。字串、數字、布林值或 null。",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "一個 JSON 列物件陣列。可為空。",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "識別重複列的欄位名稱，例如 [\"email\"]。留空則只把完全相同的列視為重複。",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "要保留每個重複群組中的哪一筆，依列中的位置決定。預設為第一筆。",
+  "Rows (default)": "列（預設）",
+  "JSON file": "JSON 檔案",
+  "CSV file": "CSV 檔案",
   "First": "第一筆",
   "Last": "最後一筆"
 }

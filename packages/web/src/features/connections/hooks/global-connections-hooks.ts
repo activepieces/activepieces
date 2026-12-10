@@ -7,8 +7,10 @@ import { t } from 'i18next';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { internalErrorToast } from '@/components/ui/sonner';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { apiErrors } from '@/lib/api-errors';
+import { runEach } from '@/lib/run-each';
 
 import { globalConnectionsApi } from '../api/global-connections';
 import {
@@ -52,15 +54,14 @@ export const globalConnectionsQueries = {
 export const globalConnectionsMutations = {
   useBulkDeleteGlobalConnections: (refetch: () => void) =>
     useMutation({
-      mutationFn: async (ids: string[]) => {
-        await Promise.all(ids.map((id) => globalConnectionsApi.delete(id)));
-      },
+      mutationFn: (connections: AppConnectionWithoutSensitiveData[]) =>
+        runEach(connections, (connection) =>
+          globalConnectionsApi.delete(connection.id),
+        ),
       onSuccess: () => {
         refetch();
       },
-      onError: () => {
-        internalErrorToast();
-      },
+      meta: { inlineError: true },
     }),
   useUpdateGlobalConnection: (
     refetch: () => void,
@@ -124,7 +125,9 @@ export const globalConnectionsMutations = {
             message: error.message,
           });
         } else {
-          internalErrorToast();
+          editConnectionForm.setError('root.serverError', {
+            message: apiErrors.userFacingMessage(error, internalErrorMessage()),
+          });
         }
       },
     }),

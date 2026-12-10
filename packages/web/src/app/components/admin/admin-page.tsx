@@ -146,24 +146,26 @@ function headerContent({
       className="flex shrink-0 flex-col gap-2"
     >
       {back && <AdminBackLink back={back} />}
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {typeof title === 'string' ? (
-            <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
-              {title}
-            </h1>
-          ) : (
-            title
-          )}
-          {badge}
-        </div>
-        {(hasResources || actions) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {hasResources && <AdminResources resources={resources} />}
-            {actions}
+      {(title || badge || hasResources || actions) && (
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {typeof title === 'string' ? (
+              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
+                {title}
+              </h1>
+            ) : (
+              title
+            )}
+            {badge}
           </div>
-        )}
-      </div>
+          {(hasResources || actions) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {hasResources && <AdminResources resources={resources} />}
+              {actions}
+            </div>
+          )}
+        </div>
+      )}
       {description && (
         <div className="max-w-3xl text-sm text-gray-11">{description}</div>
       )}

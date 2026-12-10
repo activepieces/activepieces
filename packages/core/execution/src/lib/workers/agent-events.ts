@@ -1,3 +1,5 @@
+import { AdminChangeSummary } from '@activepieces/core-utils'
+
 export enum AgentEventType {
     CHUNK = 'CHUNK',
     FINISHED = 'FINISHED',
@@ -36,11 +38,13 @@ export type ActionPreviewEvent = {
     batchCount?: number
     batchSamples?: Record<string, unknown>[]
     taskTitle?: string
+    adminChange?: AdminChangeSummary
 }
 
 export type ActionReceiptEvent = {
     toolCallId: string
     actionDisplayName: string
+    title?: string
     pieceName: string
     connectionLabel?: string
     status: 'success' | 'failed'
@@ -79,6 +83,9 @@ export type BuildPlanStep = {
     id: string
     label: string
     status: BuildPlanStepStatus
+    error?: string
+    flowName?: string
+    flowId?: string
 }
 
 export type BuildPlanEvent = {

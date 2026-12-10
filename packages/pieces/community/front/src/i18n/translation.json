@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Triggers when a conversation changes to a specified state.",
   "Desired State": "Desired State",
   "The ID of the inbox to monitor for new inbound messages.": "The ID of the inbox to monitor for new inbound messages.",
+  "The ID of the inbox to monitor for new outbound messages.": "The ID of the inbox to monitor for new outbound messages.",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).",
   "Assigned": "Assigned",
   "Unassigned": "Unassigned"

@@ -1,9 +1,10 @@
 {
   "Create beautiful online forms and surveys with unlimited fields and submissions": "Create beautiful online forms and surveys with unlimited fields and submissions",
-  "Base URL": "基本网址",
   "API Key": "API 密钥",
-  "Default value is 'https://api.opnform.com'.": "Default value is 'https://api.opnform.com'.",
-  "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.": "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.",
+  "Base URL": "基本网址",
+  "The access token you created in Opnform.": "您在 Opnform 中建立的存取權杖。",
+  "Only for self-hosted Opnform. Leave empty for opnform.com.": "僅適用於自架的 Opnform。對 opnform.com 請留空。",
+  "Connect with an Opnform access token (your API key).\n\n1. In Opnform, open [Settings → Access Tokens](https://opnform.com/home?user-settings=access-tokens).\n2. Create a token with the abilities your steps need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.\n3. Paste the token below.": "使用 Opnform 存取權杖（你的 API 金鑰）進行連線。\n\n1. 在 Opnform 中，開啟 [設定 → 存取權杖](https://opnform.com/home?user-settings=access-tokens)。\n2. 建立一個包含你的步驟所需權限的權杖：workspaces-read/write、workspace-users-read/write、forms-read/write 和 manage-integrations。\n3. 將權杖貼到下方。",
   "Get Current User": "Get Current User",
   "List Workspaces": "列出工作區",
   "Update Workspace": "更新工作區",
@@ -126,9 +127,11 @@
   "Request": "請求",
   "Data to send": "要傳送的資料",
   "New Submission": "New Submission",
-  "Triggers when Opnform receives a new submission.": "Triggers when Opnform receives a new submission.",
+  "Triggers when someone submits the selected form.": "當有人提交所選表單時觸發。",
   "Workspace": "Workspace",
   "Form": "Form",
-  "Workspace Name": "Workspace Name",
-  "Form Name": "Form Name"
+  "Markdown": "Markdown",
+  "Workspace the form belongs to.": "表單所屬的工作區。",
+  "Form whose new submissions start this flow.": "其新提交內容會啟動此流程的表單。",
+  "Testing or turning on this flow connects it to this form in Opnform. Turning the flow off removes the connection.": "測試或啟用此流程會將它連接到 Opnform 中的此表單。關閉流程會移除連接。"
 }
