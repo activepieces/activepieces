@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   assignPrototypeAPIs,
   assignTableAPIs,
@@ -12,7 +13,6 @@ import type {
 import { dataGridCellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import type {
   CellUpdateStore,
-  HistoryEntry,
   IndexedRow,
 } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import { dataGridCellUpdates } from '@/components/custom/data-grid/lib/features/data-grid-cell-updates';
@@ -21,6 +21,10 @@ import type {
   DataGridInstance,
 } from '@/components/custom/data-grid/lib/features/data-grid-feature-types';
 import { dataGridFeatureUtils } from '@/components/custom/data-grid/lib/features/data-grid-feature-utils';
+import {
+  type DataGridHistoryEntry,
+  HistoryDirection,
+} from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 import { dataGridRowValues } from '@/components/custom/data-grid/lib/features/data-grid-row-values';
 import { dataGridRows } from '@/components/custom/data-grid/lib/features/data-grid-rows';
 
@@ -66,21 +70,27 @@ const dataGridDataFeature: TableFeature = {
             dataGridRows.deleteRows(instance, rowIds),
           ),
       },
-      table_replaceRows: {
-        fn: (rowsById: Map<string, RowData>) =>
-          dataGridRows.replaceRows(instance, rowsById),
-      },
       table_undo: {
-        fn: () =>
-          dataGridCellUpdates.runWithReason(instance, 'undo', () =>
-            undo(instance),
-          ),
+        fn: () => {
+          endLastHistoryEntryAfterCommit(instance);
+          instance.options.onUndo?.(instance);
+        },
       },
       table_redo: {
-        fn: () =>
-          dataGridCellUpdates.runWithReason(instance, 'redo', () =>
-            redo(instance),
-          ),
+        fn: () => {
+          endLastHistoryEntryAfterCommit(instance);
+          instance.options.onRedo?.(instance);
+        },
+      },
+      table_applyHistoryEntry: {
+        fn: ({ entry, direction }: ApplyHistoryEntryParams) => {
+          const isUndo = direction === HistoryDirection.UNDO;
+          dataGridCellUpdates.runWithReason(
+            instance,
+            isUndo ? 'undo' : 'redo',
+            () => applyHistoryEntry(instance, entry, isUndo),
+          );
+        },
       },
     });
   },
@@ -98,22 +108,22 @@ const dataGridDataFeature: TableFeature = {
   },
 };
 
-function undo(table: DataGridInstance) {
-  const store = dataGridCellUpdateStore.getCellUpdateStore(table);
-  const entry = store.undoStack.pop();
-  if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, true);
-  store.redoStack.push(entry);
-  store.isLastEntryEnded = true;
-  return count;
+function endLastHistoryEntryAfterCommit(table: DataGridInstance) {
+  dataGridCellUpdates.commitCellUpdates(
+    table,
+    dataGridCellUpdateStore.getCellUpdateStore(table),
+  );
+  dataGridCellUpdateStore.endLastHistoryEntry(table);
 }
 
 function applyHistoryEntry(
   table: DataGridInstance,
-  store: CellUpdateStore,
-  entry: HistoryEntry,
+  entry: DataGridHistoryEntry,
   isUndo: boolean,
 ) {
+  const store = dataGridCellUpdateStore.getCellUpdateStore(table);
+  dataGridCellUpdateStore.endLastHistoryEntry(table);
+  sendUndoRedoChangesForRowsNotShown({ table, store, entry, isUndo });
   const collectRowIds = (rows: IndexedRow[]) =>
     rows.map(({ row, index }) => table.getRowId(row, index));
   const addedRowIds = new Set(collectRowIds(entry.addedRows));
@@ -127,7 +137,7 @@ function applyHistoryEntry(
           columnId,
           value: isUndo ? previousValue : newValue,
         })),
-      { history: false },
+      { addsHistoryEntry: false },
     );
   const withNewValues = (rows: IndexedRow[]) =>
     rows.map(({ row, index }) => {
@@ -141,13 +151,14 @@ function applyHistoryEntry(
     });
   const getMissingRows = (rows: IndexedRow[]) => {
     const data = dataGridCellUpdateStore.getCurrentData(table, store);
-    return rows.filter(
-      ({ row, index }) =>
-        dataGridCellUpdateStore.getDataIndex(
+    return rows.filter(({ row, index }) =>
+      isNil(
+        dataGridCellUpdateStore.findRow({
           table,
           data,
-          table.getRowId(row, index),
-        ) === -1,
+          rowId: table.getRowId(row, index),
+        }),
+      ),
     );
   };
   const applyRows = () =>
@@ -174,19 +185,76 @@ function applyHistoryEntry(
     applyRows();
     applyCells();
   }
-  return (
-    entry.changes.length + entry.addedRows.length + entry.removedRows.length
+  restoreCellSelection({ table, store, entry });
+}
+
+function restoreCellSelection({
+  table,
+  store,
+  entry,
+}: {
+  table: DataGridInstance;
+  store: CellUpdateStore;
+  entry: DataGridHistoryEntry;
+}) {
+  const data = dataGridCellUpdateStore.getCurrentData(table, store);
+  const isShown = (rowId: string) =>
+    !isNil(dataGridCellUpdateStore.findRow({ table, data, rowId }));
+  table.setCellSelection(
+    entry.cellSelectionBefore.filter(
+      (range) => isShown(range.anchorRowId) && isShown(range.focusRowId),
+    ),
   );
 }
 
-function redo(table: DataGridInstance) {
-  const store = dataGridCellUpdateStore.getCellUpdateStore(table);
-  const entry = store.redoStack.pop();
-  if (!entry) return 0;
-  const count = applyHistoryEntry(table, store, entry, false);
-  store.undoStack.push(entry);
-  store.isLastEntryEnded = true;
-  return count;
+function sendUndoRedoChangesForRowsNotShown({
+  table,
+  store,
+  entry,
+  isUndo,
+}: {
+  table: DataGridInstance;
+  store: CellUpdateStore;
+  entry: DataGridHistoryEntry;
+  isUndo: boolean;
+}) {
+  const data = dataGridCellUpdateStore.getCurrentData(table, store);
+  const isNotShown = (rowId: string) =>
+    isNil(dataGridCellUpdateStore.findRow({ table, data, rowId }));
+  const rowsToRemove = isUndo ? entry.addedRows : entry.removedRows;
+  const removedRows = rowsToRemove
+    .filter(({ row, index }) => isNotShown(table.getRowId(row, index)))
+    .map(({ row }) => row);
+  const removedRowIds = new Set(
+    rowsToRemove.map(({ row, index }) => table.getRowId(row, index)),
+  );
+  const changes = entry.changes
+    .filter(({ rowId }) => isNotShown(rowId) && !removedRowIds.has(rowId))
+    .map((change) =>
+      isUndo
+        ? {
+            ...change,
+            previousValue: change.newValue,
+            newValue: change.previousValue,
+          }
+        : change,
+    );
+  if (changes.length === 0 && removedRows.length === 0) {
+    return;
+  }
+  table.options.onDataChange?.([...data], {
+    reason: isUndo ? 'undo' : 'redo',
+    changes,
+    addedRows: [],
+    removedRows,
+    historyEntry: null,
+    mergesIntoLastEntry: false,
+  });
 }
+
+type ApplyHistoryEntryParams = {
+  entry: DataGridHistoryEntry;
+  direction: HistoryDirection;
+};
 
 export { dataGridDataFeature };

@@ -17,6 +17,7 @@ import type {
   StartEditingOptions,
   StopEditingOptions,
 } from '@/components/custom/data-grid/lib/data-grid-types';
+import { dataGridCellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import { dataGridCellUpdates } from '@/components/custom/data-grid/lib/features/data-grid-cell-updates';
 import type {
   DataGridCellInstance,
@@ -24,7 +25,6 @@ import type {
   TableOptions_DataGridCellEditing,
 } from '@/components/custom/data-grid/lib/features/data-grid-feature-types';
 import { dataGridFeatureUtils } from '@/components/custom/data-grid/lib/features/data-grid-feature-utils';
-import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history';
 
 interface EditingDraft extends CellPosition {
   value: unknown;
@@ -54,7 +54,7 @@ const dataGridCellEditingFeature: TableFeature = {
         previous?.columnId !== next?.columnId
       ) {
         commitEditingDraft(instance);
-        dataGridHistoryEntries.endLastHistoryEntry(instance);
+        dataGridCellUpdateStore.endLastHistoryEntry(instance);
       }
       setStateSlice(instance, 'editingCell', next);
     };
@@ -70,10 +70,7 @@ const dataGridCellEditingFeature: TableFeature = {
 
           setEditingCell(null);
 
-          const direction = options?.moveToNextRow
-            ? 'down'
-            : options?.direction;
-          if (direction) instance.navigate(direction);
+          if (options?.direction) instance.navigate(options.direction);
         },
       },
       table_getEditingDraft: { fn: () => getEditingDraft(instance) },

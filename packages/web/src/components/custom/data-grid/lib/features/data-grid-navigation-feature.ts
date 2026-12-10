@@ -112,9 +112,9 @@ function getNavigationTarget(
   const rowIndex = dataGridSelection.getRowDisplayIndex(table, from.rowId);
   if (rowIndex === -1) return null;
 
-  const columnIds = table.getVisibleLeafColumns().map((column) => column.id);
-  const dataColumnIds = table
-    .getVisibleLeafColumns()
+  const columns = dataGridColumnLayout.getColumnsInScreenOrder(table);
+  const columnIds = columns.map((column) => column.id);
+  const dataColumnIds = columns
     .filter(dataGridColumnLayout.getIsSelectableColumn)
     .map((column) => column.id);
   const firstSelectableColumnId = dataColumnIds[0];

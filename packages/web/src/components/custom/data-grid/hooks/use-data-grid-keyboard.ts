@@ -218,7 +218,7 @@ function useDataGridKeyboard<TData extends RowData>({
           ? getNavigableColumnIds()[0]
           : focusedCell.columnId;
 
-        void runAddRowAction(
+        runAddRowAction(
           { reason: 'insert-below', event, afterRowId: focusedCell.rowId },
           currentColumnId,
         );

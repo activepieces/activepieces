@@ -1,4 +1,4 @@
-import type { Column, RowData } from '@tanstack/react-table';
+import type { Column, RowData, Table } from '@tanstack/react-table';
 import type * as React from 'react';
 
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
@@ -35,6 +35,16 @@ function getHasCustomCell<TData extends RowData>(
   column: Column<DataGridFeatures, TData>,
 ) {
   return !column.columnDef.meta?.editor && getHasCustomCellContent(column);
+}
+
+function getColumnsInScreenOrder<TData extends RowData>(
+  table: Table<DataGridFeatures, TData>,
+) {
+  return [
+    ...table.getStartVisibleLeafColumns(),
+    ...table.getCenterVisibleLeafColumns(),
+    ...table.getEndVisibleLeafColumns(),
+  ];
 }
 
 function getIsSelectableColumn<TData extends RowData>(
@@ -283,6 +293,7 @@ export const dataGridColumnLayout = {
   getColumnHeaderStyle,
   getPinnedLayout,
   CELL_TINTS,
+  getColumnsInScreenOrder,
   getCellLayoutStyle,
   getHeaderSizeVar,
   getColumnSizeVar,

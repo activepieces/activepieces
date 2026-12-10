@@ -144,6 +144,15 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
     setIsMenuOpen((open) => !open);
   }, [table]);
 
+  const onTriggerContextMenu = React.useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      table.clearSelection();
+      setIsMenuOpen(true);
+    },
+    [table],
+  );
+
   return (
     <>
       <DropdownMenu
@@ -178,6 +187,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           )}
           onPointerDown={onTriggerPointerDown}
           onClick={onTriggerClick}
+          onContextMenu={onTriggerContextMenu}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {ColumnIcon &&

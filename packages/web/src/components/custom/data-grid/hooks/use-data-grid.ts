@@ -82,8 +82,10 @@ function useDataGrid<TData extends RowData>({
 
   const getColumnIds = React.useCallback(
     () =>
-      tableRef.current?.getVisibleLeafColumns().map((column) => column.id) ??
-      [],
+      (tableRef.current
+        ? dataGridColumnLayout.getColumnsInScreenOrder(tableRef.current)
+        : []
+      ).map((column) => column.id),
     [],
   );
 
@@ -157,25 +159,26 @@ function useDataGrid<TData extends RowData>({
   });
 
   const onRowsEndReachedRef = useValueAsRef(onRowsEndReached);
+  const reportRowsEndIfInView = React.useCallback(
+    (rowVirtualizer: Virtualizer<HTMLDivElement, Element>) => {
+      const rowCount = rowVirtualizer.options.count;
+      const lastVisibleRow = rowVirtualizer.getVirtualItems().at(-1);
+      if (
+        rowCount === 0 ||
+        (lastVisibleRow &&
+          lastVisibleRow.index >= rowCount - 1 - ROWS_END_REACHED_DISTANCE)
+      ) {
+        onRowsEndReachedRef.current?.();
+      }
+    },
+    [onRowsEndReachedRef],
+  );
   const rowVirtualizerOptions = React.useMemo<
     Pick<VirtualizerOptions<HTMLDivElement, Element>, 'overscan' | 'onChange'>
   >(
-    () => ({
-      overscan: OVERSCAN,
-      onChange: (virtualizer) => {
-        const lastVisibleRow = virtualizer.getVirtualItems().at(-1);
-        if (
-          lastVisibleRow &&
-          lastVisibleRow.index >=
-            virtualizer.options.count - 1 - ROWS_END_REACHED_DISTANCE
-        ) {
-          onRowsEndReachedRef.current?.();
-        }
-      },
-    }),
-    [onRowsEndReachedRef],
+    () => ({ overscan: OVERSCAN, onChange: reportRowsEndIfInView }),
+    [reportRowsEndIfInView],
   );
-
   const runAddRowAction = React.useCallback(
     async (trigger: CreateRowDetails, columnId: string | undefined) => {
       const { readOnly, createRowForAddAction } = propsRef.current;

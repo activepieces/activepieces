@@ -17,6 +17,7 @@ import { createPortal } from 'react-dom';
 
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import type { ContextMenuState } from '@/components/custom/data-grid/lib/data-grid-types';
+import { Shortcut } from '@/components/custom/shortcut';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -138,18 +139,41 @@ function ContextMenuImpl<TData extends RowData>({
         <DropdownMenuItem onSelect={onCopy}>
           <CopyIcon />
           {t('Copy')}
+          <Shortcut
+            variant="compact"
+            shortcutKey="C"
+            withCtrl
+            className="ms-auto"
+          />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onCut} disabled={readOnly}>
           <ScissorsIcon />
           {t('Cut')}
+          <Shortcut
+            variant="compact"
+            shortcutKey="X"
+            withCtrl
+            className="ms-auto"
+          />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onPaste} disabled={readOnly}>
           <ClipboardPasteIcon />
           {t('Paste')}
+          <Shortcut
+            variant="compact"
+            shortcutKey="V"
+            withCtrl
+            className="ms-auto"
+          />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onClear} disabled={readOnly}>
           <EraserIcon />
           {t('Clear')}
+          <Shortcut
+            variant="compact"
+            shortcutKey={t('Delete')}
+            className="ms-auto"
+          />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

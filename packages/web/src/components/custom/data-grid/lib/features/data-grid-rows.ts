@@ -6,12 +6,11 @@ import type { AddRowsOptions } from '@/components/custom/data-grid/lib/data-grid
 import { dataGridCellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import type {
   CellUpdateStore,
-  HistoryEntry,
   IndexedRow,
 } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import { dataGridCellUpdates } from '@/components/custom/data-grid/lib/features/data-grid-cell-updates';
 import type { DataGridInstance } from '@/components/custom/data-grid/lib/features/data-grid-feature-types';
-import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history';
+import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 
 function addRows(
   table: DataGridInstance,
@@ -23,13 +22,13 @@ function addRows(
 
   let index = data.length;
   if (afterRowId !== undefined) {
-    const anchorIndex = dataGridCellUpdateStore.getDataIndex(
+    const anchorRow = dataGridCellUpdateStore.findRow({
       table,
       data,
-      afterRowId,
-    );
-    if (anchorIndex !== -1) {
-      index = anchorIndex + 1;
+      rowId: afterRowId,
+    });
+    if (anchorRow) {
+      index = anchorRow.index + 1;
     }
   }
 
@@ -46,16 +45,15 @@ function applyRowChanges(
   store: CellUpdateStore,
   inserts: readonly IndexedRow[],
   removedRowIds: readonly string[],
-  history = true,
+  addsHistoryEntry = true,
 ) {
   dataGridCellUpdates.commitCellUpdates(table, store);
   const data = dataGridCellUpdateStore.getCurrentData(table, store);
 
   const removedRows: IndexedRow[] = [];
   for (const rowId of removedRowIds) {
-    const index = dataGridCellUpdateStore.getDataIndex(table, data, rowId);
-    const row = data[index];
-    if (index !== -1 && row !== undefined) removedRows.push({ row, index });
+    const removedRow = dataGridCellUpdateStore.findRow({ table, data, rowId });
+    if (removedRow) removedRows.push(removedRow);
   }
   removedRows.sort((a, b) => a.index - b.index);
 
@@ -100,16 +98,15 @@ function applyRowChanges(
     changes: [],
     addedRows: addedRows.map(({ row }) => row),
     removedRows: removedRows.map(({ row }) => row),
+    historyEntry: addsHistoryEntry
+      ? dataGridHistoryEntries.createEntry({
+          changes: [],
+          addedRows,
+          removedRows,
+          cellSelectionBefore: table.atoms.cellSelection.get(),
+        })
+      : null,
   });
-  if (history) {
-    dataGridHistoryEntries.addHistoryEntry(table, store, {
-      changes: [],
-      addedRows,
-      removedRows,
-      timestamp: Date.now(),
-    });
-    store.isLastEntryEnded = true;
-  }
   return addedRows;
 }
 
@@ -139,8 +136,8 @@ function deleteRows(table: DataGridInstance, rowIds: string[]) {
   const focusedColumn = table.getFocusedCell()?.column;
   const focusedColumnId =
     focusedColumn && !dataGridColumnLayout.getIsSelectableColumn(focusedColumn)
-      ? table
-          .getVisibleLeafColumns()
+      ? dataGridColumnLayout
+          .getColumnsInScreenOrder(table)
           .find(dataGridColumnLayout.getIsSelectableColumn)?.id
       : focusedColumn?.id;
 
@@ -164,44 +161,8 @@ function deleteRows(table: DataGridInstance, rowIds: string[]) {
   }
 }
 
-function replaceRows(table: DataGridInstance, rowsById: Map<string, RowData>) {
-  const store = dataGridCellUpdateStore.getCellUpdateStore(table);
-  const toRowId = (rowId: string) => {
-    const row = rowsById.get(rowId);
-    return row === undefined ? rowId : table.getRowId(row, 0);
-  };
-  const replaceIndexedRow = ({ row, index }: IndexedRow) => ({
-    row: rowsById.get(table.getRowId(row, index)) ?? row,
-    index,
-  });
-  const replaceEntry = (entry: HistoryEntry) => ({
-    ...entry,
-    changes: entry.changes.map((change) => ({
-      ...change,
-      rowId: toRowId(change.rowId),
-    })),
-    addedRows: entry.addedRows.map(replaceIndexedRow),
-    removedRows: entry.removedRows.map(replaceIndexedRow),
-  });
-  store.undoStack = store.undoStack.map(replaceEntry);
-  store.redoStack = store.redoStack.map(replaceEntry);
-
-  dataGridCellUpdates.commitCellUpdates(table, store);
-  const data = dataGridCellUpdateStore.getCurrentData(table, store);
-  const nextData = data.map(
-    (row, index) => rowsById.get(table.getRowId(row, index)) ?? row,
-  );
-  if (nextData.every((row, index) => row === data[index])) return;
-  dataGridCellUpdateStore.reportDataChange(table, store, nextData, {
-    changes: [],
-    addedRows: [],
-    removedRows: [],
-  });
-}
-
 export const dataGridRows = {
   addRows,
   applyRowChanges,
   deleteRows,
-  replaceRows,
 };

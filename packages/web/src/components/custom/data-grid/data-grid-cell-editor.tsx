@@ -43,6 +43,11 @@ export function EditorCell<TData extends RowData>({
     [cell],
   );
 
+  const onChange = React.useCallback(
+    (newValue: unknown) => cell.setValue(newValue),
+    [cell],
+  );
+
   const onCancel = React.useCallback(() => {
     cell.table.discardEditingDraft();
     cell.table.stopEditing();
@@ -79,6 +84,7 @@ export function EditorCell<TData extends RowData>({
             value={pendingDraft ? pendingDraft.value : value}
             pendingChar={isEditing ? getPendingChar(cell) : null}
             onCommit={onCommit}
+            onChange={onChange}
           />
         </CellEditorPopover>
       ) : null}
