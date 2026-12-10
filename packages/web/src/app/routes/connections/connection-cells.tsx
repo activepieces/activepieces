@@ -76,7 +76,12 @@ export function OwnerCell({ ownerId }: { ownerId: string | null | undefined }) {
     return <span className="text-gray-11">—</span>;
   }
   return (
-    <ApAvatar id={ownerId} includeAvatar={true} includeName={true} size="small" />
+    <ApAvatar
+      id={ownerId}
+      includeAvatar={true}
+      includeName={true}
+      size="small"
+    />
   );
 }
 

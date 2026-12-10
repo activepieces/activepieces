@@ -212,125 +212,125 @@ function AppConnectionsPage() {
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
     unknown
   >[] = [
-      {
-        accessorKey: 'displayName',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Name')} />
-        ),
-        cell: ({ row }) => (
-          <ConnectionNameCell
-            connection={row.original}
-            meta={
-              <>
-                <ConnectionStatus status={row.original.status} />
-                {showScope && (
-                  <ScopeCell
-                    connection={row.original}
-                    isPlatformAdmin={isPlatformAdmin}
-                  />
-                )}
-                {usedBy(row.original)}
-                {fixButton(row.original)}
-              </>
-            }
-          />
-        ),
-      },
-      {
-        accessorKey: 'pieceName',
-        size: 130,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('App')} />
-        ),
-        cell: ({ row }) => (
-          <span className="block truncate">
-            {appNames.get(row.original.pieceName) ?? ''}
-          </span>
-        ),
-      },
-      ...(showScope
-        ? [
-            {
-              accessorKey: 'scope',
-              size: 116,
-              header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={t('Scope')} />
-              ),
-              cell: ({ row }) => (
+    {
+      accessorKey: 'displayName',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Name')} />
+      ),
+      cell: ({ row }) => (
+        <ConnectionNameCell
+          connection={row.original}
+          meta={
+            <>
+              <ConnectionStatus status={row.original.status} />
+              {showScope && (
                 <ScopeCell
                   connection={row.original}
                   isPlatformAdmin={isPlatformAdmin}
                 />
-              ),
-            } satisfies ColumnDef<
-              RowDataWithActions<AppConnectionWithoutSensitiveData>,
-              unknown
-            >,
-          ]
-        : []),
-      {
-        accessorKey: 'status',
-        size: 236,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Status')} />
-        ),
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2">
-            <ConnectionStatus status={row.original.status} />
-            {fixButton(row.original)}
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'flowIds',
-        size: 100,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Used by')} />
-        ),
-        cell: ({ row }) => usedBy(row.original),
-      },
-      ...(isEmbedded
-        ? []
-        : [
-            {
-              accessorKey: 'ownerId',
-              size: 150,
-              header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={t('Owner')} />
-              ),
-              cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
-            } satisfies ColumnDef<
-              RowDataWithActions<AppConnectionWithoutSensitiveData>,
-              unknown
-            >,
-          ]),
-      {
-        accessorKey: 'updated',
-        size: 104,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Updated')} />
-        ),
-        cell: ({ row }) => (
-          <FormattedDate
-            date={new Date(row.original.updated)}
-            className="tabular-nums text-gray-11"
+              )}
+              {usedBy(row.original)}
+              {fixButton(row.original)}
+            </>
+          }
+        />
+      ),
+    },
+    {
+      accessorKey: 'pieceName',
+      size: 130,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('App')} />
+      ),
+      cell: ({ row }) => (
+        <span className="block truncate">
+          {appNames.get(row.original.pieceName) ?? ''}
+        </span>
+      ),
+    },
+    ...(showScope
+      ? [
+          {
+            accessorKey: 'scope',
+            size: 116,
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title={t('Scope')} />
+            ),
+            cell: ({ row }) => (
+              <ScopeCell
+                connection={row.original}
+                isPlatformAdmin={isPlatformAdmin}
+              />
+            ),
+          } satisfies ColumnDef<
+            RowDataWithActions<AppConnectionWithoutSensitiveData>,
+            unknown
+          >,
+        ]
+      : []),
+    {
+      accessorKey: 'status',
+      size: 236,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Status')} />
+      ),
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <ConnectionStatus status={row.original.status} />
+          {fixButton(row.original)}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'flowIds',
+      size: 100,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Used by')} />
+      ),
+      cell: ({ row }) => usedBy(row.original),
+    },
+    ...(isEmbedded
+      ? []
+      : [
+          {
+            accessorKey: 'ownerId',
+            size: 150,
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title={t('Owner')} />
+            ),
+            cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
+          } satisfies ColumnDef<
+            RowDataWithActions<AppConnectionWithoutSensitiveData>,
+            unknown
+          >,
+        ]),
+    {
+      accessorKey: 'updated',
+      size: 104,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Updated')} />
+      ),
+      cell: ({ row }) => (
+        <FormattedDate
+          date={new Date(row.original.updated)}
+          className="tabular-nums text-gray-11"
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      size: 48,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <ConnectionRowMenu
+            connection={row.original}
+            access={access}
+            onAction={setAction}
+            onReconnect={requestReconnect}
           />
-        ),
-      },
-      {
-        id: 'actions',
-        size: 48,
-        cell: ({ row }) => (
-          <div className="flex justify-end">
-            <ConnectionRowMenu
-              connection={row.original}
-              access={access}
-              onAction={setAction}
-              onReconnect={requestReconnect}
-            />
-          </div>
-        ),
-      },
+        </div>
+      ),
+    },
   ];
 
   const isFirstRun =

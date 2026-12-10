@@ -7,7 +7,6 @@ import { BotIcon, WorkflowIcon } from 'lucide-react';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { DeleteConnectionWarning } from '@/components/custom/global-connection-utils';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { appConnectionsQueries } from '@/features/connections';
 import { AdminControl } from '@/lib/admin-control';
 
@@ -56,11 +55,11 @@ function DeleteConnectionsDialog({
         isError ? (
           <DeleteConnectionWarning />
         ) : stillUsed ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex w-0 min-w-full flex-col gap-2">
             {t('usedByWillStopWorking', {
               count: flows.length + agents.length,
             })}
-            <ScrollArea viewPortClassName="max-h-[200px]">
+            <div className="max-h-[200px] min-w-0 overflow-y-auto">
               <ul className="flex flex-col gap-1">
                 {flows.map((flow) => (
                   <li key={flow.id} className="flex min-w-0 items-center gap-2">
@@ -85,7 +84,7 @@ function DeleteConnectionsDialog({
                   </li>
                 ))}
               </ul>
-            </ScrollArea>
+            </div>
           </div>
         ) : undefined
       }

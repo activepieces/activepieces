@@ -129,88 +129,88 @@ function VariablesPage() {
     RowDataWithActions<VariableWithoutSensitiveData>,
     unknown
   >[] = [
-      {
-        accessorKey: 'name',
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Name')} />
-        ),
-        cell: ({ row }) => (
-          <TextWithTooltip tooltipMessage={row.original.name}>
-            <span className="block truncate font-mono text-sm">
-              {row.original.name}
-            </span>
-          </TextWithTooltip>
-        ),
-      },
-      ...(isEmbedded
-        ? []
-        : [
-            {
-              accessorKey: 'ownerId',
-              size: 180,
-              header: ({ column }) => (
-                <DataTableColumnHeader column={column} title={t('Owner')} />
-              ),
-              cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
-            } satisfies ColumnDef<
-              RowDataWithActions<VariableWithoutSensitiveData>,
-              unknown
-            >,
-          ]),
-      {
-        accessorKey: 'updated',
-        size: 120,
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title={t('Updated')} />
-        ),
-        cell: ({ row }) => (
-          <FormattedDate
-            date={new Date(row.original.updated)}
-            className="tabular-nums text-gray-11"
-          />
-        ),
-      },
-      {
-        id: 'actions',
-        size: 48,
-        cell: ({ row }) => (
-          <div className="flex justify-end">
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <RowMenuTrigger
-                  aria-label={t('Actions for {name}', {
-                    name: row.original.name,
-                  })}
-                />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <RowMenuItem
-                  icon={Link2}
-                  onSelect={() => copyReferenceToClipboard(row.original.name)}
-                >
-                  {t('Copy reference')}
-                </RowMenuItem>
-                <RowMenuItem
-                  icon={RotateCw}
-                  disabledReason={editReason}
-                  onSelect={() => setEditing(row.original)}
-                >
-                  {t('Rotate value')}
-                </RowMenuItem>
-                <DropdownMenuSeparator />
-                <RowMenuItem
-                  icon={Trash2}
-                  destructive
-                  disabledReason={editReason}
-                  onSelect={() => setDeleting(row.original)}
-                >
-                  {t('Delete')}
-                </RowMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        ),
-      },
+    {
+      accessorKey: 'name',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Name')} />
+      ),
+      cell: ({ row }) => (
+        <TextWithTooltip tooltipMessage={row.original.name}>
+          <span className="block truncate font-mono text-sm">
+            {row.original.name}
+          </span>
+        </TextWithTooltip>
+      ),
+    },
+    ...(isEmbedded
+      ? []
+      : [
+          {
+            accessorKey: 'ownerId',
+            size: 180,
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title={t('Owner')} />
+            ),
+            cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
+          } satisfies ColumnDef<
+            RowDataWithActions<VariableWithoutSensitiveData>,
+            unknown
+          >,
+        ]),
+    {
+      accessorKey: 'updated',
+      size: 120,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Updated')} />
+      ),
+      cell: ({ row }) => (
+        <FormattedDate
+          date={new Date(row.original.updated)}
+          className="tabular-nums text-gray-11"
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      size: 48,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <RowMenuTrigger
+                aria-label={t('Actions for {name}', {
+                  name: row.original.name,
+                })}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <RowMenuItem
+                icon={Link2}
+                onSelect={() => copyReferenceToClipboard(row.original.name)}
+              >
+                {t('Copy reference')}
+              </RowMenuItem>
+              <RowMenuItem
+                icon={RotateCw}
+                disabledReason={editReason}
+                onSelect={() => setEditing(row.original)}
+              >
+                {t('Rotate value')}
+              </RowMenuItem>
+              <DropdownMenuSeparator />
+              <RowMenuItem
+                icon={Trash2}
+                destructive
+                disabledReason={editReason}
+                onSelect={() => setDeleting(row.original)}
+              >
+                {t('Delete')}
+              </RowMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ),
+    },
   ];
 
   const bulkActions: BulkAction<VariableWithoutSensitiveData>[] = useMemo(

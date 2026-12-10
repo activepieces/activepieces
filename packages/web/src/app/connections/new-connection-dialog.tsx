@@ -79,7 +79,7 @@ const NewConnectionDialog = React.memo(
         >
           <DialogTrigger asChild>{children}</DialogTrigger>
           <DialogContent className="flex h-[min(680px,85dvh)] w-[calc(100%-2rem)] flex-col gap-4 sm:max-w-[700px]">
-            <DialogHeader className="mb-0">
+            <DialogHeader className="mb-0 text-left">
               <DialogTitle>{t('Choose an app')}</DialogTitle>
             </DialogHeader>
             <Input
