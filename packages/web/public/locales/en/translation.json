@@ -4773,5 +4773,13 @@
   "Is not empty": "Is not empty",
   "Is on or after": "Is on or after",
   "Is on or before": "Is on or before",
-  "Starts with": "Starts with"
+  "Starts with": "Starts with",
+  "Remove sort": "Remove sort",
+  "Sort by…": "Sort by…",
+  "Add sort": "Add sort",
+  "Delete sort": "Delete sort",
+  "{count} sorts": "{count} sorts",
+  "{max} sorts is the limit": "{max} sorts is the limit",
+  "Drag to change the sort order": "Drag to change the sort order",
+  "Search for a field…": "Search for a field…"
 }
