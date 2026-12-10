@@ -45,7 +45,5 @@ export const adminPageResources = {
       path: 'admin-guide/guides/event-streaming',
     }),
   ],
-  sso: [
-    docs({ label: () => t('Docs'), path: 'admin-guide/guides/sso' }),
-  ],
+  sso: [docs({ label: () => t('Docs'), path: 'admin-guide/guides/sso' })],
 } satisfies Record<string, AdminResource[]>;

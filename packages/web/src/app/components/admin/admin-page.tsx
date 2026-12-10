@@ -92,8 +92,9 @@ export function AdminSectionScope({
   id: AdminSectionId;
   children: ReactNode;
 }) {
+  const section = useAdminSection(id);
   return (
-    <AdminSectionContext.Provider value={id}>
+    <AdminSectionContext.Provider value={section}>
       {children}
     </AdminSectionContext.Provider>
   );
@@ -110,8 +111,8 @@ export function AdminPageHeader({
   const { embedState } = useEmbedding();
   const headerSlot = useContext(AdminPageHeaderSlotContext);
   const lock = useAdminPageLock();
-  const sectionId = useContext(AdminSectionContext);
-  const section = useAdminSection(back ? null : sectionId);
+  const scopedSection = useContext(AdminSectionContext);
+  const section = back ? null : scopedSection;
   const { pathname } = useLocation();
   const locked = headerSlot !== null || lock !== null;
   const actions = locked ? null : children;
@@ -297,7 +298,7 @@ export function useAdminPageLock() {
 
 export const AdminPageLockContext = createContext<AdminPageLock | null>(null);
 
-const AdminSectionContext = createContext<AdminSectionId | null>(null);
+const AdminSectionContext = createContext<AdminSection | null>(null);
 
 export const AdminPageHeaderSlotContext =
   createContext<AdminPageHeaderSlot | null>(null);

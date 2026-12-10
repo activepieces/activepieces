@@ -188,8 +188,7 @@ const EventDestinationsPage = () => {
 
   return (
     <AdminPage>
-      <AdminPageHeader
-      >
+      <AdminPageHeader>
         <AnimatedIconButton
           {...adminControl(
             AdminControl.EVENT_DESTINATIONS_DESTINATION_NEW_OPEN,

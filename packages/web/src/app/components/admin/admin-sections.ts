@@ -30,11 +30,8 @@ export function useAdminNav(): AdminNavGroup[] {
   return buildAdminNav({ plan: platform.plan, edition });
 }
 
-export function useAdminSection(id: AdminSectionId | null) {
+export function useAdminSection(id: AdminSectionId) {
   const groups = useAdminNav();
-  if (id === null) {
-    return null;
-  }
   return (
     groups
       .flatMap((group) => group.sections)
