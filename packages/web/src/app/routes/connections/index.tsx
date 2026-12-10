@@ -28,6 +28,11 @@ import { PlusIcon } from '@/components/icons/plus';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
   appConnectionsApi,
   appConnectionsHooks,
   appConnectionsQueries,
@@ -52,6 +57,7 @@ import {
   ConnectionNameCell,
   ConnectionStatus,
   OwnerCell,
+  ownerFilterLast,
   ScopeCell,
   UsedByCell,
 } from './connection-cells';
@@ -190,7 +196,7 @@ function AppConnectionsPage() {
       ],
       3,
       owners,
-    );
+    ).sort(ownerFilterLast);
 
   const usedBy = (connection: AppConnectionWithoutSensitiveData) => (
     <UsedByCell
@@ -222,15 +228,19 @@ function AppConnectionsPage() {
           connection={row.original}
           meta={
             <>
-              <ConnectionStatus status={row.original.status} />
-              {showScope && (
-                <ScopeCell
-                  connection={row.original}
-                  isPlatformAdmin={isPlatformAdmin}
-                />
-              )}
-              {usedBy(row.original)}
-              {fixButton(row.original)}
+              <div className="flex items-center gap-2">
+                <ConnectionStatus status={row.original.status} />
+                {fixButton(row.original)}
+              </div>
+              <div className="flex items-center gap-2">
+                {showScope && (
+                  <ScopeCell
+                    connection={row.original}
+                    isPlatformAdmin={isPlatformAdmin}
+                  />
+                )}
+                {usedBy(row.original)}
+              </div>
             </>
           }
         />
@@ -238,7 +248,7 @@ function AppConnectionsPage() {
     },
     {
       accessorKey: 'pieceName',
-      size: 130,
+      size: 120,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('App')} />
       ),
@@ -270,12 +280,12 @@ function AppConnectionsPage() {
       : []),
     {
       accessorKey: 'status',
-      size: 236,
+      size: 150,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Status')} />
       ),
       cell: ({ row }) => (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <ConnectionStatus status={row.original.status} />
           {fixButton(row.original)}
         </div>
@@ -294,7 +304,7 @@ function AppConnectionsPage() {
       : [
           {
             accessorKey: 'ownerId',
-            size: 150,
+            size: 130,
             header: ({ column }) => (
               <DataTableColumnHeader column={column} title={t('Owner')} />
             ),
@@ -340,10 +350,17 @@ function AppConnectionsPage() {
     (row) => row.scope === AppConnectionScope.PROJECT,
   );
   const skippedCount = selectedRows.length - deletableRows.length;
+  const bulkDeleteReason = !canWrite
+    ? t('Permission needed')
+    : deletableRows.length === 0
+    ? t('Shared connections can only be deleted by an admin')
+    : undefined;
   const bulkActions: BulkAction<AppConnectionWithoutSensitiveData>[] = [
     {
       render: (_, resetSelection) => (
-        <PermissionNeededTooltip hasPermission={canWrite}>
+        <Tooltip>
+          <TooltipTrigger asChild disabled={!bulkDeleteReason}>
+            <span className="inline-flex">
           <DeleteConnectionsDialog
             connections={deletableRows}
             projectId={projectId}
@@ -352,7 +369,12 @@ function AppConnectionsPage() {
             })}
             message={
               skippedCount > 0
-                ? t('deleteConnectionsSkipped', { count: skippedCount })
+                ? t(
+                    isPlatformAdmin
+                      ? 'deleteConnectionsSkipped'
+                      : 'deleteConnectionsSkippedEditor',
+                    { count: skippedCount },
+                  )
                 : t('This deletes the saved sign-ins. It cannot be undone.')
             }
             buttonText={t('deleteConnectionsButton', {
@@ -374,14 +396,19 @@ function AppConnectionsPage() {
               variant="ghost"
               size="sm"
               className="text-danger-11 hover:text-danger-11"
-              disabled={!canWrite || deletableRows.length === 0}
+              disabled={!!bulkDeleteReason}
               onClick={() => setShowBulkDelete(true)}
             >
               <Trash2 className="size-4" />
               {t('deleteConnectionsButton', { count: deletableRows.length })}
             </Button>
           </DeleteConnectionsDialog>
-        </PermissionNeededTooltip>
+            </span>
+          </TooltipTrigger>
+          {bulkDeleteReason && (
+            <TooltipContent side="top">{bulkDeleteReason}</TooltipContent>
+          )}
+        </Tooltip>
       ),
     },
   ];

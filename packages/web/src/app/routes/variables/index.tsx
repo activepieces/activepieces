@@ -37,7 +37,7 @@ import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
-import { OwnerCell } from '../connections/connection-cells';
+import { OwnerCell, ownerFilterLast } from '../connections/connection-cells';
 import { ConnectionsPageTop } from '../connections/connections-view';
 import {
   RowMenuItem,
@@ -123,7 +123,7 @@ function VariablesPage() {
       ],
       1,
       owners,
-    );
+    ).sort(ownerFilterLast);
 
   const columns: ColumnDef<
     RowDataWithActions<VariableWithoutSensitiveData>,

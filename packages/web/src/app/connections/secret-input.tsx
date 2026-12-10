@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
+import { FormError, useFormField } from '@/components/ui/form';
 import { Input, InputProps } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -65,9 +66,11 @@ function SecretManagerProvider({
 function SecretManagerFormControl({
   state,
   onChange,
+  error,
 }: {
   state: SecretManagerFormState;
   onChange: (state: SecretManagerFormState) => void;
+  error?: string;
 }) {
   const { available, managers } = useSecretManagers();
   if (!available) {
@@ -93,11 +96,18 @@ function SecretManagerFormControl({
         </Label>
       </div>
       {state.enabled && (
-        <ManagerSelect
-          managers={managers}
-          value={state.managerId}
-          onChange={(managerId) => onChange({ ...state, managerId })}
-        />
+        <div className="flex flex-col gap-1">
+          <ManagerSelect
+            managers={managers}
+            value={state.managerId}
+            onChange={(managerId) => onChange({ ...state, managerId })}
+          />
+          {error && !state.managerId && (
+            <p role="alert" className="text-xs text-danger-11">
+              {error}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -180,15 +190,16 @@ const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
       return `{{${parts}}}`;
     };
 
+    // Switching modes keeps what the user already typed in the other mode.
+    const typedValue = useRef('');
     const switchToVault = (id: string | undefined) => {
+      typedValue.current = value ?? '';
       setVault(true);
-      setPaths({});
-      onChange?.(buildValue(id, {}));
+      onChange?.(buildValue(id, paths));
     };
     const switchToTyped = () => {
       setVault(false);
-      setPaths({});
-      onChange?.('');
+      onChange?.(typedValue.current);
     };
 
     const previous = useRef<SecretManagerFormState | null>(null);
@@ -210,8 +221,7 @@ const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
         vault &&
         formState.managerId !== before.managerId
       ) {
-        setPaths({});
-        onChange?.(buildValue(formState.managerId, {}));
+        onChange?.(buildValue(formState.managerId, paths));
       }
     }, [formState?.enabled, formState?.managerId]);
 
@@ -316,7 +326,21 @@ function SecretModeLink({
   );
 }
 
+/** Names the empty field; the schema's own message ("Required") doesn't. */
+function RequiredFieldError({ label }: { label: string }) {
+  const { error, formMessageId } = useFormField();
+  if (!error) {
+    return null;
+  }
+  return (
+    <FormError formMessageId={formMessageId} role="alert">
+      {t('{field} is required', { field: label })}
+    </FormError>
+  );
+}
+
 export {
+  RequiredFieldError,
   SecretInput,
   SecretManagerFormControl,
   SecretManagerProvider,

@@ -52,7 +52,7 @@ export function ConnectionNameCell({
       </span>
       <div className="flex min-w-0 flex-col">
         <TextWithTooltip tooltipMessage={connection.displayName}>
-          <span className="truncate font-medium">
+          <span className="line-clamp-2 break-words font-medium">
             {connection.displayName || t('Untitled')}
           </span>
         </TextWithTooltip>
@@ -63,13 +63,19 @@ export function ConnectionNameCell({
             </span>
           </TextWithTooltip>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 text-xs text-gray-11 md:hidden">
+        <div className="flex min-w-0 flex-col items-start gap-1 pt-1 text-xs text-gray-11 md:hidden">
           {meta}
         </div>
       </div>
     </div>
   );
 }
+
+/** Same filter order on Connections and Variables: Owner after the other filters. */
+export const ownerFilterLast = (
+  a: { accessorKey: string },
+  b: { accessorKey: string },
+) => Number(a.accessorKey === 'owner') - Number(b.accessorKey === 'owner');
 
 export function OwnerCell({ ownerId }: { ownerId: string | null | undefined }) {
   if (!ownerId) {
@@ -178,9 +184,13 @@ export function UsedByCell({
                 className="flex h-8 min-w-0 items-center gap-2 rounded-md px-2 text-sm hover:bg-gray-3"
               >
                 <Workflow className="size-4 shrink-0 text-gray-11" />
-                <span className="truncate">
-                  {flow.version.displayName || t('Untitled')}
-                </span>
+                <TextWithTooltip
+                  tooltipMessage={flow.version.displayName || t('Untitled')}
+                >
+                  <span className="truncate">
+                    {flow.version.displayName || t('Untitled')}
+                  </span>
+                </TextWithTooltip>
               </Link>
             </li>
           ))}

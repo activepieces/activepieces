@@ -122,7 +122,7 @@ function CreateOrEditConnectionSection({
         }),
         ...(isGlobalConnection ? { scope: AppConnectionScope.PLATFORM } : {}),
         projectIds: reconnectConnection?.projectIds ?? [],
-        preSelectForNewProjects: false,
+        preSelectForNewProjects: reconnectConnection?.preSelectForNewProjects ?? false,
         pieceVersion: piece.version,
       },
     },
@@ -139,6 +139,8 @@ function CreateOrEditConnectionSection({
     enabled: false,
     managerId: undefined,
   });
+  const [managerError, setManagerError] = useState('');
+  const [waitingForPopup, setWaitingForPopup] = useState(false);
   const signInRef = useRef<OAuth2SignInHandle>(null);
 
   const { mutate: upsertConnection, isPending } =
@@ -155,8 +157,9 @@ function CreateOrEditConnectionSection({
     selectedAuth.authProperty.type === PropertyType.OAUTH2 &&
     selectedAuth.grantType !== OAuth2GrantType.CLIENT_CREDENTIALS;
 
-  const save = () =>
-    form.handleSubmit(
+  const save = () => {
+    setWaitingForPopup(false);
+    return form.handleSubmit(
       () =>
         upsertConnection(undefined, {
           onError: () => signInRef.current?.clearCode(),
@@ -168,13 +171,24 @@ function CreateOrEditConnectionSection({
         }
       },
     )();
+  };
 
   const onPrimary = async () => {
+    if (
+      hasSecretFields(selectedAuth) &&
+      secretManager.enabled &&
+      !secretManager.managerId
+    ) {
+      setManagerError(t('Choose a secret manager'));
+      return;
+    }
+    setManagerError('');
     if (!isSignInFlow) {
       await save();
       return;
     }
     setErrorMessage('');
+    setWaitingForPopup(false);
     setStartingSignIn(true);
     const result = await signInRef.current?.signIn();
     setStartingSignIn(false);
@@ -182,6 +196,8 @@ function CreateOrEditConnectionSection({
       setErrorMessage(t('Allow pop-ups for this site, then connect again.'));
     } else if (result?.kind === 'error') {
       setErrorMessage(result.message);
+    } else if (result?.kind === 'opened') {
+      setWaitingForPopup(true);
     }
   };
 
@@ -235,7 +251,7 @@ function CreateOrEditConnectionSection({
                       {t('Connection name')}
                     </FormLabel>
                     <FormControl>
-                      <Input {...field} required id="displayName" type="text" />
+                      <Input {...field} id="displayName" type="text" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -284,6 +300,7 @@ function CreateOrEditConnectionSection({
               <SecretManagerFormControl
                 state={secretManager}
                 onChange={setSecretManager}
+                error={managerError}
               />
             )}
             <SecretManagerProvider state={secretManager}>
@@ -297,6 +314,11 @@ function CreateOrEditConnectionSection({
               </div>
             </SecretManagerProvider>
           </div>
+          {waitingForPopup && !errorMessage && (
+            <p role="status" className="px-1 text-sm text-gray-11">
+              {t('Finish signing in the pop-up window.')}
+            </p>
+          )}
           {errorMessage && (
             <FormError
               formMessageId="create-connection-server-error-message"

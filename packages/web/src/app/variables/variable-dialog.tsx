@@ -157,9 +157,9 @@ function VariableForm(props: VariableFormProps) {
                 />
               </FormControl>
               <FormDescription>
-                {t('Use it in a step as {reference}', {
-                  reference: `{{variables['${field.value || 'NAME'}']}}`,
-                })}
+                <ReferenceHint
+                  reference={`{{variables['${field.value || 'NAME'}']}}`}
+                />
               </FormDescription>
               <FormMessage />
             </FormItem>
@@ -193,5 +193,18 @@ function VariableForm(props: VariableFormProps) {
         </DialogFooter>
       </form>
     </Form>
+  );
+}
+
+function ReferenceHint({ reference }: { reference: string }) {
+  const [before, after] = t('Use it in a step as {reference}', {
+    reference: '\u0000',
+  }).split('\u0000');
+  return (
+    <>
+      {before}
+      <code className="font-mono">{reference}</code>
+      {after}
+    </>
   );
 }

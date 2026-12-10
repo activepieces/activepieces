@@ -37,9 +37,11 @@ export function RowMenuItem({
   const disabled = Boolean(disabledReason);
   const item = (
     <DropdownMenuItem
-      variant={destructive ? 'destructive' : 'default'}
+      variant={destructive && !disabled ? 'destructive' : 'default'}
       aria-disabled={disabled || undefined}
       className={cn(disabled && 'cursor-not-allowed opacity-50')}
+      // Radix focuses an item on hover; a disabled one shouldn't light up.
+      onPointerMove={(event) => disabled && event.preventDefault()}
       onSelect={(event) => {
         if (disabled) {
           event.preventDefault();

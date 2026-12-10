@@ -17,7 +17,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { DeleteConnectionsDialog } from '@/app/connections/delete-connections-dialog';
-import { ReconnectConnectionDialog } from '@/app/connections/reconnect-button-dialog';
+import {
+  ReconnectConnectionDialog,
+  useSharedReconnectConfirm,
+} from '@/app/connections/reconnect-button-dialog';
 import { ReplaceConnectionForProjectDialog } from '@/app/connections/replace-connection-for-project-dialog';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
@@ -56,22 +59,15 @@ export function useConnectionActions({
   const [action, setAction] = useState<ConnectionAction | null>(null);
   const close = () => setAction(null);
 
-  const requestReconnect = (connection: AppConnectionWithoutSensitiveData) =>
-    setAction({
-      kind: isSharedWithOthers(connection) ? 'confirm-reconnect' : 'reconnect',
-      connection,
-    });
+  const { requestReconnect, confirmDialog } = useSharedReconnectConfirm(
+    (connection) => setAction({ kind: 'reconnect', connection }),
+  );
 
-  const dialogs = action && (
+  const dialogs = (
     <>
-      <ConfirmSharedReconnectDialog
-        connection={action.connection}
-        open={action.kind === 'confirm-reconnect'}
-        onOpenChange={(open) => !open && close()}
-        onConfirm={() =>
-          setAction({ kind: 'reconnect', connection: action.connection })
-        }
-      />
+      {confirmDialog}
+      {action && (
+        <>
       <ReconnectConnectionDialog
         connection={action.connection}
         open={action.kind === 'reconnect'}
@@ -108,6 +104,8 @@ export function useConnectionActions({
           onChanged();
         }}
       />
+        </>
+      )}
     </>
   );
 
@@ -231,52 +229,6 @@ export function getEditReason({
     : t('Only members who can edit connections can do this');
 }
 
-function ConfirmSharedReconnectDialog({
-  connection,
-  open,
-  onOpenChange,
-  onConfirm,
-}: {
-  connection: AppConnectionWithoutSensitiveData;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[calc(100%-2rem)] sm:max-w-[400px]">
-        <DialogHeader className="mb-0">
-          <DialogTitle>
-            {t('Reconnect "{name}"?', { name: connection.displayName })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('reconnectSharedConnection', {
-              count: connection.projectIds.length,
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="mt-0">
-          <DialogClose asChild>
-            <Button type="button" variant="outline" autoFocus>
-              {t('Cancel')}
-            </Button>
-          </DialogClose>
-          <Button type="button" onClick={onConfirm}>
-            {t('Reconnect')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function isSharedWithOthers(connection: AppConnectionWithoutSensitiveData) {
-  return (
-    connection.scope === AppConnectionScope.PLATFORM &&
-    connection.projectIds.length > 1
-  );
-}
-
 export type ConnectionAccess = {
   canWrite: boolean;
   canReplace: boolean;
@@ -285,6 +237,6 @@ export type ConnectionAccess = {
 };
 
 export type ConnectionAction = {
-  kind: 'confirm-reconnect' | 'reconnect' | 'rename' | 'replace' | 'delete';
+  kind: 'reconnect' | 'rename' | 'replace' | 'delete';
   connection: AppConnectionWithoutSensitiveData;
 };

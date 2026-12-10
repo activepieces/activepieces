@@ -212,11 +212,13 @@ export const appConnectionsMutations = {
             }
 
             default: {
-              setErrorMessage('Unexpected error, please contact support');
-              internalErrorToast();
+              setErrorMessage(t('Could not save the connection. Try again.'));
               console.error(err);
             }
           }
+        } else {
+          setErrorMessage(t('Could not save the connection. Try again.'));
+          console.error(err);
         }
       },
     });
@@ -450,14 +452,19 @@ export const appConnectionsQueries = {
         if (externalIds.length === 0) {
           return byExternalId;
         }
-        const { flows } = await listFlowsAndAgentsUsingConnectionsInProject({
-          projectId,
-          externalIds,
-          agentsAvailable: false,
-        });
-        for (const flow of flows) {
+        const { draftFlows, publishedFlows } =
+          await listFlowsAndAgentsUsingConnectionsInProject({
+            projectId,
+            externalIds,
+            agentsAvailable: false,
+          });
+        const seen = new Set<string>();
+        // A flow can use one connection in its draft and another in the published version.
+        for (const flow of [...draftFlows, ...publishedFlows]) {
           for (const externalId of flow.version.connectionIds) {
-            if (externalIds.includes(externalId)) {
+            const key = `${externalId}:${flow.id}`;
+            if (externalIds.includes(externalId) && !seen.has(key)) {
+              seen.add(key);
               (byExternalId[externalId] ??= []).push(flow);
             }
           }
@@ -555,6 +562,8 @@ async function listFlowsAndAgentsUsingConnectionsInProject({
   ]);
   const draftFlowIds = new Set(draftFlowsPage.data.map((flow) => flow.id));
   return {
+    draftFlows: draftFlowsPage.data,
+    publishedFlows: publishedFlowsPage.data,
     flows: [
       ...draftFlowsPage.data,
       ...publishedFlowsPage.data.filter((flow) => !draftFlowIds.has(flow.id)),
