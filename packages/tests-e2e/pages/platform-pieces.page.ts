@@ -11,12 +11,11 @@ export class PlatformPiecesPage extends BasePage {
   }
 
   async installArchive(archive: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
-    await this.page.getByRole('button', { name: 'Install Piece', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Install piece', exact: true }).click();
     const dialog = this.page.getByRole('dialog', { name: 'Install a piece' });
-    await dialog.getByTestId('install-piece-package-type').click();
-    const archiveOption = this.page.getByRole('option', { name: 'Packed Archive (.tgz)', exact: true });
-    await expect(archiveOption, 'A plan without managePiecesEnabled cannot install an archive').toBeEnabled();
-    await archiveOption.click();
+    const archiveTab = dialog.getByTestId('install-piece-archive-tab');
+    await expect(archiveTab, 'A plan without managePiecesEnabled cannot install an archive').toBeEnabled();
+    await archiveTab.click();
     await dialog.getByTestId('install-piece-archive').setInputFiles(archive);
     const installed = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === PIECES_PATH, { timeout: INSTALL_TIMEOUT_MS });
     await dialog.getByRole('button', { name: 'Install', exact: true }).click();
@@ -26,7 +25,7 @@ export class PlatformPiecesPage extends BasePage {
   }
 
   pieceRow(pieceName: string): Locator {
-    return this.page.getByRole('row').filter({ has: this.page.getByRole('cell', { name: pieceName, exact: true }) });
+    return this.page.getByRole('row').filter({ has: this.page.getByText(pieceName, { exact: true }) });
   }
 
   async openPieceSets(): Promise<void> {
