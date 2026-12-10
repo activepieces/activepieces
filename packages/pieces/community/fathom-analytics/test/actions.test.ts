@@ -231,7 +231,16 @@ describe('actions', () => {
     expect(params.get('entity_id')).toBe('S');
     expect(params.get('filters')).toBe('[{"property":"pathname","operator":"is","value":"/pricing"}]');
     expect(params.get('sort_by')).toBe('timestamp:asc');
-    expect(params.get('limit')).toBe('100');
+    expect(params.get('limit')).toBe('1000');
+  });
+
+  it('get_pageview_stats fails when an empty Limit would cut rows, and honours a set Limit', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({ visits: '1', date: String(i) }));
+    reply({ body: full });
+    await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['visits'], date_grouping: 'day' } })).rejects.toThrow(/maximum of 1000 rows/);
+    reply({ body: full.slice(0, 10) });
+    await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['visits'], date_grouping: 'day', limit: 10 } })).resolves.toHaveLength(10);
+    expect(sent({ index: 1 }).url.searchParams.get('limit')).toBe('10');
   });
 
   it('get_event_stats queries one event', async () => {
@@ -245,7 +254,15 @@ describe('actions', () => {
 
   it('get_event_stats fails instead of returning a cut-off report', async () => {
     reply({ body: Array.from({ length: 1000 }, (_, i) => ({ conversions: '1', date: String(i) })) });
+    reply({ body: [{ conversions: '1', date: '1500' }] });
     await expect(run({ action: getEventStats, propsValue: { site_id: 'S', event_name: 'Buy', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['conversions'], date_grouping: 'day' } })).rejects.toThrow(/maximum of 1000 rows/);
+    expect(sent({ index: 1 }).url.searchParams.get('sort_by')).toBe('timestamp:desc');
+  });
+
+  it('get_event_stats returns a complete report of exactly 1000 rows', async () => {
+    reply({ body: Array.from({ length: 1000 }, (_, i) => ({ conversions: '1', date: String(i) })) });
+    reply({ body: [{ conversions: '1', date: '999' }] });
+    await expect(run({ action: getEventStats, propsValue: { site_id: 'S', event_name: 'Buy', date_from: '2022-01-01', date_to: '2024-09-26', metrics: ['conversions'], date_grouping: 'day' } })).resolves.toHaveLength(1000);
   });
 
   it('get_current_visitors sends site_id and detailed', async () => {

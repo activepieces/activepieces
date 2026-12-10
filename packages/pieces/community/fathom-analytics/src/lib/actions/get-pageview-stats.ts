@@ -58,14 +58,14 @@ export const getPageviewStats = createAction({
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of rows (1–1000). Default 100.',
+      description: 'Maximum number of rows (1–1000). Leave empty to get every row; the step then fails instead of cutting rows when there are more than 1000.',
       required: false,
-      defaultValue: 100,
     }),
   },
   async run({ auth, propsValue }) {
     const pathname = propsValue.pathname?.trim();
-    return fathomClient.aggregate({
+    const limit = propsValue.limit ?? undefined;
+    const rows = await fathomClient.aggregate({
       token: auth.secret_text,
       entity: 'pageview',
       siteId: propsValue.site_id,
@@ -75,8 +75,16 @@ export const getPageviewStats = createAction({
       dateFrom: propsValue.date_from,
       dateTo: propsValue.date_to,
       sortBy: propsValue.date_grouping ? 'timestamp:asc' : undefined,
-      limit: propsValue.limit ?? 100,
+      limit: limit ?? PAGEVIEW_ROW_LIMIT,
       filters: pathname ? [{ property: 'pathname', operator: 'is', value: pathname }] : undefined,
     });
+    if (limit === undefined && rows.length >= PAGEVIEW_ROW_LIMIT) {
+      throw new Error(
+        `Fathom returned the maximum of ${PAGEVIEW_ROW_LIMIT} rows, so some rows may be missing. Use a shorter date range, a coarser Group By Date, or set Limit to accept the first rows only.`,
+      );
+    }
+    return rows;
   },
 });
+
+const PAGEVIEW_ROW_LIMIT = 1000;

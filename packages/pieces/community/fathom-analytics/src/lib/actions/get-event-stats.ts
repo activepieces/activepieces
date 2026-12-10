@@ -64,7 +64,7 @@ export const getEventStats = createAction({
       sortBy: propsValue.date_grouping ? 'timestamp:asc' : undefined,
       limit: EVENT_STATS_ROW_LIMIT,
     });
-    if (rows.length >= EVENT_STATS_ROW_LIMIT) {
+    if (rows.length >= EVENT_STATS_ROW_LIMIT && !(await reachesRangeEnd({ rows, token: auth.secret_text, propsValue }))) {
       throw new Error(
         `Fathom returned the maximum of ${EVENT_STATS_ROW_LIMIT} rows, so later dates may be missing. Use a shorter date range or a coarser Group By Date.`,
       );
@@ -73,4 +73,41 @@ export const getEventStats = createAction({
   },
 });
 
+async function reachesRangeEnd({ rows, token, propsValue }: { rows: unknown[]; token: string; propsValue: EventStatsProps }): Promise<boolean> {
+  const lastDate = dateOf(rows[rows.length - 1]);
+  if (lastDate === undefined || !propsValue.date_grouping) {
+    return false;
+  }
+  const newest = await fathomClient.aggregate({
+    token,
+    entity: 'event',
+    siteId: propsValue.site_id,
+    eventName: propsValue.event_name,
+    aggregates: propsValue.metrics,
+    dateGrouping: propsValue.date_grouping,
+    dateFrom: propsValue.date_from,
+    dateTo: propsValue.date_to,
+    sortBy: 'timestamp:desc',
+    limit: 1,
+  });
+  return dateOf(newest[0]) === lastDate;
+}
+
+function dateOf(row: unknown): string | undefined {
+  if (typeof row !== 'object' || row === null || !('date' in row)) {
+    return undefined;
+  }
+  const value = row.date;
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
 const EVENT_STATS_ROW_LIMIT = 1000;
+
+type EventStatsProps = {
+  site_id: string;
+  event_name: string;
+  metrics: string[];
+  date_grouping?: string;
+  date_from?: string;
+  date_to?: string;
+};
