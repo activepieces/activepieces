@@ -83,6 +83,7 @@ export function DefaultProjectsSection() {
           icon={PlusIcon}
           iconSize={16}
           size="sm"
+          variant="outline"
           className="shrink-0"
           onClick={openDialog}
         >
