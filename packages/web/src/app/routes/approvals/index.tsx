@@ -280,7 +280,7 @@ function useMemberNames() {
   const { projectMembers } = projectMembersHooks.useProjectMembers();
   const { data: users } = platformUserHooks.useUsers();
   const currentUserId = authenticationSession.getCurrentUserId();
-  return (userId: string | null) => {
+  return (userId: string | null | undefined) => {
     if (!userId) {
       return t('Unknown member');
     }
