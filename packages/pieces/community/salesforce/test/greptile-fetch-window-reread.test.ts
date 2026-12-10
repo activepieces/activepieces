@@ -38,6 +38,30 @@ describe('fetchWindow re-applies conditions and the window on the by-Id read', (
         vi.restoreAllMocks()
     })
 
+    it('keeps one window end when the clock crosses a second during the scan', async () => {
+        const { store, row } = await enabledWithRow()
+        const windowEnd = Math.floor(fakeSalesforce.clock / 1000) * 1000
+        let scanned = false
+        let reread = false
+        fakeSalesforce.onRequest = ({ q }) => {
+            if (!scanned && !q.includes('Id IN') && q.includes('ORDER BY')) {
+                scanned = true
+                advance({ ms: 2_000 })
+            } else if (scanned && !reread && q.includes('Id IN')) {
+                reread = true
+                row.Name = 'Acme Late'
+                row.LastModifiedDate = sfDate({ ms: windowEnd + 500 })
+            }
+            return 'json'
+        }
+        const first = await trigger.run(hookContext<Props>({ store, propsValue }))
+        advance({ ms: 60_000 })
+        const second = await trigger.run(hookContext<Props>({ store, propsValue }))
+        expect(first).toEqual([])
+        expect(idsOf({ rows: second })).toEqual(['001000000000001AAA'])
+        expect(second[0]).toMatchObject({ Name: 'Acme Late' })
+    })
+
     it('does not emit a record that stops matching the conditions between the two reads', async () => {
         const { store, row } = await enabledWithRow()
         onByIdRead({ change: () => { row.Industry = 'Retail'; row.LastModifiedDate = sfDate({ ms: fakeSalesforce.clock - 1_000 }) } })

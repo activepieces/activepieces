@@ -137,20 +137,20 @@ async function fetchWindow({
 	}
 
 	const since = sinceMs ?? (await readScanSince({ store, lastFetchEpochMS }));
+	const untilMs = pollWindow({ lastFetchEpochMS }).untilMs;
 	const scan = await scanWindow({
 		auth,
 		store,
 		label: object,
 		dateField,
 		sinceMs: since,
-		untilMs: pollWindow({ lastFetchEpochMS }).untilMs,
+		untilMs,
 		deadline,
 		buildSoql: ({ sinceIso, untilIso }) =>
 			`SELECT Id, ${dateField} FROM ${object}${buildWhere([`${dateField} > ${sinceIso}`, `${dateField} < ${untilIso}`, ...extraClauses])} ORDER BY ${dateField} ASC, Id ASC`,
 		buildSecondSoql: ({ secondIso, afterId }) =>
 			`SELECT Id, ${dateField} FROM ${object}${buildWhere([`${dateField} = ${secondIso}`, ...(afterId === undefined ? [] : [`Id > '${salesforceUtils.escapeSoqlValue(afterId)}'`]), ...extraClauses])} ORDER BY Id ASC LIMIT ${MAX_ROWS_PER_POLL + 1}`,
 	});
-	const untilMs = pollWindow({ lastFetchEpochMS }).untilMs;
 	const rows = toWindowRows({ records: scan.records, dateField });
 	const byId = await fetchRecordsByIds({
 		auth,
