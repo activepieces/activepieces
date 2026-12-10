@@ -1,0 +1,181 @@
+import {
+  FieldType,
+  TableV2FieldResponse,
+  TableV2SortKey,
+  TableV2SortOrder,
+} from '@activepieces/shared';
+import {
+  ColumnDef,
+  ColumnSizingState,
+  ColumnSort,
+  functionalUpdate,
+  SortingState,
+  Updater,
+} from '@tanstack/react-table';
+import { useMemo, useRef, useState } from 'react';
+
+import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
+import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
+
+import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
+import { tableV2FieldType } from '../lib/table-v2-field-type';
+import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
+
+function useColumnLayout({
+  canEditTable,
+  getIsColumnResizing,
+}: {
+  canEditTable: boolean;
+  getIsColumnResizing: () => boolean;
+}) {
+  const fields = tablesV2UiHooks.useLoadedFields();
+  const [unwrappedFieldIds, fieldWidths, changeViewSettings] =
+    tablesV2UiHooks.useTableViewStateContext((state) => [
+      state.viewSettings.unwrappedFieldIds,
+      state.viewSettings.fieldWidths,
+      state.changeViewSettings,
+    ]);
+  const { sort } = tablesV2UiHooks.useSort();
+  const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
+  const columns = useMemo(
+    () =>
+      fields.map((field) =>
+        toColumn({
+          field,
+          wrap: !unwrappedFieldIds.includes(field.externalId),
+          canEditTable,
+        }),
+      ),
+    [fields, unwrappedFieldIds, canEditTable],
+  );
+  const [draggedColumnWidths, setDraggedColumnWidths] =
+    useState<ColumnSizingState | null>(null);
+  const draggedColumnWidthsRef = useRef<ColumnSizingState | null>(null);
+  const dragEndListenersRef = useRef<AbortController | null>(null);
+
+  function onColumnSizingChange(widthsOrUpdater: Updater<ColumnSizingState>) {
+    const nextWidths = functionalUpdate(
+      widthsOrUpdater,
+      draggedColumnWidthsRef.current ?? fieldWidths,
+    );
+    if (!getIsColumnResizing()) {
+      changeViewSettings({ fieldWidths: nextWidths });
+      return;
+    }
+    if (dragEndListenersRef.current === null) {
+      dragEndListenersRef.current = listenForDragEnd(saveDraggedColumnWidths);
+    }
+    draggedColumnWidthsRef.current = nextWidths;
+    setDraggedColumnWidths(nextWidths);
+  }
+
+  function saveDraggedColumnWidths() {
+    dragEndListenersRef.current?.abort();
+    dragEndListenersRef.current = null;
+    const widths = draggedColumnWidthsRef.current;
+    draggedColumnWidthsRef.current = null;
+    setDraggedColumnWidths(null);
+    if (widths !== null) {
+      changeViewSettings({ fieldWidths: widths });
+    }
+  }
+
+  return {
+    columns,
+    sorting,
+    columnWidths: draggedColumnWidths ?? fieldWidths,
+    onColumnSizingChange,
+  };
+}
+
+function toGridSort(sortKey: TableV2SortKey): ColumnSort {
+  return {
+    id: sortKey.fieldExternalId,
+    desc: sortKey.order === TableV2SortOrder.DESC,
+  };
+}
+
+function listenForDragEnd(onDragEnd: () => void): AbortController {
+  const listeners = new AbortController();
+  for (const eventName of DRAG_END_EVENTS) {
+    window.addEventListener(eventName, onDragEnd, { signal: listeners.signal });
+  }
+  return listeners;
+}
+
+function findMovedFieldId({
+  before,
+  after,
+}: {
+  before: string[];
+  after: string[];
+}): string | undefined {
+  return after.find((id, index) => {
+    if (before[index] === id) {
+      return false;
+    }
+    const beforeWithout = before.filter((candidate) => candidate !== id);
+    const afterWithout = after.filter((candidate) => candidate !== id);
+    return beforeWithout.every(
+      (candidate, position) => candidate === afterWithout[position],
+    );
+  });
+}
+
+function toColumn({
+  field,
+  wrap,
+  canEditTable,
+}: {
+  field: TableV2FieldResponse;
+  wrap: boolean;
+  canEditTable: boolean;
+}): ColumnDef<DataGridFeatures, GridRow> {
+  return {
+    id: field.externalId,
+    accessorFn: (row) => row[field.externalId],
+    header: field.name,
+    meta: {
+      ...toColumnMeta(field),
+      icon: tableV2FieldType.findFieldTypeIcon(field.type),
+      iconLabel: tableV2FieldType.findFieldTypeLabel(field.type),
+      description: field.description ?? undefined,
+      wrap,
+      parseValue: (text) =>
+        tableV2GridRows.parseCellValueForGrid({ field, value: text }),
+    },
+    minSize: FIELD_MIN_WIDTH,
+    enableOrdering: canEditTable,
+  };
+}
+
+function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
+  switch (field.type) {
+    case FieldType.NUMBER:
+      return { label: field.name, variant: 'number' };
+    case FieldType.DATE:
+      return { label: field.name, variant: 'date' };
+    case FieldType.DATETIME:
+      return { label: field.name, variant: 'datetime' };
+    case FieldType.STATIC_DROPDOWN:
+      return {
+        label: field.name,
+        variant: 'select',
+        options: field.options.map((option) => ({
+          label: option.value,
+          value: option.value,
+        })),
+      };
+    case FieldType.TEXT:
+      return { label: field.name, variant: 'long-text' };
+  }
+}
+
+const FIELD_MIN_WIDTH = 160;
+const DRAG_END_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const;
+
+export const tableV2GridColumns = {
+  useColumnLayout,
+  findMovedFieldId,
+  toColumn,
+};
