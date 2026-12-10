@@ -168,8 +168,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "For example loltyler1 or https://twitch.tv/faker.": "Por ejemplo loltyler1 o https://twitch.tv/faker.",
   "Numeric Twitch user IDs.": "IDs numéricos de usuario de Twitch.",
@@ -256,5 +256,5 @@
   "Streamer(s) Go Live": "Streamer(s) Go Live",
   "Triggers when a stream from a list of streamers has started": "Dispara cuando un flujo de una lista de streamers ha comenzado",
   "Streamer Name(s)/URL(s)": "Nombre del Streamer (s)/URL(s)",
-  "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required.": "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required."
+  "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required.": "Agrega los nombres de usuario o URLs de los streamers que quieres monitorear (p. ej., loltyler1 o https://twitch.tv/faker). Las entradas vacías o inválidas se ignoran; se requiere al menos una entrada válida."
 }

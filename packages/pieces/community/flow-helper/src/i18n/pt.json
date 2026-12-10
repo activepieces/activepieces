@@ -1,15 +1,15 @@
 {
-  "Stop or fail a running flow, or get a link to the current run.": "Stop or fail a running flow, or get a link to the current run.",
+  "Stop or fail a running flow, or get a link to the current run.": "Pausar ou falhar um fluxo em execução, ou obter um link para a execução atual.",
   "Get Run Info": "Obter informações de execução",
   "Fail Flow": "Fluxo de falha",
   "Stop Flow": "Parar fluxo",
-  "Gets this run's ID and a link to open it.": "Gets this run's ID and a link to open it.",
-  "Fails this step with your error message.": "Fails this step with your error message.",
-  "Ends the run at this step and marks it as succeeded.": "Ends the run at this step and marks it as succeeded.",
+  "Gets this run's ID and a link to open it.": "Obtém o ID desta execução e um link para abri-la.",
+  "Fails this step with your error message.": "Falha esta etapa com sua mensagem de erro.",
+  "Ends the run at this step and marks it as succeeded.": "Encerra a execução nesta etapa e a marca como bem-sucedida.",
   "Markdown": "Markdown",
   "Error Message": "Mensagem de Erro",
-  "Outputs this run's ID and a link that opens the run.": "Outputs this run's ID and a link that opens the run.",
-  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.",
-  "Shown as the step's error. Can include data from earlier steps.": "Shown as the step's error. Can include data from earlier steps.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "The run ends here and is marked as succeeded. Steps after this one do not run."
+  "Outputs this run's ID and a link that opens the run.": "Exibe o ID desta execução e um link que abre a execução.",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "A execução falha aqui e as etapas posteriores não são executadas. Se Adicionar Manipulador de Erro estiver ativado, apenas esta etapa falha. A ramificação de Falha é executada e o fluxo continua.",
+  "Shown as the step's error. Can include data from earlier steps.": "Exibido como o erro da etapa. Pode incluir dados de etapas anteriores.",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "A execução termina aqui e é marcada como bem-sucedida. As etapas após esta não são executadas."
 }

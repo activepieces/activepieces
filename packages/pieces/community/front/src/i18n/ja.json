@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "BCC受信者ハンドルのリスト。",
   "The subject of the draft.": "草案の件名。",
   "The body of the draft message.": "下書きメッセージの本文。",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "添付するファイル。各エントリは、URL、base64 data URI、または前のステップのファイルを受け取ります。Front では、1 件のメッセージにつき全添付ファイル合計で 25 MB まで許可されます。",
   "Mode of the draft reply": "下書き返信のモード",
   "The ID of the signature to use for the draft reply (if applicable).": "ドラフト返信に使用する署名の ID (該当する場合)。",
   "Whether to append the default signature to the draft reply (if applicable).": "デフォルトの署名をドラフト返信に追加するかどうか(該当する場合)。",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "会話が指定された状態に変化したときにトリガーします。",
   "Desired State": "希望の状態",
   "The ID of the inbox to monitor for new inbound messages.": "新しい受信メッセージを監視する受信トレイのID。",
+  "The ID of the inbox to monitor for new outbound messages.": "新しい送信メッセージを監視する受信トレイの ID。",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "起動する状態 (例: open, archived, deleted, assigned, etc.)",
   "Assigned": "割り当て",
   "Unassigned": "未割り当て"

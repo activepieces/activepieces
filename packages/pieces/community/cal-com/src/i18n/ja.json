@@ -1,6 +1,6 @@
 {
   "Open-source alternative to Calendly": "カレンダーに代わるオープンソース",
-  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.",
+  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "APIキーを取得するには:\n1. Cal.com で [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) を開きます。\n2. 新しいキーを作成し、有効期限を選択します。\n3. キー（`cal_` で始まります）をコピーして、ここに貼り付けます。",
   "List Event Types": "イベントタイプ一覧",
   "Get Event Type": "イベントタイプを取得",
   "Create Event Type": "イベントタイプを作成",
@@ -165,11 +165,11 @@
   "Request": "リクエスト",
   "Data to send": "送信するデータ",
   "Booking Cancelled": "予約がキャンセルされました",
-  "New Booking": "New Booking",
+  "New Booking": "新規予約",
   "Booking Rescheduled": "予約の再スケジュール",
-  "Triggers when a Cal.com booking is cancelled.": "Triggers when a Cal.com booking is cancelled.",
-  "Triggers when someone books a meeting with you on Cal.com.": "Triggers when someone books a meeting with you on Cal.com.",
-  "Triggers when a Cal.com booking is moved to a new time.": "Triggers when a Cal.com booking is moved to a new time.",
+  "Triggers when a Cal.com booking is cancelled.": "Cal.com の予約がキャンセルされたときにトリガーします。",
+  "Triggers when someone books a meeting with you on Cal.com.": "Cal.com で誰かがあなたとのミーティングを予約したときにトリガーします。",
+  "Triggers when a Cal.com booking is moved to a new time.": "Cal.com の予約が新しい時間に変更されたときにトリガーします。",
   "Markdown": "Markdown",
   "This webhook is added to your Cal.com account when you publish the flow and removed when you turn it off. It fires for bookings on the account that owns the API key.": "この webhook は、フローを公開すると Cal.com アカウントに追加され、オフにすると削除されます。API キーの所有アカウント上の予約で発火します。"
 }

@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "Lista de manipulações de beneficiários BCC.",
   "The subject of the draft.": "O assunto do rascunho.",
   "The body of the draft message.": "O corpo da mensagem de rascunho.",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Arquivos para anexar. Cada entrada aceita uma URL, um URI de dados base64 ou um arquivo de uma etapa anterior. O Front permite 25 MB no total entre todos os anexos em uma única mensagem.",
   "Mode of the draft reply": "Modo da resposta de rascunho",
   "The ID of the signature to use for the draft reply (if applicable).": "A identificação da assinatura a ser usada na resposta do rascunho (se aplicável).",
   "Whether to append the default signature to the draft reply (if applicable).": "Se deseja acrescentar a assinatura padrão à resposta de rascunho (se aplicável).",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Dispara quando uma conversa muda para um estado especificado.",
   "Desired State": "Estado desejado",
   "The ID of the inbox to monitor for new inbound messages.": "O ID da caixa de entrada para monitorar novas mensagens de entrada.",
+  "The ID of the inbox to monitor for new outbound messages.": "O ID da caixa de entrada a ser monitorada para novas mensagens de saída.",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "O estado a ser acionado (por exemplo, aberto, arquivado, excluído, atribuído, etc.).",
   "Assigned": "Atribuído",
   "Unassigned": "Não atribuído"

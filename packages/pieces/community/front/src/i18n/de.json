@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Wird ausgelöst, wenn eine Unterhaltung in einen bestimmten Zustand wechselt.",
   "Desired State": "Gewünschter Status",
   "The ID of the inbox to monitor for new inbound messages.": "Die ID des Posteingangs, der auf neue eingehende Nachrichten überwacht werden soll.",
+  "The ID of the inbox to monitor for new outbound messages.": "Die ID des Posteingangs, der auf neue ausgehende Nachrichten überwacht werden soll.",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "Der zu startende Status (z.B. offen, archiviert, gelöscht, zugewiesen, etc.).",
   "Assigned": "Zugewiesen",
   "Unassigned": "Nicht zugeordnet"

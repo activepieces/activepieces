@@ -1,15 +1,15 @@
 {
-  "Stop or fail a running flow, or get a link to the current run.": "Stop or fail a running flow, or get a link to the current run.",
+  "Stop or fail a running flow, or get a link to the current run.": "Arrête ou échoue un flow en cours d'exécution, ou obtient un lien vers l'exécution actuelle.",
   "Get Run Info": "Obtenir les informations sur l'exécution",
   "Fail Flow": "Défaut Flow",
   "Stop Flow": "Arrêter le flux",
-  "Gets this run's ID and a link to open it.": "Gets this run's ID and a link to open it.",
-  "Fails this step with your error message.": "Fails this step with your error message.",
-  "Ends the run at this step and marks it as succeeded.": "Ends the run at this step and marks it as succeeded.",
+  "Gets this run's ID and a link to open it.": "Obtient l'ID de cette exécution et un lien pour l'ouvrir.",
+  "Fails this step with your error message.": "Fait échouer cette étape avec votre message d'erreur.",
+  "Ends the run at this step and marks it as succeeded.": "Termine l'exécution à cette étape et la marque comme réussie.",
   "Markdown": "Markdown",
   "Error Message": "Message d'erreur",
-  "Outputs this run's ID and a link that opens the run.": "Outputs this run's ID and a link that opens the run.",
-  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.",
-  "Shown as the step's error. Can include data from earlier steps.": "Shown as the step's error. Can include data from earlier steps.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "The run ends here and is marked as succeeded. Steps after this one do not run."
+  "Outputs this run's ID and a link that opens the run.": "Affiche l'ID de cette exécution et un lien qui ouvre l'exécution.",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "L'exécution échoue ici et les étapes suivantes ne s'exécutent pas. Si Ajouter un gestionnaire d'erreurs est activé, seule cette étape échoue. La branche d'échec s'exécute et le flow continue.",
+  "Shown as the step's error. Can include data from earlier steps.": "Affiché comme l'erreur de l'étape. Peut inclure des données d'étapes précédentes.",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "L'exécution se termine ici et est marquée comme réussie. Les étapes après celle-ci ne s'exécutent pas."
 }
