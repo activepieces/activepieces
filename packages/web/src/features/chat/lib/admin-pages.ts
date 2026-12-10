@@ -11,13 +11,8 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform/users',
-    name: () => t('Users'),
+    name: () => t('Members'),
     doc: 'guides/permissions',
-  },
-  {
-    pattern: '/platform/connections/global',
-    name: () => t('Connections'),
-    doc: 'guides/global-connections',
   },
   {
     pattern: '/platform/connections',
@@ -31,7 +26,7 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform/pieces',
-    name: () => t('Pieces'),
+    name: () => t('Apps'),
     doc: 'guides/manage-pieces',
   },
   {
@@ -41,47 +36,47 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform/ai/capabilities',
-    name: () => t('AI Center'),
+    name: () => t('AI'),
     doc: 'guides/ai-capabilities',
   },
   {
     pattern: '/platform/ai/tiers',
-    name: () => t('AI Center'),
+    name: () => t('AI'),
     doc: 'guides/ai-tiers',
   },
   {
     pattern: '/platform/ai/usage',
-    name: () => t('AI Center'),
+    name: () => t('AI'),
     doc: 'guides/ai-usage',
   },
   {
     pattern: '/platform/ai',
-    name: () => t('AI Center'),
+    name: () => t('AI'),
     doc: 'guides/setup-ai-providers',
   },
   {
     pattern: '/platform/sso',
-    name: () => t('Authentication'),
+    name: () => t('Sign-in'),
     doc: 'guides/sso',
   },
   {
     pattern: '/platform/secret-managers',
-    name: () => t('Secret Managers'),
+    name: () => t('Secret managers'),
     doc: 'guides/secret-managers/overview',
   },
   {
     pattern: '/platform/audit-log/streaming',
-    name: () => t('Audit Logs'),
+    name: () => t('Audit log'),
     doc: 'guides/event-streaming',
   },
   {
     pattern: '/platform/audit-log',
-    name: () => t('Audit Logs'),
+    name: () => t('Audit log'),
     doc: 'security/audit-logs/overview',
   },
   {
     pattern: '/platform/api-keys',
-    name: () => t('API Keys'),
+    name: () => t('API keys'),
     doc: 'guides/api-keys',
   },
   {
@@ -91,23 +86,27 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform/mcp',
-    name: () => t('MCP Server'),
+    name: () => t('MCP'),
     doc: 'guides/mcp-server',
   },
   {
-    pattern: '/platform/workers',
+    pattern: '/platform/health/workers',
     name: () => t('Workers'),
     doc: 'guides/workers',
+  },
+  {
+    pattern: '/platform/health/triggers',
+    name: () => t('Triggers'),
+    unreadable: true,
+  },
+  {
+    pattern: '/platform/workers',
+    name: () => t('Worker groups'),
   },
   {
     pattern: '/platform/health',
     name: () => t('Health'),
     doc: 'guides/health',
-  },
-  {
-    pattern: '/platform/triggers',
-    name: () => t('Triggers'),
-    unreadable: true,
   },
   {
     pattern: '/platform/general',
@@ -116,18 +115,8 @@ const PAGES: AdminPageEntry[] = [
   },
   {
     pattern: '/platform/billing',
-    name: () => t('Billing & subscription'),
+    name: () => t('Billing'),
     doc: 'guides/billing',
-  },
-  {
-    pattern: '/platform/usage',
-    name: () => t('Usage'),
-    unreadable: true,
-  },
-  {
-    pattern: '/platform/configurations',
-    name: () => t('Configurations'),
-    doc: 'guides/configurations',
   },
   {
     pattern: '/platform',

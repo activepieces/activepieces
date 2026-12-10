@@ -72,7 +72,7 @@ export const AutomationsEmptyState = ({
             description:
               kind === 'flow'
                 ? t('Upload a flow exported as JSON.')
-                : t('Upload a CSV file.'),
+                : t('Upload a table exported as JSON.'),
             onClick: onImport,
           },
         ]

@@ -11,7 +11,7 @@ import { flowsApi } from '@/features/flows';
 import { foldersApi } from '@/features/folders';
 import { projectCollectionUtils, getProjectName } from '@/features/projects';
 import { tablesApi } from '@/features/tables';
-import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
+import { useAuthorization, useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -46,6 +46,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
   const isPlatformAdmin = useIsPlatformAdmin();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { embedState } = useEmbedding();
+  const { checkAccess } = useAuthorization();
   const hideTables = embedState.hideTables;
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
   const currentProject = allProjects.find((p) => p.id === projectId);
@@ -61,6 +62,8 @@ export function useGlobalSearchResults(query: string, open: boolean) {
         entry: h,
         isPlatformAdmin,
         edition,
+        embed: embedState,
+        checkAccess,
       }),
   );
   const hasHistory = accessHistory.length > 0;
@@ -112,7 +115,13 @@ export function useGlobalSearchResults(query: string, open: boolean) {
 
   const matchedPages = STATIC_PAGES.filter(
     (p) =>
-      staticPageUtils.isVisible({ page: p, isPlatformAdmin, edition }) &&
+      staticPageUtils.isVisible({
+        page: p,
+        isPlatformAdmin,
+        edition,
+        embed: embedState,
+        checkAccess,
+      }) &&
       (!hasQuery || p.label.toLowerCase().includes(query.toLowerCase())),
   ).slice(0, SEARCH_LIMIT);
 
