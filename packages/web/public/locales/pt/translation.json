@@ -3578,6 +3578,8 @@
   "Model: {name}": "",
   "No models yet": "",
   "Ask your admin to add an AI provider.": "",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "No models match \"{query}\"": "",
   "Your admin picks which models show.": "",
   "Supports tool calling": "Supports tool calling",

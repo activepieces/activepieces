@@ -206,10 +206,15 @@ function PillPanel<T>({
       : {
           id: highlighted,
           footer: {
-            title: t('{count} more models', {
-              count: activeShowAll.hiddenCount,
+            title: t(
+              '{count, plural, =1 {1 more model} other {# more models}}',
+              {
+                count: activeShowAll.hiddenCount,
+              },
+            ),
+            facts: t('Currently showing the first {count}', {
+              count: GROUP_CAP,
             }),
-            facts: t('Search to find one faster'),
             capabilities: '',
           },
         });
