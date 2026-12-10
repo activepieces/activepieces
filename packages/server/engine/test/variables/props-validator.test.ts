@@ -704,3 +704,28 @@ describe('optional object inputs', () => {
         }
     })
 })
+
+describe('blank number inputs', () => {
+    const props = {
+        value: Property.Number({ displayName: 'Value', required: false }),
+        amount: Property.Number({ displayName: 'Amount', required: true }),
+    }
+    const run = (input: Record<string, unknown>): ReturnType<typeof propsProcessor.applyProcessorsAndValidators> => propsProcessor.applyProcessorsAndValidators(input, props, PieceAuth.None(), false, {})
+
+    it('treats a mapped value of only spaces as not set instead of 0', async () => {
+        const { errors, processedInput } = await run({ value: '   ', amount: 5 })
+        expect(errors).toEqual({})
+        expect(processedInput.value).toBeUndefined()
+    })
+
+    it('fails a required number given only spaces instead of running with 0', async () => {
+        const { errors } = await run({ amount: ' \n ' })
+        expect(errors.amount).toBeDefined()
+    })
+
+    it('still reads 0, a padded number and a numeric string', async () => {
+        const { processedInput } = await run({ value: ' 12.5 ', amount: '0' })
+        expect(processedInput.value).toBe(12.5)
+        expect(processedInput.amount).toBe(0)
+    })
+})
