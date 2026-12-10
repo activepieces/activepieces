@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "List of BCC recipient handles.",
   "The subject of the draft.": "The subject of the draft.",
   "The body of the draft message.": "The body of the draft message.",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "要附加的檔案。每個項目可接受 URL、base64 資料 URI，或前一步的檔案。Front 在同一則訊息上的所有附件總共允許 25 MB。",
   "Mode of the draft reply": "Mode of the draft reply",
   "The ID of the signature to use for the draft reply (if applicable).": "The ID of the signature to use for the draft reply (if applicable).",
   "Whether to append the default signature to the draft reply (if applicable).": "Whether to append the default signature to the draft reply (if applicable).",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Triggers when a conversation changes to a specified state.",
   "Desired State": "Desired State",
   "The ID of the inbox to monitor for new inbound messages.": "The ID of the inbox to monitor for new inbound messages.",
+  "The ID of the inbox to monitor for new outbound messages.": "要監控以接收新外寄訊息的收件匣 ID。",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).",
   "Assigned": "Assigned",
   "Unassigned": "Unassigned"
