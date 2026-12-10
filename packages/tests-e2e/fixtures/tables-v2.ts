@@ -82,3 +82,4 @@ export type TablesV2 = {
   readValues: (params: { tableExternalId: string }) => Promise<CellValues[]>;
 };
 
+export const TABLES_V2_SEEDED_VALUES = SEEDED_VALUES;
