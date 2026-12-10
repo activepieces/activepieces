@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -7,6 +7,7 @@ import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
 import { recordValues } from './record-values'
+import { tableV2RecordEvents } from './table-v2-record-events'
 
 const MAX_RECORDS_PER_REQUEST = 200
 const DEFAULT_PAGE_SIZE = 100
@@ -55,7 +56,7 @@ function recordNotFound(recordId: string): ActivepiecesError {
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
-        return tablesDatabase.transaction({
+        const { tableId, insertedRecords } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -80,9 +81,11 @@ export const tableV2RecordService = {
                     const insertedRow = insertedRowsById.get(id)
                     return isNil(insertedRow) ? [] : recordValues.keyByExternalId({ rows: [insertedRow], fields })
                 })
-                return insertedRecordsInRequestOrder
+                return { tableId: table.id, insertedRecords: insertedRecordsInRequestOrder }
             },
         })
+        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_CREATED, records: insertedRecords, log })
+        return insertedRecords
     },
 
     async getOne({ projectId, tableExternalId, recordId }: GetOneParams): Promise<TableV2Record> {
@@ -112,10 +115,10 @@ export const tableV2RecordService = {
         })
     },
 
-    async update({ projectId, tableExternalId, records, typecast }: UpdateParams): Promise<UpdateResult> {
+    async update({ projectId, tableExternalId, records, typecast, log }: UpdateParams): Promise<UpdateResult> {
         assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
         assertNoRepeatedRecordId(records.map((record) => record.id))
-        return tablesDatabase.transaction({
+        const { tableId, result } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -137,26 +140,35 @@ export const tableV2RecordService = {
                 assertEveryRecordFound({ recordIds: records.map((record) => record.id), rows: updatedRows })
                 const updatedRecords = recordValues.keyByExternalId({ rows: updatedRows, fields })
                 return {
-                    records: updatedRecords,
-                    changedRecords: updatedRecords.filter((record) => changedRecordIds.has(record.id)),
+                    tableId: table.id,
+                    result: {
+                        records: updatedRecords,
+                        changedRecords: updatedRecords.filter((record) => changedRecordIds.has(record.id)),
+                    },
                 }
             },
         })
+        if (result.changedRecords.length > 0) {
+            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: result.changedRecords, log })
+        }
+        return result
     },
 
-    async delete({ projectId, tableExternalId, recordIds }: DeleteParams): Promise<string[]> {
+    async delete({ projectId, tableExternalId, recordIds, log }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
-        return tablesDatabase.transaction({
+        const { tableId, deleted } = await tablesDatabase.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
-                const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
-                const deletedIds = await dataTableDml.deleteRows({ manager, tableId: table.id, recordIds })
-                if (deletedIds.length > 0) {
-                    await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: deletedIds.length })
+                const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
+                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields, recordIds })
+                if (rows.length > 0) {
+                    await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
                 }
-                return deletedIds
+                return { tableId: table.id, deleted: recordValues.keyByExternalId({ rows, fields }) }
             },
         })
+        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, log })
+        return deleted.map((record) => record.id)
     },
 
     async clear({ projectId, tableExternalId }: ClearParams): Promise<number> {
@@ -198,6 +210,7 @@ type UpdateParams = {
     tableExternalId: string
     records: { id: string, fields: RecordFields }[]
     typecast: boolean
+    log: FastifyBaseLogger
 }
 
 type UpdateResult = {
@@ -208,6 +221,7 @@ type DeleteParams = {
     projectId: string
     tableExternalId: string
     recordIds: string[]
+    log: FastifyBaseLogger
 }
 
 type ClearParams = {

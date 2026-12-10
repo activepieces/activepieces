@@ -190,13 +190,13 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const added = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
 
-        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'] })
-        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id] })
+        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'], log: app!.log })
+        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id], log: app!.log })
 
         expect(deleted).toEqual([added[0].id])
         expect(deletedAgain).toEqual([])
         expect(await recordCount(tableExternalId)).toBe(1)
-        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id] }))
+        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id], log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
 
@@ -240,7 +240,7 @@ function insert({ project, tableExternalId, records, typecast = false }: InsertP
 }
 
 function updateRecords({ project, tableExternalId, records }: UpdateRecordsParams) {
-    return tableV2RecordService.update({ projectId: project.id, tableExternalId, records, typecast: false })
+    return tableV2RecordService.update({ projectId: project.id, tableExternalId, records, typecast: false, log: app!.log })
 }
 
 
