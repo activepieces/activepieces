@@ -1,5 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, ReactNode, Suspense, useEffect } from 'react';
 import {
   Navigate,
   Outlet,
@@ -20,6 +20,7 @@ import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
+import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routeLocation } from '@/lib/route-location';
 import { shellHandles } from '@/lib/shell-handle';
@@ -40,7 +41,7 @@ const chatRoutes = [
   {
     path: '/chat/:conversationId',
     handle: shellHandles.chat,
-    element: chatElement,
+    element: <ChatEnabledGuard>{chatElement}</ChatEnabledGuard>,
   },
 ];
 
@@ -176,9 +177,21 @@ function AppRoot() {
   );
 }
 
+function ChatEnabledGuard({ children }: { children: ReactNode }) {
+  const chatEnabled = useChatEnabled();
+  if (!chatEnabled) {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+}
+
 function ChatHome() {
+  const chatEnabled = useChatEnabled();
   const conversationId = useChatPanel((s) => s.conversationId);
   const { state } = useLocation();
+  if (!chatEnabled) {
+    return <Navigate to="/" replace />;
+  }
   if (conversationId !== null) {
     return (
       <Navigate
