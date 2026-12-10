@@ -20,7 +20,12 @@ export function ChatNotch({ className }: { className?: string }) {
   const hidden = !useNotchShown();
   const needsYou = useChatPanel((s) => s.gateOpen);
   return (
-    <div className={cn('pointer-events-none absolute z-10 size-25 max-md:hidden', className)}>
+    <div
+      className={cn(
+        'pointer-events-none absolute z-10 size-25 max-md:hidden',
+        className,
+      )}
+    >
       <svg
         viewBox={`0 0 ${NOTCH_BOX} ${NOTCH_BOX}`}
         aria-hidden
