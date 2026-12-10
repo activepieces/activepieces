@@ -13,12 +13,15 @@ import {
   ColumnVisibilityState,
   functionalUpdate,
   SortingState,
+  Subscribe,
   Updater,
 } from '@tanstack/react-table';
+import { t } from 'i18next';
 import { useMemo, useRef, useState } from 'react';
 
 import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
+import { Checkbox } from '@/components/ui/checkbox';
 
 import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
 import { tableV2FieldType } from '../lib/table-v2-field-type';
@@ -86,6 +89,7 @@ function useColumnLayout({
       }),
     );
     return [
+      ...(canEditTable ? [selectColumn()] : []),
       ...(isNil(fieldInsert)
         ? fieldColumns
         : [
@@ -253,6 +257,66 @@ function toColumn({
   };
 }
 
+function selectColumn(): ColumnDef<DataGridFeatures, GridRow> {
+  return {
+    id: SELECT_COLUMN_ID,
+    header: ({ table }) => (
+      <Subscribe source={table.store} selector={(state) => state.rowSelection}>
+        {() => (
+          <Checkbox
+            aria-label={t('Select all')}
+            data-testid="table-v2-select-all"
+            checked={
+              table.getIsAllRowsSelected()
+                ? true
+                : table.getIsSomeRowsSelected()
+                ? 'indeterminate'
+                : false
+            }
+            onCheckedChange={(checked) =>
+              table.toggleAllRowsSelected(checked === true)
+            }
+          />
+        )}
+      </Subscribe>
+    ),
+    cell: ({ row }) => (
+      <div className="flex h-5 items-center">
+        <Checkbox
+          aria-label={t('Select record')}
+          data-testid="table-v2-select-record"
+          checked={row.getIsSelected()}
+          onCheckedChange={(checked) =>
+            row.getToggleSelectedHandler()({
+              target: { checked: checked === true },
+              shiftKey: false,
+            })
+          }
+          onClick={(event) => {
+            if (!event.shiftKey) {
+              return;
+            }
+            event.preventDefault();
+            row.getToggleSelectedHandler()({
+              target: { checked: !row.getIsSelected() },
+              shiftKey: true,
+            });
+          }}
+        />
+      </div>
+    ),
+    size: SELECT_COLUMN_WIDTH,
+    minSize: SELECT_COLUMN_WIDTH,
+    maxSize: SELECT_COLUMN_WIDTH,
+    enableSorting: false,
+    enableHiding: false,
+    enableResizing: false,
+    enableOrdering: false,
+    enableCellEditing: false,
+    enableCellSelection: false,
+  };
+}
+
 function insertFieldColumn(): ColumnDef<DataGridFeatures, GridRow> {
   return {
     id: INSERT_FIELD_COLUMN_ID,
@@ -311,6 +375,7 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
 }
 
 const SELECT_COLUMN_ID = 'select';
+const SELECT_COLUMN_WIDTH = 40;
 const ADD_FIELD_COLUMN_ID = '$addField';
 const ADD_FIELD_COLUMN_WIDTH = 88;
 const INSERT_FIELD_COLUMN_ID = '$insertField';
@@ -323,6 +388,7 @@ export const tableV2GridColumns = {
   SELECT_COLUMN_ID,
   ADD_FIELD_COLUMN_ID,
   toColumn,
+  selectColumn,
   insertFieldColumn,
   addFieldColumn,
 };

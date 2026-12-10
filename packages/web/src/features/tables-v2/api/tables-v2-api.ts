@@ -114,7 +114,7 @@ export const tablesV2Api = {
     request,
   }: {
     tableExternalId: string;
-    request: InsertTableV2RecordsRequest;
+    request: InsertRecordsRequest;
   }): Promise<InsertTableV2RecordsResponse> {
     return api.post<InsertTableV2RecordsResponse>(
       `/v1/tables-v2/${tableExternalId}/records`,
@@ -151,4 +151,12 @@ export const tablesV2Api = {
       projectQuery(),
     );
   },
+};
+
+export type RecordDraft = InsertTableV2RecordsRequest['records'][number] & {
+  id?: string;
+};
+
+type InsertRecordsRequest = Omit<InsertTableV2RecordsRequest, 'records'> & {
+  records: RecordDraft[];
 };
