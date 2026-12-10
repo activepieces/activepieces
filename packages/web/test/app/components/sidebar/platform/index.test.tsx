@@ -86,27 +86,25 @@ describe('platform sidebar', () => {
 
     renderSidebar();
 
-    expect(itemLabels().map((label) => label?.replace(' locked', ''))).toEqual(
-      [
-        'General',
-        'Billing',
-        'Members',
-        'Projects',
-        'Analytics',
-        'Apps',
-        'Templates',
-        'AI',
-        'Connections',
-        'Sign-in',
-        'API keys',
-        'Audit log',
-        'Secret managers',
-        'Embedding',
-        'MCP',
-        'Health',
-        'Worker groups',
-      ],
-    );
+    expect(itemLabels().map((label) => label?.replace(' locked', ''))).toEqual([
+      'General',
+      'Billing',
+      'Members',
+      'Projects',
+      'Analytics',
+      'Apps',
+      'Templates',
+      'AI',
+      'Connections',
+      'Sign-in',
+      'API keys',
+      'Audit log',
+      'Secret managers',
+      'Embedding',
+      'MCP',
+      'Health',
+      'Worker groups',
+    ]);
   });
 
   it('locks AI only when aiProvidersEnabled is off', () => {

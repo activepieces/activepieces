@@ -191,7 +191,7 @@ async function save() {
     container.querySelectorAll<HTMLButtonElement>(
       '[data-slot="save-bar"] button',
     ),
-  ).find((candidate) => candidate.textContent === 'Save');
+  ).find((candidate) => candidate.textContent?.startsWith('Save') ?? false);
   if (!button) throw new Error('no save button');
   expect(button.disabled).toBe(false);
   await act(async () => {
@@ -231,7 +231,7 @@ function submitButton(): HTMLButtonElement {
     container.querySelectorAll<HTMLButtonElement>(
       '[data-slot="save-bar"] button',
     ),
-  ).find((candidate) => candidate.textContent === 'Save');
+  ).find((candidate) => candidate.textContent?.startsWith('Save') ?? false);
   if (!button) throw new Error('no save button');
   return button;
 }
