@@ -41,8 +41,8 @@ function getSelectedCells(table: DataGridInstance) {
 }
 
 function getSelectableColumnIds(table: DataGridInstance) {
-  return table
-    .getVisibleLeafColumns()
+  return dataGridColumnLayout
+    .getColumnsInScreenOrder(table)
     .filter(dataGridColumnLayout.getIsSelectableColumn)
     .map((column) => column.id);
 }

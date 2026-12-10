@@ -9,7 +9,6 @@ import type {
   ClipboardContent,
 } from '@/components/custom/data-grid/lib/data-grid-types';
 import { dataGridCellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
-import type { CellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import { dataGridCellUpdates } from '@/components/custom/data-grid/lib/features/data-grid-cell-updates';
 import type {
   DataGridInstance,
@@ -59,15 +58,15 @@ async function pasteCells(
     if (target.rowIndex === -1 || target.columnIndex === -1) return;
 
     const store = dataGridCellUpdateStore.getCellUpdateStore(table);
-    const undoDepth = store.undoStack.length;
     const rowCount = table.getRowModel().rows.length;
     const rowsNeeded = target.rowIndex + target.values.length - rowCount;
-    const { hasMoreRows } = table.options;
+    const { hasMoreRows, insertPastedRowsPastLoadedRows } = table.options;
     const rowsToAdd = hasMoreRows
       ? 0
       : Math.min(Math.max(0, rowsNeeded), MAX_PASTE_NEW_ROWS);
     const addedRowCount =
       rowsToAdd > 0 ? await addPasteRows(table, rowsToAdd) : 0;
+    const addedRowsEntry = addedRowCount > 0 ? store.lastEntry : null;
     if (addedRowCount > 0) {
       await waitForRowCount(table, rowCount + addedRowCount);
     }
@@ -109,11 +108,32 @@ async function pasteCells(
 
     if (updates.length > 0) {
       dataGridCellUpdates.runWithReason(table, 'paste', () => {
-        dataGridCellUpdates.updateEditableCells(table, updates);
-        dataGridCellUpdates.commitCellUpdates(table, store);
+        store.entryToMergeInto = addedRowsEntry;
+        try {
+          dataGridCellUpdates.updateEditableCells(table, updates);
+          dataGridCellUpdates.commitCellUpdates(table, store);
+        } finally {
+          store.entryToMergeInto = null;
+        }
       });
     }
-    mergePasteHistory(store, undoDepth);
+
+    const pastedRowsPastLoadedRows =
+      hasMoreRows && rowsNeeded > 0
+        ? target.values.slice(-rowsNeeded).slice(0, MAX_PASTE_NEW_ROWS)
+        : [];
+    if (pastedRowsPastLoadedRows.length > 0) {
+      insertPastedRowsPastLoadedRows(
+        pastedRowsPastLoadedRows.map((pasteRow) =>
+          parsePastedRowValues({
+            table,
+            pasteRow,
+            columnIndex: target.columnIndex,
+            dataColumnIds,
+          }),
+        ),
+      );
+    }
 
     const startRowId = rows[target.rowIndex]?.id;
     const startColumnId = dataColumnIds[target.columnIndex];
@@ -145,6 +165,34 @@ async function pasteCells(
   }
 }
 
+function parsePastedRowValues({
+  table,
+  pasteRow,
+  columnIndex,
+  dataColumnIds,
+}: {
+  table: DataGridInstance;
+  pasteRow: string[];
+  columnIndex: number;
+  dataColumnIds: string[];
+}): Record<string, unknown> {
+  return Object.fromEntries(
+    pasteRow.flatMap((text, pasteColumnIndex) => {
+      const columnId = dataColumnIds[columnIndex + pasteColumnIndex];
+      const column = columnId
+        ? table.getAllFlatColumnsById()[columnId]
+        : undefined;
+      const parsed = column?.getCanEdit()
+        ? dataGridClipboardText.parsePastedCellValue(
+            text,
+            column.columnDef.meta,
+          )
+        : null;
+      return columnId && parsed ? [[columnId, parsed.value]] : [];
+    }),
+  );
+}
+
 async function addPasteRows(table: DataGridInstance, count: number) {
   const { createRowsForPaste } = table.options;
   if (!createRowsForPaste) return 0;
@@ -154,18 +202,6 @@ async function addPasteRows(table: DataGridInstance, count: number) {
     table.addRows(newRows),
   );
   return newRows.length;
-}
-
-function mergePasteHistory(store: CellUpdateStore, undoDepth: number) {
-  if (store.undoStack.length !== undoDepth + 2) return;
-  const cellsEntry = store.undoStack.pop();
-  const rowsEntry = store.undoStack.pop();
-  if (!cellsEntry || !rowsEntry) return;
-  store.undoStack.push({
-    ...rowsEntry,
-    changes: cellsEntry.changes,
-    timestamp: cellsEntry.timestamp,
-  });
 }
 
 function getPasteTarget(

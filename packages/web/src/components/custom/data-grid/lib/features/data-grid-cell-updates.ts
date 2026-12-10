@@ -11,7 +11,7 @@ import type {
   RowValues,
 } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import type { DataGridInstance } from '@/components/custom/data-grid/lib/features/data-grid-feature-types';
-import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history';
+import { dataGridHistoryEntries } from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 import { dataGridRowValues } from '@/components/custom/data-grid/lib/features/data-grid-row-values';
 
 function updateEditableCells(
@@ -50,17 +50,17 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
     return;
   }
 
-  const rowsById = table.getCoreRowModel().rowsById;
   const data = dataGridCellUpdateStore.getCurrentData(table, store);
   const nextData = [...data];
   const changes: CellChange[] = [];
   const recordedChanges: CellChange[] = [];
   for (const rowId of store.pending) {
     const shown = store.copies.get(rowId);
-    const index = dataGridCellUpdateStore.getDataIndex(table, data, rowId);
-    if (!shown || index === -1) continue;
+    const foundRow = dataGridCellUpdateStore.findRow({ table, data, rowId });
+    if (!shown || !foundRow) continue;
+    const { index } = foundRow;
     const base = shown.base as RowValues;
-    const dataRow = (data[index] ?? rowsById[rowId]?.original) as RowValues;
+    const dataRow = foundRow.row as RowValues;
     const recordedColumnIds = store.recordedCells.get(rowId);
     const isSameBase = shown.base === dataRow;
     const nextRow = isSameBase ? shown.copy : { ...dataRow };
@@ -91,16 +91,17 @@ function commitCellUpdates(table: DataGridInstance, store: CellUpdateStore) {
     changes,
     addedRows: [],
     removedRows: [],
+    historyEntry:
+      recordedChanges.length > 0
+        ? dataGridHistoryEntries.createEntry({
+            changes: recordedChanges,
+            addedRows: [],
+            removedRows: [],
+            cellSelectionBefore: table.atoms.cellSelection.get(),
+            editingCell: table.atoms.editingCell.get(),
+          })
+        : null,
   });
-  if (recordedChanges.length > 0) {
-    dataGridHistoryEntries.addHistoryEntry(table, store, {
-      changes: recordedChanges,
-      addedRows: [],
-      removedRows: [],
-      timestamp: Date.now(),
-      editingCellKey: dataGridHistoryEntries.getEditingCellKey(table, recordedChanges),
-    });
-  }
 }
 
 function getCanEditCell(table: DataGridInstance, columnId: string) {
@@ -121,7 +122,7 @@ function updateCells(
   if (updates.length === 0) return;
   const store = dataGridCellUpdateStore.getCellUpdateStore(table);
 
-  if (options?.history ?? true) {
+  if (options?.addsHistoryEntry ?? true) {
     for (const update of updates) {
       let columnIds = store.recordedCells.get(update.rowId);
       if (!columnIds) {

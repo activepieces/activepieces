@@ -1,21 +1,33 @@
+import type { RowData, Table } from '@tanstack/react-table';
 import type * as React from 'react';
+
+import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 
 const SCROLLBAR_HITBOX_SIZE = 16;
 
-function scrollCellIntoView({
+function scrollCellIntoView<TData extends RowData>({
   container,
   targetCell,
+  table,
   viewportOffset,
 }: {
   container: HTMLDivElement;
   targetCell: HTMLDivElement;
+  table: Table<DataGridFeatures, TData>;
   viewportOffset: number;
 }): void {
+  const columnId = targetCell.dataset.columnId;
+  if (columnId && table.getColumn(columnId)?.getIsPinned()) return;
+
   const containerRect = container.getBoundingClientRect();
   const cellRect = targetCell.getBoundingClientRect();
+  const startPinnedWidth = getTotalColumnWidth(
+    table.getStartVisibleLeafColumns(),
+  );
+  const endPinnedWidth = getTotalColumnWidth(table.getEndVisibleLeafColumns());
 
-  const viewportLeft = containerRect.left + viewportOffset;
-  const viewportRight = containerRect.right - viewportOffset;
+  const viewportLeft = containerRect.left + startPinnedWidth + viewportOffset;
+  const viewportRight = containerRect.right - endPinnedWidth - viewportOffset;
 
   const isFullyVisible =
     cellRect.left >= viewportLeft && cellRect.right <= viewportRight;
@@ -34,6 +46,10 @@ function scrollCellIntoView({
   }
 
   container.scrollLeft += scrollDelta;
+}
+
+function getTotalColumnWidth(columns: { getSize: () => number }[]): number {
+  return columns.reduce((total, column) => total + column.getSize(), 0);
 }
 
 function getCellElement(

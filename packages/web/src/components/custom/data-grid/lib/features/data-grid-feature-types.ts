@@ -26,6 +26,10 @@ import type {
   StartEditingOptions,
   StopEditingOptions,
 } from '@/components/custom/data-grid/lib/data-grid-types';
+import type {
+  DataGridHistoryEntry,
+  HistoryDirection,
+} from '@/components/custom/data-grid/lib/features/data-grid-history-entries';
 
 type DataGridInstance = Table<DataGridFeatures, RowData>;
 type DataGridColumnInstance = Column<DataGridFeatures, RowData>;
@@ -85,8 +89,13 @@ interface TableOptions_DataGridData<TData extends RowData> {
     details: CreateRowDetails,
   ) => TData | null | Promise<TData | null>;
   createRowsForPaste?: (details: CreateRowsDetails) => Promise<TData[]>;
+  insertPastedRowsPastLoadedRows: (
+    rowValues: Record<string, unknown>[],
+  ) => void;
   enableRowDeletion?: boolean;
   enableUndoRedo?: boolean;
+  onUndo?: (table: Table<DataGridFeatures, TData>) => void;
+  onRedo?: (table: Table<DataGridFeatures, TData>) => void;
   readOnly?: boolean;
 }
 
@@ -100,9 +109,12 @@ interface Table_DataGridData<TData extends RowData> {
   clearCells: (cells: CellPosition[]) => void;
   addRows: (rows: TData[], options?: AddRowsOptions) => string[];
   deleteRows: (rowIds: string[]) => void;
-  replaceRows: (rowsById: Map<string, TData>) => void;
-  undo: () => number;
-  redo: () => number;
+  undo: () => void;
+  redo: () => void;
+  applyHistoryEntry: (params: {
+    entry: DataGridHistoryEntry;
+    direction: HistoryDirection;
+  }) => void;
 }
 
 interface Cell_DataGridData {

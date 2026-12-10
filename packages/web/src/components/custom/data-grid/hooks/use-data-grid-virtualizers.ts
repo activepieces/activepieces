@@ -198,11 +198,12 @@ export function useDataGridVirtualizers<TData extends RowData>({
     };
   }, [rowVirtualizerRef, rowVirtualizer]);
 
+  const rowHeight = table.state.rowHeight;
   useLayoutEffect(() => {
     const rafId = requestAnimationFrame(() => {
       rowVirtualizer.measure();
       columnVirtualizer.measure();
-      if (table.getRowHeight() === 'auto') {
+      if (rowHeight === 'auto') {
         rowMapRef.current.forEach((node) =>
           rowVirtualizer.measureElement(node),
         );
@@ -210,7 +211,7 @@ export function useDataGridVirtualizers<TData extends RowData>({
     });
     return () => cancelAnimationFrame(rafId);
   }, [
-    table,
+    rowHeight,
     rowMapRef,
     rowVirtualizer,
     columnVirtualizer,

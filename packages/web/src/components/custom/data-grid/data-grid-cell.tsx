@@ -83,13 +83,14 @@ export function DataGridCell<TData extends RowData>({
         } else if (event.key === 'Tab') {
           commit({ direction: event.shiftKey ? 'shift+tab' : 'tab' });
         } else if (event.key === 'Enter') {
-          if (event.ctrlKey || event.metaKey) {
-            commit();
-          } else if (
-            commitOnEnter &&
-            !(event.shiftKey && event.target instanceof HTMLTextAreaElement)
+          const isNewLineInTextArea =
+            event.shiftKey && event.target instanceof HTMLTextAreaElement;
+          if (
+            event.ctrlKey ||
+            event.metaKey ||
+            (commitOnEnter && !isNewLineInTextArea)
           ) {
-            commit({ moveToNextRow: true });
+            commit();
           }
         }
         return;
