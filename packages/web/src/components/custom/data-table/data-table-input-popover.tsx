@@ -26,7 +26,9 @@ const DataTableInputPopover = ({
     }
   }
 
-  const label = title ? t('Search by {field}', { field: title.toLowerCase() }) : t('Search');
+  const label = title
+    ? t('Search by {field}', { field: title.toLowerCase() })
+    : t('Search');
 
   const onSearchChange = (value: string) => {
     setSearchQuery(value);

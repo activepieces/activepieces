@@ -9,13 +9,13 @@ import {
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import {
   ChevronLeftIcon,
   ChevronLeftIconHandle,
 } from '@/components/icons/chevron-left';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import {
   Sidebar,
   SidebarContent,
