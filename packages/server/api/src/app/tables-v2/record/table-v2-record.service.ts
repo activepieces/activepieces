@@ -158,6 +158,16 @@ export const tableV2RecordService = {
             },
         })
     },
+
+    async clear({ projectId, tableExternalId }: ClearParams): Promise<number> {
+        return tablesDatabase.transaction({
+            access: TablesAccess.WRITE,
+            operation: async (manager) => {
+                const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
+                return dataTableDml.clearRows({ manager, tableId: table.id })
+            },
+        })
+    },
 }
 
 type RecordFields = Record<string, unknown>
@@ -198,6 +208,11 @@ type DeleteParams = {
     projectId: string
     tableExternalId: string
     recordIds: string[]
+}
+
+type ClearParams = {
+    projectId: string
+    tableExternalId: string
 }
 
 type LoadTableParams = {

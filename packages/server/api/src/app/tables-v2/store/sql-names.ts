@@ -32,6 +32,10 @@ function optionJoinAliasName(fieldId: string): string {
     return `${OPTION_JOIN_ALIAS_PREFIX}${assertServerId(fieldId)}`
 }
 
+function escapeLikePattern(text: string): string {
+    return text.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
 function isDataTableName(name: string): boolean {
     return DATA_TABLE_NAME_PATTERN.test(name)
 }
@@ -60,6 +64,7 @@ const OPTION_TABLE = 'table_v2_field_option' as const
 const DATA_TABLE_NAME_PATTERN = /^ut_[0-9A-Za-z]{21}$/
 
 export const sqlNames = {
+    escapeLikePattern,
     quoteIdentifier,
     dataTable,
     dataTablePath,

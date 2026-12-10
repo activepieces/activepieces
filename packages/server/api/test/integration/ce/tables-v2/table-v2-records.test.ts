@@ -1,4 +1,4 @@
-import { ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -208,16 +208,26 @@ describe('Tables v2 records', () => {
 
         expect(tableV2Errors.toRecordsError(new QueryFailedError('TRUNCATE', [], driverError))).toMatchObject({ error: { code: expected } })
     })
+
+    it('clears a Table and sets its counter to 0', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
+
+        expect(await tableV2RecordService.clear({ projectId: project.id, tableExternalId })).toBe(2)
+
+        expect((await tableV2RecordService.list({ projectId: project.id, tableExternalId })).data).toEqual([])
+        expect(await recordCount(tableExternalId)).toBe(0)
+    })
 })
 
 async function setupTable(): Promise<TableSetup> {
     const { project } = await createTestContext(app!)
     const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, name: 'Orders', log: app!.log })
-    const create = (name: string, type: FieldType, options?: string[]) => tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name, type, options })
-    const name = await create('Name', FieldType.TEXT)
-    const amount = await create('Amount', FieldType.NUMBER)
-    const due = await create('Due', FieldType.DATE)
-    const status = await create('Status', FieldType.STATIC_DROPDOWN, ['Open', 'Done'])
+    const create = (field: CreateTableV2FieldRequest) => tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field })
+    const name = await create({ name: 'Name', type: FieldType.TEXT })
+    const amount = await create({ name: 'Amount', type: FieldType.NUMBER })
+    const due = await create({ name: 'Due', type: FieldType.DATE })
+    const status = await create({ name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Done'] } })
     return {
         project: { id: project.id, platformId: project.platformId },
         tableExternalId: table.externalId,
