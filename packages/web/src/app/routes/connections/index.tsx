@@ -151,7 +151,7 @@ function AppConnectionsPage() {
         },
         {
           type: 'select',
-          title: t('Pieces'),
+          title: t('Apps'),
           accessorKey: 'pieceName',
           icon: Puzzle,
           options: pieceOptions,

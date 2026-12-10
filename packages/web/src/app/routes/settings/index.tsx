@@ -56,6 +56,7 @@ export function ProjectSettingsPage() {
             {sections.map((item) => (
               <li key={item.id} className="shrink-0">
                 <NavLink
+                  data-testid={`project-settings-tab-${item.id}`}
                   to={`/projects/${project.id}/settings/${item.id}`}
                   className={({ isActive }) =>
                     cn(

@@ -371,7 +371,15 @@ const AutomationsPageContent = ({
             }
           }}
         >
-          <Button data-testid="automations-create-button">
+          <Button
+            data-testid="automations-create-button"
+            disabled={
+              !userHasPermissionToWriteFolder &&
+              !(kind === 'flow'
+                ? userHasPermissionToWriteFlow
+                : userHasPermissionToWriteTable)
+            }
+          >
             {kind === 'flow' ? t('Create flow') : t('Create table')}
             <ChevronDown className="size-4" />
           </Button>
