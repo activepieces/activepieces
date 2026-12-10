@@ -4753,5 +4753,13 @@
   ", then by ": ", then by ",
   "Sorted by {sorts}": "Sorted by {sorts}",
   "Could not add the record. Try again.": "Could not add the record. Try again.",
-  "Failed to paste. Please try again.": "Failed to paste. Please try again."
+  "Failed to paste. Please try again.": "Failed to paste. Please try again.",
+  "Sort ascending": "Sort ascending",
+  "Sort descending": "Sort descending",
+  "Date and time": "Date and time",
+  "Dropdown": "Dropdown",
+  "Sort A → Z": "Sort A → Z",
+  "Sort Z → A": "Sort Z → A",
+  "Sort high → low": "Sort high → low",
+  "Sort low → high": "Sort low → high"
 }
