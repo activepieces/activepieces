@@ -170,7 +170,7 @@ const DeletePieceSetDialog = ({
       controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
       contentClassName={adminLayout.dialog.sm}
       mutationFn={async () => {
-        await deleteSet(pieceSet.id);
+        await deleteSet(pieceSet);
         navigate('/platform/pieces/piece-sets');
       }}
     />
