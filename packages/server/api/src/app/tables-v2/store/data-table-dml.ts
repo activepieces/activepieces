@@ -84,7 +84,7 @@ async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): 
         .getRawMany<DataRow>()
 }
 
-async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
+async function deleteRows({ manager, tableId, fields, recordIds }: DeleteRowsParams): Promise<DataRow[]> {
     await tableV2Service.lockOne({ where: { id: tableId }, manager })
     await lockRowsInIdOrder({ manager, tableId, recordIds, lock: RowLock.UPDATE })
     const deleteQuery = manager.createQueryBuilder()
@@ -92,10 +92,9 @@ async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Pr
         .from(sqlNames.dataTablePath(tableId))
         .where('"id" = ANY(CAST(:recordIds AS varchar[]))', { recordIds })
         .returning('*')
-    const rows = await selectRows({ manager, source: DELETED_ROWS, fields: [] })
+    return selectRows({ manager, source: DELETED_ROWS, fields })
         .addCommonTableExpression(deleteQuery, DELETED_ROWS)
         .getRawMany<DataRow>()
-    return rows.map((row) => row.id)
 }
 
 async function clearRows({ manager, tableId }: DataTableParams): Promise<ClearRowsResult> {
@@ -274,6 +273,7 @@ type GetRowsParams = DataTableParams & {
 }
 
 type DeleteRowsParams = DataTableParams & {
+    fields: DataField[]
     recordIds: string[]
 }
 
