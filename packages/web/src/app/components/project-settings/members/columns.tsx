@@ -146,7 +146,7 @@ const RoleCell = ({
         </TooltipProvider>
         <Button
           variant="outline"
-          className="w-[150px] justify-between cursor-not-allowed"
+          className="w-full max-w-[150px] justify-between cursor-not-allowed"
           disabled={true}
         >
           <span>{roleName}</span>
@@ -158,7 +158,7 @@ const RoleCell = ({
 
   return (
     <PermissionNeededTooltip hasPermission={userHasPermissionToUpdateRole}>
-      <div className="w-[150px]">
+      <div className="w-full max-w-[150px]">
         <RoleSelector
           type="project"
           value={roleName}
