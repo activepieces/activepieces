@@ -32,4 +32,8 @@ function authorName(release: ProjectRelease): string {
   return fullName || user.email;
 }
 
-export const releaseUtils = { authorName };
+function sourceLabel(type: ProjectReleaseType): string {
+  return sourceLook(type).label;
+}
+
+export const releaseUtils = { authorName, sourceLabel };

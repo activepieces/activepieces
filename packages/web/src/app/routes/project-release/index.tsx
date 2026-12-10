@@ -36,6 +36,7 @@ import {
   projectReleaseQueries,
 } from '@/features/project-releases';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 import { PushEverythingDialog } from './push-everything-dialog';
 import { ReleaseSource, releaseUtils } from './release-source';
@@ -47,6 +48,7 @@ const ProjectReleasesPage = () => {
   const [searchParams] = useSearchParams();
   const { checkAccess } = useAuthorization();
   const canWrite = checkAccess(Permission.WRITE_PROJECT_RELEASE);
+  const isMobile = useIsMobile();
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limit = searchParams.get(LIMIT_QUERY_PARAM)
     ? parseInt(searchParams.get(LIMIT_QUERY_PARAM)!)
@@ -59,27 +61,10 @@ const ProjectReleasesPage = () => {
         queryClient.invalidateQueries({ queryKey: projectReleaseKeys.all }),
     });
 
-  const columns: ColumnDef<RowDataWithActions<ProjectRelease>, unknown>[] = [
-    {
-      accessorKey: 'name',
-      header: () => <span>{t('Release')}</span>,
-      cell: ({ row }) => (
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <TextWithTooltip tooltipMessage={row.original.name}>
-            <span className="block truncate font-medium text-gray-12">
-              {row.original.name || t('Untitled')}
-            </span>
-          </TextWithTooltip>
-          {row.original.description && (
-            <TextWithTooltip tooltipMessage={row.original.description}>
-              <span className="block truncate text-xs text-gray-11">
-                {row.original.description}
-              </span>
-            </TextWithTooltip>
-          )}
-        </div>
-      ),
-    },
+  const detailColumns: ColumnDef<
+    RowDataWithActions<ProjectRelease>,
+    unknown
+  >[] = [
     {
       accessorKey: 'type',
       size: 180,
@@ -109,6 +94,41 @@ const ProjectReleasesPage = () => {
         </div>
       ),
     },
+  ];
+
+  const columns: ColumnDef<RowDataWithActions<ProjectRelease>, unknown>[] = [
+    {
+      accessorKey: 'name',
+      size: 420,
+      header: () => <span>{t('Release')}</span>,
+      cell: ({ row }) => (
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <TextWithTooltip tooltipMessage={row.original.name}>
+            <span className="block truncate font-medium text-gray-12">
+              {row.original.name || t('Untitled')}
+            </span>
+          </TextWithTooltip>
+          {isMobile ? (
+            <span className="truncate text-xs text-gray-11">
+              {releaseUtils.sourceLabel(row.original.type)}
+              {' · '}
+              {releaseUtils.authorName(row.original)}
+              {' · '}
+              <FormattedDate date={new Date(row.original.created)} />
+            </span>
+          ) : (
+            <TextWithTooltip
+              tooltipMessage={row.original.description ?? ''}
+            >
+              <span className="block truncate text-xs text-gray-11">
+                {row.original.description || t('No description')}
+              </span>
+            </TextWithTooltip>
+          )}
+        </div>
+      ),
+    },
+    ...(isMobile ? [] : detailColumns),
     {
       accessorKey: 'actions',
       size: 64,

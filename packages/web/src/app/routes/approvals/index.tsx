@@ -7,7 +7,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Eye, MoreHorizontal, ShieldCheck, Undo2 } from 'lucide-react';
+import { Eye, MoreHorizontal, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -35,6 +35,7 @@ import {
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 
 export function ApprovalsPage() {
@@ -45,6 +46,7 @@ export function ApprovalsPage() {
   const canApprove = checkAccess(Permission.PUBLISH_SENSITIVE_FLOW_ACCESS);
   const canWithdraw = checkAccess(Permission.WRITE_FLOW);
   const nameOf = useMemberNames();
+  const isMobile = useIsMobile();
 
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limit = searchParams.get(LIMIT_QUERY_PARAM)
@@ -71,31 +73,10 @@ export function ApprovalsPage() {
       ),
     );
 
-  const columns: ColumnDef<
+  const detailColumns: ColumnDef<
     RowDataWithActions<PopulatedFlowApprovalRequest>,
     unknown
   >[] = [
-    {
-      accessorKey: 'flow',
-      header: () => <span>{t('Flow')}</span>,
-      cell: ({ row }) => {
-        const name = row.original.flowVersion?.displayName ?? t('Untitled');
-        return (
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <TextWithTooltip tooltipMessage={name}>
-              <span className="block truncate font-medium text-gray-12">
-                {name}
-              </span>
-            </TextWithTooltip>
-            <span className="text-xs text-gray-11">
-              {row.original.requestedStatus === FlowStatus.ENABLED
-                ? t('Publish and turn on')
-                : t('Publish, stays off')}
-            </span>
-          </div>
-        );
-      },
-    },
     {
       accessorKey: 'submitter',
       size: 200,
@@ -118,9 +99,46 @@ export function ApprovalsPage() {
         </div>
       ),
     },
+  ];
+
+  const columns: ColumnDef<
+    RowDataWithActions<PopulatedFlowApprovalRequest>,
+    unknown
+  >[] = [
+    {
+      accessorKey: 'flow',
+      size: 480,
+      header: () => <span>{t('Flow')}</span>,
+      cell: ({ row }) => {
+        const name = row.original.flowVersion?.displayName ?? t('Untitled');
+        return (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <TextWithTooltip tooltipMessage={name}>
+              <span className="block truncate font-medium text-gray-12">
+                {name}
+              </span>
+            </TextWithTooltip>
+            <span className="truncate text-xs text-gray-11">
+              {row.original.requestedStatus === FlowStatus.ENABLED
+                ? t('Publish and turn on')
+                : t('Publish, stays off')}
+              {isMobile && (
+                <>
+                  {' · '}
+                  {nameOf(row.original.submitterId)}
+                  {' · '}
+                  <FormattedDate date={new Date(row.original.submittedAt)} />
+                </>
+              )}
+            </span>
+          </div>
+        );
+      },
+    },
+    ...(isMobile ? [] : detailColumns),
     {
       accessorKey: 'actions',
-      size: canApprove ? 248 : 72,
+      size: canApprove ? (isMobile ? 132 : 248) : 72,
       header: () => <span className="sr-only">{t('Actions')}</span>,
       cell: ({ row }) => (
         <ApprovalRowActions
@@ -128,6 +146,7 @@ export function ApprovalsPage() {
           flowName={row.original.flowVersion?.displayName ?? t('Untitled')}
           canApprove={canApprove}
           canWithdraw={canWithdraw}
+          compact={isMobile}
           onView={() => viewVersion(row.original)}
         />
       ),
@@ -170,12 +189,14 @@ function ApprovalRowActions({
   flowName,
   canApprove,
   canWithdraw,
+  compact,
   onView,
 }: {
   request: PopulatedFlowApprovalRequest;
   flowName: string;
   canApprove: boolean;
   canWithdraw: boolean;
+  compact: boolean;
   onView: () => void;
 }) {
   const [approveOpen, setApproveOpen] = useState(false);
@@ -221,6 +242,12 @@ function ApprovalRowActions({
             <Eye className="size-4" />
             {t('View version')}
           </DropdownMenuItem>
+          {canApprove && compact && (
+            <DropdownMenuItem onSelect={() => setRejectOpen(true)}>
+              <X className="size-4" />
+              {t('Reject')}
+            </DropdownMenuItem>
+          )}
           {showWithdraw && (
             <DropdownMenuItem onSelect={() => setWithdrawOpen(true)}>
               <Undo2 className="size-4" />
