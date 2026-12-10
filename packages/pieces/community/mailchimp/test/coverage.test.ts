@@ -179,7 +179,7 @@ describe('dropdowns', () => {
     expect(await options({ auth: { access_token: 'TKN' }, list_id: '' }, ctx({}))).toMatchObject({ disabled: true, placeholder: 'Select an audience first' });
     route({ 'GET /lists/L1/segments': { status: 200, body: { segments: [{ id: 7, name: 'VIP', type: 'static' }], total_items: 1 } } });
     const seen = route({ 'GET /lists/L1/segments': { status: 200, body: { segments: [{ id: 7, name: 'VIP', type: 'static' }], total_items: 1 } } });
-    expect(await options({ auth: { access_token: 'TKN' }, list_id: 'L1' }, ctx({}))).toEqual({ disabled: false, options: [{ label: 'VIP (static)', value: '7' }] });
+    expect(await options({ auth: { access_token: 'TKN' }, list_id: 'L1' }, ctx({}))).toEqual({ disabled: false, options: [{ label: 'VIP', value: '7' }] });
     expect(seen[0].query.get('type')).toBe('static');
   });
 

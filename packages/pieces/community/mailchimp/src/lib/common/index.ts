@@ -136,6 +136,8 @@ export const mailchimpCommon = {
           fields: 'campaigns.id,campaigns.settings.title,campaigns.status,total_items',
           count: 1000,
           offset: page * 1000,
+          sort_field: 'create_time',
+          sort_dir: 'DESC',
           ...(options?.status ? { status: options.status } : {}),
         },
         operation: 'list campaigns',
@@ -349,7 +351,7 @@ export const mailchimpCommon = {
         return {
           disabled: false,
           options: segments.map((segment) => ({
-            label: `${segment.name} (${segment.type})`,
+            label: segment.name,
             value: String(segment.id),
           })),
         };
