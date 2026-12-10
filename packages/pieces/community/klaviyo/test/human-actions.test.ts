@@ -94,6 +94,14 @@ describe('klaviyo human actions', () => {
     await expect(createList.run(context({ propsValue: { name: '   ' } }))).rejects.toThrow();
   });
 
+  test('upsert sends null for Fields to Clear and refuses a field that is also filled', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: { type: 'profile', id: 'P1' } } }] });
+    await createOrUpdateProfile.run(context({ propsValue: { email: 'a@b.com', city: 'Paris', last_name: '  ', clear_fields: ['organization', 'zip'] } }));
+    expect(seen[0].body).toEqual({ data: { type: 'profile', attributes: { email: 'a@b.com', organization: null, location: { city: 'Paris', zip: null } } } });
+    await expect(createOrUpdateProfile.run(context({ propsValue: { email: 'a@b.com', title: 'CEO', clear_fields: ['title'] } }))).rejects.toThrow('Job Title is filled and also picked under Fields to Clear');
+    await expect(createOrUpdateProfile.run(context({ propsValue: { email: 'a@b.com', clear_fields: ['email'] } }))).rejects.toThrow('unknown field: email');
+  });
+
   test('upsert requires an identifier', async () => {
     stub({ replies: [{ status: 200, body: {} }] });
     await expect(createOrUpdateProfile.run(context({ propsValue: { first_name: 'Ana' } }))).rejects.toThrow('at least one of Profile ID');
