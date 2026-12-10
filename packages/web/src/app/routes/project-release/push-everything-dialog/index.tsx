@@ -7,7 +7,6 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Info } from 'lucide-react';
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -16,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -29,11 +29,6 @@ import {
   FormLabel,
 } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { gitSyncApi, gitSyncHooks } from '@/features/project-releases';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -67,9 +62,7 @@ const PushEverythingDialog = (props: PushEverythingDialogProps) => {
       });
     },
     onSuccess: () => {
-      toast.success(t('Everything is pushed successfully'), {
-        duration: 3000,
-      });
+      toast.success(t('Pushed to Git'));
       setOpen(false);
     },
   });
@@ -84,34 +77,22 @@ const PushEverythingDialog = (props: PushEverythingDialogProps) => {
         <Form {...form}>
           <form onSubmit={form.handleSubmit((data) => mutate(data))}>
             <DialogHeader>
-              <DialogTitle>{t('Push Everything to Git')}</DialogTitle>
+              <DialogTitle>{t('Push everything to Git')}</DialogTitle>
+              <DialogDescription>
+                {t(
+                  'Pushes all published flows, connections and tables to the connected Git repository.',
+                )}
+              </DialogDescription>
             </DialogHeader>
             <FormField
               control={form.control}
               name="commitMessage"
               render={({ field }) => (
-                <FormItem className="gap-2 flex flex-col">
-                  <div className="flex items-center gap-2">
-                    <FormLabel>{t('Commit Message')}</FormLabel>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="w-4 h-4 text-gray-11 cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs">
-                        {t(
-                          'Push all published flows, connections, and tables to the Git repository.',
-                        )}
-                      </TooltipContent>
-                    </Tooltip>
-                  </div>
+                <FormItem className="mt-4 mb-2 gap-2 flex flex-col">
+                  <FormLabel>{t('Commit message')}</FormLabel>
                   <FormControl>
                     <Textarea {...field} />
                   </FormControl>
-                  <div className="text-sm text-gray-11">
-                    {t(
-                      'Enter a commit message to describe the changes you want to push.',
-                    )}
-                  </div>
                 </FormItem>
               )}
             />
@@ -131,7 +112,7 @@ const PushEverythingDialog = (props: PushEverythingDialogProps) => {
                 loading={isPending}
                 onClick={form.handleSubmit((data) => mutate(data))}
               >
-                {t('Push')}
+                {t('Push to Git')}
               </Button>
             </DialogFooter>
           </form>

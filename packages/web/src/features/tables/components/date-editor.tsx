@@ -102,7 +102,7 @@ function DateEditor() {
             />
           )}
           {!isEditing && (
-            <div className="flex grow h-full min-w-0">
+            <div className="flex grow h-full min-w-0 items-center justify-end tabular-nums">
               {getFormattedDate(value)}
             </div>
           )}

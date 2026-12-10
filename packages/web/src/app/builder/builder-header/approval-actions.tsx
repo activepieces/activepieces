@@ -11,18 +11,11 @@ import { useState } from 'react';
 
 import { RightSideBarType } from '@/app/builder/types';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Textarea } from '@/components/ui/textarea';
-import { flowApprovalsHooks } from '@/features/flow-approvals';
+import {
+  flowApprovalsHooks,
+  RejectApprovalDialog,
+} from '@/features/flow-approvals';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -75,12 +68,9 @@ export const ApprovalActions = ({
   const { checkAccess } = useAuthorization();
   const { mutateAsync: approve, isPending: isApproving } =
     flowApprovalsHooks.useApprove();
-  const { mutateAsync: reject, isPending: isRejecting } =
-    flowApprovalsHooks.useReject();
   const { mutateAsync: withdraw, isPending: isWithdrawing } =
     flowApprovalsHooks.useWithdraw();
   const [rejectOpen, setRejectOpen] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
 
   if (isNil(latestApproval)) {
     return null;
@@ -122,7 +112,7 @@ export const ApprovalActions = ({
   const isOwnRequest =
     latestApproval.submitterId === authenticationSession.getCurrentUserId();
   const showWithdraw = !isApprover || isOwnRequest;
-  const busy = isApproving || isRejecting || isWithdrawing;
+  const busy = isApproving || isWithdrawing;
 
   const withdrawInMenu = showWithdraw && isApprover && isNarrow;
   const rejectInMenu = isApprover && isNarrow;
@@ -172,44 +162,11 @@ export const ApprovalActions = ({
               {t('Reject')}
             </Button>
           )}
-          <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
-            <DialogContent className="max-w-[400px]">
-              <DialogHeader>
-                <DialogTitle>{t('Reject this request?')}</DialogTitle>
-                <DialogDescription>
-                  {t('The submitter sees your reason.')}
-                </DialogDescription>
-              </DialogHeader>
-              <Textarea
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder={t('Optional reason for rejection')}
-                aria-label={t('Optional reason for rejection')}
-              />
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button type="button" variant="outline">
-                    {t('Cancel')}
-                  </Button>
-                </DialogClose>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  loading={isRejecting}
-                  onClick={async () => {
-                    await reject({
-                      id: latestApproval.id,
-                      body: { reason: rejectReason || undefined },
-                    });
-                    setRejectOpen(false);
-                    setRejectReason('');
-                  }}
-                >
-                  {t('Reject')}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <RejectApprovalDialog
+            requestId={latestApproval.id}
+            open={rejectOpen}
+            onOpenChange={setRejectOpen}
+          />
           <Button
             size="sm"
             loading={isApproving}

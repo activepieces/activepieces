@@ -40,7 +40,7 @@ export const flowApprovalsHooks = {
     const { platform } = platformHooks.useCurrentPlatform();
     const { checkAccess } = useAuthorization();
     const projectId = authenticationSession.getProjectId();
-    const canApprove = checkAccess(Permission.PUBLISH_SENSITIVE_FLOW_ACCESS);
+    const canRead = checkAccess(Permission.READ_FLOW);
     return useQuery({
       queryKey: [
         'flow-approval-requests',
@@ -56,7 +56,7 @@ export const flowApprovalsHooks = {
           limit,
           projectId: projectId ?? undefined,
         }),
-      enabled: !!projectId && platform.plan.environmentsEnabled && canApprove,
+      enabled: !!projectId && platform.plan.environmentsEnabled && canRead,
       meta: { showErrorDialog: true, loadSubsetOptions: {} },
     });
   },
@@ -105,7 +105,7 @@ export const flowApprovalsHooks = {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['flow-approval-requests'] });
         queryClient.invalidateQueries({ queryKey: ['flows'] });
-        toast.success(t('Approved successfully'));
+        toast.success(t('Request approved'));
       },
     });
   },
@@ -119,7 +119,7 @@ export const flowApprovalsHooks = {
       mutationFn: ({ id, body }) => flowApprovalsApi.reject(id, body),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['flow-approval-requests'] });
-        toast.success(t('Rejected successfully'));
+        toast.success(t('Request rejected'));
       },
     });
   },
@@ -130,7 +130,7 @@ export const flowApprovalsHooks = {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['flow-approval-requests'] });
         queryClient.invalidateQueries({ queryKey: ['flows'] });
-        toast.success(t('Withdrawn successfully'));
+        toast.success(t('Request withdrawn'));
       },
     });
   },

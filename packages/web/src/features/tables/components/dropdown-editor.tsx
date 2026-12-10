@@ -26,6 +26,13 @@ const DropdownEditor = () => {
     console.error('DropdownEditor can only be used for STATIC_DROPDOWN fields');
     return null;
   }
+  if (disabled) {
+    return (
+      <div className="flex h-full w-full min-w-0 items-center px-2">
+        <span className="truncate">{value}</span>
+      </div>
+    );
+  }
   return (
     <div
       className={cn('h-full w-full', {
@@ -35,7 +42,7 @@ const DropdownEditor = () => {
     >
       <SearchableSelect
         variant="ghost"
-        triggerClassName="rounded-none px-2"
+        triggerClassName="h-full rounded-none px-2 font-normal [&>svg]:opacity-0 group-hover:[&>svg]:opacity-50"
         onClose={() => {
           setIsEditing(false);
         }}

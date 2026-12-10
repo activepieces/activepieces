@@ -1,5 +1,6 @@
 import { isNil, Permission } from '@activepieces/core-utils';
-import { ApFlagId } from '@activepieces/shared';
+import { ApFlagId, FieldType } from '@activepieces/shared';
+import { t } from 'i18next';
 import { Plus } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Column, RenderCellProps } from 'react-data-grid';
@@ -36,9 +37,9 @@ export function useTableColumns(createEmptyRecord: () => void) {
 
   const newFieldColumn: Column<Row, { id: string }> = {
     key: 'new-field',
-    minWidth: 67,
-    maxWidth: 67,
-    width: 67,
+    minWidth: 48,
+    maxWidth: 48,
+    width: 48,
     name: '',
     renderHeaderCell: () => <AddFieldButton />,
     renderCell: () => <div className="empty-cell"></div>,
@@ -48,9 +49,9 @@ export function useTableColumns(createEmptyRecord: () => void) {
     {
       key: 'select-row',
       name: 'Select',
-      width: 66,
-      minWidth: 66,
-      maxWidth: 66,
+      width: 56,
+      minWidth: 56,
+      maxWidth: 56,
       resizable: false,
       sortable: false,
       frozen: true,
@@ -70,14 +71,14 @@ export function useTableColumns(createEmptyRecord: () => void) {
         <AddRecordButton
           handleClick={createEmptyRecord}
           icon={<Plus className="size-4" />}
+          ariaLabel={t('Add record')}
         />
       ),
     },
     ...(fields.map((field, index) => ({
       key: field.uuid,
-      minWidth: 207,
-      width: 207,
-      minHeight: 37,
+      minWidth: 120,
+      width: field.type === FieldType.TEXT ? 240 : 180,
       resizable: true,
       draggable: canEdit,
       name: '',
@@ -104,7 +105,10 @@ export function useTableColumns(createEmptyRecord: () => void) {
         />
       ),
       renderSummaryCell: () => (
-        <AddRecordButton handleClick={createEmptyRecord} />
+        <AddRecordButton
+          handleClick={createEmptyRecord}
+          label={index === 0 ? t('Add record') : undefined}
+        />
       ),
     })) ?? []),
   ];
@@ -136,28 +140,52 @@ export function mapRecordsToRows(
   });
 }
 
-type AddRecordButtonProps = {
-  handleClick: () => void;
-  icon?: ReactNode;
-};
-
-function AddRecordButton({ handleClick, icon }: AddRecordButtonProps) {
+function AddRecordButton({
+  handleClick,
+  icon,
+  label,
+  ariaLabel,
+}: AddRecordButtonProps) {
+  if (!icon && !label) {
+    return (
+      <div
+        aria-hidden
+        className="h-full w-full cursor-pointer border-t border-gray-6 hover:bg-gray-2"
+        onClick={handleClick}
+      />
+    );
+  }
   return (
-    <div
-      className="w-full h-full border-t border-gray-6  flex items-center justify-start cursor-pointer pl-4"
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      className="flex h-full w-full cursor-pointer items-center justify-start gap-2 border-t border-gray-6 pl-4 text-sm text-gray-11 hover:bg-gray-2 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-9"
       onClick={handleClick}
     >
       {icon}
-    </div>
+      {label}
+    </button>
   );
 }
 
 function AddFieldButton() {
   return (
     <NewFieldPopup>
-      <div className="w-full h-full flex items-center justify-center cursor-pointer">
-        <Plus className="h-4 w-4" />
-      </div>
+      <button
+        type="button"
+        aria-label={t('Add field')}
+        title={t('Add field')}
+        className="flex h-full w-full cursor-pointer items-center justify-center text-gray-11 hover:bg-gray-3 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-9"
+      >
+        <Plus className="size-4" />
+      </button>
     </NewFieldPopup>
   );
 }
+
+type AddRecordButtonProps = {
+  handleClick: () => void;
+  icon?: ReactNode;
+  label?: string;
+  ariaLabel?: string;
+};

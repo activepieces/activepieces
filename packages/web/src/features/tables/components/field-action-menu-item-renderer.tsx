@@ -33,15 +33,15 @@ const ApFieldActionMenuItemRenderer = ({
     case FieldActionType.DELETE:
       return (
         <ConfirmationDeleteDialog
-          title={t('Delete Field')}
+          title={t('Delete field "{name}"?', { name: field.name })}
           message={t(
-            'This field and all its data will be permanently deleted.',
+            "Its value in every record is deleted. Flows that use this field may fail. This can't be undone.",
           )}
           mutationFn={async () => {
             await deleteField(field.index);
           }}
           entityName={t('field')}
-          buttonText={t('Delete')}
+          buttonText={t('Delete field')}
         >
           <DropdownMenuItem
             onSelect={(e) => {
@@ -52,7 +52,7 @@ const ApFieldActionMenuItemRenderer = ({
             className="flex items-center gap-2 text-danger-11 cursor-pointer"
           >
             <Trash className="h-4 w-4 text-danger-11" />
-            <span className="text-danger-11">{t('Delete')}</span>
+            <span className="text-danger-11">{t('Delete field')}</span>
           </DropdownMenuItem>
         </ConfirmationDeleteDialog>
       );
@@ -70,7 +70,7 @@ const ApFieldActionMenuItemRenderer = ({
           className="flex items-center gap-2 cursor-pointer"
         >
           <Pencil className="h-4 w-4 " />
-          <span>{t('Rename')}</span>
+          <span>{t('Rename field')}</span>
         </DropdownMenuItem>
       );
     default:
