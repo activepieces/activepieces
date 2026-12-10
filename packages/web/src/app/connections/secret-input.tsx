@@ -3,13 +3,13 @@ import {
   SecretManagerFieldsSeparator,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { KeyRound } from 'lucide-react';
 import * as React from 'react';
-import { useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
 import { Input, InputProps } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -17,244 +17,272 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { Switch } from '@/components/ui/switch';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { cn } from '@/lib/utils';
 
-type SecretInputProps = Omit<InputProps, 'value' | 'onChange'> & {
-  value?: string;
-  onChange?: (value: string) => void;
-};
-
-type SecretManagerToggleButtonProps = {
-  isActive: boolean;
-  onClick: () => void;
-};
-
-const SecretManagerToggleButton = React.memo(
-  ({ isActive, onClick }: SecretManagerToggleButtonProps) => {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={onClick}
-            className={cn('shrink-0', {
-              'bg-accent-3': isActive,
-            })}
-          >
-            <KeyRound
-              className={cn('size-4', {
-                'text-accent-11': isActive,
-              })}
-            />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {isActive ? t('Disable Secret Manager') : t('Use Secret Manager')}
-        </TooltipContent>
-      </Tooltip>
-    );
-  },
+const SecretManagerFormContext = createContext<SecretManagerFormState | null>(
+  null,
 );
 
-SecretManagerToggleButton.displayName = 'SecretManagerToggleButton';
+function useSecretManagers() {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: managers } =
+    secretManagersHooks.useListSecretManagerConnections({
+      connectedOnly: true,
+    });
+  const available =
+    platform.plan.secretManagersEnabled && (managers?.length ?? 0) > 0;
+  return { available, managers: managers ?? [] };
+}
+
+function providerOf(
+  managers: ReturnType<typeof useSecretManagers>['managers'],
+  managerId: string | undefined,
+) {
+  const manager = managers.find((candidate) => candidate.id === managerId);
+  const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
+    (candidate) => candidate.id === manager?.providerId,
+  );
+  return { manager, provider };
+}
+
+function SecretManagerProvider({
+  children,
+  state,
+}: {
+  children: React.ReactNode;
+  state: SecretManagerFormState;
+}) {
+  return (
+    <SecretManagerFormContext.Provider value={state}>
+      {children}
+    </SecretManagerFormContext.Provider>
+  );
+}
+
+function SecretManagerFormControl({
+  state,
+  onChange,
+}: {
+  state: SecretManagerFormState;
+  onChange: (state: SecretManagerFormState) => void;
+}) {
+  const { available, managers } = useSecretManagers();
+  if (!available) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-lg bg-gray-2 p-3">
+      <div className="flex items-center gap-2">
+        <Switch
+          id="use-secret-manager"
+          checked={state.enabled}
+          onCheckedChange={(enabled) =>
+            onChange({
+              enabled,
+              managerId:
+                state.managerId ??
+                (managers.length === 1 ? managers[0].id : undefined),
+            })
+          }
+        />
+        <Label htmlFor="use-secret-manager" className="cursor-pointer">
+          {t('Get values from a secret manager')}
+        </Label>
+      </div>
+      {state.enabled && (
+        <ManagerSelect
+          managers={managers}
+          value={state.managerId}
+          onChange={(managerId) => onChange({ ...state, managerId })}
+        />
+      )}
+    </div>
+  );
+}
+
+function ManagerSelect({
+  managers,
+  value,
+  onChange,
+}: {
+  managers: ReturnType<typeof useSecretManagers>['managers'];
+  value: string | undefined;
+  onChange: (managerId: string) => void;
+}) {
+  const { manager, provider } = providerOf(managers, value);
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        className="w-full sm:w-72"
+        aria-label={t('Secret manager')}
+      >
+        {manager ? (
+          <div className="flex items-center gap-2 min-w-0">
+            {provider?.logo && (
+              <LogoPlate src={provider.logo} alt="" size="xxs" />
+            )}
+            <span className="truncate">{manager.name}</span>
+          </div>
+        ) : (
+          <SelectValue placeholder={t('Choose a secret manager')} />
+        )}
+      </SelectTrigger>
+      <SelectContent>
+        {managers.map((candidate) => {
+          const candidateProvider = SECRET_MANAGER_PROVIDERS_METADATA.find(
+            (p) => p.id === candidate.providerId,
+          );
+          return (
+            <SelectItem key={candidate.id} value={candidate.id}>
+              <div className="flex items-center gap-2">
+                {candidateProvider?.logo && (
+                  <LogoPlate src={candidateProvider.logo} alt="" size="xxs" />
+                )}
+                <span>{candidate.name}</span>
+              </div>
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
+  );
+}
 
 const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
   ({ className, value, onChange, ...restProps }, ref) => {
-    const { onBlur, name, disabled, ...otherProps } = restProps;
+    const { onBlur, name, disabled, type, ...otherProps } = restProps;
+    const formState = useContext(SecretManagerFormContext);
+    const inForm = formState !== null;
+    const { available, managers } = useSecretManagers();
 
-    const { platform } = platformHooks.useCurrentPlatform();
-    const { data: connections } =
-      secretManagersHooks.useListSecretManagerConnections({
-        connectedOnly: true,
-      });
+    const [fieldManagerId, setFieldManagerId] = useState<string | undefined>(
+      undefined,
+    );
+    const managerId = inForm ? formState.managerId : fieldManagerId;
+    const managerOn = inForm ? formState.enabled : available;
+    const [vault, setVault] = useState(false);
+    const [paths, setPaths] = useState<Record<string, string>>({});
+    const { manager, provider } = providerOf(managers, managerId);
+    const params = provider?.secretParams ?? [];
 
-    const getSecretParamsForConnection = (connectionId: string | undefined) => {
-      if (!connectionId || !connections) return [];
-      const connection = connections.find((c) => c.id === connectionId);
-      if (!connection) return [];
-      const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
-        (p) => p.id === connection.providerId,
-      );
-      return provider?.secretParams ?? [];
-    };
-
-    const [showSecretManagerInput, setShowSecretInput] = useState(false);
-
-    const [selectedConnectionId, setSelectedConnectionId] = useState<
-      string | undefined
-    >(undefined);
-
-    const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
-
-    const buildSecretValue = (
-      connectionId: string | undefined,
-      fieldValues: Record<string, string>,
-    ): string => {
-      const values = getSecretParamsForConnection(connectionId).map(
-        (param) => fieldValues[param.name] || '',
-      );
-      const parts = [connectionId, ...values].join(
-        SecretManagerFieldsSeparator,
-      );
+    const buildValue = (
+      id: string | undefined,
+      values: Record<string, string>,
+    ) => {
+      const { provider: idProvider } = providerOf(managers, id);
+      const parts = [
+        id,
+        ...(idProvider?.secretParams ?? []).map((p) => values[p.name] ?? ''),
+      ].join(SecretManagerFieldsSeparator);
       return `{{${parts}}}`;
     };
 
-    const toggleSecretManager = () => {
-      const newShowSecretInput = !showSecretManagerInput;
-      setShowSecretInput(newShowSecretInput);
+    const switchToVault = (id: string | undefined) => {
+      setVault(true);
+      setPaths({});
+      onChange?.(buildValue(id, {}));
+    };
+    const switchToTyped = () => {
+      setVault(false);
+      setPaths({});
+      onChange?.('');
+    };
 
-      if (newShowSecretInput) {
-        const newValue = buildSecretValue(selectedConnectionId, fieldValues);
-        onChange?.(newValue);
-      } else {
-        onChange?.('');
+    const previous = useRef<SecretManagerFormState | null>(null);
+    useEffect(() => {
+      if (!inForm) {
+        return;
       }
-    };
+      const before = previous.current;
+      previous.current = formState;
+      if (before === null) {
+        return;
+      }
+      if (formState.enabled && !before.enabled && type === 'password') {
+        switchToVault(formState.managerId);
+      } else if (!formState.enabled && before.enabled && vault) {
+        switchToTyped();
+      } else if (
+        formState.enabled &&
+        vault &&
+        formState.managerId !== before.managerId
+      ) {
+        setPaths({});
+        onChange?.(buildValue(formState.managerId, {}));
+      }
+    }, [formState?.enabled, formState?.managerId]);
 
-    const handleConnectionChange = (newConnectionId: string) => {
-      setSelectedConnectionId(newConnectionId);
-      const newFieldValues: Record<string, string> = {};
-      getSecretParamsForConnection(newConnectionId).forEach((param) => {
-        newFieldValues[param.name] = '';
-      });
-      setFieldValues(newFieldValues);
-      const newValue = buildSecretValue(newConnectionId, newFieldValues);
-      onChange?.(newValue);
-    };
-
-    const handleFieldChange = (fieldKey: string, fieldValue: string) => {
-      const newFieldValues = { ...fieldValues, [fieldKey]: fieldValue };
-      setFieldValues(newFieldValues);
-      const newValue = buildSecretValue(selectedConnectionId, newFieldValues);
-      onChange?.(newValue);
-    };
-
-    const handleNormalInputChange = (
-      e: React.ChangeEvent<HTMLInputElement>,
-    ) => {
-      onChange?.(e.target.value);
-    };
-
-    const currentFields =
-      getSecretParamsForConnection(selectedConnectionId) || [];
-
-    const getProviderForConnection = (connectionId: string | undefined) => {
-      if (!connectionId || !connections) return undefined;
-      const connection = connections.find((c) => c.id === connectionId);
-      return SECRET_MANAGER_PROVIDERS_METADATA.find(
-        (p) => p.id === connection?.providerId,
-      );
-    };
-
-    const selectedConnection = connections?.find(
-      (c) => c.id === selectedConnectionId,
-    );
-    const selectedProvider = getProviderForConnection(selectedConnectionId);
-
-    if (showSecretManagerInput) {
+    if (vault && managerOn) {
       return (
         <div className={cn('flex flex-col gap-2', className)}>
-          <div className="flex items-center gap-2">
-            <SecretManagerToggleButton
-              isActive={true}
-              onClick={toggleSecretManager}
+          {!inForm && (
+            <ManagerSelect
+              managers={managers}
+              value={fieldManagerId}
+              onChange={(id) => {
+                setFieldManagerId(id);
+                setPaths({});
+                onChange?.(buildValue(id, {}));
+              }}
             />
-            <Select
-              value={selectedConnectionId}
-              onValueChange={handleConnectionChange}
-            >
-              <SelectTrigger className="w-64">
-                {selectedConnection ? (
-                  <div className="flex items-center gap-2 min-w-0">
-                    {selectedProvider?.logo && (
-                      <LogoPlate
-                        src={selectedProvider.logo}
-                        alt={selectedProvider.name}
-                        size="xxs"
-                      />
-                    )}
-                    <span className="truncate">{selectedConnection.name}</span>
-                  </div>
-                ) : (
-                  <SelectValue placeholder={t('Select connection')} />
-                )}
-              </SelectTrigger>
-              <SelectContent>
-                {connections?.map((connection) => {
-                  const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
-                    (p) => p.id === connection.providerId,
-                  );
-                  return (
-                    <SelectItem key={connection.id} value={connection.id}>
-                      <div className="flex items-center gap-2">
-                        {provider?.logo && (
-                          <LogoPlate
-                            src={provider.logo}
-                            alt={provider.name}
-                            size="xxs"
-                          />
-                        )}
-                        <span>{connection.name}</span>
-                      </div>
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-            {currentFields.length === 0 ? (
-              <Input
-                disabled
-                type="text"
-                className="bg-gray-3/50 cursor-not-allowed!"
-              />
-            ) : (
-              currentFields.map((param) => (
+          )}
+          {params.map((param) => {
+            const id = `${name ?? 'secret'}-${param.name}`;
+            return (
+              <div key={param.name} className="flex flex-col gap-1">
+                <Label htmlFor={id} className="text-xs font-normal text-gray-11">
+                  {t('{param} in {manager}', {
+                    param: param.displayName,
+                    manager: manager?.name ?? '',
+                  })}
+                </Label>
                 <Input
-                  key={param.name}
+                  id={id}
                   placeholder={param.placeholder}
-                  value={fieldValues[param.name] || ''}
-                  onChange={(e) =>
-                    handleFieldChange(param.name, e.target.value)
-                  }
+                  value={paths[param.name] ?? ''}
+                  onChange={(e) => {
+                    const next = { ...paths, [param.name]: e.target.value };
+                    setPaths(next);
+                    onChange?.(buildValue(managerId, next));
+                  }}
                   disabled={disabled}
                   type="text"
                 />
-              ))
-            )}
-          </div>
+              </div>
+            );
+          })}
+          <SecretModeLink onClick={switchToTyped} disabled={disabled}>
+            {t('Type the value instead')}
+          </SecretModeLink>
         </div>
       );
     }
 
     return (
-      <div className={cn('flex items-center gap-2', className)}>
-        {platform.plan.secretManagersEnabled &&
-          connections &&
-          connections.length > 0 && (
-            <SecretManagerToggleButton
-              isActive={false}
-              onClick={toggleSecretManager}
-            />
-          )}
+      <div className={cn('flex flex-col gap-1', className)}>
         <Input
           {...otherProps}
           ref={ref}
           name={name}
+          type={type}
           onBlur={onBlur}
           disabled={disabled}
-          className="flex-1"
           value={value || ''}
-          onChange={handleNormalInputChange}
+          onChange={(e) => onChange?.(e.target.value)}
         />
+        {managerOn && (
+          <SecretModeLink
+            onClick={() => switchToVault(managerId)}
+            disabled={disabled}
+          >
+            {inForm
+              ? t('Get from the secret manager')
+              : t('Use secret manager')}
+          </SecretModeLink>
+        )}
       </div>
     );
   },
@@ -262,4 +290,43 @@ const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
 
 SecretInput.displayName = 'SecretInput';
 
-export { SecretInput, type SecretInputProps };
+function SecretModeLink({
+  children,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="h-auto self-start p-0 text-xs"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </Button>
+  );
+}
+
+export {
+  SecretInput,
+  SecretManagerFormControl,
+  SecretManagerProvider,
+  type SecretInputProps,
+  type SecretManagerFormState,
+};
+
+type SecretInputProps = Omit<InputProps, 'value' | 'onChange'> & {
+  value?: string;
+  onChange?: (value: string) => void;
+};
+
+type SecretManagerFormState = {
+  enabled: boolean;
+  managerId: string | undefined;
+};

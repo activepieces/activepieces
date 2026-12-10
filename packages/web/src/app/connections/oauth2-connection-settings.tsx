@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, tryCatch } from '@activepieces/core-utils';
 import {
   OAuth2Property,
   OAuth2Props,
@@ -17,10 +17,10 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronDown } from 'lucide-react';
-import { Dispatch, SetStateAction, useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { useFormContext, UseFormReturn } from 'react-hook-form';
 
-import { LogoPlate } from '@/components/custom/logo-plate';
+import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
 import {
   MultiSelect,
   MultiSelectContent,
@@ -30,7 +30,6 @@ import {
   MultiSelectTrigger,
   MultiSelectValue,
 } from '@/components/custom/multi-select';
-import { Button } from '@/components/ui/button';
 import { CommandEmpty } from '@/components/ui/command';
 import {
   FormControl,
@@ -39,7 +38,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { OAuth2App, oauth2Utils } from '@/features/connections';
 import { appConnectionsApi } from '@/features/connections/api/app-connections';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -50,12 +49,10 @@ import { GenericPropertiesForm } from '../builder/piece-properties/generic-prope
 
 import { SecretInput } from './secret-input';
 
-function OAuth2ConnectionSettings({
-  authProperty,
-  oauth2App,
-  piece,
-  grantType,
-}: OAuth2ConnectionSettingsProps) {
+const OAuth2ConnectionSettings = forwardRef<
+  OAuth2SignInHandle,
+  OAuth2ConnectionSettingsProps
+>(({ authProperty, oauth2App, piece, grantType, onSignedIn }, ref) => {
   const form = useFormContext<{
     request:
       | UpsertCloudOAuth2Request
@@ -68,27 +65,8 @@ function OAuth2ConnectionSettings({
   // so the fields that would carry them stay hidden until that fails.
   const useDiscovery = !isNil(authProperty.discovery) && !discoveryFailed;
 
-  const isClientIdValid = isNil(
-    form.formState.errors.request?.value?.client_id,
-  );
-  const isClientSecretValid =
-    oauth2App.oauth2Type !== AppConnectionType.OAUTH2 ||
-    useDiscovery ||
-    form.getValues('request.value.client_secret');
-  // Discovery fills these on Connect, so their emptiness must not gate the button
-  // that triggers it — but every other prop (the server URL) still gates it.
-  const propErrors = form.formState.errors.request?.value?.props;
   const discoveredNames = discoveredPropNames(authProperty.discovery);
-  const isPropsValid =
-    isNil(propErrors) ||
-    (useDiscovery &&
-      Object.keys(propErrors).every((name) => discoveredNames.includes(name)));
-  const selectedScopeString = form.watch('request.value.scope') ?? '';
   const showScopeSelector = authProperty.scope.length > 1;
-  const hasSelectedScopes =
-    !showScopeSelector || selectedScopeString.trim().length > 0;
-  const isConnectButtonEnabled =
-    isClientIdValid && isClientSecretValid && isPropsValid && hasSelectedScopes;
   const { data: thirdPartyUrl } = flagsHooks.useFlag<string>(
     ApFlagId.THIRD_PARTY_AUTH_PROVIDER_REDIRECT_URL,
   );
@@ -100,22 +78,86 @@ function OAuth2ConnectionSettings({
   const showRedirectUrlInput =
     oauth2App.oauth2Type === AppConnectionType.OAUTH2 &&
     grantType === OAuth2GrantType.AUTHORIZATION_CODE;
-  const [loading, setLoading] = useState(false);
+  const attempt = useRef(0);
   const [scopesEditing, setScopesEditing] = useState(false);
   const [scopeSearch, setScopeSearch] = useState('');
   const filteredScopes = authProperty.scope.filter((scope) =>
     scope.toLowerCase().includes(scopeSearch.toLowerCase()),
   );
 
+  const isReadyToSignIn = async () => {
+    await form.trigger();
+    form.clearErrors('request.value.code');
+    const errors = form.formState.errors.request;
+    const values = form.getValues().request.value;
+    if (errors?.displayName) {
+      return false;
+    }
+    if (oauth2App.oauth2Type === AppConnectionType.OAUTH2 && !useDiscovery) {
+      if (errors?.value?.client_id || !values.client_secret) {
+        return false;
+      }
+    }
+    const propErrors = errors?.value?.props;
+    if (
+      !isNil(propErrors) &&
+      !(
+        useDiscovery &&
+        Object.keys(propErrors).every((name) => discoveredNames.includes(name))
+      )
+    ) {
+      return false;
+    }
+    if (showScopeSelector && parseScopeString(values.scope).length === 0) {
+      setScopesEditing(true);
+      form.setError('request.value.scope', {
+        type: 'manual',
+        message: t('Choose at least one permission'),
+      });
+      return false;
+    }
+    return true;
+  };
+
+  useImperativeHandle(ref, () => ({
+    signIn: async () => {
+      if (!(await isReadyToSignIn())) {
+        return { kind: 'invalid' };
+      }
+      attempt.current += 1;
+      const currentAttempt = attempt.current;
+      const values = form.getValues().request.value;
+      const scopesList = parseScopeString(values.scope);
+      const result = await startSignIn({
+        redirectUrl,
+        oauth2Type: oauth2App.oauth2Type,
+        clientId: values.client_id,
+        props: values.props,
+        pieceName: piece.name,
+        form,
+        pieceVersion: piece.version,
+        scopes: scopesList.length > 0 ? scopesList : undefined,
+        onDiscoveryFailed: () => setDiscoveryFailed(true),
+        onCode: () => {
+          if (currentAttempt === attempt.current) {
+            onSignedIn();
+          }
+        },
+      });
+      return result;
+    },
+    clearCode: () => {
+      form.setValue('request.value.code', '');
+      form.setValue('request.value.code_challenge', '');
+    },
+  }));
+
   return (
     <div className="flex flex-col gap-4">
       {showRedirectUrlInput && (
         <div className="flex flex-col gap-2">
-          <FormLabel>{t('Redirect URL')}</FormLabel>
-          <FormControl>
-            <Input disabled type="text" value={redirectUrl} />
-          </FormControl>
-          <FormMessage />
+          <Label>{t('Redirect URL')}</Label>
+          <CopyToClipboardInput textToCopy={redirectUrl} useInput={true} />
         </div>
       )}
 
@@ -268,75 +310,12 @@ function OAuth2ConnectionSettings({
         />
       )}
 
-      {grantType !== OAuth2GrantType.CLIENT_CREDENTIALS && (
-        <FormField
-          name="request.value.code"
-          control={form.control}
-          render={({ field }) => {
-            const hasCode = !isNil(field.value) && field.value !== '';
-            return (
-              <FormItem className="flex flex-col gap-2">
-                <FormControl>
-                  <input type="hidden" {...field} />
-                </FormControl>
-                <div className="border border-solid p-2 rounded-xl gap-2 flex text-center items-center justify-center h-full">
-                  <LogoPlate
-                    src={piece.logoUrl}
-                    alt=""
-                    border
-                    className="size-7.5 rounded-full"
-                    innerClassName="p-1"
-                  />
-                  <div className="text-sm">{piece.displayName}</div>
-                  <div className="grow"></div>
-                  <Button
-                    size={'sm'}
-                    variant={'basic'}
-                    className={cn(hasCode && 'text-danger-11')}
-                    disabled={!isConnectButtonEnabled}
-                    loading={loading}
-                    type="button"
-                    onClick={async () => {
-                      if (!hasCode) {
-                        const scopesList = parseScopeString(
-                          form.getValues().request.value.scope,
-                        );
-                        openPopup({
-                          redirectUrl,
-                          oauth2Type: oauth2App.oauth2Type,
-                          clientId: form.getValues().request.value.client_id,
-                          props: form.getValues().request.value.props,
-                          pieceName: piece.name,
-                          form,
-                          pieceVersion: piece.version,
-                          scopes:
-                            scopesList.length > 0 ? scopesList : undefined,
-                          setLoading,
-                          onDiscoveryFailed: () => setDiscoveryFailed(true),
-                        });
-                      } else {
-                        field.onChange('');
-                        form.setValue('request.value.code_challenge', '', {
-                          shouldValidate: true,
-                        });
-                      }
-                    }}
-                  >
-                    {hasCode ? t('Disconnect') : t('Connect')}
-                  </Button>
-                </div>
-                <FormMessage />
-              </FormItem>
-            );
-          }}
-        />
-      )}
     </div>
   );
-}
+});
 
 OAuth2ConnectionSettings.displayName = 'OAuth2ConnectionSettings';
-export { OAuth2ConnectionSettings };
+export { OAuth2ConnectionSettings, type OAuth2SignInHandle };
 
 function parseScopeString(value: string | undefined): string[] {
   if (!value) {
@@ -358,7 +337,7 @@ function discoveredPropNames(
   ];
 }
 
-async function openPopup({
+async function startSignIn({
   redirectUrl,
   oauth2Type,
   clientId,
@@ -367,82 +346,80 @@ async function openPopup({
   pieceVersion,
   form,
   scopes,
-  setLoading,
   onDiscoveryFailed,
-}: OpenPopupParams) {
-  let authorizationUrl, codeVerifier;
-  try {
-    setLoading(true);
-    const formProjectId = form.getValues().request.projectId;
-    const result = await appConnectionsApi.getOAuth2AuthorizationUrl({
+  onCode,
+}: StartSignInParams): Promise<OAuth2SignInResult> {
+  const { data: result, error } = await tryCatch(() =>
+    appConnectionsApi.getOAuth2AuthorizationUrl({
       pieceName,
       clientId,
       redirectUrl,
       pieceVersion,
       props,
-      projectId: formProjectId,
+      projectId: form.getValues().request.projectId,
       scopes,
-    });
-    authorizationUrl = result.authorizationUrl;
-    codeVerifier = result.codeVerifier;
-    if (!isNil(result.discovered)) {
-      form.setValue('request.value.client_id', result.discovered.client_id, {
-        shouldValidate: true,
-      });
-      form.setValue(
-        'request.value.client_secret',
-        result.discovered.client_secret,
-        { shouldValidate: true },
-      );
-      form.setValue(
-        'request.value.props',
-        { ...props, ...result.discovered.props },
-        { shouldValidate: true },
-      );
-      form.setValue('request.value.resource', result.discovered.resource, {
-        shouldValidate: true,
-      });
-      form.setValue(
-        'request.value.authorization_method',
-        result.discovered.authorization_method,
-        { shouldValidate: true },
-      );
-    }
-  } catch (error: unknown) {
+    }),
+  );
+  if (error !== null) {
     const apError = api.isError(error)
       ? (error.response?.data as ApErrorParams | undefined)
       : undefined;
-    // Only a rejection by the server itself means discovery can't work here; a
-    // transient failure should leave the Connect button able to try again.
     if (apError?.code === ErrorCode.INVALID_APP_CONNECTION) {
       onDiscoveryFailed();
+      return {
+        kind: 'error',
+        message: t('Connection failed with error {msg}', {
+          msg: apError.params.error,
+        }),
+      };
     }
-    form.setError('request.value.code', {
-      type: 'manual',
-      message:
-        apError?.code === ErrorCode.INVALID_APP_CONNECTION
-          ? t('Connection failed with error {msg}', {
-              msg: apError.params.error,
-            })
-          : api.extractServerErrorMessage(
-              error,
-              'Failed to initiate OAuth2 authentication',
-            ),
-    });
-    setLoading(false);
-    return;
+    return {
+      kind: 'error',
+      message: api.extractServerErrorMessage(
+        error,
+        t("Couldn't start the sign-in. Try again."),
+      ),
+    };
   }
-  setLoading(false);
-  const { code } = await oauth2Utils.openOAuth2Popup({
-    authorizationUrl,
+  if (!isNil(result.discovered)) {
+    form.setValue('request.value.client_id', result.discovered.client_id, {
+      shouldValidate: true,
+    });
+    form.setValue(
+      'request.value.client_secret',
+      result.discovered.client_secret,
+      { shouldValidate: true },
+    );
+    form.setValue(
+      'request.value.props',
+      { ...props, ...result.discovered.props },
+      { shouldValidate: true },
+    );
+    form.setValue('request.value.resource', result.discovered.resource, {
+      shouldValidate: true,
+    });
+    form.setValue(
+      'request.value.authorization_method',
+      result.discovered.authorization_method,
+      { shouldValidate: true },
+    );
+  }
+  const popup = oauth2Utils.openOAuth2Popup({
+    authorizationUrl: result.authorizationUrl,
     redirectUrl,
     oauth2Type,
-    codeVerifier,
   });
-  form.setValue('request.value.code', code, { shouldValidate: true });
-  form.setValue('request.value.code_challenge', codeVerifier ?? '', {
-    shouldValidate: true,
-  });
+  if (popup.blocked) {
+    return { kind: 'blocked' };
+  }
+  popup.code
+    .then((code) => {
+      form.setValue('request.value.code', code);
+      form.setValue('request.value.code_challenge', result.codeVerifier ?? '');
+      onCode();
+    })
+    .catch(() => undefined);
+  return { kind: 'opened' };
 }
 
 type OAuth2ConnectionSettingsProps = {
@@ -450,9 +427,21 @@ type OAuth2ConnectionSettingsProps = {
   authProperty: OAuth2Property<OAuth2Props>;
   oauth2App: OAuth2App;
   grantType: OAuth2GrantType;
+  onSignedIn: () => void;
 };
 
-type OpenPopupParams = {
+type OAuth2SignInResult =
+  | { kind: 'opened' }
+  | { kind: 'invalid' }
+  | { kind: 'blocked' }
+  | { kind: 'error'; message: string };
+
+type OAuth2SignInHandle = {
+  signIn: () => Promise<OAuth2SignInResult>;
+  clearCode: () => void;
+};
+
+type StartSignInParams = {
   redirectUrl: string;
   oauth2Type: OAuth2App['oauth2Type'];
   clientId: string;
@@ -466,6 +455,6 @@ type OpenPopupParams = {
       | UpsertOAuth2Request
       | UpsertPlatformOAuth2Request;
   }>;
-  setLoading: Dispatch<SetStateAction<boolean>>;
   onDiscoveryFailed: () => void;
+  onCode: () => void;
 };

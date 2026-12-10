@@ -16,6 +16,7 @@ import {
   AppConnectionWithoutSensitiveData,
   FlowVersionState,
   ListAppConnectionsRequestQuery,
+  PopulatedFlow,
   PLACEHOLDER_CONNECTION_TYPE,
   ReplaceAppConnectionsRequestBody,
   UpsertAppConnectionRequestBody,
@@ -408,21 +409,67 @@ export const appConnectionsQueries = {
   useFlowsAndAgentsUsingConnections: ({
     connections,
     enabled,
+    projectId,
   }: {
     connections: ConnectionToCheck[];
     enabled: boolean;
+    projectId?: string;
   }) => {
     const agentsAvailable = useAgentsAvailable();
     return useQuery({
-      queryKey: ['app-connection-usage', connections, agentsAvailable],
+      queryKey: [
+        'app-connection-usage',
+        connections,
+        agentsAvailable,
+        projectId,
+      ],
       queryFn: () =>
-        listFlowsAndAgentsUsingConnections({
-          connections,
-          agentsAvailable,
-        }),
+        isNil(projectId)
+          ? listFlowsAndAgentsUsingConnections({
+              connections,
+              agentsAvailable,
+            })
+          : listFlowsAndAgentsUsingConnectionsInProject({
+              projectId,
+              externalIds: connections.map(
+                (connection) => connection.externalId,
+              ),
+              agentsAvailable,
+            }),
       enabled,
       staleTime: 0,
       gcTime: 0,
+    });
+  },
+
+  useFlowsUsingConnectionsInProject: ({
+    projectId,
+    externalIds,
+  }: {
+    projectId: string;
+    externalIds: string[];
+  }) => {
+    return useQuery({
+      queryKey: ['app-connection-flows-in-project', projectId, externalIds],
+      queryFn: async () => {
+        const byExternalId: Record<string, PopulatedFlow[]> = {};
+        if (externalIds.length === 0) {
+          return byExternalId;
+        }
+        const { flows } = await listFlowsAndAgentsUsingConnectionsInProject({
+          projectId,
+          externalIds,
+          agentsAvailable: false,
+        });
+        for (const flow of flows) {
+          for (const externalId of flow.version.connectionIds) {
+            if (externalIds.includes(externalId)) {
+              (byExternalId[externalId] ??= []).push(flow);
+            }
+          }
+        }
+        return byExternalId;
+      },
     });
   },
 

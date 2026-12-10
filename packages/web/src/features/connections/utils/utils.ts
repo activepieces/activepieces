@@ -20,7 +20,12 @@ import {
   OAuth2GrantType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { CheckIcon, UnplugIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  LucideIcon,
+  TriangleAlert,
+  UnplugIcon,
+} from 'lucide-react';
 
 import { OAuth2App } from '@/features/connections/utils/oauth2-utils';
 import { formUtils } from '@/features/pieces/utils/form-utils';
@@ -44,14 +49,24 @@ export class NoProjectSelected extends Error {
 }
 
 export const appConnectionUtils = {
-  getStatusIcon(status: AppConnectionStatus): React.ComponentType {
+  getStatusIcon(status: AppConnectionStatus): LucideIcon {
     switch (status) {
       case AppConnectionStatus.ACTIVE:
         return CheckIcon;
       case AppConnectionStatus.MISSING:
         return UnplugIcon;
       case AppConnectionStatus.ERROR:
-        return XIcon;
+        return TriangleAlert;
+    }
+  },
+  getStatusLabel(status: AppConnectionStatus): string {
+    switch (status) {
+      case AppConnectionStatus.ACTIVE:
+        return t('Connected');
+      case AppConnectionStatus.MISSING:
+        return t('Not connected');
+      case AppConnectionStatus.ERROR:
+        return t('Needs reconnecting');
     }
   },
   getConnectionAccountIdentifier(

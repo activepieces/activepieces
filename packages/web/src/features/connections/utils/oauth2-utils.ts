@@ -48,18 +48,19 @@ function useThirdPartyLogin() {
   };
 }
 
-async function openOAuth2Popup(
-  params: OAuth2PopupParams,
-): Promise<OAuth2PopupResponse> {
+function openOAuth2Popup(params: OAuth2PopupParams): OAuth2Popup {
   closeOAuth2Popup();
   currentPopup = openWindow(params.authorizationUrl);
+  if (isNil(currentPopup)) {
+    return { blocked: true };
+  }
   return {
-    code: await getCode({
+    blocked: false,
+    code: getCode({
       redirectUrl: params.redirectUrl,
       oauth2Type: params.oauth2Type,
       expectedState: readState(params.authorizationUrl),
     }),
-    codeVerifier: params.codeVerifier,
   };
 }
 
@@ -223,12 +224,8 @@ type OAuth2PopupParams = {
   authorizationUrl: string;
   redirectUrl: string;
   oauth2Type: OAuth2App['oauth2Type'];
-  codeVerifier?: string;
 };
 
-type OAuth2PopupResponse = {
-  code: string;
-  codeVerifier: string | undefined;
-};
+type OAuth2Popup = { blocked: true } | { blocked: false; code: Promise<string> };
 
 export const OAUTH2_BROADCAST_CHANNEL = 'ap-oauth2-code';

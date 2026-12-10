@@ -13,17 +13,9 @@ import {
 import deepEqual from 'deep-equal';
 import { t } from 'i18next';
 
-import {
-  RadioGroupList,
-  RadioGroupListItem,
-} from '@/components/custom/radio-group-list';
+import { RadioGroupList } from '@/components/custom/radio-group-list';
 import { Button } from '@/components/ui/button';
-import {
-  DialogClose,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   OAuth2App,
   PiecesOAuth2AppsMap,
@@ -32,142 +24,146 @@ import {
 import { formatUtils } from '@/lib/format-utils';
 
 export function MutliAuthList({
-  pieceAuth,
+  options,
   setSelectedItem,
   confirmSelectedItem,
-  piecesOAuth2AppsMap,
-  pieceName,
+  onBack,
   selectedItem,
 }: MutliAuthListProps) {
-  const authItems: RadioGroupListItem<AuthListItem>[] = pieceAuth.flatMap(
-    (auth) => {
-      const displayName = getDisplayName(auth);
-      if (auth.type === PropertyType.OAUTH2) {
-        const predefinedOAuth2App = oauth2Utils.getPredefinedOAuth2App(
-          piecesOAuth2AppsMap,
-          pieceName,
-        );
-        return createOAuth2Options(auth, predefinedOAuth2App);
-      }
-
-      return {
-        label: displayName,
-        value: { authProperty: auth, grantType: null, oauth2App: null },
-        description: '',
-      };
-    },
-  );
-
-  const selectedOption = authItems.find((auth) =>
-    deepEqual(auth.value, selectedItem),
+  const selectedOption = options.find((option) =>
+    deepEqual(option.value, selectedItem),
   );
 
   return (
     <>
       <DialogHeader className="mb-0">
-        <DialogTitle className="px-5">
-          <div className="flex items-center gap-2">
-            {t('Select an Authentication Method')}
-          </div>
-        </DialogTitle>
+        <DialogTitle>{t('Choose how to connect')}</DialogTitle>
       </DialogHeader>
       <RadioGroupList
-        className="px-5 mt-5"
-        items={authItems}
+        items={options}
         onChange={setSelectedItem}
         value={selectedOption?.value ?? null}
       />
-      <DialogFooter className="mt-4">
-        <div className="mx-5 w-full flex justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="outline">{t('Cancel')}</Button>
-          </DialogClose>
-          <Button variant="default" onClick={() => confirmSelectedItem()}>
-            {t('Next')}
-          </Button>
-        </div>
+      <DialogFooter className="mt-0">
+        <Button type="button" variant="outline" onClick={onBack}>
+          {t('Back')}
+        </Button>
+        <Button type="button" onClick={() => confirmSelectedItem()}>
+          {t('Continue')}
+        </Button>
       </DialogFooter>
     </>
   );
 }
 
-const getDisplayName = (auth: PieceAuthProperty): string => {
-  if (
-    auth.displayName !== DEFAULT_CONNECTION_DISPLAY_NAME &&
-    auth.type !== PropertyType.OAUTH2
-  ) {
+export function getAuthOptions({
+  pieceAuth,
+  piecesOAuth2AppsMap,
+  pieceName,
+  pieceDisplayName,
+}: {
+  pieceAuth: PieceAuthProperty[];
+  piecesOAuth2AppsMap: PiecesOAuth2AppsMap;
+  pieceName: string;
+  pieceDisplayName: string;
+}): AuthOption[] {
+  return pieceAuth.flatMap((auth) => {
+    if (auth.type === PropertyType.OAUTH2) {
+      return createOAuth2Options({
+        auth,
+        predefinedOAuth2App: oauth2Utils.getPredefinedOAuth2App(
+          piecesOAuth2AppsMap,
+          pieceName,
+        ),
+        pieceDisplayName,
+      });
+    }
+    const displayName = getDisplayName(auth);
+    return {
+      label: displayName,
+      switchLabel: t('Use {method} instead', { method: displayName }),
+      value: { authProperty: auth, grantType: null, oauth2App: null },
+      description: '',
+    };
+  });
+}
+
+function getDisplayName(auth: PieceAuthProperty): string {
+  if (auth.displayName !== DEFAULT_CONNECTION_DISPLAY_NAME) {
     return auth.displayName;
-  } else if (auth.type === PropertyType.OAUTH2) {
-    return 'OAuth2';
   }
   return formatUtils.convertEnumToHumanReadable(auth.type);
-};
+}
 
-function createOAuth2Options(
-  auth: OAuth2Property<any>,
-  predefinedOAuth2App: OAuth2App | null,
-): RadioGroupListItem<AuthListItem>[] {
-  const options: RadioGroupListItem<AuthListItem>[] = [];
+function createOAuth2Options({
+  auth,
+  predefinedOAuth2App,
+  pieceDisplayName,
+}: {
+  auth: OAuth2Property<OAuth2Props>;
+  predefinedOAuth2App: OAuth2App | null;
+  pieceDisplayName: string;
+}): AuthOption[] {
   const grantType = auth.grantType ?? OAuth2GrantType.AUTHORIZATION_CODE;
-
   const emptyOAuth2App: OAuth2App = {
     oauth2Type: AppConnectionType.OAUTH2,
     clientId: null,
   };
-
-  const canConnectWithPredefinedOAuth2App =
-    predefinedOAuth2App &&
-    (grantType === OAuth2GrantType.AUTHORIZATION_CODE ||
-      grantType === BOTH_CLIENT_CREDENTIALS_AND_AUTHORIZATION_CODE);
-  if (canConnectWithPredefinedOAuth2App) {
-    options.push({
-      label: `OAuth2 (Recommended)`,
-      value: {
-        authProperty: auth,
-        grantType: OAuth2GrantType.AUTHORIZATION_CODE,
-        oauth2App: predefinedOAuth2App,
-      },
-      description: t(
-        'Quickly connect using a preconfigured OAuth2 app. No setup required.',
-      ),
-    });
-  }
-
-  const canConnectWithOwnOAuth2App =
+  const allowsCode =
     grantType === OAuth2GrantType.AUTHORIZATION_CODE ||
     grantType === BOTH_CLIENT_CREDENTIALS_AND_AUTHORIZATION_CODE;
-  if (canConnectWithOwnOAuth2App) {
-    options.push({
-      label: `Custom OAuth2 App (Advanced)`,
-      value: {
-        authProperty: auth,
-        grantType: OAuth2GrantType.AUTHORIZATION_CODE,
-        oauth2App: emptyOAuth2App,
-      },
-      description: t(
-        'Connect using your own OAuth2 credentials for more flexibility and control.',
-      ),
-    });
-  }
-
-  const canConnectWithClientCredentials =
+  const allowsClientCredentials =
     grantType === OAuth2GrantType.CLIENT_CREDENTIALS ||
     grantType === BOTH_CLIENT_CREDENTIALS_AND_AUTHORIZATION_CODE;
-  if (canConnectWithClientCredentials) {
-    options.push({
-      label: `Server-to-Server (Client Credentials)`,
-      value: {
-        authProperty: auth,
-        grantType: OAuth2GrantType.CLIENT_CREDENTIALS,
-        oauth2App: emptyOAuth2App,
-      },
-      description: t(
-        'Authenticate securely from your server using the Client Credentials flow. Ideal for backend integrations.',
-      ),
-    });
-  }
 
-  return options;
+  const predefined: AuthOption[] =
+    predefinedOAuth2App && allowsCode
+      ? [
+          {
+            label: t('Sign in with {app}', { app: pieceDisplayName }),
+            switchLabel: t('Sign in with {app} instead', {
+              app: pieceDisplayName,
+            }),
+            value: {
+              authProperty: auth,
+              grantType: OAuth2GrantType.AUTHORIZATION_CODE,
+              oauth2App: predefinedOAuth2App,
+            },
+            description: t('Recommended. Nothing to set up.'),
+          },
+        ]
+      : [];
+  const ownApp: AuthOption[] = allowsCode
+    ? [
+        {
+          label: t('Your own OAuth app'),
+          switchLabel: t('Use your own OAuth app instead'),
+          value: {
+            authProperty: auth,
+            grantType: OAuth2GrantType.AUTHORIZATION_CODE,
+            oauth2App: emptyOAuth2App,
+          },
+          description: t('Sign in with a client ID and secret you created.'),
+        },
+      ]
+    : [];
+  const clientCredentials: AuthOption[] = allowsClientCredentials
+    ? [
+        {
+          label: t('Client credentials'),
+          switchLabel: t('Use client credentials instead'),
+          value: {
+            authProperty: auth,
+            grantType: OAuth2GrantType.CLIENT_CREDENTIALS,
+            oauth2App: emptyOAuth2App,
+          },
+          description: t(
+            'Server to server, with no sign-in window. For backend integrations.',
+          ),
+        },
+      ]
+    : [];
+  return [...predefined, ...ownApp, ...clientCredentials];
 }
 
 export type AuthListItem =
@@ -182,11 +178,17 @@ export type AuthListItem =
       oauth2App: OAuth2App;
     };
 
+export type AuthOption = {
+  label: string;
+  switchLabel: string;
+  value: AuthListItem;
+  description: string;
+};
+
 type MutliAuthListProps = {
-  pieceAuth: PieceAuthProperty[];
+  options: AuthOption[];
   setSelectedItem: (auth: AuthListItem) => void;
   confirmSelectedItem: () => void;
-  piecesOAuth2AppsMap: PiecesOAuth2AppsMap;
+  onBack: () => void;
   selectedItem: AuthListItem;
-  pieceName: string;
 };

@@ -19,10 +19,8 @@ import {
   Globe,
   Key,
   Cable,
-  Check,
-  Unplug,
-  X,
   LucideIcon,
+  Unplug,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -353,27 +351,11 @@ function getConnectionStatusDisplay(status: AppConnectionStatus): {
   iconClassName: string;
   label: string;
 } {
-  const iconClassName = statusColors.of(status).text;
-  switch (status) {
-    case AppConnectionStatus.ACTIVE:
-      return {
-        Icon: Check,
-        iconClassName,
-        label: t('Connected'),
-      };
-    case AppConnectionStatus.ERROR:
-      return {
-        Icon: X,
-        iconClassName,
-        label: t('Error'),
-      };
-    case AppConnectionStatus.MISSING:
-      return {
-        Icon: Unplug,
-        iconClassName,
-        label: t('Missing'),
-      };
-  }
+  return {
+    Icon: appConnectionUtils.getStatusIcon(status),
+    iconClassName: statusColors.of(status).text,
+    label: appConnectionUtils.getStatusLabel(status),
+  };
 }
 
 type ConnectionSelectProps = {
