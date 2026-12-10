@@ -44,6 +44,7 @@ const polling: Polling<
             key: 'requesters',
             perPage: REQUESTER_FILTER_PAGE_SIZE,
             maxPages: REQUESTER_FILTER_MAX_PAGES,
+            allowTruncation: true,
             queryParams: { query: `"updated_at:>'${utcDate(lastFetchEpochMS)}'"` },
           });
     return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at });
@@ -56,9 +57,9 @@ export const updatedRequester = createTrigger({
   classification: 'READ',
   outputSchema: freshserviceSchemas.requester,
   displayName: 'Updated Requester',
-  description: 'Triggers when an existing requester is updated in Freshservice.',
+  description: 'Triggers when an existing requester is updated in Freshservice. Picks up at most 1,200 requesters updated per day.',
   aiMetadata: {
-    description: 'Fires when an existing requester (end-user) record is modified in Freshservice (e.g. profile, contact, or department change), representing the latest state of that requester. Polls every page of records since the last check, by last-updated time across all requesters in the account.',
+    description: 'Fires when an existing requester (end-user) record is modified in Freshservice (e.g. profile, contact, or department change), representing the latest state of that requester. Reads up to 1,200 requesters updated per day per poll; more than that in one day are skipped. Polls since the last check, by last-updated time across all requesters in the account.',
   },
   props: {},
   sampleData: {

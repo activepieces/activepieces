@@ -178,6 +178,25 @@ describe('triggers', () => {
     expect(spy.mock.calls[1][0].queryParams).toMatchObject({ page: '2' });
   });
 
+  it.each([
+    ['new requester', newRequester, 'created_at'],
+    ['updated requester', updatedRequester, 'updated_at'],
+  ])('%s emits what it read at the page cap instead of failing every poll', async (_name, trigger, field) => {
+    const lastPoll = Date.parse('2026-10-01T05:00:00Z');
+    let n = 0;
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () =>
+      okResponse({
+        requesters: Array.from({ length: 30 }, () => {
+          n += 1;
+          return { id: n, [field]: new Date(lastPoll + n * 1000).toISOString() };
+        }),
+      }),
+    );
+    const result = await trigger.run({ auth, propsValue: {}, store: makeStore({ lastPoll }), files: {} });
+    expect(spy).toHaveBeenCalledTimes(40);
+    expect(result).toHaveLength(1200);
+  });
+
   it('updated ticket requests oldest-first and returns every record when the last page is short', async () => {
     const lastPoll = Date.parse('2026-10-01T00:00:00Z');
     const rows = ({ count, offset }: { count: number; offset: number }) =>

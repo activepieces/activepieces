@@ -45,9 +45,9 @@ export const updatedTicket = createTrigger({
   classification: 'READ',
   outputSchema: freshserviceSchemas.ticket,
   displayName: 'Updated Ticket',
-  description: 'Triggers when an existing ticket is updated in Freshservice.',
+  description: 'Triggers when an existing ticket is updated in Freshservice. Note: newly created tickets may also fire this trigger because their updated_at matches created_at.',
   aiMetadata: {
-    description: 'Fires when an existing ticket is modified in Freshservice (e.g. status, priority, assignment, or content change), representing the latest state of that ticket. Polls every page of records since the last check, by last-updated time across all tickets in the account.',
+    description: 'Fires when an existing ticket is modified in Freshservice (e.g. status, priority, assignment, or content change), representing the latest state of that ticket. Polls every page of records since the last check, by last-updated time across all tickets in the account; note that newly created tickets can also fire this because their updated time initially equals their creation time.',
   },
   props: {},
   sampleData: {
