@@ -23,7 +23,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
@@ -244,7 +243,9 @@ const CanvasControls = ({
               onCheckedChange={(checked) => setShowMinimap(checked === true)}
             >
               {t('Minimap')}
-              <DropdownMenuShortcut>{`${modKey}M`}</DropdownMenuShortcut>
+              <span className="ml-auto text-xs tracking-widest text-gray-11">
+                {`${modKey}M`}
+              </span>
             </DropdownMenuCheckboxItem>
             <DropdownMenuItem
               disabled={isCapturingImage}
