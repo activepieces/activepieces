@@ -17,9 +17,10 @@ Analytics (formerly Impact) lives in `PlatformNav`, admins only.
 the only nav that understands paid gating. Its groups and items are a literal built inline on every
 render, not a config.
 
-`ap-sidebar-item` is the item primitive, and only the platform nav uses it. `AppNav` does not.
+`ap-sidebar-item` is the item primitive. The platform nav uses it, and so does `AppNav` for its link entries (Chat, MCP, Agents, Workflows, Tables, Explore); the project list is drawn separately.
 
 ## Gotchas
+- **Embeds never show the sidebar, so per-entry embed checks inside it are dead code.** `AppSidebar` returns nothing when `embedState.isEmbedded` or `hideSideNav`. An embed also runs on `memoryRouter` (`ApRouter`), so people cannot type a URL; the only way onto a page is the host calling the SDK's `navigate({ route })`, which accepts any route. Pages are hidden from embeds with the host's feature flags (`hideTables` → `HideTablesGuard`, `hideFolders`, `hideDuplicateFlow`, `hideExportAndImportFlow`), not with a guard per page; `/agents`, `/chat`, `/templates` and `/all/*` have none.
 
 - **`workspace-shell/` does not exist, and anything still referring to it is stale.** PR #14330 reverted
   the four merges that introduced it (#14298, #14303, #14304, #14306) five days after they landed,
@@ -28,8 +29,8 @@ render, not a config.
   so it is not a precedent for admin-nav work; what it does show is why it was unrevertable in pieces,
   since it bundled a navigation model change together with global search and the builder canvas. Keep a
   navigation change scoped to one surface and it stays revertable on its own.
-- **The app nav and the platform admin nav are aligned by hand, not by shared code.** `AppNav` uses
-  none of the `ap-sidebar-item` components, so the two navs only look like one system because PR #15028 tuned their widths and spacing to match. Any
+- **The app nav's project list and the platform admin nav are aligned by hand, not by shared code.** The
+  project list in `AppNav` does not use `ap-sidebar-item`, so it only looks like the rest because PR #15028 tuned widths and spacing to match. Any
   change to admin nav metrics needs re-checking against the rail, and no type error or test will tell you
   it drifted.
 - **Platform admin swaps the nav, it does not add a second column.** On a `platform` shell, `AppSidebar`
