@@ -60,7 +60,7 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
     return {
         title: 'ap_run_agent',
         permission: Permission.READ_AGENT,
-        description: `Send a prompt to a published saved agent and return its reply. Get agentId from ap_list_agents. Waits up to ${RUN_WAIT_SECONDS}s: if the agent is still working, it returns status "running" and a conversationId to pass to ap_get_agent_run. If the agent needs a tool approval or an answer from the user, it returns status "needs_input" with a link where the user answers in the app. Pass conversationId to send a follow-up in the same conversation.`,
+        description: `Send a prompt to a published saved agent and return its reply. Get agentId from ap_list_agents. Waits up to ${RUN_WAIT_SECONDS}s: if the agent is not done, it returns status "running" or "queued" and the conversationId, runId and priorMessages to pass to ap_get_agent_run. If the agent needs a tool approval or an answer from the user, it returns status "needs_input" with a link where the user answers in the app. Pass conversationId to send a follow-up in the same conversation.`,
         inputSchema: runAgentInput.shape,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
         execute: async (args) => {
@@ -81,17 +81,17 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                 if (conversation.agentId !== agent.id) {
                     return deny(`❌ Conversation ${conversation.id} is not with ${agent.displayName}. Leave conversationId out to start a new one.`)
                 }
-                const priorAssistantTurns = service.countAssistantTurns(conversation)
+                const turn = { conversationId: conversation.id, runId: apId(), priorMessages: conversation.uiMessages?.length ?? 0 }
                 await service.sendMessage({
                     conversation,
                     platformId: caller.platformId,
                     userId: caller.userId,
                     content: prompt,
-                    runId: apId(),
+                    runId: turn.runId,
                     agentVersion: 'published',
                 })
-                const state = await service.waitForTurn({ conversationId: conversation.id, platformId: caller.platformId, userId: caller.userId, priorAssistantTurns, timeoutMs: RUN_WAIT_SECONDS * 1000 })
-                return await formatTurn({ state, agentId: agent.id, conversationId: conversation.id, projectId: mcp.projectId, priorAssistantTurns })
+                const state = await service.waitForTurn({ ...turn, platformId: caller.platformId, userId: caller.userId, timeoutMs: RUN_WAIT_SECONDS * 1000 })
+                return await formatTurn({ state, agentId: agent.id, projectId: mcp.projectId, turn })
             }
             catch (err) {
                 log.error({ error: err, project: { id: mcp.projectId } }, 'ap_run_agent failed')
@@ -105,12 +105,13 @@ function getAgentRunTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
     return {
         title: 'ap_get_agent_run',
         permission: Permission.READ_AGENT,
-        description: 'Check an agent run started with ap_run_agent: returns status "running", "needs_input", "done" with the agent\'s latest reply, or "error". Pass the conversationId that ap_run_agent returned.',
+        description: 'Check an agent run started with ap_run_agent: returns "queued", "running", "needs_input", "done" with the agent\'s reply, or a final "error", "ended" (stopped without a reply) or "superseded" (a newer message replaced the run). Pass the conversationId, runId and priorMessages that ap_run_agent returned.',
         inputSchema: getAgentRunInput.shape,
         annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
             try {
-                const { conversationId, priorAssistantTurns } = getAgentRunInput.parse(args)
+                const turn = getAgentRunInput.parse(args)
+                const { conversationId } = turn
                 const caller = await resolveCaller({ mcp, userId, log })
                 if ('error' in caller) {
                     return caller.error
@@ -120,8 +121,8 @@ function getAgentRunTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                 if (isNil(conversation.agentId) || conversation.projectId !== mcp.projectId) {
                     return deny(`❌ Conversation ${conversationId} is not an agent run in this project.`)
                 }
-                const state = await service.readTurn({ conversationId, platformId: caller.platformId, userId: caller.userId, priorAssistantTurns })
-                return await formatTurn({ state, agentId: conversation.agentId, conversationId, projectId: mcp.projectId, priorAssistantTurns })
+                const state = await service.readTurn({ ...turn, platformId: caller.platformId, userId: caller.userId })
+                return await formatTurn({ state, agentId: conversation.agentId, projectId: mcp.projectId, turn })
             }
             catch (err) {
                 log.error({ error: err, project: { id: mcp.projectId } }, 'ap_get_agent_run failed')
@@ -140,9 +141,10 @@ async function resolveCaller({ mcp, userId, log }: ToolParams): Promise<{ userId
     return { userId, platformId }
 }
 
-async function formatTurn({ state, agentId, conversationId, projectId, priorAssistantTurns }: FormatTurnParams): Promise<McpToolResult> {
-    const url = await domainHelper.getPublicUrl({ path: `/projects/${projectId}/agents/${agentId}?conversation=${conversationId}` })
-    const base = { conversationId, url, priorAssistantTurns }
+async function formatTurn({ state, agentId, projectId, turn }: FormatTurnParams): Promise<McpToolResult> {
+    const url = await domainHelper.getPublicUrl({ path: `/projects/${projectId}/agents/${agentId}?conversation=${turn.conversationId}` })
+    const base = { ...turn, url }
+    const checkAgain = `call ap_get_agent_run with conversationId "${turn.conversationId}", runId "${turn.runId}" and priorMessages ${turn.priorMessages}`
     switch (state.status) {
         case 'done':
             return {
@@ -150,13 +152,21 @@ async function formatTurn({ state, agentId, conversationId, projectId, priorAssi
                 structuredContent: { ...base, status: state.status, reply: state.reply },
             }
         case 'running':
+        case 'queued':
             return {
-                content: [{ type: 'text', text: `The agent is still working. Call ap_get_agent_run with conversationId "${conversationId}" and priorAssistantTurns ${priorAssistantTurns} to get the reply.` }],
+                content: [{ type: 'text', text: `${state.status === 'queued' ? 'The run is waiting for a free worker.' : 'The agent is still working.'} To get the reply, ${checkAgain}.` }],
                 structuredContent: { ...base, status: state.status },
+            }
+        case 'ended':
+        case 'superseded':
+            return {
+                content: [{ type: 'text', text: `❌ ${state.status === 'ended' ? 'The agent stopped without a reply.' : 'A newer message in this conversation replaced this run.'} Details: ${url}` }],
+                structuredContent: { ...base, status: state.status },
+                isError: true,
             }
         case 'needs_input':
             return {
-                content: [{ type: 'text', text: `The agent is waiting for the user to approve or answer "${state.gate.displayName}". Ask the user to open ${url} and respond there, then call ap_get_agent_run with conversationId "${conversationId}" and priorAssistantTurns ${priorAssistantTurns}.` }],
+                content: [{ type: 'text', text: `The agent is waiting for the user to approve or answer "${state.gate.displayName}". Ask the user to open ${url} and respond there, then ${checkAgain}.` }],
                 structuredContent: { ...base, status: state.status, gate: state.gate },
             }
         case 'error':
@@ -183,7 +193,8 @@ const runAgentInput = z.object({
 
 const getAgentRunInput = z.object({
     conversationId: z.string().describe('The conversationId returned by ap_run_agent'),
-    priorAssistantTurns: z.number().int().min(0).describe('The priorAssistantTurns value returned by ap_run_agent'),
+    runId: z.string().describe('The runId returned by ap_run_agent'),
+    priorMessages: z.number().int().min(0).describe('The priorMessages value returned by ap_run_agent'),
 })
 
 type ToolParams = {
@@ -195,7 +206,6 @@ type ToolParams = {
 type FormatTurnParams = {
     state: AgentTurnState
     agentId: string
-    conversationId: string
     projectId: string
-    priorAssistantTurns: number
+    turn: z.infer<typeof getAgentRunInput>
 }

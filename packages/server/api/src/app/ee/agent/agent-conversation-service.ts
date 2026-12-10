@@ -387,41 +387,46 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
         return { conversationId, runId }
     },
 
-    async readTurn({ conversationId, platformId, userId, priorAssistantTurns }: ReadTurnParams): Promise<AgentTurnState> {
-        const conversation = await agentHelpers.conversationRepo().findOneBy({ id: conversationId, platformId, userId })
-        if (isNil(conversation)) {
-            return { status: 'error', message: 'Conversation not found' }
+    async readTurn(params: ReadTurnParams): Promise<AgentTurnState> {
+        const state = await readTurnOnce({ ...params, log })
+        if (state.status !== 'ended') {
+            return state
         }
-        if (conversation.status === AgentConversationStatus.ERROR) {
-            return { status: 'error', message: 'The agent run failed' }
-        }
-        const assistantMessages = assistantMessagesOf(conversation.uiMessages)
-        const turnFinished = conversation.status === AgentConversationStatus.IDLE && assistantMessages.length > priorAssistantTurns
-        if (turnFinished) {
-            return { status: 'done', reply: textOf(assistantMessages[assistantMessages.length - 1]) }
-        }
-        const gate = await agentApprovalGate.getActiveGate({ conversationId, activeRunId: conversation.activeRunId ?? null })
-        if (!isNil(gate)) {
-            return { status: 'needs_input', gate: { toolName: gate.toolName, displayName: gate.displayName, toolInput: gate.toolInput } }
-        }
-        return { status: 'running' }
+        await new Promise((resolve) => setTimeout(resolve, TURN_POLL_INTERVAL_MS))
+        return readTurnOnce({ ...params, log })
     },
 
-    async waitForTurn({ conversationId, platformId, userId, priorAssistantTurns, timeoutMs }: ReadTurnParams & { timeoutMs: number }): Promise<AgentTurnState> {
+    async waitForTurn({ timeoutMs, ...params }: ReadTurnParams & { timeoutMs: number }): Promise<AgentTurnState> {
         const deadline = Date.now() + timeoutMs
-        let state = await this.readTurn({ conversationId, platformId, userId, priorAssistantTurns })
-        while (state.status === 'running' && Date.now() < deadline) {
+        let state = await this.readTurn(params)
+        while (UNSETTLED_TURN_STATES.includes(state.status) && Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, TURN_POLL_INTERVAL_MS))
-            state = await this.readTurn({ conversationId, platformId, userId, priorAssistantTurns })
+            state = await this.readTurn(params)
         }
         return state
     },
 
-    countAssistantTurns(conversation: Pick<AgentConversation, 'uiMessages'>): number {
-        return assistantMessagesOf(conversation.uiMessages).length
-    },
-
 })
+
+async function readTurnOnce({ conversationId, platformId, userId, runId, priorMessages, log }: ReadTurnParams & { log: FastifyBaseLogger }): Promise<AgentTurnState> {
+    const conversation = await agentHelpers.getConversationOrThrow({ id: conversationId, platformId, userId, log })
+    if (conversation.activeRunId !== runId) {
+        return { status: 'superseded' }
+    }
+    if (conversation.status === AgentConversationStatus.STREAMING) {
+        const gate = await agentApprovalGate.getActiveGate({ conversationId, activeRunId: runId })
+        return isNil(gate) ? { status: 'running' } : { status: 'needs_input', gate: { toolName: gate.toolName, displayName: gate.displayName, toolInput: gate.toolInput } }
+    }
+    if (conversation.status === AgentConversationStatus.ERROR) {
+        return { status: 'error', message: 'The agent run failed' }
+    }
+    const turnMessages = (conversation.uiMessages ?? []).slice(priorMessages)
+    const reply = turnMessages.filter((message) => message.role === PersistedAgentRole.ASSISTANT).at(-1)
+    if (!isNil(reply)) {
+        return { status: 'done', reply: textOf(reply) }
+    }
+    return turnMessages.length > 0 || await agentHelpers.hasRunStarted({ conversationId, runId }) ? { status: 'ended' } : { status: 'queued' }
+}
 
 const CHAT_MESSAGES_PER_WINDOW = 40
 const CHAT_MESSAGE_RATE_WINDOW_SECONDS = 10 * 60
@@ -470,12 +475,8 @@ function configForVersion({ agent, agentVersion }: { agent: Agent, agentVersion:
     return agent.published
 }
 
-function assistantMessagesOf(uiMessages: PersistedAgentMessage[] | null | undefined): PersistedAgentMessage[] {
-    return (uiMessages ?? []).filter((message) => message.role === PersistedAgentRole.ASSISTANT)
-}
-
-function textOf(message: PersistedAgentMessage | undefined): string {
-    return (message?.parts ?? []).flatMap((part) => part.type === PersistedAgentPartType.TEXT ? [part.text] : []).join('\n').trim()
+function textOf(message: PersistedAgentMessage): string {
+    return message.parts.flatMap((part) => part.type === PersistedAgentPartType.TEXT ? [part.text] : []).join('\n').trim()
 }
 
 type CreateConversationParams = {
@@ -565,15 +566,17 @@ type ReadTurnParams = {
     conversationId: string
     platformId: string
     userId: string
-    priorAssistantTurns: number
+    runId: string
+    priorMessages: number
 }
 
 const TURN_POLL_INTERVAL_MS = 1000
+const UNSETTLED_TURN_STATES: AgentTurnState['status'][] = ['running', 'queued']
 
 export type AgentVersion = 'draft' | 'published'
 
 export type AgentTurnState =
     | { status: 'done', reply: string }
-    | { status: 'running' }
+    | { status: 'running' | 'queued' | 'ended' | 'superseded' }
     | { status: 'error', message: string }
     | { status: 'needs_input', gate: { toolName: string, displayName: string, toolInput: Record<string, unknown> } }

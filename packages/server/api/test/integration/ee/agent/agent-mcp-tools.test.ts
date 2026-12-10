@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, Mock, vi } from '
 import { resolveMcpPermissionChecker } from '../../../../src/app/mcp/mcp-permissions'
 import { mcpServerService } from '../../../../src/app/mcp/mcp-service'
 import { activepiecesTools } from '../../../../src/app/mcp/tools'
+import { distributedStore } from '../../../../src/app/database/redis-connections'
 import * as jobQueueModule from '../../../../src/app/workers/job-queue/job-queue'
 import { db } from '../../../helpers/db'
 import { createMockProjectRole, mockAndSaveAIProvider } from '../../../helpers/mocks'
@@ -94,6 +95,26 @@ describe('agent MCP tools', () => {
         const result = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_run_agent', args: { agentId: agent.id, conversationId: conversation.id, prompt: 'try again' } })
 
         expect(result.structuredContent).toEqual(expect.objectContaining({ status: 'done', reply: 'Recovered' }))
+    })
+
+    it.each([
+        ['superseded', 'a newer message took over the conversation', ({ conversationId }: ExecuteAgentRunJobData) => db.update('agent_conversation', conversationId, { activeRunId: apId() })],
+        ['ended', 'the run stopped without a reply', ({ conversationId, runId }: ExecuteAgentRunJobData) => distributedStore.put(`agent-run-started:${conversationId}:${runId}`, true, 60)],
+        ['ended', 'the worker died mid-run', async ({ conversationId, runId }: ExecuteAgentRunJobData) => {
+            await distributedStore.put(`agent-run-started:${conversationId}:${runId}`, true, 60)
+            await db.update('agent_conversation', conversationId, { status: AgentConversationStatus.STREAMING, updated: new Date(Date.now() - 10 * 60 * 1000).toISOString() })
+        }],
+    ])('settles as %s when %s instead of waiting forever', async (status, _, worker) => {
+        const { ctx, tierId, add } = await setup()
+        const agent = await createAgent({ ctx, tierId, displayName: 'Support bot' })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        add.mockImplementation(async ({ data }: { data: ExecuteAgentRunJobData }) => worker(data))
+
+        const startedAt = Date.now()
+        const result = await callTool({ ctx, projectId: ctx.project.id, name: 'ap_run_agent', args: { agentId: agent.id, prompt: 'hello' } })
+
+        expect(result.structuredContent).toEqual(expect.objectContaining({ status }))
+        expect(Date.now() - startedAt).toBeLessThan(10 * 1000)
     })
 
     it('denies every agent tool to a role without READ_AGENT', async () => {
