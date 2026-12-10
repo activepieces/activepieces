@@ -443,9 +443,9 @@ const AutomationsPageContent = ({
           />
         }
       />
-      <div className="flex min-w-0 lg:pl-4">
+      <div className="flex min-w-0 xl:pl-4">
         {foldersEnabled && (
-          <div className="hidden pt-2 lg:block">
+          <div className="hidden pt-2 xl:block">
             <FolderRail {...railProps} />
           </div>
         )}

@@ -55,7 +55,7 @@ export const FolderRail = ({
   return (
     <nav
       aria-label={t('Folders')}
-      className="hidden w-56 shrink-0 flex-col gap-1 pr-4 lg:flex"
+      className="hidden w-56 shrink-0 flex-col gap-1 pr-4 xl:flex"
     >
       {fixedViews.map((option) => (
         <RailRow
@@ -142,7 +142,7 @@ export const FolderSelect = ({
       : undefined;
 
   return (
-    <div className="flex w-full items-center gap-2 sm:w-auto lg:hidden">
+    <div className="flex w-full items-center gap-2 sm:w-auto xl:hidden">
       <Select
         value={automationsUtils.folderViewToParam(view) ?? ALL_VALUE}
         onValueChange={(value) =>
