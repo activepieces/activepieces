@@ -1,4 +1,4 @@
-import { FAILED_STATES, FolderDto, isNil } from '@activepieces/shared';
+import { FlowRunStatus, FolderDto, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ArrowDown,
@@ -398,7 +398,7 @@ function FailedBadge({
   }
   const params = new URLSearchParams([
     ['flowId', flowId],
-    ...FAILED_STATES.map((status) => ['status', status]),
+    ['status', FlowRunStatus.FAILED],
     ['createdAfter', range.since],
     ['createdBefore', range.until],
   ]);
