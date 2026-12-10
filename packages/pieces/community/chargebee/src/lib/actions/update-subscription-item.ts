@@ -12,15 +12,21 @@ const yesNoOptions = {
   ],
 };
 
-function toFlag(value: unknown): boolean | undefined {
-  const text = optionalTrimmed(value);
-  if (text === 'yes') {
+function toFlag({ value, label }: { value: unknown; label: string }): boolean | undefined {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  const text = optionalTrimmed(value)?.toLowerCase();
+  if (text === undefined) {
+    return undefined;
+  }
+  if (text === 'yes' || text === 'true') {
     return true;
   }
-  if (text === 'no') {
+  if (text === 'no' || text === 'false') {
     return false;
   }
-  return undefined;
+  throw new Error(`${label} must be Yes or No.`);
 }
 
 export const updateSubscriptionItem = createAction({
@@ -84,9 +90,13 @@ export const updateSubscriptionItem = createAction({
       }
       body['subscription_items[quantity][0]'] = parsed;
     }
-    const flags = { prorate, invoice_immediately, end_of_term };
-    for (const [key, value] of Object.entries(flags)) {
-      const flag = toFlag(value);
+    const flags = [
+      { key: 'prorate', value: prorate, label: 'Prorate' },
+      { key: 'invoice_immediately', value: invoice_immediately, label: 'Invoice Immediately' },
+      { key: 'end_of_term', value: end_of_term, label: 'Apply at Term End' },
+    ];
+    for (const { key, value, label } of flags) {
+      const flag = toFlag({ value, label });
       if (flag !== undefined) {
         body[key] = flag;
       }
