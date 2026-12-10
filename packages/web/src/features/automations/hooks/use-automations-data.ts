@@ -1,457 +1,195 @@
-import { SeekPage } from '@activepieces/core-utils';
+import { FlowStatus } from '@activepieces/shared';
 import {
-  FlowStatus,
-  FolderDto,
-  PopulatedFlow,
-  Table,
-  UncategorizedFolderId,
-} from '@activepieces/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { flowsApi } from '@/features/flows/api/flows-api';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { tablesApi } from '@/features/tables/api/tables-api';
-import { authenticationSession } from '@/lib/authentication-session';
 
 import {
   AutomationsFilters,
   AutomationsKind,
   AutomationsSort,
-  FolderContent,
+  FolderView,
+  ListItem,
 } from '../lib/types';
-import {
-  buildFilteredTreeItems,
-  buildTreeItems,
-  DEFAULT_PAGE_SIZE,
-  FOLDER_PAGE_SIZE,
-  hasNonFolderFilters,
-  ROOT_ITEMS_LIMIT,
-} from '../lib/utils';
+import { automationsAgentsApi } from '../api/agents-list';
+import { automationsUtils, ROOT_ITEMS_LIMIT } from '../lib/utils';
 
 export function useAutomationsData({
+  projectId,
   kind,
   filters,
-  pinnedList,
+  folderView,
+  pinnedIds,
   sort,
+  page,
+  pageSize,
+  foldersEnabled,
 }: {
+  projectId: string;
   kind: AutomationsKind;
   filters: AutomationsFilters;
-  pinnedList?: string[];
+  folderView: FolderView;
+  pinnedIds: Set<string>;
   sort: AutomationsSort;
+  page: number;
+  pageSize: number;
+  foldersEnabled: boolean;
 }) {
-  const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
-  const projectId = projectIdFromUrl ?? authenticationSession.getProjectId()!;
   const queryClient = useQueryClient();
-  const { embedState } = useEmbedding();
-  const hideTables = embedState.hideTables || kind === 'flow';
-  const isFiltered = hasNonFolderFilters(filters);
-
-  const [rootPage, setRootPage] = useState(0);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(
-    new Set(),
-  );
-  const [folderVisibleCounts, setFolderVisibleCounts] = useState<
-    Map<string, number>
-  >(new Map());
+  const effectiveView: FolderView = foldersEnabled
+    ? folderView
+    : { type: 'all' };
 
   const foldersQuery = useQuery({
     queryKey: ['folders', projectId],
     queryFn: () => foldersApi.list(),
     staleTime: STALE_TIME,
     refetchOnMount: 'always',
+    enabled: foldersEnabled,
   });
 
-  const folderIds = foldersQuery.data?.map((f) => f.id).join(',') ?? '';
+  const serverFolderId =
+    kind === 'agent'
+      ? undefined
+      : automationsUtils.serverFolderId(effectiveView);
+  const nameSort = sort === 'default' ? undefined : 'NAME';
+  const order =
+    sort === 'name-asc' ? 'ASC' : sort === 'name-desc' ? 'DESC' : undefined;
 
-  const hasConnectionFilter = filters.connectionFilter.length > 0;
-  const skipFlows = kind === 'table';
-  const skipTables = kind === 'flow' || hasConnectionFilter;
+  const itemsQuery = useQuery({
+    queryKey:
+      kind === 'agent'
+        ? [QUERY_ROOT.agent, 'automations-list', projectId]
+        : [
+      QUERY_ROOT[kind],
+      projectId,
+      serverFolderId ?? 'all',
+      filters.searchTerm,
+      filters.statusFilter,
+      filters.connectionFilter,
+      sort,
+          ],
+    queryFn: async (): Promise<ListItem[]> => {
+      if (kind === 'agent') {
+        const agents = await automationsAgentsApi.listAll({ projectId });
+        return agents.map(automationsUtils.agentToItem);
+      }
+      if (kind === 'flow') {
+        const flows = await flowsApi.list({
+          projectId,
+          folderId: serverFolderId,
+          limit: ROOT_ITEMS_LIMIT,
+          cursor: undefined,
+          name: filters.searchTerm || undefined,
+          status:
+            filters.statusFilter.length > 0
+              ? filters.statusFilter.filter(isFlowStatus)
+              : undefined,
+          connectionExternalIds:
+            filters.connectionFilter.length > 0
+              ? filters.connectionFilter
+              : undefined,
+          sortBy: nameSort,
+          order,
+          summary: true,
+        });
+        return flows.data.map(automationsUtils.flowToItem);
+      }
+      const tables = await tablesApi.list({
+        projectId,
+        folderId: serverFolderId,
+        limit: ROOT_ITEMS_LIMIT,
+        cursor: undefined,
+        name: filters.searchTerm || undefined,
+        sortBy: nameSort,
+        order,
+      });
+      return tables.data.map(automationsUtils.tableToItem);
+    },
+    staleTime: STALE_TIME,
+    refetchOnMount: 'always',
+    placeholderData: keepPreviousData,
+  });
+
+  const loadedItems = itemsQuery.data;
+  const visibleItems = useMemo(
+    () =>
+      automationsUtils.sortItems({
+        items: automationsUtils.filterItems({
+          items: loadedItems ?? [],
+          view: effectiveView,
+          pinnedIds,
+          ownerFilter: filters.ownerFilter,
+          nameSearch: kind === 'agent' ? filters.searchTerm : '',
+        }),
+        sort,
+      }),
+    [
+      loadedItems,
+      effectiveView,
+      pinnedIds,
+      filters.ownerFilter,
+      filters.searchTerm,
+      kind,
+      sort,
+    ],
+  );
+
   const folderCounts = useMemo(() => {
-    const folders = foldersQuery.data ?? [];
+    if (kind === 'agent') {
+      return automationsUtils.countByFolder(loadedItems ?? []);
+    }
     return new Map(
-      folders.map((folder) => [
+      (foldersQuery.data ?? []).map((folder) => [
         folder.id,
-        (skipFlows ? 0 : folder.numberOfFlows) +
-          (hideTables || skipTables ? 0 : folder.numberOfTables),
+        kind === 'flow' ? folder.numberOfFlows : folder.numberOfTables,
       ]),
     );
-  }, [foldersQuery.data, hideTables, skipFlows, skipTables]);
+  }, [kind, loadedItems, foldersQuery.data]);
 
-  const folderContentsQuery = useQuery<FolderContentsMap>({
-    queryKey: [
-      'all-folder-contents',
-      projectId,
-      folderIds,
-      hideTables,
-      skipFlows,
-    ],
-    queryFn: async () => {
-      const folders = foldersQuery.data!;
-      const allFolderIds = folders.map((f) => f.id);
-      const [flowsPage, tablesPage] = await Promise.all([
-        skipFlows
-          ? Promise.resolve(emptyFlowPage())
-          : flowsApi.list({
-              projectId,
-              folderIds: allFolderIds,
-              limit: FOLDER_CONTENTS_LIMIT,
-              cursor: undefined,
-              summary: true,
-            }),
-        hideTables
-          ? Promise.resolve(emptyTablePage())
-          : tablesApi.list({
-              projectId,
-              folderIds: allFolderIds,
-              limit: FOLDER_CONTENTS_LIMIT,
-              cursor: undefined,
-            }),
-      ]);
-      return buildFolderContentsMap({
-        folders,
-        flows: flowsPage.data,
-        tables: tablesPage.data,
-      });
-    },
-    enabled: !!foldersQuery.data && foldersQuery.data.length > 0,
-    staleTime: STALE_TIME,
-    refetchOnMount: 'always',
-  });
-
-  const rootFlowsQuery = useQuery({
-    queryKey: ['root-flows', projectId, filters, sort],
-    queryFn: () =>
-      flowsApi.list({
-        projectId,
-        folderId: isFiltered ? undefined : UncategorizedFolderId,
-        limit: ROOT_ITEMS_LIMIT,
-        cursor: undefined,
-        name: filters.searchTerm || undefined,
-        status:
-          filters.statusFilter.length > 0
-            ? (filters.statusFilter as FlowStatus[])
-            : undefined,
-        connectionExternalIds: hasConnectionFilter
-          ? filters.connectionFilter
-          : undefined,
-        sortBy: sort === 'default' ? undefined : 'NAME',
-        order: sortOrder(sort),
-        summary: true,
-      }),
-    enabled: !skipFlows,
-    staleTime: STALE_TIME,
-    refetchOnMount: 'always',
-  });
-
-  const rootTablesQuery = useQuery({
-    queryKey: ['root-tables', projectId, filters, sort],
-    queryFn: () =>
-      tablesApi.list({
-        projectId,
-        folderId: isFiltered ? undefined : UncategorizedFolderId,
-        limit: ROOT_ITEMS_LIMIT,
-        cursor: undefined,
-        name: filters.searchTerm || undefined,
-        sortBy: sort === 'default' ? undefined : 'NAME',
-        order: sortOrder(sort),
-      }),
-    enabled: !skipTables && !hideTables,
-    staleTime: STALE_TIME,
-    refetchOnMount: 'always',
-  });
-
-  const toggleFolder = useCallback((folderId: string) => {
-    setExpandedFolders((prev) => {
-      const next = new Set(prev);
-      if (next.has(folderId)) {
-        next.delete(folderId);
-      } else {
-        next.add(folderId);
-      }
-      return next;
-    });
-  }, []);
-
-  const loadMoreInFolder = useCallback((folderId: string) => {
-    setFolderVisibleCounts((prev) => {
-      const next = new Map(prev);
-      const current = next.get(folderId) ?? FOLDER_PAGE_SIZE;
-      next.set(folderId, current + FOLDER_PAGE_SIZE);
-      return next;
-    });
-  }, []);
-
-  const nextRootPage = useCallback(() => {
-    setRootPage((prev) => prev + 1);
-  }, []);
-
-  const prevRootPage = useCallback(() => {
-    setRootPage((prev) => Math.max(0, prev - 1));
-  }, []);
-
-  const resetPagination = useCallback(() => {
-    setRootPage(0);
-    setFolderVisibleCounts(new Map());
-  }, []);
-
-  const changePageSize = useCallback((size: number) => {
-    setPageSize(size);
-    setRootPage(0);
-  }, []);
-
-  const { treeItems, totalPageItems } = useMemo(() => {
-    let folders = foldersQuery.data ?? [];
-    let rootFlows = rootFlowsQuery.data?.data ?? [];
-    let rootTables = rootTablesQuery.data?.data ?? [];
-    const folderContents = filterFolderContents({
-      folderContents: new Map(
-        [...(folderContentsQuery.data ?? [])].map(([folderId, content]) => [
-          folderId,
-          content,
-        ]),
-      ),
-      skipFlows,
-      skipTables,
-      connectionFilter: filters.connectionFilter,
-    });
-    const effectiveFolderCounts = hasConnectionFilter
-      ? new Map(
-          [...folderContents].map(([folderId, content]) => [
-            folderId,
-            content.flows.length +
-              content.tables.length +
-              content.agents.length,
-          ]),
-        )
-      : folderCounts;
-
-    const hasFolderFilter = filters.folderFilter.length > 0;
-
-    if (isFiltered) {
-      if (hasFolderFilter) {
-        const folderSet = new Set(filters.folderFilter);
-        rootFlows = rootFlows.filter(
-          (f) => f.folderId && folderSet.has(f.folderId),
-        );
-        rootTables = rootTables.filter(
-          (t) => t.folderId && folderSet.has(t.folderId),
-        );
-      }
-
-      const { items, totalItems } = buildFilteredTreeItems({
-        flows: rootFlows,
-        tables: rootTables,
-        agents: [],
-        folders,
-        folderVisibleCounts,
-        page: rootPage,
-        pageSize,
-        pinnedList,
-        searchTerm: filters.searchTerm,
-        folderContents,
-        folderCounts: effectiveFolderCounts,
-        sort,
-      });
-      return { treeItems: items, totalPageItems: totalItems };
-    }
-
-    if (hasFolderFilter) {
-      const folderSet = new Set(filters.folderFilter);
-      folders = folders.filter((f) => folderSet.has(f.id));
-      rootFlows = [];
-      rootTables = [];
-    }
-
-    const { items, totalRootItems } = buildTreeItems({
-      folders,
-      rootFlows,
-      rootTables,
-      rootAgents: [],
-      folderContents,
-      folderCounts,
-      folderVisibleCounts,
-      rootPage,
-      pageSize,
-      pinnedList,
-      sort,
-    });
-
-    return { treeItems: items, totalPageItems: totalRootItems };
-  }, [
-    foldersQuery.data,
-    rootFlowsQuery.data,
-    rootTablesQuery.data,
-    folderContentsQuery.data,
-    folderCounts,
-    folderVisibleCounts,
-    rootPage,
+  const pageItems = automationsUtils.paginate({
+    items: visibleItems,
+    page,
     pageSize,
-    isFiltered,
-    filters.searchTerm,
-    filters.folderFilter,
-    filters.connectionFilter,
-    hasConnectionFilter,
-    pinnedList,
-    sort,
-    skipFlows,
-    skipTables,
-  ]);
-
-  const hasFolderFilter = filters.folderFilter.length > 0;
-  const effectiveExpandedFolders = useMemo(() => {
-    if (!isFiltered && !hasFolderFilter) return expandedFolders;
-    const all = new Set(expandedFolders);
-    for (const item of treeItems) {
-      if (item.type === 'folder') {
-        all.add(item.id);
-      }
-    }
-    return all;
-  }, [isFiltered, hasFolderFilter, expandedFolders, treeItems]);
-
-  const totalPages = Math.ceil(totalPageItems / pageSize);
-  const isLoading =
-    foldersQuery.isLoading ||
-    (rootFlowsQuery.isLoading && !skipFlows) ||
-    (rootTablesQuery.isLoading && !skipTables && !hideTables) ||
-    folderContentsQuery.isLoading;
-
-  const isError =
-    foldersQuery.isError ||
-    (rootFlowsQuery.isError && !skipFlows) ||
-    (rootTablesQuery.isError && !skipTables && !hideTables) ||
-    folderContentsQuery.isError;
+  });
 
   const invalidateAll = useCallback(() => {
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ['folders'] }),
       queryClient.invalidateQueries({ queryKey: ['root-flows'] }),
       queryClient.invalidateQueries({ queryKey: ['root-tables'] }),
-      queryClient.invalidateQueries({ queryKey: ['all-folder-contents'] }),
       queryClient.invalidateQueries({ queryKey: ['agents'] }),
     ]);
   }, [queryClient]);
 
-  const invalidateRoot = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ['root-flows'] });
-    queryClient.invalidateQueries({ queryKey: ['root-tables'] });
-    queryClient.invalidateQueries({ queryKey: ['agents'] });
-  }, [queryClient]);
-
-  const invalidateFolder = useCallback(
-    (_folderId: string) => {
-      queryClient.invalidateQueries({ queryKey: ['all-folder-contents'] });
-      queryClient.invalidateQueries({ queryKey: ['folders'] });
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-    },
-    [queryClient],
-  );
-
   return {
-    treeItems,
     folders: foldersQuery.data ?? [],
-    rootFlows: rootFlowsQuery.data?.data ?? [],
-    rootTables: rootTablesQuery.data?.data ?? [],
-    isLoading,
-    isError,
-    isFiltered,
-    expandedFolders: effectiveExpandedFolders,
-    toggleFolder,
-    loadMoreInFolder,
-    rootPage,
-    pageSize,
-    changePageSize,
-    totalPages,
-    nextRootPage,
-    prevRootPage,
-    resetPagination,
+    folderCounts,
+    isFoldersLoading: foldersEnabled && foldersQuery.isLoading,
+    items: pageItems,
+    totalItems: visibleItems.length,
+    isTruncated: (loadedItems?.length ?? 0) >= ROOT_ITEMS_LIMIT,
+    isLoading: itemsQuery.isLoading,
+    isFetching: itemsQuery.isFetching,
+    isError: itemsQuery.isLoadingError,
+    isPlaceholderData: itemsQuery.isPlaceholderData,
     invalidateAll,
-    invalidateRoot,
-    invalidateFolder,
   };
 }
 
-function sortOrder(sort: AutomationsSort): 'ASC' | 'DESC' | undefined {
-  switch (sort) {
-    case 'name-asc':
-      return 'ASC';
-    case 'name-desc':
-      return 'DESC';
-    case 'default':
-      return undefined;
-  }
-}
-
-type FolderContentsMap = Map<string, FolderContent>;
-
-function buildFolderContentsMap({
-  folders,
-  flows,
-  tables,
-}: {
-  folders: FolderDto[];
-  flows: PopulatedFlow[];
-  tables: Table[];
-}): FolderContentsMap {
-  const map: FolderContentsMap = new Map(
-    folders.map((folder) => [folder.id, { flows: [], tables: [], agents: [] }]),
-  );
-  flows.forEach((flow) => {
-    if (flow.folderId) {
-      map.get(flow.folderId)?.flows.push(flow);
-    }
-  });
-  tables.forEach((table) => {
-    if (table.folderId) {
-      map.get(table.folderId)?.tables.push(table);
-    }
-  });
-  return map;
-}
-
-function filterFolderContents({
-  folderContents,
-  skipFlows,
-  skipTables,
-  connectionFilter,
-}: {
-  folderContents: FolderContentsMap;
-  skipFlows: boolean;
-  skipTables: boolean;
-  connectionFilter: string[];
-}): FolderContentsMap {
-  if (!skipFlows && !skipTables && connectionFilter.length === 0) {
-    return folderContents;
-  }
-  const connectionSet = new Set(connectionFilter);
-  const keepFlow = (flow: PopulatedFlow) =>
-    connectionSet.size === 0 ||
-    flow.version.connectionIds.some((connectionId) =>
-      connectionSet.has(connectionId),
-    );
-  return new Map(
-    [...folderContents].map(([folderId, content]) => [
-      folderId,
-      {
-        flows: skipFlows ? [] : content.flows.filter(keepFlow),
-        tables: skipTables ? [] : content.tables,
-        agents: content.agents,
-      },
-    ]),
-  );
-}
-
-function emptyTablePage(): SeekPage<Table> {
-  return { data: [], next: null, previous: null };
-}
-
-function emptyFlowPage(): SeekPage<PopulatedFlow> {
-  return { data: [], next: null, previous: null };
+function isFlowStatus(value: string): value is FlowStatus {
+  return value === FlowStatus.ENABLED || value === FlowStatus.DISABLED;
 }
 
 const STALE_TIME = 30_000;
-const FOLDER_CONTENTS_LIMIT = 1500;
+const QUERY_ROOT: Record<AutomationsKind, string> = {
+  flow: 'root-flows',
+  table: 'root-tables',
+  agent: 'agents',
+};

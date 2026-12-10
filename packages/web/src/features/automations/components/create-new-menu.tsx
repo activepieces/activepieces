@@ -1,142 +1,164 @@
 import { t } from 'i18next';
 import {
-  FolderPlus,
+  ChevronDown,
+  LayoutTemplate,
   Loader2,
-  Sparkles,
-  Table2,
+  MessageSquare,
+  Plus,
   Upload,
-  Workflow,
 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
-import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
+import { useAgentChatStarters } from '../hooks/use-agent-chat-starters';
 import { AutomationsKind } from '../lib/types';
 
 export const CreateNewMenu = ({
-  children,
   kind,
-  scope = 'root',
-  align = 'end',
-  userHasPermissionToWriteFlow,
-  userHasPermissionToWriteTable,
-  userHasPermissionToWriteFolder,
-  isCreatingFlow = false,
-  isCreatingTable = false,
-  onCreateFlow,
-  onCreateTable,
-  onCreateFolder,
-  onImportFlow,
-  onImportTable,
+  canWrite,
+  isCreating,
+  onCreate,
+  onImport,
   onSelectTemplate,
-  onOpenChange,
-}: CreateNewMenuProps) => {
+}: {
+  kind: AutomationsKind;
+  canWrite: boolean;
+  isCreating: boolean;
+  onCreate: () => void;
+  onImport: () => void;
+  onSelectTemplate: () => void;
+}) => {
   const { embedState } = useEmbedding();
   const [isOpen, setIsOpen] = useState(false);
-
-  const busy = isCreatingFlow || isCreatingTable;
-  const showFolder = scope === 'root' && !embedState.hideFolders;
+  const chat = useAgentChatStarters();
   const showImport =
-    kind === 'table'
-      ? scope === 'folder' || !embedState.hideExportAndImportFlow
-      : !embedState.hideExportAndImportFlow;
-  const canWrite =
-    kind === 'flow'
-      ? userHasPermissionToWriteFlow
-      : userHasPermissionToWriteTable;
+    kind === 'table' ||
+    (kind === 'flow' && !embedState.hideExportAndImportFlow);
+  const label = createLabel(kind);
+
+  if (!canWrite) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            data-testid="automations-create-button"
+            aria-disabled
+            className="opacity-50"
+            onClick={(e) => e.preventDefault()}
+          >
+            {label}
+            <ChevronDown />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {deniedLabel(kind)}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
 
   return (
     <DropdownMenu
       open={isOpen}
       onOpenChange={(next) => {
-        if (busy && !next) return;
+        if (isCreating && !next) return;
         setIsOpen(next);
-        onOpenChange?.(next);
       }}
     >
-      <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-52">
-        {kind === 'flow' ? (
-          <>
-            <MenuItem
-              hasPermission={canWrite}
-              disabled={busy}
-              loading={isCreatingFlow}
-              icon={<Workflow className="size-4" />}
-              label={t('Create flow')}
-              onSelect={onCreateFlow}
-            />
-            {scope === 'root' && onSelectTemplate && (
-              <MenuItem
-                hasPermission={canWrite}
-                disabled={busy}
-                icon={<Sparkles className="size-4" />}
-                label={t('Start from template')}
-                onSelect={onSelectTemplate}
-                closeOnSelect
-              />
-            )}
-            {showImport && (
-              <MenuItem
-                hasPermission={canWrite}
-                disabled={busy}
-                icon={<Upload className="size-4" />}
-                label={t('Import flow')}
-                onSelect={onImportFlow}
-                closeOnSelect
-              />
-            )}
-          </>
-        ) : (
-          <>
-            <MenuItem
-              hasPermission={canWrite}
-              disabled={busy}
-              loading={isCreatingTable}
-              icon={<Table2 className="size-4" />}
-              label={t('Create table')}
-              onSelect={onCreateTable}
-            />
-            {showImport && (
-              <MenuItem
-                hasPermission={canWrite}
-                disabled={busy}
-                icon={<Upload className="size-4" />}
-                label={t('Import table')}
-                onSelect={onImportTable}
-                closeOnSelect
-              />
-            )}
-          </>
+      <DropdownMenuTrigger asChild>
+        <Button data-testid="automations-create-button">
+          {label}
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <MenuItem
+          disabled={isCreating}
+          loading={isCreating}
+          icon={<Plus />}
+          label={t('From scratch')}
+          onSelect={onCreate}
+        />
+        {kind === 'flow' && (
+          <MenuItem
+            disabled={isCreating}
+            icon={<LayoutTemplate />}
+            label={t('From template')}
+            onSelect={onSelectTemplate}
+            closeOnSelect
+          />
         )}
-        {showFolder && onCreateFolder && (
-          <>
-            <DropdownMenuSeparator />
-            <MenuItem
-              hasPermission={userHasPermissionToWriteFolder}
-              disabled={busy}
-              icon={<FolderPlus className="size-4" />}
-              label={t('Create folder')}
-              onSelect={onCreateFolder}
-              closeOnSelect
-            />
-          </>
+        {kind === 'agent' && chat.starters.length > 0 && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger disabled={isCreating}>
+              <MessageSquare />
+              {t('Build with Chat')}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-56">
+              {chat.starters.map((starter) => (
+                <DropdownMenuItem
+                  key={starter}
+                  onSelect={() => chat.askChat(starter)}
+                >
+                  {starter}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+        {showImport && (
+          <MenuItem
+            disabled={isCreating}
+            icon={<Upload />}
+            label={kind === 'flow' ? t('Import flow') : t('Import table')}
+            onSelect={onImport}
+            closeOnSelect
+          />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 };
 
+export function createLabel(kind: AutomationsKind): string {
+  switch (kind) {
+    case 'flow':
+      return t('Create flow');
+    case 'table':
+      return t('Create table');
+    case 'agent':
+      return t('Create agent');
+  }
+}
+
+export function deniedLabel(kind: AutomationsKind): string {
+  switch (kind) {
+    case 'flow':
+      return t('Only project editors can create flows');
+    case 'table':
+      return t('Only project editors can create tables');
+    case 'agent':
+      return t('Only project editors can create agents');
+  }
+}
+
 function MenuItem({
-  hasPermission,
   disabled,
   loading = false,
   icon,
@@ -144,7 +166,6 @@ function MenuItem({
   onSelect,
   closeOnSelect = false,
 }: {
-  hasPermission: boolean;
   disabled: boolean;
   loading?: boolean;
   icon: ReactNode;
@@ -153,43 +174,15 @@ function MenuItem({
   closeOnSelect?: boolean;
 }) {
   return (
-    <PermissionNeededTooltip hasPermission={hasPermission}>
-      <DropdownMenuItem
-        disabled={!hasPermission || disabled}
-        onSelect={(event) => {
-          if (!closeOnSelect) event.preventDefault();
-          onSelect();
-        }}
-      >
-        {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
-        {loading ? t('Creating…') : label}
-      </DropdownMenuItem>
-    </PermissionNeededTooltip>
+    <DropdownMenuItem
+      disabled={disabled}
+      onSelect={(event) => {
+        if (!closeOnSelect) event.preventDefault();
+        onSelect();
+      }}
+    >
+      {loading ? <Loader2 className="animate-spin" /> : icon}
+      {loading ? t('Creating…') : label}
+    </DropdownMenuItem>
   );
 }
-
-type CreateNewMenuProps = {
-  children: ReactNode;
-  kind: AutomationsKind;
-  scope?: 'root' | 'folder';
-  align?: 'start' | 'end' | 'center';
-  userHasPermissionToWriteFlow: boolean;
-  userHasPermissionToWriteTable: boolean;
-  userHasPermissionToWriteFolder: boolean;
-  isCreatingFlow?: boolean;
-  isCreatingTable?: boolean;
-  onCreateFlow: () => void;
-  onCreateTable: () => void;
-  onCreateFolder?: () => void;
-  onImportFlow: () => void;
-  onImportTable: () => void;
-  onSelectTemplate?: () => void;
-  onOpenChange?: (open: boolean) => void;
-};
-
-export type CreateInFolderKind =
-  | 'flow'
-  | 'table'
-  | 'agent'
-  | 'import-flow'
-  | 'import-table';

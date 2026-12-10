@@ -64,7 +64,7 @@ export const MultiSelectFilter = ({
         <Button
           variant="outline"
           size="sm"
-          className="gap-2 whitespace-nowrap border-dashed"
+          className="gap-2 whitespace-nowrap"
         >
           {icon}
           <span>{label}</span>
@@ -83,7 +83,7 @@ export const MultiSelectFilter = ({
                 ))
               ) : (
                 <Badge variant="outline" className="font-normal bg-gray-3">
-                  {selectedValues.length} selected
+                  {t('{count} selected', { count: selectedValues.length })}
                 </Badge>
               )}
             </div>
@@ -96,7 +96,7 @@ export const MultiSelectFilter = ({
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-11" />
               <Input
-                placeholder={t('Search...')}
+                placeholder={t('Search…')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-8 pl-7 text-sm border-none shadow-none focus-visible:ring-0"
@@ -139,7 +139,7 @@ export const MultiSelectFilter = ({
               className="w-full"
               onClick={() => onChange([])}
             >
-              {t('Clear all')}
+              {t('Clear')}
             </Button>
           </div>
         )}

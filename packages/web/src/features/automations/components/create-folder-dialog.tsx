@@ -3,50 +3,65 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import { FormProvider, useForm } from 'react-hook-form';
-import { toast } from 'sonner';
+import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { FormField, FormItem, FormMessage } from '@/components/ui/form';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { foldersApi } from '@/features/folders/api/folders-api';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 
-type CreateFolderDialogProps = {
-  updateSearchParams: (_folderId?: string) => void;
-  refetchFolders: () => void;
-  className?: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-};
-
-const CreateFolderFormSchema = z.object({
-  displayName: z
-    .string({ message: t('Please enter folder name') })
-    .regex(/.*\S.*/, t('Please enter folder name')),
-});
-
-type CreateFolderFormSchema = z.infer<typeof CreateFolderFormSchema>;
-
 export const CreateFolderDialog = ({
-  updateSearchParams,
-  refetchFolders,
   open,
   onOpenChange,
-}: CreateFolderDialogProps) => {
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCreated: (folder: FolderDto) => void;
+}) => {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader>
+          <DialogTitle>{t('Create folder')}</DialogTitle>
+        </DialogHeader>
+        <CreateFolderForm
+          key={open ? 'open' : 'closed'}
+          onOpenChange={onOpenChange}
+          onCreated={onCreated}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+function CreateFolderForm({
+  onOpenChange,
+  onCreated,
+}: {
+  onOpenChange: (open: boolean) => void;
+  onCreated: (folder: FolderDto) => void;
+}) {
   const form = useForm<CreateFolderFormSchema>({
     resolver: zodResolver(CreateFolderFormSchema),
+    defaultValues: { displayName: '' },
   });
 
   const { mutate, isPending } = useMutation<
@@ -54,83 +69,81 @@ export const CreateFolderDialog = ({
     Error,
     CreateFolderFormSchema
   >({
-    mutationFn: async (data) => {
-      return await foldersApi.create({
+    mutationFn: (data) =>
+      foldersApi.create({
         displayName: data.displayName.trim(),
         projectId: authenticationSession.getProjectId()!,
-      });
-    },
+      }),
     onSuccess: (folder) => {
-      form.reset();
       onOpenChange(false);
-      updateSearchParams(folder.id);
-      refetchFolders();
-      toast.success(t('Added folder successfully'));
+      onCreated(folder);
     },
     onError: (error) => {
-      if (api.isError(error)) {
-        switch (error.response?.status) {
-          case HttpStatusCode.Conflict: {
-            form.setError('root.serverError', {
-              message: t('The folder name already exists.'),
-            });
-            break;
-          }
-          default: {
-            internalErrorToast();
-            break;
-          }
-        }
-      }
+      form.setError('root.serverError', {
+        message:
+          api.isError(error) &&
+          error.response?.status === HttpStatusCode.Conflict
+            ? t('A folder with this name already exists. Choose another name.')
+            : t("Couldn't create the folder. Try again."),
+      });
+    },
+    meta: {
+      inlineError: true,
+      success: ({ displayName }: CreateFolderFormSchema) => ({
+        verb: 'created',
+        name: displayName.trim(),
+      }),
     },
   });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('Create Folder')}</DialogTitle>
-          <DialogDescription>
-            {t('Organize your automations by grouping them into folders.')}
-          </DialogDescription>
-        </DialogHeader>
-        <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit((data) => mutate(data))}>
-            <FormField
-              control={form.control}
-              name="displayName"
-              render={({ field }) => (
-                <FormItem>
-                  <Input
-                    {...field}
-                    required
-                    id="folder"
-                    placeholder={t('Folder Name')}
-                  />
-                  <FormMessage data-testid="create-folder-name-error" />
-                </FormItem>
-              )}
-            />
-            {form?.formState?.errors?.root?.serverError && (
-              <FormMessage>
-                {form.formState.errors.root.serverError.message}
-              </FormMessage>
-            )}
-            <DialogFooter>
-              <Button
-                variant={'outline'}
-                onClick={() => onOpenChange(false)}
-                type="button"
-              >
-                {t('Cancel')}
-              </Button>
-              <Button type="submit" loading={isPending}>
-                {t('Create')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </FormProvider>
-      </DialogContent>
-    </Dialog>
+    <Form {...form}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((data) => {
+          form.clearErrors('root.serverError');
+          mutate(data);
+        })}
+      >
+        <FormField
+          control={form.control}
+          name="displayName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('Name')}</FormLabel>
+              <FormControl>
+                <Input {...field} autoFocus />
+              </FormControl>
+              <FormMessage data-testid="create-folder-name-error" />
+            </FormItem>
+          )}
+        />
+        {form.formState.errors.root?.serverError && (
+          <FormMessage>
+            {form.formState.errors.root.serverError.message}
+          </FormMessage>
+        )}
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            type="button"
+          >
+            {t('Cancel')}
+          </Button>
+          <Button type="submit" loading={isPending}>
+            {t('Create folder')}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Form>
   );
-};
+}
+
+const CreateFolderFormSchema = z.object({
+  displayName: z
+    .string()
+    .regex(/.*\S.*/, 'Please enter folder name'),
+});
+
+type CreateFolderFormSchema = z.infer<typeof CreateFolderFormSchema>;

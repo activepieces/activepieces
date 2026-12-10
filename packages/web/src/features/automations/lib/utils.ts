@@ -1,353 +1,123 @@
 import {
   AgentSummary,
-  FolderDto,
   PopulatedFlow,
   Table,
+  UncategorizedFolderId,
 } from '@activepieces/shared';
 
 import {
   AutomationsFilters,
   AutomationsSort,
-  FolderContent,
-  TreeItem,
+  FolderView,
+  ListItem,
 } from './types';
 
-export const DEFAULT_PAGE_SIZE = 10;
-export const PAGE_SIZE_OPTIONS = [10, 20, 50];
-export const FOLDER_PAGE_SIZE = 50;
-export const ROOT_ITEMS_LIMIT = 1000;
-
-export function getUpdatedDate(
-  item: PopulatedFlow | Table | AgentSummary | FolderDto,
-): number {
-  return new Date(item.updated).getTime();
+function flowToItem(flow: PopulatedFlow): ListItem {
+  return {
+    type: 'flow',
+    id: flow.id,
+    name: flow.version.displayName,
+    folderId: flow.folderId ?? null,
+    updated: flow.updated,
+    data: flow,
+  };
 }
 
-export function mergeAndSortItems({
-  flows,
-  tables,
-  agents,
-  sort,
-}: {
-  flows: PopulatedFlow[];
-  tables: Table[];
-  agents: AgentSummary[];
-  sort: AutomationsSort;
-}): TreeItem[] {
-  return toTreeItems({
-    content: { flows, tables, agents },
-    placeIn: () => null,
-  }).sort(treeItemComparator(sort));
+function tableToItem(table: Table): ListItem {
+  return {
+    type: 'table',
+    id: table.id,
+    name: table.name,
+    folderId: table.folderId ?? null,
+    updated: table.updated,
+    data: table,
+  };
 }
 
-export function buildFolderChildren({
-  content,
-  folderId,
-  visibleCount,
-  totalCount,
+function agentToItem(agent: AgentSummary): ListItem {
+  return {
+    type: 'agent',
+    id: agent.id,
+    name: agent.displayName,
+    folderId: agent.folderId ?? null,
+    updated: agent.updated,
+    data: agent,
+  };
+}
+
+function sortItems({
+  items,
   sort,
 }: {
-  content: FolderContent;
-  folderId: string;
-  visibleCount: number;
-  totalCount: number;
+  items: ListItem[];
   sort: AutomationsSort;
-}): TreeItem[] {
-  const children = toTreeItems({ content, placeIn: () => folderId }).sort(
-    treeItemComparator(sort),
-  );
-
-  const visible = children.slice(0, visibleCount);
-  const remaining = totalCount - Math.min(visibleCount, children.length);
-
-  if (remaining > 0) {
-    visible.push({
-      id: `load-more-${folderId}`,
-      type: 'load-more-folder',
-      name: '',
-      data: null,
-      depth: 1,
-      folderId,
-      loadMoreCount: remaining,
-    });
+}): ListItem[] {
+  if (sort === 'default') {
+    return [...items].sort(
+      (a, b) => new Date(b.updated).getTime() - new Date(a.updated).getTime(),
+    );
   }
-
-  return visible;
+  const direction = sort === 'name-asc' ? 1 : -1;
+  return [...items].sort(
+    (a, b) =>
+      direction *
+      a.name.localeCompare(b.name, NAME_SORT_LOCALE, { sensitivity: 'accent' }),
+  );
 }
 
-export function buildTreeItems({
-  folders,
-  rootFlows,
-  rootTables,
-  rootAgents,
-  folderContents,
-  folderCounts,
-  folderVisibleCounts,
-  rootPage,
-  pageSize,
-  pinnedList,
-  sort,
+function filterItems({
+  items,
+  view,
+  pinnedIds,
+  ownerFilter,
+  nameSearch = '',
 }: {
-  folders: FolderDto[];
-  rootFlows: PopulatedFlow[];
-  rootTables: Table[];
-  rootAgents: AgentSummary[];
-  folderContents: Map<string, FolderContent>;
-  folderCounts: Map<string, number>;
-  folderVisibleCounts: Map<string, number>;
-  rootPage: number;
-  pageSize: number;
-  pinnedList?: string[];
-  sort: AutomationsSort;
-}): { items: TreeItem[]; totalRootItems: number } {
-  const seenIds = new Set<string>();
-
-  const folderItems: TreeItem[] = folders.map((folder) => {
-    return {
-      id: folder.id,
-      type: 'folder' as const,
-      name: folder.displayName,
-      data: folder,
-      depth: 0,
-      folderId: null,
-      childCount: folderCounts.get(folder.id) ?? 0,
-    };
-  });
-
-  const folderIdSet = new Set(folders.map((f) => f.id));
-  const dedupedFlows = rootFlows.filter(
-    (f) => !f.folderId || !folderIdSet.has(f.folderId),
-  );
-  const dedupedTables = rootTables.filter(
-    (t) => !t.folderId || !folderIdSet.has(t.folderId),
-  );
-  const dedupedAgents = rootAgents.filter(
-    (a) => !a.folderId || !folderIdSet.has(a.folderId),
-  );
-
-  const rootItems = mergeAndSortItems({
-    flows: dedupedFlows,
-    tables: dedupedTables,
-    agents: dedupedAgents,
-    sort,
-  });
-  const compareItems = treeItemComparator(sort);
-  const allTopLevel = [...folderItems, ...rootItems];
-  allTopLevel.sort((a, b) => {
-    const aOrder = pinnedList ? pinnedList.indexOf(a.id) : -1;
-    const bOrder = pinnedList ? pinnedList.indexOf(b.id) : -1;
-    const aPinned = aOrder !== -1;
-    const bPinned = bOrder !== -1;
-    if (aPinned && bPinned) return aOrder - bOrder;
-    if (aPinned !== bPinned) return aPinned ? -1 : 1;
-    return compareItems(a, b);
-  });
-
-  const totalRootItems = allTopLevel.length;
-  const start = rootPage * pageSize;
-  const pageItems = allTopLevel.slice(start, start + pageSize);
-
-  const result: TreeItem[] = [];
-
-  pageItems.forEach((item) => {
-    const key = `${item.type}-${item.id}`;
-    if (seenIds.has(key)) return;
-    seenIds.add(key);
-    result.push(item);
-
-    if (item.type === 'folder') {
-      const content = folderContents.get(item.id);
-      if (content) {
-        const visibleCount =
-          folderVisibleCounts.get(item.id) ?? FOLDER_PAGE_SIZE;
-        const totalCount = folderCounts.get(item.id) ?? 0;
-        const children = buildFolderChildren({
-          content,
-          folderId: item.id,
-          visibleCount,
-          totalCount,
-          sort,
-        });
-        children.forEach((child) => {
-          const childKey = `${child.type}-${child.id}`;
-          if (seenIds.has(childKey)) return;
-          seenIds.add(childKey);
-          result.push(child);
-        });
-      }
+  items: ListItem[];
+  view: FolderView;
+  pinnedIds: Set<string>;
+  ownerFilter: string[];
+  nameSearch?: string;
+}): ListItem[] {
+  const owners = new Set(ownerFilter);
+  const needle = nameSearch.trim().toLowerCase();
+  return items.filter((item) => {
+    if (needle && !item.name.toLowerCase().includes(needle)) return false;
+    if (owners.size > 0) {
+      const ownerId = item.type === 'flow' ? item.data.ownerId : null;
+      if (!ownerId || !owners.has(ownerId)) return false;
+    }
+    switch (view.type) {
+      case 'all':
+        return true;
+      case 'favorites':
+        return pinnedIds.has(item.id);
+      case 'none':
+        return item.folderId === null;
+      case 'folder':
+        return item.folderId === view.folderId;
     }
   });
-
-  return { items: result, totalRootItems };
 }
 
-export function buildFilteredTreeItems({
-  flows,
-  tables,
-  agents,
-  folders,
-  folderVisibleCounts,
-  page,
-  pageSize,
-  pinnedList,
-  searchTerm,
-  folderContents,
-  folderCounts,
-  sort,
-}: {
-  flows: PopulatedFlow[];
-  tables: Table[];
-  agents: AgentSummary[];
-  folders: FolderDto[];
-  folderVisibleCounts: Map<string, number>;
-  page: number;
-  pageSize: number;
-  pinnedList?: string[];
-  searchTerm?: string;
-  folderContents?: Map<string, FolderContent>;
-  folderCounts?: Map<string, number>;
-  sort: AutomationsSort;
-}): { items: TreeItem[]; totalItems: number } {
-  const compareItems = treeItemComparator(sort);
-  const folderMap = new Map<string, FolderDto>();
-  folders.forEach((f) => folderMap.set(f.id, f));
-
-  const folderChildren = new Map<string, TreeItem[]>();
-  const rootItems: TreeItem[] = [];
-
-  toTreeItems({
-    content: { flows, tables, agents },
-    placeIn: (entityFolderId) =>
-      entityFolderId && folderMap.has(entityFolderId) ? entityFolderId : null,
-  }).forEach((item) => {
+function countByFolder(items: ListItem[]): Map<string, number> {
+  return items.reduce((counts, item) => {
     if (item.folderId) {
-      const list = folderChildren.get(item.folderId) ?? [];
-      list.push(item);
-      folderChildren.set(item.folderId, list);
-    } else {
-      rootItems.push(item);
+      counts.set(item.folderId, (counts.get(item.folderId) ?? 0) + 1);
     }
-  });
-
-  const folderItems: TreeItem[] = [];
-  const addedFolderIds = new Set<string>();
-
-  for (const [folderId, children] of folderChildren) {
-    const folder = folderMap.get(folderId)!;
-    children.sort(compareItems);
-    folderItems.push({
-      id: folder.id,
-      type: 'folder',
-      name: folder.displayName,
-      data: folder,
-      depth: 0,
-      folderId: null,
-      childCount: children.length,
-    });
-    addedFolderIds.add(folderId);
-  }
-
-  if (searchTerm) {
-    const term = searchTerm.toLowerCase();
-    for (const folder of folders) {
-      if (
-        !addedFolderIds.has(folder.id) &&
-        folder.displayName.toLowerCase().includes(term)
-      ) {
-        const content = folderContents?.get(folder.id);
-        const totalCount = folderCounts?.get(folder.id) ?? 0;
-        if (content) {
-          const children = buildFolderChildren({
-            content,
-            folderId: folder.id,
-            visibleCount:
-              folderVisibleCounts.get(folder.id) ?? FOLDER_PAGE_SIZE,
-            totalCount,
-            sort,
-          });
-          folderChildren.set(folder.id, children);
-        }
-        folderItems.push({
-          id: folder.id,
-          type: 'folder',
-          name: folder.displayName,
-          data: folder,
-          depth: 0,
-          folderId: null,
-          childCount: totalCount,
-        });
-        addedFolderIds.add(folder.id);
-      }
-    }
-  }
-
-  const allTopLevel = [...folderItems, ...rootItems];
-  allTopLevel.sort((a, b) => {
-    const aOrder = pinnedList ? pinnedList.indexOf(a.id) : -1;
-    const bOrder = pinnedList ? pinnedList.indexOf(b.id) : -1;
-    const aPinned = aOrder !== -1;
-    const bPinned = bOrder !== -1;
-    if (aPinned && bPinned) return aOrder - bOrder;
-    if (aPinned !== bPinned) return aPinned ? -1 : 1;
-    return compareItems(a, b);
-  });
-
-  const totalItems = allTopLevel.length;
-  const start = page * pageSize;
-  const pageTopLevel = allTopLevel.slice(start, start + pageSize);
-
-  const result: TreeItem[] = [];
-  for (const item of pageTopLevel) {
-    result.push(item);
-    if (item.type === 'folder') {
-      const children = folderChildren.get(item.id) ?? [];
-      const visibleCount = folderVisibleCounts.get(item.id) ?? FOLDER_PAGE_SIZE;
-      const visible = children.slice(0, visibleCount);
-      result.push(...visible);
-      const remaining = children.length - visible.length;
-      if (remaining > 0) {
-        result.push({
-          id: `load-more-${item.id}`,
-          type: 'load-more-folder',
-          name: '',
-          data: null,
-          depth: 1,
-          folderId: item.id,
-          loadMoreCount: remaining,
-        });
-      }
-    }
-  }
-
-  return { items: result, totalItems };
+    return counts;
+  }, new Map<string, number>());
 }
 
-export function hasActiveFilters(filters: AutomationsFilters): boolean {
+function hasActiveFilters(filters: AutomationsFilters): boolean {
   return (
     filters.searchTerm.length > 0 ||
-    filters.typeFilter.length > 0 ||
-    filters.statusFilter.length > 0 ||
-    filters.connectionFilter.length > 0 ||
-    filters.ownerFilter.length > 0 ||
-    filters.folderFilter.length > 0
-  );
-}
-
-export function hasNonFolderFilters(filters: AutomationsFilters): boolean {
-  return (
-    filters.searchTerm.length > 0 ||
-    filters.typeFilter.length > 0 ||
     filters.statusFilter.length > 0 ||
     filters.connectionFilter.length > 0 ||
     filters.ownerFilter.length > 0
   );
 }
 
-export function getItemKey(item: TreeItem): string {
-  return `${item.type}-${item.id}`;
-}
-
-export function nextSort(sort: AutomationsSort): AutomationsSort {
+function nextSort(sort: AutomationsSort): AutomationsSort {
   switch (sort) {
     case 'default':
       return 'name-asc';
@@ -358,66 +128,73 @@ export function nextSort(sort: AutomationsSort): AutomationsSort {
   }
 }
 
-export function groupTreeItemsByFolder(items: TreeItem[]): TreeRow[] {
-  return items.reduce<TreeRow[]>((rows, item) => {
-    if (item.depth === 1) {
-      const parent = rows[rows.length - 1];
-      if (parent) parent.children.push(item);
-    } else {
-      rows.push({ item, children: [] });
-    }
-    return rows;
-  }, []);
+function parseFolderView(value: string | null): FolderView {
+  if (!value) return { type: 'all' };
+  if (value === FAVORITES_PARAM_VALUE) return { type: 'favorites' };
+  if (value === UncategorizedFolderId) return { type: 'none' };
+  return { type: 'folder', folderId: value };
 }
 
-function toTreeItems({
-  content,
-  placeIn,
-}: {
-  content: FolderContent;
-  placeIn: (entityFolderId: string | null) => string | null;
-}): TreeItem[] {
-  const entries = [
-    ...content.flows.map((flow) => ({
-      id: flow.id,
-      type: 'flow' as const,
-      name: flow.version.displayName,
-      data: flow,
-      entityFolderId: flow.folderId ?? null,
-    })),
-    ...content.tables.map((table) => ({
-      id: table.id,
-      type: 'table' as const,
-      name: table.name,
-      data: table,
-      entityFolderId: table.folderId ?? null,
-    })),
-    ...content.agents.map((agent) => ({
-      id: agent.id,
-      type: 'agent' as const,
-      name: agent.displayName,
-      data: agent,
-      entityFolderId: agent.folderId ?? null,
-    })),
-  ];
-  return entries.map(({ entityFolderId, ...entry }) => {
-    const folderId = placeIn(entityFolderId);
-    return { ...entry, depth: folderId ? 1 : 0, folderId };
-  });
-}
-
-function treeItemComparator(
-  sort: AutomationsSort,
-): (a: TreeItem, b: TreeItem) => number {
-  if (sort === 'default') {
-    return (a, b) => getUpdatedDate(b.data!) - getUpdatedDate(a.data!);
+function folderViewToParam(view: FolderView): string | null {
+  switch (view.type) {
+    case 'all':
+      return null;
+    case 'favorites':
+      return FAVORITES_PARAM_VALUE;
+    case 'none':
+      return UncategorizedFolderId;
+    case 'folder':
+      return view.folderId;
   }
-  const direction = sort === 'name-asc' ? 1 : -1;
-  return (a, b) =>
-    direction *
-    a.name.localeCompare(b.name, NAME_SORT_LOCALE, { sensitivity: 'accent' });
+}
+
+function serverFolderId(view: FolderView): string | undefined {
+  switch (view.type) {
+    case 'none':
+      return UncategorizedFolderId;
+    case 'folder':
+      return view.folderId;
+    default:
+      return undefined;
+  }
+}
+
+function isSameView(a: FolderView, b: FolderView): boolean {
+  return folderViewToParam(a) === folderViewToParam(b);
+}
+
+function paginate<T>({
+  items,
+  page,
+  pageSize,
+}: {
+  items: T[];
+  page: number;
+  pageSize: number;
+}): T[] {
+  const start = page * pageSize;
+  return items.slice(start, start + pageSize);
 }
 
 const NAME_SORT_LOCALE = 'en';
+const FAVORITES_PARAM_VALUE = 'favorites';
 
-export type TreeRow = { item: TreeItem; children: TreeItem[] };
+export const automationsUtils = {
+  flowToItem,
+  tableToItem,
+  agentToItem,
+  sortItems,
+  countByFolder,
+  filterItems,
+  hasActiveFilters,
+  nextSort,
+  parseFolderView,
+  folderViewToParam,
+  serverFolderId,
+  isSameView,
+  paginate,
+};
+
+export const DEFAULT_PAGE_SIZE = 20;
+export const PAGE_SIZE_OPTIONS = [10, 20, 50];
+export const ROOT_ITEMS_LIMIT = 1000;

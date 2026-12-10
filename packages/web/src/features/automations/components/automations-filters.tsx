@@ -2,190 +2,167 @@ import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import {
   AppConnectionWithoutSensitiveData,
   FlowStatus,
-  FolderDto,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { FolderIcon, Link2, Search, ToggleLeft, User, X } from 'lucide-react';
+import { Link2, ListFilter, Search, ToggleLeft, User, X } from 'lucide-react';
+import { ReactNode } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useOwnerOptions } from '@/features/automations/hooks/use-owner-options';
-import { formatUtils } from '@/lib/format-utils';
-import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
-import { AutomationsKind } from '../lib/types';
+import { AutomationsFilters as Filters, AutomationsKind } from '../lib/types';
 
 import { MultiSelectFilter } from './multi-select-filter';
 
-type AutomationsFiltersProps = {
-  kind: AutomationsKind;
-  searchTerm: string;
-  onSearchChange: (value: string) => void;
-  statusFilter: string[];
-  onStatusFilterChange: (value: string[]) => void;
-  connectionFilter: string[];
-  onConnectionFilterChange: (value: string[]) => void;
-  ownerFilter: string[];
-  onOwnerFilterChange: (value: string[]) => void;
-  folderFilter: string[];
-  onFolderFilterChange: (value: string[]) => void;
-  onFilterChange?: () => void;
-  folders: FolderDto[];
-  connections: AppConnectionWithoutSensitiveData[] | undefined;
-  pieces: PieceMetadataModelSummary[] | undefined;
-  onClearAllFilters: () => void;
-  hasActiveFilters: boolean;
-};
-
 export const AutomationsFilters = ({
   kind,
-  searchTerm,
+  searchInput,
   onSearchChange,
-  statusFilter,
+  filters,
   onStatusFilterChange,
-  connectionFilter,
   onConnectionFilterChange,
-  ownerFilter,
   onOwnerFilterChange,
-  folderFilter,
-  onFolderFilterChange,
-  onFilterChange,
-  folders,
+  ownerOptions,
+  showOwner,
   connections,
   pieces,
-  onClearAllFilters,
   hasActiveFilters,
+  onClearAllFilters,
+  leading,
 }: AutomationsFiltersProps) => {
-  const { embedState } = useEmbedding();
-  const ownerOptions = useOwnerOptions();
-
-  const statusOptions = Object.values(FlowStatus).map((status) => ({
-    value: status,
-    label: formatUtils.convertEnumToHumanReadable(status),
-  }));
-
-  const folderOptions = folders.map((folder) => ({
-    value: folder.id,
-    label: folder.displayName,
-  }));
-
-  const connectionOptions = (connections || []).map((connection) => {
-    const pieceIcon = pieces?.find(
-      (p) => p.name === connection.pieceName,
+  const connectionOptions = (connections ?? []).map((connection) => {
+    const logoUrl = pieces?.find(
+      (piece) => piece.name === connection.pieceName,
     )?.logoUrl;
     return {
       value: connection.externalId,
       label: connection.displayName,
-      icon: pieceIcon ? (
-        <LogoPlate src={pieceIcon} alt="" className="size-4 rounded-md p-px" />
+      icon: logoUrl ? (
+        <LogoPlate src={logoUrl} alt="" className="size-4 rounded-sm p-px" />
       ) : undefined,
     };
   });
 
+  const filterControls =
+    kind === 'flow' ? (
+      <>
+        <MultiSelectFilter
+          label={t('Status')}
+          icon={<ToggleLeft />}
+          options={[
+            { value: FlowStatus.ENABLED, label: t('On') },
+            { value: FlowStatus.DISABLED, label: t('Off') },
+          ]}
+          selectedValues={filters.statusFilter}
+          onChange={onStatusFilterChange}
+        />
+        {showOwner && (
+          <MultiSelectFilter
+            label={t('Owner')}
+            icon={<User />}
+            options={ownerOptions}
+            selectedValues={filters.ownerFilter}
+            onChange={onOwnerFilterChange}
+            searchable
+          />
+        )}
+        <MultiSelectFilter
+          label={t('Connection')}
+          icon={<Link2 />}
+          options={connectionOptions}
+          selectedValues={filters.connectionFilter}
+          onChange={onConnectionFilterChange}
+          searchable
+        />
+      </>
+    ) : null;
+
+  const activeCount =
+    filters.statusFilter.length +
+    filters.ownerFilter.length +
+    filters.connectionFilter.length;
+
   return (
-    <>
-      <div className={cn('@container mb-4', DASHBOARD_CONTENT_PADDING_X)}>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-11" />
-            <Input
-              data-testid="automations-search-input"
-              placeholder={
-                kind === 'flow' ? t('Search flows') : t('Search tables')
-              }
-              value={searchTerm}
-              onChange={(e) => {
-                onSearchChange(e.target.value);
-                onFilterChange?.();
-              }}
-              className="min-w-[300px] max-w-xs pl-8 pr-8 focus-visible:ring-0 focus-visible:ring-offset-0"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => {
-                  onSearchChange('');
-                  onFilterChange?.();
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center h-5 w-5 rounded-full bg-gray-3 hover:bg-gray-4 text-gray-11 hover:text-gray-12 transition-colors"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-          <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 @min-[1040px]:order-none @min-[1040px]:basis-auto">
-            {kind === 'flow' && (
-              <>
-                <MultiSelectFilter
-                  label={t('Status')}
-                  icon={<ToggleLeft className="h-4 w-4" />}
-                  options={statusOptions}
-                  selectedValues={statusFilter}
-                  onChange={(values) => {
-                    onStatusFilterChange(values);
-                    onFilterChange?.();
-                  }}
-                />
-
-                <MultiSelectFilter
-                  label={t('Connections')}
-                  icon={<Link2 className="h-4 w-4" />}
-                  options={connectionOptions}
-                  selectedValues={connectionFilter}
-                  onChange={(values) => {
-                    onConnectionFilterChange(values);
-                    onFilterChange?.();
-                  }}
-                  searchable
-                />
-              </>
-            )}
-
-            {!embedState.isEmbedded && (
-              <MultiSelectFilter
-                label={t('Owner')}
-                icon={<User className="h-4 w-4" />}
-                options={ownerOptions}
-                selectedValues={ownerFilter}
-                onChange={(values) => {
-                  onOwnerFilterChange(values);
-                  onFilterChange?.();
-                }}
-                searchable
-              />
-            )}
-
-            {folderOptions.length > 0 && (
-              <MultiSelectFilter
-                label={t('Folder')}
-                icon={<FolderIcon className="h-4 w-4" />}
-                options={folderOptions}
-                selectedValues={folderFilter}
-                onChange={(values) => {
-                  onFolderFilterChange(values);
-                  onFilterChange?.();
-                }}
-                searchable
-              />
-            )}
-
-            {hasActiveFilters && (
-              <Button
-                variant="link"
-                className="gap-1 text-gray-11 hover:text-gray-12"
-                onClick={() => {
-                  onClearAllFilters();
-                  onFilterChange?.();
-                }}
-              >
-                <X className="h-3.5 w-3.5" />
-                {t('Clear all')}
-              </Button>
-            )}
-          </div>
-        </div>
+    <div className="flex min-h-12 flex-wrap items-center gap-2 py-2">
+      {leading}
+      <div className="relative min-w-0 flex-1 md:w-64 md:flex-none">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-gray-11" />
+        <Input
+          data-testid="automations-search-input"
+          type="search"
+          aria-label={kind === 'flow' ? t('Search flows') : t('Search tables')}
+          placeholder={kind === 'flow' ? t('Search flows') : t('Search tables')}
+          value={searchInput}
+          onChange={(e) => onSearchChange(e.target.value)}
+          className="h-8 pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
+        />
+        {searchInput && (
+          <button
+            type="button"
+            aria-label={t('Clear search')}
+            onClick={() => onSearchChange('')}
+            className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-gray-11 hover:bg-gray-4 hover:text-gray-12"
+          >
+            <X className="size-3.5" />
+          </button>
+        )}
       </div>
-    </>
+      {filterControls && (
+        <>
+          <div className="hidden items-center gap-2 md:flex">
+            {filterControls}
+          </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="md:hidden">
+                <ListFilter />
+                {activeCount > 0
+                  ? t('Filters ({count})', { count: activeCount })
+                  : t('Filters')}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="end"
+              className="flex w-56 flex-col items-stretch gap-2 p-2 [&_button]:justify-start"
+            >
+              {filterControls}
+            </PopoverContent>
+          </Popover>
+        </>
+      )}
+      {hasActiveFilters && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-gray-11"
+          onClick={onClearAllFilters}
+        >
+          {t('Clear filters')}
+        </Button>
+      )}
+    </div>
   );
+};
+
+type AutomationsFiltersProps = {
+  kind: AutomationsKind;
+  searchInput: string;
+  onSearchChange: (value: string) => void;
+  filters: Filters;
+  onStatusFilterChange: (value: string[]) => void;
+  onConnectionFilterChange: (value: string[]) => void;
+  onOwnerFilterChange: (value: string[]) => void;
+  ownerOptions: { value: string; label: string; icon?: ReactNode }[];
+  showOwner: boolean;
+  connections: AppConnectionWithoutSensitiveData[] | undefined;
+  pieces: PieceMetadataModelSummary[] | undefined;
+  hasActiveFilters: boolean;
+  onClearAllFilters: () => void;
+  leading?: ReactNode;
 };
