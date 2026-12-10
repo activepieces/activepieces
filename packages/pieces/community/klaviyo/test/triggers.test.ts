@@ -249,13 +249,22 @@ describe('klaviyo New Event trigger', () => {
     expect(first).toHaveLength(2001);
   });
 
-  test('more than 20000 events with one time throws and keeps the state', async () => {
-    const pages = Array.from({ length: 101 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}` }));
+  test('more than 20000 events with one time are fired across polls from a saved page cursor, none twice', async () => {
+    const pages = Array.from({ length: 100 }, (_, page) => eventsPage({ ids: Array.from({ length: 200 }, (_, index) => `E${page * 200 + index}`), next: `https://a.klaviyo.com/api/events?page%5Bcursor%5D=c${page + 1}` }));
     stub({ replies: pages });
-    const initial = { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] };
-    const store = memoryStore({ initial: { klaviyo_new_event_state: initial } });
-    await expect(pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') })).rejects.toThrow('more than 20000 events with the same time');
-    expect(store.data.get('klaviyo_new_event_state')).toEqual(initial);
+    const store = memoryStore({ initial: { klaviyo_new_event_state: { since: SINCE, checkpoint: '2026-11-11T09:50:00.000Z', recentIds: [] } } });
+    const first = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:00:00Z') });
+    expect(first).toHaveLength(20000);
+    expect(store.data.get('klaviyo_new_event_state')).toMatchObject({ tie: { cursor: 'c100' } });
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    const rest = eventsPage({ ids: ['E20000', 'E20001'], next: null });
+    const later = eventsPage({ ids: ['NEXT'], next: null, datetime: '2026-11-11T09:59:00+00:00' });
+    const second = stub({ replies: [{ status: 200, body: { data: [...rest.body.data, ...later.body.data], links: { next: null } } }] });
+    const after = await pollNewEvents({ auth: AUTH, store, metricId: 'M1', profileId: undefined, now: Date.parse('2026-11-11T10:01:00Z') });
+    expect(second[0].searchParams.get('page[cursor]')).toBe('c100');
+    expect(after.map((event) => event['id'])).toEqual(['E20000', 'E20001', 'NEXT']);
+    expect(store.data.get('klaviyo_new_event_state')).not.toHaveProperty('tie');
   });
 
   test('an event in the same second as the enable time still fires, since Klaviyo times have whole seconds', async () => {

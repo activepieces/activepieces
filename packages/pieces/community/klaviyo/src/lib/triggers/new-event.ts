@@ -106,10 +106,12 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   const resumeMs = Date.parse(resumeFrom ?? '');
   const baseMs = resumeFrom === undefined || Number.isNaN(resumeMs) ? lookbackStart : resumeMs;
   const floorWins = !Number.isNaN(floorMs) && floorMs > baseMs;
-  const windowStart = floorWins ? new Date(floorMs).toISOString() : resumeFrom ?? new Date(lookbackStart).toISOString();
+  const tie = tieOf(state.tie);
+  const windowStart = tie?.windowStart ?? (floorWins ? new Date(floorMs).toISOString() : resumeFrom ?? new Date(lookbackStart).toISOString());
   const events: KlaviyoResource[] = [];
-  let cursor: string | null = null;
-  let boundary: string | undefined;
+  let cursor: string | null = tie?.cursor ?? null;
+  let boundary: string | undefined = tie?.boundary;
+  let nextTie: NewEventTie | undefined;
   const deadline = Date.now() + POLL_TIME_BUDGET_MS;
   const stopAt = Date.now() + POLL_HARD_STOP_MS;
   for (;;) {
@@ -134,8 +136,9 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
     if (boundary !== undefined && eventTime(events[events.length - 1]) !== boundary) {
       break;
     }
-    if (events.length >= MAX_TIED_EVENTS) {
-      throw new Error(`Klaviyo returned more than ${MAX_TIED_EVENTS} events with the same time; stopped instead of skipping some. Narrow the trigger to one profile or a less busy metric.`);
+    if (boundary !== undefined && page.next_cursor !== null && (events.length >= MAX_TIED_EVENTS || Date.now() >= deadline + TIE_EXTRA_MS)) {
+      nextTie = { cursor: page.next_cursor, windowStart, boundary };
+      break;
     }
     cursor = page.next_cursor;
   }
@@ -148,7 +151,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
   }
   let resumeAt: string | undefined;
   if (boundary !== undefined) {
-    resumeAt = eventTime(events[events.length - 1]);
+    resumeAt = nextTie === undefined ? eventTime(events[events.length - 1]) : boundary;
     if (resumeAt === undefined) {
       throw new Error('Klaviyo returned an event without a time; stopped instead of skipping events.');
     }
@@ -162,6 +165,7 @@ export async function pollNewEvents({ auth, store, metricId, profileId, now }: P
     seen: kept.seen,
     recentIds: [],
     ...(resumeAt === undefined ? {} : { resumeFrom: resumeAt }),
+    ...(nextTie === undefined ? {} : { tie: nextTie }),
     ...(kept.floorMs === undefined ? {} : { floor: new Date(kept.floorMs).toISOString() }),
   });
   return fresh.map(klaviyoInputs.flatEvent);
@@ -222,6 +226,16 @@ function isBefore({ event, sinceMs }: { event: KlaviyoResource; sinceMs: number 
   return !Number.isNaN(eventMs) && !Number.isNaN(sinceMs) && eventMs < sinceMs;
 }
 
+function tieOf(value: unknown): NewEventTie | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const cursor = textOf(value['cursor']);
+  const windowStart = textOf(value['windowStart']);
+  const boundary = textOf(value['boundary']);
+  return cursor === undefined || windowStart === undefined || boundary === undefined ? undefined : { cursor, windowStart, boundary };
+}
+
 function isState(value: unknown): value is NewEventState {
   return isRecord(value)
     && textOf(value['checkpoint']) !== undefined
@@ -240,6 +254,7 @@ const MAX_EVENTS_PER_POLL = 2000;
 const MAX_TIED_EVENTS = 10 * MAX_EVENTS_PER_POLL;
 const POLL_TIME_BUDGET_MS = 40_000;
 const POLL_HARD_STOP_MS = 55_000;
+const TIE_EXTRA_MS = 10_000;
 
 const MAX_SEEN_IDS = 5000;
 
@@ -250,8 +265,15 @@ type NewEventState = {
   checkpoint: string;
   resumeFrom?: string;
   floor?: string;
+  tie?: NewEventTie;
   seen?: Record<string, number>;
   recentIds: string[];
+};
+
+type NewEventTie = {
+  cursor: string;
+  windowStart: string;
+  boundary: string;
 };
 
 type PollParams = {
