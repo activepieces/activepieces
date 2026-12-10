@@ -8207,6 +8207,15 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/rush": {
+      "name": "@activepieces/piece-rush",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/saastic": {
       "name": "@activepieces/piece-saastic",
       "version": "0.2.3",
@@ -12823,6 +12832,8 @@
     "@activepieces/piece-runware": ["@activepieces/piece-runware@workspace:packages/pieces/community/runware"],
 
     "@activepieces/piece-runway": ["@activepieces/piece-runway@workspace:packages/pieces/community/runway"],
+
+    "@activepieces/piece-rush": ["@activepieces/piece-rush@workspace:packages/pieces/community/rush"],
 
     "@activepieces/piece-saastic": ["@activepieces/piece-saastic@workspace:packages/pieces/community/saastic"],
 
