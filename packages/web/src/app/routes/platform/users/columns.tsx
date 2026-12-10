@@ -12,7 +12,6 @@ import {
   Shield,
   Clock,
   Activity,
-  Info,
   Mail,
   Hash,
 } from 'lucide-react';
@@ -22,11 +21,6 @@ import { DataTableColumnHeader } from '@/components/custom/data-table/data-table
 import { TruncatedColumnTextValue } from '@/components/custom/data-table/truncated-column-text-value';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { StatusBadge } from '@/components/custom/status-badge';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { MemberStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
@@ -56,16 +50,6 @@ export const createUsersTableColumns = (): ColumnDefWithAccessorKey[] => [
 
       return (
         <div className="flex items-center gap-2">
-          {isInvitation && (
-            <Tooltip>
-              <TooltipTrigger>
-                <Info className="size-4 text-gray-11" />
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>{t('Invited')}</p>
-              </TooltipContent>
-            </Tooltip>
-          )}
           <div
             className={cn(
               'flex flex-col gap-0.5',

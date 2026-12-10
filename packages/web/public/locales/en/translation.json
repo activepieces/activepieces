@@ -5612,5 +5612,8 @@
   "{count, plural, =0 {Its fields will be deleted too. Flows that use it will fail.} =1 {Its 1 record will be deleted too. Flows that use it will fail.} other {Its # records will be deleted too. Flows that use it will fail.}}": "{count, plural, =0 {Its fields will be deleted too. Flows that use it will fail.} =1 {Its 1 record will be deleted too. Flows that use it will fail.} other {Its # records will be deleted too. Flows that use it will fail.}}",
   "Delete field?": "Delete field?",
   "Its value in every record will be deleted too. Flows that use it may fail.": "Its value in every record will be deleted too. Flows that use it may fail.",
-  "Upgrade to get more credits and unlock features.": "Upgrade to get more credits and unlock features."
+  "Upgrade to get more credits and unlock features.": "Upgrade to get more credits and unlock features.",
+  "Delete note": "Delete note",
+  "Note color": "Note color",
+  "Selection actions": "Selection actions"
 }
