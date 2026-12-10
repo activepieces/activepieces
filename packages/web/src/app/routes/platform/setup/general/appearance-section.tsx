@@ -312,31 +312,31 @@ export const AppearanceSection = ({
   };
 
   return (
-        <AdminPage
+    <AdminPage
+      width="content"
+      footer={
+        <SaveBar
           width="content"
-          footer={
-            <SaveBar
-              width="content"
-              dirty={saveBarDirty}
-              canDiscard={hasChanges}
-              saving={isPending}
-              disabled={brandingLocked ? !!errors.name : hasFieldErrors}
-              error={errors.root?.serverError?.message}
-              leaveGuard={leaveGuard}
-              locked={lockedSave}
-              saveLabel={previewingLockedBranding ? t('Save name') : undefined}
-              onDiscard={() => {
-                form.reset(undefined, { keepDirtyValues: false });
-                clearImages();
-              }}
-              saveControl={AdminControl.GENERAL_APPEARANCE_SUBMIT}
-              onSave={() => submit()}
-            />
-          }
-        >
-          {header}
-          <Form {...form}>
-          <form className="flex flex-col gap-6" onSubmit={submit}>
+          dirty={saveBarDirty}
+          canDiscard={hasChanges}
+          saving={isPending}
+          disabled={brandingLocked ? !!errors.name : hasFieldErrors}
+          error={errors.root?.serverError?.message}
+          leaveGuard={leaveGuard}
+          locked={lockedSave}
+          saveLabel={previewingLockedBranding ? t('Save name') : undefined}
+          onDiscard={() => {
+            form.reset(undefined, { keepDirtyValues: false });
+            clearImages();
+          }}
+          saveControl={AdminControl.GENERAL_APPEARANCE_SUBMIT}
+          onSave={() => submit()}
+        />
+      }
+    >
+      {header}
+      <Form {...form}>
+        <form className="flex flex-col gap-6" onSubmit={submit}>
           <SettingsPanel title={t('Organization')} flush>
             <FormField
               control={form.control}
@@ -345,7 +345,9 @@ export const AppearanceSection = ({
                 <FormItem className="space-y-0">
                   <SettingsRow
                     title={
-                      <FormLabel htmlFor="name">{t('Organization name')}</FormLabel>
+                      <FormLabel htmlFor="name">
+                        {t('Organization name')}
+                      </FormLabel>
                     }
                     description={
                       fieldState.error ? (
@@ -468,10 +470,10 @@ export const AppearanceSection = ({
               </div>
             </div>
           </SettingsPanel>
-          </form>
-          </Form>
-          {children}
-        </AdminPage>
+        </form>
+      </Form>
+      {children}
+    </AdminPage>
   );
 };
 

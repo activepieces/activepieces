@@ -84,7 +84,9 @@ function buildAdminNav({
           to: '/platform/users',
           icon: UsersIcon,
           title: t('Members'),
-          description: t('Invite people, change their role or turn off access.'),
+          description: t(
+            'Invite people, change their role or turn off access.',
+          ),
           docsPath: 'admin-guide/guides/permissions',
           tabs: [
             { to: '/platform/users', label: t('Members'), end: true },

@@ -16,7 +16,7 @@ const ProjectRolePage = () => {
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader/>
+      <AdminPageHeader />
       <RolesCard
         projectRoles={roles}
         isLoading={isSample ? false : isLoading}

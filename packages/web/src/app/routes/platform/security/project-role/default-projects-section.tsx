@@ -72,7 +72,9 @@ export function DefaultProjectsSection() {
     <section className="flex flex-col gap-4">
       <div className="flex items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-sm font-medium text-gray-12">{t('Default projects')}</h3>
+          <h3 className="text-sm font-medium text-gray-12">
+            {t('Default projects')}
+          </h3>
           <p className="max-w-2xl text-sm text-gray-11">
             {t('New members join these as Editors.')}
           </p>

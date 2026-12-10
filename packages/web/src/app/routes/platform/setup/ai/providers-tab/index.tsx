@@ -24,7 +24,6 @@ import {
   AdminPageHeader,
   AdminSection,
   SettingsPanel,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { PlanFeatureSample } from '@/app/routes/platform/plan-feature-sample';
@@ -221,14 +220,16 @@ export function ProvidersTab() {
 
   const page = (
     <>
-      <AdminPageHeader badge={
+      <AdminPageHeader
+        badge={
           locked && configs.length > 0 ? (
             <Badge variant="secondary" className="gap-1 rounded-full px-2">
               <Lock className="size-3" />
               {t('Read-only')}
             </Badge>
           ) : undefined
-        }>
+        }
+      >
         {!locked && (
           <Button
             onClick={() => openConnect()}

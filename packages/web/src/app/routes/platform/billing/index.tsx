@@ -44,7 +44,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-
 export function BillingPlanTab() {
   return (
     <BillingPageShell lockTitle={t('Unlock billing')}>
@@ -225,9 +224,7 @@ function PlanTab({ platform, info }: PlanTabProps) {
                 platformSubscription={info}
                 cardClassName={adminSurface.card}
                 exclude={
-                  isNil(seatsFeature)
-                    ? ['credits']
-                    : ['credits', 'users']
+                  isNil(seatsFeature) ? ['credits'] : ['credits', 'users']
                 }
               />
             </BillingSection>

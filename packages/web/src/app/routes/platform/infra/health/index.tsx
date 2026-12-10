@@ -1,14 +1,9 @@
 import dayjs from 'dayjs';
-import { t } from 'i18next';
 import { Calendar } from 'lucide-react';
 import React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import {
-  AdminPage,
-  AdminPageHeader,
-  adminPageResources,
-} from '@/app/components/admin';
+import { AdminPage, AdminPageHeader } from '@/app/components/admin';
 import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import {
   Select,

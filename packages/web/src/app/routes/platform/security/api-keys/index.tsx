@@ -8,7 +8,6 @@ import {
   AdminPageHeader,
   SettingsPanel,
   SettingsRow,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';

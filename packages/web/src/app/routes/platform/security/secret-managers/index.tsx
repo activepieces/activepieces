@@ -20,7 +20,6 @@ import {
   AdminPage,
   AdminPageHeader,
   StatusDot,
-  adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions } from '@/components/custom/data-table';

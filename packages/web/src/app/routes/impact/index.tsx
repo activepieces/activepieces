@@ -150,7 +150,10 @@ export default function ImpactPage() {
             </TooltipContent>
           </Tooltip>
         </span>
-        <Select value={selectedTimePeriod} onValueChange={handleTimePeriodChange}>
+        <Select
+          value={selectedTimePeriod}
+          onValueChange={handleTimePeriodChange}
+        >
           <SelectTrigger size="sm" className="w-auto">
             <Calendar className="size-4" />
             <SelectValue />
@@ -185,10 +188,7 @@ export default function ImpactPage() {
           onValueChange={handleTabChange}
           className="w-full "
         >
-          <TabsList
-            variant="outline"
-            className="w-full border-b border-gray-6"
-          >
+          <TabsList variant="outline" className="w-full border-b border-gray-6">
             <TabsTrigger variant="outline" value="analytics">
               <LineChart className="w-4 h-4 mr-2" />
               {t('Summary')}
@@ -200,9 +200,7 @@ export default function ImpactPage() {
           </TabsList>
 
           <TabsContent value="analytics">
-            <div
-              className="flex flex-col gap-6"
-            >
+            <div className="flex flex-col gap-6">
               <Summary report={report ?? undefined} />
               <Trends report={report ?? undefined} />
             </div>

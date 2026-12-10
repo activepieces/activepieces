@@ -10,7 +10,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';

@@ -71,9 +71,7 @@ function UsageMetricCard({
         <span className="flex size-7 items-center justify-center rounded-lg border bg-gray-1 text-gray-11">
           <Icon className="size-4" />
         </span>
-        <span className="text-sm font-medium text-gray-12">
-          {metric.label}
-        </span>
+        <span className="text-sm font-medium text-gray-12">{metric.label}</span>
         {isUnlimited && (
           <Badge variant="secondary" className="font-normal">
             {t('Unlimited')}
@@ -157,7 +155,9 @@ function resolveUsageMetrics(info: PlatformBillingInformation): UsageMetric[] {
     metrics.push({
       key: 'appsumo-ai-credits',
       label:
-        plan.plan === PlanName.APPSUMO ? t('AppSumo AI credits') : t('AI credits'),
+        plan.plan === PlanName.APPSUMO
+          ? t('AppSumo AI credits')
+          : t('AI credits'),
       icon: Sparkles,
       used: usage.appSumoAiCreditsUsed,
       included:

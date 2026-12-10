@@ -36,7 +36,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
   adminLayout,
 } from '@/app/components/admin';
 import { buildEventLabels } from '@/app/routes/platform/infra/event-destinations/lib/event-labels';

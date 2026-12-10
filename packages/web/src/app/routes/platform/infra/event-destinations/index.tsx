@@ -17,7 +17,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
 } from '@/app/components/admin';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { RowDataWithActions } from '@/components/custom/data-table';
@@ -189,11 +188,13 @@ const EventDestinationsPage = () => {
 
   return (
     <AdminPage>
-      <AdminPageHeader badge={
+      <AdminPageHeader
+        badge={
           <span className="text-sm tabular-nums text-gray-11">
             {t('destinationsCount', { count: destinations.length })}
           </span>
-        }>
+        }
+      >
         <AnimatedIconButton
           {...adminControl(
             AdminControl.EVENT_DESTINATIONS_DESTINATION_NEW_OPEN,
@@ -203,7 +204,9 @@ const EventDestinationsPage = () => {
           size="sm"
           asChild
         >
-          <Link to={`${EVENT_STREAMING_PATH}/new`}>{t('Create destination')}</Link>
+          <Link to={`${EVENT_STREAMING_PATH}/new`}>
+            {t('Create destination')}
+          </Link>
         </AnimatedIconButton>
       </AdminPageHeader>
       <AdminDataTable

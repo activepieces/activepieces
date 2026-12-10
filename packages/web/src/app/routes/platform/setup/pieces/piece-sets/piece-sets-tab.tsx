@@ -19,7 +19,6 @@ import {
   AdminPage,
   AdminPageHeader,
   StatusDot,
-  adminPageResources,
 } from '@/app/components/admin';
 import {
   CURSOR_QUERY_PARAM,

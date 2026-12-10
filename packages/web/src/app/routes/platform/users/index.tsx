@@ -16,7 +16,6 @@ import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
-  adminPageResources,
   adminPagination,
 } from '@/app/components/admin';
 import {

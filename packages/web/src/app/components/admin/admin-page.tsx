@@ -13,8 +13,8 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { cn } from '@/lib/utils';
 
-import { adminLayout } from './admin-layout';
 import { adminDocs } from './admin-docs';
+import { adminLayout } from './admin-layout';
 import { AdminResource, AdminResources } from './admin-resources';
 import {
   AdminSection,
@@ -143,7 +143,8 @@ function sectionHeader({
 }) {
   const tabs = (section.tabs ?? []).filter((tab) => !tab.hidden);
   const activeTab = tabs.find(
-    (tab) => matchPath({ path: tab.to, end: tab.end ?? false }, pathname) !== null,
+    (tab) =>
+      matchPath({ path: tab.to, end: tab.end ?? false }, pathname) !== null,
   );
   const docsPath = activeTab?.docsPath ?? section.docsPath;
   const resources: AdminResource[] = docsPath
@@ -183,7 +184,10 @@ function headerContent({
       return null;
     }
     return (
-      <div data-slot="admin-page-actions" className="flex shrink-0 flex-col gap-4">
+      <div
+        data-slot="admin-page-actions"
+        className="flex shrink-0 flex-col gap-4"
+      >
         {(back || actions) && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             {back && <AdminBackLink back={back} />}

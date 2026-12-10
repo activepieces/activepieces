@@ -152,7 +152,11 @@ export const platformRoutes = [
   }),
   ...(
     [
-      { path: '/platform/ai/capabilities', title: 'AI capabilities', aiSection: 'capabilities' },
+      {
+        path: '/platform/ai/capabilities',
+        title: 'AI capabilities',
+        aiSection: 'capabilities',
+      },
       { path: '/platform/ai/tiers', title: 'AI tiers', aiSection: 'tiers' },
       { path: '/platform/ai/usage', title: 'AI usage', aiSection: 'usage' },
     ] as const
@@ -341,8 +345,16 @@ export const platformRoutes = [
   ...(
     [
       { path: '/platform/health', title: 'Health', healthSection: 'system' },
-      { path: '/platform/health/runs', title: 'Runs health', healthSection: 'runs' },
-      { path: '/platform/health/queue', title: 'Queue health', healthSection: 'queue' },
+      {
+        path: '/platform/health/runs',
+        title: 'Runs health',
+        healthSection: 'runs',
+      },
+      {
+        path: '/platform/health/queue',
+        title: 'Queue health',
+        healthSection: 'queue',
+      },
     ] as const
   ).map(({ path, title, healthSection }) =>
     adminRoute({

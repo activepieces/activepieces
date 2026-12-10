@@ -24,7 +24,6 @@ import {
   AdminPage,
   AdminPageHeader,
   StatusDot,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -78,7 +77,7 @@ export default function WorkersPage({ section }: WorkersPageProps) {
 
   return (
     <AdminPage>
-      <AdminPageHeader/>
+      <AdminPageHeader />
 
       {section === 'health' &&
         isCloud &&

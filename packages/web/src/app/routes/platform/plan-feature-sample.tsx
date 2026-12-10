@@ -96,7 +96,9 @@ function planFeatureSamples(): Record<PlanFeature, PlanFeatureSampleSpec> {
       teaser: {
         featureKey: 'API',
         title: t('Unlock API keys'),
-        description: t('Create keys that let scripts and services use the API.'),
+        description: t(
+          'Create keys that let scripts and services use the API.',
+        ),
       },
     },
     secretManagers: {

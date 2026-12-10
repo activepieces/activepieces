@@ -11,7 +11,6 @@ import {
   AdminPage,
   AdminPageHeader,
   adminLayout,
-  adminPageResources,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
@@ -34,7 +33,7 @@ import {
   groupUtils,
   workerGroupsQueries,
 } from './hooks';
-import { SearchBox, modelSentence } from './parts';
+import { SearchBox } from './parts';
 import { SearchResults } from './search-results';
 import { NoGroupsGuide } from './setup-guide';
 import { FlowsTable } from './tables';
@@ -82,7 +81,7 @@ export function WorkerGroupsPage() {
 
   return (
     <AdminPage className="max-w-6xl">
-      <AdminPageHeader/>
+      <AdminPageHeader />
       {overviewQuery.isLoadingError ? (
         <DataFetchErrorState
           entity={t('worker groups')}

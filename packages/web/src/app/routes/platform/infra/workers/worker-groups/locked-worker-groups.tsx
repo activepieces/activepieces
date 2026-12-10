@@ -6,7 +6,6 @@ import {
   AdminPage,
   AdminPageHeader,
   adminDocs,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { sampleData } from '@/app/routes/platform/sample-data';
@@ -18,7 +17,7 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { cn } from '@/lib/utils';
 
 import { GroupCards } from './group-cards';
-import { DOCS_URL, SearchBox, modelSentence } from './parts';
+import { DOCS_URL, SearchBox } from './parts';
 
 export function LockedWorkerGroups({
   reason,
@@ -29,7 +28,7 @@ export function LockedWorkerGroups({
 
   return (
     <AdminPage className="max-w-6xl">
-      <AdminPageHeader/>
+      <AdminPageHeader />
       <div
         data-testid="worker-groups-locked"
         className={cn(adminSurface.card, '@container shrink-0 p-5')}
