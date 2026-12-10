@@ -24,12 +24,7 @@ export function ChatNotch({ className }: { className?: string }) {
   const phone = windowSizeHooks.useIsPhone();
   const sheet = useChatSheet();
   return (
-    <div
-      className={cn(
-        'pointer-events-none absolute z-10 size-25',
-        className,
-      )}
-    >
+    <div className={cn('pointer-events-none absolute z-10 size-25', className)}>
       <svg
         viewBox={`0 0 ${NOTCH_BOX} ${NOTCH_BOX}`}
         aria-hidden
