@@ -374,12 +374,11 @@ function AppConnectionsPage() {
                 })}
                 message={
                   skippedCount > 0
-                    ? t(
-                        isPlatformAdmin
-                          ? 'deleteConnectionsSkipped'
-                          : 'deleteConnectionsSkippedEditor',
-                        { count: skippedCount },
-                      )
+                    ? isPlatformAdmin
+                      ? t('deleteConnectionsSkipped', { count: skippedCount })
+                      : t('deleteConnectionsSkippedEditor', {
+                          count: skippedCount,
+                        })
                     : t('This deletes the saved sign-ins. It cannot be undone.')
                 }
                 buttonText={t('deleteConnectionsButton', {
