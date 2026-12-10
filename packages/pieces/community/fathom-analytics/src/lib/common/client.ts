@@ -13,6 +13,7 @@ import {
 const REQUEST_TIMEOUT_MS = 90000;
 const LIST_PAGE_SIZE = 100;
 const MAX_LIST_PAGES = 100;
+const LIST_TIME_BUDGET_MS = 40_000;
 
 class FathomApiError extends Error {
   readonly status: number;
@@ -194,7 +195,13 @@ async function request<T>({ token, method, path, query, body, operation }: Fatho
 async function listAll<T>({ token, path, operation, cursorOf, query }: ListAllParams<T>): Promise<T[]> {
   const items: T[] = [];
   let startingAfter: string | undefined;
+  const startedAt = Date.now();
   for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    if (page > 0 && Date.now() - startedAt > LIST_TIME_BUDGET_MS) {
+      throw new Error(
+        `Fathom could not ${operation}: reading every page took longer than ${LIST_TIME_BUDGET_MS / 1000} seconds after ${items.length} items, so it stopped before the step's time limit. Try again later.`,
+      );
+    }
     const response = await request<FathomList<T>>({
       token,
       method: HttpMethod.GET,

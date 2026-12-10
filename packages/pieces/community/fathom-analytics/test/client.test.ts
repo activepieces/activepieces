@@ -102,6 +102,21 @@ describe('fathomClient.listAll', () => {
     expect(items.map((item) => item.id)).toEqual(['A', 'B', 'C']);
     expect(String(fetchMock.mock.calls[1][0])).toContain('starting_after=B');
   });
+
+  it('stops with a clear error when paging runs past its time budget', async () => {
+    const now = vi.spyOn(Date, 'now');
+    let clock = 0;
+    now.mockImplementation(() => clock);
+    fetchMock.mockImplementation(async () => {
+      clock += 15_000;
+      return new Response(JSON.stringify({ has_more: true, data: [{ id: `S${clock}` }] }), { status: 200 });
+    });
+    await expect(
+      fathomClient.listAll<{ id: string }>({ token: 't', path: ['sites'], operation: 'list sites', cursorOf: (item) => item.id }),
+    ).rejects.toThrow('took longer than 40 seconds after 3 items');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    now.mockRestore();
+  });
 });
 
 describe('fathomInput', () => {
