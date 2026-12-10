@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access -- this vitest setup has no auto cleanup; layout checks read the DOM */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -181,7 +181,7 @@ describe('ChatChrome', () => {
     getConversation.mockReturnValue(new Promise(() => undefined));
     renderChrome();
 
-    expect(screen.queryByText('New chat')).not.toBeInTheDocument();
+    expect(screen.queryByText('New chat')).toBeNull();
   });
 
   it('does not put focus back on the layout button after a layout is picked', async () => {
@@ -194,7 +194,7 @@ describe('ChatChrome', () => {
     fireEvent.click(right);
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
 
-    expect(layoutButton).not.toHaveFocus();
+    expect(document.activeElement).not.toBe(layoutButton);
   });
 
   it('starts a fresh chat box for a new chat', async () => {
@@ -218,7 +218,7 @@ describe('ChatChrome', () => {
     await waitFor(() => expect(mounts.chatBox).toBe(2));
     const composer = screen.getByRole('textbox', { name: 'Message' });
     expect(composer).not.toBe(oldComposer);
-    expect(composer).toHaveFocus();
+    expect(document.activeElement).toBe(composer);
   });
 
   it('leaves History when the new chat shortcut starts a chat', async () => {
@@ -246,14 +246,14 @@ describe('ChatChrome', () => {
     fireEvent.click(await screen.findByText('All history'));
     expect(
       screen.getByRole('navigation', { name: 'Chat history' }),
-    ).toBeInTheDocument();
+    ).toBeTruthy();
 
     fireEvent.keyDown(document, { key: 'o', metaKey: true, shiftKey: true });
 
     await waitFor(() =>
       expect(
         screen.queryByRole('navigation', { name: 'Chat history' }),
-      ).not.toBeInTheDocument(),
+      ).toBeNull(),
     );
   });
 });

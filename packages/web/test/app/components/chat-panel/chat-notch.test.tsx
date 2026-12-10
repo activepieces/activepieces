@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-/* eslint-disable testing-library/no-manual-cleanup -- this vitest setup has no auto cleanup; layout checks read the DOM */
+/* eslint-disable testing-library/no-manual-cleanup, testing-library/no-node-access, jest-dom/prefer-in-document, jest-dom/prefer-focus, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled, jest-dom/prefer-checked, jest-dom/prefer-to-have-value -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import {
   act,
   cleanup,
@@ -42,7 +42,7 @@ describe('ChatNotch', () => {
   it('stays hidden while nothing waits for an answer', () => {
     renderNotch();
 
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('opens the dock when the chat waits for an answer', () => {
@@ -60,9 +60,7 @@ describe('ChatNotch', () => {
 
     act(() => useChatPanel.getState().setOpen(true));
 
-    expect(
-      screen.queryByRole('button', { name: WAITING }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: WAITING })).toBeNull();
   });
 
   it('comes back when the dock closes', () => {
@@ -71,10 +69,9 @@ describe('ChatNotch', () => {
 
     act(() => useChatPanel.getState().setOpen(false));
 
-    expect(screen.getByRole('button', { name: WAITING })).toHaveAttribute(
-      'tabindex',
-      '0',
-    );
+    expect(
+      screen.getByRole('button', { name: WAITING }).getAttribute('tabindex'),
+    ).toBe('0');
   });
 });
 
