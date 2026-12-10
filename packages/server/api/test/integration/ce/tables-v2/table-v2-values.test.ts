@@ -242,8 +242,8 @@ describe('Tables v2 values', () => {
     describe('typecast', () => {
         it('adds missing Dropdown options once, after the existing ones', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Blocked' }, { [status.externalId]: ' Done ' }]
 
             const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true }))
@@ -264,8 +264,8 @@ describe('Tables v2 values', () => {
 
         it('reuses an option in other letter case, and adds a new name once whatever its letter case', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Done'] })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Done'] } } })
             const records = [{ [status.externalId]: 'done' }, { [status.externalId]: ' DONE ' }, { [status.externalId]: 'blocked' }, { [status.externalId]: 'Blocked' }]
 
             const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true }))
@@ -298,8 +298,8 @@ describe('Tables v2 values', () => {
 
         it('refuses a new option over 255 characters, naming its record', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
             const records = [{ [status.externalId]: 'b'.repeat(255) }, { [status.externalId]: 'a'.repeat(256) }]
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true })))
@@ -310,7 +310,7 @@ describe('Tables v2 values', () => {
             const { project } = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
             const options = Array.from({ length: 999 }, (_, index) => `Option ${index}`)
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options } } })
             const records = [{ [status.externalId]: 'Option 0' }, { [status.externalId]: 'New A' }, { [status.externalId]: 'New B' }]
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true })))
@@ -341,9 +341,9 @@ describe('Tables v2 values', () => {
 
         it('rolls back the added options when a later value in the same write fails', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
-            const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Amount', type: FieldType.NUMBER })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
+            const amount = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Amount', type: FieldType.NUMBER } })
             const records = [{ [status.externalId]: 'Done' }, { [status.externalId]: 'Open', [amount.externalId]: 'N/A' }]
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status, amount], records, typecast: true })))
@@ -354,8 +354,8 @@ describe('Tables v2 values', () => {
 
         it('rejects a missing option without typecast and adds nothing', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options: ['Open'] })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open'] } } })
 
             await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records: [{ [status.externalId]: 'Done' }], typecast: false })))
                 .rejects.toMatchObject(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
@@ -400,7 +400,7 @@ describe('Tables v2 values', () => {
                 END LOOP;
             END $$`)
 
-            await expect(tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'One more', type: FieldType.TEXT }))
+            await expect(tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'One more', type: FieldType.TEXT } }))
                 .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_LIMIT_EXCEEDED } })
         })
     })
