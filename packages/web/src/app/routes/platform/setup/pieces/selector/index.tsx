@@ -13,6 +13,7 @@ import {
   adminPageResources,
   SaveBar,
   SaveBarLock,
+  useSaveBarGuard,
 } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -69,10 +70,19 @@ export const PieceSelectorPage = () => {
     platformId: platform.id,
     refetch,
   });
+  const resetMutation = platformPiecesMutations.useSavePieceSelector({
+    platformId: platform.id,
+    refetch,
+    meta: { success: { verb: 'cleared', name: t('Piece selector') } },
+  });
 
   const dirty =
     JSON.stringify(tabs) !== JSON.stringify(savedTabs) ||
     JSON.stringify(pinnedPieces) !== JSON.stringify(savedPins);
+  const leaveGuard = useSaveBarGuard({
+    dirty,
+    saving: saveMutation.isPending,
+  });
 
   const discard = () => {
     setTabs(savedTabs);
@@ -156,10 +166,9 @@ export const PieceSelectorPage = () => {
       entityName={t('customization')}
       controlId={AdminControl.PIECES_SELECTOR_RESET_CONFIRM}
       mutationFn={async () => {
-        await saveMutation.mutateAsync({
+        await resetMutation.mutateAsync({
           pieceSelectorConfig: null,
           pinnedPieces: [],
-          successMessage: t('Piece selector reset to default'),
         });
         setTabs(pieceSelectorCustomization.getDefaultTabConfigs());
         setPinnedPieces([]);
@@ -183,6 +192,7 @@ export const PieceSelectorPage = () => {
             discardLabel={t('Discard')}
             saveControl={AdminControl.PIECES_SELECTOR_SUBMIT}
             locked={lockedSave}
+            leaveGuard={leaveGuard}
           />
         )
       }
