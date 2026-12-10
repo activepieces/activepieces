@@ -248,7 +248,10 @@ export const RunsTable = () => {
           </Button>
         </div>
       ) : (
-        <RunsToolbar flowOptions={flowOptions} />
+        <RunsToolbar
+          flowOptions={flowOptions}
+          hideClearFilters={isEmptyPage}
+        />
       )}
       {isRefetchError && (
         <RefreshFailedNote

@@ -22,9 +22,13 @@ import { DEFAULT_DATE_PRESET } from '@/features/flow-runs/hooks/flow-run-hooks';
 import { PARAM, runsFilters } from './runs-filters';
 import { RunsStatusChart } from './runs-status-chart';
 
-export function RunsToolbar({ flowOptions }: RunsToolbarProps) {
+export function RunsToolbar({
+  flowOptions,
+  hideClearFilters,
+}: RunsToolbarProps) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const hasActiveFilters = runsFilters.hasActiveFilters(searchParams);
+  const hasActiveFilters =
+    !hideClearFilters && runsFilters.hasActiveFilters(searchParams);
   const activeCount = countActive(searchParams);
 
   const update = (apply: (params: URLSearchParams) => void) => {
@@ -251,4 +255,5 @@ const SEARCH_DEBOUNCE_MS = 400;
 
 type RunsToolbarProps = {
   flowOptions: { label: string; value: string }[];
+  hideClearFilters: boolean;
 };
