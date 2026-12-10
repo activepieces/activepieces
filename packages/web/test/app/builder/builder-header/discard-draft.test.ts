@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   runDiscard,
   RunDiscardDeps,
-} from '@/app/builder/flow-canvas/widgets/discard-draft';
+} from '@/app/builder/builder-header/discard-draft';
 
 const makePublishedFlow = () =>
   ({

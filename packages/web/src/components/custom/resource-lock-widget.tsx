@@ -12,32 +12,30 @@ function ResourceLockWidget({
 }: ResourceLockWidgetProps) {
   return (
     <div
+      role="status"
       className={cn(
-        'pointer-events-none absolute inset-0 z-40 border-2 border-accent-9 animate-fade duration-300',
+        'flex min-h-10 items-center gap-2 border-t border-gray-6 bg-gray-2 px-4 py-1 text-sm text-gray-12',
         className,
       )}
     >
-      <div
-        data-theme="light"
-        className="pointer-events-auto absolute top-0 left-1/2 flex h-10 max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-b-lg bg-accent-9 pl-4 pr-1.5 text-sm font-medium text-on-accent"
-      >
-        <Lock className="size-3.5 shrink-0" />
-        <span className="min-w-0 truncate">
-          {lockedBy.userId === authenticationSession.getCurrentUserId()
-            ? t('Open for editing in another tab or window')
-            : t('{name} is editing', { name: lockedBy.userDisplayName })}
+      <Lock className="size-4 shrink-0 text-gray-11" />
+      <span className="min-w-0 truncate">
+        {lockedBy.userId === authenticationSession.getCurrentUserId()
+          ? t('Open for editing in another tab or window')
+          : t('{name} is editing', { name: lockedBy.userDisplayName })}
+        <span className="text-gray-11">
           {' · '}
           {t('View only')}
         </span>
-        <Button
-          variant="outline"
-          size="xs"
-          className="h-7 shrink-0 rounded-md border-0 bg-panel px-3 font-medium text-accent-11 enabled:hover:bg-accent-3 enabled:hover:text-accent-11"
-          onClick={takeOver}
-        >
-          {t('Take Over')}
-        </Button>
-      </div>
+      </span>
+      <Button
+        variant="outline"
+        size="xs"
+        className="ml-auto shrink-0"
+        onClick={takeOver}
+      >
+        {t('Take over')}
+      </Button>
     </div>
   );
 }

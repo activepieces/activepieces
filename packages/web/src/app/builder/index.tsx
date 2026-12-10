@@ -32,10 +32,9 @@ import { BuilderHeader } from './builder-header/builder-header';
 import { FlowCanvas } from './flow-canvas';
 import { flowCanvasHooks } from './flow-canvas/hooks';
 import { flowCanvasConsts } from './flow-canvas/utils/consts';
-import { BuilderBanner } from './flow-canvas/widgets/builder-banner';
 import { useFlowLock } from './flow-canvas/widgets/use-flow-lock';
-import { FlowVersionsList } from './flow-versions';
-import { RunsList } from './run-list';
+import { HistoryPanel } from './history/history-panel';
+import { RunSummaryPanel } from './run-view/run-summary-panel';
 import { CursorPositionProvider } from './state/cursor-position-context';
 import { StepSettingsPanel } from './step-settings/step-settings-panel';
 const animateResizeClassName = `transition-all `;
@@ -60,7 +59,9 @@ const BuilderPage = () => {
     setStepDataPanelView,
     setStepDataPanelOpen,
   ] = useBuilderStateContext((state) => [
-    state.rightSidebar,
+    state.rightSidebar === RightSideBarType.NONE && !isNil(state.run)
+      ? RightSideBarType.RUN_SUMMARY
+      : state.rightSidebar,
     state.selectedStep,
     state.removeAllStepTestsListeners,
     state.abortTestRunSubscription,
@@ -162,7 +163,7 @@ const BuilderPage = () => {
   return (
     <div className="flex h-full w-full flex-col relative max-h-[100vh]">
       <div className="z-40">
-        <BuilderHeader isFlowLocked={!isNil(lockedBy)} />
+        <BuilderHeader lockedBy={lockedBy} takeOver={takeOver} />
       </div>
       <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize="100%" id="flow-canvas">
@@ -173,7 +174,6 @@ const BuilderPage = () => {
               ></FlowCanvas>
             </CursorPositionProvider>
 
-            <BuilderBanner lockedBy={lockedBy} takeOver={takeOver} />
             {middlePanelRef.current &&
               middlePanelRef.current.clientWidth > 0 && (
                 <CanvasControls
@@ -236,8 +236,11 @@ const BuilderPage = () => {
               pieceModelLoading={pieceModelLoading}
               pieceModelNotFound={pieceModelNotFound}
             />
-            {rightSidebar === RightSideBarType.RUNS && <RunsList />}
-            {rightSidebar === RightSideBarType.VERSIONS && <FlowVersionsList />}
+            {(rightSidebar === RightSideBarType.RUNS ||
+              rightSidebar === RightSideBarType.VERSIONS) && <HistoryPanel />}
+            {rightSidebar === RightSideBarType.RUN_SUMMARY && (
+              <RunSummaryPanel />
+            )}
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>

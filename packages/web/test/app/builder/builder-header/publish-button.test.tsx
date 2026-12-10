@@ -10,6 +10,7 @@ import {
   PopulatedFlow,
 } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ReactFlowProvider } from '@xyflow/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { io } from 'socket.io-client';
@@ -20,7 +21,7 @@ import {
   BuilderStore,
   createBuilderStore,
 } from '@/app/builder/builder-hooks';
-import { PublishFlowReminderWidget } from '@/app/builder/flow-canvas/widgets/publish-flow-reminder-widget';
+import { PublishButton } from '@/app/builder/builder-header/publish-button';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -81,7 +82,7 @@ vi.mock('@/app/builder/flow-canvas/widgets/required-actions-dialog', () => ({
   RequiredActionsDialog: () => null,
 }));
 
-describe('PublishFlowReminderWidget', () => {
+describe('PublishButton', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -102,13 +103,13 @@ describe('PublishFlowReminderWidget', () => {
     vi.useRealTimers();
   });
 
-  it('shows Publish only after an edit in the debounce is saved, and publishes it', async () => {
+  it('keeps Publish busy until an edit in the debounce is saved, and publishes it', async () => {
     const store = createStore(validDraftFlow());
     store.getState().applyOperation(changeName('Orders'));
     store.getState().applyOperation(renameTrigger('New order'));
     await act(async () => root.render(<Widget store={store} />));
     await settle();
-    expect(findPublishButton()).toBeNull();
+    expect(publishButton().disabled).toBe(true);
 
     await act(() => vi.advanceTimersByTimeAsync(1000));
     await act(async () => publishButton().click());
@@ -193,7 +194,9 @@ function Widget({ store }: { store: BuilderStore }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <BuilderStateContext.Provider value={store}>
-        <PublishFlowReminderWidget />
+        <ReactFlowProvider>
+          <PublishButton />
+        </ReactFlowProvider>
       </BuilderStateContext.Provider>
     </QueryClientProvider>
   );

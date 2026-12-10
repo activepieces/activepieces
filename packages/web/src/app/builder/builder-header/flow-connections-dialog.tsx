@@ -1,84 +1,79 @@
 import {
+  AppConnectionStatus,
   AppConnectionWithoutSensitiveData,
   ConnectionReplaceSource,
   TelemetryEventName,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Plug } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import { flowCanvasHooks } from '@/app/builder/flow-canvas/hooks';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
 import { Button } from '@/components/ui/button';
 import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { appConnectionsHooks } from '@/features/connections';
 import { PieceIconWithPieceName } from '@/features/pieces';
 
 import { ReplaceConnectionForFlowDialog } from './replace-connection-for-flow-dialog';
 
-export const FlowConnectionsPopover = ({
+export const FlowConnectionsDialog = ({
   isFlowLocked,
+  open,
+  onOpenChange,
 }: {
   isFlowLocked: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) => {
   const { flowConnections, isError, refetch } =
     flowCanvasHooks.useFlowConnections();
   const { showReplace, hasPermissionToReplace } =
     appConnectionsHooks.useReplaceConnectionAccess();
   const { capture } = useTelemetry();
-  const [popoverOpen, setPopoverOpen] = useState(false);
   const [connectionToReplace, setConnectionToReplace] =
     useState<AppConnectionWithoutSensitiveData | null>(null);
 
-  if (flowConnections.length === 0 && !isError) {
-    return null;
-  }
-
   return (
     <>
-      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="ghost">
-            <Plug className="w-4 h-4" />
-            {t('Connections')}
-            {!isError && (
-              <span className="text-gray-11">{flowConnections.length}</span>
-            )}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-[340px] p-0">
-          <PopoverHeader className="border-b px-4 py-3">
-            <PopoverTitle>{t('Connections in this flow')}</PopoverTitle>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-[600px] gap-4">
+          <DialogHeader>
+            <DialogTitle>{t('Connections in this flow')}</DialogTitle>
             {showReplace && (
-              <PopoverDescription className="text-xs">
+              <DialogDescription>
                 {t('Replacing a connection updates every step that uses it.')}
-              </PopoverDescription>
+              </DialogDescription>
             )}
-          </PopoverHeader>
+          </DialogHeader>
           {isError ? (
             <DataFetchErrorState
               entity={t('connections')}
               onRetry={refetch}
               className="py-6"
             />
+          ) : flowConnections.length === 0 ? (
+            <p className="text-sm text-gray-11">
+              {t('No step in this flow uses a connection yet.')}
+            </p>
           ) : (
-            <ScrollArea viewPortClassName="max-h-[320px]">
-              <div className="flex flex-col gap-1 p-2">
+            <ScrollArea viewPortClassName="max-h-[400px]">
+              <div className="flex flex-col">
                 {flowConnections.map(({ connection, stepCount }) => (
                   <div
                     key={connection.id}
-                    className="flex items-center gap-3 rounded-md px-2 py-2"
+                    className="flex items-center gap-3 border-b border-gray-6 py-2 last:border-b-0"
                   >
                     <PieceIconWithPieceName
                       pieceName={connection.pieceName}
@@ -95,6 +90,13 @@ export const FlowConnectionsPopover = ({
                         {t('usedInStepsCount', { count: stepCount })}
                       </span>
                     </div>
+                    {connection.status !== AppConnectionStatus.ACTIVE && (
+                      <StatusBadge
+                        status={connection.status}
+                        icon={TriangleAlert}
+                        text={t('Needs reconnecting')}
+                      />
+                    )}
                     {showReplace && (
                       <PermissionNeededTooltip
                         hasPermission={hasPermissionToReplace}
@@ -104,7 +106,7 @@ export const FlowConnectionsPopover = ({
                           size="sm"
                           disabled={!hasPermissionToReplace || isFlowLocked}
                           onClick={() => {
-                            setPopoverOpen(false);
+                            onOpenChange(false);
                             setConnectionToReplace(connection);
                             capture({
                               name: TelemetryEventName.CONNECTION_REPLACE_OPENED,
@@ -125,20 +127,41 @@ export const FlowConnectionsPopover = ({
               </div>
             </ScrollArea>
           )}
-        </PopoverContent>
-      </Popover>
+        </DialogContent>
+      </Dialog>
       {connectionToReplace && (
         <ReplaceConnectionForFlowDialog
           sourceConnection={connectionToReplace}
           source={ConnectionReplaceSource.BUILDER_CONNECTIONS_BUTTON}
           open
-          onOpenChange={(open) => {
-            if (!open) {
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
               setConnectionToReplace(null);
             }
           }}
         />
       )}
     </>
+  );
+};
+
+export const ReconnectNeededChip = ({ onClick }: { onClick: () => void }) => {
+  const { flowConnections } = flowCanvasHooks.useFlowConnections();
+  const brokenCount = flowConnections.filter(
+    ({ connection }) => connection.status !== AppConnectionStatus.ACTIVE,
+  ).length;
+  if (brokenCount === 0) {
+    return null;
+  }
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-warning-11 hover:text-warning-11"
+      onClick={onClick}
+    >
+      <TriangleAlert className="size-4" />
+      {t('connectionsNeedReconnecting', { count: brokenCount })}
+    </Button>
   );
 };

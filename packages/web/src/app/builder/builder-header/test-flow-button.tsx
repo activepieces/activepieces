@@ -5,21 +5,26 @@ import {
   UpdateRunProgressRequest,
 } from '@activepieces/shared';
 import { t } from 'i18next';
+import { useEffect, useRef } from 'react';
 
-import { EditFlowOrViewDraftButton } from '@/app/builder/builder-header/flow-status/view-draft-or-edit-flow-button';
 import {
   useBuilderStateContext,
   useBuilderStore,
 } from '@/app/builder/builder-hooks';
 import { ChatDrawerSource } from '@/app/builder/types';
+import { Button } from '@/components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { flowRunUtils } from '@/features/flow-runs';
 import { flowHooks } from '@/features/flows';
 import { pieceSelectorUtils } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { isEditableTarget, isMac } from '@/lib/dom-utils';
 
-import { AboveTriggerButton } from './above-trigger-button';
-
-const TestFlowWidget = () => {
+export const TestFlowButton = () => {
   const [
     setChatDrawerOpenSource,
     flowVersion,
@@ -28,6 +33,7 @@ const TestFlowWidget = () => {
     setRun,
     publishedVersionId,
     startTestRunSubscription,
+    run,
   ] = useBuilderStateContext((state) => [
     state.setChatDrawerOpenSource,
     state.flowVersion,
@@ -36,16 +42,15 @@ const TestFlowWidget = () => {
     state.setRun,
     state.flow.publishedVersionId,
     state.startTestRunSubscription,
+    state.run,
   ]);
   const builderStore = useBuilderStore();
-
   const { checkAccess } = useAuthorization();
   const userHasPermissionToRun = checkAccess(Permission.WRITE_RUN);
 
   const triggerHasSampleData =
     flowVersion.trigger.type === FlowTriggerType.PIECE &&
     !isNil(flowVersion.trigger.settings.sampleData?.lastTestDate);
-
   const isChatTrigger = pieceSelectorUtils.isChatTrigger(
     flowVersion.trigger.settings.pieceName,
     flowVersion.trigger.settings.triggerName,
@@ -76,56 +81,80 @@ const TestFlowWidget = () => {
       },
     });
 
-  if (!flowVersion.valid) {
+  const isPublishedVersion =
+    !isNil(publishedVersionId) && publishedVersionId === flowVersion.id;
+  const hidden =
+    hideTestWidget ||
+    readonly ||
+    !isNil(run) ||
+    (isManualTrigger && (!isPublishedVersion || !userHasPermissionToRun));
+  const disabledReason = !flowVersion.valid
+    ? t('Complete every step first')
+    : !triggerHasSampleData && !isManualTrigger && !isChatTrigger
+    ? t('Test the trigger first')
+    : null;
+  const label = isChatTrigger
+    ? t('Open chat')
+    : isManualTrigger
+    ? t('Run flow')
+    : t('Test flow');
+  const onClick = () => {
+    if (isChatTrigger) {
+      setChatDrawerOpenSource(ChatDrawerSource.TEST_FLOW);
+      return;
+    }
+    runFlow(startTestRunSubscription());
+  };
+
+  const latest = useRef({ onClick, enabled: false });
+  latest.current = {
+    onClick,
+    enabled: !hidden && isNil(disabledReason) && !isTestingFlow,
+  };
+  useEffect(() => {
+    const keydownHandler = (event: KeyboardEvent) => {
+      if (isEditableTarget(event.target)) {
+        return;
+      }
+      const modifierPressed = isMac() ? event.metaKey : event.ctrlKey;
+      if (!modifierPressed || event.key.toLowerCase() !== 'd') {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (latest.current.enabled) {
+        latest.current.onClick();
+      }
+    };
+    window.addEventListener('keydown', keydownHandler, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', keydownHandler, { capture: true });
+  }, []);
+
+  if (hidden) {
     return null;
   }
-
-  if (hideTestWidget) {
-    return null;
-  }
-  if (
-    isManualTrigger &&
-    (publishedVersionId !== flowVersion.id || isNil(publishedVersionId))
-  ) {
-    return null;
-  }
-
-  if (readonly) {
-    return (
-      <EditFlowOrViewDraftButton onCanvas={true}></EditFlowOrViewDraftButton>
-    );
-  }
-
-  if (isChatTrigger) {
-    return (
-      <AboveTriggerButton
-        onClick={() => {
-          setChatDrawerOpenSource(ChatDrawerSource.TEST_FLOW);
-        }}
-        text={t('Open Chat')}
-        loading={isTestingFlow}
-      />
-    );
-  }
-
-  // Starting a manual run requires WRITE_RUN (enforced server-side). Hide the action
-  // from users who lack it so they cannot fire a run the server would reject.
-  if (isManualTrigger && !userHasPermissionToRun) {
-    return null;
-  }
+  const shortcut = isMac() ? '⌘D' : 'Ctrl+D';
 
   return (
-    <AboveTriggerButton
-      onClick={() => {
-        runFlow(startTestRunSubscription());
-      }}
-      text={isManualTrigger ? t('Run Flow') : t('Test Flow')}
-      disable={!triggerHasSampleData && !isManualTrigger}
-      loading={isTestingFlow}
-    />
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">
+          <Button
+            size="sm"
+            variant="outline"
+            loading={isTestingFlow}
+            loadingText={label}
+            disabled={!isNil(disabledReason)}
+            onClick={onClick}
+          >
+            {label}
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {disabledReason ?? `${label} (${shortcut})`}
+      </TooltipContent>
+    </Tooltip>
   );
 };
-
-TestFlowWidget.displayName = 'TestFlowWidget';
-
-export { TestFlowWidget };

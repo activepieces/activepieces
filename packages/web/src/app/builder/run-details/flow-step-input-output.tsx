@@ -163,10 +163,10 @@ export const FlowStepInputOutput = () => {
       : handleRunFailureOrEmptyLog(run, rententionDays);
   if (message) {
     return (
-      <div className="flex flex-col justify-center items-center gap-4 w-full pt-8 px-5">
-        <Info size={36} className="text-gray-11" />
-        <h4 className="px-6 text-sm text-center text-gray-11">{message}</h4>
-      </div>
+      <EmptyStatePanel
+        title={t('No input or output kept')}
+        description={message}
+      />
     );
   }
 
