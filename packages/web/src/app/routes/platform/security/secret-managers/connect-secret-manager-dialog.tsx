@@ -1,4 +1,4 @@
-import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   ConnectSecretManagerRequest,
   ConnectSecretManagerRequestSchema,
@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
@@ -42,6 +44,7 @@ import { ProjectSelector } from '@/features/connections';
 import { secretManagersHooks } from '@/features/secret-managers';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { secretManagersUtils } from './util';
 
@@ -253,9 +256,16 @@ const AddEditSecretManagerForm = ({
             ))}
         </div>
         {form.formState.errors.root?.serverError && (
-          <FormMessage>
-            {form.formState.errors.root.serverError.message}
-          </FormMessage>
+          <FailureAlert
+            title={
+              selectedProvider
+                ? t("Couldn't connect to {name}", {
+                    name: selectedProvider.name,
+                  })
+                : t("Couldn't connect to the secret manager")
+            }
+            reason={form.formState.errors.root.serverError.message}
+          />
         )}
 
         <DialogFooter className="mt-1">
@@ -288,22 +298,25 @@ function handleMutationError(
   error: Error,
   form: ReturnType<typeof useForm<any>>,
 ): void {
-  if (api.isError(error)) {
-    const apError = error.response?.data as ApErrorParams;
-    if (apError?.code === ErrorCode.SECRET_MANAGER_CONNECTION_FAILED) {
-      form.setError('root.serverError', {
-        type: 'manual',
-        message: t('Failed to connect to secret manager with error: "{msg}"', {
-          msg: apError.params?.message,
-        }),
-      });
-    }
-  } else {
-    form.setError('root.serverError', {
-      type: 'manual',
-      message: t('Failed to connect to secret manager, please check console'),
-    });
+  const reason = api.isApError(
+    error,
+    ErrorCode.SECRET_MANAGER_CONNECTION_FAILED,
+  )
+    ? asSentence(api.serverErrorMessage(error))
+    : apiErrors.userFacingMessage(error, '');
+  form.setError('root.serverError', {
+    type: 'manual',
+    message: reason || internalErrorMessage(),
+  });
+}
+
+function asSentence(text: string | undefined): string {
+  if (!text) {
+    return '';
   }
+  const trimmed = text.trim();
+  const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
 }
 
 type AddEditSecretManagerConnectionDialogProps = {

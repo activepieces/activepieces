@@ -210,4 +210,14 @@ describe('New Email behaviour', () => {
     addMessage({ id: 'new-2' });
     expect(threadIds(await poll({ store }))).toEqual(['t-new-2']);
   });
+
+  it('outputs the Gmail message id that Gmail actions accept', async () => {
+    const store = memoryStore();
+    await callHook({ hook: 'onEnable', context: hookContext({ store }) });
+    addMessage({ id: 'gmail-id-1' });
+    const [event] = await poll({ store });
+    expect(
+      field({ from: field({ from: event, key: 'message' }), key: 'id' })
+    ).toBe('gmail-id-1');
+  });
 });

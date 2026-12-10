@@ -2,13 +2,14 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { getAccessToken, googleSlidesAuth } from '../auth';
 import { slidesApi } from '../commons/common';
 import { slidesIds } from '../commons/ids';
+import { slidesProps } from '../commons/props';
 import { getPresentationOutputSchema } from '../output-schemas';
 
 export const getPresentation = createAction({
   name: 'get_presentation',
   classification: 'READ',
   displayName: 'Get Presentation',
-  description: 'Get all slides from a presentation',
+  description: 'Get a presentation with all of its slides.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,16 +19,13 @@ export const getPresentation = createAction({
   auth: googleSlidesAuth,
   outputSchema: getPresentationOutputSchema,
   props: {
-    presentation_id: Property.ShortText({
-      displayName: 'Presentation ID',
-      description: 'The presentation ID (between /d/ and /edit in its URL), or the full URL.',
-      required: true,
-    }),
+    presentation_id: slidesProps.presentationProp(),
     fields: Property.ShortText({
-      displayName: 'Fields',
-      description:
-        'Optional Google field mask to return only part of the presentation, e.g. presentationId,title,slides(objectId). Leave empty for the full presentation.',
+      displayName: 'Fields to Return',
+      description: 'A Google field mask. Empty returns the whole presentation.',
+      placeholder: 'presentationId,title,slides(objectId)',
       required: false,
+      advanced: true,
     }),
   },
   async run(context) {

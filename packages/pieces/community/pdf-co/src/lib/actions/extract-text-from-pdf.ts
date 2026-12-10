@@ -2,7 +2,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { pdfCoAuth } from '../auth';
 import { pdfCoClient } from '../common/client';
-import { commonProps } from '../common/props';
+import { commonProps, pdfCoProps } from '../common/props';
 import { pdfCoOutputSchemas } from '../output-schemas';
 
 export const extractTextFromPdf = createAction({
@@ -18,32 +18,34 @@ export const extractTextFromPdf = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.extractText,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{ key: 'ocr', display: 'section', label: 'OCR', icon: 'text', props: ['useOcr', 'lang'] },
+	],
 	props: {
 		url: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to extract text from.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
-		pages: Property.ShortText({
-			displayName: 'Pages',
-			description: 'Comma-separated page indexes or ranges (first page is 0), e.g. "0,2,5-10". Leave empty for all pages.',
+		pages: pdfCoProps.pages({ base: 0 }),
+		useOcr: Property.Checkbox({
+			displayName: 'Use OCR',
+			description: 'For scanned pages; keeps the layout. 21 credits per page instead of 4.',
+			required: false,
+			defaultValue: false,
+		}),
+		lang: Property.ShortText({
+			displayName: 'OCR Language',
+			description: 'Only with OCR. Language codes; join with + for several. Default eng.',
+			placeholder: 'eng',
 			required: false,
 		}),
 		password: commonProps.pdfPassword,
 		outputName: commonProps.fileName,
 		httpUsername: commonProps.httpUsername,
 		httpPassword: commonProps.httpPassword,
-		useOcr: Property.Checkbox({
-			displayName: 'Use OCR (Scanned PDFs)',
-			description: 'Read scanned pages and keep the layout. Costs 21 credits per page instead of 4.',
-			required: false,
-			defaultValue: false,
-		}),
-		lang: Property.ShortText({
-			displayName: 'OCR Language',
-			description: 'Only with OCR: language of the text, e.g. "eng", "deu", or "eng+deu". Default "eng".',
-			required: false,
-		}),
 	},
 	async run({ auth, propsValue }) {
 		const { url, pages, password, outputName, httpPassword, httpUsername, useOcr, lang } = propsValue;

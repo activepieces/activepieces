@@ -1,6 +1,6 @@
 import { StoreScope } from '@activepieces/pieces-framework'
 import { StorageError, StorageInvalidKeyError, StorageLimitError, STORE_KEY_MAX_LENGTH, STORE_VALUE_MAX_SIZE } from '@activepieces/shared'
-import { createContextStore } from '../../src/lib/piece-context/store'
+import { createContextStore, createInMemoryStore } from '../../src/lib/piece-context/store'
 
 const STORE_PARAMS = {
     apiUrl: 'http://localhost:3000/',
@@ -141,6 +141,76 @@ describe('store service', () => {
 
             const calledUrl = fetchSpy.mock.calls[0][0].toString()
             expect(calledUrl).toContain('flow_flow-123')
+        })
+    })
+
+    describe('createInMemoryStore', () => {
+        it('returns what the same store put, without a fetch call', async () => {
+            const fetchSpy = vi.spyOn(global, 'fetch')
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+
+            await store.put('myKey', { foo: 'bar' })
+
+            expect(await store.get('myKey')).toEqual({ foo: 'bar' })
+            expect(fetchSpy).not.toHaveBeenCalled()
+        })
+
+        it('returns null for a missing key and after a delete', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            expect(await store.get('missingKey')).toBeNull()
+
+            await store.put('myKey', 'hello')
+            await store.delete('myKey')
+
+            expect(await store.get('myKey')).toBeNull()
+        })
+
+        it('starts empty for every new store', async () => {
+            const first = createInMemoryStore({ flowId: 'flow-123' })
+            await first.put('myKey', 'hello')
+
+            const second = createInMemoryStore({ flowId: 'flow-123' })
+
+            expect(await second.get('myKey')).toBeNull()
+        })
+
+        it('returns a JSON copy, like the API store', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            const value = { list: ['a'], at: new Date('2026-01-01T00:00:00.000Z'), missing: undefined }
+
+            await store.put('myKey', value)
+            value.list.push('b')
+
+            expect(await store.get('myKey')).toEqual({ list: ['a'], at: '2026-01-01T00:00:00.000Z' })
+        })
+
+        it('keeps FLOW and PROJECT scope apart', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+
+            await store.put('myKey', 'flow value', StoreScope.FLOW)
+            await store.put('myKey', 'project value', StoreScope.PROJECT)
+
+            expect(await store.get('myKey')).toBe('flow value')
+            expect(await store.get('myKey', StoreScope.PROJECT)).toBe('project value')
+        })
+
+        it('throws StorageLimitError when value exceeds max size', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            await expect(store.put('myKey', 'x'.repeat(STORE_VALUE_MAX_SIZE + 1))).rejects.toThrow(StorageLimitError)
+        })
+
+        it('throws StorageInvalidKeyError for an empty or too long key', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            await expect(store.get('')).rejects.toThrow(StorageInvalidKeyError)
+            await expect(store.put('a'.repeat(STORE_KEY_MAX_LENGTH + 1), 'v')).rejects.toThrow(StorageInvalidKeyError)
+        })
+
+        it('throws StorageInvalidKeyError when the scoped key is longer than the API allows', async () => {
+            const store = createInMemoryStore({ flowId: 'flow-123' })
+            const longestAllowedKey = 'a'.repeat(STORE_KEY_MAX_LENGTH - 'flow_flow-123/'.length)
+
+            await expect(store.put(longestAllowedKey, 'v')).resolves.toBe('v')
+            await expect(store.put(`${longestAllowedKey}a`, 'v')).rejects.toThrow(StorageInvalidKeyError)
         })
     })
 })

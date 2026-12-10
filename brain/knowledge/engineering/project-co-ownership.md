@@ -88,14 +88,14 @@ Start reading at: <file>
 - **Co-Owner silent on a PR for 2 business days** — the Owner pings once; on day 3, one code owner of the area reviews that PR only. The Co-Owner reads it after the merge.
 - **Co-Owner changes** — for an absence, a workload limit, or any other reason, the area lead or the Owner names a new Co-Owner from the same team and selects that engineer's Co-Owner label on the project. The project status stays, and the new Co-Owner reviews the next PRs. The approach note is the handover.
 - **Owner leaves** — the area lead names a new Owner; the Co-Owner briefs them.
-- **No free Co-Owner** — limit 2 active co-owned projects per engineer. Over it, the project waits or the area lead is the Co-Owner. Never a Co-Owner from another team: the ruleset needs a code owner.
+- **No free Co-Owner** — limit 2 active co-owned projects per engineer. Over it, the project waits or the area lead is the Co-Owner. Never a Co-Owner from another team.
 - **Owner is a contractor** — the Co-Owner is a team engineer with write access.
 - **Area lead is the Owner or the Co-Owner** — a different area lead breaks a tie.
 - **No PM** — the note names the product decider; with no name, the Owner decides product questions.
 - **AC changes mid-build** — the PM agrees, the Owner moves the project back to Backlog, and the Co-Owner moves it to Ready for Development again after a review. An approach change that keeps the AC needs only a line in Decisions. A follow-up ticket inside the approved AC needs nothing.
 - **Bug or hotfix filed in a co-owned project** — the normal ticket rule applies, not the gate.
 - **PM or founder concern after the window** — a follow-up ticket like any other. To change the scope now, they accept the cost on the ticket: the work to redo and the new date.
-- **Two areas changed** — the Co-Owner comes from the area with the most change. A PR in the other area also needs that area's code owner.
+- **Two areas changed** — the Co-Owner comes from the area with the most change and reviews the PRs in the other area too.
 - **Large PR (migration, generated code)** — allowed; the PR body says why and names the file to read first.
 - **Work fits in one PR, a single bug, or a hotfix** — not a project. No Co-Owner and no gate: agents treat the ticket as approved in any status. Round-robin review.
 - **Rushed feature** — the project gets no Co-Owner label, so it skips the gate and the Co-Owner review. Every other gate stays. The skip needs no record.
@@ -106,11 +106,10 @@ Start reading at: <file>
 - The gate works on trust. Anyone can change a project label or status, and Linear does not show agents who did. An agent never changes the status, labels or description of a co-owned project, because the Linear MCP writes as the engineer. The Co-Owner's PR review is the backstop.
 - Other projects also use Ready for Development. The status means "Co-Owner approved" only on a project with a Co-Owner label.
 - The gate fails closed: an agent that cannot read the project, its labels or its status stops.
-- The ruleset accepts any code-owner approval, so GitHub does not enforce the Co-Owner.
-- GitHub round-robin picks a reviewer the moment the PR opens, before any Co-Owner request can exist, so "Count existing requests" never prevents it. The `Linear ticket check` workflow removes that pick: the first user request within 5 seconds after a team request, unless it is the Co-Owner. An author's own `--reviewer` request lands after the pick, so it stays. GitHub has already notified the pick, so the removal does not stop that email.
-- The workflow removes nothing when the Co-Owner is the author, when the Co-Owner is not in every requested team (the ruleset needs a code owner of each team), or when someone requested the pick again later.
-- The workflow cannot read team membership, so `TEAM_MEMBERS` in `tools/scripts/request-co-owner-review.ts` copies it. When a team changes, update the list from `gh api orgs/activepieces/teams/<team>/members`. A missing login fails safe: the pick stays.
-- A Co-Owner without write access is skipped as a code owner, so the PR cannot merge on that approval.
+- The ruleset accepts one approval from anyone with write access, so GitHub does not enforce the Co-Owner.
+- GitHub round-robin picks a reviewer the moment the PR opens, before any Co-Owner request can exist, so "Count existing requests" never prevents it. The `Linear ticket check` workflow removes the pick of every requested team: the first user request within 5 seconds after a team request, unless it is the Co-Owner. An author's own `--reviewer` request lands after the pick, so it stays. GitHub has already notified the pick, so the removal does not stop that email.
+- The workflow removes nothing when the Co-Owner is the author, or when someone requested the pick again later.
+- A Co-Owner without write access does not count as an approver, so the PR cannot merge on that approval.
 - An agent reads a Discord post only through the `read` tool of the Discord MCP server, when its engineer has connected it (see *discord-questions*). A window result or a concern reaches Linear only through `/decide` or the `decide` tool.
 - A concern in a private message does not count. Only the Discord post of the approach note, or the PR, is on the record.
 

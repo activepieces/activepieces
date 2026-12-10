@@ -137,17 +137,12 @@ export const pieceSetService = (log: FastifyBaseLogger) => ({
         return pieceSetRepo().findOneByOrFail({ id })
     },
 
+    nextConfigOrThrow,
+
     async update({ id, platformId, request }: UpdateParams): Promise<PieceSet> {
         const existing = await this.getOne({ id, platformId })
 
-        const updatedConfig = pieceSetConfigUtil.applyUpdate({ current: existing.config, request })
-        const excludedRequired = requiredActionsUtil.findExcludedRequiredActions({ config: updatedConfig, requiredActions: request.requiredActions?.actions ?? {} })
-        if (Object.keys(excludedRequired).length > 0) {
-            throw new ActivepiecesError({
-                code: ErrorCode.VALIDATION,
-                params: { message: requiredActionsUtil.buildExcludedRequiredActionsErrorMessage(excludedRequired) },
-            })
-        }
+        const updatedConfig = nextConfigOrThrow({ current: existing.config, request })
 
         const { error } = await tryCatch(() => pieceSetRepo().update({ id, platformId }, {
             ...spreadIfDefined('name', request.name),
@@ -234,6 +229,18 @@ export const pieceSetService = (log: FastifyBaseLogger) => ({
         )
     },
 })
+
+function nextConfigOrThrow({ current, request }: { current: PieceSet['config'], request: UpdateParams['request'] }): PieceSet['config'] {
+    const updatedConfig = pieceSetConfigUtil.applyUpdate({ current, request })
+    const excludedRequired = requiredActionsUtil.findExcludedRequiredActions({ config: updatedConfig, requiredActions: request.requiredActions?.actions ?? {} })
+    if (Object.keys(excludedRequired).length > 0) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: requiredActionsUtil.buildExcludedRequiredActionsErrorMessage(excludedRequired) },
+        })
+    }
+    return updatedConfig
+}
 
 function resolveKey({ key, name }: { key?: string | null, name: string }): string {
     if (!isNil(key) && key.trim().length > 0) {

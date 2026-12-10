@@ -261,11 +261,12 @@ describe('self-serve trial', () => {
     })
 
     describe('startSelfServeTrial', () => {
-        async function startTrial({ plan, dates, outcome, refreshError }: StartTrialParams) {
+        async function startTrial({ plan, dates, outcome, refreshError, hasHadTrial = false }: StartTrialParams) {
             const { autumnBillingProvider, autumnConsole, autumnUtils } = await enrolledProvider()
             store.set(TRIAL_KEY, { dates: dates ?? null })
             mockGetPlan.mockResolvedValue(plan ?? FREE_PLAN)
             const consoleStart = vi.spyOn(autumnConsole, 'startSelfServeTrial').mockResolvedValue(outcome ?? { result: SelfServeTrialStartResult.STARTED, ...STARTED })
+            vi.spyOn(autumnUtils, 'hasHadSelfServeTrial').mockResolvedValue(hasHadTrial)
             vi.spyOn(autumnUtils, 'refreshEntitlements').mockImplementation(async () => {
                 if (refreshError) {
                     throw refreshError
@@ -305,6 +306,18 @@ describe('self-serve trial', () => {
             const { status, consoleStart } = await startTrial({ plan: { ...FREE_PLAN, plan: PlanName.APPSUMO } })
 
             expect(status).toEqual(INELIGIBLE)
+            expect(consoleStart).not.toHaveBeenCalled()
+        })
+
+        it('refuses an eligible platform whose billing account already had a trial, such as one cancelled early, without asking the console', async () => {
+            const { autumnBillingProvider, autumnConsole, autumnUtils } = await enrolledProvider()
+            store.set(TRIAL_KEY, { dates: null })
+            mockGetPlan.mockResolvedValue(FREE_PLAN)
+            vi.spyOn(autumnUtils, 'hasHadSelfServeTrial').mockResolvedValue(true)
+            const consoleStart = vi.spyOn(autumnConsole, 'startSelfServeTrial')
+
+            await expect(autumnBillingProvider(log).startSelfServeTrial(PLATFORM_ID)).rejects.toMatchObject({ error: { code: ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED } })
+
             expect(consoleStart).not.toHaveBeenCalled()
         })
 
@@ -507,6 +520,7 @@ type StartTrialParams = {
     dates?: { startedAt: string, endsAt: string }
     outcome?: SelfServeTrialStartOutcome
     refreshError?: Error
+    hasHadTrial?: boolean
 }
 
 type TrialDates = {

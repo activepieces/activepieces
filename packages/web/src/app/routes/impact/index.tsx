@@ -101,8 +101,8 @@ export default function ImpactPage() {
     <LockedFeatureGuard
       featureKey="ANALYTICS"
       locked={!platform.plan.analyticsEnabled}
-      lockTitle={t('Unlock Impact Analytics')}
-      pageTitle={<h1 className="text-sm font-medium">{t('Impact')}</h1>}
+      lockTitle={t('Unlock Analytics')}
+      pageTitle={<h1 className="text-sm font-medium">{t('Analytics')}</h1>}
       lockDescription={t(
         'View impact analytics and metrics for the active flows across your platform',
       )}
@@ -111,7 +111,7 @@ export default function ImpactPage() {
         <PageHeader
           title={
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-medium">{t('Impact')}</span>
+              <span className="text-sm font-medium">{t('Analytics')}</span>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Info className="h-4 w-4 text-gray-11 cursor-help" />

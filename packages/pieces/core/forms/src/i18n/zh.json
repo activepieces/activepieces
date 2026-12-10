@@ -6,6 +6,7 @@
   "Attachment": "附文",
   "Shown to the person waiting. Markdown is supported.": "显示给等待的人。支持 Markdown。",
   "A file the person can download with the response.": "可随响应下载的文件。",
+  "Response": "答复",
   "Web Form": "Web 表单",
   "Chat UI": "聊天界面",
   "Trigger the flow by submitting a form.": "通过提交表单触发流程。",
@@ -21,5 +22,6 @@
   "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n": "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n",
   "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.": "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.",
   "Shown in the greeting above the chat box.": "Shown in the greeting above the chat box.",
+  "Form": "形式",
   "Human Input": "人的输入"
 }

@@ -16,11 +16,15 @@ export const listBroadcastsAction = createAction({
       'Lists Drip Single-Email Campaigns (broadcasts) one page at a time with ID, name, status (draft, scheduled, sending, sent, canceled), subject and send time. Use to report on or look up a broadcast; this cannot create or send one. Pass the next page while hasMore is true. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['status'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['page', 'perPage'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Only broadcasts with this status. Defaults to all except deleted.',
+      description: 'Empty: every status except deleted.',
       required: false,
       options: {
         disabled: false,
