@@ -2,6 +2,7 @@ import { t } from 'i18next';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -85,7 +86,7 @@ export const MultiSelectFilter = ({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-0" align="start">
+      <PopoverContent className="w-64 p-0" align="start">
         {searchable && (
           <div className="px-2 pt-2 pb-1 border-b">
             <div className="relative">
@@ -118,9 +119,11 @@ export const MultiSelectFilter = ({
                     onCheckedChange={() => toggleValue(option.value)}
                   />
                   {option.icon}
-                  <span className="text-sm flex-1 truncate">
-                    {option.label}
-                  </span>
+                  <TextWithTooltip tooltipMessage={option.label}>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {option.label}
+                    </span>
+                  </TextWithTooltip>
                 </div>
               ))
             )}
