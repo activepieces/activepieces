@@ -14,30 +14,49 @@ export const unsubscribeEmail = createAction({
   audience: 'human',
   aiMetadata: { description: 'Sets an email address to unsubscribed in one audience (list) through a batch upsert. An existing member is updated to unsubscribed; an address not yet in the audience is added as unsubscribed. Fails if Mailchimp rejects the address. Use to opt a contact out of a specific audience. Idempotent: repeating converges to the same unsubscribed state.', idempotent: true },
   outputSchema: mailchimpOutputSchemas['unsubscribeEmail'],
+  propertyGroups: [
+    {
+      key: 'subscriber',
+      display: 'section',
+      label: 'Subscriber',
+      icon: 'user',
+      props: ['list_id', 'email_address'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['update_existing'],
+    },
+  ],
   props: {
     list_id: mailchimpCommon.mailChimpListIdDropdown,
     email_address: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Email address to unsubscribe',
+      description: 'The address to unsubscribe.',
+      placeholder: 'jane@example.com',
       required: true,
-    }),
-    skip_merge_validation: Property.Checkbox({
-      displayName: 'Skip Merge Validation',
-      description: 'Accept member data without merge field values even if required',
-      required: false,
-      defaultValue: false,
-    }),
-    skip_duplicate_check: Property.Checkbox({
-      displayName: 'Skip Duplicate Check',
-      description: 'Ignore duplicates in the request',
-      required: false,
-      defaultValue: false,
     }),
     update_existing: Property.Checkbox({
       displayName: 'Update Existing',
       description: 'No longer used; kept for older flows. Existing members are always updated.',
       required: false,
       defaultValue: true,
+    }),
+    skip_merge_validation: Property.Checkbox({
+      displayName: 'Skip Merge Validation',
+      description: 'Save the subscriber even if required merge fields are empty.',
+      required: false,
+      defaultValue: false,
+      advanced: true,
+    }),
+    skip_duplicate_check: Property.Checkbox({
+      displayName: 'Skip Duplicate Check',
+      description: "Skip Mailchimp's duplicate-address check.",
+      required: false,
+      defaultValue: false,
+      advanced: true,
     }),
   },
   async run(context) {

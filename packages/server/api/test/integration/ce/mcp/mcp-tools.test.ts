@@ -514,6 +514,39 @@ describe('MCP Tools integration', () => {
         expect(text(blank)).toContain('❌')
     })
 
+    it('11c. ap_get_piece_props — describes a trigger and several actions in one call, keeping a failed one separate', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apGetPiecePropsTool(mcp, mockLog).execute({
+            items: [
+                { pieceName: '@activepieces/piece-test-email', actionOrTriggerName: 'new_email', type: 'trigger' },
+                { pieceName: '@activepieces/piece-test-email', actionOrTriggerName: 'send_email', type: 'action' },
+                { pieceName: '@activepieces/piece-does-not-exist', actionOrTriggerName: 'nothing', type: 'action' },
+            ],
+        })
+
+        expect(text(result)).toContain('/new_email')
+        expect(text(result)).toContain('/send_email')
+        expect(text(result)).toContain('❌')
+        expect(result.structuredContent).toMatchObject({
+            results: [
+                { name: 'new_email' },
+                { name: 'send_email', exampleInput: expect.any(Object) },
+                { error: expect.any(String) },
+            ],
+        })
+    })
+
+    it('11d. ap_get_piece_props — asks for the action when neither a single lookup nor items is given', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apGetPiecePropsTool(mcp, mockLog).execute({ pieceName: '@activepieces/piece-test-email' })
+
+        expect(text(result)).toContain('Pass pieceName, actionOrTriggerName and type')
+    })
+
     it('12. ap_get_piece_props — returns error for non-existent piece', async () => {
         const ctx = await createTestContext(app)
         const mcp = makeMcp(ctx.project.id)
@@ -705,7 +738,7 @@ describe('MCP Tools integration', () => {
         expect(text(result)).toContain('✅')
         expect(text(result)).toContain('folder')
         expect(text(result)).toContain('DROPDOWN')
-        expect(text(result)).toContain('ap_resolve_property_options')
+        expect(text(result)).toContain('ap_resolve_property_chain')
     })
 
     it('23. ap_get_piece_props — schema includes all fields regardless of auth', async () => {
@@ -738,7 +771,7 @@ describe('MCP Tools integration', () => {
 
         expect(text(result)).toContain('✅')
         expect(text(result)).not.toContain('DROPDOWN')
-        expect(text(result)).not.toContain('ap_resolve_property_options')
+        expect(text(result)).not.toContain('ap_resolve_property_chain')
     })
 
     it('25. ap_get_piece_props — with auth and invalid piece returns error before resolution', async () => {
@@ -931,6 +964,47 @@ describe('MCP Tools integration', () => {
         expect(text(stillValid)).toContain('✅')
     })
 
+    it('ap_update_trigger, ap_add_step and ap_update_step save a checkbox or option sent as text as the type the field declares', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+        const scheduleProps = {
+            hour_of_the_day: { type: 'STATIC_DROPDOWN', displayName: 'Hour', required: true, options: { options: [{ label: '9 am', value: 9 }, { label: '11 am', value: 11 }] } },
+            run_on_weekends: { type: 'CHECKBOX', displayName: 'Run on weekends', required: true },
+        }
+        await db.save('piece_metadata', createMockPieceMetadata({
+            name: '@activepieces/piece-test-typed',
+            displayName: 'Test Typed',
+            version: '0.1.0',
+            pieceType: PieceType.CUSTOM,
+            packageType: PackageType.REGISTRY,
+            platformId: ctx.platform.id,
+            actions: { remind: { name: 'remind', displayName: 'Remind', description: 'Remind', requireAuth: false, props: scheduleProps } },
+            triggers: { every_day: { name: 'every_day', displayName: 'Every Day', description: 'Every day', requireAuth: false, props: scheduleProps } },
+        }))
+        const flowId = await createFlowAndGetId(mcp, 'Typed inputs')
+        const textInput = { hour_of_the_day: '11', run_on_weekends: 'false' }
+        const typedInput = { hour_of_the_day: 11, run_on_weekends: false }
+
+        await apUpdateTriggerTool({ mcp }, mockLog).execute({ flowId, pieceName: '@activepieces/piece-test-typed', triggerName: 'every_day', input: textInput })
+        await apAddStepTool({ mcp }, mockLog).execute({
+            flowId,
+            parentStepName: 'trigger',
+            stepLocationRelativeToParent: StepLocationRelativeToParent.AFTER,
+            stepType: FlowActionType.PIECE,
+            displayName: 'Remind',
+            pieceName: '@activepieces/piece-test-typed',
+            actionName: 'remind',
+            input: textInput,
+        })
+        const afterAdd = (await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })).version.trigger
+        await apUpdateStepTool({ mcp }, mockLog).execute({ flowId, stepName: 'step_1', input: { run_on_weekends: 'true' } })
+        const afterUpdate = (await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId, projectId: ctx.project.id })).version.trigger
+
+        expect(afterAdd.settings.input).toMatchObject(typedInput)
+        expect(flowStructureUtil.getStep('step_1', afterAdd)?.settings.input).toMatchObject(typedInput)
+        expect(flowStructureUtil.getStep('step_1', afterUpdate)?.settings.input).toMatchObject({ hour_of_the_day: 11, run_on_weekends: true })
+    })
+
     // ── Fix 3: Dynamic property resolution ────────────────────────────
 
     it('34. ap_get_piece_props — DYNAMIC properties show note when refreshers not provided', async () => {
@@ -1100,6 +1174,13 @@ describe('MCP Tools integration', () => {
             displayName: 'Priority Router',
         })
 
+        await apUpdateBranchTool({ mcp }, mockLog).execute({
+            flowId,
+            routerStepName: 'step_2',
+            branchIndex: 0,
+            conditions: [[{ firstValue: '{{step_1.item.priority}}', operator: 'TEXT_EXACTLY_MATCHES', secondValue: 'high' }]],
+        })
+
         await apAddStepTool({ mcp }, mockLog).execute({
             flowId,
             parentStepName: 'step_2',
@@ -1198,13 +1279,13 @@ describe('MCP Tools integration', () => {
         })
 
         const output = text(result)
-        expect(output).toContain('"name": "to"')
-        expect(output).toContain('"required": true')
-        expect(output).toContain('"type": "SHORT_TEXT"')
-        expect(output).toContain('"name": "subject"')
-        expect(output).toContain('"name": "folder"')
-        expect(output).toContain('"type": "DROPDOWN"')
-        expect(output).toContain('"required": false')
+        expect(output).toContain('"name":"to"')
+        expect(output).toContain('"required":true')
+        expect(output).toContain('"type":"SHORT_TEXT"')
+        expect(output).toContain('"name":"subject"')
+        expect(output).toContain('"name":"folder"')
+        expect(output).toContain('"type":"DROPDOWN"')
+        expect(output).toContain('"required":false')
     })
 
     it('42. ap_validate_step_config — PIECE action with missing required fields returns specific field names', async () => {
@@ -1331,6 +1412,101 @@ describe('MCP Tools integration', () => {
         expect(output).toContain('step_1')
         expect(output).toContain('step_2')
         expect(output).toContain('step_3')
+    })
+
+    it('46b. ap_build_flow — builds a router with its branches and the steps inside them in one call', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
+            flowName: 'Build Router',
+            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
+            steps: [
+                { type: FlowActionType.CODE, displayName: 'Classify', sourceCode: 'export const code = async () => ({ urgent: true });', input: {} },
+                {
+                    type: FlowActionType.ROUTER,
+                    displayName: 'Route by urgency',
+                    branches: [{ branchName: 'Urgent', conditions: [[{ firstValue: '{{step_1.urgent}}', operator: 'BOOLEAN_IS_TRUE' }]] }],
+                },
+                { type: FlowActionType.CODE, displayName: 'Alert', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by urgency', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 0 },
+                { type: FlowActionType.CODE, displayName: 'Log alert', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Alert' },
+                { type: FlowActionType.CODE, displayName: 'Archive', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by urgency', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 1 },
+                { type: FlowActionType.CODE, displayName: 'Done', sourceCode: 'export const code = async () => ({});', input: {} },
+            ],
+        })
+
+        expect(text(result)).not.toContain('Skipped')
+        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
+        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
+        const router = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Route by urgency')
+        expect(router?.type).toBe(FlowActionType.ROUTER)
+        if (router?.type !== FlowActionType.ROUTER) return
+        expect(router.settings.branches.map((branch) => branch.branchName)).toEqual(['Urgent', 'Otherwise'])
+        expect(router.children[0]?.displayName).toBe('Alert')
+        expect(router.children[0]?.nextAction?.displayName).toBe('Log alert')
+        expect(router.children[1]?.displayName).toBe('Archive')
+        expect(router.nextAction?.displayName).toBe('Done')
+    })
+
+    it('46b2. ap_build_flow — builds branch steps the model listed before their router', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
+            flowName: 'Build Router Children First',
+            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
+            steps: [
+                { type: FlowActionType.CODE, displayName: 'Save high value', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by amount', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 0 },
+                { type: FlowActionType.CODE, displayName: 'Save regular', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Route by amount', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 1 },
+                { type: FlowActionType.ROUTER, displayName: 'Route by amount', branches: [{ branchName: 'High value', conditions: [[{ firstValue: '{{trigger.amount}}', operator: 'NUMBER_IS_GREATER_THAN', secondValue: '1000' }]] }] },
+            ],
+        })
+
+        expect(text(result)).not.toContain('Skipped')
+        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
+        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
+        const router = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Route by amount')
+        if (router?.type !== FlowActionType.ROUTER) throw new Error('router was not built')
+        expect(router.children[0]?.displayName).toBe('Save high value')
+        expect(router.children[1]?.displayName).toBe('Save regular')
+    })
+
+    it('46b3. ap_build_flow — finds the app for a step sent without pieceName when one app owns the action, and says why when none does', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
+            flowName: 'Build Without Piece Name',
+            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
+            steps: [
+                { type: FlowActionType.PIECE, displayName: 'Uses array', actionName: 'action_with_array', input: {} },
+                { type: FlowActionType.PIECE, displayName: 'Made up', actionName: 'no_such_action_anywhere', input: {} },
+            ],
+        })
+
+        expect(text(result)).toContain('Skipped: Made up (pieceName is missing and no single app has the action "no_such_action_anywhere")')
+        const flowId = text(result).match(/\(id: (\S+?)\)/)?.[1]
+        const flow = await flowService(mockLog).getOnePopulatedOrThrow({ id: flowId!, projectId: ctx.project.id })
+        const built = flowStructureUtil.getAllSteps(flow.version.trigger).find((step) => step.displayName === 'Uses array')
+        expect(built?.type).toBe(FlowActionType.PIECE)
+        if (built?.type !== FlowActionType.PIECE) return
+        expect(built.settings.pieceName).toBe('@activepieces/piece-test-array')
+    })
+
+    it('46c. ap_build_flow — skips a branch step whose branch does not exist and says why', async () => {
+        const ctx = await createTestContext(app)
+        const mcp = makeMcp(ctx.project.id)
+
+        const result = await apBuildFlowTool({ mcp }, mockLog).execute({
+            flowName: 'Build Router Bad Branch',
+            trigger: { pieceName: '@activepieces/piece-test-email', triggerName: 'new_email' },
+            steps: [
+                { type: FlowActionType.ROUTER, displayName: 'Router', branches: [{ branchName: 'Only' }] },
+                { type: FlowActionType.CODE, displayName: 'Lost', sourceCode: 'export const code = async () => ({});', input: {}, parentStepName: 'Router', stepLocationRelativeToParent: 'INSIDE_BRANCH', branchIndex: 5 },
+            ],
+        })
+
+        expect(text(result)).toContain('Skipped: Lost (INSIDE_BRANCH needs a branchIndex from 0 to 1)')
     })
 
     it('47. ap_build_flow — partial success: invalid steps reported', async () => {
@@ -2073,8 +2249,8 @@ describe('MCP Tools integration', () => {
         expect(output).toContain('✅')
         expect(output).toContain('ARRAY')
         expect(output).toContain('"items"')
-        expect(output).toContain('"name": "name"')
-        expect(output).toContain('"name": "value"')
+        expect(output).toContain('"name":"name"')
+        expect(output).toContain('"name":"value"')
         expect(output).toContain('SHORT_TEXT')
         expect(output).toContain('NUMBER')
     })

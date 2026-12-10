@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority';
+import { t } from 'i18next';
 import * as React from 'react';
 
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -67,7 +68,7 @@ const ChatBubbleAvatar: React.FC<ChatBubbleAvatarProps> = ({
   <Avatar>
     <AvatarImage
       src={src}
-      alt="Avatar"
+      alt={t('Avatar')}
       className={cn('aspect-square p-2', className)}
     />
     <AvatarFallback className="bg-gray-1 border">{fallback}</AvatarFallback>

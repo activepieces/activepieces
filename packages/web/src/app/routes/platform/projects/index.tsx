@@ -4,6 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -34,9 +35,9 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
-import { validationUtils } from '@/lib/validation-utils';
 
 import { projectsTableColumns } from './columns';
+import { projectDeleteUtils } from './project-delete-utils';
 
 export default function ProjectsPage() {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -136,7 +137,10 @@ export default function ProjectsPage() {
 
         return (
           <Checkbox
-            checked={allSelectableSelected || someSelectableSelected}
+            checked={
+              allSelectableSelected ||
+              (someSelectableSelected && 'indeterminate')
+            }
             onCheckedChange={(value) => {
               const isChecked = !!value;
               selectableRows.forEach((row) => row.toggleSelected(isChecked));
@@ -239,14 +243,14 @@ export default function ProjectsPage() {
       },
       {
         render: (
-          _: RowDataWithActions<ProjectWithLimits>[],
+          tableSelection: RowDataWithActions<ProjectWithLimits>[],
           resetSelection: () => void,
         ) => {
-          const deletableProjects = selectedRows.filter(
+          const deletableProjects = tableSelection.filter(
             (row) =>
               row.id !== currentProject?.id && !defaultProjectIds.has(row.id),
           );
-          const selectedDefaultProjects = selectedRows.filter((row) =>
+          const selectedDefaultProjects = tableSelection.filter((row) =>
             defaultProjectIds.has(row.id),
           );
           const onlyDefaultProjectsBlockDelete =
@@ -295,22 +299,61 @@ export default function ProjectsPage() {
                       buttonText={t('deleteProjectsCount', {
                         count: deletableProjects.length,
                       })}
+                      pendingText={t('deletingProjectsCount', {
+                        count: deletableProjects.length,
+                      })}
                       controlId={AdminControl.PROJECTS_DELETE_CONFIRM}
                       mutationFn={async () => {
-                        projectCollectionUtils.delete(
-                          deletableProjects.map((row) => row.id),
+                        const failures = await projectCollectionUtils.delete(
+                          deletableProjects,
                         );
-                        resetSelection();
-                        setSelectedRows([]);
+                        if (failures.length === 0) {
+                          resetSelection();
+                          setSelectedRows([]);
+                          return;
+                        }
+                        // Deleted rows leave the table; the table keeps the
+                        // rest selected, so mirror that here.
+                        const failedIds = new Set(
+                          failures.map(({ project }) => project.id),
+                        );
+                        const deletedIds = new Set(
+                          deletableProjects
+                            .filter((project) => !failedIds.has(project.id))
+                            .map((project) => project.id),
+                        );
+                        setSelectedRows(
+                          tableSelection.filter(
+                            (row) => !deletedIds.has(row.id),
+                          ),
+                        );
+                        toast.error(
+                          deletableProjects.length === 1 ? (
+                            t("Couldn't delete the project")
+                          ) : (
+                            <Trans
+                              i18nKey="<b>{failed} of {total} projects</b> couldn't be deleted"
+                              values={{
+                                failed: failures.length,
+                                total: deletableProjects.length,
+                              }}
+                              components={{
+                                b: <span className="font-semibold" />,
+                              }}
+                            />
+                          ),
+                          {
+                            description:
+                              projectDeleteUtils.describeFailures(failures),
+                            duration: 5000,
+                          },
+                        );
                       }}
-                      onError={(error) => {
-                        toast.error(t('Error'), {
-                          description: errorToastMessage(error),
-                          duration: 3000,
-                        });
+                      onError={() => {
+                        toast.error(t("Couldn't delete projects"));
                       }}
                     >
-                      {selectedRows.length > 0 && (
+                      {tableSelection.length > 0 && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -319,7 +362,7 @@ export default function ProjectsPage() {
                           {...adminControl(AdminControl.PROJECTS_DELETE_OPEN)}
                         >
                           <Trash className="mr-1 w-4" />
-                          {`${t('Delete')} (${selectedRows.length})`}
+                          {t('Delete')}
                         </Button>
                       )}
                     </ConfirmationDeleteDialog>
@@ -340,21 +383,6 @@ export default function ProjectsPage() {
     ],
     [selectedRows, currentProject, defaultProjectIds],
   );
-
-  const errorToastMessage = (error: unknown): string | undefined => {
-    if (validationUtils.isValidationError(error)) {
-      console.error(t('Validation error'), error);
-      switch (error.response?.data?.params?.message) {
-        case 'PROJECT_HAS_ENABLED_FLOWS':
-          return t('Project has enabled flows. Please disable them first.');
-        case 'ACTIVE_PROJECT':
-          return t(
-            'This project is active. Please switch to another project first.',
-          );
-      }
-      return undefined;
-    }
-  };
 
   const actions = [
     (row: ProjectWithLimits) => {
@@ -404,6 +432,7 @@ export default function ProjectsPage() {
         </LockedFeatureUsage>
       </AdminPageHeader>
       <AdminDataTable
+        getRowId={(project) => project.id}
         emptyStateTextTitle={t('No projects found')}
         emptyStateTextDescription={t(
           'Start by creating projects to manage your automation teams',

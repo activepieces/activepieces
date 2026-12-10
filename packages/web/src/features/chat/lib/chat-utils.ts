@@ -1,21 +1,31 @@
-import { AIProviderName, isNil, isObject } from '@activepieces/core-utils';
+import {
+  AIProviderName,
+  isNil,
+  isObject,
+  spreadIfDefined,
+} from '@activepieces/core-utils';
 import {
   ActionReceiptEvent,
+  BatchProgressData,
   BuildPlanEvent,
   BuildPlanStep,
   AgentHistoryMessage,
   FileProducedEvent,
   ImageGeneratedEvent,
+  LAZY_TOOL_NAME,
   ModelChoice,
   ModelOptions,
   PersistedAgentMessage,
   PersistedAgentPart,
   PersistedAgentPartType,
+  PersistedAgentRole,
   PersistedToolCallStatus,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 
 import { formatUtils } from '@/lib/format-utils';
 
+import { adminPageUtils } from './admin-pages';
 import {
   AnyToolPart,
   ChatUIMessage,
@@ -23,6 +33,7 @@ import {
   QuickRepliesData,
   chatPartUtils,
 } from './chat-types';
+import { platformApiPages } from './platform-api-pages';
 
 function stripPiecePrefix(name: string): string {
   return name.replace(/^@activepieces\/piece-/, '');
@@ -34,67 +45,139 @@ function humanizePieceName(raw: string): string {
   );
 }
 
+// i18next-parser reads translationKey('...') like t('...'), so these labels
+// get extracted and are translated when they're shown.
+const translationKey = (key: string): string => key;
+
+const RUN_ACTION_LABEL = {
+  active: translationKey('Running action'),
+  done: translationKey('Ran action'),
+};
+
 const TOOL_LABELS: Record<string, { active: string; done: string }> = {
-  ap_execute_action: { active: 'Running action', done: 'Ran action' },
+  [LAZY_TOOL_NAME]: {
+    active: translationKey('Working on it'),
+    done: translationKey('Finished a step'),
+  },
+  ap_execute_action: RUN_ACTION_LABEL,
+  ap_run_action: RUN_ACTION_LABEL,
   ap_discover_action_auth: {
-    active: 'Checking connections',
-    done: 'Checked connections',
+    active: translationKey('Checking connections'),
+    done: translationKey('Checked connections'),
   },
   ap_show_mcp_reconnect: {
-    active: 'Reconnecting integration',
-    done: 'Reconnected integration',
+    active: translationKey('Reconnecting integration'),
+    done: translationKey('Reconnected integration'),
   },
   ap_list_across_projects: {
-    active: 'Listing resources',
-    done: 'Listed resources',
+    active: translationKey('Listing resources'),
+    done: translationKey('Listed resources'),
   },
   ap_research_pieces: {
-    active: 'Searching integrations',
-    done: 'Searched integrations',
+    active: translationKey('Searching integrations'),
+    done: translationKey('Searched integrations'),
   },
-  ap_build_flow: { active: 'Building automation', done: 'Built automation' },
-  ap_run_task: { active: 'Working on a task', done: 'Finished a task' },
-  ap_deep_research: { active: 'Researching', done: 'Researched' },
-  ap_create_flow: { active: 'Creating automation', done: 'Created automation' },
+  ap_build_flow: {
+    active: translationKey('Building automation'),
+    done: translationKey('Built automation'),
+  },
+  ap_run_task: {
+    active: translationKey('Working on a task'),
+    done: translationKey('Finished a task'),
+  },
+  ap_deep_research: {
+    active: translationKey('Researching'),
+    done: translationKey('Researched'),
+  },
+  ap_create_flow: {
+    active: translationKey('Creating automation'),
+    done: translationKey('Created automation'),
+  },
   ap_validate_step_config: {
-    active: 'Validating setup',
-    done: 'Validated setup',
+    active: translationKey('Validating setup'),
+    done: translationKey('Validated setup'),
   },
   ap_validate_flow: {
-    active: 'Validating automation',
-    done: 'Validated automation',
+    active: translationKey('Validating automation'),
+    done: translationKey('Validated automation'),
   },
-  ap_test_flow: { active: 'Testing automation', done: 'Tested automation' },
-  ap_add_step: { active: 'Adding step', done: 'Added step' },
-  ap_update_step: { active: 'Updating step', done: 'Updated step' },
+  ap_test_flow: {
+    active: translationKey('Testing automation'),
+    done: translationKey('Tested automation'),
+  },
+  ap_add_step: {
+    active: translationKey('Adding step'),
+    done: translationKey('Added step'),
+  },
+  ap_update_step: {
+    active: translationKey('Updating step'),
+    done: translationKey('Updated step'),
+  },
+  ap_apply_flow_operations: {
+    active: translationKey('Editing flow'),
+    done: translationKey('Edited flow'),
+  },
   ap_update_trigger: {
-    active: 'Updating starting event',
-    done: 'Updated starting event',
+    active: translationKey('Updating starting event'),
+    done: translationKey('Updated starting event'),
   },
-  ap_manage_notes: { active: 'Adding notes', done: 'Added notes' },
+  ap_manage_notes: {
+    active: translationKey('Adding notes'),
+    done: translationKey('Added notes'),
+  },
   ap_list_connections: {
-    active: 'Checking connections',
-    done: 'Checked connections',
+    active: translationKey('Checking connections'),
+    done: translationKey('Checked connections'),
   },
-  ap_get_piece_props: { active: 'Loading settings', done: 'Loaded settings' },
+  ap_get_piece_props: {
+    active: translationKey('Loading settings'),
+    done: translationKey('Loaded settings'),
+  },
   ap_resolve_property_options: {
-    active: 'Loading options',
-    done: 'Loaded options',
+    active: translationKey('Loading options'),
+    done: translationKey('Loaded options'),
   },
   ap_resolve_property_chain: {
-    active: 'Loading field options',
-    done: 'Loaded field options',
+    active: translationKey('Loading field options'),
+    done: translationKey('Loaded field options'),
   },
-  ap_generate_image: { active: 'Generating image', done: 'Generated image' },
-  ap_run_code: { active: 'Writing code', done: 'Ran code' },
-  ap_web_search: { active: 'Searching the web', done: 'Searched the web' },
-  ap_fetch_url: { active: 'Reading the page', done: 'Read the page' },
-  ap_scrape_url: { active: 'Reading the page', done: 'Read the page' },
+  ap_generate_image: {
+    active: translationKey('Generating image'),
+    done: translationKey('Generated image'),
+  },
+  ap_run_code: {
+    active: translationKey('Writing code'),
+    done: translationKey('Ran code'),
+  },
+  ap_web_search: {
+    active: translationKey('Searching the web'),
+    done: translationKey('Searched the web'),
+  },
+  ap_fetch_url: {
+    active: translationKey('Reading the page'),
+    done: translationKey('Read the page'),
+  },
+  ap_scrape_url: {
+    active: translationKey('Reading the page'),
+    done: translationKey('Read the page'),
+  },
   ap_explore_data: {
-    active: 'Exploring your data',
-    done: 'Explored your data',
+    active: translationKey('Exploring your data'),
+    done: translationKey('Explored your data'),
+  },
+  ap_platform_read: {
+    active: translationKey('Reading admin settings'),
+    done: translationKey('Read admin settings'),
+  },
+  ap_platform_guide: {
+    active: translationKey('Checking the admin guide'),
+    done: translationKey('Checked the admin guide'),
   },
 };
+
+function translateLabel(key: string | undefined): string | undefined {
+  return key === undefined ? undefined : (t as (key: string) => string)(key);
+}
 
 function cleanMcpToolName(raw: string): string {
   const mcpMatch = /^mcp__[^_]+__(.+)$/.exec(raw);
@@ -112,10 +195,12 @@ function labelForRawToolName(raw: string, variant: 'active' | 'done'): string {
       generated[1].replace(/-/g, '_').replace(/^(.+)_\1(?=_|$)/, '$1'),
     );
   }
-  return (
-    TOOL_LABELS[raw]?.[variant] ??
-    formatUtils.convertEnumToHumanReadable(raw.replace(/^ap_/, ''))
-  );
+  const label = translateLabel(TOOL_LABELS[raw]?.[variant]);
+  if (label) return label;
+  if (!raw.startsWith('ap_'))
+    return formatUtils.convertEnumToHumanReadable(raw);
+  const words = raw.replace(/^ap_/, '').split('_').join(' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function formatToolName({
@@ -132,6 +217,8 @@ function formatToolName({
   }
 
   const raw = chatPartUtils.getToolPartName(part);
+  const platformStep = platformStepLabel({ part, variant: 'active' });
+  if (platformStep) return platformStep;
   const baseName = labelForRawToolName(raw, 'active');
 
   if (!includeContext) return baseName;
@@ -313,9 +400,22 @@ function mapPersistedToUIMessages(
   return data.map((msg, idx) => ({
     id: `hist-${idx}`,
     role: msg.role,
-    parts: msg.parts.map((p, i) => persistedPartToUIPart(p, i)),
+    parts: msg.parts.map((p, i) =>
+      p.type === PersistedAgentPartType.FILE &&
+      msg.role === PersistedAgentRole.USER
+        ? {
+            type: 'file' as const,
+            mediaType: p.mediaType,
+            url: p.url,
+            filename: p.fileName,
+          }
+        : persistedPartToUIPart(p, i),
+    ),
     ...(msg.thinkingDurationMs !== undefined && {
       thinkingDurationMs: msg.thinkingDurationMs,
+    }),
+    ...(msg.toolDurationMs !== undefined && {
+      toolDurationMs: msg.toolDurationMs,
     }),
     ...(msg.feedback !== undefined && { feedback: msg.feedback }),
   }));
@@ -370,7 +470,10 @@ function formatToolActiveTitle({ part }: { part: AnyToolPart }): string {
     return input.activeTitle;
   }
   const raw = chatPartUtils.getToolPartName(part);
-  return labelForRawToolName(raw, 'active');
+  return (
+    platformStepLabel({ part, variant: 'active' }) ??
+    labelForRawToolName(raw, 'active')
+  );
 }
 
 function formatToolDoneTitle({ part }: { part: AnyToolPart }): string {
@@ -379,7 +482,41 @@ function formatToolDoneTitle({ part }: { part: AnyToolPart }): string {
     return input.doneTitle;
   }
   const raw = chatPartUtils.getToolPartName(part);
-  return labelForRawToolName(raw, 'done');
+  return (
+    platformStepLabel({ part, variant: 'done' }) ??
+    labelForRawToolName(raw, 'done')
+  );
+}
+
+function platformStepLabel({
+  part,
+  variant,
+}: {
+  part: AnyToolPart;
+  variant: 'active' | 'done';
+}): string | null {
+  const raw = chatPartUtils.getToolPartName(part);
+  const input = isObject(part.input) ? part.input : {};
+  const active = variant === 'active';
+  if (raw === 'ap_platform_read') {
+    const route = platformApiPages.of(input.path);
+    const page = route === null ? undefined : adminPageUtils.match(route)?.name;
+    if (page === undefined) return null;
+    return active
+      ? t('Checking the {page} page', { page })
+      : t('Checked the {page} page', { page });
+  }
+  if (raw === 'ap_platform_guide') {
+    const page =
+      typeof input.page === 'string'
+        ? adminPageUtils.byDoc(input.page)?.name
+        : undefined;
+    if (page === undefined) return null;
+    return active
+      ? t('Checking the {page} guide', { page })
+      : t('Checked the {page} guide', { page });
+  }
+  return null;
 }
 
 function extractReceiptsFromHistory(
@@ -398,6 +535,25 @@ function extractReceiptsFromHistory(
   return receipts;
 }
 
+function extractBatchProgressFromHistory(
+  data: PersistedAgentMessage[] | AgentHistoryMessage[],
+): Record<string, BatchProgressData> {
+  const batches: Record<string, BatchProgressData> = {};
+  if (data.length === 0 || !isPersistedFormat(data)) return batches;
+  for (const msg of data) {
+    for (const part of msg.parts) {
+      if (
+        part.type === PersistedAgentPartType.BATCH_PROGRESS &&
+        part.toolCallId &&
+        part.data['done'] !== true
+      ) {
+        batches[part.toolCallId] = part.data as BatchProgressData;
+      }
+    }
+  }
+  return batches;
+}
+
 function extractImagesFromHistory(
   data: PersistedAgentMessage[] | AgentHistoryMessage[],
 ): Record<string, ImageGeneratedEvent> {
@@ -414,12 +570,26 @@ function extractImagesFromHistory(
   return images;
 }
 
+function unusedObjectUrls({
+  tracked,
+  keep,
+}: {
+  tracked: Set<string>;
+  keep: ChatUIMessage['parts'];
+}): string[] {
+  const kept = new Set(
+    keep.flatMap((part) => (part.type === 'file' ? [part.url] : [])),
+  );
+  return [...tracked].filter((url) => !kept.has(url));
+}
+
 function extractFilesFromHistory(
   data: PersistedAgentMessage[] | AgentHistoryMessage[],
 ): Record<string, FileProducedEvent[]> {
   const files: Record<string, FileProducedEvent[]> = {};
   if (data.length === 0 || !isPersistedFormat(data)) return files;
   for (const msg of data) {
+    if (msg.role === PersistedAgentRole.USER) continue;
     for (const part of msg.parts) {
       if (part.type === PersistedAgentPartType.FILE) {
         const { type: _type, ...rest } = part;
@@ -531,12 +701,26 @@ function parseSteps(value: unknown): BuildPlanStep[] | null {
   const steps: BuildPlanStep[] = [];
   for (const item of value) {
     if (!isObject(item)) return null;
-    const { id, label, status } = item;
+    const { id, label, status, error, flowName, flowId } = item;
     const validStatus = BUILD_PLAN_STEP_STATUSES.find((s) => s === status);
     if (typeof id !== 'string' || typeof label !== 'string' || !validStatus) {
       return null;
     }
-    steps.push({ id, label, status: validStatus });
+    const trimmedError = typeof error === 'string' ? error.trim() : '';
+    steps.push({
+      id,
+      label,
+      status: validStatus,
+      ...spreadIfDefined('error', trimmedError || undefined),
+      ...spreadIfDefined(
+        'flowName',
+        typeof flowName === 'string' ? flowName : undefined,
+      ),
+      ...spreadIfDefined(
+        'flowId',
+        typeof flowId === 'string' ? flowId : undefined,
+      ),
+    });
   }
   return steps;
 }
@@ -558,8 +742,6 @@ function toBuildPlanEvent({
     flowName:
       typeof data['flowName'] === 'string' ? data['flowName'] : undefined,
     tagline: typeof data['tagline'] === 'string' ? data['tagline'] : undefined,
-    iconName:
-      typeof data['iconName'] === 'string' ? data['iconName'] : undefined,
     flowId: typeof data['flowId'] === 'string' ? data['flowId'] : undefined,
     projectId:
       typeof data['projectId'] === 'string' ? data['projectId'] : undefined,
@@ -569,6 +751,11 @@ function toBuildPlanEvent({
 
 function sanitizeTitle(title: string): string {
   return title.replace(/[*_`~#]/g, '').trim();
+}
+
+function displayTitle(title: string | null | undefined): string {
+  const clean = isNil(title) ? '' : sanitizeTitle(title);
+  return clean.length > 0 ? clean : t('New chat');
 }
 
 function reopensSameConversation({
@@ -654,11 +841,11 @@ function pickOf({ choice }: { choice: ModelChoice }): ChatModelPick {
 }
 
 export const chatUtils = {
-  newChatEvent: 'ap:new-chat',
   choiceOf,
   pickOf,
   reopensSameConversation,
   sanitizeTitle,
+  displayTitle,
   formatToolLabel: ({ part }: { part: AnyToolPart }) =>
     formatToolName({ part }),
   formatToolActionName: formatToolActiveTitle,
@@ -666,8 +853,10 @@ export const chatUtils = {
   mapHistoryToUIMessages,
   extractQuickRepliesFromHistory,
   extractReceiptsFromHistory,
+  extractBatchProgressFromHistory,
   extractImagesFromHistory,
   extractFilesFromHistory,
+  unusedObjectUrls,
   extractBuildsFromHistory,
 };
 

@@ -2,49 +2,43 @@ import {
   AppConnectionValueForAuthProperty,
   PieceAuth,
   Property,
+  tryCatch,
 } from '@activepieces/pieces-framework';
-import { getLists } from './api';
+import { sendyApi } from './api';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 import { AppConnectionType } from '@activepieces/pieces-framework';
 
-export type SendyAuthType = AppConnectionValueForAuthProperty<typeof sendyAuth>;
-
-const markdownDescription = `
-Your sendy domain should be the base URL of your Sendy installation. Example: https://sendy.example.com
-
-Follow these instructions to get your Sendy API Key:
-
-1. Visit the Settings page of your Sendy domain: _https://sendy-domain.com_/settings
-2. Once on the website, locate and click on the API Key and copy it.
-
-Get your Brand ID from the main Brands page. The ID is the first column in the table.
-`;
-
 export const sendyAuth = PieceAuth.CustomAuth({
-  description: markdownDescription,
+  description: `
+To connect Sendy:
+1. **Sendy Domain**: the address of your Sendy installation, e.g. https://sendy.example.com
+2. **API Key**: in Sendy, open **Settings** and copy the API key.
+3. **Brand ID**: on the Brands page, copy the number in the ID column.
+`,
   props: {
     domain: Property.ShortText({
       displayName: 'Sendy Domain',
-      description: 'The domain of your Sendy account',
+      description: 'The address of your Sendy installation.',
+      placeholder: 'https://sendy.example.com',
       required: true,
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
-      description: 'The API key for your Sendy account',
+      description: 'Found under Settings in Sendy.',
       required: true,
     }),
     brandId: Property.ShortText({
       displayName: 'Brand ID',
-      description:
-        'The brand ID that will be associated to this connection. Brand IDs can be found on the main Brands page.',
+      description: 'The brand this connection works with, from the Brands page.',
+      placeholder: '1',
       required: true,
     }),
   },
   validate: async ({ auth }) => {
     try {
       await propsValidation.validateZod(auth, {
-        domain: z.string().check(z.url()),
+        domain: z.string().check(z.url(), z.refine((value) => !/[?#]/.test(value), 'The Sendy Domain must not include a query or fragment.')),
         apiKey: z.string().check(z.minLength(1), z.regex(/^\S+$/)),
         brandId: z.string().check(z.regex(/^[0-9]+$/)),
       });
@@ -58,18 +52,29 @@ export const sendyAuth = PieceAuth.CustomAuth({
     } catch (e) {
       return {
         valid: false,
-        error: (e as Error)?.message,
+        error: e instanceof Error ? e.message : String(e),
       };
     }
   },
   required: true,
 });
 
-const validateAuth = async (auth: SendyAuthType) => {
-  const response = await getLists(auth);
-  if (response.success !== true) {
+async function validateAuth(auth: SendyAuthType) {
+  const { data: response, error } = await tryCatch(() =>
+    sendyApi.getLists({ auth })
+  );
+  if (error) {
+    throw new Error(
+      `Could not connect to Sendy (${error.message.slice(0, 150)}). Please check the Sendy Domain and try again.`
+    );
+  }
+  if (response.success !== true && !NO_LISTS_FOUND.test(String(response.text).trim())) {
     throw new Error(
       `Authentication failed. Please check your domain and API key and try again. ${response.text}`
     );
   }
-};
+}
+
+const NO_LISTS_FOUND = /^(error:\s*)?no lists found\.?$/i;
+
+export type SendyAuthType = AppConnectionValueForAuthProperty<typeof sendyAuth>;

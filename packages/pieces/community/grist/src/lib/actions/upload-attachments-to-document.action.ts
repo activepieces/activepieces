@@ -2,11 +2,7 @@ import { gristAuth } from '../..';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
 import FormData from 'form-data';
-import {
-  AuthenticationType,
-  httpClient,
-  HttpMethod,
-} from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { GristAPIClient } from '../common/helpers';
 import { gristUploadAttachmentOutputSchema } from '../output-schemas';
 
@@ -16,9 +12,25 @@ export const gristUploadAttachmentsToDocumnetAction = createAction({
   outputSchema: gristUploadAttachmentOutputSchema,
   classification: 'WRITE',
   displayName: 'Upload Attachment to Document',
-  description: 'Uploads attachments to specific document.',
+  description: 'Uploads a file to a document so records can use it.',
   audience: 'human',
   aiMetadata: { description: 'Uploads a file as an attachment to a specific Grist document and returns its attachment metadata. Use it to store a file in Grist before referencing it from an attachment-type column; requires the document identifier and a file. Not idempotent — each call uploads a new attachment with a fresh ID.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'location',
+      props: ['workspace_id', 'document_id'],
+    },
+    {
+      key: 'file',
+      display: 'section',
+      label: 'File',
+      icon: 'paperclip',
+      props: ['attachment', 'attachment_name'],
+    },
+  ],
   props: {
     workspace_id: commonProps.workspace_id,
     document_id: commonProps.document_id,
@@ -28,7 +40,8 @@ export const gristUploadAttachmentsToDocumnetAction = createAction({
     }),
     attachment_name: Property.ShortText({
       displayName: 'Attachment Name',
-      description: 'In case you want to change the name of the attachment.',
+      description: "Leave empty to keep the file's own name.",
+      placeholder: 'invoice.pdf',
       required: false,
     }),
   },
@@ -49,18 +62,15 @@ export const gristUploadAttachmentsToDocumnetAction = createAction({
       attachmentName || attachment.filename
     );
 
-    const response = await httpClient.sendRequest<Array<number>>({
-      method: HttpMethod.POST,
-      url: context.auth.props.domain + '/api' + `/docs/${documentId}/attachments`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.props.apiKey,
-      },
-      headers: { ...formData.getHeaders() },
-      body: formData,
-    });
+    const response = await client.makeRequest<number[]>(
+      HttpMethod.POST,
+      `/docs/${documentId}/attachments`,
+      { ...formData.getHeaders() },
+      undefined,
+      formData
+    );
 
-    const attachmentId = response.body[0];
+    const attachmentId = response[0];
 
     const attachmentMetadata = await client.getDocumentAttachmentMetadata(
       documentId,

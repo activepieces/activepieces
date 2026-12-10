@@ -35,7 +35,12 @@ import { BulkPieceSetActions } from './piece-set-bulk-actions';
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 
 export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
-  const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
+  const {
+    pieces,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = piecesHooks.usePieces({
     includeHidden: true,
     isTableQuery: true,
     skipProjectFilter: true,
@@ -233,6 +238,8 @@ export const PieceSetPiecesTable = ({ pieceSet }: PieceSetPiecesTableProps) => {
               <div className="flex items-center justify-end">
                 <Switch
                   {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
+                  data-testid="piece-set-piece-toggle"
+                  aria-label={row.original.displayName}
                   checked={included}
                   onCheckedChange={() => togglePiece(row.original.name)}
                 />

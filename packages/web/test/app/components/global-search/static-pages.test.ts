@@ -8,18 +8,8 @@ import {
 } from '@/app/components/global-search/static-pages';
 
 describe('global search Tiers page', () => {
-  it('shows to platform admins on cloud', () => {
-    expect(
-      staticPageUtils.isVisible({
-        page: tiersPage(),
-        isPlatformAdmin: true,
-        edition: ApEdition.CLOUD,
-      }),
-    ).toBe(true);
-  });
-
-  it.each([ApEdition.ENTERPRISE, ApEdition.COMMUNITY, null])(
-    'stays hidden on %s',
+  it.each([ApEdition.CLOUD, ApEdition.ENTERPRISE])(
+    'shows to platform admins on %s',
     (edition) => {
       expect(
         staticPageUtils.isVisible({
@@ -27,9 +17,19 @@ describe('global search Tiers page', () => {
           isPlatformAdmin: true,
           edition,
         }),
-      ).toBe(false);
+      ).toBe(true);
     },
   );
+
+  it('stays hidden on community', () => {
+    expect(
+      staticPageUtils.isVisible({
+        page: tiersPage(),
+        isPlatformAdmin: true,
+        edition: ApEdition.COMMUNITY,
+      }),
+    ).toBe(false);
+  });
 
   it('stays hidden from non-admins on cloud', () => {
     expect(
@@ -64,6 +64,48 @@ describe('global search AI Usage page', () => {
         edition: ApEdition.COMMUNITY,
       }),
     ).toBe(false);
+  });
+});
+
+describe('global search history entries', () => {
+  it('drops a page entry that is no longer a search page', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-impact', type: 'page' },
+        isPlatformAdmin: true,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps an admin-only page entry for a platform admin', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-platform-analytics', type: 'page' },
+        isPlatformAdmin: true,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(true);
+  });
+
+  it('drops an admin-only page entry for a non-admin', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-platform-analytics', type: 'page' },
+        isPlatformAdmin: false,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps entries that are not pages', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'flow-123', type: 'flow' },
+        isPlatformAdmin: false,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(true);
   });
 });
 

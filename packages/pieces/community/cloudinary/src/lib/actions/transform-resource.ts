@@ -13,28 +13,40 @@ export const transformResource = createAction({
   description: 'Apply transformations (resize, crop, watermark, etc.) to an asset and generate a new URL.',
   audience: 'both',
   aiMetadata: { description: 'Builds a Cloudinary delivery URL for an existing asset with the requested transformations (resize, crop, format, quality, border, rotation, raw string, etc.), and optionally pre-warms the rendered derivative with a HEAD request. Use to produce a transformed image/video link for a known public ID. Idempotent: the same inputs always yield the same URL and no asset is mutated.', idempotent: true },
+  propertyGroups: [
+    { key: 'asset', display: 'section', label: 'Asset', icon: 'file', props: ['resource_type', 'public_ids_dropdown', 'public_id_manual'] },
+    { key: 'resize', display: 'section', label: 'Resize', icon: 'sliders', props: ['width', 'height', 'crop_mode', 'gravity'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'type', props: ['format', 'quality'] },
+    { key: 'style', display: 'section', label: 'Style', icon: 'sliders', props: ['border', 'radius', 'opacity', 'rotation'] },
+  ],
   props: {
     resource_type: resourceTypeDropdown,
-    public_ids_dropdown: publicIdsDropdown,
+    public_ids_dropdown: publicIdsDropdown({
+      displayName: 'Public ID',
+      description: 'Lists your 100 most recent assets; only the first pick is used.',
+    }),
     public_id_manual: Property.ShortText({
-      displayName: 'Manual Public ID',
-      description: 'Or enter public ID manually if not in dropdown',
+      displayName: 'Typed Public ID',
+      description: 'Used when nothing is picked above.',
+      placeholder: 'folder/image-name',
       required: false,
     }),
     
     width: Property.Number({
       displayName: 'Width',
-      description: 'Target width in pixels',
+      description: 'Target width in pixels.',
+      width: 'half',
       required: false,
     }),
     height: Property.Number({
       displayName: 'Height', 
-      description: 'Target height in pixels',
+      description: 'Target height in pixels.',
+      width: 'half',
       required: false,
     }),
     crop_mode: Property.StaticDropdown({
       displayName: 'Crop Mode',
-      description: 'How to handle resizing when aspect ratios differ',
+      description: 'How to fit the asset when the aspect ratio changes.',
       required: false,
       options: {
         options: [
@@ -49,7 +61,7 @@ export const transformResource = createAction({
     }),
     gravity: Property.StaticDropdown({
       displayName: 'Gravity',
-      description: 'Which part to focus on when cropping',
+      description: 'Which part of the asset to keep when cropping.',
       required: false,
       options: {
         options: [
@@ -70,7 +82,7 @@ export const transformResource = createAction({
     
     format: Property.StaticDropdown({
       displayName: 'Output Format',
-      description: 'Convert to this format',
+      description: 'Leave empty to keep the original format.',
       required: false,
       options: {
         options: [
@@ -86,7 +98,7 @@ export const transformResource = createAction({
     }),
     quality: Property.StaticDropdown({
       displayName: 'Quality',
-      description: 'Image quality/compression level',
+      description: 'Compression level. Auto picks the best for the format.',
       required: false,
       options: {
         options: [
@@ -101,42 +113,48 @@ export const transformResource = createAction({
     
     border: Property.ShortText({
       displayName: 'Border',
-      description: 'Add border (e.g., "5px_solid_blue", "10px_solid_#ff0000")',
+      description: 'Width, style and color joined by underscores.',
+      placeholder: '5px_solid_blue',
       required: false,
     }),
     radius: Property.StaticDropdown({
       displayName: 'Border Radius',
-      description: 'Round corners or make circular',
+      description: 'Round the corners, or pick Circle for a round crop.',
       required: false,
       options: {
         options: [
           { label: 'Slight rounding (10px)', value: '10' },
           { label: 'Rounded corners (20px)', value: '20' },
           { label: 'Very rounded (50px)', value: '50' },
-          { label: 'Circle/Oval (max)', value: 'max' },
+          { label: 'Circle', value: 'max' },
         ],
       },
     }),
     opacity: Property.Number({
       displayName: 'Opacity',
-      description: 'Transparency level (0-100, where 100 is opaque)',
+      description: '0 is invisible, 100 is solid.',
+      width: 'half',
       required: false,
     }),
     rotation: Property.Number({
       displayName: 'Rotation',
-      description: 'Rotate image by degrees (0-360)',
+      description: 'Degrees clockwise, 0 to 360.',
+      width: 'half',
       required: false,
     }),
     
     raw_transformation: Property.LongText({
       displayName: 'Raw Transformation',
-      description: 'Advanced: Raw transformation string (e.g., "c_fill,w_300,h_200/e_sepia/r_20"). This will be applied after the above basic transformations.',
+      description: 'A Cloudinary transformation string, applied after the settings above.',
+      placeholder: 'c_fill,w_300,h_200/e_sepia',
+      advanced: true,
       required: false,
     }),
     
     generate_url_only: Property.Checkbox({
       displayName: 'Generate URL Only',
-      description: 'If true, only return the transformation URL. If false, also make a request to generate the transformed asset.',
+      description: 'Turn off to also render the file now, so the first view is fast.',
+      advanced: true,
       required: false,
       defaultValue: true,
     }),
@@ -188,8 +206,8 @@ export const transformResource = createAction({
     
     if (border) transformations.push(`bo_${border}`);
     if (radius) transformations.push(`r_${radius}`);
-    if (opacity !== undefined) transformations.push(`o_${opacity}`);
-    if (rotation !== undefined) transformations.push(`a_${rotation}`);
+    if (opacity !== undefined && opacity !== null) transformations.push(`o_${opacity}`);
+    if (rotation !== undefined && rotation !== null) transformations.push(`a_${rotation}`);
     
     if (raw_transformation) {
       transformations.push(raw_transformation);

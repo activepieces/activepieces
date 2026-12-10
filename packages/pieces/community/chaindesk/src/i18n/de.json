@@ -1,5 +1,5 @@
 {
-  "You can obtain API key from [API Keys settings](https://app.askli.co/settings/api-keys).": "You can obtain API key from [API Keys settings](https://app.askli.co/settings/api-keys).",
+  "You can obtain API key from [API Keys settings](https://app.askli.co/settings/api-keys).": "Den API-Schlüssel kannst du in den [API-Keys-Einstellungen](https://app.askli.co/settings/api-keys) abrufen.",
   "Query Agent": "Abfrage-Agent",
   "Query Datastore": "Abfrage-Datenspeicher",
   "Upload File": "Datei hochladen",
@@ -35,5 +35,7 @@
   "PATCH": "PATCH",
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
-  "HEAD": "HEAD"
+  "HEAD": "HEAD",
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten"
 }

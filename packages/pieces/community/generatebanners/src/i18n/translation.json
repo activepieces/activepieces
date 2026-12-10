@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "Image generation API for banners and social media posts",
+  "Create banners and social media images from templates.": "Create banners and social media images from templates.",
   "Public API Key": "Public API Key",
+  "Shown on your GenerateBanners account page.": "Shown on your GenerateBanners account page.",
   "Secret API Key": "Secret API Key",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
+  "Shown next to the public key; keep it private.": "Shown next to the public key; keep it private.",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n",
   "Render Template": "Render Template",
-  "Render a GenerateBanners template": "Render a GenerateBanners template",
+  "Create an image or PDF from one of your templates.": "Create an image or PDF from one of your templates.",
   "Template": "Template",
-  "File type": "File type",
-  "Variables": "Variables",
-  "Image (jpg)": "Image (jpg)",
-  "Image (png)": "Image (png)",
-  "Document (pdf)": "Document (pdf)"
+  "File Type": "File Type",
+  "Template Fields": "Template Fields",
+  "Its fields appear below once you pick one.": "Its fields appear below once you pick one.",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }

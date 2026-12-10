@@ -1,4 +1,6 @@
+import { AIProviderName } from '@activepieces/core-utils';
 import {
+  AI_PROVIDER_CAPABILITIES,
   AIProviderModelType,
   AIProviderWithoutSensitiveData,
   AiProviderModelScope,
@@ -41,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
@@ -53,7 +56,10 @@ import {
   modelMeta,
 } from '@/features/agents/ai-model/model-meta';
 import { aiProviderApi, aiProviderKeys } from '@/features/platform-admin';
-import { aiProviderQueries } from '@/features/platform-admin/hooks/ai-provider-hooks';
+import {
+  aiProviderMutations,
+  aiProviderQueries,
+} from '@/features/platform-admin/hooks/ai-provider-hooks';
 import { platformModelTierQueries } from '@/features/platform-admin/hooks/platform-model-tier-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
@@ -84,7 +90,10 @@ export function ConfigDetail({
   info: AiProviderInfo;
   projects: Project[];
   isSaving: boolean;
-  onSave: (request: UpdateAIProviderRequest) => Promise<{ error: unknown }>;
+  onSave: (
+    request: UpdateAIProviderRequest,
+    options: { inlineError: boolean },
+  ) => Promise<void>;
   onDelete: () => Promise<unknown>;
   onReplaceCredentials: () => void;
   initialTab?: ConfigDetailTab;
@@ -96,14 +105,35 @@ export function ConfigDetail({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [scopeImpact, setScopeImpact] = useState<KeyScopeImpact[]>([]);
   const { data: tiers } = platformModelTierQueries.useAdminList();
-  const { data: allConfigs } = aiProviderQueries.useAiProviderConfigs();
+  const { data: allConfigs, refetch: refetchConfigs } =
+    aiProviderQueries.useAiProviderConfigs();
   const leavingOnPurpose = useRef(false);
   const saveInFlight = useRef(false);
 
   const manualModels = providerCredentials.usesManualModels({
     provider: config.provider,
   });
-  const { data: models = [], isLoading: isLoadingModels } = useQuery({
+  const syncsModels = config.provider === AIProviderName.LITELLM;
+  const modelTypes = [
+    AIProviderModelType.TEXT,
+    AIProviderModelType.IMAGE,
+    ...(AI_PROVIDER_CAPABILITIES[config.provider].typedEmbeddingModels
+      ? [AIProviderModelType.EMBEDDING]
+      : []),
+  ];
+  const { mutate: refreshModels, isPending: isRefreshing } =
+    aiProviderMutations.useRefreshAiProviderModels({
+      onSuccess: () => refetchConfigs(),
+      onError: (error) => {
+        internalErrorToast({ error, title: t("Couldn't refresh models") });
+      },
+    });
+  const {
+    data: models = [],
+    isLoading: isLoadingModels,
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = useQuery({
     queryKey: aiProviderKeys.configModels(config.id),
     queryFn: () => aiProviderApi.listModelsForConfig(config.id),
     enabled: !manualModels,
@@ -177,40 +207,43 @@ export function ConfigDetail({
       setScopeImpact(impact);
       return;
     }
-    return save();
+    save({ inlineError: false }).catch(() => undefined);
   };
 
-  const save = async (): Promise<boolean> => {
-    const manualConfigParse = manualModels
-      ? ManualProviderConfig.safeParse(config.config)
-      : undefined;
+  const save = async ({ inlineError }: { inlineError: boolean }) => {
+    const manualConfigParse =
+      manualModels || (syncsModels && modelsChanged({ draft, config }))
+        ? ManualProviderConfig.safeParse(config.config)
+        : undefined;
     const manualConfig = manualConfigParse?.success
       ? manualConfigParse.data
       : undefined;
-    if (nameMissing || saveInFlight.current) {
-      return false;
-    }
     saveInFlight.current = true;
     try {
-      const { error } = await onSave({
-        displayName: draft.name.trim(),
-        modelScope: draft.modelScope,
-        modelIds: manualModels
-          ? manualModelIdsToSave({
-              draft,
-              config,
-              sendsConfig: !isNil(manualConfig),
-            })
-          : draft.modelIds,
-        projectScope: draft.projectScope,
-        projectIds: draft.projectIds,
-        ...(manualConfig
-          ? {
-              config: { ...manualConfig, models: draft.models },
-            }
-          : {}),
-      });
-      return error === null || error === undefined;
+      await onSave(
+        {
+          displayName: draft.name.trim(),
+          modelScope: draft.modelScope,
+          modelIds: manualModels
+            ? manualModelIdsToSave({
+                draft,
+                config,
+                sendsConfig: !isNil(manualConfig),
+              })
+            : draft.modelIds,
+          projectScope: draft.projectScope,
+          projectIds: draft.projectIds,
+          ...(manualConfig
+            ? {
+                config: {
+                  ...manualConfig,
+                  models: [...draft.models, ...syncedModelsOf(config)],
+                },
+              }
+            : {}),
+        },
+        { inlineError },
+      );
     } finally {
       saveInFlight.current = false;
     }
@@ -277,22 +310,62 @@ export function ConfigDetail({
                 models={draft.models}
                 suggestedModelIds={suggestedModelIds}
                 tiersByModel={tiersByModel}
+                modelTypes={modelTypes}
+                emptyMessage={t(
+                  'This provider cannot list models automatically — add the model ids you want to expose.',
+                )}
                 onChange={(models) => setDraft({ ...draft, models })}
               />
             </SettingsPanel>
           ) : (
-            <KeyModelList
-              config={config}
-              models={draft.modelScope === 'all' ? models : selectableModels}
-              staleIds={staleIds}
-              tiersByModel={tiersByModel}
-              selection={{
-                modelScope: draft.modelScope,
-                modelIds: draft.modelIds,
-              }}
-              isLoading={isLoadingModels}
-              onChange={(selection) => setDraft({ ...draft, ...selection })}
-            />
+            <div className="flex flex-col gap-4">
+              <KeyModelList
+                config={config}
+                models={draft.modelScope === 'all' ? models : selectableModels}
+                staleIds={staleIds}
+                tiersByModel={tiersByModel}
+                selection={{
+                  modelScope: draft.modelScope,
+                  modelIds: draft.modelIds,
+                }}
+                isLoading={isLoadingModels || isRefreshing}
+                isError={isModelsError}
+                onRetry={refetchModels}
+                action={
+                  syncsModels && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={isRefreshing}
+                      disabled={dirty}
+                      title={dirty ? t('Save your changes first') : undefined}
+                      onClick={() => refreshModels(config.id)}
+                    >
+                      <RefreshCw className="size-4" />
+                      {t('Refresh models')}
+                    </Button>
+                  )
+                }
+                onChange={(selection) => setDraft({ ...draft, ...selection })}
+              />
+              {syncsModels && (
+                <SettingsPanel flush>
+                  <PanelHeader
+                    title={t('Models you add by hand')}
+                    description={t(
+                      'For models LiteLLM does not list, like an embedding model on an older proxy.',
+                    )}
+                  />
+                  <ManualModelList
+                    models={draft.models}
+                    tiersByModel={tiersByModel}
+                    modelTypes={modelTypes}
+                    emptyMessage={t('No models added by hand.')}
+                    onChange={(models) => setDraft({ ...draft, models })}
+                  />
+                </SettingsPanel>
+              )}
+            </div>
           )}
         </TabsContent>
 
@@ -419,13 +492,16 @@ export function ConfigDetail({
               </Button>
             </SettingsRow>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete key")}
+              buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
+              successVerb="deleted"
               open={deleteOpen}
               onOpenChange={setDeleteOpen}
               title={t('Delete {name}', { name: config.name })}
               message={t('Flows and agents that use this key will fail.')}
               entityName={config.name}
               showToast={true}
-              onError={() => undefined}
               controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}
               mutationFn={async () => {
                 await onDelete();
@@ -464,6 +540,7 @@ export function ConfigDetail({
       )}
 
       <ConfirmationDeleteDialog
+        errorTitle={t("Couldn't save key")}
         open={scopeImpact.length > 0}
         onOpenChange={(open) => {
           if (!open) {
@@ -483,12 +560,9 @@ export function ConfigDetail({
         entityName={config.name}
         isDanger={false}
         buttonText={t('Save anyway')}
+        pendingText={t('Saving…')}
         showToast={false}
-        mutationFn={async () => {
-          if (!(await save())) {
-            throw new Error('Saving the key failed');
-          }
-        }}
+        mutationFn={() => save({ inlineError: true })}
       />
 
       <LeaveWithoutSavingDialog
@@ -587,10 +661,36 @@ function draftOf(config: AIProviderWithoutSensitiveData): ConfigDraft {
     modelScope: config.modelScope,
     modelIds: manualModels ? [] : config.modelIds,
     models:
-      manualModels && 'models' in config.config ? config.config.models : [],
+      manualModels || config.provider === AIProviderName.LITELLM
+        ? savedModelsOf(config).filter((model) => model.discovered !== true)
+        : [],
     projectScope: config.projectScope,
     projectIds: config.projectIds,
   };
+}
+
+function modelsChanged({
+  draft,
+  config,
+}: {
+  draft: ConfigDraft;
+  config: AIProviderWithoutSensitiveData;
+}): boolean {
+  return (
+    JSON.stringify(draft.models) !== JSON.stringify(draftOf(config).models)
+  );
+}
+
+function savedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return 'models' in config.config ? config.config.models : [];
+}
+
+function syncedModelsOf(
+  config: AIProviderWithoutSensitiveData,
+): ProviderModelConfig[] {
+  return savedModelsOf(config).filter((model) => model.discovered === true);
 }
 
 function manualModelIdsToSave({

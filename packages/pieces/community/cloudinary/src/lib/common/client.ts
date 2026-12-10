@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import dayjs from 'dayjs';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 import { BasicAuthConnectionValue, CustomAuthConnectionValue } from '@activepieces/pieces-framework';
@@ -86,6 +87,36 @@ export function buildSignedUrl({ auth, path, params }: SignedUrlParams): string 
     return `${BASE_URL}/${cloud_name}${path}?${search.toString()}`;
 }
 
+export async function listResourcePages({ auth, path, queryParams, stopAtOrBefore, maxPages }: ListResourcePagesParams): Promise<Record<string, unknown>[]> {
+    const collected: Record<string, unknown>[] = [];
+    let cursor: string | undefined = undefined;
+    let pagesRead = 0;
+    while (typeof maxPages !== 'number' || pagesRead < maxPages) {
+        pagesRead++;
+        const response: ResourceList = await makeRequest(auth, HttpMethod.GET, path, undefined, {
+            ...queryParams,
+            max_results: 500,
+            next_cursor: cursor,
+        });
+        const resources = response.resources ?? [];
+        collected.push(...resources);
+        if (!response.next_cursor) {
+            break;
+        }
+        const last = resources[resources.length - 1];
+        if (
+            typeof stopAtOrBefore === 'number' &&
+            stopAtOrBefore > 0 &&
+            last !== undefined &&
+            dayjs(String(last['created_at'])).valueOf() <= stopAtOrBefore
+        ) {
+            break;
+        }
+        cursor = response.next_cursor;
+    }
+    return collected;
+}
+
 function toQueryString({ query }: { query?: Record<string, unknown> }): string {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -106,6 +137,14 @@ export type ResourceList = {
     resources: Record<string, unknown>[];
     next_cursor?: string;
     total_count?: number;
+};
+
+type ListResourcePagesParams = {
+    auth: AppConnectionValueForAuthProperty<typeof cloudinaryAuth>;
+    path: string;
+    queryParams?: Record<string, string | number>;
+    stopAtOrBefore?: number;
+    maxPages?: number | undefined;
 };
 
 type SignedUrlParams = {

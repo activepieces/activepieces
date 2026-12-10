@@ -199,8 +199,8 @@ function quoteRequest({
     ...(number ? { QuoteNumber: number } : {}),
     ...dateParam({ key: 'DateFrom', value: dateFrom, field: 'Date From' }),
     ...dateParam({ key: 'DateTo', value: dateTo, field: 'Date To' }),
-    ...dateParam({ key: 'ExpiryDateFrom', value: expiryDateFrom, field: 'Expiry Date From' }),
-    ...dateParam({ key: 'ExpiryDateTo', value: expiryDateTo, field: 'Expiry Date To' }),
+    ...dateParam({ key: 'ExpiryDateFrom', value: expiryDateFrom, field: 'Expiry From' }),
+    ...dateParam({ key: 'ExpiryDateTo', value: expiryDateTo, field: 'Expiry To' }),
   };
   return {
     request: { accessToken, tenantId, url: `${XERO_URLS.api}/Quotes`, key: 'Quotes', queryParams: params },

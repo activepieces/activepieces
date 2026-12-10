@@ -1,3 +1,4 @@
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   PieceSelection,
   PieceSelectionMode,
@@ -5,7 +6,9 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import {
   AdminPage,
@@ -13,7 +16,9 @@ import {
   SettingsPanel,
   SettingsRow,
   adminPageResources,
+  adminSurface,
 } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -21,22 +26,40 @@ import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { api } from '@/lib/api';
 
 import { PieceSetPiecesTable } from './piece-set-pieces-table';
 import { PieceSetProjectsDialog } from './piece-set-projects-dialog';
 import { RequiredActionsTab } from './required-actions-tab';
 import { useRequiredActionsGroupedByPiece } from './use-required-actions-grouped-by-piece';
 
+const PieceSetNotFoundRedirect = () => {
+  useEffect(() => {
+    toast.error(t("Couldn't open piece set"), {
+      id: 'piece-set-not-found',
+      description: t('It may have been deleted.'),
+    });
+  }, []);
+  return <Navigate to="/platform/pieces/piece-sets" replace />;
+};
+
 const PieceSetDetailsPage = () => {
   const { id } = useParams<{ id: string }>();
   const { platform } = platformHooks.useCurrentPlatform();
-  const { data: pieceSet, isLoading } = pieceSetQueries.usePieceSet(id ?? '');
+  const {
+    data: pieceSet,
+    isLoading,
+    isLoadingError,
+    error,
+    refetch,
+  } = pieceSetQueries.usePieceSet(id ?? '');
   const { pieces, isLoading: piecesLoading } = piecesHooks.usePieces({
     includeHidden: true,
     isTableQuery: true,
     skipProjectFilter: true,
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
+  const isNotFound = api.isApError(error, ErrorCode.ENTITY_NOT_FOUND);
 
   const handleToggle = (value: boolean) => {
     if (!pieceSet || !pieces) return;
@@ -56,6 +79,25 @@ const PieceSetDetailsPage = () => {
     return <Navigate to="/platform/pieces/piece-sets" replace />;
   }
 
+  if (isNotFound) {
+    return <PieceSetNotFoundRedirect />;
+  }
+
+  const back = { label: t('Piece Sets'), to: '/platform/pieces/piece-sets' };
+
+  if (isLoadingError) {
+    return (
+      <AdminPage fill>
+        <AdminPageHeader back={back} title={null} />
+        <DataFetchErrorState
+          entity={t('piece set')}
+          onRetry={refetch}
+          className={adminSurface.card}
+        />
+      </AdminPage>
+    );
+  }
+
   if (isLoading || !pieceSet) {
     return (
       <div className="flex items-center justify-center flex-1">
@@ -67,7 +109,7 @@ const PieceSetDetailsPage = () => {
   return (
     <AdminPage fill>
       <AdminPageHeader
-        back={{ label: t('Piece Sets'), to: '/platform/pieces/piece-sets' }}
+        back={back}
         title={pieceSet.name}
         badge={
           pieceSet.isDefault && (
@@ -113,6 +155,7 @@ const PieceSetDetailsPage = () => {
             >
               <Switch
                 {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
+                data-testid="piece-set-include-new-pieces"
                 aria-label={t('Include new pieces')}
                 checked={
                   pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL
@@ -155,11 +198,11 @@ function flipSelectionMode({
 }
 
 function RequiredActionsCountBadge({ pieceSet }: { pieceSet: PieceSet }) {
-  const { actionsInLatestPieceVersionCount: count } =
+  const { actionsInLatestPieceVersionCount: count, isLoadingError } =
     useRequiredActionsGroupedByPiece({
       actions: pieceSet.config.requiredActions.actions,
     });
-  if (count === 0) {
+  if (count === 0 || isLoadingError) {
     return null;
   }
   return (

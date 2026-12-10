@@ -27,6 +27,8 @@ import {
   adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -39,6 +41,7 @@ import { workerGroupsLock, workersQueries } from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { useTimeAgo } from '@/hooks/use-time-ago';
+import { WorkerHealth } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import { SandboxesPopover } from './sandboxes-popover';
@@ -50,7 +53,14 @@ export default function WorkersPage({ section }: WorkersPageProps) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { platform } = platformHooks.useCurrentPlatform();
   const isCloud = edition === ApEdition.CLOUD;
-  const { data: workersData, isLoading } = workersQueries.useWorkerMachines();
+  const {
+    data: workersData,
+    isLoading,
+    isLoadingError,
+    isRefetchError,
+    dataUpdatedAt,
+    refetch,
+  } = workersQueries.useWorkerMachines();
 
   const fleetType = workersData?.[0]?.type;
 
@@ -124,8 +134,21 @@ export default function WorkersPage({ section }: WorkersPageProps) {
         </div>
       )}
 
+      {section === 'health' && isRefetchError && (
+        <RefreshFailedNote updatedAt={dataUpdatedAt} />
+      )}
+
+      {section === 'health' && isLoadingError && (
+        <DataFetchErrorState
+          entity={t('workers')}
+          onRetry={refetch}
+          className={adminSurface.card}
+        />
+      )}
+
       {section === 'health' &&
         !isLoading &&
+        !isLoadingError &&
         (workersData ?? []).length === 0 && (
           <AdminEmpty
             icon={<Server />}
@@ -256,7 +279,9 @@ function WorkerCard({ worker, index }: WorkerCardProps) {
                   )}
             </TooltipContent>
           </Tooltip>
-          <StatusDot tone={isOnline ? 'success' : 'danger'}>
+          <StatusDot
+            status={isOnline ? WorkerHealth.ONLINE : WorkerHealth.OFFLINE}
+          >
             {isOnline ? t('Online') : t('Offline')}
           </StatusDot>
           <WorkerConfigsPopover workerProps={workerProps} />

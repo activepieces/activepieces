@@ -9,7 +9,7 @@ export const deleteTaskAction = createAction({
 	name: 'delete_task',
 	classification: 'DESTRUCTIVE',
 	displayName: 'Delete Task',
-	description: 'Deletes an existing task.',
+	description: 'Deletes a task.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -19,12 +19,12 @@ export const deleteTaskAction = createAction({
 	props: {
 		projectId: projectId({
 			displayName: 'List',
-			description: 'The list the task belongs to.',
+			description: 'The list that holds the task.',
 			required: true,
 		}),
 		taskId: taskId({
-			displayName: 'Task ID',
-			description: 'The ID of the task to delete.',
+			displayName: 'Task',
+			description: 'Shows the open tasks in the chosen list.',
 			required: true,
 		}),
 	},

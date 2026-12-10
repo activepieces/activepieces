@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   Children,
   cloneElement,
@@ -8,15 +9,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 
 import { cn } from '@/lib/utils';
 
 type FileUploadContextValue = {
   isDragging: boolean;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  multiple?: boolean;
-  disabled?: boolean;
 };
 
 const FileUploadContext = createContext<FileUploadContextValue | null>(null);
@@ -27,6 +25,7 @@ export type FileUploadProps = {
   multiple?: boolean;
   accept?: string;
   disabled?: boolean;
+  dropZone: () => HTMLElement | null;
 };
 
 function FileUpload({
@@ -35,10 +34,10 @@ function FileUpload({
   multiple = true,
   accept,
   disabled = false,
+  dropZone,
 }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const dragCounter = useRef(0);
 
   const handleFiles = useCallback(
     (files: FileList) => {
@@ -53,44 +52,59 @@ function FileUpload({
   );
 
   useEffect(() => {
-    const handleDrag = (e: DragEvent) => {
+    const zone = dropZone();
+    if (isNil(zone)) return;
+    const wantsDrop = (e: DragEvent) => !e.defaultPrevented && carriesFiles(e);
+
+    const handleDragOver = (e: DragEvent) => {
+      if (!wantsDrop(e)) return;
       e.preventDefault();
-      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      setIsDragging(true);
     };
 
-    const handleDragIn = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current++;
-      if (e.dataTransfer?.items.length) setIsDragging(true);
-    };
-
-    const handleDragOut = (e: DragEvent) => {
-      handleDrag(e);
-      dragCounter.current--;
-      if (dragCounter.current === 0) setIsDragging(false);
+    const handleDragLeave = (e: DragEvent) => {
+      const to = e.relatedTarget;
+      if (!(to instanceof Node) || !zone.contains(to)) setIsDragging(false);
     };
 
     const handleDrop = (e: DragEvent) => {
-      handleDrag(e);
-      setIsDragging(false);
-      dragCounter.current = 0;
-      if (e.dataTransfer?.files.length) {
-        handleFiles(e.dataTransfer.files);
-      }
+      if (!wantsDrop(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer?.files.length) handleFiles(e.dataTransfer.files);
     };
 
-    window.addEventListener('dragenter', handleDragIn);
-    window.addEventListener('dragleave', handleDragOut);
-    window.addEventListener('dragover', handleDrag);
-    window.addEventListener('drop', handleDrop);
+    const stopDragging = () => setIsDragging(false);
+
+    zone.addEventListener('dragover', handleDragOver);
+    zone.addEventListener('dragleave', handleDragLeave);
+    zone.addEventListener('drop', handleDrop);
+    zone.addEventListener('drop', stopDragging, true);
+    zone.addEventListener('dragend', stopDragging, true);
 
     return () => {
-      window.removeEventListener('dragenter', handleDragIn);
-      window.removeEventListener('dragleave', handleDragOut);
-      window.removeEventListener('dragover', handleDrag);
-      window.removeEventListener('drop', handleDrop);
+      zone.removeEventListener('dragover', handleDragOver);
+      zone.removeEventListener('dragleave', handleDragLeave);
+      zone.removeEventListener('drop', handleDrop);
+      zone.removeEventListener('drop', stopDragging, true);
+      zone.removeEventListener('dragend', stopDragging, true);
+      setIsDragging(false);
     };
-  }, [handleFiles, onFilesAdded, multiple]);
+  }, [handleFiles, dropZone]);
+
+  useEffect(() => {
+    if (!isDragging) return;
+    const stopDragging = () => setIsDragging(false);
+    const stopOnEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') stopDragging();
+    };
+    window.addEventListener('blur', stopDragging);
+    document.addEventListener('keydown', stopOnEscape);
+    return () => {
+      window.removeEventListener('blur', stopDragging);
+      document.removeEventListener('keydown', stopOnEscape);
+    };
+  }, [isDragging]);
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.length) {
@@ -100,9 +114,7 @@ function FileUpload({
   };
 
   return (
-    <FileUploadContext.Provider
-      value={{ isDragging, inputRef, multiple, disabled }}
-    >
+    <FileUploadContext.Provider value={{ isDragging, inputRef }}>
       <input
         type="file"
         ref={inputRef}
@@ -115,6 +127,19 @@ function FileUpload({
       />
       {children}
     </FileUploadContext.Provider>
+  );
+}
+
+function useFileUploadDragging(): boolean {
+  return useContext(FileUploadContext)?.isDragging ?? false;
+}
+
+function carriesFiles(event: DragEvent): boolean {
+  const transfer = event.dataTransfer;
+  if (isNil(transfer)) return false;
+  return (
+    Array.from(transfer.types ?? []).includes('Files') ||
+    Array.from(transfer.items ?? []).some((item) => item.kind === 'file')
   );
 }
 
@@ -160,33 +185,4 @@ function FileUploadTrigger({
   );
 }
 
-type FileUploadContentProps = React.HTMLAttributes<HTMLDivElement>;
-
-function FileUploadContent({ className, ...props }: FileUploadContentProps) {
-  const context = useContext(FileUploadContext);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
-
-  if (!context?.isDragging || !mounted || context?.disabled) {
-    return null;
-  }
-
-  const content = (
-    <div
-      className={cn(
-        'bg-gray-1/80 fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm',
-        'animate-in fade-in-0 slide-in-from-bottom-10 zoom-in-90 duration-150',
-        className,
-      )}
-      {...props}
-    />
-  );
-
-  return createPortal(content, document.body);
-}
-
-export { FileUpload, FileUploadTrigger, FileUploadContent };
+export { FileUpload, FileUploadTrigger, useFileUploadDragging };

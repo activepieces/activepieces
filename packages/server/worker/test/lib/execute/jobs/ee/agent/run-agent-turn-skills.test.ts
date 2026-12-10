@@ -126,6 +126,27 @@ describe('repairing a call in skills mode', () => {
         expect(JSON.stringify(model.doStreamCalls[1]?.prompt)).toContain('next time call ap_lazy_tool with tool: \\"ap_web_search\\"')
     })
 
+    it('decodes an object argument sent as JSON text when a deferred tool is called by name', async () => {
+        const search = vi.fn(async () => SEARCH_RESULT)
+        const explore = vi.fn(async () => SEARCH_RESULT)
+        const model = scriptedModel({ toolCalls: [{ id: 'direct-1', toolName: 'ap_explore_data', input: JSON.stringify({ actionName: 'get_rows', input: '{"a":1}' }) }] })
+
+        await runSkillsTurn({ model, search, explore })
+
+        expect(explore).toHaveBeenCalledWith({ actionName: 'get_rows', input: { a: 1 } }, expect.objectContaining({ toolCallId: 'direct-1' }))
+    })
+
+    it('still rejects an object argument sent as JSON text through ap_lazy_tool', async () => {
+        const search = vi.fn(async () => SEARCH_RESULT)
+        const explore = vi.fn(async () => SEARCH_RESULT)
+        const model = scriptedModel({ toolCalls: [{ id: 'lazy-1', toolName: 'ap_lazy_tool', input: JSON.stringify({ tool: 'ap_explore_data', input: { actionName: 'get_rows', input: '{"a":1}' } }) }] })
+
+        await runSkillsTurn({ model, search, explore })
+
+        expect(explore).not.toHaveBeenCalled()
+        expect(JSON.stringify(model.doStreamCalls[1]?.prompt)).toContain('Invalid input for \\"ap_explore_data\\"')
+    })
+
     it('adds no reminder when the model already called ap_lazy_tool', async () => {
         const search = vi.fn(async () => SEARCH_RESULT)
         const model = scriptedModel({ toolCalls: [{ id: 'lazy-1', toolName: 'ap_lazy_tool', input: '{"tool":"ap_web_search","input":{"query":"more"}}' }] })
@@ -176,7 +197,46 @@ describe('the build phase in skills mode', () => {
     })
 })
 
-async function runSkillsTurn({ model, search }: { model: MockLanguageModelV3, search: () => Promise<typeof SEARCH_RESULT> }): Promise<void> {
+describe('every tool result is bounded once, in the turn', () => {
+    it('cuts a large result through ap_lazy_tool, saves it once, and leaves ap_run_task alone', async () => {
+        const big = { content: [{ type: 'text', text: 'w'.repeat(100_000) }] }
+        const saveFullOutput = vi.fn(async () => 'file_1')
+        const model = scriptedModel({ toolCalls: [
+            { id: 'lazy-1', toolName: 'ap_lazy_tool', input: '{"tool":"ap_web_search","input":{"query":"more"}}' },
+            { id: 'task-1', toolName: 'ap_run_task', input: '{}' },
+        ] })
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'research this' }],
+            tools: {
+                ...fillerTools(),
+                ap_web_search: tool({ description: 'search the web', inputSchema: z.object({ query: z.string() }), execute: async () => big }),
+                ap_run_task: tool({ description: 'run a task', inputSchema: z.object({}), execute: async () => ({ summary: 't'.repeat(100_000) }) }),
+                ap_read_result: tool({ description: 'read result', inputSchema: z.object({}), execute: async () => ({ text: 'ok' }) }),
+            },
+            allToolNames: [...Object.keys(fillerTools()), 'ap_web_search', 'ap_run_task', 'ap_read_result'],
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: {} },
+            saveFullOutput,
+        })
+
+        const afterSearch = JSON.stringify(model.doStreamCalls[1]?.prompt)
+        const afterTask = JSON.stringify(model.doStreamCalls[2]?.prompt)
+        expect(afterSearch).toContain('[Output cut:')
+        expect(afterSearch).not.toContain('w'.repeat(50_000))
+        expect(saveFullOutput).toHaveBeenCalledTimes(1)
+        expect(saveFullOutput).toHaveBeenCalledWith(expect.objectContaining({ fileName: 'ap_web_search-result.json' }))
+        expect(afterTask).toContain('t'.repeat(100_000))
+    })
+})
+
+async function runSkillsTurn({ model, search, explore = vi.fn(async () => SEARCH_RESULT) }: { model: MockLanguageModelV3, search: () => Promise<typeof SEARCH_RESULT>, explore?: () => Promise<typeof SEARCH_RESULT> }): Promise<void> {
     await runAgentTurn({
         models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
         systemPrompt: 'You are a test agent.',
@@ -185,8 +245,9 @@ async function runSkillsTurn({ model, search }: { model: MockLanguageModelV3, se
             ...fillerTools(),
             ap_web_search: tool({ description: 'search the web', inputSchema: z.object({ query: z.string() }), execute: search }),
             ap_research_pieces: tool({ description: 'research pieces', inputSchema: z.object({ query: z.string() }), execute: search }),
+            ap_explore_data: tool({ description: 'explore data', inputSchema: z.object({ actionName: z.string(), input: z.record(z.string(), z.unknown()) }), execute: explore }),
         },
-        allToolNames: [...Object.keys(fillerTools()), 'ap_web_search', 'ap_research_pieces'],
+        allToolNames: [...Object.keys(fillerTools()), 'ap_web_search', 'ap_research_pieces', 'ap_explore_data'],
         tier: TIER,
         phaseState: { phase: 'discovery' },
         abortSignal: new AbortController().signal,

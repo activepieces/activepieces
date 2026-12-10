@@ -25,11 +25,36 @@ export enum NetworkMode {
 }
 
 
+export const SandboxPieceUsage = z.object({
+    pieceName: z.string(),
+    pieceVersion: z.string(),
+    memoryUsageBytes: z.number(),
+})
+
+export type SandboxPieceUsage = z.infer<typeof SandboxPieceUsage>
+
+export const SandboxHeapUsage = z.object({
+    usedBytes: z.number(),
+    limitBytes: z.number(),
+    externalBytes: z.number(),
+})
+
+export type SandboxHeapUsage = z.infer<typeof SandboxHeapUsage>
+
+export const SandboxMemoryUsage = z.object({
+    pieces: z.array(SandboxPieceUsage),
+    heap: SandboxHeapUsage,
+})
+
+export type SandboxMemoryUsage = z.infer<typeof SandboxMemoryUsage>
+
 export const SandboxInformation = z.object({
     sandboxId: z.string(),
     boxId: z.number(),
     busy: z.boolean(),
     memoryUsageBytes: z.number(),
+    sandboxPiecesUsage: z.array(SandboxPieceUsage).default([]),
+    heapUsage: SandboxHeapUsage.optional(),
 })
 
 export type SandboxInformation = z.infer<typeof SandboxInformation>
@@ -139,6 +164,7 @@ export const WorkerSettingsResponse = z.object({
     SSRF_ALLOW_LIST: z.array(z.string()),
     ENFORCE_CONNECTION_PIECE_BINDING: z.boolean(),
     PAGE_ONCALL_WEBHOOK: z.string().optional(),
+    POSTHOG_PROJECT_TOKEN: z.string().nullable().optional(),
     APP_VERSION: z.string().optional(),
     PROJECT_WORKER: z.boolean().optional(),
 })

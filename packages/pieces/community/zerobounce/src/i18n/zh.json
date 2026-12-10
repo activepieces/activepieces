@@ -1,7 +1,9 @@
 {
-  "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.": "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.",
+  "Validate email addresses to reduce bounces and improve deliverability.": "验证电子邮件地址，以减少退信并提高送达率。",
+  "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.": "获取您的 API 密钥：\n1. 登录 [ZeroBounce](https://www.zerobounce.net/members/signin)。\n2. 点击仪表板菜单中的 **API**。\n3. 复制您的密钥，或使用 **+ 创建新的 API Key** 创建一个。",
   "Validate Email": "Validate Email",
+  "Check if an email address is valid and safe to send to.": "检查电子邮件地址是否有效且适合发送。",
   "Email": "电子邮件地址",
-  "Cache Response": "Cache Response",
-  "Store the response in the project store for future use.": "Store the response in the project store for future use."
+  "Cache Response": "缓存响应",
+  "Reuse an earlier result for this address. Saved results never expire.": "重用此地址的先前结果。已保存的结果永不过期。"
 }

@@ -40,12 +40,16 @@ const MIN_RETAINED_RATIO = 0.8
 
 const MAX_TOLERATED_MODEL_LOSS = 2
 
+const ALLOW_MODEL_LOSS = process.env['AP_MODEL_CATALOG_ALLOW_LOSS'] === 'true'
+
 async function main(): Promise<void> {
     const published = await fetchPublishedCatalog()
     const upstream = await fetchUpstream()
     const providers = buildCatalog(upstream)
 
-    assertNotTruncated({ previous: published?.providers, catalog: providers })
+    if (!ALLOW_MODEL_LOSS) {
+        assertNotTruncated({ previous: published?.providers, catalog: providers })
+    }
 
     const catalog: PublishedCatalog = {
         notice: NOTICE,

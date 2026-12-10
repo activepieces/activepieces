@@ -130,14 +130,7 @@ const DestinationForm = ({
 
   const { mutate: saveDestination, isPending: isSaving } =
     eventDestinationsCollectionUtils.useSaveEventDestination({
-      onSuccess: () => {
-        toast.success(t('Success'), {
-          description: isEdit
-            ? t('Destination updated successfully')
-            : t('Destination created successfully'),
-        });
-        leaveAfterSave();
-      },
+      onSuccess: leaveAfterSave,
       onError: (error) => {
         toast.error(t('Error'), {
           description: destinationErrors.describe(error),

@@ -1,4 +1,4 @@
-import { AIProviderName, tryCatch } from '@activepieces/core-utils';
+import { AIProviderName } from '@activepieces/core-utils';
 import {
   AIProviderWithoutSensitiveData,
   PlatformModelTier,
@@ -36,6 +36,7 @@ import { Avatar, AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { internalErrorToast } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
@@ -78,7 +79,7 @@ export function ProvidersTab() {
   const {
     data: providers,
     isLoading,
-    isError: isProvidersError,
+    isLoadingError: isProvidersError,
     refetch,
   } = aiProviderQueries.useAiProviderConfigs();
   const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
@@ -93,16 +94,6 @@ export function ProvidersTab() {
   const { mutateAsync: deleteProvider } =
     aiProviderMutations.useDeleteAiProvider({
       onSuccess: () => refetch(),
-      onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ??
-              data?.message ??
-              'Could not delete this key',
-          ),
-        );
-      },
     });
   const { mutate: recheckProvider, isPending: isRechecking } =
     aiProviderMutations.useRecheckAiProvider({
@@ -116,31 +107,26 @@ export function ProvidersTab() {
         toast.error(label ?? t('Could not reach this provider'));
       },
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ??
-              data?.message ??
-              'Could not check this key',
-          ),
-        );
+        internalErrorToast({ error, title: t("Couldn't check key") });
       },
     });
-  const { mutateAsync: updateProvider, isPending: isSaving } =
+  const onProviderSaved = () => {
+    refetch();
+  };
+  const { mutateAsync: updateProvider, isPending: isUpdating } =
     aiProviderMutations.useUpdateAiProvider({
-      onSuccess: () => {
-        refetch();
-        toast.success(t('Saved'));
-      },
+      onSuccess: onProviderSaved,
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          t(
-            data?.params?.message ?? data?.message ?? 'Could not save this key',
-          ),
-        );
+        internalErrorToast({ error, title: t("Couldn't save key") });
       },
     });
+  const {
+    mutateAsync: updateProviderFromConfirm,
+    isPending: isUpdatingFromConfirm,
+  } = aiProviderMutations.useUpdateAiProvider({
+    onSuccess: onProviderSaved,
+    meta: { inlineError: true },
+  });
 
   const openConfig = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -171,7 +157,6 @@ export function ProvidersTab() {
         queryKey: aiProviderKeys.configModels(),
       }),
     ]);
-    toast.success(t('Saved'));
     if (createdId) {
       openConfig(createdId);
       return;
@@ -205,12 +190,13 @@ export function ProvidersTab() {
           config={activeConfig}
           info={activeInfo}
           projects={projects}
-          isSaving={isSaving}
-          onSave={(request) =>
-            tryCatch(() =>
-              updateProvider({ providerId: activeConfig.id, request }),
-            )
-          }
+          isSaving={isUpdating || isUpdatingFromConfirm}
+          onSave={async (request, { inlineError }) => {
+            const update = inlineError
+              ? updateProviderFromConfirm
+              : updateProvider;
+            await update({ providerId: activeConfig.id, request });
+          }}
           onDelete={() => deleteProvider(activeConfig.id)}
           onReplaceCredentials={() => openReplaceCredentials(activeConfig)}
           initialTab={
@@ -261,6 +247,7 @@ export function ProvidersTab() {
         {!locked && (
           <Button
             onClick={() => openConnect()}
+            data-testid="ai-provider-add-key"
             {...adminControl(AdminControl.AI_PROVIDER_KEY_OPEN)}
           >
             <Plus className="size-4" />
@@ -520,13 +507,16 @@ function ConfigRow({
           <ChevronRight className="size-4 text-gray-11 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-gray-12" />
         )}
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't delete key")}
+          buttonText={t('Delete')}
+          pendingText={t('Deleting…')}
+          successVerb="deleted"
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
           title={t('Delete {name}', { name: config.name })}
           message={t('Flows and agents that use this key will fail.')}
           entityName={config.name}
           showToast={true}
-          onError={() => undefined}
           controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}
           mutationFn={async () => {
             await onDelete();
@@ -647,7 +637,6 @@ function ProviderTileGrid({
         <ProviderTile
           key={info.provider}
           info={info}
-          recommended={RECOMMENDED_PROVIDERS.includes(info.provider)}
           onConnect={() => onConnect(info.provider)}
         />
       ))}
@@ -657,11 +646,9 @@ function ProviderTileGrid({
 
 function ProviderTile({
   info,
-  recommended,
   onConnect,
 }: {
   info: AiProviderInfo;
-  recommended: boolean;
   onConnect: () => void;
 }) {
   return (
@@ -671,7 +658,6 @@ function ProviderTile({
       className={cn(
         adminSurface.card,
         'group flex min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-8',
-        recommended && 'border-accent-8',
       )}
       {...adminControl(AdminControl.AI_PROVIDER_OPEN)}
     >
@@ -754,11 +740,6 @@ const CONFIG_TAB_PARAM = 'tab';
 
 const PROVIDER_FACES_SHOWN = 5;
 
-const RECOMMENDED_PROVIDERS: AIProviderName[] = [
-  AIProviderName.ANTHROPIC,
-  AIProviderName.OPENAI,
-];
-
 const PROVIDERS_BY_IMPORTANCE: AIProviderName[] = [
   AIProviderName.ANTHROPIC,
   AIProviderName.OPENAI,
@@ -778,5 +759,6 @@ const PROVIDERS_BY_IMPORTANCE: AIProviderName[] = [
   AIProviderName.MINIMAX,
   AIProviderName.ZAI,
   AIProviderName.CLOUDFLARE_GATEWAY,
+  AIProviderName.LITELLM,
   AIProviderName.CUSTOM,
 ];

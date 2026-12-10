@@ -207,7 +207,11 @@ export function transformTableColumnValues({
     const columnType = column.fields.type;
     const columnValue = tableColumnValues[columnId];
 
-    if (columnValue !== undefined && columnValue !== '') {
+    if (
+      columnValue !== undefined &&
+      columnValue !== null &&
+      columnValue !== ''
+    ) {
       if (columnType === 'Attachments') {
         const attachmentsArray = Array.isArray(columnValue)
           ? columnValue

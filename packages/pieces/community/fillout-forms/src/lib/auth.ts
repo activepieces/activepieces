@@ -12,7 +12,7 @@ export const filloutFormsAuth = PieceAuth.SecretText({
 4. Paste it here.`,
 	validate: async ({ auth }) => {
 		try {
-			await makeRequest(auth, HttpMethod.GET, '/forms', undefined);
+			await makeRequest({ apiKey: auth, method: HttpMethod.GET, path: '/forms' });
 			return { valid: true };
 		} catch (error: any) {
 			return {
