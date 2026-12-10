@@ -91,6 +91,7 @@ export function AdminDataTable<
         })}
         hidePagination={hideFooter}
         emptyStateIcon={emptyStateIcon}
+        toolbarClassName="px-0 pt-0 pb-4"
       />
     </div>
   );

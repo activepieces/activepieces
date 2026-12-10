@@ -158,7 +158,7 @@ export function EnterprisePlanIndicator() {
     >
       <IndicatorLabel
         title={t('Enterprise plan')}
-        detail={t('Talk to sales')}
+        detail={t('Contact sales')}
         warn={false}
       />
     </a>

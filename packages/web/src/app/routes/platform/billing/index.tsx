@@ -142,14 +142,11 @@ function PlanTab({ platform, info }: PlanTabProps) {
             title={t('Current subscription')}
             description={
               <div className="flex flex-col gap-2">
-                <span>
-                  {t('Your current plan is {plan}.', {
-                    plan: info.autumnPlanName ?? t('Free'),
-                  })}{' '}
-                  {t(
-                    'Upgrade anytime to get more credits and unlock features.',
-                  )}
-                </span>
+                {info.plan.plan !== PlanName.ENTERPRISE && (
+                  <span>
+                    {t('Upgrade to get more credits and unlock features.')}
+                  </span>
+                )}
                 <LinkButton
                   {...adminControl(AdminControl.BILLING_PLANS_OPEN)}
                   onClick={openDialog}

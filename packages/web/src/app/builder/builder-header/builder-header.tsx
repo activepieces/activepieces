@@ -245,7 +245,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
   return (
     <header className="@container select-none border-b border-gray-6 bg-gray-1">
       <div className="flex h-12 items-center gap-4 px-2 @max-xl:gap-2">
-        <div className="flex min-w-0 grow items-center gap-1">
+        <div className="flex min-w-8 grow items-center gap-1">
           {embedState.isEmbedded && <HomeButton />}
           {showBack && !embedState.disableNavigationInBuilder && (
             <Tooltip>
@@ -288,7 +288,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
           </nav>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 @max-xl:gap-1">
+        <div className="flex min-w-0 items-center gap-2 @max-xl:gap-1">
           {showConnections && (
             <ReconnectNeededChip onClick={() => setConnectionsOpen(true)} />
           )}
@@ -314,7 +314,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
           </div>
           {showOnSwitch && (
             <div
-              className={cn('border-l border-gray-6 pl-3', {
+              className={cn('shrink-0 border-l border-gray-6 pl-3', {
                 'border-0 pl-0': isNarrow,
               })}
             >
