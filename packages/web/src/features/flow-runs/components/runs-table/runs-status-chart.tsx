@@ -1,17 +1,11 @@
 import { t } from 'i18next';
-import { CircleHelp } from 'lucide-react';
-import { useEffect, useState, useCallback } from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import {
   flowRunQueries,
   RunStatusCategory,
@@ -19,9 +13,9 @@ import {
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
-const DONUT_SIZE = 20;
-const DONUT_RADIUS = 6;
-const DONUT_STROKE = 2.5;
+const DONUT_SIZE = 16;
+const DONUT_RADIUS = 5.5;
+const DONUT_STROKE = 2;
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 const DONUT_CENTER = DONUT_SIZE / 2;
 
@@ -78,100 +72,94 @@ function MiniDonut({
 
 function RunsStatusChart() {
   const { categories, total, refetch } = flowRunQueries.useRunStats();
-  const [open, setOpen] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  const handleOpenChange = useCallback(
-    (v: boolean) => {
-      setOpen(v);
-      if (v) {
-        refetch();
-      } else {
-        setIsVisible(false);
-      }
-    },
-    [refetch],
-  );
-
-  useEffect(() => {
-    if (open) {
-      requestAnimationFrame(() => setIsVisible(true));
-    }
-  }, [open]);
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover
+      onOpenChange={(open) => {
+        if (open) {
+          refetch();
+        }
+      }}
+    >
       <PopoverTrigger asChild>
-        <button className="flex items-center gap-2 px-3 py-1.5 border border-dashed rounded-md hover:bg-gray-4 transition-colors text-sm text-gray-11">
+        <Button variant="outline" size="sm">
           <MiniDonut categories={categories} total={total} />
-          {t('Queue Status')}
-        </button>
+          {t('Queue status')}
+        </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-4">
+      <PopoverContent align="end" className="w-72 p-4">
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <p className="text-sm font-medium">{t('Current Queue Status')}</p>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <CircleHelp className="size-3.5 text-gray-11" />
-                </TooltipTrigger>
-                <TooltipContent side="top">
-                  {t('Showing results from the last 7 days')}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-            <p className="text-xs text-gray-11">
-              {t('Total Runs')}: {formatUtils.formatNumberCompact(total)}
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-sm font-medium text-gray-12">
+              {t('Last 7 days')}
+            </p>
+            <p className="text-xs text-gray-11 tabular-nums">
+              {t('{count, plural, =1 {1 run} other {# runs}}', {
+                count: total,
+              })}
             </p>
           </div>
 
           {total === 0 ? (
-            <p className="text-sm text-gray-11">{t('There are no runs')}</p>
+            <p className="text-sm text-gray-11">{t('No runs in this period')}</p>
           ) : (
             <>
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-3">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-gray-3">
                 {categories.map((cat) => (
                   <div
                     key={cat.label}
                     className={cn('bg-current', cat.className)}
-                    style={{
-                      width: isVisible ? `${(cat.count / total) * 100}%` : '0%',
-                      transition: 'width 600ms ease-out',
-                    }}
+                    style={{ width: `${(cat.count / total) * 100}%` }}
                   />
                 ))}
               </div>
-
-              <div className="flex flex-col gap-1.5">
+              <ul className="flex flex-col gap-2">
                 {categories.map((cat) => (
-                  <div
+                  <li
                     key={cat.label}
-                    className="flex items-center justify-between text-xs"
+                    className="flex items-center justify-between text-sm"
                   >
-                    <div className="flex items-center gap-2">
-                      <div
+                    <span className="flex items-center gap-2 text-gray-12">
+                      <span
+                        aria-hidden
                         className={cn(
-                          'size-2.5 rounded-full bg-current',
+                          'size-2 rounded-full bg-current',
                           cat.className,
                         )}
                       />
-                      <span>
-                        {formatUtils.convertEnumToHumanReadable(cat.label)}
-                      </span>
-                    </div>
-                    <span className="font-medium tabular-nums">
+                      {categoryLabel(cat.label)}
+                    </span>
+                    <span className="text-gray-11 tabular-nums">
                       {formatUtils.formatNumberCompact(cat.count)}
                     </span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </>
           )}
         </div>
       </PopoverContent>
     </Popover>
   );
+}
+
+function categoryLabel(label: RunStatusCategory['label']): string {
+  switch (label) {
+    case 'Succeeded':
+      return t('Succeeded');
+    case 'Failed':
+      return t('Failed');
+    case 'Running':
+      return t('Running');
+    case 'Queued':
+      return t('Queued');
+    case 'Paused':
+      return t('Paused');
+    case 'Timed out':
+      return t('Timed out');
+    case 'Stopped':
+      return t('Stopped');
+  }
 }
 
 export { RunsStatusChart };

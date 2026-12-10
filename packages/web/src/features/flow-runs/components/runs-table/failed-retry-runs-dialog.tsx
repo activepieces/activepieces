@@ -14,7 +14,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { FlowRunStatusIcon } from '@/features/flow-runs/components/flow-run-status-icon';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
-import { formatUtils } from '@/lib/format-utils';
+import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { useNewWindow } from '@/lib/navigation-utils';
 
 type FailedRetryRunsDialogProps = {
@@ -36,7 +36,7 @@ export const FailedRetryRunsDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('Failed Retries')}</DialogTitle>
+          <DialogTitle>{t("Runs that couldn't be retried")}</DialogTitle>
         </DialogHeader>
         <ScrollArea className="max-h-[400px]">
           <ul className="flex flex-col gap-3 pr-3">
@@ -54,7 +54,7 @@ export const FailedRetryRunsDialog = ({
                       />
                       <span className="truncate">
                         {t('Previous status')}:{' '}
-                        {formatUtils.convertEnumToHumanReadable(run.status)}
+                        {flowRunUtils.getStatusLabel(run.status)}
                       </span>
                     </div>
                     <p className="text-xs text-gray-11">

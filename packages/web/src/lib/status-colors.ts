@@ -49,7 +49,6 @@ function colorsOf(status: Status): StatusColors {
       return SUCCESS;
     case FlowRunStatus.FAILED:
     case FlowRunStatus.INTERNAL_ERROR:
-    case FlowRunStatus.TIMEOUT:
     case FlowRunStatus.QUOTA_EXCEEDED:
     case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
     case FlowRunStatus.LOG_SIZE_EXCEEDED:
@@ -69,6 +68,7 @@ function colorsOf(status: Status): StatusColors {
     case ChatStatus.FAILED:
     case SaveBarStatus.FAILED:
       return DANGER;
+    case FlowRunStatus.PAUSED:
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
     case HandlerFlowStatus.DRAFT:
@@ -84,8 +84,8 @@ function colorsOf(status: Status): StatusColors {
     case ChatStatus.NEEDS_YOU:
       return ACCENT;
     case FlowRunStatus.QUEUED:
-    case FlowRunStatus.PAUSED:
     case FlowRunStatus.CANCELED:
+    case FlowRunStatus.TIMEOUT:
     case StepOutputStatus.PAUSED:
     case AppConnectionStatus.MISSING:
     case FlowApprovalRequestState.PENDING:

@@ -122,7 +122,7 @@ export const FailedStepDialog = ({
               }
             >
               <ArrowRight className="size-4" />
-              {t('Go to run')}
+              {t('Open run')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -158,7 +158,7 @@ export const FailedStepDialog = ({
               status={run.status}
               className="size-4 shrink-0"
             />
-            <span className="truncate">{flowName || t('Run Failed')}</span>
+            <span className="truncate">{flowName || t('Run failed')}</span>
           </DialogTitle>
           <DialogDescription className="text-xs">
             {failureTimestamp
@@ -202,7 +202,7 @@ export const FailedStepDialog = ({
             }
           >
             <ArrowRight className="size-4" />
-            {t('Go to run')}
+            {t('Open run')}
           </Button>
         </DialogFooter>
       </DialogContent>
