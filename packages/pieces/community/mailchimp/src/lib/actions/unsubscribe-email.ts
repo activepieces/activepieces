@@ -78,25 +78,25 @@ export const unsubscribeEmail = createAction({
       operation: 'unsubscribe email',
     });
     const allErrors = result.errors ?? [];
-    const errors = updateExisting ? allErrors : allErrors.filter((item) => item.error_code !== 'ERROR_CONTACT_EXISTS');
-    if (errors.length > 0) {
-      const detail = errors
+    const blocking = updateExisting ? allErrors : allErrors.filter((item) => item.error_code !== 'ERROR_CONTACT_EXISTS');
+    if (blocking.length > 0) {
+      const detail = blocking
         .map((item) => [item.email_address, item.error_code, item.error].filter((part) => typeof part === 'string' && part.length > 0).join(': '))
         .join('; ');
       throw new MailchimpApiError({
         message: `Mailchimp did not unsubscribe ${email}: ${detail}`,
         status: 400,
-        responseBody: { errors },
+        responseBody: { errors: blocking },
       });
     }
     return {
       success: true,
-      message: allErrors.length > errors.length
+      message: allErrors.length > blocking.length
         ? `Email ${email} is already in the audience and was left unchanged (Update Existing is off)`
         : `Email ${email} has been unsubscribed`,
       new_members: result.new_members ?? [],
       updated_members: result.updated_members ?? [],
-      errors,
+      errors: allErrors,
       total_created: result.total_created ?? 0,
       total_updated: result.total_updated ?? 0,
       error_count: result.error_count ?? 0,

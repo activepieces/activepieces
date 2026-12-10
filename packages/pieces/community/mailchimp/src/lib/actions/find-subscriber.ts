@@ -180,7 +180,7 @@ function found({
       email_address: primary.email_address,
       status: primary.status,
       list_id: primary.list_id,
-      list_name: primary.list_name,
+      ...(primary.list_name !== null ? { list_name: primary.list_name } : {}),
       full_name: fullName.length > 0 ? fullName : 'N/A',
       company: mergeText({ record: primary, key: 'COMPANY' }) ?? 'N/A',
       phone: mergeText({ record: primary, key: 'PHONE' }) ?? 'N/A',

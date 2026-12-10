@@ -62,6 +62,23 @@ describe('find_subscriber', () => {
     expect(result.search_summary.search_errors).toEqual([{ list_id: 'L1', list_name: 'One', error: expect.stringContaining('HTTP 403') }]);
   });
 
+  test('without a list, failed audiences are reported when nothing matches', async () => {
+    route({
+      'GET /lists': { status: 200, body: { lists: [{ id: 'L1', name: 'One' }, { id: 'L2', name: 'Two' }], total_items: 2 } },
+      [`GET /lists/L1/members/${HASH}`]: { status: 403, body: { title: 'Forbidden' } },
+    });
+    const result = await findSubscriber.run(ctx({ email: 'ada@ap.test' }));
+    expect(result).toMatchObject({ found: false });
+    expect(result.search_summary).toMatchObject({ lists_searched: 2, search_errors: [{ list_id: 'L1' }] });
+  });
+
+  test('missing or invalid dates read N/A, as before', async () => {
+    route({ [`GET /lists/L1/members/${HASH}`]: { status: 200, body: { id: HASH, email_address: 'ada@ap.test', status: 'subscribed', list_id: 'L1', timestamp_signup: '', last_changed: 'not a date' } } });
+    const result = await findSubscriber.run(ctx({ list_id: 'L1', email: 'ada@ap.test' }));
+    expect(result.primary_subscriber).toMatchObject({ member_since: 'N/A', last_activity: 'N/A', member_since_iso: null });
+    expect(result.primary_subscriber).not.toHaveProperty('list_name');
+  });
+
   test('without a list, the step fails when every audience fails', async () => {
     route({
       'GET /lists': { status: 200, body: { lists: [{ id: 'L1', name: 'One' }], total_items: 1 } },
