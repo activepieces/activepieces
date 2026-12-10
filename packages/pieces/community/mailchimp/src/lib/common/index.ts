@@ -114,11 +114,11 @@ export const mailchimpCommon = {
           disabled: false,
           options,
         };
-      } catch {
+      } catch (error) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Failed to load campaigns. Check your connection.',
+          placeholder: error instanceof Error ? error.message : 'Failed to load campaigns. Check your connection.',
         };
       }
     },

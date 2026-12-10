@@ -111,6 +111,7 @@ export const mailchimpOutputSchemas = {
       { key: 'note_id', label: 'Note ID', format: 'number' },
       { key: 'note_content', label: 'Note' },
       { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: '_links', label: 'Links', labelKey: 'rel', listItems: [{ key: 'rel', label: 'Relation' }, { key: 'href', label: 'URL', format: 'url' }, { key: 'method', label: 'Method' }] },
     ],
   },
   tagChange: {

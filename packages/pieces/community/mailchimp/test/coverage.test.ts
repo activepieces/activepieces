@@ -178,7 +178,19 @@ describe('dropdowns', () => {
     const options = mailchimpCommon.mailChimpSegmentIdDropdown.options;
     expect(await options({ auth: { access_token: 'TKN' }, list_id: '' }, ctx({}))).toMatchObject({ disabled: true, placeholder: 'Select an audience first' });
     route({ 'GET /lists/L1/segments': { status: 200, body: { segments: [{ id: 7, name: 'VIP', type: 'static' }], total_items: 1 } } });
+    const seen = route({ 'GET /lists/L1/segments': { status: 200, body: { segments: [{ id: 7, name: 'VIP', type: 'static' }], total_items: 1 } } });
     expect(await options({ auth: { access_token: 'TKN' }, list_id: 'L1' }, ctx({}))).toEqual({ disabled: false, options: [{ label: 'VIP (static)', value: '7' }] });
+    expect(seen[0].query.get('type')).toBe('static');
+  });
+
+  test('campaign dropdown pages past 1000 campaigns and shows the vendor error', async () => {
+    const page = (start: number, size: number) => Array.from({ length: size }, (_, i) => ({ id: `C${start + i}`, settings: { title: `T${start + i}` }, status: 'sent' }));
+    const seen = route({ 'GET /campaigns': [{ status: 200, body: { campaigns: page(0, 1000), total_items: 1500 } }, { status: 200, body: { campaigns: page(1000, 500), total_items: 1500 } }] });
+    const result = await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}));
+    expect(result.options).toHaveLength(1500);
+    expect(seen.map((call) => call.query.get('offset'))).toEqual(['0', '1000']);
+    route({ 'GET /campaigns': { status: 403, body: { title: 'Forbidden', detail: 'No access' } } });
+    expect(await mailchimpCommon.mailChimpCampaignIdDropdown.options({ auth: { access_token: 'TKN' } }, ctx({}))).toMatchObject({ disabled: true, placeholder: expect.stringContaining('HTTP 403') });
   });
 
   test('optional list dropdown is optional, lists audiences, and shows errors disabled', async () => {

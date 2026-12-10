@@ -83,6 +83,9 @@ describe('resolve helpers', () => {
     expect(await resolveAudienceAi.run(ctx({ name: 'Newsletter' }))).toMatchObject({ found: true, id: 'L2', ambiguous: false });
     route({ 'GET /lists': { status: 200, body: { lists: [{ id: 'L1', name: 'News A' }, { id: 'L2', name: 'News B' }], total_items: 2 } } });
     expect(await resolveAudienceAi.run(ctx({ name: 'news' }))).toMatchObject({ found: true, id: 'L1', ambiguous: true, candidates: 'News B (L2)' });
+    route({ 'GET /lists': { status: 200, body: { lists: Array.from({ length: 13 }, (_, i) => ({ id: `L${i}`, name: `News ${i}` })), total_items: 13 } } });
+    const many = await resolveAudienceAi.run(ctx({ name: 'news' }));
+    expect(many.candidates).toMatch(/ and 2 more$/);
   });
 
   test('resolve_segment returns found:false when nothing matches', async () => {
