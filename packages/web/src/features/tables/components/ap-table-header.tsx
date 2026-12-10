@@ -395,17 +395,17 @@ function TableMeta({
   const fieldsNearLimit =
     !!maxFields && fieldsCount >= maxFields * NEAR_LIMIT_RATIO;
   const records = recordsNearLimit
-    ? t('{count} of {max} records', {
-        count: recordsCount.toLocaleString(),
-        max: maxRecords!.toLocaleString(),
+    ? t('{current} of {limit} records', {
+        current: recordsCount.toLocaleString(),
+        limit: maxRecords?.toLocaleString(),
       })
     : t('{count, plural, =1 {1 record} other {# records}}', {
         count: recordsCount,
       });
   const fields = fieldsNearLimit
-    ? t('{count} of {max} fields', {
-        count: fieldsCount,
-        max: maxFields,
+    ? t('{current} of {limit} fields', {
+        current: fieldsCount,
+        limit: maxFields,
       })
     : t('{count, plural, =1 {1 field} other {# fields}}', {
         count: fieldsCount,
