@@ -65,7 +65,6 @@ const STATUS_CATEGORIES = [
     statuses: [
       FlowRunStatus.FAILED,
       FlowRunStatus.INTERNAL_ERROR,
-      FlowRunStatus.TIMEOUT,
       FlowRunStatus.MEMORY_LIMIT_EXCEEDED,
       FlowRunStatus.QUOTA_EXCEEDED,
       FlowRunStatus.LOG_SIZE_EXCEEDED,
@@ -88,9 +87,14 @@ const STATUS_CATEGORIES = [
     className: 'text-warning-9',
   },
   {
-    label: 'Canceled',
+    label: 'Timed out',
+    statuses: [FlowRunStatus.TIMEOUT],
+    className: 'text-gray-11',
+  },
+  {
+    label: 'Stopped',
     statuses: [FlowRunStatus.CANCELED],
-    className: 'text-gray-9',
+    className: 'text-gray-8',
   },
 ] as const;
 

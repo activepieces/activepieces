@@ -57,13 +57,6 @@ vi.mock('@/hooks/authorization-hooks', () => ({
   useIsPlatformAdmin: () => session.isAdmin,
 }));
 
-vi.mock(
-  '@/app/components/project-layout/project-dashboard-layout-header',
-  () => ({
-    ProjectDashboardLayoutHeader: () => null,
-  }),
-);
-
 vi.mock('@/components/ui/sidebar-shadcn', () => ({
   SidebarInset: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));

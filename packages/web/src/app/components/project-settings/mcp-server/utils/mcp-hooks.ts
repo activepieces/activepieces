@@ -23,11 +23,14 @@ export const mcpHooks = {
     });
 
     const projectIds = data?.projectIds ?? null;
+    const reachesMcp =
+      !isReachRefused(error) && (isNil(projectIds) || projectIds.length > 0);
     return {
       projectIds,
       isResolved: enabled && !isLoading,
-      reachesMcp:
-        !isReachRefused(error) && (isNil(projectIds) || projectIds.length > 0),
+      reachesMcp,
+      reachesProject: (projectId: string) =>
+        reachesMcp && (isNil(projectIds) || projectIds.includes(projectId)),
     };
   },
 
@@ -83,4 +86,5 @@ type McpReach = {
   projectIds: string[] | null;
   isResolved: boolean;
   reachesMcp: boolean;
+  reachesProject: (projectId: string) => boolean;
 };

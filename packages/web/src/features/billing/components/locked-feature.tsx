@@ -5,7 +5,7 @@ import {
   SalesLinkLocationInWebApp,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { UserRound, Check, Gem } from 'lucide-react';
+import { UserRound, Check, Gem, Lock } from 'lucide-react';
 import { ReactNode } from 'react';
 
 import { Badge } from '@/components/ui/badge';
@@ -322,7 +322,7 @@ export function PlanBadge({
 }
 
 export function LockedGem({ className }: LockedGemProps) {
-  return <Gem aria-hidden className={cn('size-3.5 shrink-0', className)} />;
+  return <Lock aria-hidden className={cn('size-3.5 shrink-0', className)} />;
 }
 
 function UsageBar({ used, limit }: { used: number; limit: number }) {

@@ -20,7 +20,7 @@ import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { StepStatusIcon, flowRunUtils } from '@/features/flow-runs';
+import { RunStatus, StepStatusIcon, flowRunUtils } from '@/features/flow-runs';
 import {
   isTimelineEmpty,
   TimelineBar,
@@ -37,7 +37,6 @@ import { useBuilderStateContext } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { BatchChildContextStrip } from '../run-details/batch-child-context-strip';
 
-import { RunStatusLabel } from './run-status-label';
 
 export const RunSummaryPanel = () => {
   const [run, flowVersion, publishedVersionId, loopsIndexes, selectStepByName] =
@@ -92,7 +91,7 @@ export const RunSummaryPanel = () => {
           <BatchChildContextStrip />
           <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-3 text-sm">
             <SummaryRow label={t('Status')}>
-              <RunStatusLabel status={run.status} />
+              <RunStatus status={run.status} />
             </SummaryRow>
             {run.startTime && (
               <SummaryRow label={t('Started')}>

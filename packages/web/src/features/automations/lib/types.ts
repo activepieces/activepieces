@@ -43,3 +43,5 @@ export type FolderContent = {
 };
 
 export type AutomationsSort = 'default' | 'name-asc' | 'name-desc';
+
+export type AutomationsKind = 'flow' | 'table';

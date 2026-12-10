@@ -227,7 +227,6 @@
   --shadow-rest: var(--rest);
   --shadow-lift: var(--lift);
   --shadow-over: var(--over);
-  --shadow-glow-primary: var(--glow-primary);
   @keyframes primary-color-pulse {
     from {
       color: var(--accent-9);
@@ -495,6 +494,16 @@
   }
 }
 
+:root {
+  --dur-micro: 100ms;
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-move: 300ms;
+  --ease-ap-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ap-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 /* You can add global styles to this file, and also import other style files */
 @layer base {
   input[type='number']::-webkit-inner-spin-button,
@@ -655,7 +664,7 @@
     --cast-08: color-mix(in oklab, var(--gray-12), transparent 92%);
     --cast-10: color-mix(in oklab, var(--gray-12), transparent 90%);
     --cast-20: color-mix(in oklab, var(--gray-12), transparent 80%);
-    --edge: 0 0 0 1px var(--gray-4);
+    --edge: 0 0 0 1px var(--gray-6);
     --panel-shadow:
       2px 0 4px -2px var(--cast-06), 0 2px 4px -2px var(--cast-06);
     --rest:
@@ -667,9 +676,6 @@
     --over:
       0 0 0 1px var(--cast-10), 0 4px 8px -4px var(--cast-10),
       0 16px 32px -12px var(--cast-20);
-    --glow-primary: 0 12px 40px -12px color-mix(in oklab, var(--accent-9), transparent 78%);
-    --ai-sheen: color-mix(in oklab, var(--accent-9) 20%, transparent);
-    --ai-sheen-base: color-mix(in oklab, var(--accent-9) 6%, transparent);
   }
 
   [data-theme='dark'] {
@@ -817,10 +823,7 @@
     --cast-08: oklch(100% 0 0 / 6%);
     --cast-10: oklch(100% 0 0 / 9%);
     --cast-20: oklch(0% 0 0 / 45%);
-    --glow-primary: 0 12px 40px -12px color-mix(in oklab, var(--accent-9), transparent 65%);
-    --ai-sheen: color-mix(in oklab, var(--accent-10) 32%, transparent);
-    --ai-sheen-base: color-mix(in oklab, var(--accent-10) 10%, transparent);
-    --edge: 0 0 0 1px var(--gray-4);
+    --edge: 0 0 0 1px var(--gray-6);
     --panel-shadow:
       0 0 0 1px color-mix(in oklab, var(--gray-12), transparent 92%),
       2px 0 4px -2px oklch(0% 0 0 / 45%), 0 2px 4px -2px oklch(0% 0 0 / 45%);
@@ -1375,33 +1378,13 @@
   }
 }
 
-.ap-ai-sheen {
+.ap-ai-highlight {
   position: absolute;
   inset: 0;
   z-index: 1;
-  overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
-}
-
-.ap-ai-sheen-base {
-  position: absolute;
-  inset: 0;
-  background: var(--ai-sheen-base);
-}
-
-.ap-ai-sheen-band {
-  position: absolute;
-  top: -30%;
-  bottom: -30%;
-  left: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--ai-sheen) 50%,
-    transparent 100%
-  );
-  will-change: transform;
+  background: var(--accent-3);
 }
 
 @keyframes chat-switcher-in {

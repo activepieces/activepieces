@@ -172,7 +172,7 @@ export const MembersSettings = () => {
             onClick={() => setInviteOpen(true)}
             data-testid="project-members-add-button"
           >
-            {t('Add Members')}
+            {t('Invite members')}
           </AnimatedIconButton>
         )}
       </div>

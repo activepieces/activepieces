@@ -11,7 +11,7 @@ import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
 import { RunRetryMenu } from '../run-view/run-retry-menu';
-import { RunStatusLabel } from '../run-view/run-status-label';
+import { RunStatus } from '@/features/flow-runs';
 
 const FlowRunCard = React.memo(
   ({ run, viewedRunId, refetchRuns }: FlowRunCardProps) => {
@@ -40,7 +40,7 @@ const FlowRunCard = React.memo(
             className="text-sm text-gray-12 tabular-nums select-none cursor-default"
           />
           <div className="flex items-center gap-2 text-xs text-gray-11">
-            <RunStatusLabel status={run.status} className="text-xs" />
+            <RunStatus status={run.status} />
             {isTerminal && run.startTime && run.finishTime && (
               <span className="tabular-nums">
                 {formatUtils.formatDuration(

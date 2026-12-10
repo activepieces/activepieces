@@ -62,7 +62,7 @@ import {
   useRunNeighbours,
 } from '../run-view/run-nav-buttons';
 import { RunRetryMenu } from '../run-view/run-retry-menu';
-import { RunStatusLabel } from '../run-view/run-status-label';
+import { RunStatus } from '@/features/flow-runs';
 
 import { ApprovalActions } from './approval-actions';
 import { DiscardChangesDialog } from './discard-changes-dialog';
@@ -142,7 +142,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
 
   const goToFlowsPage = () => {
     navigate({
-      pathname: authenticationSession.appendProjectRoutePrefix('/automations'),
+      pathname: authenticationSession.appendProjectRoutePrefix('/flows'),
       search: createSearchParams({
         folderId: folderData?.id ?? UncategorizedFolderId,
       }).toString(),
@@ -306,7 +306,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
           >
             {run ? (
               <>
-                <RunStatusLabel status={run.status} />
+                <RunStatus status={run.status} />
                 {run.environment === RunEnvironment.TESTING && (
                   <Badge variant="outline">{t('Test run')}</Badge>
                 )}

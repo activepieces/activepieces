@@ -20,7 +20,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'name',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Piece')} icon={Puzzle} />
+      <DataTableColumnHeader column={column} title={t('App')} icon={Puzzle} />
     ),
     cell: ({ row }) => {
       return (
@@ -39,11 +39,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'displayName',
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Display Name')}
-        icon={Tag}
-      />
+      <DataTableColumnHeader column={column} title={t('Name')} icon={Tag} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.displayName}</div>;
@@ -52,11 +48,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'packageName',
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Package Name')}
-        icon={Hash}
-      />
+      <DataTableColumnHeader column={column} title={t('Package')} icon={Hash} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.name}</div>;
@@ -92,7 +84,7 @@ const PiecesSettings = () => {
     () => [
       <DataTableInputPopover
         key="search"
-        title={t('Piece Name')}
+        title={t('App name')}
         filterValue={searchQuery}
         handleFilterChange={setSearchQuery}
       />,
@@ -105,14 +97,14 @@ const PiecesSettings = () => {
       <LockedFeatureRow
         unlocked={platform.plan.managePiecesEnabled}
         featureKey="PIECES"
-        line={t('Choosing which pieces this project can use is locked.')}
+        line={t('Choosing which apps this project can use is locked.')}
       />
       {platform.plan.managePiecesEnabled && (
         <Alert variant="primary">
           <Info className="size-4" />
           <AlertDescription className="flex items-center gap-2">
             {t(
-              "This project's pieces are controlled by a Piece Set. Contact a platform admin to change it.",
+              "This project's apps come from an app set. Ask an admin to change it.",
             )}
             {!isNil(pieceSet) && (
               <Badge
@@ -127,9 +119,9 @@ const PiecesSettings = () => {
         </Alert>
       )}
       <DataTable
-        emptyStateTextTitle={t('No pieces found')}
+        emptyStateTextTitle={t('No apps found')}
         emptyStateTextDescription={t(
-          'Add a piece to your project that you want to use in your automations',
+          'Ask an admin to add apps to this project.',
         )}
         emptyStateIcon={<Package className="size-14" />}
         columns={columns}
@@ -141,7 +133,7 @@ const PiecesSettings = () => {
         }}
         isLoading={isLoading}
         isError={isError}
-        errorStateEntity={t('pieces')}
+        errorStateEntity={t('apps')}
         onRetry={refetch}
         hidePagination={true}
       />

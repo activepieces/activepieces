@@ -1,13 +1,25 @@
 import { isNil } from '@activepieces/core-utils';
-import { PlatformRole } from '@activepieces/shared';
+import { ApEdition, ApFlagId, PlatformRole } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { ChevronsUpDown, LogOut, UserCogIcon } from 'lucide-react';
+import {
+  ChevronsUpDown,
+  CreditCard,
+  Languages,
+  LogOut,
+  SunMoon,
+  UserCogIcon,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import {
+  ThemePreference,
+  useTheme,
+} from '@/components/providers/theme-provider';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -15,7 +27,12 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -24,8 +41,11 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
+import { SidebarUsageLimits } from '@/features/billing';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { localesMap } from '@/lib/locale-utils';
 import { cn } from '@/lib/utils';
 
 import { HelpAndFeedback } from '../help-and-feedback';
@@ -38,6 +58,7 @@ export function SidebarUser() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { state, isMobile, setOpenMobile } = useSidebar();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const isCollapsed = state === 'collapsed' && !isMobile;
 
   if (!user || embedState.isEmbedded) {
@@ -52,10 +73,12 @@ export function SidebarUser() {
     navigate('/sign-in');
   };
 
-  const openAccountSettings = () => {
+  const goTo = (path: string) => {
     setOpenMobile(false);
-    navigate('/account-settings');
+    navigate(path);
   };
+  const showBilling =
+    user.platformRole === PlatformRole.ADMIN && edition !== ApEdition.COMMUNITY;
 
   return (
     <SidebarMenu>
@@ -136,19 +159,28 @@ export function SidebarUser() {
               <Badge variant="secondary">
                 {platformRoleLabel(user.platformRole)}
               </Badge>
+              <SidebarUsageLimits inMenu />
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={openAccountSettings}>
+              <DropdownMenuItem onClick={() => goTo('/account-settings')}>
                 <UserCogIcon className="size-4" />
-                {t('Account Settings')}
+                {t('Account settings')}
               </DropdownMenuItem>
+              {showBilling && (
+                <DropdownMenuItem onClick={() => goTo('/platform/billing')}>
+                  <CreditCard className="size-4" />
+                  {t('Billing')}
+                </DropdownMenuItem>
+              )}
+              <ThemeMenu />
+              <LanguageMenu />
               <HelpAndFeedback />
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={handleLogout}>
               <LogOut className="size-4" />
-              {t('Log out')}
+              {t('Sign out')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -176,9 +208,67 @@ function SidebarRowText({
   );
 }
 
+function ThemeMenu() {
+  const { preference, setPreference } = useTheme();
+  const options: { value: ThemePreference; label: string }[] = [
+    { value: 'light', label: t('Light') },
+    { value: 'dark', label: t('Dark') },
+    { value: 'system', label: t('System') },
+  ];
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <SunMoon className="size-4" />
+        {t('Theme')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-40">
+        <DropdownMenuRadioGroup
+          value={preference}
+          onValueChange={(value) => {
+            const next = options.find((option) => option.value === value);
+            if (next) setPreference(next.value);
+          }}
+        >
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+function LanguageMenu() {
+  const { i18n } = useTranslation();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <Languages className="size-4" />
+        {t('Language')}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-44">
+        <DropdownMenuRadioGroup
+          value={i18n.language}
+          onValueChange={(value) => {
+            i18n.changeLanguage(value).catch(() => undefined);
+          }}
+        >
+          {Object.entries(localesMap).map(([value, label]) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              {label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 function platformRoleLabel(role: PlatformRole): string {
   if (role === PlatformRole.ADMIN) {
-    return t('Platform Admin');
+    return t('Admin');
   }
   if (role === PlatformRole.OPERATOR) {
     return t('Operator');
