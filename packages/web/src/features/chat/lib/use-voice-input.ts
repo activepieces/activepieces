@@ -155,10 +155,12 @@ function useVoiceInput({
         return;
       }
       const errorMessages: Record<string, string> = {
-        'not-allowed':
-          t('Could not access microphone. Check browser permissions.'),
-        'service-not-allowed':
-          t('Could not access microphone. Check browser permissions.'),
+        'not-allowed': t(
+          'Could not access microphone. Check browser permissions.',
+        ),
+        'service-not-allowed': t(
+          'Could not access microphone. Check browser permissions.',
+        ),
         network: t('Voice input failed due to a network error.'),
         'audio-capture': t('No microphone detected. Check your audio device.'),
       };
