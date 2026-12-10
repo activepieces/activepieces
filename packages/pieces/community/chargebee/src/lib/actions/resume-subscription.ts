@@ -35,9 +35,9 @@ export const resumeSubscription = createAction({
         ],
       },
     }),
-    resume_date: Property.DateTime({
+    resume_date: Property.ShortText({
       displayName: 'Resume Date',
-      description: 'Required when When to Resume is "On a Specific Date".',
+      description: 'Required when When to Resume is "On a Specific Date". Enter an ISO date such as 2026-12-01T00:00:00Z, or a Unix timestamp in milliseconds.',
       required: false,
     }),
   },

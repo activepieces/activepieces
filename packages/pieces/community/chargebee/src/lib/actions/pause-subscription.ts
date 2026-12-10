@@ -3,7 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
 import { chargebeeRequest, encodeId, optionalTrimmed } from '../common/client';
-import { cancelSubscriptionSchema } from '../common/output-schemas';
+import { subscriptionChangeSchema } from '../common/output-schemas';
 import { requireWhenOption, toUnixSeconds } from '../common/time-extra';
 
 export const pauseSubscription = createAction({
@@ -18,7 +18,7 @@ export const pauseSubscription = createAction({
       'Pause an active Chargebee subscription so it stops billing: immediately (status becomes paused), at the end of the current term, on a specific date, or for a number of billing cycles. Optionally set a resume date (not with the billing-cycles option, which resumes after the skipped cycles). Changes the subscription status and billing schedule; use Resume Subscription to undo. Not idempotent: Chargebee rejects pausing a subscription that is already paused or has a scheduled pause.',
     idempotent: false,
   },
-  outputSchema: cancelSubscriptionSchema,
+  outputSchema: subscriptionChangeSchema,
   props: {
     subscription_id: Property.ShortText({
       displayName: 'Subscription ID',
@@ -37,9 +37,9 @@ export const pauseSubscription = createAction({
         ],
       },
     }),
-    pause_date: Property.DateTime({
+    pause_date: Property.ShortText({
       displayName: 'Pause Date',
-      description: 'Required when When to Pause is "On a Specific Date".',
+      description: 'Required when When to Pause is "On a Specific Date". Enter an ISO date such as 2026-12-01T00:00:00Z, or a Unix timestamp in milliseconds.',
       required: false,
     }),
     skip_billing_cycles: Property.Number({
@@ -47,9 +47,9 @@ export const pauseSubscription = createAction({
       description: 'Required when When to Pause is "For a Number of Billing Cycles".',
       required: false,
     }),
-    resume_date: Property.DateTime({
+    resume_date: Property.ShortText({
       displayName: 'Resume Date',
-      description: 'Optional date to resume automatically. Leave empty to pause indefinitely. Not used with "For a Number of Billing Cycles", which resumes after the skipped cycles.',
+      description: 'Optional date to resume automatically. Leave empty to pause indefinitely. Not used with "For a Number of Billing Cycles", which resumes after the skipped cycles. Enter an ISO date such as 2026-12-01T00:00:00Z, or a Unix timestamp in milliseconds.',
       required: false,
     }),
   },

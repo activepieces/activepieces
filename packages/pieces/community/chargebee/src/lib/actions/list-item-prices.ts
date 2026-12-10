@@ -78,7 +78,7 @@ export const listItemPrices = createAction({
         limit: resolveLimit(limit),
         offset: optionalTrimmed(offset),
         'item_type[is]': optionalTrimmed(item_type),
-        'status[is]': optionalTrimmed(status),
+        'status[is]': optionalTrimmed(status) ?? 'active',
         'name[starts_with]': optionalTrimmed(name_starts_with),
       },
     });

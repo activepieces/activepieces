@@ -66,7 +66,7 @@ describe('registration', () => {
         'reactivate_subscription',
         'resume_subscription',
         'update_customer',
-        'update_subscription',
+        'update_subscription_item',
       ].sort()
     );
     expect(Object.keys(chargebee.triggers()).sort()).toEqual(
@@ -350,5 +350,22 @@ describe('actions', () => {
     await expect(
       runAction({ name: 'get_customer', propsValue: { customer_id: '  ' } })
     ).rejects.toThrow(/Customer ID is required/);
+  });
+});
+
+describe('input edge cases', () => {
+  it('accepts a site with a port, a blank limit and drops non-finite numbers', async () => {
+    const { normalizeChargebeeSite, resolveLimit, optionalTrimmed } = await import('../src/lib/common/client');
+    expect(normalizeChargebeeSite('https://acme.chargebee.com:443')).toBe('acme');
+    expect(resolveLimit('   ')).toBe(25);
+    expect(optionalTrimmed(Number.NaN)).toBeUndefined();
+    expect(optionalTrimmed(Number.POSITIVE_INFINITY)).toBeUndefined();
+  });
+
+  it('reads a numeric text timestamp as milliseconds', async () => {
+    const { toUnixSeconds } = await import('../src/lib/common/time-extra');
+    expect(toUnixSeconds({ value: '1764547200000', label: 'Date' })).toBe(1764547200);
+    expect(() => toUnixSeconds({ value: '1764547200', label: 'Date' })).toThrow('multiply it by 1000');
+    expect(() => toUnixSeconds({ value: 'soon', label: 'Date' })).toThrow('not a valid date');
   });
 });

@@ -41,7 +41,7 @@ describe('extra actions', () => {
     for (const name of [
       'pause_subscription',
       'resume_subscription',
-      'update_subscription',
+      'update_subscription_item',
       'add_charge_to_subscription',
       'list_transactions',
       'get_transaction',
@@ -133,7 +133,7 @@ describe('extra actions', () => {
   it('updates one subscription item and only sends set flags', async () => {
     const spy = mockResponse({ body: {} });
     await runAction({
-      name: 'update_subscription',
+      name: 'update_subscription_item',
       propsValue: { subscription_id: 's1', item_price_id: ' pro-USD ', quantity: 3, prorate: 'no', invoice_immediately: '' },
     });
     expect(sentRequest(spy).url).toBe(`${base}/subscriptions/s1/update_for_items`);
@@ -141,7 +141,7 @@ describe('extra actions', () => {
       'reactivate=false&subscription_items[item_price_id][0]=pro-USD&subscription_items[quantity][0]=3&prorate=false'
     );
     await expect(
-      runAction({ name: 'update_subscription', propsValue: { subscription_id: 's1', item_price_id: 'p', quantity: 1.5 } })
+      runAction({ name: 'update_subscription_item', propsValue: { subscription_id: 's1', item_price_id: 'p', quantity: 1.5 } })
     ).rejects.toThrow('Quantity');
   });
 

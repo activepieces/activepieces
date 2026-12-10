@@ -375,7 +375,7 @@ export const getSubscriptionSchema: OutputSchema = {
   fields: [subscriptionContent, customerContent, cardField],
 };
 
-export const cancelSubscriptionSchema: OutputSchema = {
+export const subscriptionChangeSchema: OutputSchema = {
   fields: [
     subscriptionContent,
     customerContent,

@@ -3,7 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
 import { chargebeeRequest, encodeId, optionalTrimmed, requireId } from '../common/client';
-import { cancelSubscriptionSchema } from '../common/output-schemas';
+import { subscriptionChangeSchema } from '../common/output-schemas';
 
 const yesNoOptions = {
   options: [
@@ -24,7 +24,7 @@ function toFlag(value: unknown): boolean | undefined {
 }
 
 export const updateSubscriptionItem = createAction({
-  name: 'update_subscription',
+  name: 'update_subscription_item',
   classification: 'WRITE',
   auth: chargebeeAuth,
   displayName: 'Update Subscription Item',
@@ -35,7 +35,7 @@ export const updateSubscriptionItem = createAction({
       'Change one item on a Chargebee subscription: if the item price is already on the subscription its quantity is set to Quantity, otherwise the item price is added. Other add-ons and charges are kept, but a plan item price replaces the current plan (a subscription has one plan). Any scheduled change already on the subscription is removed. Never reactivates a cancelled subscription (use Reactivate Subscription for that). May prorate and raise an invoice that charges the customer, depending on Prorate, Invoice Immediately and Apply at Term End. Repeating the same call with the same quantity leaves the subscription unchanged but can still create proration entries, so treat as not idempotent.',
     idempotent: false,
   },
-  outputSchema: cancelSubscriptionSchema,
+  outputSchema: subscriptionChangeSchema,
   props: {
     subscription_id: Property.ShortText({
       displayName: 'Subscription ID',

@@ -9,6 +9,7 @@ function normalizeChargebeeSite(site: string): string {
     .toLowerCase()
     .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
     .replace(/[/?#].*$/, '')
+    .replace(/:\d+$/, '')
     .replace(/\.chargebee\.com$/, '');
   if (!SITE_PATTERN.test(normalized)) {
     throw new Error(
@@ -185,7 +186,7 @@ function encodeId({ value, label }: { value: unknown; label: string }): string {
 }
 
 function resolveLimit(value: unknown): number {
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
     return 25;
   }
   const limit = Number(value);
@@ -197,7 +198,7 @@ function resolveLimit(value: unknown): number {
 
 function optionalTrimmed(value: unknown): string | undefined {
   if (typeof value === 'number') {
-    return String(value);
+    return Number.isFinite(value) ? String(value) : undefined;
   }
   if (typeof value !== 'string') {
     return undefined;

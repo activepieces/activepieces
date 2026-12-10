@@ -288,7 +288,7 @@ describe('trigger lifecycle', () => {
     expect(data.size).toBe(0);
   });
 
-  it('does not throw when the disable delete fails, and clears the registration', async () => {
+  it('does not throw when the disable delete fails, and keeps the registration so the next enable deletes it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError('', { status: 500, responseBody: { message: 'boom' } })
@@ -297,8 +297,31 @@ describe('trigger lifecycle', () => {
       initial: { [chargebeeWebhook.WEBHOOK_STORE_KEY]: { endpointId: 'w', username: 'u', password: 'p' } },
     });
     await invoke({ method: 'onDisable', context: buildContext({ store }) });
-    expect(data.has(chargebeeWebhook.WEBHOOK_STORE_KEY)).toBe(false);
+    expect(data.has(chargebeeWebhook.WEBHOOK_STORE_KEY)).toBe(true);
     expect(warn).toHaveBeenCalled();
+  });
+
+  it('deletes the endpoint named by the 0.1.5 store key on disable', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: {} });
+    const { store, data } = createStore({ initial: { _chargebee_customer_created_webhook_id: 'old_w' } });
+    await invoke({ method: 'onDisable', context: buildContext({ store }) });
+    expect(send.mock.calls.some(([request]) => String(request.url).endsWith('/webhook_endpoints/old_w/delete'))).toBe(true);
+    expect(data.has('_chargebee_customer_created_webhook_id')).toBe(false);
+  });
+});
+
+describe('event dedupe', () => {
+  it('runs an event once and keeps at most 200 seen ids in one store key', async () => {
+    const registration = { endpointId: 'w', username: 'ap_user', password: 'y'.repeat(10) };
+    const auth = { authorization: `Basic ${Buffer.from(`${registration.username}:${registration.password}`).toString('base64')}` };
+    const seen = Array.from({ length: 200 }, (_, index) => `ev_old_${index}`);
+    const { store, data } = createStore({ initial: { [chargebeeWebhook.WEBHOOK_STORE_KEY]: registration, _chargebee_seen_events: seen } });
+    const event = { id: 'ev_new', event_type: 'customer_created', content: {} };
+    expect(await invoke({ method: 'run', context: buildContext({ store, body: event, headers: auth }) })).toHaveLength(1);
+    expect(await invoke({ method: 'run', context: buildContext({ store, body: event, headers: auth }) })).toHaveLength(0);
+    const stored = data.get('_chargebee_seen_events');
+    expect(Array.isArray(stored) && stored.length).toBe(200);
+    expect(Array.isArray(stored) && stored.includes('ev_old_0')).toBe(false);
   });
 });
 

@@ -1,10 +1,12 @@
 const EARLIEST_SUPPORTED_DATE_MS = Date.UTC(2000, 0, 1);
+const NUMERIC_PATTERN = /^\d+$/;
 
 function toUnixSeconds({ value, label }: { value: unknown; label: string }): number | undefined {
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  const millis = typeof value === 'number' ? value : Date.parse(String(value).trim());
+  const text = String(value).trim();
+  const millis = typeof value === 'number' ? value : NUMERIC_PATTERN.test(text) ? Number(text) : Date.parse(text);
   if (!Number.isFinite(millis)) {
     throw new Error(`${label} is not a valid date.`);
   }
