@@ -300,6 +300,10 @@ function VariablesPage() {
       />
       <div
         className={cn(
+          // The wide Name column gives way to the card layout below md.
+          canWrite
+            ? 'max-md:[&_tr>*:nth-child(2)]:!w-auto max-md:[&_tr>*:nth-child(2)]:!min-w-0 max-md:[&_tr>*:nth-child(2)]:!max-w-none'
+            : 'max-md:[&_tr>*:nth-child(1)]:!w-auto max-md:[&_tr>*:nth-child(1)]:!min-w-0 max-md:[&_tr>*:nth-child(1)]:!max-w-none',
           canWrite
             ? 'max-md:[&_tr>*:nth-child(n+3):not(:last-child)]:hidden'
             : 'max-md:[&_tr>*:nth-child(n+2):not(:last-child)]:hidden',
