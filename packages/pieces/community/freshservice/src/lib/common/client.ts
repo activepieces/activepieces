@@ -360,17 +360,20 @@ async function withBoundary<T extends { id: number }>({
   lastFetchEpochMS,
   records,
   timeOf,
+  keyOnContent = false,
 }: {
   store: Store;
   lastFetchEpochMS: number;
   records: T[];
   timeOf: (record: T) => string;
+  keyOnContent?: boolean;
 }): Promise<{ epochMilliSeconds: number; data: T }[]> {
   const boundary = Math.floor(lastFetchEpochMS / 1000) * 1000;
   const saved = await store.get<unknown>(BOUNDARY_KEY);
   const sameSecond = isRecord(saved) && saved['second'] === boundary && Array.isArray(saved['keys']);
   const seen = new Set(sameSecond && isRecord(saved) && Array.isArray(saved['keys']) ? saved['keys'].map(String) : []);
-  const keyOf = (record: T): string => `${record.id}@${timeOf(record)}@${contentHash(JSON.stringify(record))}`;
+  const keyOf = (record: T): string =>
+    keyOnContent ? `${record.id}@${timeOf(record)}@${contentHash(JSON.stringify(record))}` : `${record.id}@${timeOf(record)}`;
   const items = records.map((record) => {
     const time = new Date(timeOf(record)).getTime();
     const lateInBoundary = sameSecond && time >= boundary && time <= lastFetchEpochMS && !seen.has(keyOf(record));

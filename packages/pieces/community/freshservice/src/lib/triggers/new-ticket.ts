@@ -73,8 +73,11 @@ export const newTicket = createTrigger({
   },
 
   async onEnable(context) {
+    const hadCheckpoint = (await context.store.get<number>('lastPoll')) !== null;
     await pollingHelper.onEnable(polling, context);
-    await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
+    if (!hadCheckpoint || !context.isRepublish) {
+      await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
+    }
   },
 
   async onDisable(context) {

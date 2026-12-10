@@ -36,7 +36,7 @@ const polling: Polling<
             key: 'changes',
             queryParams: { updated_since: pollSince(lastFetchEpochMS) },
           });
-    return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at });
+    return withBoundary({ store, lastFetchEpochMS, records, timeOf: (record) => record.updated_at, keyOnContent: true });
   },
 };
 
@@ -76,8 +76,11 @@ export const updatedChange = createTrigger({
   },
 
   async onEnable(context) {
+    const hadCheckpoint = (await context.store.get<number>('lastPoll')) !== null;
     await pollingHelper.onEnable(polling, context);
-    await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
+    if (!hadCheckpoint || !context.isRepublish) {
+      await markPollStart({ store: context.store, epochMs: Number(await context.store.get<number>('lastPoll')) || Date.now() });
+    }
   },
 
   async onDisable(context) {

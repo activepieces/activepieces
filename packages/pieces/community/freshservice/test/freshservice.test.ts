@@ -156,7 +156,7 @@ describe('triggers', () => {
   it.each([
     ['new requester', newRequester, 'created_at'],
     ['updated requester', updatedRequester, 'updated_at'],
-  ])('%s reads past a full filter page of 30 from the day before lastPoll', async (_name, trigger, field) => {
+  ])('%s reads past a full filter page of 30 from the date of lastPoll', async (_name, trigger, field) => {
     const lastPoll = Date.parse('2026-10-01T05:00:00Z');
     const rows = ({ count, offset }: { count: number; offset: number }) =>
       Array.from({ length: count }, (_, i) => ({
@@ -171,7 +171,7 @@ describe('triggers', () => {
     expect(spy).toHaveBeenCalledTimes(2);
     expect(result).toHaveLength(34);
     expect(spy.mock.calls[0][0].queryParams).toMatchObject({
-      query: `"${field}:>'2026-09-30'"`,
+      query: `"${field}:>'2026-10-01'"`,
       per_page: '30',
       page: '1',
     });
@@ -222,6 +222,25 @@ describe('triggers', () => {
       .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, updated_at: at, status: 3 }] }));
     expect(await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(1);
     expect(await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(1);
+  });
+
+  it('new ticket does not fire again when the newest ticket is edited before another is created', async () => {
+    const lastPoll = Date.parse('2026-10-01T00:00:00Z');
+    const store = makeStore({ lastPoll });
+    const created = '2026-10-01T00:00:05Z';
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, created_at: created, status: 2 }] }))
+      .mockResolvedValueOnce(okResponse({ tickets: [{ id: 1, created_at: created, status: 3 }] }));
+    expect(await newTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(1);
+    expect(await newTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(0);
+  });
+
+  it('a republish of a flow last polled by a version without the boundary key does not re-fire the last ticket', async () => {
+    const lastPoll = Date.parse('2026-10-01T00:00:05Z');
+    const store = makeStore({ lastPoll });
+    await updatedTicket.onEnable({ auth, propsValue: {}, store, files: {}, webhookUrl: '', isRepublish: true });
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(okResponse({ tickets: [{ id: 9, updated_at: '2026-10-01T00:00:05Z' }] }));
+    expect(await updatedTicket.run({ auth, propsValue: {}, store, files: {} })).toHaveLength(0);
   });
 
   it('updated ticket requests oldest-first and returns every record when the last page is short', async () => {
