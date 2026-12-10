@@ -87,9 +87,7 @@ export const SidebarUsageLimits = React.memo(
 
     if (isNil(creditsRemaining)) {
       return isNil(noticeLine) ? null : (
-        <div className={frame}>
-          {noticeLine}
-        </div>
+        <div className={frame}>{noticeLine}</div>
       );
     }
 

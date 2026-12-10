@@ -50,19 +50,20 @@ async function renderGuard(entry = '/projects/project-1/mcp-server') {
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[entry]}>
           <Routes>
-            {['/projects/:projectId/mcp-server', '/projects/:projectId/mcp-server/:tab'].map(
-              (path) => (
-                <Route
-                  key={path}
-                  path={path}
-                  element={
-                    <McpReachGuard>
-                      <Where />
-                    </McpReachGuard>
-                  }
-                />
-              ),
-            )}
+            {[
+              '/projects/:projectId/mcp-server',
+              '/projects/:projectId/mcp-server/:tab',
+            ].map((path) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <McpReachGuard>
+                    <Where />
+                  </McpReachGuard>
+                }
+              />
+            ))}
             <Route path="/404" element={<>not found</>} />
           </Routes>
         </MemoryRouter>
@@ -86,7 +87,9 @@ describe('McpReachGuard', () => {
   it('opens the page when reach fails, so a broken endpoint never locks anyone out', async () => {
     reach.mockRejectedValue(new Error('boom'));
     await renderGuard();
-    expect(container.textContent).toBe('mcp page /projects/project-1/mcp-server');
+    expect(container.textContent).toBe(
+      'mcp page /projects/project-1/mcp-server',
+    );
   });
 
   it('sends a user the server refuses, such as an embedded user, to 404', async () => {
@@ -105,7 +108,9 @@ describe('McpReachGuard', () => {
   it('opens the page when the user reaches the current project', async () => {
     reach.mockResolvedValue({ projectIds: ['project-1'] });
     await renderGuard();
-    expect(container.textContent).toBe('mcp page /projects/project-1/mcp-server');
+    expect(container.textContent).toBe(
+      'mcp page /projects/project-1/mcp-server',
+    );
   });
 
   it('moves to a reachable project when the current one has no MCP', async () => {
@@ -130,6 +135,8 @@ describe('McpReachGuard', () => {
   it('drops a ?project= value it cannot use and stays', async () => {
     reach.mockResolvedValue({ projectIds: ['project-1'] });
     await renderGuard('/projects/project-1/mcp-server?project=not-an-id');
-    expect(container.textContent).toBe('mcp page /projects/project-1/mcp-server');
+    expect(container.textContent).toBe(
+      'mcp page /projects/project-1/mcp-server',
+    );
   });
 });

@@ -275,7 +275,9 @@ function LockedTooltip({ featureKey, disabled, children }: LockedTooltipProps) {
 }
 
 function PremiumGlyph({ className }: { className: string }) {
-  return <Lock aria-hidden className={cn('shrink-0 text-gray-11', className)} />;
+  return (
+    <Lock aria-hidden className={cn('shrink-0 text-gray-11', className)} />
+  );
 }
 
 function PremiumMark({ className }: { className: string }) {

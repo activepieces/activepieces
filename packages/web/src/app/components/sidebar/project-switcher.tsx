@@ -14,6 +14,8 @@ import { Check, ChevronsUpDown, Lock, Plus, Settings } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import {
   Command,
   CommandEmpty,
@@ -34,8 +36,6 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
-import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { useAgentsAvailable } from '@/features/agents';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import {

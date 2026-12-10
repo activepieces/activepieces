@@ -304,21 +304,23 @@ export const projectRoutes = [
     handle: shellHandles.project,
     element: <LegacyPiecesRedirect />,
   },
-  ...[routesThatRequireProjectId.mcp, routesThatRequireProjectId.mcpTab].flatMap(
-    (path) =>
-      ProjectRouterWrapper({
-        path,
-        handle: shellHandles.project,
-        element: (
-          <McpReachGuard>
-            <PageTitle title="MCP">
-              <SuspenseWrapper>
-                <McpServerPage />
-              </SuspenseWrapper>
-            </PageTitle>
-          </McpReachGuard>
-        ),
-      }),
+  ...[
+    routesThatRequireProjectId.mcp,
+    routesThatRequireProjectId.mcpTab,
+  ].flatMap((path) =>
+    ProjectRouterWrapper({
+      path,
+      handle: shellHandles.project,
+      element: (
+        <McpReachGuard>
+          <PageTitle title="MCP">
+            <SuspenseWrapper>
+              <McpServerPage />
+            </SuspenseWrapper>
+          </PageTitle>
+        </McpReachGuard>
+      ),
+    }),
   ),
 ];
 

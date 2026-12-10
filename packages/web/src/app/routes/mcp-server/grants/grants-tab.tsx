@@ -55,8 +55,7 @@ export function GrantsTab({ projectId }: { projectId: string }) {
   );
   const isLaterPage = request.cursor !== undefined;
   const isFiltered =
-    request.memberIds !== undefined ||
-    request.clientKeys !== undefined;
+    request.memberIds !== undefined || request.clientKeys !== undefined;
   const hasActiveFilters = isLaterPage || isFiltered;
 
   const { data, isLoading, isError, refetch } = mcpGrantsQueries.useGrants({

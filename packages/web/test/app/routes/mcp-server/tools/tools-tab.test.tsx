@@ -119,7 +119,7 @@ describe('ToolsTab, Run action on the Pieces segment', () => {
 });
 
 describe('ToolsTab, Built-in segment', () => {
-  it('gives the tool tiers the page's project', () => {
+  it("gives the tool tiers the page's project", () => {
     server.disabledTools = [];
     server.platformDisabledTools = [];
     const container = document.createElement('div');
@@ -128,8 +128,8 @@ describe('ToolsTab, Built-in segment', () => {
       root.render(
         <ToolsTab
           projectId="project-1"
-            segment="built-in"
-            onSelectSegment={() => undefined}
+          segment="built-in"
+          onSelectSegment={() => undefined}
         />,
       );
     });
