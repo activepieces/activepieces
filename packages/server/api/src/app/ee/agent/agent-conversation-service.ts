@@ -304,7 +304,6 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
     async sendMessage({ conversation, platformId, userId, content, runId, files, messageSource, pageContext, agentVersion }: SendMessageParams): Promise<{ conversationId: string, runId: string }> {
         const conversationId = conversation.id
         await assertAgentMessageRateLimitNotExceeded({ platformId, userId, log })
-
         const runLog = log.child({ run: { id: runId } })
 
         const agent = isNil(conversation.agentId)
@@ -312,8 +311,6 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             : await agentService(log).getOneOrThrowByPlatform({ id: conversation.agentId, platformId, userId })
         const agentConfig = isNil(agent) ? null : configForVersion({ agent, agentVersion })
         const isBuilder = conversation.source === AgentRunSource.AGENT_BUILDER
-        // resolveRunProvider and the assertion below both fall through to the platform's chat
-        // provider when no provider is named. An agent answers on its own model or it does not run.
         const runsOnAgentModel = !isNil(agentConfig) && !isBuilder
         const runTierId = runsOnAgentModel ? agentConfig.modelTierId ?? null : conversation.modelTierId ?? null
         if (runsOnAgentModel && isNil(runTierId) && (isNil(agentConfig.provider) || isNil(agentConfig.modelName))) {
@@ -323,9 +320,6 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             })
         }
 
-        // Resolve the project the run will adopt, so admission asks about the same credentials the
-        // worker will resolve. A brand-new conversation carries no project until the first turn
-        // persists one, and checking platform-wide there would admit a message no key can serve.
         const runProjectId = agentHelpers.selectRunProject({
             conversationProjectId: conversation.projectId ?? null,
             projects: await agentHelpers.getUserProjects({ platformId, userId, log }),
@@ -351,10 +345,6 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             ? await agentHelpers.resolveFlowTools({ projectId: runScope.projectId, tools: agentConfig.tools, log: runLog })
             : []
 
-        // Claim ownership atomically in the DB — the single source of truth that
-        // saveAgentMessages/updateAgentProgress/heartbeat fence against. A late write from the
-        // preempted run is rejected as soon as this UPDATE commits (its runId no longer matches),
-        // with no Redis/DB split to race through. The prior owner is read from the same row.
         const { preemptedRunId, wasStreaming } = await agentHelpers.claimConversationForRun({ conversationId, runId })
 
         if (wasStreaming) {
@@ -455,8 +445,6 @@ function pageContextFieldsForRun({ pageContext, runProjectId, log }: { pageConte
     return { pageContext: parsed.data }
 }
 
-// Per-user flood guard: nothing else bounds how fast a user fires messages, and each one enqueues a
-// worker job and spends credits. Complements the credit balance, which bounds spend, not rate.
 async function assertAgentMessageRateLimitNotExceeded({ platformId, userId, log }: { platformId: string, userId: string, log: FastifyBaseLogger }): Promise<void> {
     const { allowed, count } = await agentHelpers.incrementAndCheckLimit({
         key: `chat-message-rate:${platformId}:${userId}`,
@@ -473,7 +461,7 @@ async function assertAgentMessageRateLimitNotExceeded({ platformId, userId, log 
 }
 
 function configForVersion({ agent, agentVersion }: { agent: Agent, agentVersion: AgentVersion }): AgentConfig {
-    if (agentVersion === AgentVersion.DRAFT) {
+    if (agentVersion === 'draft') {
         return agent.draft
     }
     if (isNil(agent.published)) {
@@ -565,15 +553,11 @@ type ModelChoice = {
 
 type ModelChoiceRequest = Pick<UpdateAgentConversationRequest, 'modelName' | 'modelTierId' | 'providerConfigId'>
 
-type SendMessageParams = {
+type SendMessageParams = Pick<SendAgentMessageRequest, 'content' | 'files' | 'messageSource' | 'pageContext'> & {
     conversation: AgentConversation
     platformId: string
     userId: string
-    content: string
     runId: string
-    files?: SendAgentMessageRequest['files']
-    messageSource?: SendAgentMessageRequest['messageSource']
-    pageContext?: unknown
     agentVersion: AgentVersion
 }
 
@@ -586,12 +570,7 @@ type ReadTurnParams = {
 
 const TURN_POLL_INTERVAL_MS = 1000
 
-export const AgentVersion = {
-    DRAFT: 'draft',
-    PUBLISHED: 'published',
-} as const
-
-export type AgentVersion = typeof AgentVersion[keyof typeof AgentVersion]
+export type AgentVersion = 'draft' | 'published'
 
 export type AgentTurnState =
     | { status: 'done', reply: string }

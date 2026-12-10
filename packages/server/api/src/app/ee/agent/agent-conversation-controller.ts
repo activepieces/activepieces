@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
 import { mcpUtils } from '../../mcp/tools/mcp-utils'
 import { agentApprovalGate } from './agent-approval-gate'
-import { agentConversationService, AgentVersion } from './agent-conversation-service'
+import { agentConversationService } from './agent-conversation-service'
 import { agentHelpers } from './agent-helpers'
 import { agentMemoryAi } from './agent-memory-ai'
 import { agentService } from './agent-service'
@@ -106,7 +106,7 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
             files,
             messageSource: request.body.messageSource,
             pageContext: request.body.pageContext,
-            agentVersion: AgentVersion.DRAFT,
+            agentVersion: 'draft',
         })
         return reply.status(StatusCodes.OK).send(result)
     })

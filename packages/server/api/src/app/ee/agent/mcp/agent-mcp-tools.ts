@@ -6,7 +6,7 @@ import { domainHelper } from '../../../helper/domain-helper'
 import { deny } from '../../../mcp/mcp-permissions'
 import { McpToolHooks } from '../../../mcp/mcp-tool-hooks'
 import { mcpUtils } from '../../../mcp/tools/mcp-utils'
-import { agentConversationService, AgentTurnState, AgentVersion } from '../agent-conversation-service'
+import { agentConversationService, AgentTurnState } from '../agent-conversation-service'
 import { agentHelpers } from '../agent-helpers'
 import { agentService } from '../agent-service'
 
@@ -41,13 +41,10 @@ function listAgentsTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                     description: agent.description ?? null,
                     published: agent.isPublished,
                 }))
-                if (agents.length === 0) {
-                    return { content: [{ type: 'text', text: 'No agents found in this project.' }], structuredContent: { agents: [], count: 0 } }
-                }
                 const lines = agents.map((agent) => `- ${agent.name} (id: ${agent.id}) — ${agent.published ? 'published' : 'draft only, cannot run yet'}${isNil(agent.description) ? '' : `\n  ${agent.description}`}`)
                 const truncation = isNil(page.next) ? '' : `\n\n⚠️ Showing the first ${FETCH_LIMIT} agents. Filter with name to find others.`
                 return {
-                    content: [{ type: 'text', text: lines.join('\n') + truncation }],
+                    content: [{ type: 'text', text: lines.length === 0 ? 'No agents found in this project.' : lines.join('\n') + truncation }],
                     structuredContent: { agents, count: agents.length },
                 }
             }
@@ -91,7 +88,7 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                     userId: caller.userId,
                     content: prompt,
                     runId: apId(),
-                    agentVersion: AgentVersion.PUBLISHED,
+                    agentVersion: 'published',
                 })
                 const state = await service.waitForTurn({ conversationId: conversation.id, platformId: caller.platformId, userId: caller.userId, priorAssistantTurns, timeoutMs: RUN_WAIT_SECONDS * 1000 })
                 return await formatTurn({ state, agentId: agent.id, conversationId: conversation.id, projectId: mcp.projectId, priorAssistantTurns })
