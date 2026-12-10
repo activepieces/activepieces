@@ -160,6 +160,12 @@ export const cloudinary = createPiece({
       authMapping: async (auth) => ({
         Authorization: `Basic ${Buffer.from(`${auth.props.api_key.trim()}:${auth.props.api_secret.trim()}`).toString('base64')}`,
       }),
+      props: {
+        url: {
+          description: "Full URL, or a path relative to your cloud's API address.",
+          placeholder: '/resources/image',
+        },
+      },
     }),
   ],
   triggers: [newResourceInFolder, newTagAddedToAsset],

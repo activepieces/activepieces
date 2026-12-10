@@ -1,7 +1,9 @@
 {
-  "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.": "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.",
+  "Validate email addresses to reduce bounces and improve deliverability.": "Validate email addresses to reduce bounces and improve deliverability.",
+  "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.": "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.",
   "Validate Email": "Validate Email",
+  "Check if an email address is valid and safe to send to.": "Check if an email address is valid and safe to send to.",
   "Email": "Email",
   "Cache Response": "Cache Response",
-  "Store the response in the project store for future use.": "Store the response in the project store for future use."
+  "Reuse an earlier result for this address. Saved results never expire.": "Reuse an earlier result for this address. Saved results never expire."
 }

@@ -19,11 +19,16 @@ export const parseDocument = createAction({
 		idempotent: true,
 	},
 	outputSchema: pdfCoOutputSchemas.parseDocument,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo', 'pages'] },
+		{ key: 'template', display: 'section', label: 'Template', icon: 'code', props: ['templateId'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
-		templateId: pdfCoProps.templateDropdown({ kind: 'documentParser', required: true }),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		pages: pdfCoProps.pages({ base: 0 }),
+		templateId: pdfCoProps.templateDropdown({ kind: 'documentParser', required: true }),
 		...pdfCoProps.inlineRead(),
 	},
 	async run({ auth, propsValue }) {

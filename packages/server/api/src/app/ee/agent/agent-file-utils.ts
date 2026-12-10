@@ -3,6 +3,7 @@ import { AIProviderModelMetadata, CHAT_ALLOWED_MIME_TYPES, FileCompression, File
 import { ModelMessage, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService, GetDataResponse } from '../../file/file.service'
+import { filesService } from '../../file/files-service'
 import { resolvePermissionChecker } from '../../mcp/mcp-permissions'
 
 const TEXT_MIME_TYPES = new Set<string>(
@@ -33,20 +34,22 @@ async function persistAgentAttachments({ files, projectId, platformId, conversat
     platformId: string
     conversationId: string
     log: FastifyBaseLogger
-}): Promise<Array<{ fileId: string, name: string, mimeType: string }>> {
+}): Promise<Array<{ fileId: string, name: string, mimeType: string, url: string, byteSize: number }>> {
     return Promise.all(files.map(async (file) => {
         const buffer = Buffer.from(file.data, 'base64')
+        const safeName = sanitizeFileName(file.name)
         const saved = await fileService(log).save({
             projectId,
             platformId,
             data: buffer,
             size: buffer.length,
             type: FileType.FLOW_STEP_FILE,
-            fileName: sanitizeFileName(file.name),
+            fileName: safeName,
             compression: FileCompression.NONE,
             metadata: { mimetype: file.mimeType, conversationId },
         })
-        return { fileId: saved.id, name: sanitizeFileName(file.name), mimeType: file.mimeType }
+        const url = await filesService.constructReadUrl({ fileId: saved.id, fileType: saved.type, platformId })
+        return { fileId: saved.id, name: safeName, mimeType: file.mimeType, url, byteSize: buffer.length }
     }))
 }
 
@@ -134,4 +137,4 @@ function isImagePart(part: Exclude<UserContent, string>[number]): boolean {
     return part.type === 'image' || (part.type === 'file' && part.mediaType.startsWith('image/'))
 }
 
-export { buildUserContentWithFiles, persistAgentAttachments, buildAttachmentNote, readConversationFile, dropImagesForTextOnlyModels }
+export { buildUserContentWithFiles, persistAgentAttachments, buildAttachmentNote, readConversationFile, dropImagesForTextOnlyModels, sanitizeFileName }

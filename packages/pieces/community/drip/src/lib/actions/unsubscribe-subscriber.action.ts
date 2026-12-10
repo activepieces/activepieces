@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { dripAuth } from '../auth';
 import { dripApi } from '../common/client';
 import { dripProps } from '../common/props';
@@ -17,8 +17,15 @@ export const unsubscribeSubscriberAction = createAction({
       'Unsubscribes a contact (by email or subscriber ID) from all Drip mailings and returns the updated subscriber with status unsubscribed. Use only when the user asks to opt someone out; re-subscribing them later needs their consent. Repeating it leaves them unsubscribed, so it is idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['unsubscribeWarning', 'subscriber'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
+    unsubscribeWarning: Property.MarkDown({
+      value: 'The person stops getting every Drip mailing, not only one email series.',
+      variant: MarkdownVariant.WARNING,
+    }),
     subscriber: dripProps.subscriber(),
   },
   outputSchema: dripOutputSchemas.subscriber,

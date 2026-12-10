@@ -1,5 +1,7 @@
 import { aiProviderCredentials, AIProviderName } from '@activepieces/core-utils'
 import { describe, expect, it } from 'vitest'
+import { embed } from 'ai'
+import { createEmbeddingModel } from './create-embedding-model'
 import { createImageModel, createLanguageModel } from './create-language-model'
 import { litellmAuth } from './litellm'
 
@@ -83,6 +85,27 @@ describe('LiteLLM image model', () => {
         expect(new URL(sent[0].url).pathname).toBe('/v1/images/edits')
         expect(sent[0].headers.get('x-litellm-api-key')).toBe('sk-1')
         expect(sent[0].headers.has('authorization')).toBe(false)
+    })
+})
+
+describe('typed embedding model', () => {
+    it.each([
+        { provider: AIProviderName.LITELLM, apiKeyHeader: 'x-litellm-api-key' },
+        { provider: AIProviderName.CUSTOM, apiKeyHeader: 'x-litellm-api-key' },
+    ])('embeds through $provider at {baseUrl}/embeddings with the key header and no dimensions', async ({ provider, apiKeyHeader }) => {
+        const built = createEmbeddingModel({
+            credentials: aiProviderCredentials({ provider, auth: { apiKey: 'sk-1' }, config: { apiKeyHeader, baseUrl: BASE_URL, models: [] } }),
+            modelId: 'nomic-embed',
+        })
+        const sent = await captureRequests({
+            reply: JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] }),
+            send: async () => built && embed({ model: built.model, value: 'hello' }),
+        })
+
+        expect(new URL(sent[0].url).pathname).toBe('/v1/embeddings')
+        expect(sent[0].headers.get('x-litellm-api-key')).toBe('sk-1')
+        expect(sent[0].body).toMatchObject({ model: 'nomic-embed', input: ['hello'] })
+        expect(sent[0].body).not.toHaveProperty('dimensions')
     })
 })
 

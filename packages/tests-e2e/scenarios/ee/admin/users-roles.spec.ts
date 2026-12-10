@@ -82,7 +82,7 @@ test.describe('Users and project roles', { tag: ['@feature:users', '@surface'] }
     expect(roleCreates()).toBe(0);
 
     await rolesPage.submitTakenName('Editor');
-    await expect(rolesPage.saveError()).toHaveText('A role called Editor already exists on this platform. Pick another name.');
+    await expect(rolesPage.saveError()).toContainText('A role called Editor already exists on this platform. Pick another name.');
     const roles = await e2eApi.callApi<{ data: { name: string }[] }>({ request, session, method: 'GET', path: '/api/v1/project-roles' });
     expect(roles.data.filter((role) => role.name.toLowerCase() === 'editor')).toHaveLength(1);
 
@@ -94,18 +94,16 @@ test.describe('Users and project roles', { tag: ['@feature:users', '@surface'] }
   });
 
   test('a users list with no rows shows the empty state', async ({ page, listResponse }) => {
-    await listResponse.empty({ resource: 'users' });
-    await listResponse.empty({ resource: 'user-invitations' });
+    await listResponse.empty({ resource: 'users/with-invitations' });
     const usersPage = new PlatformUsersPage(page);
 
-    await usersPage.visit();
+    await usersPage.open();
 
-    await expect(usersPage.emptyState()).toContainText('No users found');
+    await expect(usersPage.emptyState()).toContainText('No users match this filter');
   });
 
   test('a failed users request shows the error state', async ({ page, listResponse }) => {
-    const restore = await listResponse.fail({ resource: 'users' });
-    await listResponse.empty({ resource: 'user-invitations' });
+    const restore = await listResponse.fail({ resource: 'users/with-invitations' });
     const usersPage = new PlatformUsersPage(page);
 
     await usersPage.visit();

@@ -120,6 +120,59 @@ describe('verifyHmacAuth', () => {
 
       expect(result).toBe(false);
     });
+
+    test.each([
+      ['uppercase', (s: string) => s.toUpperCase()],
+      [
+        'mixed case',
+        (s: string) =>
+          s
+            .split('')
+            .map((c, i) => (i % 2 === 0 ? c.toUpperCase() : c))
+            .join(''),
+      ],
+    ])('should return true for a valid %s hex signature', (_label, transform) => {
+      const body = JSON.stringify({ event: 'test', data: 'payload' });
+      const signature = transform(
+        computeSignature(body, secret, 'sha512', encoding)
+      );
+      const headers = { 'x-anet-signature': `sha512=${signature}` };
+
+      const result = verifyHmacAuth(
+        headers,
+        body,
+        'X-ANET-Signature',
+        secret,
+        'sha512',
+        encoding,
+        'sha512='
+      );
+
+      expect(result).toBe(true);
+    });
+
+    test('should return false for an uppercase hex signature over a tampered body', () => {
+      const body = JSON.stringify({ event: 'test', data: 'payload' });
+      const signature = computeSignature(
+        body,
+        secret,
+        algorithm,
+        encoding
+      ).toUpperCase();
+      const headers = { 'x-signature': signature };
+
+      const result = verifyHmacAuth(
+        headers,
+        JSON.stringify({ event: 'test', data: 'modified' }),
+        'x-signature',
+        secret,
+        algorithm,
+        encoding,
+        ''
+      );
+
+      expect(result).toBe(false);
+    });
   });
 
   describe('with base64 encoding', () => {
@@ -146,6 +199,23 @@ describe('verifyHmacAuth', () => {
     test('should return false for invalid base64 signature', () => {
       const body = JSON.stringify({ event: 'test', data: 'payload' });
       const headers = { 'x-signature': 'aW52YWxpZC1zaWduYXR1cmU=' };
+      const result = verifyHmacAuth(
+        headers,
+        body,
+        'x-signature',
+        secret,
+        algorithm,
+        encoding,
+        ''
+      );
+
+      expect(result).toBe(false);
+    });
+
+    test('should stay case-sensitive for base64 signatures', () => {
+      const body = JSON.stringify({ event: 'test', data: 'payload' });
+      const signature = computeSignature(body, secret, algorithm, encoding);
+      const headers = { 'x-signature': signature.toUpperCase() };
 
       const result = verifyHmacAuth(
         headers,

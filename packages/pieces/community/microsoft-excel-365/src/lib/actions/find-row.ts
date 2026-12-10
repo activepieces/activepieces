@@ -10,7 +10,7 @@ import {
 } from '@activepieces/pieces-common';
 import { excelAuth } from '../auth';
 import { commonProps } from '../common/props';
-import { getDrivePath, createMSGraphClient } from '../common/helpers';
+import { getDrivePath, createMSGraphClient, numberToColumnName } from '../common/helpers';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 
 export const findRowAction = createAction({
@@ -20,7 +20,7 @@ export const findRowAction = createAction({
   displayName: 'Find Row',
   description: 'Filter a table by a column you pick and return the matching rows.',
   audience: 'both',
-  aiMetadata: { description: 'Search a table for rows where a chosen column matches a given value, returning the matching rows. Pick this to look up rows by content rather than position (use Get Row by ID when the index is known). Applies a temporary column filter and clears it afterward; read-only with respect to data and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Search a table for rows where a chosen column matches a given value, returning the matching rows. Pick this to look up rows by content rather than position (use Get Row by ID when the index is known). Matches the whole cell value, ignoring case, and never changes the table or its filters. Read-only and idempotent.', idempotent: true },
   propertyGroups: [
     {
       key: 'workbook',
@@ -105,24 +105,40 @@ export const findRowAction = createAction({
     }
     const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
-    const sanitizedValue = (lookup_value as string).replace(/'/g, "''");
-
     const client = createMSGraphClient(access_token, cloud);
+    const tablePath = `${drivePath}/items/${workbookId}/workbook/tables/${tableId}`;
 
-    const clearFilterUrl = `${drivePath}/items/${workbookId}/workbook/tables/${tableId}/columns/${columnId}/filter/clear`;
+    const column: { index: number } = await client.api(`${tablePath}/columns/${columnId}`).get();
+    const body: TableBody = await client.api(`${tablePath}/dataBodyRange`).get();
+    const needle = String(lookup_value).toLowerCase();
 
-    try {
-      await client
-        .api(`${drivePath}/items/${workbookId}/workbook/tables/${tableId}/columns/${columnId}/filter/apply`)
-        .post({ criteria: { criterion1: `=${sanitizedValue}`, filterOn: 'Custom' } });
-
-      const foundRowsResponse = await client
-        .api(`${drivePath}/items/${workbookId}/workbook/tables/${tableId}/range/visibleView/rows`)
-        .get();
-
-      return foundRowsResponse.value;
-    } finally {
-      await client.api(clearFilterUrl).post({});
-    }
+    return body.values.flatMap((row, i) => {
+      const value = row[column.index];
+      const text = body.text[i][column.index];
+      if (String(value).toLowerCase() !== needle && String(text).toLowerCase() !== needle) {
+        return [];
+      }
+      return [{
+        index: i + 1,
+        cellAddresses: [row.map((_, j) => `${numberToColumnName(body.columnIndex + j + 1)}${body.rowIndex + i + 1}`)],
+        values: [row],
+        text: [body.text[i]],
+        formulas: [body.formulas[i]],
+        numberFormat: [body.numberFormat[i]],
+        valueTypes: [body.valueTypes[i]],
+        rowCount: 1,
+        columnCount: row.length,
+      }];
+    });
   }
 });
+
+type TableBody = {
+  rowIndex: number;
+  columnIndex: number;
+  values: unknown[][];
+  text: string[][];
+  formulas: unknown[][];
+  numberFormat: string[][];
+  valueTypes: string[][];
+};

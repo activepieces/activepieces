@@ -1,4 +1,9 @@
-import { ErrorCode, ProjectRole, RoleType } from '@activepieces/core-utils';
+import {
+  ErrorCode,
+  ProjectRole,
+  RoleType,
+  SAFE_STRING_PATTERN,
+} from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { MoreHorizontal, Pencil, Trash, X } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -6,6 +11,7 @@ import { ReactNode, useState } from 'react';
 import { adminLayout } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import EditableText from '@/components/custom/editable-text';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,8 +28,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { FormError } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LockedGem, useLockedFeature } from '@/features/billing';
 import { roleCopy } from '@/features/members/lib/role-copy';
@@ -36,6 +44,7 @@ import { projectRoleMutations } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 
 import { PermissionGrid } from './permission-grid';
@@ -59,9 +68,17 @@ export const ProjectRoleDialog = ({
     }
     onOpenChange?.(nextOpen);
   };
+  const isSaving = projectRoleMutations.useIsSavingProjectRole();
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (!isSaving) {
+          setIsOpen(nextOpen);
+        }
+      }}
+    >
       {children && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent
         showCloseButton={false}
@@ -106,6 +123,7 @@ function RoleDialogBody({
   const [isEditingPermissions, setIsEditingPermissions] = useState(false);
   const [tab, setTab] = useState<RoleDialogTab>(initialTab);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [nameChecked, setNameChecked] = useState(false);
 
   const { platform } = platformHooks.useCurrentPlatform();
   const lockedFeature = useLockedFeature({
@@ -119,7 +137,7 @@ function RoleDialogBody({
         setSaveError(
           isDuplicateNameError(error)
             ? t('nameAlreadyTaken', { name: name.trim() })
-            : t('Could not save the role. Try again.'),
+            : apiErrors.userFacingMessage(error, internalErrorMessage()),
         ),
     });
   const { mutateAsync: deleteRole } = projectRoleMutations.useDeleteProjectRole(
@@ -135,17 +153,19 @@ function RoleDialogBody({
     !samePermissions(permissions, projectRole?.permissions ?? []);
   const showsActions =
     isCreate || isDirty || (isEditingPermissions && tab === 'permissions');
+  const nameError =
+    name.trim().length > 0 && !new RegExp(SAFE_STRING_PATTERN).test(name.trim())
+      ? t("Names can't contain a dot or slash")
+      : null;
   const canSubmit =
     name.trim().length > 0 && !isSaving && (isCreate || isDirty);
-  const footerNote =
-    saveError ??
-    footerNoteFor({
-      isCreate,
-      isRenaming,
-      isBuiltIn,
-      isEditingPermissions,
-      tab,
-    });
+  const footerNote = footerNoteFor({
+    isCreate,
+    isRenaming,
+    isBuiltIn,
+    isEditingPermissions,
+    tab,
+  });
 
   const cancelEdit = () => {
     setName(projectRole?.name ?? '');
@@ -153,6 +173,7 @@ function RoleDialogBody({
     setIsRenaming(false);
     setIsEditingPermissions(false);
     setSaveError(null);
+    setNameChecked(false);
   };
 
   const changeBase = (nextBase: RoleBase) => {
@@ -162,6 +183,10 @@ function RoleDialogBody({
 
   const submit = () => {
     setSaveError(null);
+    setNameChecked(true);
+    if (nameError) {
+      return;
+    }
     if (lockedFeature.locked && !isCreate) {
       lockedFeature.showLockedDialog();
       return;
@@ -208,6 +233,7 @@ function RoleDialogBody({
                 }}
                 placeholder={t('Role name')}
                 aria-label={t('Role name')}
+                aria-invalid={nameChecked && !!nameError}
                 data-testid="project-role-name-input"
                 className="max-w-xs"
               />
@@ -246,6 +272,11 @@ function RoleDialogBody({
               </Badge>
             </DialogTitle>
           )}
+          {nameChecked && nameError && (
+            <FormError formMessageId="project-role-name-error" role="alert">
+              {nameError}
+            </FormError>
+          )}
           <DialogDescription className="sr-only">
             {isBuiltIn
               ? t("Built-in roles can't be changed")
@@ -274,6 +305,7 @@ function RoleDialogBody({
                   {t('Edit permissions')}
                 </DropdownMenuItem>
                 <ConfirmationDeleteDialog
+                  errorTitle={t("Couldn't delete role")}
                   isDanger={true}
                   title={t('Delete role')}
                   message={t('deleteProjectRoleMessage', {
@@ -281,6 +313,7 @@ function RoleDialogBody({
                   })}
                   entityName={`${t('Project Role')} ${projectRole.name}`}
                   buttonText={t('Delete role')}
+                  pendingText={t('Deleting…')}
                   mutationFn={async () => {
                     await deleteRole(projectRole.name);
                   }}
@@ -298,12 +331,14 @@ function RoleDialogBody({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <DialogClose asChild>
-            <Button variant="ghost" size="icon-sm">
-              <X className="size-4" />
-              <span className="sr-only">{t('Close')}</span>
-            </Button>
-          </DialogClose>
+          {!isSaving && (
+            <DialogClose asChild>
+              <Button variant="ghost" size="icon-sm">
+                <X className="size-4" />
+                <span className="sr-only">{t('Close')}</span>
+              </Button>
+            </DialogClose>
+          )}
         </div>
       </header>
 
@@ -398,44 +433,51 @@ function RoleDialogBody({
         </Tabs>
       )}
 
-      <footer className="flex min-h-15 shrink-0 flex-wrap items-center justify-end gap-x-6 gap-y-2 border-t px-6 py-3">
-        {footerNote ? (
-          <p
-            role={saveError ? 'alert' : undefined}
-            className={cn(
-              'min-w-0 basis-full text-xs sm:flex-1 sm:basis-auto',
-              saveError ? 'font-medium text-danger-11' : 'text-gray-11',
-            )}
-          >
-            {footerNote}
-          </p>
-        ) : (
-          <span className="hidden sm:block sm:flex-1" />
+      <footer className="flex min-h-15 shrink-0 flex-col gap-4 border-t px-6 py-3">
+        {saveError && (
+          <FailureAlert
+            title={
+              isCreate ? t("Couldn't create role") : t("Couldn't save role")
+            }
+            reason={saveError}
+          />
         )}
-        {showsActions && (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={isCreate ? onClose : cancelEdit}
-            >
-              {t('Cancel')}
-            </Button>
-            <Button
-              type="button"
-              disabled={!canSubmit}
-              onClick={submit}
-              {...adminControl(
-                isCreate
-                  ? AdminControl.ROLES_NEW_SUBMIT
-                  : AdminControl.ROLES_EDIT_SUBMIT,
-              )}
-            >
-              {lockedFeature.locked && <LockedGem />}
-              {isCreate ? t('Create role') : t('Save changes')}
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+          {!saveError && footerNote ? (
+            <p className="min-w-0 basis-full text-xs text-gray-11 sm:flex-1 sm:basis-auto">
+              {footerNote}
+            </p>
+          ) : (
+            <span className="hidden sm:block sm:flex-1" />
+          )}
+          {showsActions && (
+            <div className="flex shrink-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSaving}
+                onClick={isCreate ? onClose : cancelEdit}
+              >
+                {t('Cancel')}
+              </Button>
+              <Button
+                type="button"
+                disabled={!canSubmit}
+                loading={isSaving}
+                loadingText={isCreate ? t('Creating…') : t('Saving…')}
+                onClick={submit}
+                {...adminControl(
+                  isCreate
+                    ? AdminControl.ROLES_NEW_SUBMIT
+                    : AdminControl.ROLES_EDIT_SUBMIT,
+                )}
+              >
+                {lockedFeature.locked && <LockedGem />}
+                {isCreate ? t('Create role') : t('Save changes')}
+              </Button>
+            </div>
+          )}
+        </div>
       </footer>
     </>
   );
@@ -467,10 +509,14 @@ function footerNoteFor({
 
 function isDuplicateNameError(error: unknown): boolean {
   return (
-    api.isApError(error, ErrorCode.VALIDATION) ||
-    api.isApError(error, ErrorCode.ENTITY_NOT_FOUND)
+    api.isApError(error, ErrorCode.VALIDATION) &&
+    (apiErrors.serverErrorMessage(error) ?? '').startsWith(
+      DUPLICATE_ROLE_NAME_MESSAGE,
+    )
   );
 }
+
+const DUPLICATE_ROLE_NAME_MESSAGE = 'Project role name already exists';
 
 function samePermissions(left: string[], right: string[]): boolean {
   if (left.length !== right.length) {

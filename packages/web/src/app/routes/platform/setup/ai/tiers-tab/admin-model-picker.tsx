@@ -97,7 +97,7 @@ export function AdminModelPicker({
     (config) => keyModels[config.id]?.isLoading === true,
   );
   const failedKeys = configs.filter(
-    (config) => keyModels[config.id]?.isError === true,
+    (config) => keyModels[config.id]?.isLoadingError === true,
   );
 
   return (

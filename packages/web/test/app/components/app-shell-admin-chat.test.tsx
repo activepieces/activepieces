@@ -1,14 +1,17 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable testing-library/no-manual-cleanup, jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-text-content, jest-dom/prefer-enabled-disabled -- this vitest setup has no jest-dom matchers and no auto cleanup */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShellRoute } from '@/app/components/app-shell';
-import { shellHandles } from '@/lib/shell-handle';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { shellHandles } from '@/lib/shell-handle';
+
+const session = vi.hoisted(() => ({ isAdmin: true }));
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
@@ -51,7 +54,7 @@ vi.mock('@/app/components/sidebar/app-sidebar', () => ({
 }));
 
 vi.mock('@/hooks/authorization-hooks', () => ({
-  useIsPlatformAdmin: () => true,
+  useIsPlatformAdmin: () => session.isAdmin,
 }));
 
 vi.mock(
@@ -130,18 +133,27 @@ vi.mock('@/hooks/use-session-project-id', () => ({
 
 describe('AppShellRoute chat on admin pages', () => {
   beforeEach(() => {
+    session.isAdmin = true;
     useChatPanel.setState({ open: false, mode: 'left' });
   });
 
   afterEach(cleanup);
 
-  it('renders no chat or notch on an admin route', () => {
-    useChatPanel.setState({ open: true, mode: 'right' });
+  it('shows the chat and notch to an admin on an admin route', () => {
     renderAt({ path: '/platform/projects' });
 
     expect(screen.getByText('Admin page')).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+    expect(screen.getByText('Chat notch')).toBeTruthy();
+  });
+
+  it('sends a member to the home page without mounting the chat', () => {
+    session.isAdmin = false;
+    renderAt({ path: '/platform/projects' });
+
+    expect(screen.getByText('Home page')).toBeTruthy();
+    expect(screen.queryByText('Admin page')).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByText('Chat notch')).toBeNull();
   });
 
   it('shows the chat and notch on a project page', () => {
@@ -153,13 +165,10 @@ describe('AppShellRoute chat on admin pages', () => {
 
   it('restores the dock as it was when returning from admin', async () => {
     useChatPanel.setState({ open: true, mode: 'right' });
-    const router = renderAt({ path: '/flows' });
+    const view = renderAt({ path: '/flows' });
 
-    await act(() => router.navigate('/platform/projects'));
-    expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
-    expect(screen.queryByText('Chat notch')).toBeNull();
-
-    await act(() => router.navigate('/flows'));
+    await act(() => view.navigate('/platform/projects'));
+    await act(() => view.navigate('/flows'));
     const chat = screen.getByRole('complementary', { name: 'Chat' });
     expect(chat.getAttribute('data-open')).toBe('true');
     expect(chat.getAttribute('data-mode')).toBe('right');
@@ -170,6 +179,7 @@ describe('AppShellRoute chat on admin pages', () => {
 function renderAt({ path }: { path: string }) {
   const router = createMemoryRouter(
     [
+      { path: '/', element: <p>Home page</p> },
       {
         element: <AppShellRoute />,
         children: [

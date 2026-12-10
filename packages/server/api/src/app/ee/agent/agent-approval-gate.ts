@@ -1,3 +1,4 @@
+import { AdminChangeSummary } from '@activepieces/core-utils'
 import { AgentAbortReason } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { distributedStore } from '../../database/redis-connections'
@@ -211,4 +212,5 @@ type PendingGate = {
     toolInput: Record<string, unknown>
     runId?: string
     taskTitle?: string
+    adminChange?: AdminChangeSummary
 }

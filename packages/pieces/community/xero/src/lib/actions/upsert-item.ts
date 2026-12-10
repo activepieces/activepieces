@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { xeroAuth } from '../..';
 import { props } from '../common/props';
@@ -18,24 +18,40 @@ export const xeroUpsertItem = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.item,
+  propertyGroups: [
+    { key: 'item', display: 'section', label: 'Item', icon: 'tag', props: ['tenant_id', 'info', 'code', 'name', 'is_sold', 'is_purchased'] },
+    { key: 'sales', display: 'section', label: 'Sales', icon: 'send', props: ['description', 'sales_unit_price', 'sales_account_code', 'sales_tax_type'] },
+    {
+      key: 'purchase',
+      display: 'section',
+      label: 'Purchase',
+      icon: 'inbox',
+      props: ['purchase_description', 'purchase_unit_price', 'purchase_account_code', 'purchase_tax_type'],
+    },
+    { key: 'inventory', display: 'section', label: 'Inventory Tracking', icon: 'sliders', props: ['cogs_account_code', 'inventory_asset_account_code'] },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    code: Property.ShortText({ displayName: 'Item Code', description: 'Unique code of the item (max 30 characters).', required: true }),
-    name: Property.ShortText({ displayName: 'Name', description: 'Item name (max 50 characters).', required: false }),
+    info: Property.MarkDown({
+      value: 'Updating an item replaces its whole Sales block and Purchase block, so fill every field you want to keep in a block you change.',
+      variant: MarkdownVariant.WARNING,
+    }),
+    code: Property.ShortText({ displayName: 'Item Code', description: 'Unique code, up to 30 characters.', placeholder: 'WIDGET-01', required: true, width: 'half' }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Up to 50 characters.', required: false, width: 'half' }),
     description: Property.LongText({ displayName: 'Sales Description', required: false }),
     purchase_description: Property.LongText({ displayName: 'Purchase Description', required: false }),
-    is_sold: Property.Checkbox({ displayName: 'Is Sold', required: false }),
-    is_purchased: Property.Checkbox({ displayName: 'Is Purchased', required: false }),
-    sales_unit_price: Property.Number({ displayName: 'Sales Unit Price', description: 'Up to 4 decimal places.', required: false }),
-    sales_account_code: Property.ShortText({ displayName: 'Sales Account Code', description: 'Revenue account code, e.g. 200. Use List Accounts to find codes.', required: false }),
-    sales_tax_type: Property.ShortText({ displayName: 'Sales Tax Type', description: 'Tax type from List Tax Rates, e.g. OUTPUT.', required: false }),
+    is_sold: Property.Checkbox({ displayName: 'Is Sold', description: 'The item can be sold.', required: false }),
+    is_purchased: Property.Checkbox({ displayName: 'Is Purchased', description: 'The item can be bought.', required: false }),
+    sales_unit_price: Property.Number({ displayName: 'Sales Unit Price', description: 'Up to 4 decimal places.', required: false, width: 'half' }),
+    sales_account_code: Property.ShortText({ displayName: 'Sales Account Code', description: 'Revenue account code, from List Accounts.', placeholder: '200', required: false, width: 'half' }),
+    sales_tax_type: Property.ShortText({ displayName: 'Sales Tax Type', description: 'From List Tax Rates.', placeholder: 'OUTPUT', required: false }),
     purchase_unit_price: Property.Number({ displayName: 'Purchase Unit Price', description: 'Up to 4 decimal places.', required: false }),
-    purchase_account_code: Property.ShortText({ displayName: 'Purchase Account Code', description: 'Expense account code, e.g. 400. Not used for tracked inventory items.', required: false }),
-    purchase_tax_type: Property.ShortText({ displayName: 'Purchase Tax Type', description: 'Tax type from List Tax Rates, e.g. INPUT.', required: false }),
-    cogs_account_code: Property.ShortText({ displayName: 'COGS Account Code', description: 'Cost of goods sold account code; required for tracked inventory items.', required: false }),
+    purchase_account_code: Property.ShortText({ displayName: 'Purchase Account Code', description: 'Expense account code, from List Accounts.', placeholder: '400', required: false }),
+    purchase_tax_type: Property.ShortText({ displayName: 'Purchase Tax Type', description: 'From List Tax Rates.', placeholder: 'INPUT', required: false }),
+    cogs_account_code: Property.ShortText({ displayName: 'COGS Account Code', description: 'Needed for tracked inventory items.', required: false }),
     inventory_asset_account_code: Property.ShortText({
       displayName: 'Inventory Asset Account Code',
-      description: 'Inventory asset account code. Setting it makes the item a tracked inventory item.',
+      description: 'Setting it makes this a tracked inventory item.',
       required: false,
     }),
   },

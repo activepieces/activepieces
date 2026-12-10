@@ -4,10 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
+import { internalErrorToast } from '@/components/ui/sonner';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { api } from '@/lib/api';
 
 import { emailDomainApi } from '../api/email-domain-api';
+
+import { ssoProviderKeys } from './sso-provider-hooks';
 
 export const emailDomainKeys = {
   all: ['email-domains'] as const,
@@ -96,9 +99,7 @@ export const emailDomainMutations = {
           onLocked();
           return;
         }
-        toast.error(
-          api.extractServerErrorMessage(error, t("Couldn't verify domain")),
-        );
+        internalErrorToast({ error, title: t("Couldn't verify domain") });
       },
     });
   },
@@ -110,9 +111,11 @@ export const emailDomainMutations = {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: (id: string) => emailDomainApi.remove(id),
+      meta: { inlineError: true },
       onSettled: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: emailDomainKeys.all }),
+          queryClient.invalidateQueries({ queryKey: ssoProviderKeys.all }),
           refetchPlatform(),
         ]);
       },

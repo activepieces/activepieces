@@ -178,6 +178,14 @@ export const autumnUtils = {
         }
         return selfServeTrialUtils.latestTrialDates(await listSelfServeTrialSubscriptions(client))
     },
+    async hasHadSelfServeTrial({ log, platformId }: HasHadSelfServeTrialParams): Promise<boolean> {
+        const client = await autumnUtils.resolveClientForPlatform(log, platformId)
+        if (isNil(client)) {
+            return false
+        }
+        const customer = await client.getCustomer({ expand: ['subscriptions.plan', 'trials_used'] })
+        return selfServeTrialUtils.hasHadTrial(customer)
+    },
     async refreshEntitlements(log: FastifyBaseLogger, platformId: string): Promise<void> {
         const client = await autumnUtils.resolveClientForPlatform(log, platformId)
         if (isNil(client)) {
@@ -408,6 +416,14 @@ export const autumnConsole = {
         }
         assertNotNullOrUndefined(data, 'data')
         return { result: SelfServeTrialStartResult.STARTED, startedAt: data.startedAt, endsAt: data.endsAt }
+    },
+    async updateCustomerEmail({ autumnCustomerId, previousEmail, email }: UpdateConsoleCustomerEmailParams): Promise<void> {
+        await consoleRequest({
+            path: '/api/v1/billing/update-email',
+            token: consoleSecretOrThrow(),
+            body: { autumnCustomerId, previousEmail, email },
+            retryOnServerError: true,
+        })
     },
     async compFreeLegacy({ autumnCustomerId }: { autumnCustomerId: string }): Promise<void> {
         await consoleRequest({ path: '/api/v1/billing/free-legacy', token: consoleSecretOrThrow(), body: { autumnCustomerId } })
@@ -846,6 +862,17 @@ type ConsoleAutumnPlan = Awaited<ReturnType<Autumn['plans']['list']>>['list'][nu
 type ConsoleEnvelope<T> = {
     success: boolean
     data: T
+}
+
+type UpdateConsoleCustomerEmailParams = {
+    autumnCustomerId: string
+    previousEmail: string
+    email: string
+}
+
+type HasHadSelfServeTrialParams = {
+    log: FastifyBaseLogger
+    platformId: string
 }
 
 type ConsoleRequestParams = {

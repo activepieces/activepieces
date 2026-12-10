@@ -10,6 +10,7 @@ const { mockGetUserProjects, mockGetSelectedConnection, mockGetPieceMetadata, mo
 }))
 
 vi.mock('../../../../../src/app/ee/agent/agent-helpers', () => ({
+    isEvalConversationId: (id: string) => id.startsWith('evalconv'),
     agentHelpers: { getUserProjects: mockGetUserProjects },
 }))
 

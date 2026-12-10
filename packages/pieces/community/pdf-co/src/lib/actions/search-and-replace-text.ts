@@ -10,7 +10,7 @@ export const searchAndReplaceText = createAction({
 	name: 'search_and_replace_text',
 	classification: 'WRITE',
 	displayName: 'Search and Replace Text in PDF',
-	description: 'Search for specific text or patterns in a PDF and replace it with new text.',
+	description: 'Find text in a PDF and replace it with new text.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -19,45 +19,46 @@ export const searchAndReplaceText = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.rawResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{ key: 'replace', display: 'section', label: 'Find and Replace', icon: 'filter', props: ['searchStrings', 'replaceStrings', 'caseSensitive', 'regex', 'replacementLimit'] },
+	],
 	props: {
 		url: Property.ShortText({
-			displayName: 'PDF URL',
-			description: 'URL to the source PDF file.',
+			displayName: 'Source PDF URL',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
+		pages: pdfCoProps.pages({ base: 0 }),
 		searchStrings: Property.Array({
 			displayName: 'Text to Locate',
-			description: 'Texts to find. Each one is replaced by the Replacement Text in the same position.',
+			description: 'Each one is replaced by the replacement text in the same position.',
 			required: true,
 		}),
 		replaceStrings: Property.Array({
 			displayName: 'Replacement Text',
-			description: 'One replacement per Text to Locate, in the same order.',
+			description: 'One replacement per text to locate, in the same order.',
 			required: true,
 		}),
 		caseSensitive: Property.Checkbox({
 			displayName: 'Case Sensitive',
-			description: 'Set to true for case-sensitive search, false otherwise.',
+			description: 'Match upper and lower case exactly.',
 			required: false,
 			defaultValue: true,
 		}),
 		regex: Property.Checkbox({
-			displayName: 'Use Regular Expressions ?',
-			description: 'Set to true to use regular expressions for search texts.',
+			displayName: 'Use Regular Expressions',
+			description: 'Treat each text as a regular expression.',
 			required: false,
 			defaultValue: false,
 		}),
-		pages: Property.ShortText({
-			displayName: 'Pages',
-			description: 'Comma-separated page indexes or ranges (first page is 0), e.g. "0,2,5-10". Leave empty for all pages.',
+		replacementLimit: Property.Number({
+			displayName: 'Max Replacements per Text',
+			description: 'Per text. Empty or 0: replace every match.',
 			required: false,
 		}),
 		...commonProps,
-		replacementLimit: Property.Number({
-			displayName: 'Max Replacements per Text',
-			description: 'Maximum replacements for each text. Leave empty or 0 to replace every match.',
-			required: false,
-		}),
 		saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnExistingActions }),
 	},
 	async run({ auth, propsValue, files }) {

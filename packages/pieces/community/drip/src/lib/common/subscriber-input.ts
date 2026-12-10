@@ -2,17 +2,17 @@ import { Property } from '@activepieces/pieces-framework';
 import { dripApi } from './client';
 
 export const subscriberFieldProps = {
-  firstName: Property.ShortText({ displayName: 'First Name', required: false }),
-  lastName: Property.ShortText({ displayName: 'Last Name', required: false }),
+  firstName: Property.ShortText({ displayName: 'First Name', required: false, width: 'half' }),
+  lastName: Property.ShortText({ displayName: 'Last Name', required: false, width: 'half' }),
   address1: Property.ShortText({ displayName: 'Address Line 1', required: false }),
   address2: Property.ShortText({ displayName: 'Address Line 2', required: false }),
-  city: Property.ShortText({ displayName: 'City', required: false }),
-  state: Property.ShortText({ displayName: 'State / Region', required: false }),
-  zip: Property.ShortText({ displayName: 'Postal Code', required: false }),
-  country: Property.ShortText({ displayName: 'Country', required: false }),
-  phone: Property.ShortText({ displayName: 'Phone', required: false }),
+  city: Property.ShortText({ displayName: 'City', required: false, width: 'half' }),
+  state: Property.ShortText({ displayName: 'State / Region', required: false, width: 'half' }),
+  zip: Property.ShortText({ displayName: 'Postal Code', required: false, width: 'half' }),
+  country: Property.ShortText({ displayName: 'Country', required: false, width: 'half' }),
+  phone: Property.ShortText({ displayName: 'Phone', required: false, width: 'half' }),
+  timeZone: Property.ShortText({ displayName: 'Time Zone', description: 'Olson time zone, e.g. America/Los_Angeles.', required: false, width: 'half' }),
   userId: Property.ShortText({ displayName: 'Your User ID', description: 'Your own ID for this person, e.g. the primary key in your database.', required: false }),
-  timeZone: Property.ShortText({ displayName: 'Time Zone', description: 'Olson time zone, e.g. America/Los_Angeles.', required: false }),
 };
 
 export const subscriberInput = {

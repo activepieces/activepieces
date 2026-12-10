@@ -9,15 +9,15 @@ export const addAttachmentAction = createAction({
     name: 'add_attachment',
     outputSchema: addAttachmentOutputSchema,
     classification: 'WRITE',
-    displayName: 'Add an Attachment',
-    description: 'Adds an attachment to a task.',
+    displayName: 'Add Attachment',
+    description: 'Attaches a file to a task.',
     audience: 'human',
     aiMetadata: { description: 'Upload a file as an attachment onto a specific Microsoft To Do task, identified by task list id and task id. Handles both small files (inline upload) and larger ones (chunked upload session) automatically; files must be 25 MB or smaller. Use to attach a document to a task. Not idempotent — each call adds another attachment even if the same file was already attached.', idempotent: false },
     props: {
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The task list that contains the task.',
+            description: 'The list that holds the task.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
@@ -34,7 +34,7 @@ export const addAttachmentAction = createAction({
         task_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task',
-            description: 'The task to which you are adding the attachment.',
+            description: 'Pick a task, or map a task ID from an earlier step.',
             required: true,
             refreshers: ['task_list_id'],
             options: async ({ auth, task_list_id }) => {
@@ -53,15 +53,20 @@ export const addAttachmentAction = createAction({
         }),
         file: Property.File({
             displayName: 'File',
-            description: 'The file to attach (up to 25 MB supported).',
+            description: 'Up to 25 MB.',
             required: true,
         }),
         filename: Property.ShortText({
-            displayName: 'Attachment Name (Optional)',
-            description: 'The name to display for the attachment. If left blank, the original filename will be used.',
+            displayName: 'Attachment Name',
+            description: 'Leave empty to use the file\'s own name.',
+            placeholder: 'report.pdf',
             required: false,
         }),
     },
+    propertyGroups: [
+        { key: 'task', display: 'section', label: 'Task', icon: 'inbox', props: ['task_list_id', 'task_id'] },
+        { key: 'attachment', display: 'section', label: 'Attachment', icon: 'paperclip', props: ['file', 'filename'] },
+    ],
     async run(context) {
         const { auth, propsValue } = context;
         const { task_list_id, task_id, file, filename } = propsValue;

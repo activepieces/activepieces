@@ -192,5 +192,8 @@
   "Data to send": "Données à envoyer",
   "New Submission": "Nouvelle soumission",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "Déclenche quand quelqu'un soumet une réponse à votre formulaire. Chaque champ de formulaire est retourné comme un champ séparé en utilisant l'étiquette de la question comme clé.",
-  "Form": "Forme"
+  "Markdown": "Markdown",
+  "Form": "Forme",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform envoie chaque nouvelle soumission à ce flux dès qu'elle arrive. Les réponses arrivent sous forme de champs nommés d'après leurs questions (par exemple `your_message`), et `pretty` contient chaque réponse sous forme de texte.",
+  "The form whose new submissions start this flow.": "Le formulaire dont les nouvelles soumissions déclenchent ce flux."
 }

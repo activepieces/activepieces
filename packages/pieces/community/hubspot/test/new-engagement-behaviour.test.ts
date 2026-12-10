@@ -110,10 +110,10 @@ describe('New Engagement behaviour', () => {
         expect(await trigger.run(ctx({ store, eventType: 'CALL' }))).toEqual([])
     })
 
-    it('test() returns the newest engagements, oldest to newest', async () => {
+    it('test() returns the newest engagements, newest first', async () => {
         log()
         const newest = log()
-        expect(ids(await trigger.test(ctx({ store: memoryStore() }))).at(-1)).toBe(newest)
+        expect(ids(await trigger.test(ctx({ store: memoryStore() }))).at(0)).toBe(newest)
     })
 
     it('test() still returns a sample when nothing changed in the last 30 days', async () => {

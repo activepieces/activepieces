@@ -82,6 +82,10 @@ docker pull activepieces/activepieces:latest
 
 Your data survives because it lives in `~/.activepieces`, not in the container.
 
+<Warning>
+From April to December 2026, the `latest` tag stayed on a build from April 2026 (around 0.82.0), so pulling it did not upgrade you. If you installed in that time, your next pull jumps to the newest release in one step. Read the [Breaking Changes](/install/reference/breaking-changes) for every version after yours before you start, and keep the backup until the new version runs your flows.
+</Warning>
+
 ## Uninstall
 
 Remove the container and keep your data:

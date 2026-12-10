@@ -50,19 +50,11 @@ describe('toolResultView', () => {
         expect(toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', search: 'line 777' })).toContain('778: line 777')
     })
 
-    it('previews a text result inside the budget and says where to continue', () => {
-        const text = Array.from({ length: 5000 }, (_, index) => `row ${index} ${'z'.repeat(40)}`).join('\n')
-        const preview = toolResultView.textPreview({ text, fileId: 'f9', byteSize: 250_000, label: 'ap_get_piece_props' })
-
-        expect(Buffer.byteLength(preview, 'utf8')).toBeLessThan(20 * 1024)
-        expect(preview).toMatch(/ap_read_result\(\{"fileId":"f9","offset":\d+/)
-    })
-
     it('falls back to the shape when one item is too big to show whole', () => {
         const text = toolResultView.read({ stored: { records: [{ id: 'r1', notes: 'x'.repeat(60_000) }] }, fileId: 'f1', path: 'records' })
 
         expect(text).toContain('(shortened;')
-        expect(text).toContain('…[truncated')
+        expect(text).toContain('chars omitted]')
     })
 
     it('shows fewer items when a page is too big, and continues from the last item shown', () => {
@@ -120,4 +112,76 @@ describe('toolResultView', () => {
         expect(toolResultView.read({ stored, fileId: 'f2', search: 'Output fields' })).toContain('📤 Output fields: id')
     })
 
+    it('keeps only items whose fields equal the where values, dotted paths included', () => {
+        const stored = { rows: [{ id: 1, status: 'open', owner: { id: 7 } }, { id: 2, status: 'closed', owner: { id: 7 } }, { id: 3, status: 'open', owner: { id: 8 } }] }
+
+        const open = toolResultView.read({ stored, fileId: 'f1', path: 'rows', where: { status: 'open' }, fields: ['id'] })
+        expect(open).toContain('2 items match {"status":"open"} at "rows". Showing 1–2:\n[{"id":1},{"id":3}]')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'rows', where: { 'owner.id': 7, status: 'open' }, fields: ['id'] })).toContain('[{"id":1}]')
+    })
+
+    it('combines where with search and keeps both in the next-page call', () => {
+        const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', where: { 'properties.notes': 'x'.repeat(500) }, search: 'lead1', fields: ['id'], limit: 2 })
+
+        expect(text.startsWith('11 items match {"properties.notes":"')).toBe(true)
+        expect(text).toContain('and "lead1" at "records". Showing 1–2:')
+        expect(text).toContain('"where":{"properties.notes":"')
+        expect(text).toContain('"search":"lead1","offset":2,"limit":2')
+    })
+
+    it('says how many there are when the offset is past the end', () => {
+        expect(toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', offset: 50 })).toBe('No items at offset 50; there are 50.')
+        const lines = Array.from({ length: 5 }, (_, index) => `line ${index}`).join('\n')
+        expect(toolResultView.read({ stored: mcpEnvelope(lines), fileId: 'f1', offset: 9 })).toBe('No items at offset 9; there are 5.')
+    })
+
+    it('says search, where and offset need a list and names the lists when the value is an object', () => {
+        const stored = { results: [{ id: 1, status: 'open' }], paging: { next: 'abc' }, tags: ['a', 'b'] }
+
+        expect(toolResultView.read({ stored, fileId: 'f1', search: 'open' })).toBe('search, where and offset filter a list or text, but the value at the root is an object. Lists in it: "results" (1 items), "tags" (2 items). Pass one as path.')
+        expect(toolResultView.read({ stored: { body: stored }, fileId: 'f1', path: 'body', where: { status: 'open' } })).toContain('Lists in it: "body.results" (1 items), "body.tags" (2 items).')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'paging', offset: 3 })).toBe('search, where and offset filter a list or text, but the value at "paging" is an object. Top-level keys: next. Read it without them.')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'paging' })).toContain('Value at "paging":')
+    })
+
+    it('keeps a text page, its header and its More footer inside the read budget', () => {
+        const text = Array.from({ length: 2000 }, (_, index) => `row ${index} ${'z'.repeat(120)}`).join('\n')
+        const page = toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', limit: 500 })
+        const matches = toolResultView.read({ stored: mcpEnvelope(text), fileId: 'f1', search: 'row', limit: 500 })
+
+        for (const read of [page, matches]) {
+            expect(read).toContain(' left — next call: ap_read_result(')
+            expect(Buffer.byteLength(read, 'utf8')).toBeLessThanOrEqual(24 * 1024)
+            expect(Buffer.byteLength(read, 'utf8')).toBeGreaterThan(23 * 1024)
+        }
+    })
+
+    it('answers an empty where with guidance naming the first item\'s keys and no items', () => {
+        const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', where: {}, fields: ['id'], limit: 2 })
+
+        expect(text).toBe('where is empty, so nothing was filtered. Put a field and value in it, e.g. {"where":{"id":"r0"}}, or leave where out and use search or offset. Keys: id, name, properties.')
+    })
+
+    it('keeps empty-where guidance small when item keys are huge', () => {
+        const hugeKey = 'k'.repeat(25_000)
+        const text = toolResultView.read({ stored: { records: [{ [hugeKey]: 1, id: 'r0' }] }, fileId: 'f1', path: 'records', where: {}, limit: 2 })
+
+        expect(text.length).toBeLessThan(1_000)
+        expect(text).not.toContain(hugeKey)
+    })
+
+    it('leads a search header with the match count', () => {
+        const text = toolResultView.read({ stored: { records }, fileId: 'f1', path: 'records', search: 'lead1', fields: ['id'], limit: 2 })
+
+        expect(text.startsWith('11 items match "lead1" at "records". Showing 1–2:\n[{"id":"r1"},{"id":"r10"}]')).toBe(true)
+        expect(text).toContain('[More: 9 left — next call: ap_read_result(')
+    })
+
+    it('reads a JSON string leaf as the list it holds', () => {
+        const rows = [{ id: 1, tag: 'a' }, { id: 2, tag: 'b' }, { id: 3, tag: 'a' }]
+        const stored = { response: { body: JSON.stringify(rows) } }
+
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body', where: { tag: 'a' }, fields: ['id'] })).toContain('2 items match {"tag":"a"} at "response.body". Showing 1–2:\n[{"id":1},{"id":3}]')
+        expect(toolResultView.read({ stored, fileId: 'f1', path: 'response.body[1].tag' })).toContain('b')
+    })
 })

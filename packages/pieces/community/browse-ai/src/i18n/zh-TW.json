@@ -10,8 +10,9 @@
   "Make a custom API call to a specific endpoint": "将一个自定义 API 调用到一个特定的终点",
   "Robot": "Robot",
   "Task": "Task",
-  "Record Video": "Record Video",
   "Input Parameters": "Input Parameters",
+  "Markdown": "Markdown",
+  "Record Video": "Record Video",
   "Method": "方法",
   "Headers": "信头",
   "Query Parameters": "查询参数",
@@ -22,8 +23,9 @@
   "Timeout": "Timeout",
   "Follow redirects": "Follow redirects",
   "Select a robot from your Browse AI account": "Select a robot from your Browse AI account",
-  "Select a task associated with the selected robot": "Select a task associated with the selected robot",
-  "Try to record a video while running the task.": "Try to record a video while running the task.",
+  "The task to look up. Newest first, times in UTC.": "要查找的任務。最新的優先，時間為 UTC。",
+  "The step returns the queued task. To get the scraped data, use Get Task Details or a Task Finished trigger.": "此步驟會回傳排隊中的任務。若要取得抓取的資料，請使用 Get Task Details 或 Task Finished 觸發器。",
+  "Asks Browse AI to record a video of the run. Not always possible.": "要求 Browse AI 錄製執行過程的影片。並非總是可行。",
   "Authorization headers are injected automatically from your connection.": "授权头自动从您的连接中注入。",
   "Appended to the URL as ?key=value.": "以 ?key=value 形式附加到 URL。",
   "Enable for files like PDFs, images, etc.": "Enable for files like PDFs, images, etc.",
@@ -41,5 +43,6 @@
   "Task Finished with Error": "Task Finished with Error",
   "Task Finished Successfully": "Task Finished Successfully",
   "Triggers when a robot task run fails with an error.": "Triggers when a robot task run fails with an error.",
-  "Triggers when a robot finishes a task successfully.": "Triggers when a robot finishes a task successfully."
+  "Triggers when a robot finishes a task successfully.": "Triggers when a robot finishes a task successfully.",
+  "The webhook is added to this robot in Browse AI when the flow is published, and removed when the flow is turned off.": "當流程發佈時，Webhook 會新增到 Browse AI 中的這個機器人；當流程關閉時，則會移除。"
 }

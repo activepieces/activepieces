@@ -64,6 +64,7 @@ export const newOrUpdatedTaskTrigger = createTrigger({
 		task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
 			displayName: 'Task List',
+			description: 'The list to watch.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {

@@ -88,16 +88,18 @@ function plan({ properties, predefinedInput }: {
     return { pinned, waves }
 }
 
-async function schemaForWave({ properties, propertyNames, resolvedInput, resolveDynamic }: {
+async function schemaForWave({ properties, propertyNames, resolvedInput, resolveDynamic, choices = {} }: {
     properties: PiecePropertyMap
     propertyNames: string[]
     resolvedInput: Record<string, unknown>
     resolveDynamic: DynamicSchemaResolver
+    choices?: Record<string, DropdownChoices>
 }): Promise<z.ZodObject> {
     const shape = await buildShape({
         properties: Object.fromEntries(propertyNames.map((name) => [name, properties[name]])),
         resolvedInput,
         resolveDynamic,
+        choices,
     })
     return z.object(shape).strict()
 }
@@ -110,34 +112,93 @@ async function schemaForProperties({ properties, resolvedInput, resolveDynamic }
     return z.object(await buildShape({ properties, resolvedInput, resolveDynamic })).loose()
 }
 
-async function buildShape({ properties, resolvedInput, resolveDynamic }: {
+function labelChoices({ options }: { options: Array<{ label: string, value: unknown }> }): DropdownChoice[] {
+    const taken = new Set<string>()
+    return options.map((option, index) => {
+        const label = uniqueLabel({ base: baseLabel({ option, index }), taken })
+        taken.add(label)
+        return { label, value: option.value }
+    })
+}
+
+function chosenValues({ filled, choices }: {
+    filled: Record<string, unknown>
+    choices: Record<string, DropdownChoices>
+}): Record<string, unknown> {
+    const entries = Object.entries(filled)
+        .filter(([, answer]) => !isNil(answer))
+        .map(([propertyName, answer]) => {
+            const options = choices[propertyName]?.options
+            if (isNil(options)) {
+                return [propertyName, answer] as const
+            }
+            const value = Array.isArray(answer)
+                ? answer.map((item) => valueOfLabel({ answer: item, options }))
+                : valueOfLabel({ answer, options })
+            return [propertyName, value] as const
+        })
+    return Object.fromEntries(entries)
+}
+
+function valueOfLabel({ answer, options }: { answer: unknown, options: DropdownChoice[] }): unknown {
+    const match = isString(answer) ? options.find((option) => option.label === answer) : undefined
+    return isNil(match) ? answer : match.value
+}
+
+function baseLabel({ option, index }: { option: { label: string, value: unknown }, index: number }): string {
+    const label = isString(option.label) ? option.label.trim() : ''
+    if (label.length > 0) {
+        return label
+    }
+    const value = option.value
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        return String(value)
+    }
+    return `Option ${index + 1}`
+}
+
+function uniqueLabel({ base, taken }: { base: string, taken: Set<string> }): string {
+    if (!taken.has(base)) {
+        return base
+    }
+    let suffix = 2
+    while (taken.has(`${base} (${suffix})`)) {
+        suffix += 1
+    }
+    return `${base} (${suffix})`
+}
+
+async function buildShape({ properties, resolvedInput, resolveDynamic, choices = {} }: {
     properties: Record<string, PieceProperty>
     resolvedInput: Record<string, unknown>
     resolveDynamic: DynamicSchemaResolver
+    choices?: Record<string, DropdownChoices>
 }): Promise<Record<string, z.ZodTypeAny>> {
     const entries = await Promise.all(Object.entries(properties).map(async ([name, property]) => {
-        const schema = await schemaForProperty({ propertyName: name, property, resolvedInput, resolveDynamic })
+        const schema = await schemaForProperty({ propertyName: name, property, resolvedInput, resolveDynamic, choices: choices[name] })
         return [name, schema] as const
     }))
     return Object.fromEntries(entries)
 }
 
-async function schemaForProperty({ propertyName, property, resolvedInput, resolveDynamic }: {
+async function schemaForProperty({ propertyName, property, resolvedInput, resolveDynamic, choices }: {
     propertyName: string
     property: PieceProperty
     resolvedInput: Record<string, unknown>
     resolveDynamic: DynamicSchemaResolver
+    choices: DropdownChoices | undefined
 }): Promise<z.ZodTypeAny> {
-    const schema = await baseSchemaFor({ propertyName, property, resolvedInput, resolveDynamic })
+    const schema = await baseSchemaFor({ propertyName, property, resolvedInput, resolveDynamic, choices })
     const described = property.description ? schema.describe(property.description) : schema
     return property.required ? described : described.nullable()
 }
 
-async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDynamic }: {
+async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDynamic, choices }: {
     propertyName: string
     property: PieceProperty
     resolvedInput: Record<string, unknown>
     resolveDynamic: DynamicSchemaResolver
+    choices: DropdownChoices | undefined
 }): Promise<z.ZodTypeAny> {
     switch (property.type) {
         case PropertyType.SHORT_TEXT:
@@ -157,10 +218,10 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
             })
         case PropertyType.DROPDOWN:
         case PropertyType.STATIC_DROPDOWN:
-            return z.union([z.string(), z.number(), z.object({}).loose()])
+            return dropdownSchema({ choices, multiple: false })
         case PropertyType.MULTI_SELECT_DROPDOWN:
         case PropertyType.STATIC_MULTI_SELECT_DROPDOWN:
-            return z.union([z.array(z.string()), z.array(z.object({}).loose())])
+            return dropdownSchema({ choices, multiple: true })
         case PropertyType.NUMBER:
             return z.number()
         case PropertyType.CHECKBOX:
@@ -184,6 +245,16 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
     }
 }
 
+function dropdownSchema({ choices, multiple }: { choices: DropdownChoices | undefined, multiple: boolean }): z.ZodTypeAny {
+    const labels = (choices?.options ?? []).map((choice) => choice.label)
+    const freeItem = multiple ? z.union([z.string(), z.object({}).loose()]) : z.union([z.string(), z.number(), z.object({}).loose()])
+    if (labels.length === 0) {
+        return multiple ? z.union([z.array(z.string()), z.array(z.object({}).loose())]) : freeItem
+    }
+    const item = choices?.open === true ? z.union([z.enum(labels), freeItem]) : z.enum(labels)
+    return multiple ? z.array(item) : item
+}
+
 function unresolvable(message: string): ActivepiecesError {
     return new ActivepiecesError({ code: ErrorCode.ENGINE_OPERATION_FAILURE, params: { message } })
 }
@@ -192,6 +263,8 @@ export const pieceInputPlan = {
     plan,
     schemaForWave,
     schemaForProperties,
+    labelChoices,
+    chosenValues,
     unresolvable,
 }
 
@@ -200,6 +273,15 @@ export type DynamicSchemaResolver = (params: {
     resolvedInput: Record<string, unknown>
 }) => Promise<z.ZodTypeAny>
 
+export type DropdownChoice = {
+    label: string
+    value: unknown
+}
+
+export type DropdownChoices = {
+    options: DropdownChoice[]
+    open: boolean
+}
 
 export type PieceInputPlan = {
     pinned: Record<string, unknown>

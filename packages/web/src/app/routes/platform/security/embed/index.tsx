@@ -16,6 +16,7 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { SkeletonList } from '@/components/ui/skeleton';
 import {
@@ -42,12 +43,15 @@ const EmbedPage = () => {
   const {
     subdomain,
     isLoading: isSubdomainLoading,
-    isError: isSubdomainError,
+    isLoadingError: isSubdomainError,
+    isRefetchError: isSubdomainRefetchError,
+    dataUpdatedAt: subdomainUpdatedAt,
     refetch: refetchSubdomain,
   } = embedSubdomainQueries.useCurrentEmbedSubdomain();
   const {
     data,
     isLoading: isKeysLoading,
+    isLoadingError: isKeysError,
     refetch,
   } = signingKeyQueries.useSigningKeys();
   const isSample = !platform.plan.embeddingEnabled;
@@ -175,7 +179,10 @@ const EmbedPage = () => {
           onStepClick={handleStepClick}
         />
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-4">
+          {isSubdomainRefetchError && (
+            <RefreshFailedNote updatedAt={subdomainUpdatedAt} />
+          )}
           {isLoading ? (
             <SkeletonList numberOfItems={3} className="w-full h-[72px]" />
           ) : subdomainStepFailed ? (
@@ -193,6 +200,7 @@ const EmbedPage = () => {
             <SigningKeysStep
               signingKeys={signingKeys}
               isLoading={isKeysLoading}
+              isError={isKeysError}
               refetch={refetch}
             />
           ) : null}

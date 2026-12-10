@@ -11,7 +11,7 @@ export const findSiteAction = createAction({
   outputSchema: microsoftSharepointFindSiteOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find Site',
-  description: 'Search for SharePoint sites by name and return matching results.',
+  description: 'Finds SharePoint sites whose name matches a keyword.',
   audience: 'both',
   aiMetadata: {
     description: 'Searches SharePoint sites across the tenant by a name keyword and returns matching sites with their IDs, names, and URLs. Use as the entry point to resolve a site ID needed by other SharePoint actions. Read-only and idempotent.',
@@ -20,7 +20,8 @@ export const findSiteAction = createAction({
   props: {
     searchTerm: Property.ShortText({
       displayName: 'Site Name',
-      description: 'The name or keyword to search for.',
+      description: 'A name or keyword to search for.',
+      placeholder: 'Marketing',
       required: true,
     }),
   },

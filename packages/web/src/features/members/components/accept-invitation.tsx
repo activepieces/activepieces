@@ -3,6 +3,7 @@ import { InvitationStatus, UserInvitationPreview } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Link2OffIcon, Users } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FullLogo } from '@/components/custom/full-logo';
@@ -10,6 +11,9 @@ import { LogoPlate } from '@/components/custom/logo-plate';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { Button } from '@/components/ui/button';
 import { internalErrorToast } from '@/components/ui/sonner';
+import { TurnstileWidget } from '@/features/authentication/components/auth-landing/turnstile-widget';
+import { useCaptcha } from '@/features/authentication/components/auth-landing/use-captcha';
+import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +26,7 @@ const AcceptInvitation = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
+  const captcha = useCaptcha({ surface: 'invitation-accept' });
   const {
     data: invitation,
     isLoading,
@@ -39,6 +44,10 @@ const AcceptInvitation = () => {
     onError: (acceptError) => {
       if (api.isApError(acceptError, ErrorCode.ENTITY_NOT_FOUND)) {
         refetch();
+        return;
+      }
+      if (api.isError(acceptError) && captchaUtils.isRejection(acceptError)) {
+        toast.error(captchaUtils.rejectionMessage());
         return;
       }
       internalErrorToast();
@@ -138,12 +147,19 @@ const AcceptInvitation = () => {
               className="w-full"
               data-testid="invitation-accept-button"
               loading={isPending}
-              onClick={() => mutate(token)}
+              disabled={captcha.blocked}
+              onClick={() => {
+                mutate({
+                  invitationToken: token,
+                  captchaToken: captcha.take(),
+                });
+              }}
             >
               {invitation.status === InvitationStatus.ACCEPTED
                 ? t('Continue')
                 : t('Accept invitation')}
             </Button>
+            <TurnstileWidget {...captcha.widgetProps} />
             <p className="text-center text-xs text-gray-11">
               {t('Accept, then sign in or create your account.')}
             </p>

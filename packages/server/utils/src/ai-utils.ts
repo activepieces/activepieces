@@ -1,13 +1,11 @@
-import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, observedProviderFetch, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createImageModel, createLanguageModel, withAutoToolChoice } from '@activepieces/ai-providers';
+import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
+import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, EMBEDDING_DIMENSIONS, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
 import { ACTIVEPIECES_IMAGE_TIERS, AI_PROVIDER_CAPABILITIES, AiProviderCredentials, aiProviderUtils, getEffectiveProviderAndModel } from '@activepieces/shared';
 import { anthropic } from '@ai-sdk/anthropic'
-import { createAzure } from '@ai-sdk/azure'
-import { createGoogleGenerativeAI, google } from '@ai-sdk/google'
-import { createOpenAI, openai } from '@ai-sdk/openai'
-import { SharedV3ProviderOptions } from '@ai-sdk/provider'
-import { createOpenRouter, OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
-import { EmbeddingModel, generateText, ImageModel, LanguageModel, ToolSet } from 'ai'
+import { google } from '@ai-sdk/google'
+import { openai } from '@ai-sdk/openai'
+import { OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
+import { generateText, ImageModel, LanguageModel, ToolSet } from 'ai'
 import { billedEmbeddingModel, billedLanguageModel } from './activepieces-ai-cost'
 import { agentAiUtils } from './agent-ai-utils'
 import { agentProviderOptions } from './agent-provider-options'
@@ -18,8 +16,6 @@ const DEFAULT_WEB_SEARCH_RESULTS = 5
 const MIN_OPENROUTER_WEB_SEARCH_RESULTS = 1
 const MAX_OPENROUTER_WEB_SEARCH_RESULTS = 10
 const REPORT_WHAT_THE_CALL_COST = { usage: { include: true } } as const
-const EMBEDDING_REPORTS_WHAT_IT_COST = { extraBody: { usage: { include: true } } } as const
-
 const NATIVE_WEB_SEARCH_TOOLS: Record<string, (params: NativeWebSearchToolParams) => ToolSet> = {
     [AIProviderName.ANTHROPIC]: ({ options }) => ({
         web_search: anthropic.tools.webSearch_20250305({
@@ -308,48 +304,19 @@ function toStorageEmbedding(embedding: number[]): number[] {
 
 function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId }: {
     credentials: AiProviderCredentials
-    modelId?: string
+    modelId: string
     billing: ActivepiecesAiBilling | null
     platformId?: string
     providerConfigId?: string
-}): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    const embeddingModelId = modelId ?? AI_PROVIDER_CAPABILITIES[credentials.provider].defaultEmbeddingModel
-    if (isNil(embeddingModelId)) {
-        throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
+}): ProviderEmbeddingModel {
+    const onOutcome = keyHealthReporterFor({ platformId, providerConfigId })
+    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome) } })
+    if (isNil(built)) {
+        throw new Error(`${credentials.provider} cannot embed with ${modelId}`)
     }
-    const built = buildEmbeddingModel({ credentials, embeddingModelId, fetch: observedProviderFetch(keyHealthReporterFor({ platformId, providerConfigId })) })
     return {
-        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId: embeddingModelId, billing }),
+        model: billedEmbeddingModel({ model: built.model, provider: credentials.provider, providerConfigId, modelId, billing }),
         providerOptions: built.providerOptions,
-    }
-}
-
-function buildEmbeddingModel({ credentials, embeddingModelId, fetch }: {
-    credentials: AiProviderCredentials
-    embeddingModelId: string
-    fetch: typeof globalThis.fetch | undefined
-}): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    switch (credentials.provider) {
-        case AIProviderName.OPENAI:
-            return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
-        case AIProviderName.GOOGLE:
-            return { model: createGoogleGenerativeAI({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) }).textEmbeddingModel(embeddingModelId), providerOptions: {} }
-        case AIProviderName.AZURE: {
-            const { resourceName, apiVersion } = credentials.config
-            return {
-                model: createAzure({ resourceName: resourceName ?? '', apiKey: credentials.auth.apiKey, ...spreadIfDefined('apiVersion', apiVersion), ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId),
-                providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS,
-            }
-        }
-        case AIProviderName.ACTIVEPIECES:
-        case AIProviderName.OPENROUTER:
-            return {
-                model: createOpenRouter({ apiKey: credentials.auth.apiKey, ...spreadIfDefined('fetch', fetch) })
-                    .textEmbeddingModel(embeddingModelId, EMBEDDING_REPORTS_WHAT_IT_COST),
-                providerOptions: OPENROUTER_EMBEDDING_PROVIDER_OPTIONS,
-            }
-        default:
-            throw new Error(`Provider ${credentials.provider} does not support knowledge base search`)
     }
 }
 
@@ -365,16 +332,6 @@ function managedProviderMetadataHeaders({ provider, metadata }: {
         'x-ap-conversation-id': metadata.conversationId,
         ...spreadIfDefined('x-ap-run-id', metadata.runId),
     }
-}
-
-export const EMBEDDING_DIMENSIONS = 768
-const OPENAI_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
-}
-
-const OPENROUTER_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openrouter: { dimensions: EMBEDDING_DIMENSIONS },
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
 }
 
 export const aiUtils = {

@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "Bildgenerierung API für Banner und Social Media Beiträge",
+  "Create banners and social media images from templates.": "Erstelle Banner und Social-Media-Bilder aus Vorlagen.",
   "Public API Key": "Öffentlicher API-Schlüssel",
+  "Shown on your GenerateBanners account page.": "Wird auf deiner GenerateBanners-Kontoseite angezeigt.",
   "Secret API Key": "Geheimer API-Schlüssel",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nUm Ihre GenerateBanners öffentlichen und geheimen API-Schlüssel zu erhalten, folgen Sie den folgenden Schritten:\n\n1. Gehe zur [GenerateBanners Homepage](https://www.generatebanners.com/).\n2. Melde dich an oder melde dich bei deinem Konto an.\n3. Gehe zu deiner [Kontoseite](https://www.generatebanners.com/app/account).\n4. Die öffentlichen und geheimen API-Schlüssel werden nun angezeigt, kopieren Sie sie einzeln in die richtigen Activepieces Felder.\n",
+  "Shown next to the public key; keep it private.": "Wird neben dem öffentlichen Schlüssel angezeigt; halte ihn geheim.",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. Melden Sie sich bei [GenerateBanners](https://www.generatebanners.com/) an.\n2. Öffnen Sie Ihre [Kontoseite](https://www.generatebanners.com/app/account).\n3. Kopieren Sie die öffentlichen und geheimen API-Schlüssel in die Felder unten.\n",
   "Render Template": "Vorlage rendern",
-  "Render a GenerateBanners template": "GenerateBanner-Template rendern",
+  "Create an image or PDF from one of your templates.": "Erstelle ein Bild oder PDF aus einer deiner Vorlagen.",
   "Template": "Vorlage",
-  "File type": "Dateityp",
-  "Variables": "Variablen",
-  "Image (jpg)": "Bild (jpg)",
-  "Image (png)": "Bild (png)",
-  "Document (pdf)": "Dokument (pdf)"
+  "File Type": "Dateityp",
+  "Template Fields": "Vorlagenfelder",
+  "Its fields appear below once you pick one.": "Seine Felder werden unten angezeigt, sobald du eines auswählst.",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }

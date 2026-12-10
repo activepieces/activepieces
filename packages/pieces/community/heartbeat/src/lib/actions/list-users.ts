@@ -11,17 +11,21 @@ export const listUsersAction = createAction({
   name: 'heartbeat_list_users',
   classification: 'SEARCH',
   displayName: 'List Members',
-  description: 'Lists community members, optionally filtered by text, group, role or admin status.',
+  description: 'Lists community members, filtered by text, group, role or admin.',
   audience: 'both',
   aiMetadata: {
     description: 'Lists community members with name, email, role, groups and last login, optionally filtered by name/email text, group ID, role name or admin flag. Use to find a member ID or email before updating, messaging or grouping them. totalMatching counts every match even when the list is cut at the limit. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'groupId', 'role', 'adminsOnly'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['includeProfileDetails', 'limit'] },
+  ],
   props: {
-    search: Property.ShortText({ displayName: 'Name or Email Contains', description: 'Case-insensitive text to match in the name or email.', required: false }),
+    search: Property.ShortText({ displayName: 'Name or Email Contains', description: 'Case-insensitive text to match in the name or email.', required: false, placeholder: 'jane' }),
     groupId: heartbeatProps.id({ displayName: 'Group ID', description: 'Only members of this group. Use List Groups to find the ID.', required: false }),
-    role: Property.ShortText({ displayName: 'Role Name', description: 'Only members with this role, for example Administrator, Moderator or User (see List Roles).', required: false }),
-    adminsOnly: Property.Checkbox({ displayName: 'Admins Only', required: false, defaultValue: false }),
+    role: Property.ShortText({ displayName: 'Role Name', description: 'Role name, such as Administrator, Moderator or User.', required: false, placeholder: 'Moderator' }),
+    adminsOnly: Property.Checkbox({ displayName: 'Admins Only', description: 'Only members with admin access.', required: false, defaultValue: false }),
     includeProfileDetails: Property.Checkbox({
       displayName: 'Include Profile Details',
       description: 'Also return LinkedIn data and onboarding answers (larger output).',

@@ -10,7 +10,7 @@ export const addEmailsToInvitationAction = createAction({
   name: 'heartbeat_add_emails_to_invitation',
   classification: 'WRITE',
   displayName: 'Invite Emails to Invitation Link',
-  description: 'Lets these emails join through an invitation link, optionally emailing them the invitation.',
+  description: 'Lets these emails join through an invitation link.',
   audience: 'both',
   aiMetadata: {
     description: 'Adds emails to an invitation link so those people can sign up with its role and groups; when Send Invitation Email is Yes, Heartbeat emails each of them an invitation. Get the ID from List Invitation Links. Not idempotent when emails are sent: repeating sends them again.',
@@ -21,13 +21,14 @@ export const addEmailsToInvitationAction = createAction({
     emails: heartbeatProps.emails({ displayName: 'Emails', description: '1-100 email addresses.', required: true }),
     sendEmail: Property.StaticDropdown({
       displayName: 'Send Invitation Email',
-      description: 'Yes emails each person an invitation now. No only allows them to sign up through the link.',
+      description: 'Send Email invites each person now; Link Only does not email.',
       required: true,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Yes, email the invitation', value: 'yes' },
-          { label: 'No, do not email', value: 'no' },
+          { label: 'Send Email', value: 'yes', description: 'Invite now', icon: 'send' },
+          { label: 'Link Only', value: 'no', description: 'No email', icon: 'blank' },
         ],
       },
     }),
