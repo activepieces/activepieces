@@ -35,6 +35,7 @@ import {
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
+    UserEmailChangedEvent,
     UserInvitationEvent,
     UserSignedInEvent,
     VariableEvent,
@@ -218,7 +219,8 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             return mock
         }
         case ApplicationEventName.CONNECTION_UPSERTED:
-        case ApplicationEventName.CONNECTION_DELETED: {
+        case ApplicationEventName.CONNECTION_DELETED:
+        case ApplicationEventName.CONNECTION_FAILED: {
             const mock: ConnectionEvent = {
                 ...baseEnvelope,
                 action: event,
@@ -228,7 +230,7 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                         displayName: 'Sample connection',
                         externalId: 'sample-connection',
                         pieceName: '@activepieces/piece-sample',
-                        status: 'ACTIVE',
+                        status: event === ApplicationEventName.CONNECTION_FAILED ? 'ERROR' : 'ACTIVE',
                         type: 'CUSTOM_AUTH',
                         created: isoNow,
                         updated: isoNow,
@@ -303,6 +305,14 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                 ...baseEnvelope,
                 action: event,
                 data: { user },
+            }
+            return mock
+        }
+        case ApplicationEventName.USER_EMAIL_CHANGED: {
+            const mock: UserEmailChangedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.USER_EMAIL_CHANGED,
+                data: { user, previousEmail: 'old@example.com', newEmail: 'new@example.com' },
             }
             return mock
         }

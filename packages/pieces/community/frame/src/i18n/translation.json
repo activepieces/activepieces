@@ -1,6 +1,6 @@
 {
-  "Collaborative workspace platform": "Collaborative workspace platform",
-  "\n**Enable Basic Authentication:**\n\n1. Go to https://developer.frame.io/app/tokens\n2. Click on 'Create a Token'\n3. Provide a Description for your use.\n4. Depending on your usage, you may 'Select all scopes'\n5. Submit the form\n6. The token will be created. Copy the token and paste it in the 'Token' input\n": "\n**Enable Basic Authentication:**\n\n1. Go to https://developer.frame.io/app/tokens\n2. Click on 'Create a Token'\n3. Provide a Description for your use.\n4. Depending on your usage, you may 'Select all scopes'\n5. Submit the form\n6. The token will be created. Copy the token and paste it in the 'Token' input\n",
+  "Video review and collaboration platform": "Video review and collaboration platform",
+  "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n": "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n",
   "Custom API Call": "Custom API Call",
   "Make a custom API call to a specific endpoint": "Make a custom API call to a specific endpoint",
   "Method": "Method",
@@ -26,14 +26,14 @@
   "HEAD": "HEAD",
   "Request": "Request",
   "Data to send": "Data to send",
-  "Project Created": "Project Created",
-  "Asset Created": "Asset Created",
-  "Comment Created": "Comment Created",
-  "Triggered when a new project is created.": "Triggered when a new project is created.",
-  "Triggered when a new asset is created.": "Triggered when a new asset is created.",
-  "Triggered when a new comment is created.": "Triggered when a new comment is created.",
+  "New Project": "New Project",
+  "New Asset": "New Asset",
+  "New Comment": "New Comment",
+  "Fires when a project is created in the selected team.": "Fires when a project is created in the selected team.",
+  "Fires when a file or folder is added in the selected team.": "Fires when a file or folder is added in the selected team.",
+  "Fires when someone comments on a file in the selected team.": "Fires when someone comments on a file in the selected team.",
   "Account": "Account",
   "Team": "Team",
-  "Accounts accessible via a given User": "Accounts accessible via a given User",
-  "Teams accessible via a given Account": "Teams accessible via a given Account"
+  "The Frame.io account that owns the team.": "The Frame.io account that owns the team.",
+  "Every project in this team can start the flow.": "Every project in this team can start the flow."
 }

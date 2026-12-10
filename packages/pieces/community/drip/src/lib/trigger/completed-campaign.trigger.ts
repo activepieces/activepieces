@@ -13,14 +13,18 @@ export const dripCompletedCampaignEvent = createTrigger({
   name: 'completed_campaign',
   classification: 'READ',
   displayName: 'Completed Email Series',
-  description: 'Triggers when a subscriber completes an Email Series Campaign.',
+  description: 'Triggers when a subscriber completes an Email Series.',
   aiMetadata: {
     description: 'Fires when a subscriber receives the last email of an Email Series Campaign in the selected Drip account (Drip event subscriber.completed_campaign), optionally only for one campaign; data.properties has campaign_id and campaign_name.',
   },
   props: {
     account_id: dripCommon.account_id,
-    campaign_id: dripCommon.campaign_id({ required: false, description: 'Only trigger for this email series. Leave empty for all.' }),
+    campaign_id: dripCommon.campaign_id({ required: false, description: 'Empty: every email series.' }),
   },
+  propertyGroups: [
+    { key: 'account', display: 'section', label: 'Account', icon: 'users', props: ['account_id'] },
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['campaign_id'] },
+  ],
   sampleData: dripSamples.event({ name: EVENT, properties: { campaign_id: '123456', campaign_name: 'Welcome series' } }),
   outputSchema: dripOutputSchemas.campaignEvent,
   type: TriggerStrategy.WEBHOOK,

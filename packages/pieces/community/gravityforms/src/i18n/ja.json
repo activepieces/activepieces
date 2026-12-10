@@ -143,7 +143,7 @@
   "Request": "Request",
   "Data to send": "送信するデータ",
   "New Submission": "新しい提出",
-  "Triggers when form receives a new submission": "フォームが新しい提出物を受け取ったときにトリガー",
+  "Triggers when a form receives a new submission": "フォームが新しい提出を受信したときにトリガー",
   "Markdown": "Markdown",
-  "\n- Go to the \"Plugins\" section.\n- Find and click on the \"Webhook\" plugin to activate it.\n- Now, locate the form where you want the trigger to occur.\n- Add a webhook to that form.\n- In the webhook settings, paste this URL: \n  ```text\n  {{webhookUrl}}\n  ```\n\n- Keep the other settings unchanged (default).\n": "\n- Go to the \"Plugins\" section.\n- Find and click on the \"Webhook\" plugin to activate it.\n- Now, locate the form where you want the trigger to occur.\n- Add a webhook to that form.\n- In the webhook settings, paste this URL: \n  ```text\n  {{webhookUrl}}\n  ```\n\n- Keep the other settings unchanged (default).\n"
+  "Gravity Forms sends submissions here through its Webhooks Add-On (Elite license):\n\n1. In WordPress, go to **Forms > Add-Ons**, then install and activate **Webhooks**.\n2. Open your form, go to **Settings > Webhooks > Add New** and give it a **Name**.\n3. Paste this URL into **Request URL**:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Set **Request Method** to **POST**, **Request Format** to **JSON** and **Request Body** to **All Fields**, then save.\n5. Back here, click **Test Trigger**, then submit the form once.\n": "Gravity Forms は、その Webhooks Add-On（Elite ライセンス）を通じてここに送信内容を送ります:\n\n1. WordPress で **Forms > Add-Ons** に移動し、**Webhooks** をインストールして有効化します。\n2. フォームを開き、**Settings > Webhooks > Add New** に移動して、**Name** を付けます。\n3. この URL を **Request URL** に貼り付けます:\n   ```text\n   {{webhookUrl}}\n   ```\n4. **Request Method** を **POST**、**Request Format** を **JSON**、**Request Body** を **All Fields** に設定してから、保存します。\n5. ここに戻って **Test Trigger** をクリックし、そのあとフォームを 1 回送信します。\n"
 }

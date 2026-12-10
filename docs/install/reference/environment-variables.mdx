@@ -51,6 +51,10 @@ Variables marked ❗ are required for a self-hosted production deployment.
   </Card>
 </CardGroup>
 
+<Note>
+The app and the workers check these variables when they start and refuse to start if one has an invalid value. The error lists each variable and the value it expects. Booleans must be exactly `true` or `false` and numbers must be whole numbers.
+</Note>
+
 ---
 
 ### Core
@@ -215,7 +219,7 @@ run timeouts, and the network egress posture for user code. Read
 |---|---|---|
 | `AP_EXECUTION_MODE` | Sandbox strategy: `UNSANDBOXED`, `SANDBOX_PROCESS`, `SANDBOX_CODE_ONLY`, or `SANDBOX_CODE_AND_PROCESS`. | `UNSANDBOXED` |
 | `AP_CONTAINER_TYPE` | Which services run in the container: `APP` (API only), `WORKER` (worker only), or `WORKER_AND_APP` (both). | `WORKER_AND_APP` |
-| `AP_WORKER_CONCURRENCY` | Concurrent jobs a worker processes at once. Each job uses one sandbox instance. | `5` |
+| `AP_WORKER_CONCURRENCY` | Concurrent jobs a worker processes at once. Each job uses one sandbox instance. | `1` |
 | `AP_ENABLE_PREWARM_PIECES` | Set on workers: install the pieces used by every enabled flow into the worker's local cache at startup, so a flow's first run after a worker (re)starts does not wait for its pieces. Code steps are never prewarmed; they compile on first run. The worker reports healthy only after the warm-up finishes. Startup time and memory grow with the number of distinct pieces in use, so leave it off unless first-run latency after deploys matters to you. | `false` |
 | `AP_SANDBOX_MEMORY_LIMIT` | Maximum memory (KB) a single sandboxed engine process can use. Each process runs at most one execution at a time. | `1048576` |
 | `AP_RECYCLE_SANDBOX_AT` | Percentage (1-100) of `AP_SANDBOX_MEMORY_LIMIT`. When a job arrives and the reused sandbox's memory is at or above it, the worker kills that sandbox and runs the job on a fresh one. Only applies when sandboxes are reused between jobs (the default for `SANDBOX_CODE_ONLY` and `UNSANDBOXED`, or `AP_REUSE_SANDBOX=true`). Unset disables it. | None |

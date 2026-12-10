@@ -15,7 +15,7 @@ export const editIssueAiAction = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Update selected fields of an existing issue: summary, description, assignee, priority, labels, parent, due date, issue type or any field by ID. Only the fields you supply change; everything else is left alone, and labels replace the current list. Status is not a field, use Transition Issue Status for that. Idempotent: applying the same values again changes nothing.',
+			'Update selected fields of an existing issue: summary, description, assignee, priority, labels, parent, due date, issue type or any field by ID. Only the fields you supply change; everything else is left alone. Labels replace the current list; leaving Labels out or passing an empty list keeps the current labels, set Clear Labels to remove them all. To empty other fields, list their field IDs in Fields to Clear. Status is not a field, use Transition Issue Status for that. Idempotent: applying the same values again changes nothing.',
 		idempotent: true,
 	},
 	outputSchema: issueOutputSchema,
@@ -38,7 +38,12 @@ export const editIssueAiAction = createAction({
 		}),
 		labels: Property.Array({
 			displayName: 'Labels',
-			description: 'Labels that replace the current labels. Pass an empty list to remove all labels. Labels cannot contain spaces.',
+			description: 'Labels that replace the current labels; leave empty to keep them. Labels cannot contain spaces.',
+			required: false,
+		}),
+		clearLabels: Property.Checkbox({
+			displayName: 'Clear Labels',
+			description: 'Set to true to remove every label from the issue. Overrides Labels.',
 			required: false,
 		}),
 		parentKey: Property.ShortText({
@@ -59,7 +64,13 @@ export const editIssueAiAction = createAction({
 		fields: Property.Json({
 			displayName: 'Additional Fields',
 			description:
-				'JSON object of other field IDs to values in Jira REST format, e.g. {"customfield_10016": 8}. Set a field to null to clear it. Editable field IDs come from Get Issue Edit Metadata.',
+				'JSON object of other field IDs to values in Jira REST format, e.g. {"customfield_10016": 8}. To empty a field, use Fields to Clear. Editable field IDs come from Get Issue Edit Metadata.',
+			required: false,
+		}),
+		fieldsToClear: Property.Array({
+			displayName: 'Fields to Clear',
+			description:
+				'Field IDs to empty, e.g. duedate, description, customfield_10016. Overrides any value given for the same field. Editable field IDs come from Get Issue Edit Metadata.',
 			required: false,
 		}),
 		notifyUsers: Property.Checkbox({
@@ -82,7 +93,10 @@ export const editIssueAiAction = createAction({
 				dueDate: propsValue.dueDate,
 				extraFields: jiraAiHelpers.toRecord({ value: propsValue.fields, label: 'Additional Fields' }),
 			}),
-			...(Array.isArray(propsValue.labels) ? { labels } : {}),
+			...(propsValue.clearLabels ? { labels: [] } : labels.length > 0 ? { labels } : {}),
+			...Object.fromEntries(
+				jiraAiHelpers.toStringList({ value: propsValue.fieldsToClear }).map((fieldId) => [fieldId, null]),
+			),
 		};
 		if (Object.keys(fields).length === 0) {
 			throw new Error('Provide at least one field to update.');

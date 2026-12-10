@@ -6,6 +6,7 @@
   "Attachment": "添付ファイル",
   "Shown to the person waiting. Markdown is supported.": "待機している人に表示されます。Markdown がサポートされています。",
   "A file the person can download with the response.": "返信と一緒にダウンロードできるファイルです。",
+  "Response": "応答内容",
   "Web Form": "Webフォーム",
   "Chat UI": "チャット UI",
   "Trigger the flow by submitting a form.": "フォームを送信してフローをトリガーします。",
@@ -21,5 +22,6 @@
   "**Published Chat URL:**\n```text\n{{chatUrl}}\n```\nProduction link. Serves the published version of the chat.\n\n**Draft Chat URL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nTesting link. Serves the draft you are editing now.\nOr press **Open Chat** in the builder to try it in a side panel.\n": "**公開済みチャットのURL:**\n```text\n{{chatUrl}}\n```\n本番用のリンクです。チャットの公開バージョンを表示します。\n\n**下書きチャットのURL:**\n```text\n{{chatUrl}}?useDraft=true\n```\nテスト用のリンクです。今編集中の下書きを表示します。\nまたは、フローの編集画面で **チャットを開く** を押すと、横のパネルで試せます。\n",
   "The sender waits for a **Respond on UI** step in this flow.\nWithout one, they see an error after {{webhookTimeoutSeconds}} seconds.": "送信した人は、このフローの **フォーム・チャットに返信** のステップが動くまで待ちます。\nそのステップが無いと、{{webhookTimeoutSeconds}} 秒後にエラーが表示されます。",
   "Shown in the greeting above the chat box.": "チャットの入力欄の上のあいさつに表示されます。",
+  "Form": "フォーム",
   "Human Input": "フォーム・チャット"
 }

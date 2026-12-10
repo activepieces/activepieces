@@ -35,8 +35,10 @@ runs:
         CHECK_TAG: ${{ inputs.check-tag }}
       run: |
         TAG_RE='[0-9]+\.[0-9]+\.[0-9]+\.[a-f0-9]{40}\.(beta|pick)'
+        # Job logs carry ANSI colors. Newer gh refuses to print them without --allow-escape-sequences
+        # and exits 1, so strip the codes here before the sed below reads the log.
         job_log() {
-          gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$1/logs" | tr -d '\r'
+          gh api --allow-escape-sequences "repos/$GITHUB_REPOSITORY/actions/jobs/$1/logs" | tr -d '\r' | sed -E 's/\x1b\[[0-9;]*m//g'
         }
         SINCE=$(date -u -d '-45 days' +%Y-%m-%d)
         CUTOFF=$(date -u -d '-7 days' +%Y-%m-%dT%H:%M:%SZ)

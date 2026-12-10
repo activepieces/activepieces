@@ -80,6 +80,7 @@ export const ssoProviderMutations = {
         onSuccess?.();
       },
       onError,
+      meta: { inlineError: true },
     });
   },
 };

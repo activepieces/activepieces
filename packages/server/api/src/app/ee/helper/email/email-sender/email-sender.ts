@@ -81,6 +81,18 @@ type PlatformDeletedTemplateData = BaseEmailTemplateData<'platform-deleted', {
     purgeDate: string
 }>
 
+type EmailChangeCodeTemplateData = BaseEmailTemplateData<'email-change-code', {
+    code: string
+}>
+
+type EmailChangedTemplateData = BaseEmailTemplateData<'email-changed', {
+    firstName: string
+    previousEmail: string
+    newEmail: string
+    changedAt: string
+    supportUrl: string
+}>
+
 export type EmailTemplateData =
   | InvitationEmailTemplateData
   | ProjectMemberAddedEmailTemplateData
@@ -91,6 +103,8 @@ export type EmailTemplateData =
   | ChatNotificationTemplateData
   | PlatformDeletedTemplateData
   | LoginCodeTemplateData
+  | EmailChangeCodeTemplateData
+  | EmailChangedTemplateData
 
 type SendArgs = {
     emails: string[]

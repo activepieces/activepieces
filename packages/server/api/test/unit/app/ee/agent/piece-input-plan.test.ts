@@ -184,3 +184,27 @@ describe('pieceInputPlan.schemaForWave', () => {
         expect(schema.safeParse({ fields: { label: 'a' } }).success).toBe(true)
     })
 })
+
+describe('pieceInputPlan.labelChoices', () => {
+    it('makes duplicate and blank labels unique in a stable order', () => {
+        const choices = pieceInputPlan.labelChoices({ options: [
+            { label: 'Main', value: { id: 1 } },
+            { label: 'Main', value: { id: 2 } },
+            { label: '', value: 'v3' },
+            { label: '  ', value: { id: 4 } },
+            { label: 'Main', value: { id: 5 } },
+        ] })
+
+        expect(choices.map((choice) => choice.label)).toEqual(['Main', 'Main (2)', 'v3', 'Option 4', 'Main (3)'])
+    })
+})
+
+describe('pieceInputPlan.chosenValues', () => {
+    it('maps a picked name back to its option value and leaves an unknown answer as written', () => {
+        const choices = { provider: { options: pieceInputPlan.labelChoices({ options: [{ label: 'OpenAI', value: { provider: 'openai' } }] }), open: false } }
+
+        expect(pieceInputPlan.chosenValues({ filled: { provider: 'OpenAI' }, choices })).toEqual({ provider: { provider: 'openai' } })
+        expect(pieceInputPlan.chosenValues({ filled: { provider: 'openai' }, choices })).toEqual({ provider: 'openai' })
+        expect(pieceInputPlan.chosenValues({ filled: { provider: null }, choices })).toEqual({})
+    })
+})

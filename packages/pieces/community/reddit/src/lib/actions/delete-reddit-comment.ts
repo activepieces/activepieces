@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { redditAuth } from '../auth';
 import { redditApi } from '../common/client';
@@ -10,13 +10,18 @@ export const deleteRedditComment = createAction({
   outputSchema: deleteRedditContentOutputSchema,
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Comment',
-  description: 'Delete a specific Reddit comment by ID.',
+  description: 'Permanently delete one of your comments.',
   audience: 'human',
   aiMetadata: { description: 'Deletes a comment owned by the authenticated account, identified by comment ID. Use it to permanently remove a comment you previously posted. Requires the comment ID (with or without the t1_ prefix). Idempotent — once deleted, repeating the call leaves the same end state.', idempotent: true },
   props: {
+    ownership_note: Property.MarkDown({
+      value: "Only your own comments can be deleted. Anyone else's comment is left as it is.",
+      variant: MarkdownVariant.WARNING,
+    }),
     comment_id: Property.ShortText({
       displayName: 'Comment ID',
-      description: 'ID of the Reddit comment to delete (e.g., "def456" or "t1_def456").',
+      description: "The last part of the comment's link.",
+      placeholder: 'def456',
       required: true,
     }),
   },

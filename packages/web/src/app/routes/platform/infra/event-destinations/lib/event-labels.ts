@@ -23,6 +23,7 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.FOLDER_DELETED]: t('Folder deleted'),
     [ApplicationEventName.CONNECTION_UPSERTED]: t('Connection saved'),
     [ApplicationEventName.CONNECTION_DELETED]: t('Connection deleted'),
+    [ApplicationEventName.CONNECTION_FAILED]: t('Connection failed'),
     [ApplicationEventName.VARIABLE_UPSERTED]: t('Variable saved'),
     [ApplicationEventName.VARIABLE_DELETED]: t('Variable deleted'),
     [ApplicationEventName.VARIABLE_VALUE_REVEALED]: t(
@@ -32,6 +33,7 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.USER_SIGNED_IN]: t('User signed in'),
     [ApplicationEventName.USER_PASSWORD_RESET]: t('User password reset'),
     [ApplicationEventName.USER_EMAIL_VERIFIED]: t('User email verified'),
+    [ApplicationEventName.USER_EMAIL_CHANGED]: t('User email changed'),
     [ApplicationEventName.SIGNING_KEY_CREATED]: t('Signing key created'),
     [ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED]: t(
       'Audit log retention updated',

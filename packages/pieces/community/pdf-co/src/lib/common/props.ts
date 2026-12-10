@@ -1,24 +1,22 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { DropdownOption, Property } from '@activepieces/pieces-framework';
+import { DropdownOption, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pdfCoAuth } from '../auth';
 import { pdfCoClient, PDF_CO_BASE_URL } from './client';
 
 function saveOutputFileProp({ defaultValue }: { defaultValue: boolean }) {
 	return Property.Checkbox({
 		displayName: 'Save Result as File',
-		description:
-			'Download the result and keep it as a file in this flow, so later steps can use it after the PDF.co link expires (links last 60 minutes by default). Files over 100 MB are not saved; the link is still returned.',
+		description: 'Keep a copy in this flow, since PDF.co links expire. Up to 100 MB.',
 		required: false,
 		defaultValue,
 	});
 }
 
-function sourceUrlProp({ displayName = 'Source File URL', description }: { displayName?: string; description?: string } = {}) {
+function sourceUrlProp({ displayName = 'Source File URL', description, placeholder = 'https://example.com/file.pdf' }: { displayName?: string; description?: string; placeholder?: string } = {}) {
 	return Property.ShortText({
 		displayName,
-		description:
-			description ??
-			'Public link to the file (for example a PDF on Google Drive, Dropbox or S3). Fill this or pick a file below, not both.',
+		description: description ?? 'Public link to the file, e.g. on Google Drive, Dropbox or S3.',
+		placeholder,
 		required: false,
 	});
 }
@@ -26,19 +24,24 @@ function sourceUrlProp({ displayName = 'Source File URL', description }: { displ
 function sourceFileProp({ displayName = 'Source File', description }: { displayName?: string; description?: string } = {}) {
 	return Property.File({
 		displayName,
-		description:
-			description ??
-			'A file from an earlier step. It is uploaded to PDF.co temporary storage first (7 extra credits). Fill this or the URL above, not both.',
+		description: description ?? 'A file from an earlier step. Uploading it costs 7 extra credits.',
 		required: false,
 	});
 }
 
+function sourceInfoProp() {
+	return Property.MarkDown({
+		value: 'Fill in one of the two: a public link or a file from an earlier step.',
+		variant: MarkdownVariant.INFO,
+	});
+}
+
 function pagesProp({ base, description }: { base: 0 | 1; description?: string }) {
-	const example = base === 0 ? '"0,2,5-10" or "3-" (first page is 0)' : '"1,3,5-10" or "3-" (first page is 1)';
 	return Property.ShortText({
 		displayName: 'Pages',
 		description:
-			description ?? `Comma-separated pages or ranges, e.g. ${example}. Use "!0" for the last page. Leave empty for all pages.`,
+			description ?? `Comma-separated; first page is ${base}, "!0" is the last. Empty: all pages.`,
+		placeholder: base === 0 ? '0,2,5-10' : '1,3,5-10',
 		required: false,
 	});
 }
@@ -47,13 +50,15 @@ function outputProps({ background = true }: { background?: boolean } = {}) {
 	return {
 		outputName: Property.ShortText({
 			displayName: 'Output File Name',
-			description: 'Name for the result file, e.g. "result.pdf". Leave empty to let PDF.co pick one.',
+			description: 'Name for the result file. Empty: PDF.co picks one.',
 			required: false,
+			advanced: true,
 		}),
 		expiration: Property.Number({
-			displayName: 'Link Expiration (minutes)',
-			description: 'How long the PDF.co result link stays valid. Default 60. The maximum depends on your PDF.co plan.',
+			displayName: 'Link Expiration',
+			description: 'Minutes the PDF.co result link stays valid. Default 60.',
 			required: false,
+			advanced: true,
 		}),
 		...(background ? { runInBackground: runInBackgroundProp() } : {}),
 		saveOutputFile: saveOutputFileProp({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnNewActions }),
@@ -63,10 +68,10 @@ function outputProps({ background = true }: { background?: boolean } = {}) {
 function runInBackgroundProp() {
 	return Property.Checkbox({
 		displayName: 'Run in Background',
-		description:
-			'For large files. PDF.co processes the job in the background and this step checks it for up to 4 minutes (each check costs 2 credits). If it is still running, the step returns the job ID; use Check Job Status later.',
+		description: 'Checks the job for up to 4 min, 2 credits per check. If unfinished, returns a Job ID for Check Job Status.',
 		required: false,
 		defaultValue: false,
+		advanced: true,
 	});
 }
 
@@ -76,6 +81,7 @@ function passwordProps() {
 			displayName: 'Source PDF Password',
 			description: 'Password to open the source PDF, if it is protected.',
 			required: false,
+			advanced: true,
 		}),
 	};
 }
@@ -84,13 +90,15 @@ function httpAuthProps() {
 	return {
 		httpUsername: Property.ShortText({
 			displayName: 'HTTP Username',
-			description: 'Username if the source URL needs HTTP basic auth.',
+			description: 'Only if the source link needs HTTP basic auth.',
 			required: false,
+			advanced: true,
 		}),
 		httpPassword: Property.ShortText({
 			displayName: 'HTTP Password',
-			description: 'Password if the source URL needs HTTP basic auth.',
+			description: 'Only if the source link needs HTTP basic auth.',
 			required: false,
+			advanced: true,
 		}),
 	};
 }
@@ -105,8 +113,8 @@ function templateDropdown({ kind, required }: { kind: 'html' | 'documentParser';
 		displayName: 'Template',
 		description:
 			kind === 'html'
-				? 'An HTML template from PDF.co (app.pdf.co > HTML to PDF Templates). Loading this list costs 2 credits.'
-				: 'A Document Parser template from PDF.co (app.pdf.co > Document Parser). Loading this list costs 2 credits.',
+				? 'From app.pdf.co > HTML to PDF Templates. Listing costs 2 credits.'
+				: 'From app.pdf.co > Document Parser. Listing costs 2 credits.',
 		required,
 		refreshers: [],
 		options: async ({ auth }) => {
@@ -163,29 +171,34 @@ function pageLayoutProps() {
 	return {
 		paperSize: Property.StaticDropdown({
 			displayName: 'Paper Size',
-			description: 'Standard paper size. For a custom size use Custom Paper Size instead.',
+			description: 'Standard paper size. Empty: A4.',
 			required: false,
 			options: { disabled: false, options: PAPER_SIZES },
 		}),
-		customPaperSize: Property.ShortText({
-			displayName: 'Custom Paper Size',
-			description: 'Width and height with units, e.g. "200mm 300mm" or "8.5in 11in". Overrides Paper Size when set.',
-			required: false,
-		}),
 		orientation: Property.StaticDropdown({
 			displayName: 'Orientation',
+			description: 'Empty: Portrait.',
 			required: false,
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Portrait (default)', value: 'Portrait' },
+					{ label: 'Portrait', value: 'Portrait' },
 					{ label: 'Landscape', value: 'Landscape' },
 				],
 			},
 		}),
+		customPaperSize: Property.ShortText({
+			displayName: 'Custom Paper Size',
+			description: 'Width and height with units. Overrides Paper Size.',
+			placeholder: '8.5in 11in',
+			width: 'half',
+			required: false,
+		}),
 		margins: Property.ShortText({
 			displayName: 'Margins',
-			description: 'CSS-style margins: one value for all sides or "top right bottom left", e.g. "10mm" or "5mm 5mm 5mm 5mm".',
+			description: 'One value for all sides, or top right bottom left.',
+			placeholder: '10mm',
+			width: 'half',
 			required: false,
 		}),
 		printBackground: Property.Checkbox({
@@ -230,30 +243,34 @@ function pageLayoutBody(values: PageLayoutValues): Record<string, unknown> {
 
 export const commonProps = {
 	fileName: Property.ShortText({
-		displayName: 'File Name',
-		description: 'Desired name for the output PDF file (e.g., "result.pdf").',
+		displayName: 'Output File Name',
+		description: 'Name for the result file. Empty: PDF.co picks one.',
 		required: false,
+		advanced: true,
 	}),
 	expiration: Property.Number({
-		displayName: 'Expiration Time in Minutes',
-		description:
-			'Set the expiration time for the output link in minutes (default is 60 i.e 60 minutes or 1 hour).',
+		displayName: 'Link Expiration',
+		description: 'Minutes the PDF.co result link stays valid. Default 60.',
 		required: false,
+		advanced: true,
 	}),
 	pdfPassword: Property.ShortText({
 		displayName: 'Source PDF Password',
-		description: 'Password if the source PDF is protected.',
+		description: 'Password to open the source PDF, if it is protected.',
 		required: false,
+		advanced: true,
 	}),
 	httpUsername: Property.ShortText({
 		displayName: 'HTTP Username',
-		description: 'HTTP auth username if required to access source url.',
+		description: 'Only if the source link needs HTTP basic auth.',
 		required: false,
+		advanced: true,
 	}),
 	httpPassword: Property.ShortText({
 		displayName: 'HTTP Password',
-		description: 'HTTP auth password if required to access source url.',
+		description: 'Only if the source link needs HTTP basic auth.',
 		required: false,
+		advanced: true,
 	}),
 };
 
@@ -261,6 +278,7 @@ export const pdfCoProps = {
 	saveOutputFile: saveOutputFileProp,
 	sourceUrl: sourceUrlProp,
 	sourceFile: sourceFileProp,
+	sourceInfo: sourceInfoProp,
 	pages: pagesProp,
 	output: outputProps,
 	password: passwordProps,
@@ -274,7 +292,7 @@ export const pdfCoProps = {
 };
 
 export const PAPER_SIZES = [
-	{ label: 'A4 (default)', value: 'A4' },
+	{ label: 'A4', value: 'A4' },
 	{ label: 'Letter', value: 'Letter' },
 	{ label: 'Legal', value: 'Legal' },
 	{ label: 'Tabloid', value: 'Tabloid' },
@@ -288,7 +306,7 @@ export const PAPER_SIZES = [
 ];
 
 export const BARCODE_TYPES: DropdownOption<string>[] = [
-	{ label: 'QR Code (Default)', value: 'QRCode' },
+	{ label: 'QR Code', value: 'QRCode' },
 	{ label: 'DataMatrix', value: 'DataMatrix' },
 	{ label: 'Code 128', value: 'Code128' },
 	{ label: 'Code 39', value: 'Code39' },

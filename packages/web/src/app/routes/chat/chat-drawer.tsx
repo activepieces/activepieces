@@ -3,6 +3,7 @@ import {
   RunEnvironment,
   WebsocketClientEvent,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import { ArrowRight } from 'lucide-react';
 import { useRef } from 'react';
 
@@ -80,7 +81,7 @@ export const ChatDrawer = () => {
               >
                 <ArrowRight className="h-5 w-5" />
               </Button>
-              <DrawerTitle>Chat</DrawerTitle>
+              <DrawerTitle>{t('Chat')}</DrawerTitle>
             </div>
           </div>
         </DrawerHeader>

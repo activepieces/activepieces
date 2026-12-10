@@ -459,7 +459,7 @@ export type KeyModelsById = Record<
     models: AIProviderModel[] | undefined;
     isLoading: boolean;
     isFetching: boolean;
-    isError: boolean;
+    isLoadingError: boolean;
     refetch: () => unknown;
   }
 >;

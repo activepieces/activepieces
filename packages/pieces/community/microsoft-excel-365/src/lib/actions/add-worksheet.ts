@@ -37,7 +37,6 @@ export const addWorksheetAction = createAction({
       description: 'Must be unique in the workbook.',
       placeholder: 'Sheet2',
       required: false,
-      defaultValue: 'Sheet',
     }),
   },
   async run({ propsValue, auth }) {

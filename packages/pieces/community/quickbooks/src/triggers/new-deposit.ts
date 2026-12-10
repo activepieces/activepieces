@@ -49,7 +49,7 @@ export const newDeposit = createTrigger({
     name: 'new_deposit',
     classification: 'READ',
     displayName: 'New Deposit',
-    description: 'Triggers when a Deposit is created.',
+    description: 'Triggers when a new deposit is created.',
     aiMetadata: {
       description: 'Fires when a new deposit is created in the connected QuickBooks company, emitting the newly created deposit record. Use to react to funds being deposited into an account.',
     },

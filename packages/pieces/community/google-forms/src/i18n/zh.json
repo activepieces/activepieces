@@ -54,5 +54,6 @@
   "Also include forms stored in shared drives.": "Also include forms stored in shared drives.",
   "Choose whether an edited response starts the flow again.": "选择已编辑的回复是否再次触发流程。",
   "New responses only": "仅新回复",
-  "New and edited responses": "新回复和已编辑回复"
+  "New and edited responses": "新回复和已编辑回复",
+  "Watch": "查看"
 }

@@ -18,10 +18,19 @@ export const xeroListTaxRates = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.taxRates,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['tenant_id', 'tax_type', 'active_only'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    tax_type: Property.ShortText({ displayName: 'Tax Type', description: 'Only the rate with this TaxType code, e.g. OUTPUT.', required: false }),
-    active_only: Property.Checkbox({ displayName: 'Active Only', required: false, defaultValue: true }),
+    tax_type: Property.ShortText({ displayName: 'Tax Type', description: 'Only the rate with this TaxType code.', placeholder: 'OUTPUT', required: false }),
+    active_only: Property.Checkbox({ displayName: 'Active Only', description: 'Leave on to skip archived rates.', required: false, defaultValue: true }),
   },
   async run(context) {
     const taxType = xeroInput.trimmedOrUndefined({ value: context.propsValue.tax_type });

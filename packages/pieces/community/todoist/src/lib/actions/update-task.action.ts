@@ -15,7 +15,7 @@ export const todoistUpdateTaskAction = createAction({
   displayName: 'Update Task',
   description: 'Change the title, details, labels, priority or due date of a task.',
   audience: 'human',
-  aiMetadata: { description: 'Updates fields (content, description, labels, priority, due date) on an existing Todoist task identified by task_id. Use to edit a task you already know the ID of; only the fields you pass are changed. Idempotent: re-sending the same values overwrites to the same end state with no extra effect.', idempotent: true },
+  aiMetadata: { description: 'Updates fields (content, description, labels, priority, due date) on an existing Todoist task identified by task_id. Use to edit a task you already know the ID of; only the fields you pass are changed; an empty labels list keeps the current labels, set clear_labels to true to remove them all. Idempotent: re-sending the same values overwrites to the same end state with no extra effect.', idempotent: true },
   outputSchema: updateTaskActionOutputSchema,
   propertyGroups: [
     {
@@ -35,6 +35,7 @@ export const todoistUpdateTaskAction = createAction({
         'content',
         'description',
         'labels',
+        'clear_labels',
         'priority',
         'due_date',
       ],
@@ -67,6 +68,12 @@ export const todoistUpdateTaskAction = createAction({
       required: false,
       description: "Replaces the task's labels with these names.",
     }),
+    clear_labels: Property.Checkbox({
+      displayName: 'Remove All Labels',
+      description: 'Clears every label on the task. Labels above is ignored.',
+      required: false,
+      defaultValue: false,
+    }),
     priority: Property.Number({
       displayName: 'Priority',
       description: '1 is normal, 4 is urgent; Todoist shows 4 as P1.',
@@ -85,7 +92,7 @@ export const todoistUpdateTaskAction = createAction({
 
   async run({ auth, propsValue }) {
     const token = auth.access_token;
-    const { task_id, content, description, priority, due_date } = propsValue;
+    const { task_id, content, description, priority, due_date, clear_labels } = propsValue;
     const labels = propsValue.labels as string[];
 
     assertNotNullOrUndefined(token, 'token');
@@ -95,6 +102,7 @@ export const todoistUpdateTaskAction = createAction({
       content,
       description,
       labels,
+      clear_labels,
       priority,
       due_date,
     });
