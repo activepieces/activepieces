@@ -201,18 +201,18 @@ const ProjectReleasesPage = () => {
       {/* Phones: one column. Source, author and date move under the name. */}
       <div className="max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
         <DataTable
-        emptyStateTextTitle={t('No releases yet')}
-        emptyStateTextDescription={t(
-          'A release brings flows, tables and connections into this project from Git or another project. You can roll back to any release.',
-        )}
-        emptyStateIcon={<Package className="size-5 text-gray-11" />}
-        columns={columns}
-        page={data}
-        isLoading={isLoading}
-        isError={isError}
-        errorStateEntity={t('releases')}
-        onRetry={refetch}
-        onRowClick={(row) => navigate(`/releases/${row.id}`)}
+          emptyStateTextTitle={t('No releases yet')}
+          emptyStateTextDescription={t(
+            'A release brings flows, tables and connections into this project from Git or another project. You can roll back to any release.',
+          )}
+          emptyStateIcon={<Package className="size-5 text-gray-11" />}
+          columns={columns}
+          page={data}
+          isLoading={isLoading}
+          isError={isError}
+          errorStateEntity={t('releases')}
+          onRetry={refetch}
+          onRowClick={(row) => navigate(`/releases/${row.id}`)}
         />
       </div>
       {dialogs}

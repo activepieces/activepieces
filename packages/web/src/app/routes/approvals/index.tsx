@@ -169,18 +169,18 @@ export function ApprovalsPage() {
         )}
       >
         <DataTable
-        errorStateEntity={t('approvals')}
-        isError={isError}
-        onRetry={refetch}
-        columns={columns}
-        page={data}
-        isLoading={isLoading}
-        onRowClick={(row) => viewVersion(row)}
-        emptyStateTextTitle={t('No requests waiting')}
-        emptyStateTextDescription={t(
-          'This project needs approval to publish flows. Requests show up here.',
-        )}
-        emptyStateIcon={<ShieldCheck className="size-5 text-gray-11" />}
+          errorStateEntity={t('approvals')}
+          isError={isError}
+          onRetry={refetch}
+          columns={columns}
+          page={data}
+          isLoading={isLoading}
+          onRowClick={(row) => viewVersion(row)}
+          emptyStateTextTitle={t('No requests waiting')}
+          emptyStateTextDescription={t(
+            'This project needs approval to publish flows. Requests show up here.',
+          )}
+          emptyStateIcon={<ShieldCheck className="size-5 text-gray-11" />}
         />
       </div>
     </div>
