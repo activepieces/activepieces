@@ -214,7 +214,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'owner',
-      size: 160,
+      size: 150,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Owner')} icon={User} />
       ),
@@ -236,7 +236,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'updated',
-      size: 120,
+      size: 140,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
@@ -250,7 +250,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       id: 'actions',
-      size: 96,
+      size: 150,
       cell: ({ row }) => (
         <RowActions
           connection={row.original}
