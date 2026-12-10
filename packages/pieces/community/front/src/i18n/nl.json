@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "Lijst van BCC ontvangerhandleidingen.",
   "The subject of the draft.": "Het onderwerp van het voorstel.",
   "The body of the draft message.": "De inhoud van het ontwerpbericht.",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Bestanden om toe te voegen. Elke invoer neemt een URL, een base64 data-URI of een bestand uit een eerdere stap. Front staat 25 MB toe over alle bijlagen samen in één bericht.",
   "Mode of the draft reply": "Modus van het ontwerpantwoord",
   "The ID of the signature to use for the draft reply (if applicable).": "Het ID van de handtekening die wordt gebruikt voor het conceptantwoord (indien van toepassing).",
   "Whether to append the default signature to the draft reply (if applicable).": "Of de standaard handtekening moet worden toegevoegd aan het ontwerpantwoord (indien van toepassing).",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "Activeert wanneer een gesprek verandert in een opgegeven staat.",
   "Desired State": "Gewenste staat",
   "The ID of the inbox to monitor for new inbound messages.": "Het ID van de inbox om te monitoren voor nieuwe inkomende berichten.",
+  "The ID of the inbox to monitor for new outbound messages.": "De ID van de inbox die moet worden bewaakt op nieuwe uitgaande berichten.",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "De staat die moet worden geactiveerd op (bijv. open, gearchiveerd, verwijderd, etc.).",
   "Assigned": "Toegewezen",
   "Unassigned": "Niet-toegewezen"

@@ -117,7 +117,7 @@
   "List of BCC recipient handles.": "黑海经合组织收件人句柄列表。",
   "The subject of the draft.": "3. 草案的主题。",
   "The body of the draft message.": "邮件草稿正文。",
-  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.",
+  "Files to attach. Each entry takes a URL, a base64 data URI, or a file from an earlier step. Front allows 25 MB across all attachments on one message.": "要附加的文件。每个条目接受一个 URL、一个 base64 数据 URI，或来自前一步骤的文件。Front 允许在一条消息上的所有附件总计 25 MB。",
   "Mode of the draft reply": "答复草稿的模式",
   "The ID of the signature to use for the draft reply (if applicable).": "用于答复草稿的签名编号(如适用)。",
   "Whether to append the default signature to the draft reply (if applicable).": "是否在草稿回复中附加默认签名(如果适用)。",
@@ -185,6 +185,7 @@
   "Triggers when a conversation changes to a specified state.": "当对话改变到指定状态时触发事件。",
   "Desired State": "想要的状态",
   "The ID of the inbox to monitor for new inbound messages.": "用于监视新入站消息的收件箱的 ID。",
+  "The ID of the inbox to monitor for new outbound messages.": "要监控的新外发消息的收件箱 ID。",
   "The state to trigger on (e.g., open, archived, deleted, assigned, etc.).": "触发状态(例如打开、存档、删除、指派等)。",
   "Assigned": "已分配",
   "Unassigned": "未分配"

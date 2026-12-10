@@ -1,96 +1,44 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
-import {
-  fetchRecentEvents,
-  subscribeChargebeeWebhook,
-  unsubscribeChargebeeWebhook,
-} from '../common/webhook';
-
-const EVENT_TYPE = 'subscription_renewed';
-const STORE_KEY = '_chargebee_subscription_renewed_webhook_id';
+import { chargebeeWebhook } from '../common/webhook';
+import { subscriptionEventSchema } from '../common/output-schemas';
 
 export const subscriptionRenewed = createTrigger({
   auth: chargebeeAuth,
   name: 'subscription_renewed',
   classification: 'READ',
   displayName: 'Subscription Renewed',
-  description: 'Triggers when a subscription is successfully renewed.',
+  description:
+    'Triggers when a subscription is successfully renewed.',
   aiMetadata: {
     description:
-      'Fires when Chargebee records a subscription_renewed event — a subscription has advanced into a new billing term. The payload carries the renewed subscription with its customer and invoice.',
+      'Fires when Chargebee records a subscription_renewed event — a subscription has advanced into a new billing term. The payload carries the renewed subscription with its customer and invoice. Only deliveries carrying the per-trigger basic-auth credentials created on enable are accepted; Chargebee allows at most 5 webhook endpoints per site, and each enabled trigger uses one.',
   },
   props: {},
   type: TriggerStrategy.WEBHOOK,
-  sampleData: {
+  outputSchema: subscriptionEventSchema,
+  sampleData: chargebeeWebhook.buildSampleEvent({
     id: 'ev_subscriptiwwy5ex',
-    occurred_at: 1776067862,
-    source: 'admin_console',
-    object: 'event',
-    api_version: 'v2',
-    event_type: 'subscription_renewed',
-    webhook_status: 'not_applicable',
+    eventType: 'subscription_renewed',
     content: {
-      subscription: {
-        activated_at: 1612890920,
-        billing_period: 1,
-        billing_period_unit: 'month',
-        created_at: 1612890920,
-        currency_code: 'USD',
-        '...': '...',
-      },
-      customer: {
-        allow_direct_debit: false,
-        auto_collection: 'on',
-        billing_address: {
-          city: 'Walnut',
-          country: 'US',
-          first_name: 'John',
-          last_name: 'Doe',
-          line1: 'PO Box 9999',
-          '...': '...',
-        },
-        card_status: 'no_card',
-        created_at: 1517505731,
-        '...': '...',
-      },
-      invoice: {
-        adjustment_credit_notes: {},
-        amount_adjusted: 0,
-        amount_due: 0,
-        amount_paid: 1000,
-        amount_to_collect: 0,
-        '...': '...',
-      },
+      subscription: chargebeeWebhook.sampleSubscription,
+      customer: chargebeeWebhook.sampleCustomer,
+      invoice: chargebeeWebhook.sampleInvoice,
     },
-  },
+  }),
   async onEnable(context) {
-    const webhookId = await subscribeChargebeeWebhook(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      context.webhookUrl,
-      EVENT_TYPE
-    );
-    await context.store.put<string>(STORE_KEY, webhookId);
+    await chargebeeWebhook.enableWebhook({ context, eventType: EVENT_TYPE });
   },
   async onDisable(context) {
-    const webhookId = await context.store.get<string>(STORE_KEY);
-    if (webhookId) {
-      await unsubscribeChargebeeWebhook(
-        context.auth.props.site,
-        context.auth.props.api_key,
-        webhookId
-      );
-    }
+    await chargebeeWebhook.disableWebhook({ context, eventType: EVENT_TYPE });
   },
   async test(context) {
-    return fetchRecentEvents(
-      context.auth.props.site,
-      context.auth.props.api_key,
-      EVENT_TYPE
-    );
+    return chargebeeWebhook.testWebhook({ context, eventType: EVENT_TYPE });
   },
   async run(context) {
-    return [context.payload.body];
+    return chargebeeWebhook.runWebhook({ context, eventType: EVENT_TYPE });
   },
 });
+
+const EVENT_TYPE = 'subscription_renewed';

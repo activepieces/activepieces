@@ -20,8 +20,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select the social media profiles to post to.": "选择要发布的社交媒体简介。",
   "The text content of your post.": "您的帖子的文本内容。",
@@ -45,6 +45,6 @@
   "Data to send": "要发送的数据",
   "New Scheduled Post": "新建预定帖子",
   "New Published Post": "新发布的帖子",
-  "Triggers when a new post is scheduled in Hootsuite.": "在Hootsuite安排新帖子时触发。",
+  "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.": "适用于 Hootsuite 中新安排的每篇帖子触发一次。安排时间提前超过 4 周的帖子，会在距离发送时间还有 4 周时触发一次。",
   "Triggers when a post is published (sent) in Hootsuite.": "在Hootsuite发布帖子时触发 (发送)。"
 }

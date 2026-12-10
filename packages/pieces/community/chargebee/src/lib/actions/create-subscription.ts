@@ -2,7 +2,8 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 
 import { chargebeeAuth } from '../auth';
-import { chargebeeRequest, cleanObject } from '../common/client';
+import { chargebeeRequest, cleanObject, encodeId, requireId } from '../common/client';
+import { subscriptionEnvelopeSchema } from '../common/output-schemas';
 
 export const createSubscription = createAction({
   name: 'create_subscription',
@@ -17,6 +18,7 @@ export const createSubscription = createAction({
       'Create a new item-price-based subscription for an existing Chargebee customer. Use when an agent needs to start billing a known customer on a specific item price. Requires a valid customer ID and item price ID; optional fields control trial, billing cycles, coupons, and auto-collection. Not idempotent — each call creates a separate subscription.',
     idempotent: false,
   },
+  outputSchema: subscriptionEnvelopeSchema,
   props: {
     customer_id: Property.ShortText({
       displayName: 'Customer ID',
@@ -132,7 +134,10 @@ export const createSubscription = createAction({
       invoice_immediately,
       net_term_days,
       meta_data: meta_data ? JSON.stringify(meta_data) : undefined,
-      'subscription_items[item_price_id][0]': item_price_id,
+      'subscription_items[item_price_id][0]': requireId({
+        value: item_price_id,
+        label: 'Item Price ID',
+      }),
       'subscription_items[quantity][0]': quantity,
     });
 
@@ -140,7 +145,8 @@ export const createSubscription = createAction({
       site: context.auth.props.site,
       apiKey: context.auth.props.api_key,
       method: HttpMethod.POST,
-      path: `/customers/${customer_id}/subscription_for_items`,
+      path: `/customers/${encodeId({ value: customer_id, label: 'Customer ID' })}/subscription_for_items`,
+      operation: 'create subscription',
       contentType: 'application/x-www-form-urlencoded',
       body,
     });

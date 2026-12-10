@@ -239,7 +239,7 @@
   "Which kind of pipeline the stages belong to.": "Zu welcher Art von Pipeline die Phasen gehören.",
   "The pipeline id, as returned by List Pipelines.": "Die Pipeline-ID, wie von List Pipelines zurückgegeben.",
   "Filter lists whose name contains this text. Omit to list all.": "Listen filtern, deren Name diesen Text enthält. Leer lassen, um alle aufzulisten.",
-  "Maximum number of lists to return (HubSpot defaults to 20).": "Maximale Anzahl der zurückzugebenden Listen (HubSpot verwendet standardmäßig 20).",
+  "Maximum number of lists HubSpot scans for this page (HubSpot defaults to 20). Only contact lists are returned, so a page can hold fewer lists than this.": "Maximale Anzahl von Listen, die HubSpot für diese Seite scannt (HubSpot-Standard ist 20). Es werden nur Kontaktlisten zurückgegeben, daher kann eine Seite weniger Listen enthalten als diese.",
   "Offset returned by a previous call; omit for the first page.": "Von einem früheren Aufruf zurückgegebener Offset; für die erste Seite leer lassen.",
   "The object type the association starts at, such as contact, company, deal or ticket.": "Der Objekttyp, an dem die Verknüpfung beginnt, z. B. contact, company, deal oder ticket.",
   "The object type the association points at, such as company or deal.": "Der Objekttyp, auf den die Verknüpfung zeigt, z. B. company oder deal.",
