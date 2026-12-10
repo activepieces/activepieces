@@ -27,6 +27,7 @@ import {
 import React, { useState } from 'react';
 import { toast } from 'sonner';
 
+import { ChatMenuItem } from '@/app/components/chat-panel/chat-menu-item';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { LoadingSpinner } from '@/components/custom/spinner';
@@ -157,6 +158,7 @@ const FlowActionMenu: React.FC<FlowActionMenuProps> = ({
           noAnimationOnOut={true}
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
+          <ChatMenuItem />
           {showRename && (
             <PermissionNeededTooltip
               hasPermission={userHasPermissionToUpdateFlow}

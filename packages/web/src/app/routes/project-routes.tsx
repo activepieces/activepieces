@@ -7,8 +7,10 @@ import { PageTitle } from '@/app/components/page-title';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { useAgentsNavVisible } from '@/features/agents';
 import { projectCollectionUtils } from '@/features/projects';
 import { ApTableStateProvider } from '@/features/tables';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
@@ -340,17 +342,42 @@ export const projectRoutes = [
 
 function AutomationsRedirect() {
   const { search } = useLocation();
+  const { checkAccess } = useAuthorization();
+  const { embedState } = useEmbedding();
+  const agentsVisible = useAgentsNavVisible();
   const types = new URLSearchParams(search).getAll('type');
   const onlyTables =
     types.length > 0 && types.every((type) => type === 'table');
+  const canReadFlows = checkAccess(Permission.READ_FLOW);
+  const canReadTables =
+    checkAccess(Permission.READ_TABLE) && !embedState.hideTables;
+  const target = firstReadableList({
+    canReadFlows,
+    canReadTables,
+    agentsVisible,
+    tablesFirst: onlyTables,
+  });
+  return <RedirectKeepingLocation to={target} dropParams={['type']} />;
+}
+
+function firstReadableList({
+  canReadFlows,
+  canReadTables,
+  agentsVisible,
+  tablesFirst,
+}: {
+  canReadFlows: boolean;
+  canReadTables: boolean;
+  agentsVisible: boolean;
+  tablesFirst: boolean;
+}): string {
+  const lists = [
+    { to: routesThatRequireProjectId.flows, can: canReadFlows },
+    { to: routesThatRequireProjectId.tables, can: canReadTables },
+    { to: '/agents', can: agentsVisible },
+  ];
+  const ordered = tablesFirst ? [lists[1], lists[0], lists[2]] : lists;
   return (
-    <RedirectKeepingLocation
-      to={
-        onlyTables
-          ? routesThatRequireProjectId.tables
-          : routesThatRequireProjectId.flows
-      }
-      dropParams={['type']}
-    />
+    ordered.find((list) => list.can)?.to ?? routesThatRequireProjectId.flows
   );
 }

@@ -53,8 +53,8 @@ describe('pageContextUtils.fromPath', () => {
       { kind: 'platform-admin', doc: 'admin-guide/guides/setup-ai-providers' },
     ],
     [
-      '/platform/connections/global',
-      { kind: 'platform-admin', doc: 'admin-guide/guides/global-connections' },
+      '/platform/connections',
+      { kind: 'platform-admin', doc: 'admin-guide/guides/connections' },
     ],
     ['/platform/setup', { kind: 'platform-admin' }],
   ])(
@@ -69,8 +69,7 @@ describe('pageContextUtils.fromPath', () => {
   it.each([
     '/platform/analytics',
     '/platform/templates',
-    '/platform/triggers',
-    '/platform/usage',
+    '/platform/health/triggers',
   ])('sends no admin context on %s, which the AI cannot read', (pathname) => {
     expect(pageContextUtils.fromPath({ pathname, builder: null })).toBeNull();
   });

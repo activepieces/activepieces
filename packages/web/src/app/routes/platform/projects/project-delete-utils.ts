@@ -61,10 +61,8 @@ export const projectDeleteUtils = {
 function defaultProjectSentence(names: string[], moreCount: number): string {
   if (names.length === 1 && moreCount === 0) {
     return t(
-      '{name} is a default project. Remove it in Roles & Access first.',
-      {
-        name: names[0],
-      },
+      '{name} is a default project. Remove it from default projects in Admin › General first.',
+      { name: names[0] },
     );
   }
   const list =
@@ -78,7 +76,7 @@ function defaultProjectSentence(names: string[], moreCount: number): string {
           last: names[names.length - 1],
         });
   return t(
-    '{names} are default projects. Remove them in Roles & Access first.',
+    '{names} are default projects. Remove them from default projects in Admin › General first.',
     { names: list },
   );
 }

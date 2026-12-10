@@ -13,7 +13,7 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ActiveUsersWidget } from '@/components/custom/active-users-widget';
@@ -58,12 +58,14 @@ interface ApTableHeaderProps {
   onBack: () => void;
   lockedBy: { userId: string; userDisplayName: string } | null;
   takeOver: () => void;
+  chatMenuItem?: ReactNode;
 }
 
 export function ApTableHeader({
   onBack,
   lockedBy,
   takeOver,
+  chatMenuItem,
 }: ApTableHeaderProps) {
   const { embedState } = useEmbedding();
   const [
@@ -175,6 +177,7 @@ export function ApTableHeader({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
+                {chatMenuItem}
                 <DropdownMenuItem
                   disabled={!canEdit}
                   onSelect={() => setTimeout(() => setIsEditingName(true), 0)}

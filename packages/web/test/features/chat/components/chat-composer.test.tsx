@@ -474,11 +474,11 @@ describe('ChatComposer queue', () => {
       onSend: vi.fn(),
       path: '/platform/users',
     });
-    expect(screen.getByText('Users')).toBeTruthy();
+    expect(screen.getByText('Members')).toBeTruthy();
 
     fireEvent.click(screen.getByLabelText('Remove page'));
 
-    await waitFor(() => expect(screen.queryByText('Users')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Members')).toBeNull());
     expect(screen.queryByLabelText('Remove page')).toBeNull();
   });
 

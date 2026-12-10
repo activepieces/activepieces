@@ -1,3 +1,4 @@
+import { Permission } from '@activepieces/core-utils';
 import { ApEdition } from '@activepieces/shared';
 import { type ComponentType } from 'react';
 
@@ -31,6 +32,9 @@ export type StaticPage = {
   icon: ComponentType<{ className?: string; size?: number }>;
   requiresPlatformAdmin?: boolean;
   hiddenOnEdition?: ApEdition;
+  hiddenWhenTablesHidden?: true;
+  hiddenInEmbed?: true;
+  requiresPermission?: Permission;
 };
 
 export const STATIC_PAGES: StaticPage[] = [
@@ -39,12 +43,15 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Flows',
     href: '/flows',
     icon: WorkflowIcon,
+    requiresPermission: Permission.READ_FLOW,
   },
   {
     id: 'page-tables',
     label: 'Tables',
     href: '/tables',
     icon: LayoutGridIcon,
+    hiddenWhenTablesHidden: true,
+    requiresPermission: Permission.READ_TABLE,
   },
   {
     id: 'page-explore',
@@ -57,6 +64,7 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'MCP',
     href: '/mcp-server',
     icon: ConnectIcon,
+    hiddenInEmbed: true,
   },
   // Admin pages
   {
@@ -68,21 +76,21 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-users',
-    label: 'Admin — Users',
+    label: 'Admin — Members',
     href: '/platform/users',
     icon: UsersIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-ai',
-    label: 'Admin — AI Center',
+    label: 'Admin — AI',
     href: '/platform/ai',
     icon: BotIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-ai-tiers',
-    label: 'Admin — AI Tiers',
+    label: 'Admin — AI tiers',
     href: '/platform/ai/tiers',
     icon: BotIcon,
     requiresPlatformAdmin: true,
@@ -90,14 +98,14 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-ai-capabilities',
-    label: 'Admin — AI Capabilities',
+    label: 'Admin — AI capabilities',
     href: '/platform/ai/capabilities',
     icon: BotIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-ai-usage',
-    label: 'Admin — AI Usage',
+    label: 'Admin — AI usage',
     href: '/platform/ai/usage',
     icon: BotIcon,
     requiresPlatformAdmin: true,
@@ -105,14 +113,14 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-mcp',
-    label: 'Admin — MCP Tools',
+    label: 'Admin — MCP tools',
     href: '/platform/mcp',
     icon: ConnectIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-mcp-activity',
-    label: 'Admin — MCP Activity',
+    label: 'Admin — MCP activity',
     href: '/platform/mcp/activity',
     icon: ConnectIcon,
     requiresPlatformAdmin: true,
@@ -126,21 +134,21 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-connections',
-    label: 'Admin — Global Connections',
-    href: '/platform/connections/global',
+    label: 'Admin — Connections',
+    href: '/platform/connections',
     icon: UnplugIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-pieces',
-    label: 'Admin — Pieces',
+    label: 'Admin — Apps',
     href: '/platform/pieces',
     icon: PuzzleIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-piece-sets',
-    label: 'Admin — Piece Sets',
+    label: 'Admin — App sets',
     href: '/platform/pieces/piece-sets',
     icon: PuzzleIcon,
     requiresPlatformAdmin: true,
@@ -175,49 +183,49 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-audit-logs',
-    label: 'Admin — Audit Logs',
+    label: 'Admin — Audit log',
     href: '/platform/audit-log',
     icon: SquareDashedBottomCodeIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-sso',
-    label: 'Admin — Authentication',
+    label: 'Admin — Sign-in',
     href: '/platform/sso',
     icon: LogInIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-project-roles',
-    label: 'Admin — Roles & Access',
+    label: 'Admin — Roles',
     href: '/platform/users/roles',
     icon: Settings2Icon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-api-keys',
-    label: 'Admin — API Keys',
+    label: 'Admin — API keys',
     href: '/platform/api-keys',
     icon: FileJson2Icon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-secret-managers',
-    label: 'Admin — Secret Managers',
+    label: 'Admin — Secret managers',
     href: '/platform/secret-managers',
     icon: KeyRoundIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-workers',
-    label: 'Admin — Workers',
-    href: '/platform/workers',
+    label: 'Admin — Health: Workers',
+    href: '/platform/health/workers',
     icon: ServerIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-worker-groups',
-    label: 'Admin — Worker Groups',
+    label: 'Admin — Worker groups',
     href: '/platform/workers/groups',
     icon: ServerIcon,
     requiresPlatformAdmin: true,
@@ -231,35 +239,35 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-platform-health-runs',
-    label: 'Admin — Runs Health',
+    label: 'Admin — Health: Runs',
     href: '/platform/health/runs',
     icon: FileHeartIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-health-queue',
-    label: 'Admin — Queue Health',
+    label: 'Admin — Health: Queue',
     href: '/platform/health/queue',
     icon: FileHeartIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-triggers',
-    label: 'Admin — Triggers',
-    href: '/platform/triggers',
+    label: 'Admin — Health: Triggers',
+    href: '/platform/health/triggers',
     icon: MousePointerClickIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-event-streaming',
-    label: 'Admin — Event Streaming',
+    label: 'Admin — Audit log: Streaming',
     href: '/platform/audit-log/streaming',
     icon: WebhookIcon,
     requiresPlatformAdmin: true,
   },
   {
     id: 'page-platform-admin',
-    label: 'Platform Admin',
+    label: 'Admin',
     href: '/platform/projects',
     icon: ShieldIcon,
     requiresPlatformAdmin: true,
@@ -270,14 +278,22 @@ function isVisible({
   page,
   isPlatformAdmin,
   edition,
+  embed,
+  checkAccess,
 }: {
   page: StaticPage;
   isPlatformAdmin: boolean;
   edition: ApEdition | null;
+  embed: { isEmbedded: boolean; hideTables: boolean };
+  checkAccess: (permission: Permission) => boolean;
 }): boolean {
   return (
-    (!page.requiresPlatformAdmin || isPlatformAdmin) &&
-    page.hiddenOnEdition !== edition
+    (page.requiresPermission === undefined ||
+      checkAccess(page.requiresPermission)) &&
+    (!page.requiresPlatformAdmin || (isPlatformAdmin && !embed.isEmbedded)) &&
+    page.hiddenOnEdition !== edition &&
+    !(page.hiddenWhenTablesHidden && embed.hideTables) &&
+    !(page.hiddenInEmbed && embed.isEmbedded)
   );
 }
 
@@ -285,16 +301,23 @@ function isVisibleInHistory({
   entry,
   isPlatformAdmin,
   edition,
+  embed,
+  checkAccess,
 }: {
   entry: { id: string; type: string };
   isPlatformAdmin: boolean;
   edition: ApEdition | null;
+  embed: { isEmbedded: boolean; hideTables: boolean };
+  checkAccess: (permission: Permission) => boolean;
 }): boolean {
   if (entry.type !== 'page') {
     return true;
   }
   const page = STATIC_PAGES.find((candidate) => candidate.id === entry.id);
-  return page !== undefined && isVisible({ page, isPlatformAdmin, edition });
+  return (
+    page !== undefined &&
+    isVisible({ page, isPlatformAdmin, edition, embed, checkAccess })
+  );
 }
 
 export const staticPageUtils = { isVisible, isVisibleInHistory };

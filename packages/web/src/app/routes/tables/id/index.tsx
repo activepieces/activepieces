@@ -8,6 +8,7 @@ import DataGrid, { DataGridHandle } from 'react-data-grid';
 import 'react-data-grid/lib/styles.css';
 import { useNavigate } from 'react-router-dom';
 
+import { ChatMenuItem } from '@/app/components/chat-panel/chat-menu-item';
 import { useTheme } from '@/components/providers/theme-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -142,8 +143,9 @@ const ApTableEditorPage = () => {
         onBack={handleBack}
         lockedBy={lockedBy}
         takeOver={takeOver}
+        chatMenuItem={<ChatMenuItem />}
       />
-      <div className="flex min-h-0 w-full flex-1 flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-col pb-(--notch-clearance-bottom,0px)">
         {hasFields ? (
           <DataGrid
             ref={gridRef}
