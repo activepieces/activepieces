@@ -4,10 +4,7 @@ export {
   AdminSection,
   AdminSectionScope,
 } from './admin-page';
-export { useAdminNav } from './admin-sections';
 export type { AdminSectionId } from './admin-sections';
-export { AdminResources, AdminVideoDialog } from './admin-resources';
-export type { AdminResource } from './admin-resources';
 export { adminDocs } from './admin-docs';
 export { adminPageResources } from './admin-page-resources';
 export { adminSurface } from './admin-surface';
