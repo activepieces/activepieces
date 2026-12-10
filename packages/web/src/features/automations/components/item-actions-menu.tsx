@@ -125,15 +125,20 @@ export const ItemActionsMenu = ({
           </DropdownMenuItem>
         )}
         {item.type === 'flow' && showFlowExtras && (
-          <ShareTemplateDialog
-            flowId={item.id}
-            flowVersionId={item.data.version.id}
-          >
-            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-              <Share2 />
-              {t('Share as template')}
-            </DropdownMenuItem>
-          </ShareTemplateDialog>
+          <PermissionNeededTooltip hasPermission={canWrite}>
+            <ShareTemplateDialog
+              flowId={item.id}
+              flowVersionId={item.data.version.id}
+            >
+              <DropdownMenuItem
+                disabled={!canWrite}
+                onSelect={(e) => e.preventDefault()}
+              >
+                <Share2 />
+                {t('Share as template')}
+              </DropdownMenuItem>
+            </ShareTemplateDialog>
+          </PermissionNeededTooltip>
         )}
         {item.type === 'flow' && (
           <PushToGitDialog type="flow" flows={[item.data]}>

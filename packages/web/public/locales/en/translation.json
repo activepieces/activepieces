@@ -3474,7 +3474,6 @@
   "Clear selection": "Clear selection",
   "Move to folder": "Move to folder",
   "No folder": "No folder",
-  "{count, plural, =1 {1 failed run today. View runs} other {# failed runs today. View runs}}": "{count, plural, =1 {1 failed run today. View runs} other {# failed runs today. View runs}}",
   "Failed · {count} today": "Failed · {count} today",
   "A folder with this name already exists. Choose another name.": "A folder with this name already exists. Choose another name.",
   "Couldn't create the folder. Try again.": "Couldn't create the folder. Try again.",
@@ -4851,5 +4850,10 @@
   "Templates for you": "Templates for you",
   "Unlock Git sync": "Unlock Git sync",
   "apps": "apps",
-  "tables": "tables"
+  "tables": "tables",
+  "Delete agent \"{name}\"?": "Delete agent \"{name}\"?",
+  "This flow is on and will stop running.": "This flow is on and will stop running.",
+  "Couldn't count the agents in this folder. Any agents in it also move to No folder.": "Couldn't count the agents in this folder. Any agents in it also move to No folder.",
+  "View runs": "View runs",
+  "this folder": "this folder"
 }

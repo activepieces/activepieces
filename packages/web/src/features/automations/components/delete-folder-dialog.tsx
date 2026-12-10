@@ -42,6 +42,13 @@ export const DeleteFolderDialog = ({
       })}
       mutationFn={() => onConfirm(folder)}
       buttonText={t('Delete folder')}
+      warning={
+        agentsQuery.isError
+          ? t(
+              "Couldn't count the agents in this folder. Any agents in it also move to No folder.",
+            )
+          : undefined
+      }
       confirmDisabled={agentsAvailable && agentsQuery.isLoading}
       keepOpenOnOutsideClick
       showToast

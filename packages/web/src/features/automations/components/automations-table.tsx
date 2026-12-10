@@ -1,4 +1,4 @@
-import { FolderDto, isNil } from '@activepieces/shared';
+import { FAILED_STATES, FolderDto, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ArrowDown,
@@ -31,6 +31,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { AgentToolStack } from '@/features/agents/agent-tool-stack';
+import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { FlowStatusToggle } from '@/features/flows/components/flow-status-toggle';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -71,11 +72,12 @@ export const AutomationsTable = ({
   isPinned,
   onTogglePin,
   failedCounts,
-  failedSince,
+  failedRange,
   sort,
   onSortChange,
   onOpen,
   renderActions,
+  emptyState,
 }: AutomationsTableProps) => {
   const folderNames = new Map(folders.map((f) => [f.id, f.displayName]));
   const SortIcon = SORT_ICONS[sort];
@@ -94,23 +96,22 @@ export const AutomationsTable = ({
     <>
       <Table
         containerClassName="hidden md:block"
-        className="table-fixed"
         data-testid="automations-table"
       >
         <TableHeader className="border-t-0 bg-transparent [&_tr]:border-gray-6">
           <TableRow className="hover:bg-transparent">
-            <TableHead className="w-10 pl-4">
+            <TableHead className="w-10 min-w-10 pl-4">
               <Checkbox
                 aria-label={t('Select all')}
                 checked={headerState}
                 onCheckedChange={onToggleAll}
               />
             </TableHead>
-            <TableHead className={HEAD}>
+            <TableHead className={cn(HEAD, 'w-full')} aria-sort={ARIA_SORT[sort]}>
               <button
                 type="button"
                 onClick={() => onSortChange(automationsUtils.nextSort(sort))}
-                aria-label={sortActionLabel(sort)}
+                title={sortActionLabel(sort)}
                 className="inline-flex items-center gap-1 rounded-sm hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
               >
                 {t('Name')}
@@ -118,22 +119,24 @@ export const AutomationsTable = ({
               </button>
             </TableHead>
             {columns.folder && (
-              <TableHead className={cn(HEAD, 'w-32')}>{t('Folder')}</TableHead>
+              <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
             )}
             {kind === 'flow' && columns.owner && (
-              <TableHead className={cn(HEAD, 'w-36')}>{t('Owner')}</TableHead>
+              <TableHead className={cn(FIT_HEAD, 'hidden xl:table-cell')}>
+                {t('Owner')}
+              </TableHead>
             )}
-            <TableHead className={cn(HEAD, 'w-28 text-right')}>
+            <TableHead className={cn(FIT_HEAD, 'text-right')}>
               {t('Updated')}
             </TableHead>
             {kind === 'flow' && (
-              <TableHead className={cn(HEAD, 'w-48')}>{t('On')}</TableHead>
+              <TableHead className={FIT_HEAD}>{t('On')}</TableHead>
             )}
             {kind === 'agent' && (
-              <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
+              <TableHead className={FIT_HEAD}>{t('Status')}</TableHead>
             )}
             <TableHead
-              className="w-12 pr-4 last:pr-4"
+              className="w-12 min-w-12 pr-4 last:pr-4"
               aria-label={t('Actions')}
             />
           </TableRow>
@@ -164,45 +167,50 @@ export const AutomationsTable = ({
                         onCheckedChange={() => onToggleItem(item)}
                       />
                     </TableCell>
-                    <TableCell className="px-2">
+                    <TableCell className="px-2 py-1.5">
                       <NameCell
                         item={item}
                         pinned={isPinned(item.id)}
                         onTogglePin={() => onTogglePin(item.id)}
                         onOpen={onOpen}
+                        failedBadge={
+                          item.type === 'flow' && (
+                            <FailedBadge
+                              flowId={item.id}
+                              published={!isNil(item.data.publishedVersionId)}
+                              count={failedCounts.get(item.id)}
+                              range={failedRange}
+                            />
+                          )
+                        }
                       />
                     </TableCell>
                     {columns.folder && (
                       <TableCell className="px-2 text-gray-11">
-                        <TruncatedText text={folderLabel(item)} />
+                        <TruncatedText
+                          text={folderLabel(item)}
+                          className="max-w-32"
+                        />
                       </TableCell>
                     )}
                     {item.type === 'flow' && columns.owner && (
-                      <TableCell className="px-2">
+                      <TableCell className="hidden px-2 xl:table-cell">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
                     )}
-                    <TableCell className="px-2 text-right text-gray-11 tabular-nums">
+                    <TableCell className="px-2 text-right whitespace-nowrap text-gray-11 tabular-nums">
                       <FormattedDate
                         date={new Date(item.updated)}
                         className="relative z-10"
                       />
                     </TableCell>
                     {item.type === 'flow' && (
-                      <TableCell className="px-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <FlowOnCell item={item} />
-                          <FailedBadge
-                            flowId={item.id}
-                            published={!isNil(item.data.publishedVersionId)}
-                            count={failedCounts.get(item.id)}
-                            since={failedSince}
-                          />
-                        </div>
+                      <TableCell className="px-2 whitespace-nowrap">
+                        <FlowOnCell item={item} />
                       </TableCell>
                     )}
                     {item.type === 'agent' && (
-                      <TableCell className="px-2">
+                      <TableCell className="px-2 whitespace-nowrap">
                         <AgentStatus item={item} />
                       </TableCell>
                     )}
@@ -214,6 +222,8 @@ export const AutomationsTable = ({
               })}
         </TableBody>
       </Table>
+
+      {!isLoading && items.length === 0 && emptyState}
 
       <ul className="flex flex-col md:hidden" data-testid="automations-cards">
         {isLoading
@@ -267,7 +277,7 @@ export const AutomationsTable = ({
                           flowId={item.id}
                           published={!isNil(item.data.publishedVersionId)}
                           count={failedCounts.get(item.id)}
-                          since={failedSince}
+                          range={failedRange}
                         />
                       </div>
                     )}
@@ -286,12 +296,14 @@ function NameCell({
   pinned,
   onTogglePin,
   onOpen,
+  failedBadge,
   compact = false,
 }: {
   item: ListItem;
   pinned: boolean;
   onTogglePin: () => void;
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
+  failedBadge?: ReactNode;
   compact?: boolean;
 }) {
   const href = automationsItemHref(item);
@@ -333,8 +345,8 @@ function NameCell({
           onClick={(event) => onOpen(item, event)}
           data-testid="automations-row-name"
           className={cn(
-            'min-w-0 truncate font-medium text-gray-12 outline-none after:absolute after:inset-0 focus-visible:underline',
-            compact ? 'flex-1' : 'shrink',
+            'min-w-0 font-medium break-words text-gray-12 outline-none after:absolute after:inset-0 focus-visible:underline',
+            compact ? 'flex-1 truncate' : 'line-clamp-2 shrink',
           )}
         >
           {name}
@@ -343,11 +355,17 @@ function NameCell({
       {item.type === 'flow' && !compact && (
         <PieceIconList
           trigger={item.data.version.trigger}
-          maxNumberOfIconsToShow={2}
+          maxNumberOfIconsToShow={1}
           size="xs"
           className="relative z-10 flex shrink-0 gap-0.5"
         />
       )}
+      {item.type === 'flow' && (
+        <span className="relative z-10 shrink-0">
+          <FlowCreatedByBadge createdBy={item.data.createdBy} />
+        </span>
+      )}
+      {failedBadge}
       {item.type === 'agent' && !compact && item.data.toolCount > 0 && (
         <div className="relative z-10 shrink-0">
           <AgentToolStack
@@ -365,32 +383,30 @@ function FailedBadge({
   flowId,
   published,
   count,
-  since,
+  range,
 }: {
   flowId: string;
   published: boolean;
   count: number | undefined;
-  since: string;
+  range: FailedRange;
 }) {
   if (isNil(count) || count === 0 || !published) {
     return null;
   }
-  const params = new URLSearchParams({
-    flowId,
-    status: 'FAILED',
-    createdAfter: since,
-  });
+  const params = new URLSearchParams([
+    ['flowId', flowId],
+    ...FAILED_STATES.map((status) => ['status', status]),
+    ['createdAfter', range.since],
+    ['createdBefore', range.until],
+  ]);
   return (
     <Link
       to={authenticationSession.appendProjectRoutePrefix(`/runs?${params}`)}
       className="relative z-10 inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-danger-3 px-2 text-xs font-medium whitespace-nowrap text-danger-11 hover:bg-danger-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-9"
-      aria-label={t(
-        '{count, plural, =1 {1 failed run today. View runs} other {# failed runs today. View runs}}',
-        { count },
-      )}
     >
-      <CircleX className="size-3.5" />
+      <CircleX className="size-3.5" aria-hidden />
       {t('Failed · {count} today', { count })}
+      <span className="sr-only">{t('View runs')}</span>
     </Link>
   );
 }
@@ -435,15 +451,28 @@ function Owner({ owner }: { owner: OwnerInfo | undefined }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="shrink-0">{owner.icon}</span>
-      <TruncatedText text={owner.label} />
+      <TruncatedText text={owner.label} className="max-w-32" />
     </div>
   );
 }
 
-function TruncatedText({ text }: { text: string }) {
+function TruncatedText({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
   return (
     <TextWithTooltip tooltipMessage={text}>
-      <span className="relative z-10 block min-w-0 truncate">{text}</span>
+      <span
+        className={cn(
+          'relative z-10 block min-w-0 truncate whitespace-nowrap',
+          className,
+        )}
+      >
+        {text}
+      </span>
     </TextWithTooltip>
   );
 }
@@ -460,6 +489,12 @@ function sortActionLabel(sort: AutomationsSort): string {
 }
 
 const HEAD = 'px-2 text-xs font-medium text-gray-11';
+const FIT_HEAD = cn(HEAD, 'w-px whitespace-nowrap');
+const ARIA_SORT = {
+  default: 'none',
+  'name-asc': 'ascending',
+  'name-desc': 'descending',
+} as const satisfies Record<AutomationsSort, string>;
 const SKELETON_ROWS = 8;
 const SORT_ICONS = {
   default: ArrowUpDown,
@@ -468,6 +503,7 @@ const SORT_ICONS = {
 } satisfies Record<AutomationsSort, unknown>;
 
 type OwnerInfo = { label: string; icon?: ReactNode };
+type FailedRange = { since: string; until: string };
 
 type AutomationsTableProps = {
   kind: AutomationsKind;
@@ -483,9 +519,10 @@ type AutomationsTableProps = {
   isPinned: (id: string) => boolean;
   onTogglePin: (id: string) => void;
   failedCounts: Map<string, number>;
-  failedSince: string;
+  failedRange: FailedRange;
   sort: AutomationsSort;
   onSortChange: (sort: AutomationsSort) => void;
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   renderActions: (item: ListItem) => ReactNode;
+  emptyState?: ReactNode;
 };

@@ -7,7 +7,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { FolderOpen, Plus, SearchX, Star } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
@@ -153,7 +153,7 @@ const AutomationsPageContent = ({
     unpinItem,
   });
 
-  const { counts: failedCounts, since: failedSince } = useFailedRunsToday({
+  const { counts: failedCounts, range: failedRange } = useFailedRunsToday({
     projectId,
     enabled: kind === 'flow' && canReadRuns,
   });
@@ -190,6 +190,15 @@ const AutomationsPageContent = ({
       ? data.folders.find((folder) => folder.id === view.folderId)
       : undefined;
   const targetFolderId = selectedFolder?.id;
+  const isMissingFolder =
+    view.type === 'folder' &&
+    data.isFoldersReady &&
+    selectedFolder === undefined;
+  useEffect(() => {
+    if (isMissingFolder) {
+      setFolderView({ type: 'all' });
+    }
+  }, [isMissingFolder, setFolderView]);
 
   const openRename = (target: RenameTarget) => {
     setRenameTarget(target);
@@ -303,9 +312,6 @@ const AutomationsPageContent = ({
         />
       );
     }
-    if (!data.isLoading && data.totalItems === 0) {
-      return renderEmptyView();
-    }
     return (
       <>
         <AutomationsTable
@@ -327,10 +333,11 @@ const AutomationsPageContent = ({
           isPinned={isPinned}
           onTogglePin={togglePin}
           failedCounts={failedCounts}
-          failedSince={failedSince}
+          failedRange={failedRange}
           sort={sort}
           onSortChange={setSort}
           onOpen={handleOpen}
+          emptyState={renderEmptyView()}
           renderActions={(item) => (
             <ItemActionsMenu
               item={item}
@@ -407,7 +414,7 @@ const AutomationsPageContent = ({
       <ListMessage
         icon={<FolderOpen />}
         title={t('Nothing in {folder} yet', {
-          folder: selectedFolder?.displayName ?? '',
+          folder: selectedFolder?.displayName ?? t('this folder'),
         })}
         action={
           canWrite ? (
@@ -546,6 +553,12 @@ const AutomationsPageContent = ({
           }
           buttonText={
             itemToDelete.type === 'flow' ? t('Delete flow') : t('Delete table')
+          }
+          warning={
+            itemToDelete.type === 'flow' &&
+            itemToDelete.data.status === FlowStatus.ENABLED
+              ? t('This flow is on and will stop running.')
+              : undefined
           }
           mutationFn={() => mutations.deleteItem(itemToDelete)}
           showToast

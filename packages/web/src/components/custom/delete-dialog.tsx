@@ -157,7 +157,7 @@ export const ConfirmationDeleteDialog = ({
         }}
       >
         <DialogHeader className="min-w-0">
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className="pr-8 break-words">{title}</DialogTitle>
           <DialogDescription className="pt-2 break-words">
             {message}
           </DialogDescription>

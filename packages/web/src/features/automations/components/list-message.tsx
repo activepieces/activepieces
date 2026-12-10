@@ -15,7 +15,7 @@ export const ListMessage = ({
 }) => {
   return (
     <div
-      className="flex flex-col items-start gap-2 border-t border-gray-6 px-4 py-12"
+      className="flex flex-col items-start gap-2 px-4 py-12"
       data-testid={testId}
     >
       <span className="text-gray-11 [&_svg]:size-5">{icon}</span>

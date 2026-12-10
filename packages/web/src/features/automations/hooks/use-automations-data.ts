@@ -173,6 +173,7 @@ export function useAutomationsData({
     folders: foldersQuery.data ?? [],
     folderCounts,
     isFoldersLoading: foldersEnabled && foldersQuery.isLoading,
+    isFoldersReady: foldersEnabled && foldersQuery.isSuccess,
     items: pageItems,
     totalItems: visibleItems.length,
     isTruncated: (loadedItems?.length ?? 0) >= ROOT_ITEMS_LIMIT,
