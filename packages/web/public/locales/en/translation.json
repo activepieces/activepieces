@@ -4846,6 +4846,7 @@
   "record": "record",
   "records": "records",
   "recordsImported": "{count, plural, =1 {1 record imported} other {# records imported}}",
+  "Search by {field}": "Search by {field}",
   "Search pages, flows, tables…": "Search pages, flows, tables…",
   "Project color": "Project color",
   "View all {count} connections that need attention": "View all {count} connections that need attention",

@@ -163,7 +163,7 @@ export const MembersSettings = () => {
     <div className="space-y-4">
       <div className="flex items-center gap-2 justify-between">
         <DataTableInputPopover
-          title={t('Search')}
+          title={t('Name')}
           filterValue={filterValue}
           handleFilterChange={setFilterValue}
         />

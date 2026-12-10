@@ -67,6 +67,7 @@ import { ImportTableDialog } from '@/features/tables/components/import-table-dia
 import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { cn } from '@/lib/utils';
 
 export const AutomationsPage = ({ kind }: { kind: AutomationsKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
@@ -445,7 +446,12 @@ const AutomationsPageContent = ({
         }
       />
       {!canWrite && <ViewOnlyNote className="px-4 pb-2" />}
-      <div className="flex min-w-0 xl:pl-4">
+      <div
+        className={cn(
+          'flex min-w-0 xl:pl-4',
+          embedState.isEmbedded && 'xl:pr-4',
+        )}
+      >
         {foldersEnabled && (
           <div className="hidden pt-2 xl:block">
             <FolderRail {...railProps} />

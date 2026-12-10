@@ -15,6 +15,7 @@ import {
 } from '@/components/icons/chevron-left';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import {
   Sidebar,
   SidebarContent,
@@ -244,9 +245,11 @@ function PlatformHeader() {
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
               <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
-              <span className={cn('truncate', sidebarStyles.labelFade)}>
-                {backLabel}
-              </span>
+              <TextWithTooltip tooltipMessage={backLabel}>
+                <span className={cn('truncate', sidebarStyles.labelFade)}>
+                  {backLabel}
+                </span>
+              </TextWithTooltip>
             </Link>
           </SidebarMenuButton>
           <div className="shrink-0 group-data-[collapsible=icon]:hidden">
