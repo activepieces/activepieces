@@ -338,7 +338,11 @@ function RunsPager({ next, previous, limit, onChange }: RunsPagerProps) {
             onChange({ cursor: undefined, limit: Number(value) })
           }
         >
-          <SelectTrigger size="sm" className="w-[70px]">
+          <SelectTrigger
+            size="sm"
+            className="w-[70px]"
+            aria-label={t('Rows per page')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent side="top">
