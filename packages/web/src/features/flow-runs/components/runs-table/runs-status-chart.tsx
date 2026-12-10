@@ -101,7 +101,9 @@ function RunsStatusChart() {
           </div>
 
           {total === 0 ? (
-            <p className="text-sm text-gray-11">{t('No runs in this period')}</p>
+            <p className="text-sm text-gray-11">
+              {t('No runs in this period')}
+            </p>
           ) : (
             <>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-gray-3">

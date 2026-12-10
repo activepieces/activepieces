@@ -11,12 +11,12 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   CURSOR_QUERY_PARAM,
   LIMIT_QUERY_PARAM,
   PAGE_SIZE_OPTIONS,
 } from '@/components/custom/data-table';
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import { Button } from '@/components/ui/button';
 import {
@@ -167,16 +167,13 @@ export const RunsTable = () => {
       .filter((run) => !run.error)
       .map((run) => run.id);
     if (succeededIds.length > 0) {
-      toast.success(
-        t('runsRetriedNote', { runsCount: succeededIds.length }),
-        {
-          duration: 8000,
-          action: {
-            label: t('View'),
-            onClick: () => viewRetriedRuns(succeededIds),
-          },
+      toast.success(t('runsRetriedNote', { runsCount: succeededIds.length }), {
+        duration: 8000,
+        action: {
+          label: t('View'),
+          onClick: () => viewRetriedRuns(succeededIds),
         },
-      );
+      });
     }
     if (failed.length > 0) {
       setFailedRetryRuns(failed);

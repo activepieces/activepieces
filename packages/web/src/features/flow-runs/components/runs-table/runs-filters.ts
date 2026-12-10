@@ -18,9 +18,7 @@ function expandStatuses(statuses: FlowRunStatus[]): FlowRunStatus[] {
 }
 
 function read(searchParams: URLSearchParams) {
-  const statuses = searchParams
-    .getAll(PARAM.status)
-    .filter(isFlowRunStatus);
+  const statuses = searchParams.getAll(PARAM.status).filter(isFlowRunStatus);
   return {
     status: expandStatuses(statuses),
     flowId: searchParams.getAll(PARAM.flowId),

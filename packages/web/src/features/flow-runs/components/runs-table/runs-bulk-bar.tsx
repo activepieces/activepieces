@@ -1,6 +1,13 @@
 import { FlowRunStatus, isFailedState } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Archive, ChevronDown, CircleStop, Redo, RotateCw, X } from 'lucide-react';
+import {
+  Archive,
+  ChevronDown,
+  CircleStop,
+  Redo,
+  RotateCw,
+  X,
+} from 'lucide-react';
 
 import { MessageTooltip } from '@/components/custom/message-tooltip';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
@@ -24,7 +31,8 @@ export function RunsBulkBar({
   onClear,
   onAction,
 }: RunsBulkBarProps) {
-  const allFailed = rows.length > 0 && rows.every((row) => isFailedState(row.status));
+  const allFailed =
+    rows.length > 0 && rows.every((row) => isFailedState(row.status));
   const allCancellable =
     rows.length > 0 &&
     rows.every(

@@ -55,7 +55,9 @@ export function RunActionDialog({
       message={copy.message}
       warning={warning}
       buttonText={copy.button}
-      cancelButtonText={action.kind === 'cancel' ? t('Keep running') : undefined}
+      cancelButtonText={
+        action.kind === 'cancel' ? t('Keep running') : undefined
+      }
       confirmVariant={action.kind === 'cancel' ? 'destructive' : 'default'}
       contentClassName="max-w-md"
       mutationFn={async () => {
@@ -156,22 +158,14 @@ function actionCopy(action: RunAction) {
       ? action.target.selection.excluded.length
       : 0;
   const excludedNote =
-    excluded > 0
-      ? ` ${t(
-          'runsUncheckedLeftOut',
-          { count: excluded },
-        )}`
-      : '';
+    excluded > 0 ? ` ${t('runsUncheckedLeftOut', { count: excluded })}` : '';
 
   switch (action.kind) {
     case 'retry-latest':
       return {
         title: isAll
           ? t('Retry all matching runs on the latest version?')
-          : t(
-              'retryRunsOnLatestTitle',
-              { count },
-            ),
+          : t('retryRunsOnLatestTitle', { count }),
         message:
           t(
             "Each run starts again from the trigger on the flow's latest version. Its steps run again, so anything they sent to other apps can be sent twice.",
@@ -184,10 +178,7 @@ function actionCopy(action: RunAction) {
       return {
         title: isAll
           ? t('Retry all matching runs from the failed step?')
-          : t(
-              'retryRunsFromFailedStepTitle',
-              { count },
-            ),
+          : t('retryRunsFromFailedStepTitle', { count }),
         message:
           t(
             'Each run continues from the step that failed, on the same version. The steps after it run again.',

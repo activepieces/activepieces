@@ -1,10 +1,10 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   FlowRun,
   FlowRunStatus,
   isFailedState,
   isFlowRunStateTerminal,
 } from '@activepieces/shared';
-import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import {
   Archive,

@@ -95,9 +95,7 @@ function knownRows({
   if (selection.mode === 'some') {
     return selection.rows;
   }
-  return runs
-    .filter((run) => !selection.excluded.includes(run.id))
-    .map(toRow);
+  return runs.filter((run) => !selection.excluded.includes(run.id)).map(toRow);
 }
 
 const EMPTY_SELECTION: RunsSelection = { mode: 'some', rows: [] };

@@ -115,7 +115,10 @@ export function RunsList({
         {isLoading ? (
           <ul className="border-t border-gray-6">
             {SKELETON_ROWS.map((key) => (
-              <li key={key} className="flex flex-col gap-2 border-b border-gray-6 px-4 py-3">
+              <li
+                key={key}
+                className="flex flex-col gap-2 border-b border-gray-6 px-4 py-3"
+              >
                 <Skeleton className="h-4 w-2/3" />
                 <Skeleton className="h-4 w-1/3" />
               </li>
@@ -289,9 +292,7 @@ function Duration({ run }: { run: FlowRun }) {
   }
   const duration =
     new Date(run.finishTime).getTime() - new Date(run.startTime).getTime();
-  const label = (
-    <span>{formatUtils.formatDuration(duration, true)}</span>
-  );
+  const label = <span>{formatUtils.formatDuration(duration, true)}</span>;
   if (isTimelineEmpty(run.timeline)) {
     return label;
   }
@@ -334,7 +335,9 @@ function SkeletonRow() {
 function isFromControl(target: EventTarget): boolean {
   return (
     target instanceof Element &&
-    !!target.closest('a, button, input, label, [role="menuitem"], [role="checkbox"]')
+    !!target.closest(
+      'a, button, input, label, [role="menuitem"], [role="checkbox"]',
+    )
   );
 }
 
