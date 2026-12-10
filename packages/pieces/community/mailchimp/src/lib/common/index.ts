@@ -332,7 +332,7 @@ export const mailchimpCommon = {
     auth: mailchimpAuth,
     displayName: 'Segment or Tag',
     refreshers: ['list_id'],
-    description: 'Segment or tag in the selected audience. Agents can pass the numeric segment ID from List Segments.',
+    description: 'Tag or static segment in the selected audience (saved segments cannot take members directly). Agents can pass the numeric segment ID from List Segments.',
     required: true,
     options: async ({ auth, list_id }) => {
       if (!auth) {
@@ -346,7 +346,7 @@ export const mailchimpCommon = {
         const segments = await client.listAll<{ id: number; name: string; type: string }>({
           path: `/lists/${encodeURIComponent(list_id)}/segments`,
           itemsKey: 'segments',
-          queryParams: { fields: 'segments.id,segments.name,segments.type,total_items' },
+          queryParams: { fields: 'segments.id,segments.name,segments.type,total_items', type: 'static' },
           operation: 'list segments',
         });
         return {
