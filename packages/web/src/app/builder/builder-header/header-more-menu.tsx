@@ -1,6 +1,7 @@
 import { t } from 'i18next';
 import { Ellipsis } from 'lucide-react';
 
+import { ChatMenuItem } from '@/app/components/chat-panel/chat-menu-item';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ export const HeaderMoreMenu = ({ children }: { children: React.ReactNode }) => (
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="min-w-48">
       {children}
+      <ChatMenuItem />
     </DropdownMenuContent>
   </DropdownMenu>
 );
