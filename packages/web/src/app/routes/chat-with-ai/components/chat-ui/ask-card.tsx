@@ -20,7 +20,7 @@ export function AskCard({
       onKeyDownCapture={onKeyDownCapture}
       onBlurCapture={onBlurCapture}
     >
-      <StatusCard className="chat-question-gradient-border border-0 motion-safe:animate-none">
+      <StatusCard className="motion-safe:animate-none">
         {children}
       </StatusCard>
     </motion.div>

@@ -29,7 +29,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
-import { useHasConversations } from '@/features/chat/lib/chat-conversations';
+import { ComposerHandle } from '@/features/chat/components/chat-composer';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
 import {
@@ -57,7 +57,6 @@ import {
   MessageSkeletons,
   SetupRequiredState,
 } from './components/chat-empty-state';
-import { ComposerHandle } from './components/chat-input';
 import {
   ExposeScrollToBottom,
   KeepBottomOnFooterGrowth,
@@ -92,6 +91,7 @@ export function AIChatBox(props: AIChatBoxProps) {
 function ChatBoxContent({
   incognito,
   initialPrompt,
+  initialFiles,
   agentId,
   builder,
   onTurnEnd,
@@ -279,25 +279,24 @@ function ChatBoxContent({
     return handleSendRef.current(text).catch(() => false);
   }, []);
 
-  const [hasInput, setHasInput] = useState(false);
   const composerRef = useRef<ComposerHandle>(null);
   const [promptOpen, setPromptOpen] = useState(false);
   const sentInitialPrompt = useRef(false);
 
   useEffect(() => {
     const shouldSendInitialPrompt =
-      initialPrompt !== undefined &&
-      initialPrompt.trim().length > 0 &&
+      ((initialPrompt?.trim().length ?? 0) > 0 ||
+        (initialFiles?.length ?? 0) > 0) &&
       !initialConversationId &&
       gate === 'ready' &&
       !sentInitialPrompt.current;
     if (!shouldSendInitialPrompt) return;
     const timer = setTimeout(() => {
       sentInitialPrompt.current = true;
-      handleSend(initialPrompt).catch(() => undefined);
+      handleSend(initialPrompt ?? '', initialFiles).catch(() => undefined);
     }, 0);
     return () => clearTimeout(timer);
-  }, [initialPrompt, initialConversationId, handleSend, gate]);
+  }, [initialPrompt, initialFiles, initialConversationId, handleSend, gate]);
 
   const handleRetry = useCallback(() => {
     const lastUser = messages.findLast((m) => m.role === 'user');
@@ -420,7 +419,6 @@ function ChatBoxContent({
     }
   };
 
-  const hasConversations = useHasConversations();
 
   const loadingReason = historyLoading ? t('Loading…') : undefined;
   const reloadText = t('Load this chat again before you reply.');
@@ -468,9 +466,7 @@ function ChatBoxContent({
             {emptyState ?? (
               <ChatEmptyState
                 incognito={incognito}
-                hasInput={hasInput}
                 onboarding={showOnboardingCard}
-                showFlowCards={!hasConversations}
                 onSend={(text) => handleSend(text).catch(() => undefined)}
                 onFill={(text) => composerRef.current?.fill(text)}
               />
@@ -614,7 +610,6 @@ function ChatBoxContent({
             isStreaming={isStreaming}
             onSend={handleSend}
             onStop={cancelStream}
-            onInputChange={setHasInput}
             replyStopped={wasCancelled || failed}
             composerRef={composerRef}
             chatSession={session}
@@ -777,6 +772,7 @@ const HISTORY_SKELETON_DELAY_MS = 150;
 type AIChatBoxProps = {
   incognito: boolean;
   initialPrompt?: string;
+  initialFiles?: File[];
   agentId?: string;
   builder?: boolean;
   onTurnEnd?: () => void;

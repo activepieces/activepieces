@@ -56,7 +56,7 @@ import { cn } from '@/lib/utils';
 
 import { ComposerFileChip, ComposerFileRow } from './file-chip';
 
-export function ChatInput({
+export function ChatComposer({
   ref,
   isStreaming,
   replying = isStreaming,
@@ -594,7 +594,7 @@ function ComposerSurface({
       ref={boxRef}
       maxHeight={COMPOSER_MAX_HEIGHT_PX}
       className={cn(
-        'flex flex-col gap-2 rounded-2xl border border-gray-6 bg-panel p-3 shadow-[0_2px_10px_-6px_rgb(13_13_13/0.08)] transition-colors duration-(--dur-micro) ease-[ease] hover:border-gray-8 focus-within:border-gray-8',
+        'flex flex-col gap-2 rounded-xl border border-gray-7 bg-panel p-3 transition-colors duration-(--dur-micro) ease-[ease] hover:border-gray-8 focus-within:border-gray-8',
         minimal &&
           'border-transparent bg-transparent shadow-none hover:border-transparent hover:bg-gray-3/30',
         dragging &&

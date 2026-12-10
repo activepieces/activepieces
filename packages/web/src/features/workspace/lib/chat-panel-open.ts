@@ -138,6 +138,19 @@ function startNewChat(): void {
   panel.setOpen(true);
 }
 
+function startChatWith({
+  prompt,
+  files,
+}: {
+  prompt: string;
+  files?: File[];
+}): void {
+  useChatPanel.getState().newChat(prompt, files);
+  const current = router;
+  if (!current || current.isFullPage()) return;
+  current.navigate({ to: CHAT_ROUTE, replace: false });
+}
+
 function showOnFullPage(conversationId: string | null): void {
   const current = router;
   if (!current?.isFullPage()) return;
@@ -295,6 +308,7 @@ function syncWithSession(): void {
     lastPage: readLastPage(),
     newChatToken: state.newChatToken + 1,
     pendingPrompt: undefined,
+    pendingFiles: undefined,
   }));
 }
 
@@ -326,7 +340,9 @@ const initChatPanel = (
   };
   const setConversation = (
     patch: Pick<ChatPanelState, 'conversationId'> &
-      Partial<Pick<ChatPanelState, 'newChatToken' | 'pendingPrompt'>>,
+      Partial<
+        Pick<ChatPanelState, 'newChatToken' | 'pendingPrompt' | 'pendingFiles'>
+      >,
   ) => {
     if (patch.newChatToken !== undefined) composerCarry.carryQueued();
     set(patch);
@@ -344,6 +360,7 @@ const initChatPanel = (
     announcement: null,
     newChatToken: 0,
     pendingPrompt: undefined,
+    pendingFiles: undefined,
     setOpen: (open) => {
       if (open === get().open) return;
       layoutMove.run({ waitForRoute: false, update: () => update({ open }) });
@@ -358,15 +375,20 @@ const initChatPanel = (
       }),
     setDockWidth: (width) =>
       update({ dockWidth: chatLayoutUtils.dockWidthFor(width) }),
-    newChat: (prompt) => {
+    newChat: (prompt, files) => {
       setConversation({
         conversationId: null,
         newChatToken: get().newChatToken + 1,
         pendingPrompt: prompt,
+        pendingFiles: files,
       });
     },
     conversationCreated: (conversationId) =>
-      setConversation({ conversationId, pendingPrompt: undefined }),
+      setConversation({
+        conversationId,
+        pendingPrompt: undefined,
+        pendingFiles: undefined,
+      }),
     conversationMissing: () => setConversation({ conversationId: null }),
     showConversation: (conversationId) => {
       if (conversationId === get().conversationId) return;
@@ -378,6 +400,7 @@ const initChatPanel = (
         conversationId,
         newChatToken: get().newChatToken + 1,
         pendingPrompt: undefined,
+        pendingFiles: undefined,
       });
     },
     setAutoFollow: (autoFollow) => {
@@ -422,6 +445,7 @@ export const chatPanelUtils = {
   expand,
   collapse,
   startNewChat,
+  startChatWith,
   showOnFullPage,
   forgetConversation,
   followRouter,
@@ -479,10 +503,11 @@ type ChatPanelState = SavedChatPanel & {
   announcement: { text: string; id: number } | null;
   newChatToken: number;
   pendingPrompt?: string;
+  pendingFiles?: File[];
   setOpen: (open: boolean) => void;
   dock: (side: ChatPanelSide) => void;
   setDockWidth: (width: number) => void;
-  newChat: (prompt?: string) => void;
+  newChat: (prompt?: string, files?: File[]) => void;
   conversationCreated: (conversationId: string) => void;
   conversationMissing: () => void;
   showConversation: (conversationId: string | null) => void;

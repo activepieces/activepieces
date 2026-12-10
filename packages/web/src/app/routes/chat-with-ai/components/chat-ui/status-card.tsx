@@ -76,7 +76,7 @@ export function StatusCardTile(props: StatusCardTileProps) {
   }
   const Icon = props.icon;
   return (
-    <span aria-hidden className={cn(TILE_CLASS, 'bg-accent-3 text-accent-11')}>
+    <span aria-hidden className={cn(TILE_CLASS, 'bg-gray-3 text-gray-11')}>
       <Icon className="size-4.5" />
     </span>
   );

@@ -4758,5 +4758,18 @@
   "Templates for you": "Templates for you",
   "Unlock Git sync": "Unlock Git sync",
   "apps": "apps",
-  "tables": "tables"
+  "tables": "tables",
+  "Open flow {name}": "Open flow {name}",
+  "Open table {name}": "Open table {name}",
+  "Search history": "Search history",
+  "Nothing matches “{query}”": "Nothing matches “{query}”",
+  "No history yet": "No history yet",
+  "All history": "All history",
+  "Search older history": "Search older history",
+  "Couldn't load history": "Couldn't load history",
+  "Couldn't load older history": "Couldn't load older history",
+  "Hide history": "Hide history",
+  "Show history": "Show history",
+  "Starting points": "Starting points",
+  "Build this flow for me: {name}. {summary}": "Build this flow for me: {name}. {summary}"
 }

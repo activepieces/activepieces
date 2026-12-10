@@ -4,7 +4,6 @@ import { t } from 'i18next';
 import { cardMeta } from '../components/chat-ui/card-meta';
 
 import { rowsAreFlows } from './rows-are-flows';
-import { stepFlowId } from './step-flow-id';
 
 export function buildMeta({
   build,
@@ -20,18 +19,25 @@ export function buildMeta({
   if (total === 0) return flows ? t('New flows') : t('New flow');
 
   if (build.phase === 'done') {
-    const builtFlows = build.steps.filter((step) => !!stepFlowId({ step }));
-    const failed = builtFlows.filter((s) => s.status === 'failed').length;
-    return flows
-      ? cardMeta.join([
-          t('{count, plural, =1 {1 new flow} other {# new flows}}', {
-            count: builtFlows.length,
-          }),
-          failed > 0 && t('{count} failed', { count: failed }),
+    if (!flows) {
+      return (
+        cardMeta.join([
+          build.flowName,
+          t('{count, plural, =1 {1 step} other {# steps}}', { count: total }),
         ]) ?? ''
-      : t('New flow · {count, plural, =1 {1 step} other {# steps}}', {
-          count: total,
-        });
+      );
+    }
+    const built = rows.filter((row) => row.status === 'done').length;
+    const failed = rows.filter((row) => row.status === 'failed').length;
+    return (
+      cardMeta.join([
+        built > 0 &&
+          t('{count, plural, =1 {1 new flow} other {# new flows}}', {
+            count: built,
+          }),
+        failed > 0 && t('{count} failed', { count: failed }),
+      ]) ?? t('Done')
+    );
   }
 
   const stopped = build.phase === 'failed' || interrupted;

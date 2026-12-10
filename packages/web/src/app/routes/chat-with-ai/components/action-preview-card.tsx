@@ -5,7 +5,6 @@ import { useRef } from 'react';
 import { PLATFORM_TOOLS } from '@/features/chat/lib/platform-api-pages';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
-import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
@@ -74,10 +73,7 @@ function ActionPreviewBody({
 
   return (
     <StatusCard
-      className={cn(
-        'motion-safe:animate-none',
-        !running && 'chat-question-gradient-border border-transparent',
-      )}
+      className="motion-safe:animate-none"
     >
       <StatusCardHeader
         tile={
@@ -131,7 +127,7 @@ function ActionPreviewBody({
       {!running && (
         <CardFooter
           leading={{
-            label: t('Cancel'),
+            label: t('Reject'),
             onClick: () => submit(onCancel),
           }}
           primary={{

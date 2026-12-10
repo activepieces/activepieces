@@ -100,7 +100,7 @@ export function OnboardingQuestionCard({
       title={
         <div
           className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-3 py-1.5 font-serif text-lg font-semibold sm:text-xl',
+            'flex flex-wrap items-center gap-x-3 gap-y-3 py-1.5 text-base font-semibold',
             !companyLocked && 'sm:flex-nowrap',
           )}
         >

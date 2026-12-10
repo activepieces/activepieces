@@ -478,7 +478,7 @@ function SwitcherMenu({
 
   return (
     <Command
-      label={t('Search chats')}
+      label={t('Search history')}
       shouldFilter={false}
       loop
       value={value}
@@ -488,7 +488,7 @@ function SwitcherMenu({
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder={t('Search chats')}
+        placeholder={t('Search history')}
         containerClassName="mx-2 mt-2 mb-1 h-8 shrink-0 rounded-lg border border-gray-8 bg-field px-2.5 transition-[border-color,box-shadow] duration-(--dur-micro) ease-[ease] focus-within:border-gray-9 focus-within:ring-[1px] focus-within:ring-gray-8/50"
         className="h-full"
         onKeyDown={(event) => {
@@ -536,13 +536,13 @@ function SwitcherMenu({
                 className="h-9"
               >
                 <History />
-                {t('All chats…')}
+                {t('All history')}
               </CommandItem>
             )}
           </CommandGroup>
         ) : searching && older !== 'loading' ? (
           <p className="px-4 py-3 text-sm text-gray-11">
-            {t('No chats match “{query}”', { query: query.trim() })}
+            {t('Nothing matches “{query}”', { query: query.trim() })}
           </p>
         ) : null}
         <OlderChatsItem state={older} onLoad={loadOlder} />
@@ -669,7 +669,7 @@ function OlderChatsItem({
         <CommandGroup>
           <CommandItem value={SEARCH_OLDER} onSelect={onLoad} className="h-9">
             <Search />
-            {t('Search older chats')}
+            {t('Search older history')}
           </CommandItem>
         </CommandGroup>
       );
@@ -679,7 +679,7 @@ function OlderChatsItem({
           <CommandItem value={RETRY_OLDER} onSelect={onLoad} className="h-9">
             <RefreshCw />
             <span className="min-w-0 flex-1 truncate">
-              {t("Couldn't load older chats.")}
+              {t("Couldn't load older history")}
             </span>
             <span className="text-xs text-gray-11">{t('Retry')}</span>
           </CommandItem>

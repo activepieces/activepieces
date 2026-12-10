@@ -5,10 +5,9 @@ import {
   QueryClient,
   QueryKey,
   useInfiniteQuery,
-  useQueryClient,
 } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 import { toast } from 'sonner';
 
 import { chatApi } from './chat-api';
@@ -16,7 +15,9 @@ import { chatHistoryUtils } from './chat-history-utils';
 import { usePendingDeletes } from './chat-pending-deletes';
 import { chatQueryKeys } from './chat-query-keys';
 
-export function useChatConversations() {
+export function useChatConversations({
+  agentId,
+}: { agentId?: string } = {}) {
   const query = useInfiniteQuery<
     SeekPage<AgentConversation>,
     Error,
@@ -24,11 +25,15 @@ export function useChatConversations() {
     QueryKey,
     string | undefined
   >({
-    queryKey: chatQueryKeys.conversationList(),
+    queryKey: chatQueryKeys.conversationList(agentId),
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => lastPage.next ?? undefined,
     queryFn: ({ pageParam }) =>
-      chatApi.listConversations({ limit: PAGE_SIZE, cursor: pageParam }),
+      chatApi.listConversations({
+        limit: PAGE_SIZE,
+        cursor: pageParam,
+        agentId,
+      }),
   });
   const pendingDeletes = usePendingDeletes((state) => state.ids);
   const conversations = useMemo(
@@ -41,26 +46,6 @@ export function useChatConversations() {
     [query.data, pendingDeletes],
   );
   return { ...query, conversations };
-}
-
-export function useHasConversations(): boolean {
-  const queryClient = useQueryClient();
-  const subscribe = useCallback(
-    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
-    [queryClient],
-  );
-  const read = useCallback(
-    () =>
-      queryClient
-        .getQueriesData<InfiniteData<SeekPage<AgentConversation>>>({
-          queryKey: chatQueryKeys.conversationList(),
-        })
-        .some(([, data]) =>
-          (data?.pages ?? []).some((page) => page.data.length > 0),
-        ),
-    [queryClient],
-  );
-  return useSyncExternalStore(subscribe, read);
 }
 
 async function rename({

@@ -24,6 +24,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -54,10 +55,12 @@ export function ChatHistoryList({
   selectedId,
   onSelect,
   onCurrentDeleted,
+  agentId,
 }: {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onCurrentDeleted: () => void;
+  agentId?: string;
 }) {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
@@ -77,12 +80,12 @@ export function ChatHistoryList({
     isFetchingNextPage,
     isFetchNextPageError,
     fetchNextPage,
-  } = useChatConversations();
+  } = useChatConversations({ agentId });
 
   const { getIndicator, markRead } = useConversationIndicators({
     conversations: all,
     activeId: selectedId,
-    scope: 'chat',
+    scope: agentId ?? 'chat',
     loaded: isSuccess,
   });
 
@@ -209,8 +212,8 @@ export function ChatHistoryList({
             <div className="mx-1 mb-2">
               <SearchInput
                 value={query}
-                aria-label={t('Search chats')}
-                placeholder={t('Search chats')}
+                aria-label={t('Search history')}
+                placeholder={t('Search history')}
                 onChange={search}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape' && query) {
@@ -226,7 +229,7 @@ export function ChatHistoryList({
           ) : isError && all.length === 0 ? (
             <CenteredState>
               <TriangleAlert className="size-5 text-warning-11" aria-hidden />
-              <p className="text-sm text-gray-12">{t("Couldn't load chats")}</p>
+              <p className="text-sm text-gray-12">{t("Couldn't load history")}</p>
               <Button
                 variant="outline"
                 size="sm"
@@ -241,13 +244,13 @@ export function ChatHistoryList({
             older === 'none' && (
               <CenteredState>
                 <p className="text-sm text-gray-11">
-                  {t('No chats match “{query}”', { query: query.trim() })}
+                  {t('Nothing matches “{query}”', { query: query.trim() })}
                 </p>
               </CenteredState>
             )
           ) : groups.length === 0 && older !== 'loading' ? (
             <CenteredState>
-              <p className="text-sm text-gray-11">{t('No chats yet')}</p>
+              <p className="text-sm text-gray-11">{t('No history yet')}</p>
             </CenteredState>
           ) : (
             groups.map((group) => (
@@ -354,7 +357,7 @@ function HistoryRow({
       aria-current={selected ? 'true' : undefined}
       onClick={onOpen}
       className={cn(
-        'flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-gray-12 outline-hidden transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:bg-gray-3 focus-visible:ring-2 focus-visible:ring-gray-8 group-has-[[data-state=open]]:bg-gray-3 [@media(hover:none)]:pr-10',
+        'flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-gray-12 outline-hidden transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 focus-visible:bg-gray-3 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gray-9 group-has-[[data-state=open]]:bg-gray-3 pr-10',
         selected &&
           'bg-gray-3 hover:bg-gray-4 focus-visible:bg-gray-4 group-has-[[data-state=open]]:bg-gray-4',
         indicator === 'unread' && 'font-semibold',
@@ -363,7 +366,7 @@ function HistoryRow({
       <TextWithTooltip tooltipMessage={title}>
         <span className="min-w-0 flex-1">{title}</span>
       </TextWithTooltip>
-      <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums transition-opacity duration-(--dur-micro) ease-[ease] group-hover:opacity-0 group-focus-within:opacity-0 group-has-[[data-state=open]]:opacity-0 [@media(hover:none)]:opacity-100">
+      <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-gray-11 tabular-nums">
         <RowStatus conversation={conversation} indicator={indicator} />
       </span>
     </Button>
@@ -388,7 +391,7 @@ function HistoryRow({
               variant="ghost"
               size="icon-xs"
               aria-label={t('Chat actions')}
-              className="pointer-events-none text-gray-11 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] hover:bg-gray-4 hover:text-gray-12 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 data-[state=open]:pointer-events-auto data-[state=open]:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100"
+              className="text-gray-11 hover:bg-gray-4 hover:text-gray-12"
             >
               <Ellipsis />
             </Button>
@@ -411,6 +414,7 @@ function HistoryRow({
               <Pencil />
               {t('Rename')}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onDelete}>
               <Trash2 />
               {t('Delete')}
@@ -514,7 +518,7 @@ function OlderChatsRow({
           className="mt-2 flex items-center gap-2 px-3 text-sm text-gray-11"
         >
           <span className="min-w-0 flex-1">
-            {t("Couldn't load older chats.")}
+            {t("Couldn't load older history")}
           </span>
           <Button variant="ghost" size="xs" onClick={onLoad}>
             <RefreshCw />

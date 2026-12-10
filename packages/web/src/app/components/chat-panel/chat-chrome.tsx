@@ -55,35 +55,25 @@ export function ChatChrome() {
   const phone = windowSizeHooks.useIsPhone();
   const railed = full && !phone;
   const conversationId = useActiveConversationId();
-  const reduced = useReducedMotion();
   const [railOpen, setRailOpen] = useState(true);
   return (
     <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
-      <AnimatePresence initial={false}>
         {railed && railOpen && (
-          <motion.aside
-            key="chats"
+          <aside
             data-chat-rail=""
-            aria-label={t('Chats')}
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: RAIL_WIDTH_PX, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{
-              duration: reduced ? 0 : MOTION.move,
-              ease: MOTION.easeOut,
-            }}
-            className="shrink-0 overflow-hidden border-r bg-gray-1"
+            aria-label={t('History')}
+            className="shrink-0 overflow-hidden border-r border-gray-6"
           >
             <div
               style={{ width: RAIL_WIDTH_PX }}
               className="flex h-full flex-col"
             >
-              <div className="flex h-14 shrink-0 items-center gap-2 pr-3 pl-4">
-                <RailToggle open onOpenChange={setRailOpen} />
-                <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-gray-12">
-                  {t('Chats')}
-                </h2>
+              <div className="flex h-14 shrink-0 items-center gap-1 pr-3 pl-4">
+                <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight text-gray-12">
+                  {t('Chat')}
+                </h1>
                 <NewChatButton onClick={chatPanelUtils.startNewChat} />
+                <RailToggle open onOpenChange={setRailOpen} />
               </div>
               <div className="min-h-0 flex-1">
                 <ChatHistoryList
@@ -93,9 +83,8 @@ export function ChatChrome() {
                 />
               </div>
             </div>
-          </motion.aside>
+          </aside>
         )}
-      </AnimatePresence>
       <div className={full ? 'flex min-w-0 flex-1 flex-col' : 'contents'}>
         <ChatPane railOpen={railOpen} onRailOpenChange={setRailOpen} />
       </div>
@@ -114,6 +103,7 @@ function ChatPane({
   const conversationId = useActiveConversationId();
   const newChatToken = useChatPanel((s) => s.newChatToken);
   const pendingPrompt = useChatPanel((s) => s.pendingPrompt);
+  const pendingFiles = useChatPanel((s) => s.pendingFiles);
   const [typingId, setTypingId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [switcher, setSwitcher] = useState<SwitcherState>(SWITCHER_CLOSED);
@@ -298,6 +288,7 @@ function ChatPane({
             conversationId={conversationId}
             newChatToken={newChatToken}
             prompt={pendingPrompt}
+            files={pendingFiles}
             onTitleTyped={setTypingId}
           />
         </div>
@@ -311,12 +302,14 @@ const ChatBody = memo(function ChatBody({
   conversationId,
   newChatToken,
   prompt,
+  files,
   onTitleTyped,
 }: {
   full: boolean;
   conversationId: string | null;
   newChatToken: number;
   prompt?: string;
+  files?: File[];
   onTitleTyped: (conversationId: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -336,6 +329,7 @@ const ChatBody = memo(function ChatBody({
         autoFocusComposer={newChatToken > 0}
         conversationId={conversationId}
         initialPrompt={prompt}
+        initialFiles={files}
         onConversationCreated={(id) => {
           useChatPanel.getState().conversationCreated(id);
           showOnPage(id);
@@ -420,7 +414,7 @@ function RailToggle({
 }) {
   return (
     <HeaderButton
-      label={open ? t('Hide chats') : t('Show chats')}
+      label={open ? t('Hide history') : t('Show history')}
       aria-pressed={open}
       onClick={() => onOpenChange(!open)}
     >

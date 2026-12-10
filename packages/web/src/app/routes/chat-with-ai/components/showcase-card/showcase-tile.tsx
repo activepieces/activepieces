@@ -66,7 +66,7 @@ export function ShowcaseTile({
             className={cn(
               'truncate text-gray-12',
               isList
-                ? 'font-serif text-lg font-semibold leading-snug'
+                ? 'text-base font-semibold'
                 : 'text-sm font-medium',
             )}
           >

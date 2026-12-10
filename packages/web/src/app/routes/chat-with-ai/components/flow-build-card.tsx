@@ -176,7 +176,11 @@ function BuildCard({
   const flows = rowsAreFlows({ build });
   const isOpen = userOpen ?? (!isDone || flows);
   const projectId = build.projectId ?? authenticationSession.getProjectId();
-  const flowId = !flows && (isDone || isFailed) ? build.flowId : undefined;
+  const rowsLinked = build.steps.some((step) => !!stepFlowId({ step }));
+  const flowId =
+    (!flows && (isDone || isFailed)) || (flows && isDone && !rowsLinked)
+      ? build.flowId
+      : undefined;
   const flowQuery = useChatCardFlow({ flowId });
   const flowLoading = !!flowId && !flowQuery.data && !flowQuery.isError;
   const canOpenInBuilder = !!flowId && !!projectId && !flowQuery.data?.isGone;
@@ -188,7 +192,8 @@ function BuildCard({
         projectId={projectId}
         flowId={flowId}
         query={flowQuery}
-        canTurnOn
+        name={flowQuery.data?.flow?.version.displayName ?? build.flowName}
+        canTurnOn={!flows}
         prompt={t('Turn on the "{name}" flow so it runs live', {
           name: flowQuery.data?.flow?.version.displayName ?? build.flowName,
         })}
@@ -288,9 +293,12 @@ function BuildCard({
             </ul>
             {isFailed && canOpenInBuilder && flowId && projectId && (
               <div className="flex justify-end pt-1">
-                <OpenInBuilderButton
+                <OpenFlowButton
                   projectId={projectId}
                   flowId={flowId}
+                  name={
+                    flowQuery.data?.flow?.version.displayName ?? build.flowName
+                  }
                   disabled={flowLoading}
                 />
               </div>
@@ -314,7 +322,7 @@ function FlowRow({
 }: Omit<BuildStepRowProps, 'meta' | 'actions'> &
   Omit<
     FlowActionsProps,
-    'flowId' | 'projectId' | 'query' | 'canTurnOn' | 'prompt'
+    'flowId' | 'projectId' | 'query' | 'name' | 'canTurnOn' | 'prompt'
   > & {
     projectId: string | null;
     buildDone: boolean;
@@ -355,6 +363,7 @@ function FlowRow({
             flowId={flowId}
             projectId={projectId}
             query={query}
+            name={flow?.version.displayName ?? step.label}
             canTurnOn={buildDone && step.status === 'done'}
             prompt={t('Turn on the "{name}" flow so it runs live', {
               name: step.label,
@@ -373,6 +382,7 @@ function FlowActions({
   flowId,
   projectId,
   query,
+  name,
   canTurnOn,
   prompt,
   onSendPrompt,
@@ -389,20 +399,17 @@ function FlowActions({
   });
   return (
     <>
-      <OpenInBuilderButton
+      <OpenFlowButton
         projectId={projectId}
         flowId={flowId}
+        name={name}
         disabled={loading}
       />
       {canTurnOn && (
         <Button
           size="sm"
-          variant={state === 'on' ? 'ghost' : 'default'}
-          className={cn(
-            'px-3.5 font-medium',
-            state === 'on' && 'border border-gray-6 text-gray-11',
-            loading && 'invisible',
-          )}
+          variant={state === 'on' ? 'outline' : 'default'}
+          className={cn(state === 'on' && 'text-gray-11', loading && 'invisible')}
           loading={state === 'locked'}
           disabled={state !== 'ready' || !onSendPrompt || chatBusy}
           onClick={() => {
@@ -474,39 +481,46 @@ function FlowAppLogos({
   );
 }
 
-function OpenInBuilderButton({
+function OpenFlowButton({
   projectId,
   flowId,
+  name,
   disabled,
 }: {
   projectId: string;
   flowId: string;
+  name?: string;
   disabled: boolean;
 }) {
   const route = `/projects/${projectId}/flows/${flowId}`;
-  const className = 'border border-gray-6 px-3.5 text-gray-12 hover:bg-gray-3';
-  const variant = 'ghost';
+  const label = name ? t('Open flow {name}', { name }) : t('Open flow');
   if (disabled) {
     return (
-      <Button size="sm" variant={variant} className={className} disabled>
-        {t('Open in builder')}
+      <Button size="sm" variant="outline" aria-label={label} disabled>
+        {t('Open flow')}
       </Button>
     );
   }
   return (
-    <Button asChild size="sm" variant={variant} className={className}>
+    <Button asChild size="sm" variant="outline">
       <a
         href={route}
+        aria-label={label}
+        title={label}
         onClick={(event) => {
           if (!domUtils.isPlainLeftClick(event)) return;
           if (
-            chatPanelUtils.openBeside({ route, push: true, name: t('Flow') })
+            chatPanelUtils.openBeside({
+              route,
+              push: true,
+              name: name ?? t('Flow'),
+            })
           ) {
             event.preventDefault();
           }
         }}
       >
-        {t('Open in builder')}
+        {t('Open flow')}
       </a>
     </Button>
   );
@@ -617,6 +631,7 @@ type FlowActionsProps = {
   flowId: string;
   projectId: string;
   query: ReturnType<typeof useChatCardFlow>;
+  name?: string;
   canTurnOn: boolean;
   prompt: string;
   onSendPrompt?: (text: string) => void | Promise<boolean>;

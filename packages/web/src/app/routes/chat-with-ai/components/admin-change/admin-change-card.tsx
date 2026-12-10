@@ -5,7 +5,6 @@ import { ReactNode, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ChatStatus } from '@/lib/statuses';
-import { cn } from '@/lib/utils';
 
 import { adminChangeFormat } from '../../lib/admin-change-format';
 import { CardFooter } from '../chat-ui/card-footer';
@@ -35,10 +34,7 @@ export function AdminChangeCard({
 
   return (
     <StatusCard
-      className={cn(
-        'motion-safe:animate-none',
-        !running && 'chat-question-gradient-border border-transparent',
-      )}
+      className="motion-safe:animate-none"
     >
       <AdminChangeHeader
         title={adminChangeFormat.text(summary.headline)}
@@ -52,7 +48,7 @@ export function AdminChangeCard({
       {!running && (
         <CardFooter
           leading={{
-            label: t('Cancel'),
+            label: t('Reject'),
             onClick: () => submit(onCancel),
           }}
           primary={{

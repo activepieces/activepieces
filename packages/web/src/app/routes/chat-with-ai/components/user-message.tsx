@@ -9,13 +9,13 @@ import {
   MessageActions,
   MessageContent as PromptKitMessageContent,
 } from '@/components/prompt-kit/message';
+import { SentFileChip } from '@/features/chat/components/file-chip';
 import { ChatUIMessage } from '@/features/chat/lib/chat-types';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 import { getTextFromParts } from '../lib/message-parsers';
 
-import { SentFileChip } from './file-chip';
 
 export const UserMessage = memo(function UserMessage({
   message,

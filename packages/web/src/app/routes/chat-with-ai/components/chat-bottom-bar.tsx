@@ -4,6 +4,11 @@ import { t } from 'i18next';
 import { CircleSlash } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 
+import {
+  ChatComposer,
+  ComposerHandle,
+  ComposerNote,
+} from '@/features/chat/components/chat-composer';
 import { NoteStrip } from '@/features/chat/components/note-strip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
@@ -26,7 +31,6 @@ import { skippedLabelOf } from '../lib/skipped-label';
 
 import { ActionPreviewCard } from './action-preview-card';
 import { ChatCardSkeleton } from './chat-card-primitives';
-import { ChatInput, ComposerHandle, ComposerNote } from './chat-input';
 import { ConnectionPickerCard } from './connection-picker-card';
 import { FollowFinishedNote } from './follow-finished-note';
 import { FollowOfferRow } from './follow-offer-row';
@@ -212,7 +216,7 @@ export function ChatBottomBar({
     <div ref={rootRef} className="relative flex flex-col gap-2">
       {activeCard ?? <FollowFinishedNote />}
       {inPanel && <FollowOfferRow />}
-      <ChatInput
+      <ChatComposer
         isStreaming={activeCard ? false : isStreaming}
         replying={isStreaming}
         replyStopped={replyStopped}
