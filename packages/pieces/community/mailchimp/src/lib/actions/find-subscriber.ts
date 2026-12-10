@@ -89,27 +89,47 @@ export const findSubscriber = createAction({
       queryParams: { fields: 'lists.id,lists.name,total_items' },
       operation: 'find subscriber (list audiences)',
     });
-    const records: SubscriberOutput[] = [];
+    const outcomes: ListOutcome[] = [];
     for (let index = 0; index < lists.length; index += CONCURRENCY) {
       const batch = lists.slice(index, index + CONCURRENCY);
-      const results = await Promise.all(
-        batch.map(async (list) => {
-          const subscriber = await fetchMember(list.id);
-          return subscriber === null ? null : toRecord({ subscriber, listName: list.name });
-        })
-      );
-      for (const result of results) {
-        if (result !== null) {
-          records.push(result);
-        }
-      }
+      outcomes.push(...(await Promise.all(batch.map((list) => checkList({ list, fetchMember })))));
+    }
+    const records = outcomes.flatMap((outcome) => (outcome.kind === 'found' ? [outcome.record] : []));
+    const searchErrors = outcomes.flatMap((outcome) => (outcome.kind === 'error' ? [outcome.searchError] : []));
+    const firstFailure = outcomes.find((outcome) => outcome.kind === 'error');
+    if (lists.length > 0 && searchErrors.length === lists.length && firstFailure?.kind === 'error') {
+      throw firstFailure.cause;
     }
     if (records.length === 0) {
-      return notFound({ searchEmail, scope: 'All Lists', summaryScope: 'Searched across all lists', listsSearched: lists.length });
+      return notFound({ searchEmail, scope: 'All Lists', summaryScope: 'Searched across all lists', listsSearched: lists.length, searchErrors });
     }
-    return found({ searchEmail, scope: 'All Lists', summaryScope: 'Searched across all lists', records, listsSearched: lists.length });
+    return found({ searchEmail, scope: 'All Lists', summaryScope: 'Searched across all lists', records, listsSearched: lists.length, searchErrors });
   },
 });
+
+async function checkList({
+  list,
+  fetchMember,
+}: {
+  list: { id: string; name: string };
+  fetchMember: (id: string) => Promise<SubscriberRecord | null>;
+}): Promise<ListOutcome> {
+  try {
+    const subscriber = await fetchMember(list.id);
+    return subscriber === null ? { kind: 'missing' } : { kind: 'found', record: toRecord({ subscriber, listName: list.name }) };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return { kind: 'error', cause: error, searchError: { list_id: list.id, list_name: list.name, error: `Failed to check list: ${message}` } };
+  }
+}
+
+function legacyDate(value: string | undefined): string {
+  if (!value) {
+    return 'N/A';
+  }
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? 'N/A' : new Date(time).toLocaleDateString();
+}
 
 function toRecord({ subscriber, listName }: { subscriber: SubscriberRecord; listName: string | null }): SubscriberOutput {
   return { ...subscriber, list_name: listName };
@@ -134,12 +154,14 @@ function found({
   summaryScope,
   records,
   listsSearched,
+  searchErrors = [],
 }: {
   searchEmail: string;
   scope: string;
   summaryScope: string;
   records: SubscriberOutput[];
   listsSearched: number;
+  searchErrors?: SearchError[];
 }) {
   const primary = records[0];
   const firstName = mergeText({ record: primary, key: 'FNAME' });
@@ -159,15 +181,17 @@ function found({
       status: primary.status,
       list_id: primary.list_id,
       list_name: primary.list_name,
-      full_name: fullName.length > 0 ? fullName : null,
-      company: mergeText({ record: primary, key: 'COMPANY' }),
-      phone: mergeText({ record: primary, key: 'PHONE' }),
-      member_since: toIso(primary.timestamp_signup),
-      last_activity: toIso(primary.last_changed),
-      member_rating: primary.member_rating ?? null,
+      full_name: fullName.length > 0 ? fullName : 'N/A',
+      company: mergeText({ record: primary, key: 'COMPANY' }) ?? 'N/A',
+      phone: mergeText({ record: primary, key: 'PHONE' }) ?? 'N/A',
+      member_since: legacyDate(primary.timestamp_signup),
+      last_activity: legacyDate(primary.last_changed),
+      member_since_iso: toIso(primary.timestamp_signup),
+      last_activity_iso: toIso(primary.last_changed),
+      member_rating: primary.member_rating || 0,
       vip_status: primary.vip ? 'VIP' : 'Standard',
-      email_type: primary.email_type ?? null,
-      language: primary.language || null,
+      email_type: primary.email_type || 'html',
+      language: primary.language || 'en',
     },
     search_summary: {
       query: searchEmail,
@@ -176,6 +200,7 @@ function found({
       partial_matches: 0,
       total_results: records.length,
       lists_searched: listsSearched,
+      ...(searchErrors.length > 0 ? { search_errors: searchErrors } : {}),
     },
   };
 }
@@ -185,11 +210,13 @@ function notFound({
   scope,
   summaryScope,
   listsSearched,
+  searchErrors = [],
 }: {
   searchEmail: string;
   scope: string;
   summaryScope: string;
   listsSearched: number;
+  searchErrors?: SearchError[];
 }) {
   return {
     success: true,
@@ -207,6 +234,7 @@ function notFound({
       partial_matches: 0,
       total_results: 0,
       lists_searched: listsSearched,
+      ...(searchErrors.length > 0 ? { search_errors: searchErrors } : {}),
     },
   };
 }
@@ -228,3 +256,10 @@ type SubscriberRecord = {
 };
 
 type SubscriberOutput = SubscriberRecord & { list_name: string | null };
+
+type SearchError = { list_id: string; list_name: string; error: string };
+
+type ListOutcome =
+  | { kind: 'found'; record: SubscriberOutput }
+  | { kind: 'missing' }
+  | { kind: 'error'; cause: unknown; searchError: SearchError };

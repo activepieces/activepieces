@@ -12,7 +12,7 @@ export const unsubscribeEmail = createAction({
   displayName: 'Unsubscribe Email',
   description: 'Unsubscribe an email address from an audience',
   audience: 'human',
-  aiMetadata: { description: 'Sets an email address to unsubscribed in one audience (list) through a batch upsert. An existing member is updated to unsubscribed; an address not yet in the audience is added as unsubscribed. Fails if Mailchimp rejects the address. Use to opt a contact out of a specific audience. Idempotent: repeating converges to the same unsubscribed state.', idempotent: true },
+  aiMetadata: { description: 'Sets an email address to unsubscribed in one audience (list) through a batch upsert. An existing member is updated to unsubscribed (unless Update Existing is off, then it is left unchanged); an address not yet in the audience is added as unsubscribed. Fails if Mailchimp rejects the address. Use to opt a contact out of a specific audience. Idempotent: repeating converges to the same unsubscribed state.', idempotent: true },
   outputSchema: mailchimpOutputSchemas['unsubscribeEmail'],
   propertyGroups: [
     {
@@ -40,7 +40,7 @@ export const unsubscribeEmail = createAction({
     }),
     update_existing: Property.Checkbox({
       displayName: 'Update Existing',
-      description: 'No longer used; kept for older flows. Existing members are always updated.',
+      description: 'Unsubscribe the address when it is already in the audience. When off, existing members are left unchanged.',
       required: false,
       defaultValue: true,
     }),
@@ -63,6 +63,7 @@ export const unsubscribeEmail = createAction({
     const listId = mailchimpApi.requireText({ value: context.propsValue.list_id, label: 'Audience' });
     const email = mailchimpApi.requireText({ value: context.propsValue.email_address, label: 'Email Address' });
     const client = mailchimpApi.createClient({ accessToken: context.auth.access_token });
+    const updateExisting = context.propsValue.update_existing !== false;
     const result = await client.request<BatchResult>({
       method: HttpMethod.POST,
       path: `/lists/${encodeURIComponent(listId)}`,
@@ -72,11 +73,12 @@ export const unsubscribeEmail = createAction({
       },
       body: {
         members: [{ email_address: email, status: 'unsubscribed' }],
-        update_existing: true,
+        update_existing: updateExisting,
       },
       operation: 'unsubscribe email',
     });
-    const errors = result.errors ?? [];
+    const allErrors = result.errors ?? [];
+    const errors = updateExisting ? allErrors : allErrors.filter((item) => item.error_code !== 'ERROR_CONTACT_EXISTS');
     if (errors.length > 0) {
       const detail = errors
         .map((item) => [item.email_address, item.error_code, item.error].filter((part) => typeof part === 'string' && part.length > 0).join(': '))

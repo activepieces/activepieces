@@ -48,7 +48,26 @@ describe('find_subscriber', () => {
     const result = await findSubscriber.run(ctx({ email: 'Ada@ap.test' }));
     expect(seen.map((s) => s.key)).toEqual(['GET /lists', `GET /lists/L1/members/${HASH}`, `GET /lists/L2/members/${HASH}`]);
     expect(result).toMatchObject({ found: true, search_scope: 'All Lists', total_matches: 1 });
-    expect(result.primary_subscriber).toMatchObject({ list_name: 'Two', full_name: 'Ada', company: null, member_since: '2026-01-02T03:04:05.000Z' });
+    expect(result.primary_subscriber).toMatchObject({ list_name: 'Two', full_name: 'Ada', company: 'N/A', member_since: new Date('2026-01-02T03:04:05+00:00').toLocaleDateString(), member_since_iso: '2026-01-02T03:04:05.000Z', member_rating: 0, email_type: 'html', language: 'en' });
+  });
+
+  test('without a list, one failing audience is reported and the others are still searched', async () => {
+    route({
+      'GET /lists': { status: 200, body: { lists: [{ id: 'L1', name: 'One' }, { id: 'L2', name: 'Two' }], total_items: 2 } },
+      [`GET /lists/L1/members/${HASH}`]: { status: 403, body: { title: 'Forbidden', detail: 'nope' } },
+      [`GET /lists/L2/members/${HASH}`]: { status: 200, body: { id: HASH, email_address: 'ada@ap.test', status: 'subscribed', list_id: 'L2' } },
+    });
+    const result = await findSubscriber.run(ctx({ email: 'ada@ap.test' }));
+    expect(result).toMatchObject({ found: true, total_matches: 1 });
+    expect(result.search_summary.search_errors).toEqual([{ list_id: 'L1', list_name: 'One', error: expect.stringContaining('HTTP 403') }]);
+  });
+
+  test('without a list, the step fails when every audience fails', async () => {
+    route({
+      'GET /lists': { status: 200, body: { lists: [{ id: 'L1', name: 'One' }], total_items: 1 } },
+      [`GET /lists/L1/members/${HASH}`]: { status: 401, body: { title: 'API Key Invalid' } },
+    });
+    await expect(findSubscriber.run(ctx({ email: 'ada@ap.test' }))).rejects.toThrow('HTTP 401');
   });
 
   test.each([400, 403])('HTTP %i throws instead of returning success:false', async (status) => {
@@ -125,7 +144,7 @@ describe('unsubscribe_email', () => {
     });
     const result = await unsubscribeEmail.run(ctx({ list_id: 'L1', email_address: 'ada@ap.test', update_existing: false, skip_merge_validation: true }));
     expect(result).toMatchObject({ success: true, total_updated: 1 });
-    expect(seen[0].body).toEqual({ members: [{ email_address: 'ada@ap.test', status: 'unsubscribed' }], update_existing: true });
+    expect(seen[0].body).toEqual({ members: [{ email_address: 'ada@ap.test', status: 'unsubscribed' }], update_existing: false });
     expect(seen[0].query.get('skip_merge_validation')).toBe('true');
   });
 });

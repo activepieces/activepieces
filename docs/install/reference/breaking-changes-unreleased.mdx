@@ -14,8 +14,8 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 After you upgrade:
 
-- **Find Subscriber** fails the step on Mailchimp 400, 403 and missing-audience errors instead of returning `success: false`. In its output, dates are ISO strings and missing values are `null` instead of `'N/A'`.
-- **Unsubscribe Email** fails the step when Mailchimp rejects the address, instead of reporting success, and its output no longer includes `_links`. It now always updates members already in the audience: the **Update Existing** checkbox is ignored, so a step saved with it unchecked now unsubscribes existing members instead of skipping them.
+- **Find Subscriber** with an audience selected fails the step on Mailchimp 400, 403 and missing-audience errors instead of returning `success: false`. Searching all audiences still lists per-audience errors in `search_summary.search_errors`, and fails only when every audience fails. Its output values are unchanged; `member_since_iso` and `last_activity_iso` are new.
+- **Unsubscribe Email** fails the step when Mailchimp rejects the address, instead of reporting success, and its output no longer includes `_links`.
 - **Get Campaign Report** no longer includes the report's `share_password` in its output.
 - **Archive Subscriber** returns `success: true` with `already_archived: true` when the member is already archived, instead of failing the step.
 
