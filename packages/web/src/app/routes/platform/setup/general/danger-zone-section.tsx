@@ -27,10 +27,10 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
   return (
     <DangerZone>
       <SettingsRow
-        title={t('Delete platform')}
+        title={t('Delete organization')}
         description={
           <>
-            {t('Once deleted, your platform cannot be recovered.')}
+            {t('Once deleted, your organization can’t be recovered.')}
             {hasSubscription
               ? ` ${t(
                   'Cancel your subscription before deleting this platform.',
@@ -48,7 +48,7 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
           onClick={() => setIsDeleteOpen(true)}
         >
           <Trash2 />
-          {t('Delete platform')}
+          {t('Delete organization')}
         </Button>
       </SettingsRow>
       <ConfirmationDeleteDialog
@@ -56,7 +56,7 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         contentClassName={adminLayout.dialog.sm}
-        title={t('Delete platform')}
+        title={t('Delete organization')}
         message={
           <span className="flex flex-col gap-3">
             <span className="text-gray-12 font-medium">
@@ -79,7 +79,7 @@ export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
           </span>
         }
         confirmText={confirmationTarget}
-        buttonText={t('Delete platform')}
+        buttonText={t('Delete organization')}
         pendingText={t('Deleting…')}
         controlId={AdminControl.GENERAL_PLATFORM_DELETE_CONFIRM}
         mutationFn={() => deletePlatform()}

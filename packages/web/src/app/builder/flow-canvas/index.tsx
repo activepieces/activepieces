@@ -34,7 +34,6 @@ import { FlowDragLayer } from './flow-drag-layer';
 import { flowCanvasHooks } from './hooks';
 import { flowCanvasConsts } from './utils/consts';
 import { flowCanvasUtils } from './utils/flow-canvas-utils';
-import { AboveFlowWidgets } from './widgets';
 import Minimap from './widgets/minimap';
 import { useShowChevronNextToSelection } from './widgets/selection-chevron-button';
 
@@ -240,7 +239,6 @@ export const FlowCanvas = React.memo(
               onSelectionChange={onSelectionChange}
               onSelectionEnd={onSelectionEnd}
             >
-              <AboveFlowWidgets></AboveFlowWidgets>
               <Background
                 gap={10}
                 size={1}

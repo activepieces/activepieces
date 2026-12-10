@@ -1,14 +1,14 @@
 import { AnalyticsTimePeriod } from '@activepieces/shared';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { Calendar, Info, LineChart, List, RefreshCcw } from 'lucide-react';
+import { Calendar, LineChart, List, RefreshCcw } from 'lucide-react';
 import { useContext } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useEffectOnce } from 'react-use';
 import { toast } from 'sonner';
 
+import { AdminPage, AdminPageHeader } from '@/app/components/admin';
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
-import { PageHeader } from '@/components/custom/page-header';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -29,7 +29,7 @@ import {
 } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 import { ProjectSelect } from './components/project-select';
 import { FlowsDetails } from './details';
@@ -97,114 +97,101 @@ export default function ImpactPage() {
 
   const report = isLoading ? undefined : data ?? undefined;
 
-  return (
+  const lock = (
     <LockedFeatureGuard
       featureKey="ANALYTICS"
-      locked={!platform.plan.analyticsEnabled}
-      lockTitle={t('Unlock Analytics')}
-      pageTitle={<h1 className="text-sm font-medium">{t('Analytics')}</h1>}
+      locked
+      lockTitle={t('Unlock analytics')}
       lockDescription={t(
-        'View impact analytics and metrics for the active flows across your platform',
+        'See how much work your flows do and the time they save, across every project.',
       )}
     >
-      <div className="flex flex-col gap-4 w-full">
-        <PageHeader
-          title={
-            <div className="flex items-center gap-1.5">
-              <span className="text-sm font-medium">{t('Analytics')}</span>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Info className="h-4 w-4 text-gray-11 cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  {t('View impact analytics and metrics for the active flows.')}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          }
-          rightContent={
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 border border-dashed rounded-md text-sm text-gray-11">
-                <span>
-                  {t('Updated')}{' '}
-                  {dayjs(data?.updated).format('MMM DD, hh:mm A')} —{' '}
-                  {t('Refreshes daily')}
-                </span>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={t('Refresh analytics')}
-                      data-testid="impact-refresh"
-                      onClick={() =>
-                        refreshAnalytics(undefined, {
-                          onSuccess: () =>
-                            toast.success(t('Data refreshed successfully')),
-                        })
-                      }
-                      disabled={isRefreshing}
-                    >
-                      <RefreshCcw
-                        className={`h-3.5 w-3.5 ${
-                          isRefreshing ? 'animate-spin' : ''
-                        }`}
-                      />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('Refresh analytics')}</TooltipContent>
-                </Tooltip>
-              </div>
+      {null}
+    </LockedFeatureGuard>
+  );
 
-              <Select
-                value={selectedTimePeriod}
-                onValueChange={handleTimePeriodChange}
+  if (!platform.plan.analyticsEnabled) {
+    return (
+      <AdminPage>
+        <AdminPageHeader />
+        {lock}
+      </AdminPage>
+    );
+  }
+
+  return (
+    <AdminPage>
+      <AdminPageHeader>
+        <span className="flex items-center gap-1 text-sm text-gray-11 tabular-nums">
+          {t('Updated {time}', {
+            time: dayjs(data?.updated).format('MMM D, h:mm A'),
+          })}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t('Refresh analytics')}
+                data-testid="impact-refresh"
+                onClick={() =>
+                  refreshAnalytics(undefined, {
+                    onSuccess: () => toast.success(t('Analytics refreshed')),
+                  })
+                }
+                disabled={isRefreshing}
               >
-                <SelectTrigger size="sm" className="w-auto">
-                  <Calendar className="h-4 w-4" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent side="bottom" align="end">
-                  <SelectItem value={AnalyticsTimePeriod.LAST_WEEK}>
-                    {t('Last 7 days')}
-                  </SelectItem>
-                  <SelectItem value={AnalyticsTimePeriod.LAST_MONTH}>
-                    {t('Last 30 days')}
-                  </SelectItem>
-                  <SelectItem value={AnalyticsTimePeriod.LAST_THREE_MONTHS}>
-                    {t('Last 3 months')}
-                  </SelectItem>
-                  <SelectItem value={AnalyticsTimePeriod.LAST_SIX_MONTHS}>
-                    {t('Last 6 months')}
-                  </SelectItem>
-                  <SelectItem value={AnalyticsTimePeriod.LAST_YEAR}>
-                    {t('Last year')}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-
-              <ProjectSelect
-                projects={projects ?? []}
-                selectedProjectId={selectedProjectId}
-                onProjectChange={handleProjectChange}
-              />
-            </div>
-          }
-          className="min-w-full"
+                <RefreshCcw
+                  className={cn('size-3.5', isRefreshing && 'animate-spin')}
+                />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('Refresh analytics · refreshes daily')}
+            </TooltipContent>
+          </Tooltip>
+        </span>
+        <Select
+          value={selectedTimePeriod}
+          onValueChange={handleTimePeriodChange}
+        >
+          <SelectTrigger size="sm" className="w-auto">
+            <Calendar className="size-4" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent side="bottom" align="end">
+            <SelectItem value={AnalyticsTimePeriod.LAST_WEEK}>
+              {t('Last 7 days')}
+            </SelectItem>
+            <SelectItem value={AnalyticsTimePeriod.LAST_MONTH}>
+              {t('Last 30 days')}
+            </SelectItem>
+            <SelectItem value={AnalyticsTimePeriod.LAST_THREE_MONTHS}>
+              {t('Last 3 months')}
+            </SelectItem>
+            <SelectItem value={AnalyticsTimePeriod.LAST_SIX_MONTHS}>
+              {t('Last 6 months')}
+            </SelectItem>
+            <SelectItem value={AnalyticsTimePeriod.LAST_YEAR}>
+              {t('Last year')}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+        <ProjectSelect
+          projects={projects ?? []}
+          selectedProjectId={selectedProjectId}
+          onProjectChange={handleProjectChange}
         />
-
+      </AdminPageHeader>
+      <div className="flex w-full flex-col">
         <Tabs
           value={activeTab}
           onValueChange={handleTabChange}
           className="w-full "
         >
-          <TabsList
-            variant="outline"
-            className={cn('border-b w-full', DASHBOARD_CONTENT_PADDING_X)}
-          >
+          <TabsList variant="outline" className="w-full border-b border-gray-6">
             <TabsTrigger variant="outline" value="analytics">
               <LineChart className="w-4 h-4 mr-2" />
-              {t('Analytics')}
+              {t('Summary')}
             </TabsTrigger>
             <TabsTrigger variant="outline" value="details">
               <List className="w-4 h-4 mr-2" />
@@ -213,9 +200,7 @@ export default function ImpactPage() {
           </TabsList>
 
           <TabsContent value="analytics">
-            <div
-              className={cn('flex flex-col gap-6', DASHBOARD_CONTENT_PADDING_X)}
-            >
+            <div className="flex flex-col gap-6">
               <Summary report={report ?? undefined} />
               <Trends report={report ?? undefined} />
             </div>
@@ -231,6 +216,6 @@ export default function ImpactPage() {
           </TabsContent>
         </Tabs>
       </div>
-    </LockedFeatureGuard>
+    </AdminPage>
   );
 }

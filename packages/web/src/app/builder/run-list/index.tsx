@@ -5,17 +5,15 @@ import { t } from 'i18next';
 import React, { useMemo } from 'react';
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
-import { RightSideBarType } from '@/app/builder/types';
 import {
   CardListEmpty,
   CardListItemSkeleton,
 } from '@/components/custom/card-list';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import { flowRunsApi } from '@/features/flow-runs';
 import { authenticationSession } from '@/lib/authentication-session';
-
-import { SidebarHeader } from '../sidebar-header';
 
 import { FLOW_CARD_HEIGHT, FlowRunCard } from './flow-run-card';
 
@@ -23,9 +21,8 @@ type RunsListItem =
   | { type: 'flowRun'; run: FlowRun }
   | { type: 'loadMoreButton'; id: 'loadMoreButton' };
 const RunsList = React.memo(() => {
-  const [flow, setRightSidebar, run] = useBuilderStateContext((state) => [
+  const [flow, run] = useBuilderStateContext((state) => [
     state.flow,
-    state.setRightSidebar,
     state.run,
   ]);
 
@@ -95,12 +92,11 @@ const RunsList = React.memo(() => {
 
   return (
     <div className="h-full w-full flex flex-col">
-      <SidebarHeader onClose={() => setRightSidebar(RightSideBarType.NONE)}>
-        {t('Recent Runs')}
-      </SidebarHeader>
       {isLoading && <CardListItemSkeleton numberOfCards={10} />}
 
-      {isError && <div>{t('Error, please try again.')}</div>}
+      {isError && !runs && (
+        <DataFetchErrorState entity={t('runs')} onRetry={() => refetch()} />
+      )}
 
       {runs && dedupedRuns.length === 0 && !isLoading && !isRefetching && (
         <CardListEmpty message={t('No runs found')} />

@@ -30,6 +30,7 @@ export function GeneralSettingsSection() {
       externalId: values.externalId,
       icon: values.icon,
       maxConcurrentJobs: values.maxConcurrentJobs,
+      sensitive: values.sensitive,
       plan: activeFlowsLimitChanged
         ? { ...project.plan, activeFlowsLimit: values.activeFlowsLimit ?? null }
         : undefined,

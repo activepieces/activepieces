@@ -49,7 +49,7 @@ export function PlatformRolesList() {
                       </Badge>
                     </TooltipTrigger>
                     <TooltipContent>
-                      {t('Platform roles cannot be added or changed')}
+                      {t('Organization roles can’t be added or changed')}
                     </TooltipContent>
                   </Tooltip>
                   {platformRole.isDefaultForNewMembers && (

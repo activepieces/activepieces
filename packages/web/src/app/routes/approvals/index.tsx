@@ -5,7 +5,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { CircleCheck, CircleX, Eye, ShieldAlert } from 'lucide-react';
+import { Eye, ShieldAlert } from 'lucide-react';
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -17,26 +17,9 @@ import {
   RowDataWithActions,
 } from '@/components/custom/data-table';
 import { FormattedDate } from '@/components/custom/formatted-date';
-import { StatusBadge } from '@/components/custom/status-badge';
 import { Button } from '@/components/ui/button';
 import { flowApprovalsHooks } from '@/features/flow-approvals';
 import { authenticationSession } from '@/lib/authentication-session';
-
-const stateIcon = (
-  state: FlowApprovalRequestState,
-): {
-  Icon: typeof ShieldAlert;
-  text: string;
-} => {
-  switch (state) {
-    case FlowApprovalRequestState.PENDING:
-      return { Icon: ShieldAlert, text: t('Pending') };
-    case FlowApprovalRequestState.APPROVED:
-      return { Icon: CircleCheck, text: t('Approved') };
-    case FlowApprovalRequestState.REJECTED:
-      return { Icon: CircleX, text: t('Rejected') };
-  }
-};
 
 export function ApprovalsPage() {
   const [searchParams] = useSearchParams();
@@ -76,37 +59,24 @@ export function ApprovalsPage() {
       accessorKey: 'flow',
       header: () => <span>{t('Flow')}</span>,
       cell: ({ row }) => (
-        <span className="font-medium">
-          {row.original.flowVersion?.displayName ?? (
-            <span className="text-gray-11">{row.original.flowId}</span>
-          )}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'state',
-      header: () => <span>{t('State')}</span>,
-      cell: ({ row }) => {
-        const { Icon, text } = stateIcon(row.original.state);
-        return (
-          <StatusBadge status={row.original.state} icon={Icon} text={text} />
-        );
-      },
-    },
-    {
-      accessorKey: 'submittedAt',
-      header: () => <span>{t('Submitted')}</span>,
-      cell: ({ row }) => (
-        <span className="text-gray-11">
-          <FormattedDate
-            date={new Date(row.original.submittedAt)}
-            includeTime
-          />
-        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-medium [overflow-wrap:anywhere]">
+            {row.original.flowVersion?.displayName ?? (
+              <span className="text-gray-11">{row.original.flowId}</span>
+            )}
+          </span>
+          <span className="text-xs text-gray-11">
+            <FormattedDate
+              date={new Date(row.original.submittedAt)}
+              includeTime
+            />
+          </span>
+        </div>
       ),
     },
     {
       accessorKey: 'actions',
+      size: 112,
       header: () => null,
       cell: ({ row }) => (
         <div className="text-right">

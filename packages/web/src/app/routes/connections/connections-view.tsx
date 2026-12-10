@@ -11,9 +11,11 @@ import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 export function ConnectionsPageTop({
   view,
   actions,
+  note,
 }: {
   view: ConnectionsView;
   actions?: ReactNode;
+  note?: ReactNode;
 }) {
   const { checkAccess } = useAuthorization();
   const navigate = useNavigate();
@@ -25,22 +27,36 @@ export function ConnectionsPageTop({
     <>
       <ProjectPageHeader title={t('Connections')} actions={actions} />
       {showSwitch && (
-        <Tabs
-          value={view}
-          onValueChange={(next) =>
-            navigate(
-              next === 'variables'
-                ? `${pathname}?${VIEW_PARAM}=variables`
-                : pathname,
-            )
-          }
-          className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-x-4 gap-y-2 pb-2',
+            DASHBOARD_CONTENT_PADDING_X,
+          )}
         >
-          <TabsList>
-            <TabsTrigger value="connections">{t('Connections')}</TabsTrigger>
-            <TabsTrigger value="variables">{t('Variables')}</TabsTrigger>
-          </TabsList>
-        </Tabs>
+          <Tabs
+            value={view}
+            onValueChange={(next) =>
+              navigate(
+                next === 'variables'
+                  ? `${pathname}?${VIEW_PARAM}=variables`
+                  : pathname,
+              )
+            }
+          >
+            <TabsList>
+              <TabsTrigger value="connections">{t('Connections')}</TabsTrigger>
+              <TabsTrigger value="variables">{t('Variables')}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <p className="text-sm text-gray-11">
+            {t(
+              'Use a connection to sign in to an app. Use a variable for a value many flows share.',
+            )}
+          </p>
+        </div>
+      )}
+      {note && (
+        <div className={cn('pb-2', DASHBOARD_CONTENT_PADDING_X)}>{note}</div>
       )}
     </>
   );

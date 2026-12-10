@@ -311,7 +311,7 @@ function RoleDialogBody({
                   message={t('deleteProjectRoleMessage', {
                     count: projectRole.userCount,
                   })}
-                  entityName={`${t('Project Role')} ${projectRole.name}`}
+                  entityName={`${t('Project role')} ${projectRole.name}`}
                   buttonText={t('Delete role')}
                   pendingText={t('Deleting…')}
                   mutationFn={async () => {

@@ -7,7 +7,10 @@ describe('legacyPathUtils.resolve', () => {
     ['/platform/security/sso', '/platform/sso'],
     ['/platform/security/embed', '/platform/embedding'],
     ['/platform/security/project-roles', '/platform/users/roles'],
-    ['/platform/setup/connections', '/platform/connections/global'],
+    ['/platform/setup/connections', '/platform/connections'],
+    ['/platform/setup/usage', '/platform/billing'],
+    ['/platform/infrastructure/triggers', '/platform/health/triggers'],
+    ['/platform/infrastructure/configurations', '/platform/general'],
     ['/platform/setup/branding', '/platform/general'],
     ['/platform/setup/ai-capabilities', '/platform/ai/capabilities'],
     ['/platform/setup/ai/capabilities', '/platform/ai/capabilities'],
@@ -24,7 +27,7 @@ describe('legacyPathUtils.resolve', () => {
     ['/platform/infrastructure/health/queue', '/platform/health/queue'],
     ['/platform/setup', '/platform/ai'],
     ['/platform/security', '/platform/audit-log'],
-    ['/platform/infrastructure', '/platform/workers'],
+    ['/platform/infrastructure', '/platform/health'],
   ])('%s -> %s', (from, to) => {
     expect(legacyPathUtils.resolve(from)).toBe(to);
   });

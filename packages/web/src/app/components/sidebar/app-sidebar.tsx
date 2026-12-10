@@ -1,4 +1,4 @@
-import { ApEdition, ApFlagId } from '@activepieces/shared';
+import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ChevronsUpDown,
@@ -38,7 +38,11 @@ import {
   SidebarUsageLimits,
 } from '@/features/billing';
 import { InviteRewardCard } from '@/features/members';
-import { PlatformSwitcher } from '@/features/projects';
+import {
+  getProjectName,
+  PlatformSwitcher,
+  projectCollectionUtils,
+} from '@/features/projects';
 import { useRailOpenState } from '@/features/workspace/lib/rail-collapsed';
 import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -216,10 +220,14 @@ function PlatformHeader() {
   const { checkAccess } = useAuthorization();
   const { toggleSidebar } = useSidebar();
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   const defaultRoute = determineDefaultRoute({
     checkAccess,
-    chatEnabled: chatOn,
+    chatEnabled: chatOn && isNil(project),
   });
+  const backLabel = isNil(project)
+    ? t('Back to app')
+    : t('Back to {project}', { project: getProjectName(project) });
 
   return (
     <SidebarHeader>
@@ -227,7 +235,7 @@ function PlatformHeader() {
         <SidebarMenuItem className="flex items-center gap-1">
           <SidebarMenuButton
             asChild
-            tooltip={t('Back to app')}
+            tooltip={backLabel}
             className="min-w-0 flex-1"
           >
             <Link
@@ -236,8 +244,8 @@ function PlatformHeader() {
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
               <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
-              <span className={sidebarStyles.labelFade}>
-                {t('Back to app')}
+              <span className={cn('truncate', sidebarStyles.labelFade)}>
+                {backLabel}
               </span>
             </Link>
           </SidebarMenuButton>

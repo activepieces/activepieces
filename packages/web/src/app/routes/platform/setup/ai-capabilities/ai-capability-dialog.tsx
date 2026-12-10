@@ -449,8 +449,8 @@ function CapabilityForm({
                 <FormItem>
                   <FormLabel>
                     {sourceSpec?.keyOptional
-                      ? t('API Key (optional)')
-                      : t('API Key')}
+                      ? t('API key (optional)')
+                      : t('API key')}
                   </FormLabel>
                   <FormControl>
                     <Input

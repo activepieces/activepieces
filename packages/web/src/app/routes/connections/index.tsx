@@ -7,24 +7,12 @@ import {
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import {
-  CheckIcon,
-  Globe,
-  Trash2,
-  Clock,
-  Activity,
-  Workflow,
-  Puzzle,
-} from 'lucide-react';
+import { Cable, CheckIcon, Puzzle, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { DeleteConnectionsDialog } from '@/app/connections/delete-connections-dialog';
 import { NewConnectionDialog } from '@/app/connections/new-connection-dialog';
-import { ReconnectButtonDialog } from '@/app/connections/reconnect-button-dialog';
-import { ReplaceConnectionForProjectDialog } from '@/app/connections/replace-connection-for-project-dialog';
-import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
 import {
   BulkAction,
   CURSOR_QUERY_PARAM,
@@ -36,10 +24,8 @@ import {
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { StatusBadge } from '@/components/custom/status-badge';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
-import { ReplaceIcon } from '@/components/icons/replace';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -47,53 +33,86 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-  EditGlobalConnectionDialog,
-  RenameConnectionDialog,
-  RevalidateConnectionButton,
+  appConnectionsApi,
   appConnectionsHooks,
-  appConnectionsMutations,
   appConnectionsQueries,
   appConnectionUtils,
+  ConnectionStatus,
 } from '@/features/connections';
-import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
+import { piecesHooks } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
-import { formatUtils } from '@/lib/format-utils';
+import { cn } from '@/lib/utils';
 
+import {
+  ConnectionAccess,
+  ConnectionRowMenu,
+  getEditReason,
+  useConnectionActions,
+} from './connection-actions';
+import {
+  ConnectionFixButton,
+  ConnectionNameCell,
+  OwnerCell,
+  ownerFilterLast,
+  ScopeCell,
+  UsedByCell,
+} from './connection-cells';
 import { ConnectionsPageTop } from './connections-view';
+import { ViewOnlyNote } from './row-menu';
 
 function AppConnectionsPage() {
   const navigate = useNavigate();
-  const [refresh, setRefresh] = useState(0);
-  const [selectedRows, setSelectedRows] = useState<
-    Array<AppConnectionWithoutSensitiveData>
-  >([]);
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
-  const { checkAccess } = useAuthorization();
-  const userPlatformRole = userHooks.getCurrentUserPlatformRole();
   const location = useLocation();
-  const { pieces } = piecesHooks.usePieces({});
-  const pieceOptions = (pieces ?? []).map((piece) => ({
-    label: piece.displayName,
-    value: piece.name,
-  }));
   const projectId = authenticationSession.getProjectId()!;
+  const { checkAccess } = useAuthorization();
+  const { platform } = platformHooks.useCurrentPlatform();
+  const isPlatformAdmin =
+    userHooks.getCurrentUserPlatformRole() === PlatformRole.ADMIN;
+  const { showReplace, hasPermissionToReplace } =
+    appConnectionsHooks.useReplaceConnectionAccess();
+  const canWrite = checkAccess(Permission.WRITE_APP_CONNECTION);
+  const access: ConnectionAccess = {
+    canWrite,
+    canReplace: hasPermissionToReplace,
+    showReplace,
+    isPlatformAdmin,
+  };
+  const showScope = platform.plan.globalConnectionsEnabled;
+  const { isEmbedded } = useEmbedding().embedState;
+
+  const [selectedRows, setSelectedRows] = useState<
+    AppConnectionWithoutSensitiveData[]
+  >([]);
+  const [showBulkDelete, setShowBulkDelete] = useState(false);
+
+  const { pieces } = piecesHooks.usePieces({});
+  const appNames = useMemo(
+    () =>
+      new Map((pieces ?? []).map((piece) => [piece.name, piece.displayName])),
+    [pieces],
+  );
 
   const searchParams = new URLSearchParams(location.search);
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
-  const limit = searchParams.get(LIMIT_QUERY_PARAM)
-    ? parseInt(searchParams.get(LIMIT_QUERY_PARAM)!)
-    : 10;
-  const status = (searchParams.getAll('status') as AppConnectionStatus[]) ?? [];
+  const limit = Number(searchParams.get(LIMIT_QUERY_PARAM) ?? 10);
+  const status = searchParams.getAll('status') as AppConnectionStatus[];
   const pieceNames = searchParams.getAll('pieceName');
   const displayName = searchParams.get('displayName') ?? undefined;
+  const ownerEmails = searchParams.getAll('owner');
+  const hasFilters =
+    status.length > 0 ||
+    pieceNames.length > 0 ||
+    !!displayName ||
+    ownerEmails.length > 0;
 
   const {
     data: connections,
-    isLoading: connectionsLoading,
-    isError: connectionsError,
+    isLoading,
+    isError,
     refetch,
   } = appConnectionsQueries.useAppConnections({
     request: {
@@ -107,369 +126,371 @@ function AppConnectionsPage() {
     extraKeys: [location.search, projectId],
   });
 
-  const { mutateAsync: deleteConnections } =
-    appConnectionsMutations.useBulkDeleteAppConnections(refetch);
+  const page = useMemo(() => {
+    if (!connections) {
+      return undefined;
+    }
+    const appName = (connection: AppConnectionWithoutSensitiveData) =>
+      appNames.get(connection.pieceName) ?? connection.pieceName;
+    const owners = new URLSearchParams(location.search).getAll('owner');
+    const data = connections.data
+      .filter(
+        (connection) =>
+          owners.length === 0 ||
+          (connection.owner && owners.includes(connection.owner.email)),
+      )
+      .sort(
+        (a, b) =>
+          appName(a).localeCompare(appName(b)) ||
+          a.displayName.localeCompare(b.displayName),
+      );
+    return { ...connections, data };
+  }, [connections, appNames, location.search]);
 
-  const filteredData = useMemo(() => {
-    if (!connections?.data) return undefined;
-    const searchParams = new URLSearchParams(location.search);
-    const ownerEmails = searchParams.getAll('owner');
-
-    if (ownerEmails.length === 0) return connections;
-
-    return {
-      data: connections.data.filter(
-        (conn) => conn.owner && ownerEmails.includes(conn.owner.email),
-      ),
-      next: connections.next,
-      previous: connections.previous,
-    };
-  }, [connections, location.search]);
-
-  const userHasPermissionToWriteAppConnection = checkAccess(
-    Permission.WRITE_APP_CONNECTION,
+  const externalIds = (page?.data ?? []).map(
+    (connection) => connection.externalId,
   );
-  const {
-    showReplace,
-    hasPermissionToReplace: userHasPermissionToReplaceAppConnection,
-  } = appConnectionsHooks.useReplaceConnectionAccess();
+  const usage = appConnectionsQueries.useFlowsUsingConnectionsInProject({
+    projectId,
+    externalIds,
+  });
+
+  const { setAction, requestReconnect, dialogs } = useConnectionActions({
+    access,
+    projectId,
+    onChanged: () => {
+      refetch();
+      usage.refetch();
+    },
+  });
+
   const { data: owners } = appConnectionsQueries.useConnectionsOwners();
   const filters: DataTableFilters<keyof AppConnectionWithoutSensitiveData>[] =
-    ownerColumnHooks.useOwnerColumnFilter<AppConnectionWithoutSensitiveData>(
-      [
-        {
-          type: 'select',
-          title: t('Status'),
-          accessorKey: 'status',
-          options: Object.values(AppConnectionStatus).map((status) => {
-            return {
-              label: formatUtils.convertEnumToHumanReadable(status),
-              value: status,
-            };
-          }),
-          icon: CheckIcon,
-        },
-        {
-          type: 'select',
-          title: t('Apps'),
-          accessorKey: 'pieceName',
-          icon: Puzzle,
-          options: pieceOptions,
-        },
-        {
-          type: 'input',
-          title: t('Name'),
-          accessorKey: 'displayName',
-          icon: Puzzle,
-        },
-      ],
-      4,
-      owners,
-    );
+    ownerColumnHooks
+      .useOwnerColumnFilter<AppConnectionWithoutSensitiveData>(
+        [
+          {
+            type: 'input',
+            title: t('Name'),
+            accessorKey: 'displayName',
+            icon: Search,
+          },
+          {
+            type: 'select',
+            title: t('Apps'),
+            accessorKey: 'pieceName',
+            icon: Puzzle,
+            options: (pieces ?? [])
+              .filter((piece) => piece.auth)
+              .map((piece) => ({
+                label: piece.displayName,
+                value: piece.name,
+              })),
+          },
+          {
+            type: 'select',
+            title: t('Status'),
+            accessorKey: 'status',
+            icon: CheckIcon,
+            options: Object.values(AppConnectionStatus).map((value) => ({
+              label: appConnectionUtils.getStatusLabel(value),
+              value,
+            })),
+          },
+        ],
+        3,
+        owners,
+      )
+      .sort(ownerFilterLast);
+
+  const usedBy = (connection: AppConnectionWithoutSensitiveData) => (
+    <UsedByCell
+      connection={connection}
+      flows={usage.data?.[connection.externalId] ?? []}
+      isLoading={usage.isLoading}
+      isError={usage.isError}
+    />
+  );
+  const fixButton = (connection: AppConnectionWithoutSensitiveData) => (
+    <ConnectionFixButton
+      connection={connection}
+      disabledReason={getEditReason({ connection, access })}
+      onFix={() => requestReconnect(connection)}
+    />
+  );
 
   const columns: ColumnDef<
     RowDataWithActions<AppConnectionWithoutSensitiveData>,
     unknown
-  >[] = ownerColumnHooks.useOwnerColumn<AppConnectionWithoutSensitiveData>(
-    [
-      {
-        accessorKey: 'displayName',
-        size: 280,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Name')}
-            icon={Puzzle}
-          />
-        ),
-        cell: ({ row }) => {
-          const isPlatformConnection = row.original.scope === 'PLATFORM';
-          const accountIdentifier =
-            appConnectionUtils.getConnectionAccountIdentifier(row.original);
-          return (
-            <div className="flex items-center gap-2 min-w-0">
-              <CopyTextTooltip
-                title={t('External ID')}
-                text={row.original.externalId || ''}
-              >
-                <span className="shrink-0">
-                  <PieceIconWithPieceName
-                    pieceName={row.original.pieceName}
-                    showTooltip={false}
-                    size="sm"
-                  />
-                </span>
-              </CopyTextTooltip>
-              <div className="flex flex-col min-w-0">
-                <TextWithTooltip tooltipMessage={row.original.displayName}>
-                  <span className="min-w-0">{row.original.displayName}</span>
-                </TextWithTooltip>
-                {accountIdentifier && (
-                  <span className="truncate text-xs text-gray-11">
-                    {accountIdentifier}
-                  </span>
-                )}
-              </div>
-              {isPlatformConnection && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Globe className="w-4 h-4 shrink-0" />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>
-                      {t(
-                        'This connection is global and can be managed in the platform admin',
-                      )}
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: 'status',
-        size: 120,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Status')}
-            icon={Activity}
-          />
-        ),
-        cell: ({ row }) => {
-          const status = row.original.status;
-          return (
-            <div className="text-left">
-              <StatusBadge
-                status={status}
-                icon={appConnectionUtils.getStatusIcon(status)}
-                text={formatUtils.convertEnumToHumanReadable(status)}
-              />
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: 'updated',
-        size: 150,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Connected At')}
-            icon={Clock}
-          />
-        ),
-        cell: ({ row }) => {
-          return (
-            <div className="text-left">
-              <FormattedDate date={new Date(row.original.updated)} />
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: 'flowCount',
-        size: 80,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('Flows')}
-            icon={Workflow}
-          />
-        ),
-        cell: ({ row }) => {
-          return (
-            <div
-              className="text-left underline cursor-pointer"
-              onClick={() => {
-                navigate(
-                  `/flows?connection=${encodeURIComponent(
-                    row.original.externalId,
-                  )}`,
-                );
-              }}
-            >
-              {row.original.flowIds?.length}
-            </div>
-          );
-        },
-      },
-      {
-        id: 'actions',
-        size: 100,
-        cell: ({ row }) => {
-          const isPlatformConnection =
-            row.original.scope === AppConnectionScope.PLATFORM;
-          const userHasPermissionToRename = isPlatformConnection
-            ? userPlatformRole === PlatformRole.ADMIN
-            : userHasPermissionToWriteAppConnection;
-          return (
-            <div className="flex items-center gap-2 justify-end">
-              {userHasPermissionToRename && (
-                <RevalidateConnectionButton connectionId={row.original.id} />
-              )}
-              {row.original.scope === AppConnectionScope.PROJECT ? (
-                <RenameConnectionDialog
-                  connectionId={row.original.id}
-                  currentName={row.original.displayName}
-                  onRename={() => {
-                    refetch();
-                  }}
-                  userHasPermissionToRename={userHasPermissionToRename}
-                />
-              ) : (
-                <EditGlobalConnectionDialog
-                  connectionId={row.original.id}
-                  currentName={row.original.displayName}
-                  projectIds={row.original.projectIds}
-                  userHasPermissionToEdit={userHasPermissionToRename}
-                  onEdit={() => {
-                    refetch();
-                  }}
-                  preSelectForNewProjects={
-                    row.original.preSelectForNewProjects ?? false
-                  }
-                />
-              )}
-              <ReconnectButtonDialog
-                hasPermission={userHasPermissionToRename}
-                connection={row.original}
-                onConnectionCreated={() => {
-                  refetch();
-                }}
-              />
-            </div>
-          );
-        },
-      },
-    ],
-    4,
-  );
-
-  const bulkActions: BulkAction<AppConnectionWithoutSensitiveData>[] = useMemo(
-    () => [
-      {
-        render: (_, resetSelection) => {
-          const deletableRows = selectedRows.filter(
-            (row) => row.scope === AppConnectionScope.PROJECT,
-          );
-          return (
+  >[] = [
+    {
+      accessorKey: 'displayName',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Name')} />
+      ),
+      cell: ({ row }) => (
+        <ConnectionNameCell
+          connection={row.original}
+          meta={
             <>
-              {deletableRows.length > 0 && (
-                <DeleteConnectionsDialog
-                  connections={deletableRows}
-                  title={t('Delete Connections')}
-                  message={t(
-                    'The selected connections will be permanently deleted.',
-                  )}
-                  mutationFn={async () => {
-                    await deleteConnections(deletableRows.map((row) => row.id));
-                    refetch();
-                    resetSelection();
-                    setSelectedRows([]);
-                  }}
-                  open={showDeleteDialog}
-                  onOpenChange={setShowDeleteDialog}
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-danger-11 hover:text-danger-11"
-                    onClick={() => setShowDeleteDialog(true)}
-                  >
-                    <Trash2 className="h-4 w-4 mr-1" />
-                    {t('Delete')} ({deletableRows.length})
-                  </Button>
-                </DeleteConnectionsDialog>
-              )}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <ConnectionStatus status={row.original.status} />
+                {fixButton(row.original)}
+              </div>
+              <div className="flex items-center gap-2">
+                {showScope && (
+                  <ScopeCell
+                    connection={row.original}
+                    isPlatformAdmin={isPlatformAdmin}
+                  />
+                )}
+                {usedBy(row.original)}
+              </div>
             </>
-          );
-        },
-      },
-    ],
-    [selectedRows, showDeleteDialog],
-  );
+          }
+        />
+      ),
+    },
+    {
+      accessorKey: 'pieceName',
+      size: 120,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('App')} />
+      ),
+      cell: ({ row }) => (
+        <span className="block truncate">
+          {appNames.get(row.original.pieceName) ?? ''}
+        </span>
+      ),
+    },
+    ...(showScope
+      ? [
+          {
+            accessorKey: 'scope',
+            size: 116,
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title={t('Scope')} />
+            ),
+            cell: ({ row }) => (
+              <ScopeCell
+                connection={row.original}
+                isPlatformAdmin={isPlatformAdmin}
+              />
+            ),
+          } satisfies ColumnDef<
+            RowDataWithActions<AppConnectionWithoutSensitiveData>,
+            unknown
+          >,
+        ]
+      : []),
+    {
+      accessorKey: 'status',
+      size: 150,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Status')} />
+      ),
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ConnectionStatus status={row.original.status} />
+          {fixButton(row.original)}
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'flowIds',
+      size: 100,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Used by')} />
+      ),
+      cell: ({ row }) => usedBy(row.original),
+    },
+    ...(isEmbedded
+      ? []
+      : [
+          {
+            accessorKey: 'ownerId',
+            size: 130,
+            header: ({ column }) => (
+              <DataTableColumnHeader column={column} title={t('Owner')} />
+            ),
+            cell: ({ row }) => <OwnerCell ownerId={row.original.ownerId} />,
+          } satisfies ColumnDef<
+            RowDataWithActions<AppConnectionWithoutSensitiveData>,
+            unknown
+          >,
+        ]),
+    {
+      accessorKey: 'updated',
+      size: 104,
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('Updated')} />
+      ),
+      cell: ({ row }) => (
+        <FormattedDate
+          date={new Date(row.original.updated)}
+          className="tabular-nums text-gray-11"
+        />
+      ),
+    },
+    {
+      id: 'actions',
+      size: 48,
+      cell: ({ row }) => (
+        <div className="flex justify-end">
+          <ConnectionRowMenu
+            connection={row.original}
+            access={access}
+            onAction={setAction}
+            onReconnect={requestReconnect}
+          />
+        </div>
+      ),
+    },
+  ];
 
-  const toolbarButtons = useMemo(
-    () => [
-      ...(!showReplace
-        ? []
-        : [
-            <PermissionNeededTooltip
-              key="replace"
-              hasPermission={userHasPermissionToReplaceAppConnection}
-            >
-              <ReplaceConnectionForProjectDialog
-                projectId={projectId}
-                onConnectionMerged={() => {
-                  setRefresh(refresh + 1);
-                  refetch();
-                }}
-              >
-                <AnimatedIconButton
-                  icon={ReplaceIcon}
-                  iconSize={16}
-                  variant="outline"
-                  disabled={!userHasPermissionToReplaceAppConnection}
-                >
-                  {t('Replace')}
-                </AnimatedIconButton>
-              </ReplaceConnectionForProjectDialog>
-            </PermissionNeededTooltip>,
-          ]),
-    ],
-    [
-      userHasPermissionToWriteAppConnection,
-      userHasPermissionToReplaceAppConnection,
-      showReplace,
-      refresh,
-    ],
+  const isFirstRun =
+    !hasFilters && !isLoading && !isError && page?.data.length === 0 && !cursor;
+
+  const deletableRows = selectedRows.filter(
+    (row) => row.scope === AppConnectionScope.PROJECT,
   );
-  const newConnectionButton = (
-    <PermissionNeededTooltip
-      hasPermission={userHasPermissionToWriteAppConnection}
-    >
+  const skippedCount = selectedRows.length - deletableRows.length;
+  const bulkDeleteReason = !canWrite
+    ? t('Permission needed')
+    : deletableRows.length === 0
+    ? t('Shared connections can only be deleted by an admin')
+    : undefined;
+  const bulkActions: BulkAction<AppConnectionWithoutSensitiveData>[] = [
+    {
+      render: (_, resetSelection) => (
+        <Tooltip>
+          <TooltipTrigger asChild disabled={!bulkDeleteReason}>
+            <span className="inline-flex">
+              <DeleteConnectionsDialog
+                connections={deletableRows}
+                projectId={projectId}
+                title={t('deleteConnectionsTitle', {
+                  count: deletableRows.length,
+                })}
+                message={
+                  skippedCount > 0
+                    ? isPlatformAdmin
+                      ? t('deleteConnectionsSkipped', { count: skippedCount })
+                      : t('deleteConnectionsSkippedEditor', {
+                          count: skippedCount,
+                        })
+                    : t('This deletes the saved sign-ins. It cannot be undone.')
+                }
+                buttonText={t('deleteConnectionsButton', {
+                  count: deletableRows.length,
+                })}
+                mutationFn={async () => {
+                  await Promise.all(
+                    deletableRows.map((row) =>
+                      appConnectionsApi.delete(row.id),
+                    ),
+                  );
+                  refetch();
+                  usage.refetch();
+                  resetSelection();
+                  setSelectedRows([]);
+                }}
+                open={showBulkDelete}
+                onOpenChange={setShowBulkDelete}
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-danger-11 hover:text-danger-11"
+                  disabled={!!bulkDeleteReason}
+                  onClick={() => setShowBulkDelete(true)}
+                >
+                  <Trash2 className="size-4" />
+                  {t('deleteConnectionsButton', {
+                    count: deletableRows.length,
+                  })}
+                </Button>
+              </DeleteConnectionsDialog>
+            </span>
+          </TooltipTrigger>
+          {bulkDeleteReason && (
+            <TooltipContent side="top">{bulkDeleteReason}</TooltipContent>
+          )}
+        </Tooltip>
+      ),
+    },
+  ];
+
+  const createButton = (
+    <PermissionNeededTooltip hasPermission={canWrite}>
       <NewConnectionDialog
         isGlobalConnection={false}
         onConnectionCreated={() => {
-          setRefresh(refresh + 1);
           refetch();
+          usage.refetch();
         }}
       >
-        <AnimatedIconButton
-          icon={PlusIcon}
-          iconSize={16}
-          disabled={!userHasPermissionToWriteAppConnection}
-        >
+        <Button disabled={!canWrite}>
+          <PlusIcon size={16} />
           {t('Create connection')}
-        </AnimatedIconButton>
+        </Button>
       </NewConnectionDialog>
     </PermissionNeededTooltip>
   );
 
   return (
-    <div className="flex-col w-full">
-      <ConnectionsPageTop view="connections" actions={newConnectionButton} />
-      <DataTable
-        emptyStateTextTitle={t('No connections yet')}
-        emptyStateTextDescription={t(
-          'Create a connection to use an app in your flows.',
-        )}
-        emptyStateIcon={<Globe className="size-14" />}
-        columns={columns}
-        page={filteredData}
-        isLoading={connectionsLoading}
-        isError={connectionsError}
-        errorStateEntity={t('connections')}
-        onRetry={refetch}
-        filters={filters}
-        selectColumn={true}
-        onSelectedRowsChange={setSelectedRows}
-        bulkActions={bulkActions}
-        toolbarButtons={toolbarButtons}
+    <div className="flex w-full flex-col">
+      <ConnectionsPageTop
+        view="connections"
+        actions={isFirstRun ? undefined : createButton}
+        note={canWrite ? undefined : <ViewOnlyNote />}
       />
+      <div
+        className={cn(
+          canWrite
+            ? 'max-md:[&_tr>*:nth-child(n+3):not(:last-child)]:hidden'
+            : 'max-md:[&_tr>*:nth-child(n+2):not(:last-child)]:hidden',
+        )}
+      >
+        <DataTable
+          emptyStateTextTitle={
+            hasFilters
+              ? t('No connections match these filters')
+              : t('No connections yet')
+          }
+          emptyStateTextDescription={
+            hasFilters
+              ? ''
+              : t('Create a connection to use an app in your flows.')
+          }
+          emptyStateIcon={<Cable className="size-5 text-gray-11" />}
+          emptyStateAction={
+            hasFilters ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(location.pathname)}
+              >
+                {t('Clear filters')}
+              </Button>
+            ) : (
+              canWrite && createButton
+            )
+          }
+          columns={columns}
+          page={page}
+          isLoading={isLoading}
+          isError={isError}
+          errorStateEntity={t('connections')}
+          onRetry={refetch}
+          filters={filters}
+          selectColumn={canWrite}
+          onSelectedRowsChange={setSelectedRows}
+          bulkActions={canWrite ? bulkActions : []}
+          getRowId={(row) => row.id}
+        />
+      </div>
+      {dialogs}
     </div>
   );
 }

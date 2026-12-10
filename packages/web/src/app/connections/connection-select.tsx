@@ -14,19 +14,11 @@ import {
   PieceAudienceFilter,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  Plus,
-  Globe,
-  Key,
-  Cable,
-  Check,
-  Unplug,
-  X,
-  LucideIcon,
-} from 'lucide-react';
+import { Plus, Globe, Key, Cable, LucideIcon, Unplug } from 'lucide-react';
 import { useState } from 'react';
 
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
+import { useSharedReconnectConfirm } from '@/app/connections/reconnect-button-dialog';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { SearchableSelect } from '@/components/custom/searchable-select';
 import { Button } from '@/components/ui/button';
@@ -110,10 +102,21 @@ export function ConnectionSelect({
     : null;
   const canShowConnectionStatus =
     !!selectedConnection && (!isSelectedConnectionGlobal || isPlatformAdmin);
+  const { requestReconnect, confirmDialog } = useSharedReconnectConfirm(
+    (connection) => {
+      setReconnectConnection(connection);
+      setSelectConnectionOpen(false);
+      setConnectionDialogOpen(true);
+    },
+  );
   const openReconnectDialog = () => {
-    setReconnectConnection(selectedConnection ?? null);
-    setSelectConnectionOpen(false);
-    setConnectionDialogOpen(true);
+    if (selectedConnection) {
+      requestReconnect(selectedConnection);
+    } else {
+      setReconnectConnection(null);
+      setSelectConnectionOpen(false);
+      setConnectionDialogOpen(true);
+    }
   };
 
   if (isLoadingConnections || isConnectionsError || !pieceWithCorrectVersion) {
@@ -138,6 +141,7 @@ export function ConnectionSelect({
 
   return (
     <>
+      {confirmDialog}
       <CreateOrEditConnectionDialog
         reconnectConnection={reconnectConnection}
         isGlobalConnection={isReconnectingGlobalConnection}
@@ -250,7 +254,7 @@ export function ConnectionSelect({
                 })}
               >
                 <Plus size={16} />
-                {t('Create Connection')}
+                {t('Create connection')}
               </span>
             </SelectAction>
           </PermissionNeededTooltip>
@@ -353,27 +357,11 @@ function getConnectionStatusDisplay(status: AppConnectionStatus): {
   iconClassName: string;
   label: string;
 } {
-  const iconClassName = statusColors.of(status).text;
-  switch (status) {
-    case AppConnectionStatus.ACTIVE:
-      return {
-        Icon: Check,
-        iconClassName,
-        label: t('Connected'),
-      };
-    case AppConnectionStatus.ERROR:
-      return {
-        Icon: X,
-        iconClassName,
-        label: t('Error'),
-      };
-    case AppConnectionStatus.MISSING:
-      return {
-        Icon: Unplug,
-        iconClassName,
-        label: t('Missing'),
-      };
-  }
+  return {
+    Icon: appConnectionUtils.getStatusIcon(status),
+    iconClassName: statusColors.of(status).text,
+    label: appConnectionUtils.getStatusLabel(status),
+  };
 }
 
 type ConnectionSelectProps = {

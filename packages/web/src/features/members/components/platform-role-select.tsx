@@ -15,12 +15,12 @@ export const PlatformRoleSelect = ({ form }: PlatformRoleSelectProps) => {
       name="platformRole"
       render={({ field }) => (
         <FormItem className="grid gap-3">
-          <Label>{t('Platform Role')}</Label>
+          <Label>{t('Role')}</Label>
           <RoleSelector
             type="platform"
             value={field.value}
             onValueChange={field.onChange}
-            placeholder={t('Select a platform role')}
+            placeholder={t('Select a role')}
           />
           <FormMessage />
         </FormItem>

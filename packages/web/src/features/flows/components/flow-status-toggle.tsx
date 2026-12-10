@@ -17,9 +17,13 @@ import { flowScheduleLabelUtils } from '../utils/flow-schedule-label';
 
 type FlowStatusToggleProps = {
   flow: PopulatedFlow;
+  labelled?: boolean;
 };
 
-const FlowStatusToggle = ({ flow }: FlowStatusToggleProps) => {
+const FlowStatusToggle = ({
+  flow,
+  labelled = false,
+}: FlowStatusToggleProps) => {
   const { t, i18n } = useTranslation();
   const [toggledFlow, setToggledFlow] = useState<PopulatedFlow | null>(null);
   const currentFlow =
@@ -52,6 +56,51 @@ const FlowStatusToggle = ({ flow }: FlowStatusToggleProps) => {
           locale: i18n.language,
         })
       : null;
+
+  if (labelled) {
+    const switchId = `flow-status-${flow.id}`;
+    const tooltip = !userHasPermissionToToggleFlowStatus
+      ? t('Ask a project admin to turn this flow on or off')
+      : isNeverPublished
+      ? t('Only published flows can be turned on')
+      : label?.tooltip ?? (isFlowOn ? t('Flow is on') : t('Flow is off'));
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex items-center gap-2">
+            <Switch
+              id={switchId}
+              data-testid="flow-status-switch"
+              aria-label={t('Flow status')}
+              checked={isFlowOn}
+              onCheckedChange={() => changeStatus()}
+              disabled={
+                isLoading ||
+                !userHasPermissionToToggleFlowStatus ||
+                isNeverPublished
+              }
+            />
+            <label
+              htmlFor={switchId}
+              className="flex items-center gap-1.5 text-sm font-medium text-gray-12 whitespace-nowrap"
+            >
+              {isLoading && <LoadingSpinner className="size-3" />}
+              {isLoading
+                ? isFlowOn
+                  ? t('Turning off…')
+                  : t('Turning on…')
+                : isFlowOn
+                ? t('On')
+                : t('Off')}
+            </label>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-[280px]">
+          {tooltip}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
 
   return (
     <div className="flex min-w-0 items-center justify-start">

@@ -42,7 +42,7 @@ export const SigningKeysStep = ({
             {...adminControl(AdminControl.EMBEDDING_SIGNING_KEY_NEW_OPEN)}
             data-testid="embedding-signing-key-new"
           >
-            {t('New Signing Key')}
+            {t('Create signing key')}
           </Button>
         </NewSigningKeyDialog>
       }
@@ -122,7 +122,7 @@ const SigningKeysList = ({
             <DropdownMenuContent align="end">
               <ConfirmationDeleteDialog
                 errorTitle={t("Couldn't delete signing key")}
-                title={t('Delete Signing Key')}
+                title={t('Delete signing key')}
                 message={t(
                   'Deleting this signing key will invalidate any tokens signed with it.',
                 )}
@@ -145,7 +145,7 @@ const SigningKeysList = ({
                   onSelect={(e) => e.preventDefault()}
                 >
                   <Trash className="text-danger-11" />
-                  {t('Delete Signing Key')}
+                  {t('Delete signing key')}
                 </DropdownMenuItem>
               </ConfirmationDeleteDialog>
             </DropdownMenuContent>

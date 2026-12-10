@@ -56,18 +56,6 @@ function valueOf({
   }
 }
 
-function creditsNote({
-  managedCredits,
-}: {
-  managedCredits: number;
-}): string | undefined {
-  return managedCredits > 0
-    ? t('Includes {credits} Activepieces credits', {
-        credits: usageFormat.whole(managedCredits),
-      })
-    : undefined;
-}
-
 function elapsedDaysOf({
   ranges,
   history,
@@ -291,7 +279,6 @@ const SUB_DAY_PERIODS: AiUsagePeriod[] = ['1h', '6h', '12h', '24h'];
 
 export const usageAdapters = {
   seriesToPoints,
-  creditsNote,
   paceOf,
   chartPointsOf,
   monthEndDateLabel,

@@ -12,7 +12,7 @@ import {
   FormLabel,
 } from '@/components/ui/form';
 
-import { SecretInput } from './secret-input';
+import { RequiredFieldError, SecretInput } from './secret-input';
 
 type BasicAuthConnectionSettingsProps = {
   authProperty: BasicAuthProperty;
@@ -38,6 +38,7 @@ const BasicAuthConnectionSettings = React.memo(
               <FormControl>
                 <SecretInput {...field} type="text" />
               </FormControl>
+              <RequiredFieldError label={authProperty.username.displayName} />
               <FormDescription>
                 {authProperty.username.description}
               </FormDescription>
@@ -55,6 +56,7 @@ const BasicAuthConnectionSettings = React.memo(
               <FormControl>
                 <SecretInput {...field} type="password" />
               </FormControl>
+              <RequiredFieldError label={authProperty.password.displayName} />
               <FormDescription>
                 {authProperty.password.description}
               </FormDescription>

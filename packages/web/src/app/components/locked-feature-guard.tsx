@@ -20,7 +20,7 @@ export const LockedFeatureGuard = ({
   }
 
   const teaser = (
-    <div className="flex w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6 in-data-[slot=admin-page]:p-0 md:in-data-[slot=admin-page]:p-0">
+    <div className="flex w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6 in-data-[slot=admin-page]:p-0 md:in-data-[slot=admin-page]:p-0 in-data-[slot=settings-section]:p-0 md:in-data-[slot=settings-section]:p-0">
       <LockedFeatureCard
         featureKey={featureKey}
         fallbackHeadline={t(lockTitle)}

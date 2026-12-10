@@ -8,7 +8,6 @@ import {
   AdminPageHeader,
   SettingsPanel,
   SettingsRow,
-  adminPageResources,
   adminSurface,
 } from '@/app/components/admin';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';
@@ -43,18 +42,14 @@ const ApiKeysPage = () => {
 
   return (
     <AdminPage width="content">
-      <AdminPageHeader
-        title={t('API Keys')}
-        description={t('Manage API keys to access Activepieces APIs.')}
-        resources={adminPageResources.apiKeys}
-      >
+      <AdminPageHeader>
         <NewApiKeyDialog onCreate={() => refetch()}>
           <AnimatedIconButton
             icon={PlusIcon}
             iconSize={16}
             {...adminControl(AdminControl.API_KEYS_API_KEY_OPEN)}
           >
-            {t('New API Key')}
+            {t('Create API key')}
           </AnimatedIconButton>
         </NewApiKeyDialog>
       </AdminPageHeader>
@@ -73,7 +68,7 @@ const ApiKeysPage = () => {
         <AdminEmpty
           className="flex-none"
           icon={<Key />}
-          title={t('No API keys yet. Create one to get started.')}
+          title={t('No API keys yet')}
         />
       )}
 
@@ -117,7 +112,7 @@ const ApiKeysPage = () => {
                 <DropdownMenuContent align="end">
                   <ConfirmationDeleteDialog
                     errorTitle={t("Couldn't revoke API key")}
-                    title={t('Revoke API Key')}
+                    title={t('Revoke API key')}
                     message={t(
                       'Revoking this API key will immediately break any integrations using it. This action cannot be undone.',
                     )}
@@ -140,7 +135,7 @@ const ApiKeysPage = () => {
                       )}
                     >
                       <Trash className="size-4" />
-                      {t('Revoke API Key')}
+                      {t('Revoke API key')}
                     </DropdownMenuItem>
                   </ConfirmationDeleteDialog>
                 </DropdownMenuContent>

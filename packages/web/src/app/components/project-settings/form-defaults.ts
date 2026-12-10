@@ -11,5 +11,6 @@ export function projectSettingsFormDefaults(
     externalId: project.externalId ?? '',
     maxConcurrentJobs: project.maxConcurrentJobs,
     activeFlowsLimit: project.plan?.activeFlowsLimit ?? null,
+    sensitive: project.sensitive ?? false,
   };
 }

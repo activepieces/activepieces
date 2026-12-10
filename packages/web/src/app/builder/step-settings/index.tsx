@@ -10,6 +10,7 @@ import {
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import deepEqual from 'deep-equal';
+import { t } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useForm, Resolver } from 'react-hook-form';
 
@@ -267,69 +268,68 @@ const StepSettingsContainer = () => {
                 />
               ) : null
             }
-            actions={
-              <div className="flex items-center gap-1">
-                {isPieceMetadata(stepMetadata) &&
-                  stepMetadata.pieceVersion &&
-                  (modifiedStep.type === FlowActionType.PIECE ||
-                    modifiedStep.type === FlowTriggerType.PIECE) && (
-                    <PieceVersionInHeader
-                      step={modifiedStep}
-                      pieceVersion={stepMetadata.pieceVersion}
-                      readonly={readonly}
-                    />
-                  )}
-                <StepNavigationButtons />
-              </div>
-            }
+            actions={<StepNavigationButtons />}
           >
-            <EditableStepName
-              selectedBranchIndex={selectedBranchIndex}
-              stepIndex={flowStructureUtil.getStepNumber(
-                flowVersion.trigger,
-                selectedStep.name,
-              )}
-              setDisplayName={(value) => {
-                form.setValue('displayName', value, {
-                  shouldValidate: true,
-                });
-              }}
-              readonly={readonly}
-              displayName={modifiedStep.displayName}
-              branchName={
-                !isNil(selectedBranchIndex)
-                  ? modifiedStep.settings.branches?.[selectedBranchIndex]
-                      ?.branchName
-                  : undefined
-              }
-              setBranchName={(value) => {
-                if (!isNil(selectedBranchIndex)) {
-                  form.setValue(
-                    `settings.branches[${selectedBranchIndex}].branchName`,
-                    value,
-                    {
-                      shouldValidate: true,
-                    },
-                  );
+            <div className="flex min-w-0 grow flex-col">
+              <EditableStepName
+                selectedBranchIndex={selectedBranchIndex}
+                stepIndex={flowStructureUtil.getStepNumber(
+                  flowVersion.trigger,
+                  selectedStep.name,
+                )}
+                setDisplayName={(value) => {
+                  form.setValue('displayName', value, {
+                    shouldValidate: true,
+                  });
+                }}
+                readonly={readonly}
+                displayName={modifiedStep.displayName}
+                branchName={
+                  !isNil(selectedBranchIndex)
+                    ? modifiedStep.settings.branches?.[selectedBranchIndex]
+                        ?.branchName
+                    : undefined
                 }
-              }}
-              setSelectedBranchIndex={setSelectedBranchIndex}
-              isEditingStepOrBranchName={isEditingStepOrBranchName}
-              setIsEditingStepOrBranchName={setIsEditingStepOrBranchName}
-              tooltipTitle={
-                stepMetadata?.actionOrTriggerOrAgentDisplayName ||
-                stepMetadata?.displayName
-              }
-              tooltipDescription={
-                stepMetadata?.actionOrTriggerOrAgentDescription ||
-                stepMetadata?.description
-              }
-              pieceVersion={
-                isPieceMetadata(stepMetadata)
-                  ? stepMetadata.pieceVersion
-                  : undefined
-              }
-            ></EditableStepName>
+                setBranchName={(value) => {
+                  if (!isNil(selectedBranchIndex)) {
+                    form.setValue(
+                      `settings.branches[${selectedBranchIndex}].branchName`,
+                      value,
+                      {
+                        shouldValidate: true,
+                      },
+                    );
+                  }
+                }}
+                setSelectedBranchIndex={setSelectedBranchIndex}
+                isEditingStepOrBranchName={isEditingStepOrBranchName}
+                setIsEditingStepOrBranchName={setIsEditingStepOrBranchName}
+                tooltipTitle={
+                  stepMetadata?.actionOrTriggerOrAgentDisplayName ||
+                  stepMetadata?.displayName
+                }
+                tooltipDescription={
+                  stepMetadata?.actionOrTriggerOrAgentDescription ||
+                  stepMetadata?.description
+                }
+                pieceVersion={
+                  isPieceMetadata(stepMetadata)
+                    ? stepMetadata.pieceVersion
+                    : undefined
+                }
+              ></EditableStepName>
+              {isPieceMetadata(stepMetadata) &&
+                stepMetadata.pieceVersion &&
+                (modifiedStep.type === FlowActionType.PIECE ||
+                  modifiedStep.type === FlowTriggerType.PIECE) && (
+                  <PieceVersionInHeader
+                    step={modifiedStep}
+                    pieceDisplayName={stepMetadata.displayName}
+                    pieceVersion={stepMetadata.pieceVersion}
+                    readonly={readonly}
+                  />
+                )}
+            </div>
           </SidebarHeader>
           <div
             aria-hidden
@@ -435,12 +435,14 @@ const StepSettingsLayout = ({
 
 type PieceVersionInHeaderProps = {
   step: FlowAction | FlowTrigger;
+  pieceDisplayName: string;
   pieceVersion: string;
   readonly: boolean;
 };
 
 const PieceVersionInHeader = ({
   step,
+  pieceDisplayName,
   pieceVersion,
   readonly,
 }: PieceVersionInHeaderProps) => {
@@ -449,10 +451,15 @@ const PieceVersionInHeader = ({
     !readonly &&
     (step.type === FlowActionType.PIECE || step.type === FlowTriggerType.PIECE);
   return (
-    <div className="flex items-center gap-1 shrink-0">
-      <span className="text-xs text-gray-11">v{exactVersion}</span>
-      {showSwitcher && (
+    <div className="flex min-w-0 items-center gap-1 text-xs text-gray-11">
+      <span className="truncate">{pieceDisplayName}</span>
+      <span aria-hidden>·</span>
+      {showSwitcher ? (
         <UpdatePieceVersionDialog step={step} currentVersion={exactVersion} />
+      ) : (
+        <span className="shrink-0 tabular-nums">
+          {t('Version {version}', { version: exactVersion })}
+        </span>
       )}
     </div>
   );

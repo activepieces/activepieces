@@ -10,17 +10,18 @@ import {
   PopulatedFlow,
 } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render } from '@testing-library/react';
+import { ReactFlowProvider } from '@xyflow/react';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { io } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PublishButton } from '@/app/builder/builder-header/publish-button';
 import {
   BuilderStateContext,
   BuilderStore,
   createBuilderStore,
 } from '@/app/builder/builder-hooks';
-import { PublishFlowReminderWidget } from '@/app/builder/flow-canvas/widgets/publish-flow-reminder-widget';
 
 declare global {
   // eslint-disable-next-line no-var
@@ -81,34 +82,25 @@ vi.mock('@/app/builder/flow-canvas/widgets/required-actions-dialog', () => ({
   RequiredActionsDialog: () => null,
 }));
 
-describe('PublishFlowReminderWidget', () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
+describe('PublishButton', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     flowsApiMock.update.mockReset();
     flowsApiMock.update.mockResolvedValue(validDraftFlow());
     requiredActionsMock.checkRequiredActions.mockReset();
     requiredActionsMock.checkRequiredActions.mockResolvedValue(null);
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
   });
 
   afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
     vi.useRealTimers();
   });
 
-  it('shows Publish only after an edit in the debounce is saved, and publishes it', async () => {
+  it('keeps Publish busy until an edit in the debounce is saved, and publishes it', async () => {
     const store = createStore(validDraftFlow());
     store.getState().applyOperation(changeName('Orders'));
     store.getState().applyOperation(renameTrigger('New order'));
-    await act(async () => root.render(<Widget store={store} />));
-    await settle();
-    expect(findPublishButton()).toBeNull();
+    await renderWidget(store);
+    expect(publishButton().disabled).toBe(true);
 
     await act(() => vi.advanceTimersByTimeAsync(1000));
     await act(async () => publishButton().click());
@@ -125,7 +117,7 @@ describe('PublishFlowReminderWidget', () => {
     const pendingEdits = Promise.withResolvers<void>();
     const store = createStore(validDraftFlow());
     store.setState({ savePendingEdits: () => pendingEdits.promise });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -142,7 +134,7 @@ describe('PublishFlowReminderWidget', () => {
       refreshDraftAfterFailedSave: () =>
         Promise.reject(new Error('Network Error')),
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -163,7 +155,7 @@ describe('PublishFlowReminderWidget', () => {
         );
       },
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -179,7 +171,7 @@ describe('PublishFlowReminderWidget', () => {
       savePendingEdits: () =>
         Promise.reject(new Error('Request failed with status code 400')),
     });
-    await act(async () => root.render(<Widget store={store} />));
+    await renderWidget(store);
 
     await act(async () => publishButton().click());
     await settle();
@@ -189,11 +181,18 @@ describe('PublishFlowReminderWidget', () => {
   });
 });
 
+async function renderWidget(store: BuilderStore) {
+  render(<Widget store={store} />);
+  await settle();
+}
+
 function Widget({ store }: { store: BuilderStore }) {
   return (
     <QueryClientProvider client={new QueryClient()}>
       <BuilderStateContext.Provider value={store}>
-        <PublishFlowReminderWidget />
+        <ReactFlowProvider>
+          <PublishButton />
+        </ReactFlowProvider>
       </BuilderStateContext.Provider>
     </QueryClientProvider>
   );
