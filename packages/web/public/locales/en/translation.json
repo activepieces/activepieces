@@ -4846,5 +4846,9 @@
   "{count, plural, =1 {1 record was added to the end of the table.} other {# records were added to the end of the table.}}": "{count, plural, =1 {1 record was added to the end of the table.} other {# records were added to the end of the table.}}",
   "{count, plural, =1 {Record added. It does not match the filters, so it hides when the view reloads.} other {Records added. They do not match the filters, so they hide when the view reloads.}}": "{count, plural, =1 {Record added. It does not match the filters, so it hides when the view reloads.} other {Records added. They do not match the filters, so they hide when the view reloads.}}",
   "Select record": "Select record",
-  "Pick a date": "Pick a date"
+  "Pick a date": "Pick a date",
+  "Delete table": "Delete table",
+  "Delete \"{name}\"?": "Delete \"{name}\"?",
+  "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.": "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.",
+  "Table name": "Table name"
 }
