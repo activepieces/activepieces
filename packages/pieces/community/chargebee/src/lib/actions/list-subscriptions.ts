@@ -49,7 +49,7 @@ export const listSubscriptions = createAction({
     item_price_ids: Property.ShortText({
       displayName: 'Item Price IDs',
       description:
-        'One or more item price IDs, separated by commas. Matches subscriptions that include any of them.',
+        'Comma-separated item price IDs; matches subscriptions with any of them.',
       required: false,
     }),
     limit: Property.Number({
