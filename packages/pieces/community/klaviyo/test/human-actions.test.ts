@@ -52,6 +52,12 @@ describe('klaviyo human actions', () => {
     await expect(createProfile.run(context({ propsValue: { email: 'a@b.com' } }))).rejects.toThrow('profile ID 01DUP');
   });
 
+  test('update profile skips blank mapped fields and clears only the fields picked to clear', async () => {
+    const seen = stub({ replies: [{ status: 200, body: { data: { type: 'profile', id: 'P1', attributes: {} } } }] });
+    await updateProfile.run(context({ propsValue: { profile_id: 'P1', first_name: 'Ana', last_name: '', title: '  ', city: '', clear_fields: ['organization', 'city'] } }));
+    expect(seen[0].body).toEqual({ data: { type: 'profile', id: 'P1', attributes: { first_name: 'Ana', organization: null, location: { city: null } } } });
+  });
+
   test('update profile PATCHes the encoded id', async () => {
     const seen = stub({ replies: [{ status: 200, body: { data: { type: 'profile', id: 'P/1', attributes: {} } } }] });
     await updateProfile.run(context({ propsValue: { profile_id: 'P/1', first_name: 'Ana' } }));

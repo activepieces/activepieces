@@ -6,6 +6,8 @@ import { klaviyoApi, pathFor } from '../common/client';
 import { klaviyoInputs } from '../common/ai-props';
 import { klaviyoOutputSchemas } from '../common/output-schemas';
 
+const CLEARABLE_FIELDS = ['email', 'phone_number', 'external_id', 'anonymous_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image', 'address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip', 'latitude', 'longitude'];
+
 export const updateProfile = createAction({
   auth: klaviyoAuth,
   name: 'updateProfile',
@@ -121,6 +123,14 @@ export const updateProfile = createAction({
       description: 'Key/value pairs for custom profile properties',
       required: false,
     }),
+    clear_fields: Property.StaticMultiSelectDropdown({
+      displayName: 'Fields to Clear',
+      description: 'Empty fields keep their current value. Pick fields here to erase them on the profile.',
+      required: false,
+      options: {
+        options: CLEARABLE_FIELDS.map((field) => ({ label: field.replace(/_/g, ' '), value: field })),
+      },
+    }),
     include_subscriptions: Property.Checkbox({
       displayName: 'Include Subscriptions',
       description: 'Include subscription data in response',
@@ -137,10 +147,13 @@ export const updateProfile = createAction({
   async run({ auth, propsValue }) {
     const profileId = klaviyoInputs.requireText({ value: propsValue.profile_id, label: 'Profile Id' });
     const attributes: Record<string, unknown> = {};
+    const toClear = new Set((propsValue.clear_fields ?? []).map(String));
     const textFields: UpdateTextField[] = ['email', 'phone_number', 'external_id', 'anonymous_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image'];
     for (const field of textFields) {
       const value = propsValue[field];
-      if (value !== undefined) {
+      if (toClear.has(field)) {
+        attributes[field] = null;
+      } else if (hasValue(value)) {
         attributes[field] = value;
       }
     }
@@ -148,7 +161,9 @@ export const updateProfile = createAction({
     const locationFields: UpdateLocationField[] = ['address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip', 'latitude', 'longitude'];
     for (const field of locationFields) {
       const value = propsValue[field];
-      if (value !== undefined) {
+      if (toClear.has(field)) {
+        location[field] = null;
+      } else if (hasValue(value)) {
         location[field] = value;
       }
     }
@@ -172,6 +187,10 @@ export const updateProfile = createAction({
     return response.body;
   },
 });
+
+function hasValue(value: unknown): boolean {
+  return value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
+}
 
 type UpdateTextField = 'email' | 'phone_number' | 'external_id' | 'anonymous_id' | 'first_name' | 'last_name' | 'organization' | 'locale' | 'title' | 'image';
 
