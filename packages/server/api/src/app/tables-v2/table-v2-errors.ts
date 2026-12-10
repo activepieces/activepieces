@@ -26,6 +26,8 @@ function toRecordsError(error: unknown): unknown {
                 code: ErrorCode.TABLES_QUERY_TIMEOUT,
                 params: { message: 'This request took longer than the Tables time limit. Ask for fewer records, or try again.' },
             })
+        case UNIQUE_VIOLATION:
+            return conflict('A record with this id already exists in this Table.')
         default:
             return error
     }
@@ -33,6 +35,10 @@ function toRecordsError(error: unknown): unknown {
 
 function isLockNotAvailable(error: unknown): boolean {
     return postgresCodeOf(error) === LOCK_NOT_AVAILABLE
+}
+
+function isUniqueViolation(error: unknown): boolean {
+    return postgresCodeOf(error) === UNIQUE_VIOLATION
 }
 
 function postgresCodeOf(error: unknown): string | undefined {
@@ -94,6 +100,7 @@ export const tableV2Errors = {
     toRecordsError,
     isLockNotAvailable,
     tableNotFound,
+    isUniqueViolation,
     isDataException,
     invalidListRequest,
     invalidCursor,

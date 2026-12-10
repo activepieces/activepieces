@@ -122,7 +122,7 @@ export const tableV2RecordService = {
                     case RecordCountIncrease.INCREASED:
                         break
                 }
-                const rowsToInsert = castValuesPerRecordToInsert.map((values) => ({ id: apId(), values }))
+                const rowsToInsert = recordsToInsert.map((record, index) => ({ id: record.id ?? apId(), values: castValuesPerRecordToInsert[index] }))
                 const insertedRows = await dataTableDml.insertRows({
                     manager,
                     tableId: table.id,
@@ -283,7 +283,7 @@ type InsertParams = {
     projectId: string
     platformId: string
     tableExternalId: string
-    records: { fields: RecordFields }[]
+    records: { id?: string, fields: RecordFields }[]
     typecast: boolean
     source: TableV2RecordEventSource
     log: FastifyBaseLogger
