@@ -15,7 +15,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - **Limit** in Get Aggregation no longer defaults to 20. When it is empty, Fathom returns up to 500 grouped rows.
 - A pageview report in Get Aggregation with no site ID now fails before the request with "Site ID (for Pageviews) is required." instead of Fathom's 400.
 - **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the report's timezone (the site's, or the Timezone field when it is set), and a date alone in Date To means the end of that day.
-- **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. It needs a **Currency** (pick "None" for no value), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
+- **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. Its new **Currency** field is optional (empty means "None"), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
 - **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint.
 
 #### What you need to do
@@ -23,7 +23,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - If an AI agent or MCP setup called Get Aggregation as a tool, switch it to Get Pageview Stats or Get Event Stats.
 - If a step groups by `browser_version`, pick another grouping such as `browser`.
 - If a Get Aggregation step relied on the 20-row default, set Limit to 20.
-- Open each Create Event step, pick a Currency, and remap any later step that used its `id`, `site_id` or `created_at`.
+- Open each Create Event step, pick a Currency if the event carries a value, and remap any later step that used its `id`, `site_id` or `created_at`.
 
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 

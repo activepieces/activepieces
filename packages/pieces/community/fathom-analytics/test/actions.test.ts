@@ -77,15 +77,17 @@ describe('actions', () => {
     expect(sent().url.pathname).toBe('/v1/sites/A%20B%2F..');
   });
 
-  it('create_event posts the chosen currency to the currency endpoint and refuses a missing one', async () => {
+  it('create_event posts the chosen currency to the currency endpoint and sends none when it is empty', async () => {
     reply({ body: { object: 'event', name: 'Signup', currency: 'none' } });
     await run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup', currency: 'none' } });
     const { url, init } = sent();
     expect(url.pathname).toBe('/v1/sites/SITE/events/currency');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ name: 'Signup', currency: 'none' });
-    await expect(run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup' } })).rejects.toThrow('Currency is required.');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    reply({ body: { object: 'event', name: 'Signup', currency: 'none' } });
+    await run({ action: createEvent, propsValue: { site_id: 'SITE', name: 'Signup' } });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ name: 'Signup', currency: 'none' });
   });
 
   it('trims the API token before sending it', async () => {

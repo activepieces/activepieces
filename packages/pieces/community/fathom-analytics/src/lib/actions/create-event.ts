@@ -29,14 +29,14 @@ export const createEvent = createAction({
     }),
     currency: Property.StaticDropdown({
       displayName: 'Currency',
-      description: 'The currency of the event\'s value. Pick "None" when it carries no value.',
-      required: true,
+      description: 'The currency of the event\'s value. Leave empty or pick "None" when it carries no value.',
+      required: false,
       defaultValue: 'none',
       options: { options: CURRENCY_OPTIONS },
     }),
   },
   async run({ auth, propsValue }) {
-    const currency = fathomInput.requireText({ value: propsValue.currency, label: 'Currency' });
+    const currency = (propsValue.currency ?? '').trim() === '' ? 'none' : (propsValue.currency ?? '').trim();
     if (!CURRENCY_OPTIONS.some((option) => option.value === currency)) {
       throw new Error(`Currency "${currency}" is not valid. Use one of: ${CURRENCY_OPTIONS.map((option) => option.value).join(', ')}.`);
     }
