@@ -200,7 +200,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'scope',
-      size: 220,
+      size: 180,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
@@ -214,7 +214,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'owner',
-      size: 200,
+      size: 160,
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Owner')} icon={User} />
       ),
@@ -236,7 +236,7 @@ export default function PlatformConnectionsPage() {
     },
     {
       accessorKey: 'updated',
-      size: 150,
+      size: 120,
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
