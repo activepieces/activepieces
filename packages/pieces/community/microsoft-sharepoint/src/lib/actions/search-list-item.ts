@@ -11,7 +11,7 @@ export const findListItemAction = createAction({
   outputSchema: microsoftSharepointSearchListItemOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find List Item',
-  description: 'Finds a item in a list based on name.',
+  description: 'Finds items in a list by their exact title.',
   audience: 'both',
   aiMetadata: {
     description: 'Looks up items in a SharePoint list by exact Title match on a given site, returning the matching items with their fields. Use to resolve a list item ID (or confirm existence) before updating or deleting it. Read-only and idempotent; matches only the Title column, not arbitrary fields.',
@@ -22,7 +22,8 @@ export const findListItemAction = createAction({
     listId: microsoftSharePointCommon.listId,
     searchValue: Property.ShortText({
       displayName: 'Title',
-      description: 'Item title to search',
+      description: 'The exact title to match.',
+      placeholder: 'Quarterly report',
       required: true,
     }),
   },

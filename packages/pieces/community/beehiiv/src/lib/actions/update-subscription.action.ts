@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { customFields, publicationId, subscriptionId } from '../common/props';
 import { beehiivAuth } from '../common/auth';
 import { apiKeyOf, beehiivClient, pathFor } from '../common/client';
@@ -21,10 +21,15 @@ export const updateSubscriptionAction = createAction({
 	props: {
 		publicationId: publicationId,
 		subscriptionId: subscriptionId(true),
+		changes_info: Property.MarkDown({
+			value: 'Empty fields keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
 		tier: Property.StaticDropdown({
 			displayName: 'Subscription Tier',
-			description: 'Set the tier for this subscription.',
+			description: 'New tier for this subscriber.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Free', value: 'free' },
@@ -34,8 +39,10 @@ export const updateSubscriptionAction = createAction({
 		}),
 		stripe_customer_id: Property.ShortText({
 			displayName: 'Stripe Customer ID',
-			description: 'The Stripe Customer ID of the subscription.',
+			description: 'Links the subscriber to a Stripe customer.',
+			placeholder: 'cus_123',
 			required: false,
+			width: 'half',
 		}),
 		unsubscribe: Property.Checkbox({
 			displayName: 'Unsubscribe',
@@ -44,6 +51,22 @@ export const updateSubscriptionAction = createAction({
 		}),
 		custom_fields: customFields,
 	},
+	propertyGroups: [
+		{
+			key: 'subscriber',
+			display: 'section',
+			label: 'Subscriber',
+			icon: 'user',
+			props: ['publicationId', 'subscriptionId'],
+		},
+		{
+			key: 'changes',
+			display: 'section',
+			label: 'Changes',
+			icon: 'sliders',
+			props: ['changes_info', 'tier', 'stripe_customer_id', 'unsubscribe', 'custom_fields'],
+		},
+	],
 	async run(context) {
 		const { publicationId, subscriptionId, tier, stripe_customer_id, unsubscribe } = context.propsValue;
 

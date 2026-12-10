@@ -118,5 +118,16 @@
   "Last occurrence": "Last occurrence",
   "Keep only these columns": "Keep only these columns",
   "Remove these columns": "Remove these columns",
+  "CSV Input": "CSV入力",
+  "JSON Output": "JSON出力",
+  "JSON Input": "JSON入力",
+  "CSV Output": "CSV出力",
+  "Reading Options": "読み取りオプション",
+  "Spreadsheet Options": "スプレッドシートのオプション",
+  "Keep Rows Where": "次の条件で行を保持",
+  "Sort": "並べ替え",
+  "Duplicates": "重複",
+  "CSVs to Merge": "結合するCSV",
+  "Chunks": "チャンク",
   "CSV": "CSV"
 }

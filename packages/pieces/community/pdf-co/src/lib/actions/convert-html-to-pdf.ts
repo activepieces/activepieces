@@ -3,7 +3,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import { pdfCoAuth } from '../auth';
 import { pdfCoClient } from '../common/client';
 import { pdfCoJobs } from '../common/jobs';
-import { PDF_CO_DEFAULTS, pdfCoProps } from '../common/props';
+import { PAPER_SIZES, PDF_CO_DEFAULTS, pdfCoProps } from '../common/props';
 import { pdfCoOutputSchemas } from '../output-schemas';
 
 export const convertHtmlToPdf = createAction({
@@ -19,105 +19,110 @@ export const convertHtmlToPdf = createAction({
     },
     auth: pdfCoAuth,
     outputSchema: pdfCoOutputSchemas.legacyEdit,
+    propertyGroups: [
+        { key: 'content', display: 'section', label: 'Content', icon: 'code', props: ['html'] },
+        {
+            key: 'page',
+            display: 'section',
+            label: 'Page',
+            icon: 'sliders',
+            props: ['paperSize', 'orientation', 'customPaperSize', 'margins', 'printBackground', 'mediaType'],
+        },
+        { key: 'headerFooter', display: 'section', label: 'Header and Footer', icon: 'text', props: ['header', 'footer'] },
+    ],
     props: {
         html: Property.LongText({
             displayName: 'HTML Content',
-            description: 'The HTML code to convert to PDF.',
+            description: 'The HTML to turn into a PDF.',
             required: true,
-        }),
-        name: Property.ShortText({
-            displayName: 'Output File Name',
-            description: 'Desired name for the output PDF file (e.g., "result.pdf").',
-            required: false,
-        }),
-        margins: Property.ShortText({
-            displayName: 'Margins',
-            description: 'CSS style margins (e.g., "10px", "5mm 5mm 5mm 5mm" for top, right, bottom, left).',
-            required: false,
         }),
         paperSize: Property.StaticDropdown({
             displayName: 'Paper Size',
-            description: 'Select a standard paper size. For another size, fill Custom Paper Size below.',
+            description: 'Standard paper size. Empty: A4.',
             required: false,
             options: {
-                    disabled: false,
-                    placeholder: 'Select paper size',
-                    options: [
-                        { label: "A4 (Default)", value: "A4" },
-                        { label: "Letter", value: "Letter" },
-                        { label: "Legal", value: "Legal" },
-                        { label: "Tabloid", value: "Tabloid" },
-                        { label: "Ledger", value: "Ledger" },
-                        { label: "A0", value: "A0" },
-                        { label: "A1", value: "A1" },
-                        { label: "A2", value: "A2" },
-                        { label: "A3", value: "A3" },
-                        { label: "A5", value: "A5" },
-                        { label: "A6", value: "A6" },
-                    ] 
-                }
+                disabled: false,
+                options: PAPER_SIZES,
+            },
         }),
-        orientation: Property.StaticDropdown ({
+        orientation: Property.StaticDropdown({
             displayName: 'Orientation',
-            description: 'Set page orientation.',
+            description: 'Empty: Portrait.',
             required: false,
-            options:  {
-                    disabled: false,
-                    placeholder: 'Portrait (Default)',
-                    options: [
-                        { label: "Portrait (Default)", value: "Portrait" },
-                        { label: "Landscape", value: "Landscape" },
-                    ] ,
-                }
+            options: {
+                disabled: false,
+                options: [
+                    { label: 'Portrait', value: 'Portrait' },
+                    { label: 'Landscape', value: 'Landscape' },
+                ],
+            },
+        }),
+        customPaperSize: Property.ShortText({
+            displayName: 'Custom Paper Size',
+            description: 'Width and height with units. Overrides Paper Size.',
+            placeholder: '8.5in 11in',
+            required: false,
+            width: 'half',
+        }),
+        margins: Property.ShortText({
+            displayName: 'Margins',
+            description: 'One value for all sides, or top right bottom left.',
+            placeholder: '10mm',
+            required: false,
+            width: 'half',
         }),
         printBackground: Property.Checkbox({
-            displayName: 'Print Background ?',
-            description: 'Set to true to print background graphics and colors (default is true).',
+            displayName: 'Print Background',
+            description: 'Include background colors and images.',
             required: false,
             defaultValue: true,
         }),
         mediaType: Property.StaticDropdown({
             displayName: 'Media Type',
-            description: 'CSS media type to emulate.',
+            description: 'CSS media type to emulate. Empty: print.',
             required: false,
-            options:  {
-                    disabled: false,
-                    placeholder: 'print (Default)',
-                    options: [
-                        { label: "print (Default)", value: "print" },
-                        { label: "screen", value: "screen" },
-                        { label: "none", value: "none" },
-                    ],
-            }
+            options: {
+                disabled: false,
+                options: [
+                    { label: 'Print', value: 'print' },
+                    { label: 'Screen', value: 'screen' },
+                    { label: 'None', value: 'none' },
+                ],
+            },
         }),
         header: Property.LongText({
             displayName: 'Header HTML',
-            description: 'HTML content for the page header.',
+            description: 'HTML shown at the top of every page.',
             required: false,
         }),
         footer: Property.LongText({
             displayName: 'Footer HTML',
-            description: 'HTML content for the page footer.',
+            description: 'HTML shown at the bottom of every page.',
             required: false,
         }),
-        doNotWaitFullLoad:Property.Checkbox({
-            displayName:'Do not wait till full page load ?',
-            required:false
-        }),
-        expiration: Property.Number({
-            displayName: 'Output Link Expiration (minutes)',
-            description: 'Set the expiration time for the output link in minutes (default is 60).',
+        doNotWaitFullLoad: Property.Checkbox({
+            displayName: 'Skip Full Page Load',
+            description: 'Convert before every image and script has loaded. Faster.',
             required: false,
+            advanced: true,
         }),
         profiles: Property.Json({
             displayName: 'Profiles',
-            description: 'JSON object for additional configurations.',
+            description: 'Extra PDF.co options as JSON.',
             required: false,
+            advanced: true,
         }),
-        customPaperSize: Property.ShortText({
-            displayName: 'Custom Paper Size',
-            description: 'Width and height with units, e.g. "200mm 300mm" or "8.5in 11in". Overrides Paper Size when set.',
+        name: Property.ShortText({
+            displayName: 'Output File Name',
+            description: 'Name for the result file. Empty: PDF.co picks one.',
             required: false,
+            advanced: true,
+        }),
+        expiration: Property.Number({
+            displayName: 'Link Expiration',
+            description: 'Minutes the PDF.co result link stays valid. Default 60.',
+            required: false,
+            advanced: true,
         }),
         saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnExistingActions }),
     },

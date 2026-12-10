@@ -1,6 +1,36 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework'
 import { propsProcessor } from '../../src/lib/variables/props-processor'
 describe('Property Validation', () => {
+    describe('optional dynamic properties', () => {
+        it('should skip a null value instead of crashing', async () => {
+            const props = {
+                fields: Property.DynamicProperties({
+                    auth: PieceAuth.None(),
+                    displayName: 'Fields',
+                    required: false,
+                    refreshers: [],
+                    props: async () => ({}),
+                }),
+            }
+            const propertySettings = {
+                fields: {
+                    type: 'MANUAL',
+                    schema: {
+                        name: Property.ShortText({ displayName: 'Name', required: false }),
+                    },
+                },
+            }
+            const { processedInput, errors } = await propsProcessor.applyProcessorsAndValidators(
+                { fields: null },
+                props,
+                PieceAuth.None(),
+                false,
+                propertySettings as never,
+            )
+            expect(errors).toEqual({})
+            expect(processedInput.fields).toBeUndefined()
+        })
+    })
     describe('required properties', () => {
         it('should validate required string property', async () => {
             const props = {
@@ -671,5 +701,61 @@ describe('Property Validation', () => {
                 checkbox: ['Expected boolean, received: '],
             })
         })
+    })
+})
+
+describe('optional object inputs', () => {
+    const props = {
+        properties: Property.Object({ displayName: 'Properties', required: false }),
+        email: Property.ShortText({ displayName: 'Email', required: false }),
+    }
+    const run = (input: Record<string, unknown>): ReturnType<typeof propsProcessor.applyProcessorsAndValidators> => propsProcessor.applyProcessorsAndValidators(input, props, PieceAuth.None(), false, {})
+
+    it('fails on an optional object given invalid JSON instead of dropping it', async () => {
+        const { errors } = await run({ properties: '{"order_id": 1' })
+        expect(errors).toEqual({ properties: ['Expected object, received: {"order_id": 1'] })
+    })
+
+    it('fails on an optional object given an array instead of dropping it', async () => {
+        const { errors } = await run({ properties: [{ order_id: 1 }] })
+        expect(errors).toEqual({ properties: ['Expected object, received: [{"order_id":1}]'] })
+    })
+
+    it('still treats an empty optional object as not set', async () => {
+        const { errors, processedInput } = await run({ properties: '' })
+        expect(errors).toEqual({})
+        expect(processedInput.properties).toBeUndefined()
+    })
+
+    it('still parses a valid JSON string and passes empty, undefined, null and {} for an optional object', async () => {
+        expect((await run({ properties: '{"a":1}' })).processedInput.properties).toEqual({ a: 1 })
+        for (const value of ['', '   ', undefined, null, {}]) {
+            expect((await run({ properties: value })).errors).toEqual({})
+        }
+    })
+})
+
+describe('blank number inputs', () => {
+    const props = {
+        value: Property.Number({ displayName: 'Value', required: false }),
+        amount: Property.Number({ displayName: 'Amount', required: true }),
+    }
+    const run = (input: Record<string, unknown>): ReturnType<typeof propsProcessor.applyProcessorsAndValidators> => propsProcessor.applyProcessorsAndValidators(input, props, PieceAuth.None(), false, {})
+
+    it('treats a mapped value of only spaces as not set instead of 0', async () => {
+        const { errors, processedInput } = await run({ value: '   ', amount: 5 })
+        expect(errors).toEqual({})
+        expect(processedInput.value).toBeUndefined()
+    })
+
+    it('fails a required number given only spaces instead of running with 0', async () => {
+        const { errors } = await run({ amount: ' \n ' })
+        expect(errors.amount).toBeDefined()
+    })
+
+    it('still reads 0, a padded number and a numeric string', async () => {
+        const { processedInput } = await run({ value: ' 12.5 ', amount: '0' })
+        expect(processedInput.value).toBe(12.5)
+        expect(processedInput.amount).toBe(0)
     })
 })

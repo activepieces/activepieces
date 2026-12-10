@@ -11,7 +11,8 @@ The frame the web app renders every route inside. One shell, picked per route by
 frame: `project`, `builder` or `platform`. Route files set the handle from `shellHandles`, never by hand.
 
 **`AppSidebar`** (`components/sidebar/app-sidebar.tsx`) is the left rail for every shell. `mode="app"`
-renders `AppNav` (Chat, Agents, Explore, Impact, the projects list and the credits meter).
+renders `AppNav` (Chat, Agents, Explore, the projects list and the credits meter).
+Analytics (formerly Impact) lives in `PlatformNav`, admins only.
 `mode="platform"` renders `PlatformNav` (`components/sidebar/platform`), the platform-admin nav. It is
 the only nav that understands paid gating. Its groups and items are a literal built inline on every
 render, not a config.

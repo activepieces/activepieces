@@ -192,5 +192,8 @@
   "Data to send": "送信するデータ",
   "New Submission": "新しい提出",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "誰かがあなたのフォームに応答を送信したときにトリガーします。各フォームフィールドは、キーとして質問ラベルを使用して別のフィールドとして返されます。",
-  "Form": "フォーム"
+  "Markdown": "Markdown",
+  "Form": "フォーム",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform は、新しい送信が届くたびにそれぞれをこのフローに送信します。回答は質問名にちなんだフィールドとして渡されます（たとえば `your_message`）。また、`pretty` には各回答がテキストとして格納されます。",
+  "The form whose new submissions start this flow.": "このフローを開始する新しい送信があるフォーム。"
 }

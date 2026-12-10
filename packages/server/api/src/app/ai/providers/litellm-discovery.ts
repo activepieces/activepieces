@@ -124,6 +124,9 @@ function typeOfMode({ mode }: { mode: string | null | undefined }): AIProviderMo
     if (isNil(mode) || TEXT_MODES.includes(mode)) {
         return AIProviderModelType.TEXT
     }
+    if (mode === EMBEDDING_MODE) {
+        return AIProviderModelType.EMBEDDING
+    }
     return IMAGE_MODES.includes(mode) ? AIProviderModelType.IMAGE : undefined
 }
 
@@ -178,7 +181,8 @@ const OPENAI_PATH = '/v1'
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 const TEXT_MODES = ['chat', 'responses', 'completion']
 const IMAGE_MODES = ['image_generation', 'image_edit']
-const NO_MODELS_MESSAGE = 'LiteLLM returned no chat or image models. Check which models this key can use in LiteLLM, or add models by hand.'
+const EMBEDDING_MODE = 'embedding'
+const NO_MODELS_MESSAGE = 'LiteLLM returned no chat, image or embedding models. Check which models this key can use in LiteLLM, or add models by hand.'
 
 const ModelInfo = z.object({
     mode: z.string().nullish(),

@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "API voor afbeeldingen genereren voor banners en social media berichten",
+  "Create banners and social media images from templates.": "Banners en afbeeldingen voor sociale media maken op basis van sjablonen.",
   "Public API Key": "Publieke API-sleutel",
+  "Shown on your GenerateBanners account page.": "Wordt weergegeven op je GenerateBanners-accountpagina.",
   "Secret API Key": "Geheime API Sleutel",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nOm publieke en geheime API-sleutels van uw GenerateBanners te verkrijgen, kunt u de volgende stappen zetten:\n\n1. Ga naar de [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Meld u aan of log in op uw account.\n3. Ga naar uw [accountpagina](https://www.generatebanners.com/app/account).\n4. De publieke en geheime API-sleutels worden nu weergegeven, kopieer ze één voor één naar de juiste Activepieces velden.\n",
+  "Shown next to the public key; keep it private.": "Wordt weergegeven naast de openbare sleutel; houd deze privé.",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. Log in op [GenerateBanners](https://www.generatebanners.com/).\n2. Open je [accountpagina](https://www.generatebanners.com/app/account).\n3. Kopieer de openbare en geheime API-sleutels naar de onderstaande velden.\n",
   "Render Template": "Sjabloon weergeven",
-  "Render a GenerateBanners template": "Geef een GenerateBanners sjabloon weer",
+  "Create an image or PDF from one of your templates.": "Maak een afbeelding of PDF van een van je sjablonen.",
   "Template": "Sjabloon",
-  "File type": "Soort bestand",
-  "Variables": "Variabelen",
-  "Image (jpg)": "Afbeelding (jpg)",
-  "Image (png)": "Afbeelding (png)",
-  "Document (pdf)": "Document (pdf)"
+  "File Type": "Soort bestand",
+  "Template Fields": "Sjabloon velden",
+  "Its fields appear below once you pick one.": "De velden ervan verschijnen hieronder zodra je er een kiest.",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF-bestand"
 }

@@ -8,7 +8,7 @@ import {
 } from '@activepieces/pieces-common';
 import { JiraAuth } from '../../auth';
 import { isNil } from '@activepieces/pieces-framework';
-import { JiraSearchResponse } from './types';
+import { JiraSearchResponse, JiraUser } from './types';
 
 export async function sendJiraRequest(request: HttpRequest & { auth: JiraAuth }) {
 	return httpClient.sendRequest({
@@ -22,17 +22,19 @@ export async function sendJiraRequest(request: HttpRequest & { auth: JiraAuth })
 	});
 }
 
-export async function getUsers(auth: JiraAuth) {
+export async function getUsers({ auth, query }: { auth: JiraAuth; query?: string }): Promise<JiraUser[]> {
+	const search = query?.trim();
 	const response = await sendJiraRequest({
-		url: 'users/search',
+		url: search ? 'user/search' : 'users/search',
 		method: HttpMethod.GET,
-		auth: auth,
+		auth,
 		queryParams: {
-			maxResults: '1000',
+			maxResults: String(USERS_PAGE_SIZE),
+			...(search ? { query: search } : {}),
 		},
 	});
 
-	return response.body as any[];
+	return response.body as JiraUser[];
 }
 
 export async function getProjects(auth: JiraAuth): Promise<JiraProject[]> {
@@ -391,17 +393,40 @@ export function mapFieldNames(
   fields: Record<string, any>,
   fieldNames: Record<string, string>
 ) {
-  const mappedFields = {} as Record<string, any>;
-
-  for (const [fieldId, fieldValue] of Object.entries(fields)) {
-    const fieldName = fieldNames?.[fieldId];
-    if (fieldName) {
-      mappedFields[fieldName] = fieldValue;
-    } else {
-      // fallback in case field cannot be mapped (but this should not happen)
-      mappedFields[fieldId] = fieldValue;
-    }
-  }
-
-  return mappedFields;
+  const uniqueNames = uniqueFieldNames({ fieldNames: fieldNames ?? {} });
+  return Object.fromEntries(
+    Object.entries(fields).map(([fieldId, fieldValue]) => [uniqueNames[fieldId] ?? fieldId, fieldValue])
+  );
 }
+
+export function uniqueFieldNames({ fieldNames }: { fieldNames: Record<string, string> }): Record<string, string> {
+  const taken = new Set<string>();
+  return Object.fromEntries(
+    Object.keys(fieldNames)
+      .sort((a, b) => fieldIdOrder(a) - fieldIdOrder(b) || a.localeCompare(b))
+      .map((fieldId) => {
+        const name = fieldNames[fieldId];
+        const uniqueName = firstFreeName({ name, fieldId, taken });
+        taken.add(uniqueName);
+        return [fieldId, uniqueName];
+      })
+  );
+}
+
+function firstFreeName({ name, fieldId, taken }: { name: string; fieldId: string; taken: Set<string> }): string {
+  if (!taken.has(name)) {
+    return name;
+  }
+  const withId = `${name} (${fieldId})`;
+  let candidate = withId;
+  for (let suffix = 2; taken.has(candidate); suffix++) {
+    candidate = `${withId} ${suffix}`;
+  }
+  return candidate;
+}
+
+function fieldIdOrder(fieldId: string): number {
+  return fieldId.startsWith('customfield_') ? Number(fieldId.slice('customfield_'.length)) : -1;
+}
+
+export const USERS_PAGE_SIZE = 1000;

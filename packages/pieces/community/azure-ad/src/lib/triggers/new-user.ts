@@ -6,7 +6,7 @@ import {
 } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
 import { azureAdAuth } from '../auth';
-import { fetchGraphDeltaChanges } from '../common';
+import { fetchGraphDeltaChanges, fetchNewestDirectoryObjects } from '../common';
 
 const STORE_KEY = '_delta_link_new_user';
 const USER_SELECT =
@@ -46,7 +46,11 @@ export const newUserTrigger = createTrigger({
         await context.store.delete(STORE_KEY);
     },
     async test(context) {
-        return await pollingHelper.test(polling, context);
+        return fetchNewestDirectoryObjects<GraphUser>({
+            accessToken: context.auth.access_token,
+            path: '/users',
+            select: USER_SELECT,
+        });
     },
     async run(context) {
         return await pollingHelper.poll(polling, context);

@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { newContact } from './lib/triggers/new-contact';
@@ -15,7 +14,7 @@ import { addNoteAction } from './lib/actions/add-note';
 import { addTagsToRecordAction } from './lib/actions/add-tags-to-record';
 import { uploadAttachmentAction } from './lib/actions/upload-attachment';
 import { zohoAiActions } from './lib/actions/ai';
-import { customApiAuthHeaders, getApiDomain, readField } from './lib/common/client';
+import { zohoCrmCustomApiCall } from './lib/actions/custom-api-call';
 import { zohoCrmAuth } from './lib/auth';
 
 export const zohoCrm = createPiece({
@@ -39,21 +38,7 @@ export const zohoCrm = createPiece({
     addTagsToRecordAction,
     uploadAttachmentAction,
     ...zohoAiActions,
-    createCustomApiCallAction({
-      baseUrl: (auth) => {
-        if (!auth) {
-          return '';
-        }
-        try {
-          return `${getApiDomain(auth)}/crm/v3`;
-        } catch {
-          return '';
-        }
-      },
-
-      auth: zohoCrmAuth,
-      authMapping: async (auth, propsValue) => customApiAuthHeaders({ auth, url: readField({ value: propsValue['url'], key: 'url' }) }),
-    }),
+    zohoCrmCustomApiCall,
   ],
   triggers: [newContact, newRecordTrigger, updatedRecordTrigger],
 });

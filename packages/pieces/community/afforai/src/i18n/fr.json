@@ -1,11 +1,16 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "Vous aide à rechercher, résumer et traduire les connaissances à partir de centaines de documents afin de vous aider à réaliser des recherches dignes de confiance.",
-  "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ": "\n  To obtain your API Key, follow these steps:\n  1. Log in to your Afforai account.\n  2. Navigate to **API** section on left panel.\n  3. On the top-right, you can find you API key.\n  ",
+  "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "Pour obtenir votre clé API :\n1. Connectez-vous à votre compte Afforai.\n2. Ouvrez **API** dans le panneau de gauche.\n3. Copiez la clé API affichée en haut à droite.",
   "Ask Chatbot": "Demander à Chatbot",
-  "Gets AI-generated completions for a given chatbot.": "Récupère les complétions générées par AI pour un chatbot donné.",
+  "Ask one of your Afforai chatbots a question and get its answer.": "Posez une question à l'un de vos chatbots Afforai et obtenez sa réponse.",
   "Chatbot ID": "ID Chatbot",
   "Chat History": "Historique du chat",
-  "AI should search more deeply for information in the given files ?": "Amnesty International devrait rechercher plus en profondeur les informations dans les fichiers donnés ?",
-  "AI to search for information on Google?": "AI pour rechercher des informations sur Google ?",
-  "You can find Chatbot ID by clicking settings button under **Actions** for given chatbot.": "Vous pouvez trouver l'ID de Chatbot en cliquant sur le bouton Paramètres sous **Actions** pour un chatbot donné."
+  "Deep File Search": "Recherche approfondie de fichiers",
+  "Google Search": "Recherche Google",
+  "Find it in Afforai under the chatbot's Actions menu > Settings.": "Trouvez-le dans Afforai dans le menu Actions du chatbot > Paramètres.",
+  "One row per message, oldest first.": "Une ligne par message, du plus ancien au plus récent.",
+  "Search the chatbot's files more thoroughly before answering.": "Recherchez plus en profondeur dans les fichiers du chatbot avant de répondre.",
+  "Also look for answers on Google, not only in the chatbot's files.": "Cherchez aussi des réponses sur Google, pas seulement dans les fichiers du chatbot.",
+  "Conversation": "Conversation",
+  "Search Options": "Options de recherche"
 }

@@ -1,7 +1,17 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
 import { enrichlayerApiCall } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "count",
+      "label": "Job Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getJobCount = createAction({
   name: 'get_job_count',
@@ -10,6 +20,8 @@ export const getJobCount = createAction({
   description:
     'Count the number of jobs posted by a company (2 credits)',
   audience: 'both',
+  classification: 'READ',
+  outputSchema,
   aiMetadata: {
     description:
       'Return only the number of job postings from a company matching optional filters (keyword, job type, experience level, recency, flexibility), not the listings themselves. Read-only and safe to retry. Use when you need a hiring-volume metric; to retrieve the actual postings use Search Company Jobs. Requires the company search_id from a company profile lookup.',
@@ -33,7 +45,7 @@ export const getJobCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Full-time', value: 'full-time' },
           { label: 'Part-time', value: 'part-time' },
           { label: 'Contract', value: 'contract' },
@@ -49,7 +61,7 @@ export const getJobCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Internship', value: 'internship' },
           { label: 'Entry Level', value: 'entry_level' },
           { label: 'Associate', value: 'associate' },
@@ -64,7 +76,7 @@ export const getJobCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anytime (default)', value: 'anytime' },
+          { label: 'Anytime', value: 'anytime' },
           { label: 'Yesterday', value: 'yesterday' },
           { label: 'Past Week', value: 'past-week' },
           { label: 'Past Month', value: 'past-month' },
@@ -77,7 +89,7 @@ export const getJobCount = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Anything (default)', value: 'anything' },
+          { label: 'Anything', value: 'anything' },
           { label: 'Remote', value: 'remote' },
           { label: 'On-site', value: 'on-site' },
           { label: 'Hybrid', value: 'hybrid' },
@@ -92,10 +104,10 @@ export const getJobCount = createAction({
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.JOB_COUNT,
-      {
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.JOB_COUNT,
+      queryParams: {
         search_id: context.propsValue.search_id,
         keyword: context.propsValue.keyword,
         job_type: context.propsValue.job_type,
@@ -104,6 +116,6 @@ export const getJobCount = createAction({
         flexibility: context.propsValue.flexibility,
         geo_id: context.propsValue.geo_id,
       },
-    );
+    });
   },
 });

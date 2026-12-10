@@ -16,6 +16,8 @@
   "Tables": "Tablas",
   "Query": "Consulta",
   "Arguments": "Argumentos",
+  "Output Format": "Formato de salida",
+  "File Options": "Opciones de archivo",
   "SQL Query": "Consulta SQL",
   "Parameters": "Parámetros",
   "Rows": "Rows",
@@ -27,6 +29,7 @@
   "List of tables to create in the database": "Lista de tablas a crear en la base de datos",
   "Please use $1, $2, etc. for parameterized queries to avoid SQL injection.": "Utilice $1, $2, etc. para consultas parametrizadas para evitar la inyección SQL.",
   "Arguments to be used in the query": "Argumentos a usar en la consulta",
+  "Return rows inline, or write them to a file (best for large results).": "Devuelve las filas en línea, o escríbelas en un archivo (mejor para resultados grandes).",
   "A JSON object mapping each table name to its rows, e.g. {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Columns come from the row keys and types are detected from the values; a nested object stays one STRUCT column, queried with dot notation (meta.city). Each table needs at least one row.": "Un objeto JSON que asigna a cada nombre de tabla sus filas, por ejemplo {\"orders\": [{\"id\": 1, \"total\": 9.5}], \"customers\": [{\"id\": 1, \"name\": \"Ann\"}]}. Las columnas provienen de las claves de las filas y los tipos se detectan a partir de los valores; un objeto anidado sigue siendo una columna STRUCT, consultada con notación de punto (meta.city). Cada tabla necesita al menos una fila.",
   "One DuckDB SQL statement over the tables above, e.g. SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Quote table or column names that are not plain identifiers with double quotes.": "Una sola instrucción SQL de DuckDB sobre las tablas anteriores, por ejemplo SELECT c.name, sum(o.total) AS spent FROM orders o JOIN customers c ON c.id = o.customer_id GROUP BY ALL. Encierra entre comillas dobles los nombres de tablas o columnas que no sean identificadores simples.",
   "A JSON array of values bound to $1, $2, … in the query, in order, e.g. [\"IN\", 10, null]. Strings, numbers, booleans or null.": "Un array JSON de valores vinculados a $1, $2, … en la consulta, en orden, por ejemplo [\"IN\", 10, null]. Cadenas, números, booleanos o null.",
@@ -38,6 +41,9 @@
   "A JSON array of row objects. May be empty.": "Un array JSON de objetos de fila. Puede estar vacío.",
   "Column names that identify a duplicate, e.g. [\"email\"]. Leave empty to treat only fully identical rows as duplicates.": "Nombres de columnas que identifican un duplicado, por ejemplo [\"email\"]. Déjalo vacío para tratar solo como duplicadas las filas completamente idénticas.",
   "Which occurrence of each duplicate group to keep, by position in rows. Defaults to first.": "Qué ocurrencia de cada grupo duplicado conservar, por posición en las filas. El valor predeterminado es la primera.",
+  "Rows (default)": "Filas (predeterminado)",
+  "JSON file": "Archivo JSON",
+  "CSV file": "Archivo CSV",
   "First": "Primera",
   "Last": "Última"
 }
