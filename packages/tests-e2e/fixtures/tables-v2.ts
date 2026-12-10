@@ -28,6 +28,16 @@ export const test = base.extend<{ tablesV2: TablesV2 }>({
         });
         return { externalId: table.externalId, recordIds: inserted.records.map((record) => record.id) };
       },
+      readRecordIds: async ({ tableExternalId }) => {
+        const page = await callTableApi<{ data: SeededRecord[] }>({
+          request,
+          session,
+          method: 'POST',
+          path: `/${tableExternalId}/records/list`,
+          data: { limit: 10 },
+        });
+        return page.data.map((record) => record.id);
+      },
       readValues: async ({ tableExternalId }) => {
         const page = await callTableApi<{ data: SeededRecord[] }>({
           request,
@@ -80,6 +90,7 @@ export type SeededTable = { externalId: string; recordIds: string[] };
 export type TablesV2 = {
   seedTable: () => Promise<SeededTable>;
   readValues: (params: { tableExternalId: string }) => Promise<CellValues[]>;
+  readRecordIds: (params: { tableExternalId: string }) => Promise<string[]>;
 };
 
 export const TABLES_V2_SEEDED_VALUES = SEEDED_VALUES;
