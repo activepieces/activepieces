@@ -17,7 +17,7 @@ export const aiSearchTickets = createAction({
   outputSchema: freshserviceSchemas.ticketList,
   aiMetadata: {
     description:
-      'Finds Freshservice tickets. With a query, uses the ticket filter syntax, e.g. "status:2 AND priority:4", "agent_id:123", "requester_id:456", "created_at:>\'2026-01-01\'" (30 per page, at most 10 pages). Without a query, lists tickets newest first; by default Freshservice only returns tickets created in the last 30 days, so pass updated_since (ISO date) to reach older tickets. Use page to continue while has_more is true. Read-only and idempotent.',
+      'Finds Freshservice tickets. With a query, uses the ticket filter syntax, e.g. "status:2 AND priority:4", "agent_id:123", "requester_id:456", "created_at:>\'2026-01-01\'" (:> means on or after, :< on or before; 30 per page, at most 10 pages). In accounts with workspaces, only tickets of the primary workspace are returned. Without a query, lists tickets newest first; by default Freshservice only returns tickets created in the last 30 days, so pass updated_since (ISO date) to reach older tickets. Use page to continue while has_more is true. Read-only and idempotent.',
     idempotent: true,
   },
   props: {

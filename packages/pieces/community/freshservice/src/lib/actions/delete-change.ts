@@ -22,6 +22,6 @@ export const deleteChange = createAction({
   async run(context) {
     await freshserviceDelete({ auth: context.auth, endpoint: `changes/${context.propsValue.change_id}`, resourceLabel: 'change' });
 
-    return { success: true, id: context.propsValue.change_id };
+    return { success: true, id: Number(context.propsValue.change_id) };
   },
 });
