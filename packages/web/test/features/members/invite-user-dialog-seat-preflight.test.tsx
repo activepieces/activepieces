@@ -8,6 +8,7 @@ import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  t: vi.fn((key: string, _values?: Record<string, unknown>) => key),
   emailsToEnter: [] as string[],
   ensureSeatsAvailable: vi.fn((_additionalSeats: number) => false),
   invite: vi.fn(async ({ email }: { email: string }) => ({
@@ -17,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('i18next', () => ({ t: mocks.t }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -45,6 +46,7 @@ vi.mock('@/hooks/platform-hooks', () => ({
         name: 'Acme',
         plan: { projectRolesEnabled: true },
       },
+      refetch: async () => undefined,
     }),
     useNewMemberSettings: () => ({
       activeDefaultProjectIds: [],
@@ -200,5 +202,70 @@ describe('InviteUserDialog seat preflight on a project invite at the seat cap', 
 
     expect(mocks.ensureSeatsAvailable).toHaveBeenCalledWith(1);
     expect(mocks.invite).not.toHaveBeenCalled();
+  });
+});
+
+describe('InviteUserDialog retry after a partial invite', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('keeps the retry button when the retry hits the seat limit', async () => {
+    mocks.ensureSeatsAvailable.mockReturnValue(true);
+    mocks.invite
+      .mockResolvedValueOnce({
+        id: 'inv-a',
+        email: 'a@acme.com',
+        status: InvitationStatus.PENDING,
+        link: 'https://acme.com/invite/a',
+      } as never)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce(
+        Object.assign(new Error('quota'), {
+          isAxiosError: true,
+          response: { data: { code: 'QUOTA_EXCEEDED' } },
+        }),
+      );
+
+    await submitEmails(['a@acme.com', 'b@acme.com']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(3));
+
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    // eslint-disable-next-line jest-dom/prefer-in-document
+    expect(retry).toBeTruthy();
+  });
+});
+
+describe('InviteUserDialog counts after a partial invite', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('counts the first run and the retry together', async () => {
+    mocks.ensureSeatsAvailable.mockReturnValue(true);
+    mocks.invite
+      .mockResolvedValueOnce({
+        id: 'inv-a',
+        email: 'a@acme.com',
+        status: InvitationStatus.PENDING,
+      } as never)
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce({
+        id: 'inv-b',
+        email: 'b@acme.com',
+        status: InvitationStatus.PENDING,
+      } as never);
+
+    await submitEmails(['a@acme.com', 'b@acme.com']);
+    await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(2));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    await vi.waitFor(() => expect(mocks.invite).toHaveBeenCalledTimes(3));
+
+    await vi.waitFor(() =>
+      expect(mocks.t).toHaveBeenCalledWith('invitationsSentCount', {
+        count: 2,
+      }),
+    );
   });
 });

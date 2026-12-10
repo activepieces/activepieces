@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "バナーやソーシャルメディア投稿用の画像生成API",
+  "Create banners and social media images from templates.": "テンプレートからバナーやソーシャルメディア画像を作成します。",
   "Public API Key": "パブリック API キー",
+  "Shown on your GenerateBanners account page.": "GenerateBanners のアカウントページに表示されます。",
   "Secret API Key": "シークレットAPIキー",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
+  "Shown next to the public key; keep it private.": "公開キーの横に表示されます。秘密にしてください。",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. [GenerateBanners](https://www.generatebanners.com/) にログインします。\n2. [アカウントページ](https://www.generatebanners.com/app/account) を開きます。\n3. 公開 API キーと秘密 API キーを下のフィールドにコピーします。\n",
   "Render Template": "テンプレートをレンダリング",
-  "Render a GenerateBanners template": "GenerateBannersテンプレートをレンダリングする",
+  "Create an image or PDF from one of your templates.": "テンプレートのいずれかから画像または PDF を作成します。",
   "Template": "テンプレート",
-  "File type": "ファイルの種類",
-  "Variables": "変数",
-  "Image (jpg)": "画像 (jpg)",
-  "Image (png)": "画像 (png)",
-  "Document (pdf)": "ドキュメント (pdf)"
+  "File Type": "ファイルの種類",
+  "Template Fields": "テンプレートフィールド",
+  "Its fields appear below once you pick one.": "選択すると、そのフィールドが下に表示されます。",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }

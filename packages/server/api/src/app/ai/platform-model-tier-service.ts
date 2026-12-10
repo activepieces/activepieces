@@ -60,12 +60,7 @@ export const platformModelTierService = {
     async create({ platformId, request }: { platformId: PlatformId, request: CreatePlatformModelTierRequest }): Promise<PlatformModelTier> {
         return withNameConflictAsValidation(() => transaction(async (manager) => {
             await lockPlatform({ manager, platformId })
-            await assertEntriesValid({ manager, platformId, entries: request.entries })
-            const live = await listLive({ platformId, manager })
-            if (live.length >= MAX_LIVE_TIERS) {
-                throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `A platform can have at most ${MAX_LIVE_TIERS} tiers` } })
-            }
-            assertNameIsFree({ live, name: request.name })
+            const live = await assertCanCreate({ manager, platformId, request })
             const isFirstTier = live.length === 0
             const position = live.reduce((max, tier) => Math.max(max, tier.position + 1), 0)
             return tierRepo(manager).save({
@@ -85,16 +80,16 @@ export const platformModelTierService = {
         }))
     },
 
+    async assertCanSave({ platformId, id, request }: { platformId: PlatformId, id?: string, request: CreatePlatformModelTierRequest | UpdatePlatformModelTierRequest }): Promise<void> {
+        await transaction(async (manager) => {
+            await (isNil(id) ? assertCanCreate({ manager, platformId, request: request as CreatePlatformModelTierRequest }) : assertCanUpdate({ manager, platformId, id, request }))
+        })
+    },
+
     async update({ platformId, id, request }: { platformId: PlatformId, id: string, request: UpdatePlatformModelTierRequest }): Promise<PlatformModelTier> {
         return withNameConflictAsValidation(() => transaction(async (manager) => {
             await lockPlatform({ manager, platformId })
-            const tier = await getLiveOrThrow({ manager, platformId, id })
-            if (!isNil(request.name)) {
-                assertNameIsFree({ live: await listLive({ platformId, manager }), name: request.name, exceptId: id })
-            }
-            if (!isNil(request.entries)) {
-                await assertEntriesValid({ manager, platformId, entries: request.entries })
-            }
+            const tier = await assertCanUpdate({ manager, platformId, id, request })
             if (request.isDefault === true && !tier.isDefault) {
                 await tierRepo(manager).update({ platformId, isDefault: true }, { isDefault: false })
             }
@@ -401,6 +396,27 @@ async function getLiveOrThrow({ platformId, id, manager }: { platformId: Platfor
     const tier = await tierRepo(manager).findOneBy({ platformId, id })
     if (isNil(tier)) {
         throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityId: id, entityType: 'platform_model_tier' } })
+    }
+    return tier
+}
+
+async function assertCanCreate({ manager, platformId, request }: { manager: EntityManager, platformId: PlatformId, request: CreatePlatformModelTierRequest }): Promise<PlatformModelTier[]> {
+    await assertEntriesValid({ manager, platformId, entries: request.entries })
+    const live = await listLive({ platformId, manager })
+    if (live.length >= MAX_LIVE_TIERS) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `A platform can have at most ${MAX_LIVE_TIERS} tiers` } })
+    }
+    assertNameIsFree({ live, name: request.name })
+    return live
+}
+
+async function assertCanUpdate({ manager, platformId, id, request }: { manager: EntityManager, platformId: PlatformId, id: string, request: UpdatePlatformModelTierRequest }): Promise<PlatformModelTier> {
+    const tier = await getLiveOrThrow({ manager, platformId, id })
+    if (!isNil(request.name)) {
+        assertNameIsFree({ live: await listLive({ platformId, manager }), name: request.name, exceptId: id })
+    }
+    if (!isNil(request.entries)) {
+        await assertEntriesValid({ manager, platformId, entries: request.entries })
     }
     return tier
 }

@@ -1,14 +1,14 @@
 import { chunk, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentToolClassification, apErrorOf, BatchItemResult, ExecutePieceToolResponse, KnowledgeBaseSourceType, ResolvedAgentFlowTool } from '@activepieces/shared'
+import { AgentKnowledgeBaseTool, AgentPieceTool, AgentPieceToolMetadata, agentReceiptTitle, agentToolClassification, apErrorOf, BatchItemResult, ExecutePieceToolResponse, KnowledgeBaseSourceType, ResolvedAgentFlowTool } from '@activepieces/shared'
 import { jsonSchema, JSONSchema7, tool, ToolSet } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
-import { AgentEventEmitter, extractUserFacingError, isSuccessResult, TaintState, truncateForCard } from './tool-primitives'
+import { AgentEventEmitter, extractUserFacingError, isSuccessResult, receiptTitleFields, TaintState, truncateForCard } from './tool-primitives'
 
 export const MAX_BATCH_SIZE = 100
 const MAX_CONFIGURED_TOOL_CALLS = 50
 export const MAX_IDENTICAL_ACTION_FAILURES = 2
-export async function executeBatchAction({ executeTool, eventEmitter, toolCallId, pieceName, actionName, items, description }: {
+export async function executeBatchAction({ executeTool, eventEmitter, toolCallId, pieceName, actionName, items, description, abortSignal }: {
     executeTool: (toolName: string, toolInput: Record<string, unknown>) => Promise<unknown>
     eventEmitter: AgentEventEmitter
     toolCallId: string
@@ -16,6 +16,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     actionName: string
     items: Record<string, unknown>[]
     description?: string
+    abortSignal?: AbortSignal
 }): Promise<unknown> {
     const total = items.length
     const label = description ?? `Processing ${total} ${total === 1 ? 'item' : 'items'}`
@@ -26,6 +27,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     function pushProgress({ done }: { done: boolean }): void {
         eventEmitter.emitToolProgress({
             toolCallId,
+            pieceName,
             data: {
                 label,
                 total,
@@ -48,7 +50,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
     const chunks = chunk(items, CONCURRENCY_LIMIT)
     let itemOffset = 0
     for (const batch of chunks) {
-        if (stoppedEarly) break
+        if (stoppedEarly || abortSignal?.aborted) break
         const batchResults = await Promise.all(
             batch.map(async (item, offset) => {
                 const idx = itemOffset + offset
@@ -79,6 +81,7 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
         pushProgress({ done: stoppedEarly || itemOffset >= items.length })
     }
 
+    const aborted = abortSignal?.aborted === true && results.length < total
     const failureSummary = failed > 0
         ? results
             .filter((r) => !r.success)
@@ -92,17 +95,18 @@ export async function executeBatchAction({ executeTool, eventEmitter, toolCallId
         completed: results.length,
         succeeded,
         failed,
-        done: true,
+        done: !aborted,
         results,
     }
 
     const skipped = total - results.length
+    const stopReason = aborted ? 'the user stopped it' : `${CONSECUTIVE_FAILURE_LIMIT} consecutive failures`
 
     return {
         content: [{
             type: 'text',
-            text: `Batch complete: ${succeeded}/${total} succeeded, ${failed} failed.`
-                + (skipped > 0 ? ` Stopped early after ${CONSECUTIVE_FAILURE_LIMIT} consecutive failures (${skipped} items skipped).` : '')
+            text: `Batch ${aborted ? 'stopped' : 'complete'}: ${succeeded}/${total} succeeded, ${failed} failed.`
+                + (skipped > 0 ? ` Stopped early because ${stopReason} (${skipped} items skipped).` : '')
                 + (failed > 0 ? `\n\nFailed items:\n${failureSummary}` : ''),
         }],
         batchProgress,
@@ -123,8 +127,9 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
             description: `Run the "${configured.pieceMetadata.actionName}" action of ${configured.pieceMetadata.pieceName.replace('@activepieces/piece-', '')}. Describe what it should do, including any values it needs; the inputs are worked out from that. Fields the flow author pinned keep their value whatever you ask for. Returns the action's own output, or why it failed.`,
             inputSchema: z.object({
                 instruction: z.string().describe('What this action should do, including any values it needs, in plain language'),
+                ...receiptTitleFields,
             }),
-            execute: async ({ instruction }, options) => {
+            execute: async ({ instruction, resultTitle }, options) => {
                 callsMade += 1
                 if (callsMade > MAX_CONFIGURED_TOOL_CALLS) {
                     log.warn({ tool: { name: configured.toolName }, callsMade }, '[configuredPieceTool] Refused, this run has already run enough actions')
@@ -144,6 +149,7 @@ export function createConfiguredPieceTools({ tools, runPieceTool, taintState, ev
                     eventEmitter.emitActionReceipt({
                         toolCallId: options.toolCallId,
                         actionDisplayName: data.actionDisplayName ?? configured.pieceMetadata.actionName,
+                        ...spreadIfDefined('title', agentReceiptTitle.of(resultTitle)),
                         pieceName: configured.pieceMetadata.pieceName,
                         ...spreadIfDefined('connectionLabel', data.connectionLabel),
                         status: succeeded ? 'success' : 'failed',

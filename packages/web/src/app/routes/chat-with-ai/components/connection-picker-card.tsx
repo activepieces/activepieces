@@ -6,20 +6,18 @@ import {
 } from '@activepieces/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Check, Plus, RefreshCw } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
 import { Button } from '@/components/ui/button';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { chatApi } from '@/features/chat/lib/chat-api';
 import { appConnectionsApi } from '@/features/connections/api/app-connections';
 import { piecesHooks } from '@/features/pieces';
 import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { authenticationSession } from '@/lib/authentication-session';
-import { cn } from '@/lib/utils';
 
 import {
   ConnectionPickerData,
@@ -29,16 +27,28 @@ import {
 } from '../lib/message-parsers';
 import { useConversationId } from '../lib/use-conversation-id';
 
-import { InteractiveCardShell } from './interactive-card-shell';
+import { AskCard } from './chat-ui/ask-card';
+import { CardFooter } from './chat-ui/card-footer';
+import { ChoiceRow, ChoiceText } from './chat-ui/choice-row';
+import {
+  matchesQuery,
+  OneRowCard,
+  PICKER_SEARCH_MIN,
+  PickerLink,
+  PickerNoMatch,
+  PickerSearch,
+} from './chat-ui/picker-parts';
+import { StatusCardHeader, StatusCardTile } from './chat-ui/status-card';
+import { useRovingFocus } from './chat-ui/use-roving-focus';
+
+const RECONNECTED_VISIBLE_MS = 2000;
 
 type PickerConnection = NonNullable<
   ConnectionPickerData['connections']
 >[number];
 
-function connectionStatusLabel(status: AppConnectionStatus): string | null {
-  if (status === AppConnectionStatus.ERROR) return t('Expired');
-  if (status === AppConnectionStatus.MISSING) return t('Missing');
-  return null;
+function connectionStatusLabel(status: AppConnectionStatus): string {
+  return status === AppConnectionStatus.MISSING ? t('Missing') : t('Expired');
 }
 
 function SelectedState({
@@ -84,10 +94,12 @@ function useLiveConnections({
   connections,
   pieceName,
   enabled,
+  refreshKey,
 }: {
   connections: ConnectionPickerData['connections'];
   pieceName: string;
   enabled: boolean;
+  refreshKey: number;
 }): {
   statuses: Record<string, AppConnectionStatus>;
   fullConnections: Record<string, AppConnectionWithoutSensitiveData>;
@@ -150,7 +162,7 @@ function useLiveConnections({
     return () => {
       cancelled = true;
     };
-  }, [projectIdsKey, pieceName, enabled]);
+  }, [projectIdsKey, pieceName, enabled, refreshKey]);
 
   return { statuses, fullConnections: fullConnectionsRef.current, isLoading };
 }
@@ -172,17 +184,19 @@ export function ConnectionPickerCard({
     data: fetchedConnections,
     isLoading: isFetchingConnections,
     isError: connectionsFailed,
+    isFetching: isRefetchingConnections,
+    refetch: refetchConnections,
   } = useQuery({
     queryKey: ['chat-picker-connections', conversationId, pieceName],
     queryFn: async () => {
-      const { connections, reconnectOnly } = await chatApi.getPickerConnections(
-        {
+      const { connections, reconnectOnly, projectId } =
+        await chatApi.getPickerConnections({
           conversationId: conversationId!,
           pieceName,
-        },
-      );
+        });
       return {
         reconnectOnly,
+        pinnedProjectId: projectId ?? null,
         connections: connections.map((c) => ({
           ...c,
           status: c.status as AppConnectionStatus,
@@ -190,19 +204,26 @@ export function ConnectionPickerCard({
       };
     },
     enabled: shouldFetch,
+    retry: false,
   });
 
-  const resolvedConnections =
-    picker.connections ?? fetchedConnections?.connections ?? [];
+  const [added, setAdded] = useState<PickerConnection[]>([]);
   const reconnectOnly = fetchedConnections?.reconnectOnly ?? false;
   const filteredPicker = useMemo(() => {
+    const listed = picker.connections ?? fetchedConnections?.connections ?? [];
+    const resolvedConnections = [
+      ...listed,
+      ...added.filter(
+        (a) => !listed.some((c) => c.externalId === a.externalId),
+      ),
+    ];
     if (!selectedProjectId)
       return { ...picker, connections: resolvedConnections };
     const filtered = resolvedConnections.filter(
       (c) => c.projectId === selectedProjectId,
     );
     return { ...picker, connections: filtered };
-  }, [picker, resolvedConnections, selectedProjectId]);
+  }, [picker, fetchedConnections, added, selectedProjectId]);
   const { pieceModel, isLoading: isPieceLoading } = piecesHooks.usePiece({
     name: pieceName,
   });
@@ -217,6 +238,10 @@ export function ConnectionPickerCard({
   const [userSelectedExternalId, setUserSelectedExternalId] = useState<
     string | null
   >(null);
+  const [resolveOnSave, setResolveOnSave] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [reconnectedId, setReconnectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
 
   const {
     statuses: liveStatuses,
@@ -226,34 +251,61 @@ export function ConnectionPickerCard({
     connections: filteredPicker.connections,
     pieceName,
     enabled: isInteractive && !selectedConnection,
+    refreshKey,
   });
 
+  useEffect(() => {
+    if (!reconnectedId) return;
+    const timer = setTimeout(
+      () => setReconnectedId(null),
+      RECONNECTED_VISIBLE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [reconnectedId]);
+
   const statusOf = (conn: PickerConnection): AppConnectionStatus =>
-    liveStatuses[conn.externalId] ?? conn.status;
+    conn.externalId === reconnectedId
+      ? AppConnectionStatus.ACTIVE
+      : liveStatuses[conn.externalId] ?? conn.status;
 
   const healthyConnections = filteredPicker.connections.filter((c) =>
     isConnectionHealthy(statusOf(c)),
   );
 
-  const defaultExternalId = useMemo(
-    () =>
-      pickDefaultConnectionExternalId({
-        healthy: healthyConnections,
-        updatedByExternalId: Object.fromEntries(
-          healthyConnections.map((c) => [
-            c.externalId,
-            fullConnections[c.externalId]?.updated,
-          ]),
-        ),
-      }),
-    [healthyConnections, fullConnections],
-  );
+  const defaultExternalId = pickDefaultConnectionExternalId({
+    healthy: healthyConnections,
+    updatedByExternalId: Object.fromEntries(
+      healthyConnections.map((c) => [
+        c.externalId,
+        fullConnections[c.externalId]?.updated,
+      ]),
+    ),
+  });
 
   const selectedExternalId =
     userSelectedExternalId &&
     healthyConnections.some((c) => c.externalId === userSelectedExternalId)
       ? userSelectedExternalId
       : defaultExternalId;
+
+  const name = filteredPicker.displayName;
+  const connections = filteredPicker.connections;
+  const chosen =
+    healthyConnections.find((c) => c.externalId === selectedExternalId) ?? null;
+  const searchable = connections.length >= PICKER_SEARCH_MIN;
+  const matching = connections.filter((c) =>
+    matchesQuery({ query: search, texts: [c.label, c.project] }),
+  );
+  const rows =
+    chosen && !matching.includes(chosen) ? [chosen, ...matching] : matching;
+  const rowDisabled = (conn: PickerConnection) =>
+    reconnectOnly || !isConnectionHealthy(statusOf(conn));
+  const roving = useRovingFocus({
+    count: rows.length,
+    current: rows.findIndex((c) => c.externalId === selectedExternalId),
+    isDisabled: (index) => rowDisabled(rows[index]),
+    onMove: (index) => setUserSelectedExternalId(rows[index].externalId),
+  });
 
   const resolveWith = (conn: PickerConnection) => {
     setSelectedConnection(conn);
@@ -264,16 +316,10 @@ export function ConnectionPickerCard({
     });
   };
 
-  const handleContinue = () => {
-    const conn = filteredPicker.connections.find(
-      (c) => c.externalId === selectedExternalId,
-    );
-    if (conn) resolveWith(conn);
-  };
-
   const handleReconnect = (externalId: string) => {
     const fullConnection = fullConnections[externalId];
     if (!fullConnection) return;
+    setResolveOnSave(reconnectOnly);
     setReconnectProjectId(
       filteredPicker.connections.find((c) => c.externalId === externalId)
         ?.projectId ?? null,
@@ -282,10 +328,43 @@ export function ConnectionPickerCard({
     setConnectDialogOpen(true);
   };
 
-  const handleNewConnection = () => {
-    setReconnectProjectId(null);
+  const handleNewConnection = (resolveNow: boolean) => {
+    setResolveOnSave(resolveNow);
+    setReconnectProjectId(
+      reconnectOnly ? fetchedConnections?.pinnedProjectId ?? null : null,
+    );
     setReconnectConnection(null);
     setConnectDialogOpen(true);
+  };
+
+  const handleSaved = (created: AppConnectionWithoutSensitiveData) => {
+    queryClient
+      .invalidateQueries({ queryKey: ['app-connections'] })
+      .catch(() => undefined);
+    queryClient
+      .invalidateQueries({ queryKey: ['chat-picker-connections'] })
+      .catch(() => undefined);
+    setRefreshKey((key) => key + 1);
+    const conn = filteredPicker.connections.find(
+      (c) => c.externalId === created.externalId,
+    ) ?? {
+      label: created.displayName,
+      project: '',
+      externalId: created.externalId,
+      projectId:
+        reconnectProjectId ??
+        selectedProjectId ??
+        authenticationSession.getProjectId() ??
+        '',
+      status: AppConnectionStatus.ACTIVE,
+    };
+    if (resolveOnSave) {
+      resolveWith(conn);
+      return;
+    }
+    setAdded((prev) => [...prev, conn]);
+    setUserSelectedExternalId(conn.externalId);
+    setReconnectedId(reconnectConnection ? conn.externalId : null);
   };
 
   if (selectedConnection) {
@@ -319,179 +398,238 @@ export function ConnectionPickerCard({
     );
   }
 
-  const hasConnections = filteredPicker.connections.length > 0;
-  const { offersOtherAccounts, canContinue, emptyMessage } =
-    resolveConnectionCardState({
-      reconnectOnly,
-      connectionsFailed,
-      healthyCount: healthyConnections.length,
-    });
+  const { offersOtherAccounts, canContinue } = resolveConnectionCardState({
+    reconnectOnly,
+    connectionsFailed,
+    healthyCount: healthyConnections.length,
+  });
+  const tile = (
+    <StatusCardTile
+      kind="app"
+      summary={{ logoUrl: pieceModel?.logoUrl, displayName: name }}
+    />
+  );
+  const onlyRow = connections.length === 1 ? connections[0] : null;
 
-  return (
-    <>
-      <InteractiveCardShell
-        onDismiss={() => onDismiss?.()}
+  const card = connectionsFailed ? (
+    <OneRowCard
+      tile={tile}
+      title={t('Which {name} account?', { name })}
+      meta={t("Couldn't load your accounts")}
+      metaTone="error"
+      action={{
+        label: t('Try again'),
+        quiet: true,
+        disabled: isRefetchingConnections,
+        onClick: () => {
+          refetchConnections().catch(() => undefined);
+        },
+      }}
+      onSkip={onDismiss}
+    />
+  ) : connections.length === 0 ? (
+    <OneRowCard
+      tile={tile}
+      title={
+        reconnectOnly
+          ? t('Connect {name} again', { name })
+          : t('Connect {name}', { name })
+      }
+      meta={
+        reconnectOnly
+          ? t('The account was deleted')
+          : t('No account connected yet')
+      }
+      action={{
+        label: reconnectOnly ? t('Connect again') : t('Connect'),
+        disabled: isPieceLoading,
+        onClick: () => handleNewConnection(true),
+      }}
+      onSkip={onDismiss}
+    />
+  ) : reconnectOnly && onlyRow ? (
+    <OneRowCard
+      tile={tile}
+      title={t('Reconnect {name}', { name })}
+      meta={t('Sign in again')}
+      action={{
+        label: t('Reconnect'),
+        ariaLabel: t('Reconnect {name}', { name: onlyRow.label }),
+        disabled: isPieceLoading || !fullConnections[onlyRow.externalId],
+        onClick: () => handleReconnect(onlyRow.externalId),
+      }}
+      onSkip={onDismiss}
+    />
+  ) : (
+    <AskCard>
+      <StatusCardHeader
+        tile={tile}
         title={
-          <span className="flex min-w-0 items-center gap-2">
-            <PieceIconWithPieceName
-              pieceName={pieceName}
-              size="sm"
-              border={false}
-              showTooltip={false}
-            />
-            <span className="truncate">
-              {reconnectOnly
-                ? t('Reconnect {name}', { name: filteredPicker.displayName })
-                : hasConnections
-                ? t('Which {name} account should I use?', {
-                    name: filteredPicker.displayName,
-                  })
-                : t('Connect {name}', { name: filteredPicker.displayName })}
-            </span>
-          </span>
+          reconnectOnly
+            ? t('Reconnect {name}', { name })
+            : t('Which {name} account?', { name })
         }
-      >
-        {!hasConnections && (
-          <div className="pb-2 text-sm text-gray-11">
-            {emptyMessage === 'loadFailed'
-              ? t('Could not load your accounts. Try again in a moment.')
-              : emptyMessage === 'pinnedAccountGone'
-              ? t(
-                  'The {name} account this agent uses is gone. Update the agent tools with a working account.',
-                  {
-                    name: filteredPicker.displayName,
-                  },
-                )
-              : t('No {name} account connected yet', {
-                  name: filteredPicker.displayName,
-                })}
-          </div>
-        )}
-
-        <RadioGroup
-          value={selectedExternalId ?? ''}
-          onValueChange={setUserSelectedExternalId}
-          className="max-h-64 grid-cols-1 gap-0 overflow-auto"
+        meta={
+          reconnectOnly
+            ? t('{count} accounts need a new sign-in', {
+                count: connections.length,
+              })
+            : t('{count, plural, =1 {1 account} other {# accounts}}', {
+                count: connections.length,
+              })
+        }
+      />
+      {searchable && (
+        <PickerSearch
+          value={search}
+          placeholder={t('Search accounts')}
+          onChange={setSearch}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              roving.focus();
+            } else if (
+              e.key === 'Enter' &&
+              !e.nativeEvent.isComposing &&
+              canContinue
+            ) {
+              const top = search.trim()
+                ? matching.find((c) => !rowDisabled(c))
+                : chosen;
+              if (!top) return;
+              e.preventDefault();
+              resolveWith(top);
+            }
+          }}
+        />
+      )}
+      {rows.length > 0 && (
+        <div
+          role={reconnectOnly ? undefined : 'radiogroup'}
+          aria-label={t('Which {name} account?', { name })}
+          className="-mx-1 flex max-h-88 flex-col gap-1 overflow-y-auto px-1"
         >
-          {filteredPicker.connections.map((conn) => {
+          {rows.map((conn, index) => {
             const status = statusOf(conn);
-            const healthy = isConnectionHealthy(status);
-            const isSelected =
-              healthy && conn.externalId === selectedExternalId;
-
-            const row = (
-              <>
-                {healthy && !reconnectOnly ? (
-                  <RadioGroupItem
-                    value={conn.externalId}
-                    id={`conn-${conn.externalId}`}
-                  />
+            const disabled = rowDisabled(conn);
+            const broken = !isConnectionHealthy(status);
+            const description = broken
+              ? [connectionStatusLabel(status), conn.project]
+                  .filter(Boolean)
+                  .join(' · ')
+              : conn.project || undefined;
+            return (
+              <div key={conn.externalId} className="flex items-center gap-2">
+                {reconnectOnly ? (
+                  <div className="flex min-h-11 min-w-0 flex-1 items-center px-3 py-2.5 text-sm text-gray-12">
+                    <ChoiceText
+                      label={conn.label}
+                      description={description}
+                      singleLine
+                    />
+                  </div>
                 ) : (
-                  <PieceIconWithPieceName
-                    pieceName={pieceName}
-                    size="sm"
-                    border={false}
-                    showTooltip={false}
+                  <ChoiceRow
+                    ref={roving.register(index)}
+                    className="min-w-0 flex-1"
+                    kind="radio"
+                    selected={
+                      !disabled && conn.externalId === selectedExternalId
+                    }
+                    disabled={disabled}
+                    label={conn.label}
+                    description={description}
+                    singleLine
+                    trailing={
+                      conn.externalId === reconnectedId && (
+                        <span className="flex shrink-0 items-center gap-1 text-[13px] text-success-11">
+                          <Check aria-hidden className="size-3.5" />
+                          {t('Reconnected')}
+                        </span>
+                      )
+                    }
+                    tabIndex={roving.tabIndexFor(index)}
+                    onSelect={() => setUserSelectedExternalId(conn.externalId)}
+                    onKeyDown={(e) => {
+                      if (roving.onArrowKey(index, e)) return;
+                      if (e.key === ' ') {
+                        e.preventDefault();
+                        setUserSelectedExternalId(conn.externalId);
+                      } else if (
+                        e.key === 'Enter' &&
+                        !disabled &&
+                        canContinue
+                      ) {
+                        e.preventDefault();
+                        resolveWith(conn);
+                      }
+                    }}
                   />
                 )}
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">
-                    {conn.label}
-                  </div>
-                  <div className="text-xs text-gray-11">
-                    {healthy
-                      ? conn.project
-                      : `${conn.project} · ${connectionStatusLabel(status)}`}
-                  </div>
-                </div>
-                {(!healthy || reconnectOnly) &&
-                  (status === AppConnectionStatus.MISSING && !reconnectOnly ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 gap-1.5"
-                      disabled={isPieceLoading}
-                      onClick={handleNewConnection}
-                    >
-                      <Plus className="h-3 w-3" />
-                      {t('Connect')}
-                    </Button>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0 gap-1.5"
-                      disabled={isPieceLoading || isLoadingStatuses}
-                      onClick={() => handleReconnect(conn.externalId)}
-                    >
-                      <RefreshCw className="h-3 w-3" />
-                      {t('Reconnect')}
-                    </Button>
-                  ))}
-              </>
-            );
-
-            return healthy && !reconnectOnly ? (
-              <label
-                key={conn.externalId}
-                htmlFor={`conn-${conn.externalId}`}
-                className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2 py-3 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3/40',
-                  isSelected && 'border-accent-7 bg-accent-3',
+                {(broken || reconnectOnly) && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="me-1 shrink-0 px-3"
+                    aria-label={
+                      status === AppConnectionStatus.MISSING
+                        ? t('Connect {name}', { name: conn.label })
+                        : t('Reconnect {name}', { name: conn.label })
+                    }
+                    disabled={
+                      isPieceLoading ||
+                      (status !== AppConnectionStatus.MISSING &&
+                        !fullConnections[conn.externalId])
+                    }
+                    onClick={() =>
+                      status === AppConnectionStatus.MISSING && !reconnectOnly
+                        ? handleNewConnection(false)
+                        : handleReconnect(conn.externalId)
+                    }
+                  >
+                    {status === AppConnectionStatus.MISSING && !reconnectOnly
+                      ? t('Connect')
+                      : t('Reconnect')}
+                  </Button>
                 )}
-              >
-                {row}
-              </label>
-            ) : (
-              <div
-                key={conn.externalId}
-                className="flex items-center gap-3 px-2 py-3 border-t first:border-t-0"
-              >
-                {row}
               </div>
             );
           })}
-        </RadioGroup>
+        </div>
+      )}
+      {matching.length === 0 && (
+        <PickerNoMatch text={t('No matches')} onClear={() => setSearch('')} />
+      )}
+      {offersOtherAccounts && (
+        <PickerLink
+          icon={<Plus aria-hidden className="size-4" />}
+          disabled={isPieceLoading}
+          onClick={() => handleNewConnection(false)}
+        >
+          {t('Connect another account')}
+        </PickerLink>
+      )}
+      <CardFooter
+        leading={
+          onDismiss ? { label: t('Skip'), onClick: onDismiss } : undefined
+        }
+        primary={
+          reconnectOnly
+            ? undefined
+            : {
+                label: t('Use this account'),
+                disabled: !canContinue || !chosen || isLoadingStatuses,
+                onClick: () => chosen && resolveWith(chosen),
+              }
+        }
+      />
+    </AskCard>
+  );
 
-        {offersOtherAccounts && (
-          <div className="flex items-center gap-3 border-t py-3">
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium">
-                {t('Use a different account')}
-              </div>
-              <div className="text-xs text-gray-11">
-                {t('Connect a new {name} account', {
-                  name: filteredPicker.displayName,
-                })}
-              </div>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="shrink-0 gap-1.5"
-              disabled={isPieceLoading}
-              onClick={handleNewConnection}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {t('Connect')}
-            </Button>
-          </div>
-        )}
-
-        {canContinue && (
-          <div className="flex justify-end pt-1">
-            <Button
-              size="sm"
-              className="gap-1.5"
-              disabled={!selectedExternalId}
-              onClick={handleContinue}
-            >
-              <Check className="h-3.5 w-3.5" />
-              {t('Continue')}
-            </Button>
-          </div>
-        )}
-      </InteractiveCardShell>
+  return (
+    <>
+      {card}
 
       {pieceModel && (
         <CreateOrEditConnectionDialog
@@ -500,20 +638,7 @@ export function ConnectionPickerCard({
           projectId={reconnectProjectId ?? selectedProjectId}
           setOpen={(open, createdConnection) => {
             setConnectDialogOpen(open);
-            if (createdConnection) {
-              void queryClient.invalidateQueries({
-                queryKey: ['app-connections'],
-              });
-              const resolvedProjectId =
-                selectedProjectId ?? authenticationSession.getProjectId() ?? '';
-              resolveWith({
-                label: createdConnection.displayName,
-                project: '',
-                externalId: createdConnection.externalId,
-                projectId: resolvedProjectId,
-                status: AppConnectionStatus.ACTIVE,
-              });
-            }
+            if (createdConnection) handleSaved(createdConnection);
           }}
           reconnectConnection={reconnectConnection}
           isGlobalConnection={

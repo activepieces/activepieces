@@ -22,7 +22,8 @@ describe('chatAppLinkUtils.label', () => {
 
   it('names platform pages', () => {
     expect(chatAppLinkUtils.label('/platform/users')).toBe('Users');
-    expect(chatAppLinkUtils.label('/platform/ai/usage?x=1')).toBe('AI');
+    expect(chatAppLinkUtils.label('/platform/ai/usage?x=1')).toBe('AI Center');
+    expect(chatAppLinkUtils.label('/platform/sso')).toBe('Authentication');
   });
 
   it('never shows a raw path for pages it does not know', () => {

@@ -23,11 +23,13 @@ export function PreviewIconButton({
   label,
   onClick,
   className,
+  ariaExpanded,
 }: {
   icon: LucideIcon;
   label: string;
   onClick: () => void;
   className?: string;
+  ariaExpanded?: boolean;
 }) {
   return (
     <Tooltip>
@@ -38,6 +40,7 @@ export function PreviewIconButton({
           type="button"
           onClick={onClick}
           aria-label={label}
+          aria-expanded={ariaExpanded}
           className={className}
         >
           <Icon className="size-4" />

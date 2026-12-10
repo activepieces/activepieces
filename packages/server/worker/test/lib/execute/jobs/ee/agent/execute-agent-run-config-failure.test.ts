@@ -82,6 +82,16 @@ describe('executeAgentRunJob — a config failure must not swallow the turn', ()
         expect(configRequests[0]).toMatchObject({ flowRunId: 'flow-run-1', waitpointId: 'waitpoint-1' })
     })
 
+    it('hands the admin page context to the server as its own field, never as the resource page', async () => {
+        const { ctx, configRequests } = buildContext()
+        const adminPageContext = { kind: 'platform-admin' as const, doc: 'admin-guide/guides/permissions' }
+
+        await executeAgentRunJob.execute(ctx, buildJobData({ source: AgentRunSource.CHAT, adminPageContext })).catch(() => undefined)
+
+        expect(configRequests[0]).toMatchObject({ adminPageContext })
+        expect(configRequests[0]).not.toHaveProperty('pageContext')
+    })
+
     it('exits quietly without releasing the flow when it is a redelivered copy of a run still in progress', async () => {
         const { ctx, resumed, events } = buildContext(new ActivepiecesError({ code: ErrorCode.AGENT_RUN_SUPERSEDED, params: { message: 'This run was already delivered' } }))
 

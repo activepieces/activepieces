@@ -87,7 +87,7 @@ export class ProjectsPage extends BasePage {
 
   async deleteRow({ projectId, displayName }: { projectId: string; displayName: string }): Promise<void> {
     await this.rows(displayName).getByRole('checkbox').click();
-    await this.page.getByRole('button', { name: 'Delete (1)', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Delete', exact: true }).click();
     const deleted = this.page.waitForResponse((response) => response.request().method() === 'DELETE' && new URL(response.url()).pathname === `/api/v1/projects/${projectId}`);
     await this.page.getByRole('dialog').getByRole('button', { name: 'Delete 1 project', exact: true }).click();
     expect((await deleted).status(), 'The server did not delete the project').toBe(204);

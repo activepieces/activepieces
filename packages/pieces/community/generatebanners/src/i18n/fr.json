@@ -1,14 +1,17 @@
 {
-  "Image generation API for banners and social media posts": "API de génération d'images pour les bannières et les publications des médias sociaux",
+  "Create banners and social media images from templates.": "Créez des bannières et des images pour les réseaux sociaux à partir de modèles.",
   "Public API Key": "Clé d'API publique",
+  "Shown on your GenerateBanners account page.": "Affiché sur la page de votre compte GenerateBanners.",
   "Secret API Key": "Clé secrète API",
-  "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n": "\nTo obtain your GenerateBanners public and secret API Keys, you can follow the steps below:\n\n1. Go to the [GenerateBanners homepage](https://www.generatebanners.com/).\n2. Sign up or log in into your account.\n3. Go to your [account page](https://www.generatebanners.com/app/account).\n4. The public and secret API keys are now displayed, copy them one by one into the right Activepieces fields.\n",
+  "Shown next to the public key; keep it private.": "Affiché à côté de la clé publique ; gardez-la privée.",
+  "\n1. Log in to [GenerateBanners](https://www.generatebanners.com/).\n2. Open your [account page](https://www.generatebanners.com/app/account).\n3. Copy the public and secret API keys into the fields below.\n": "\n1. Connectez-vous à [GenerateBanners](https://www.generatebanners.com/).\n2. Ouvrez votre [page de compte](https://www.generatebanners.com/app/account).\n3. Copiez les clés API publique et secrète dans les champs ci-dessous.\n",
   "Render Template": "Modèle de rendu",
-  "Render a GenerateBanners template": "Rendre un modèle GenerateBanners",
+  "Create an image or PDF from one of your templates.": "Créez une image ou un PDF à partir de l'un de vos modèles.",
   "Template": "Gabarit",
-  "File type": "Type de fichier",
-  "Variables": "Variables",
-  "Image (jpg)": "Image (jpg)",
-  "Image (png)": "Image (png)",
-  "Document (pdf)": "Document (pdf)"
+  "File Type": "Type de fichier",
+  "Template Fields": "Champs du modèle",
+  "Its fields appear below once you pick one.": "Ses champs apparaissent ci-dessous une fois que vous en choisissez un.",
+  "JPG": "JPG",
+  "PNG": "PNG",
+  "PDF": "PDF"
 }
