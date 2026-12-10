@@ -58,7 +58,7 @@ export const newEventName = createTrigger({
   name: 'new_event_name',
   displayName: 'New Event Name',
   description:
-    'Triggers when a custom event name is seen on a site for the first time. Each check lists all event names of the site (up to 100,000), and every API request counts toward your Fathom usage. Fathom lists events by name, so Test shows the first names alphabetically, not the newest.',
+    'Triggers when a custom event name is seen on a site for the first time. Each check lists all event names of the site (up to 100,000), and every API request counts toward your Fathom usage. Test shows the most recently created names; names Fathom returns without a creation time come last.',
   classification: 'READ',
   aiMetadata: {
     description: 'Fires once for each custom event name that first appears on the chosen Fathom Analytics site after the trigger is turned on. The payload is the event object (name, currency, created_at).',
@@ -92,7 +92,7 @@ export const newEventName = createTrigger({
   },
   async test({ auth, propsValue }) {
     const events = await fetchEvents({ token: auth.secret_text, siteId: propsValue.site_id });
-    return events.slice(0, 5);
+    return [...events].sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? ''))).slice(0, 5);
   },
   async run({ auth, store, propsValue }) {
     const key = seenKeyFor(propsValue.site_id);
