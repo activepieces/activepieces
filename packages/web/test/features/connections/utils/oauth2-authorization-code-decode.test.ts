@@ -1,9 +1,8 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it } from 'vitest';
-
 import { AppConnectionType } from '@activepieces/shared';
+import { describe, expect, it } from 'vitest';
 
 import { OAuth2App, oauth2Utils } from '@/features/connections';
 
@@ -34,19 +33,20 @@ const RAW_PAGE: RedirectPageFixture = {
 };
 
 function dispatchCodeMessage({ code, origin }: DispatchParams): void {
-  window.dispatchEvent(
-    new MessageEvent('message', { data: { code }, origin }),
-  );
+  window.dispatchEvent(new MessageEvent('message', { data: { code }, origin }));
 }
 
 function openPopupAwaitingCode(page: RedirectPageFixture): Promise<string> {
-  return oauth2Utils
-    .openOAuth2Popup({
-      authorizationUrl: 'https://provider.example/authorize',
-      redirectUrl: page.redirectUrl,
-      oauth2Type: page.oauth2Type,
-    })
-    .then((response) => response.code);
+  window.open = () => ({ close: () => undefined } as unknown as Window);
+  const popup = oauth2Utils.openOAuth2Popup({
+    authorizationUrl: 'https://provider.example/authorize',
+    redirectUrl: page.redirectUrl,
+    oauth2Type: page.oauth2Type,
+  });
+  if (popup.blocked) {
+    throw new Error('popup blocked');
+  }
+  return popup.code;
 }
 
 function settleOrPending(pending: Promise<string>): Promise<string> {
@@ -73,11 +73,14 @@ describe.each([DECODING_PAGE, RAW_PAGE])(
       ['an invalid percent escape', 'abc%zzdef'],
       ['base64 padding and separators', '4/0AVMBsJj+xyz='],
       ['nothing that needs encoding', 'plainSafeCode-123_456.789'],
-    ])('reaches the token exchange unchanged with %s', async (_, issuedCode) => {
-      expect(await codeReachingTokenExchange({ issuedCode, page })).toBe(
-        issuedCode,
-      );
-    });
+    ])(
+      'reaches the token exchange unchanged with %s',
+      async (_, issuedCode) => {
+        expect(await codeReachingTokenExchange({ issuedCode, page })).toBe(
+          issuedCode,
+        );
+      },
+    );
   },
 );
 
@@ -136,6 +139,16 @@ describe('authorization code edge cases', () => {
 
     dispatchCodeMessage({ code: 'real-code', origin: DECODING_PAGE.origin });
     expect(await settleOrPending(pending)).toBe('real-code');
+  });
+
+  it('reports a popup the browser blocked', () => {
+    window.open = () => null;
+    const popup = oauth2Utils.openOAuth2Popup({
+      authorizationUrl: 'https://provider.example/authorize',
+      redirectUrl: DECODING_PAGE.redirectUrl,
+      oauth2Type: DECODING_PAGE.oauth2Type,
+    });
+    expect(popup.blocked).toBe(true);
   });
 });
 
