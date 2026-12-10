@@ -68,8 +68,8 @@ describe('find_subscriber', () => {
       [`GET /lists/L1/members/${HASH}`]: { status: 403, body: { title: 'Forbidden' } },
     });
     const result = await findSubscriber.run(ctx({ email: 'ada@ap.test' }));
-    expect(result).toMatchObject({ found: false });
-    expect(result.search_summary).toMatchObject({ lists_searched: 2, search_errors: [{ list_id: 'L1' }] });
+    expect(result).toMatchObject({ found: false, message: 'No subscribers found matching the email: ada@ap.test' });
+    expect(result.search_summary).toMatchObject({ lists_searched: 2, search_errors: [{ list_id: 'L1' }], suggestions: expect.arrayContaining(['Verify the subscriber is not in an archived or deleted list']) });
   });
 
   test('missing or invalid dates read N/A, as before', async () => {

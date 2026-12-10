@@ -548,6 +548,7 @@ export const mailchimpOutputSchemas = {
           { key: 'total_results', label: 'Total Results', format: 'number' },
           { key: 'lists_searched', label: 'Audiences Searched', format: 'number' },
           { key: 'search_errors', label: 'Search Errors' },
+          { key: 'suggestions', label: 'Suggestions' },
         ],
       },
       { key: 'message', label: 'Message' },

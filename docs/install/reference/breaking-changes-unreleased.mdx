@@ -10,19 +10,21 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
-**Add or Update Subscriber**, **Update Subscriber Status** (formerly Update Member in an Audience (List)), **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
+**Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
 
 After you upgrade:
 
-- **Find Subscriber** with an audience selected fails the step on Mailchimp 400, 403 and missing-audience errors instead of returning `success: false`. Searching all audiences still lists per-audience errors in `search_summary.search_errors`, and fails only when every audience fails. Its output values are unchanged; `member_since_iso` and `last_activity_iso` are new.
+- **Find Subscriber** with an audience selected fails the step on Mailchimp 400, 403 and missing-audience errors instead of returning `success: false`. Searching all audiences still lists per-audience errors in `search_summary.search_errors`, and fails only when every audience fails. Its output keeps the same fields and values; `member_since_iso` and `last_activity_iso` are new.
 - **Unsubscribe Email** fails the step when Mailchimp rejects the address, instead of reporting success.
 - **Get Campaign Report** no longer includes the report's `share_password` in its output.
 - **Archive Subscriber** returns `success: true` with `already_archived: true` when the member is already archived, instead of failing the step.
+- Error messages of failed steps (tagging, notes, create and find steps among them) now carry Mailchimp's own error detail, so their text reads differently.
 
 #### What you need to do
 
 - Agents that used the six actions as tools: switch to the new agent actions listed above.
-- Find Subscriber steps that check `success: false` or `'N/A'`: handle a failed step or `null` instead.
+- Find Subscriber steps with an audience selected that check `success: false`: handle a failed step instead.
+- Steps or branches that match on an error message's exact text: update them to the new text.
 
 #### Freshservice 0.3.0: the existing actions are no longer AI agent tools
 

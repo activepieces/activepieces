@@ -218,6 +218,9 @@ function notFound({
   listsSearched: number;
   searchErrors?: SearchError[];
 }) {
+  const notFoundMessage = scope === 'All Lists'
+    ? `No subscribers found matching the email: ${searchEmail}`
+    : `Subscriber with email "${searchEmail}" not found in the specified list`;
   return {
     success: true,
     found: false,
@@ -226,7 +229,7 @@ function notFound({
     search_scope: scope,
     total_matches: 0,
     subscribers: [],
-    message: `No subscriber found with the email "${searchEmail}"`,
+    message: notFoundMessage,
     search_summary: {
       query: searchEmail,
       scope: summaryScope,
@@ -234,12 +237,26 @@ function notFound({
       partial_matches: 0,
       total_results: 0,
       lists_searched: listsSearched,
+      suggestions: scope === 'All Lists' ? [...NOT_FOUND_SUGGESTIONS, ...ALL_LISTS_SUGGESTIONS] : [...NOT_FOUND_SUGGESTIONS, ONE_LIST_SUGGESTION],
       ...(searchErrors.length > 0 ? { search_errors: searchErrors } : {}),
     },
   };
 }
 
 const CONCURRENCY = 5;
+
+const NOT_FOUND_SUGGESTIONS = [
+  'Verify the email address is spelled correctly',
+  'Check if the subscriber exists in a different list',
+  'Ensure the subscriber has not been unsubscribed or deleted',
+];
+
+const ONE_LIST_SUGGESTION = 'Try searching without specifying a list ID to search across all lists';
+
+const ALL_LISTS_SUGGESTIONS = [
+  'Consider checking if the email was entered with different capitalization',
+  'Verify the subscriber is not in an archived or deleted list',
+];
 
 type SubscriberRecord = {
   id: string;
