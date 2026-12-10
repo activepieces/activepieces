@@ -4,6 +4,7 @@ import {
   ExecutionType,
   Property,
   StoreScope,
+  tryCatch,
 } from '@activepieces/pieces-framework';
 import * as YAML from 'yaml';
 import { githubAuth } from '../auth';
@@ -15,7 +16,7 @@ import {
   githubCommon,
   RepositoryProp,
 } from '../common';
-import { HttpMethod } from '@activepieces/pieces-common';
+import { HttpError, HttpMethod } from '@activepieces/pieces-common';
 import { GithubAuthValue } from '../common/auth-helpers';
 
 const WORKFLOW_DISPATCH_NOTE = `The workflow must have an \`on: workflow_dispatch\` trigger on the chosen branch or tag. The connection needs **Actions** read and write and **Contents** read access; OAuth's \`repo\` scope covers both.`;
@@ -164,17 +165,30 @@ export const githubTriggerWorkflowDispatchAction = createAction({
         );
       }
 
-      const runStatus = await getWorkflowRun(auth, owner, repo, state.runId);
+      const { data: runStatus, error } = await tryCatch(() =>
+        getWorkflowRun(auth, owner, repo, state.runId)
+      );
+      if (
+        error &&
+        !(error instanceof HttpError && error.response.status === 404)
+      ) {
+        throw error;
+      }
 
-      if (runStatus.status === 'completed') {
+      if (runStatus?.status === 'completed') {
         await context.store.delete(waitStateKey, StoreScope.FLOW);
         return runStatus;
       }
 
       if (Date.now() >= state.deadline) {
         await context.store.delete(waitStateKey, StoreScope.FLOW);
+        const runUrl = `https://github.com/${owner}/${repo}/actions/runs/${state.runId}`;
         throw new Error(
-          `Timed out waiting for workflow run ${state.runId} to finish (last status: "${runStatus.status}"). The run itself keeps going on GitHub: ${runStatus.html_url}`
+          `Timed out waiting for workflow run ${
+            state.runId
+          } to finish (last status: "${
+            runStatus?.status ?? 'not found'
+          }"). The run itself keeps going on GitHub: ${runUrl}`
         );
       }
 
@@ -187,29 +201,43 @@ export const githubTriggerWorkflowDispatchAction = createAction({
         resumeDateTime: resumeAt.toUTCString(),
       });
       context.run.waitForWaitpoint(nextPoll.id);
-      return runStatus;
+      return runStatus ?? { id: state.runId };
     }
 
     const { ref } = propsValue;
     const inputs = propsValue.inputs ?? {};
 
-    const dispatchResponse = await githubApiCall<{ workflow_run_id: number }>({
-      auth,
-      method: HttpMethod.POST,
-      resourceUri: `/repos/${owner}/${repo}/actions/workflows/${workflow.id}/dispatches`,
-      body: {
-        ref,
-        ...(inputs && Object.keys(inputs).length > 0 ? { inputs } : {}),
-        return_run_details: true,
-      },
-    });
-
-    const initialRun = await getWorkflowRun(
-      auth,
-      owner,
-      repo,
-      dispatchResponse.body.workflow_run_id
+    const { body: dispatched } = await githubApiCall<Partial<DispatchResponse>>(
+      {
+        auth,
+        method: HttpMethod.POST,
+        resourceUri: `/repos/${owner}/${repo}/actions/workflows/${workflow.id}/dispatches`,
+        body: {
+          ref,
+          ...(inputs && Object.keys(inputs).length > 0 ? { inputs } : {}),
+          return_run_details: true,
+        },
+      }
     );
+
+    const runId = dispatched?.workflow_run_id;
+    if (typeof runId !== 'number') {
+      if (propsValue.waitForCompletion) {
+        throw new Error(
+          'GitHub started the workflow but did not return its run ID, so this step cannot wait for it. The run is visible in the Actions tab of the repository.'
+        );
+      }
+      return dispatched;
+    }
+
+    const { data: fetchedRun } = await tryCatch(() =>
+      getWorkflowRun(auth, owner, repo, runId)
+    );
+    const initialRun = fetchedRun ?? {
+      id: runId,
+      url: dispatched.run_url,
+      html_url: dispatched.html_url,
+    };
 
     if (!propsValue.waitForCompletion) {
       return initialRun;
@@ -221,7 +249,7 @@ export const githubTriggerWorkflowDispatchAction = createAction({
       30
     );
     const state: WaitState = {
-      runId: initialRun.id,
+      runId,
       deadline: Date.now() + timeoutMinutes * 60 * 1000,
     };
     await context.store.put(waitStateKey, state, StoreScope.FLOW);
@@ -386,4 +414,10 @@ type WorkflowDispatchInputDef = {
 type WorkflowDispatchTrigger = {
   present: boolean;
   inputs: Record<string, WorkflowDispatchInputDef>;
+};
+
+type DispatchResponse = {
+  workflow_run_id: number;
+  run_url: string;
+  html_url: string;
 };
