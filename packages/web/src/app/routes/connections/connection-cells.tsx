@@ -51,7 +51,7 @@ export function ConnectionNameCell({
       </span>
       <div className="flex min-w-0 flex-col">
         <TextWithTooltip tooltipMessage={connection.displayName}>
-          <span className="line-clamp-2 break-words font-medium">
+          <span className="truncate font-medium">
             {connection.displayName || t('Untitled')}
           </span>
         </TextWithTooltip>

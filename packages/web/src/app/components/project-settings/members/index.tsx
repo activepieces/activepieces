@@ -178,6 +178,7 @@ export const MembersSettings = () => {
           </AnimatedIconButton>
         </PermissionNeededTooltip>
       </div>
+      <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none!">
       <DataTable
         columns={columns}
         getRowId={(row) => `${row.type}-${row.id}`}
@@ -209,6 +210,7 @@ export const MembersSettings = () => {
         }
         emptyStateIcon={<Users />}
       />
+      </div>
       <InviteUserDialog
         open={inviteOpen}
         setOpen={setInviteOpen}

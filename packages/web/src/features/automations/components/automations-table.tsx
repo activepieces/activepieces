@@ -346,8 +346,8 @@ export function NameCell({
           onClick={(event) => onOpen(item, event)}
           data-testid="automations-row-name"
           className={cn(
-            'min-w-0 font-medium break-words text-gray-12 outline-none after:absolute after:inset-0 focus-visible:underline',
-            compact ? 'line-clamp-2 flex-1' : 'line-clamp-2 shrink',
+            'min-w-0 font-medium text-gray-12 outline-none after:absolute after:inset-0 focus-visible:underline',
+            compact ? 'line-clamp-2 flex-1 break-words' : 'shrink truncate',
           )}
         >
           {name}

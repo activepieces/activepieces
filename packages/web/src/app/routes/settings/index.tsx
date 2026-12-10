@@ -51,9 +51,9 @@ export function ProjectSettingsPage() {
       >
         <nav
           aria-label={t('Settings')}
-          className="w-48 shrink-0 max-md:w-auto max-md:overflow-x-auto max-md:[scrollbar-width:none]"
+          className="w-48 shrink-0 max-md:w-auto"
         >
-          <ul className="flex flex-col gap-0.5 max-md:flex-row">
+          <ul className="flex flex-col gap-0.5 max-md:flex-row max-md:flex-wrap">
             {sections.map((item) => (
               <li key={item.id} className="shrink-0">
                 <NavLink

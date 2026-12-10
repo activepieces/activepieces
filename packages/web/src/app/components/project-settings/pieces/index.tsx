@@ -2,7 +2,7 @@ import { isNil } from '@activepieces/core-utils';
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Info, Package, Puzzle, Tag, Hash, GitBranch } from 'lucide-react';
+import { Info, Package } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
@@ -20,7 +20,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'name',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('App')} icon={Puzzle} />
+      <DataTableColumnHeader column={column} title={t('App')} />
     ),
     cell: ({ row }) => {
       return (
@@ -39,7 +39,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'displayName',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Name')} icon={Tag} />
+      <DataTableColumnHeader column={column} title={t('Name')} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.displayName}</div>;
@@ -48,7 +48,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'packageName',
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Package')} icon={Hash} />
+      <DataTableColumnHeader column={column} title={t('Package')} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.name}</div>;
@@ -57,11 +57,7 @@ const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
   {
     accessorKey: 'version',
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Version')}
-        icon={GitBranch}
-      />
+      <DataTableColumnHeader column={column} title={t('Version')} />
     ),
     cell: ({ row }) => {
       return <div className="text-left">{row.original.version}</div>;
@@ -118,12 +114,13 @@ const PiecesSettings = () => {
           </AlertDescription>
         </Alert>
       )}
+      <div className="max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
       <DataTable
         emptyStateTextTitle={t('No apps found')}
         emptyStateTextDescription={t(
           'Ask an admin to add apps to this project.',
         )}
-        emptyStateIcon={<Package className="size-14" />}
+        emptyStateIcon={<Package />}
         columns={columns}
         customFilters={customFilters}
         page={{
@@ -137,6 +134,7 @@ const PiecesSettings = () => {
         onRetry={refetch}
         hidePagination={true}
       />
+      </div>
     </div>
   );
 };

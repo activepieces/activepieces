@@ -61,7 +61,7 @@ export function ApFieldHeader({ field }: ApFieldHeaderProps) {
           onClick={() => hasActions && setIsMenuOpen(true)}
           className={cn(
             'group relative h-full w-full flex items-center justify-between gap-2 px-3 text-xs font-medium text-gray-11',
-            alignEnd && 'flex-row-reverse pr-2',
+            alignEnd && 'justify-end',
             hasActions && 'hover:bg-gray-3 cursor-pointer',
             isMenuOpen && 'bg-gray-3',
           )}

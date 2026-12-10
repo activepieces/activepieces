@@ -293,7 +293,9 @@ export function NeedsAttention({
               ])}`}
               className="text-sm font-medium text-gray-11 underline-offset-4 hover:text-gray-12 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
             >
-              {t('View all connections that need attention')}
+              {t('View all {count} connections that need attention', {
+                count: brokenConnections.length,
+              })}
             </Link>
           )}
         </div>

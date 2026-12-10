@@ -38,6 +38,7 @@ import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
+import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
 export type FormValues = {
@@ -102,6 +103,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                             variant="outline"
                             className="rounded-r-none border-r gap-1"
                             disabled={form.formState.disabled}
+                            aria-label={t('Project color')}
                           >
                             <div
                               className="h-3 w-3 rounded-none shrink-0"
@@ -121,6 +123,13 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
+                                aria-label={formatUtils
+                                  .convertEnumToHumanReadable(colorName)
+                                  .toLowerCase()}
+                                aria-pressed={
+                                  PROJECT_COLOR_SWATCH[currentColor] ===
+                                  PROJECT_COLOR_SWATCH[colorName]
+                                }
                                 className={cn(
                                   'transition-all hover:scale-110',
                                   PROJECT_COLOR_SWATCH[currentColor] ===
