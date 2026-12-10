@@ -233,7 +233,10 @@ const SecretInput = React.forwardRef<HTMLInputElement, SecretInputProps>(
             const id = `${name ?? 'secret'}-${param.name}`;
             return (
               <div key={param.name} className="flex flex-col gap-1">
-                <Label htmlFor={id} className="text-xs font-normal text-gray-11">
+                <Label
+                  htmlFor={id}
+                  className="text-xs font-normal text-gray-11"
+                >
                   {t('{param} in {manager}', {
                     param: param.displayName,
                     manager: manager?.name ?? '',

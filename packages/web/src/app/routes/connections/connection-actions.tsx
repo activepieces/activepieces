@@ -99,9 +99,7 @@ export function useConnectionActions({
         title={t('Delete connection "{name}"?', {
           name: action.connection.displayName,
         })}
-        message={t(
-          'This deletes the saved sign-in. It cannot be undone.',
-        )}
+        message={t('This deletes the saved sign-in. It cannot be undone.')}
         buttonText={t('Delete connection')}
         open={action.kind === 'delete'}
         onOpenChange={(open) => !open && close()}
@@ -180,9 +178,7 @@ export function ConnectionRowMenu({
         )}
         <RowMenuItem
           icon={Copy}
-          onSelect={() =>
-            clipboardUtils.copy({ value: connection.externalId })
-          }
+          onSelect={() => clipboardUtils.copy({ value: connection.externalId })}
         >
           {t('Copy external ID')}
         </RowMenuItem>

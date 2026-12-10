@@ -312,7 +312,6 @@ const OAuth2ConnectionSettings = forwardRef<
           }}
         />
       )}
-
     </div>
   );
 });

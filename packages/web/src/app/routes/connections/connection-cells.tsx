@@ -70,11 +70,7 @@ export function ConnectionNameCell({
   );
 }
 
-export function ConnectionStatus({
-  status,
-}: {
-  status: AppConnectionStatus;
-}) {
+export function ConnectionStatus({ status }: { status: AppConnectionStatus }) {
   return (
     <StatusBadge
       status={status}
@@ -176,7 +172,9 @@ export function UsedByCell({
         </ul>
         <div className="mt-1 border-t px-2 py-1.5">
           <Link
-            to={`/flows?connection=${encodeURIComponent(connection.externalId)}`}
+            to={`/flows?connection=${encodeURIComponent(
+              connection.externalId,
+            )}`}
             className="text-sm text-accent-11 underline-offset-4 hover:underline"
           >
             {t('Show in Flows')}

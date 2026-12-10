@@ -15,7 +15,11 @@ import { t } from 'i18next';
 
 import { RadioGroupList } from '@/components/custom/radio-group-list';
 import { Button } from '@/components/ui/button';
-import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import {
   OAuth2App,
   PiecesOAuth2AppsMap,

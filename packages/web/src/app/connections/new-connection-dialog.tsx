@@ -107,7 +107,11 @@ const NewConnectionDialog = React.memo(
                       {...adminControl(AdminControl.CONNECTIONS_PIECE_OPEN)}
                       className="flex h-28 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-sm transition-colors hover:bg-gray-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
                     >
-                      <LogoPlate className="size-10 p-1" src={piece.logoUrl} alt="" />
+                      <LogoPlate
+                        className="size-10 p-1"
+                        src={piece.logoUrl}
+                        alt=""
+                      />
                       <span className="line-clamp-2 text-center">
                         {piece.displayName}
                       </span>

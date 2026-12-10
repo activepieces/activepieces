@@ -20,12 +20,7 @@ import {
   OAuth2GrantType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  CheckIcon,
-  LucideIcon,
-  TriangleAlert,
-  UnplugIcon,
-} from 'lucide-react';
+import { CheckIcon, LucideIcon, TriangleAlert, UnplugIcon } from 'lucide-react';
 
 import { OAuth2App } from '@/features/connections/utils/oauth2-utils';
 import { formUtils } from '@/features/pieces/utils/form-utils';

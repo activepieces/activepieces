@@ -14,14 +14,7 @@ import {
   PieceAudienceFilter,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  Plus,
-  Globe,
-  Key,
-  Cable,
-  LucideIcon,
-  Unplug,
-} from 'lucide-react';
+import { Plus, Globe, Key, Cable, LucideIcon, Unplug } from 'lucide-react';
 import { useState } from 'react';
 
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';

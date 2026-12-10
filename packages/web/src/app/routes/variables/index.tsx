@@ -15,10 +15,10 @@ import {
   RowDataWithActions,
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,7 +37,11 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
 import { ConnectionsPageTop } from '../connections/connections-view';
-import { RowMenuItem, RowMenuTrigger, ViewOnlyNote } from '../connections/row-menu';
+import {
+  RowMenuItem,
+  RowMenuTrigger,
+  ViewOnlyNote,
+} from '../connections/row-menu';
 
 const copyReferenceToClipboard = (name: string) =>
   clipboardUtils.copy({

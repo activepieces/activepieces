@@ -226,6 +226,8 @@ type OAuth2PopupParams = {
   oauth2Type: OAuth2App['oauth2Type'];
 };
 
-type OAuth2Popup = { blocked: true } | { blocked: false; code: Promise<string> };
+type OAuth2Popup =
+  | { blocked: true }
+  | { blocked: false; code: Promise<string> };
 
 export const OAUTH2_BROADCAST_CHANNEL = 'ap-oauth2-code';

@@ -41,18 +41,18 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
 import {
+  ConnectionAccess,
+  ConnectionRowMenu,
+  getEditReason,
+  useConnectionActions,
+} from './connection-actions';
+import {
   ConnectionFixButton,
   ConnectionNameCell,
   ConnectionStatus,
   ScopeCell,
   UsedByCell,
 } from './connection-cells';
-import {
-  ConnectionAccess,
-  ConnectionRowMenu,
-  getEditReason,
-  useConnectionActions,
-} from './connection-actions';
 import { ConnectionsPageTop } from './connections-view';
 import { ViewOnlyNote } from './row-menu';
 
@@ -123,11 +123,12 @@ function AppConnectionsPage() {
     }
     const appName = (connection: AppConnectionWithoutSensitiveData) =>
       appNames.get(connection.pieceName) ?? connection.pieceName;
+    const owners = new URLSearchParams(location.search).getAll('owner');
     const data = connections.data
       .filter(
         (connection) =>
-          ownerEmails.length === 0 ||
-          (connection.owner && ownerEmails.includes(connection.owner.email)),
+          owners.length === 0 ||
+          (connection.owner && owners.includes(connection.owner.email)),
       )
       .sort(
         (a, b) =>
@@ -408,7 +409,9 @@ function AppConnectionsPage() {
               : t('No connections yet')
           }
           emptyStateTextDescription={
-            hasFilters ? '' : t('Create a connection to use an app in your flows.')
+            hasFilters
+              ? ''
+              : t('Create a connection to use an app in your flows.')
           }
           emptyStateIcon={<Cable className="size-5 text-gray-11" />}
           emptyStateAction={
