@@ -73,7 +73,7 @@
   "From 0 to 1. Adjust this or Temperature, not both.": "De 0 a 1. Ajusta esto o la temperatura, no ambos.",
   "From -2 to 2. Groq models do not support this yet.": "De -2 a 2. Los modelos de Groq aún no lo admiten.",
   "Runs that share this ID continue one conversation. Empty: no memory.": "Las ejecuciones que comparten este ID continúan una misma conversación. Vacío: sin memoria.",
-  "Saved for the whole project, so other flows that use this ID join the same conversation.": "Saved for the whole project, so other flows that use this ID join the same conversation.",
+  "Saved for the whole project, so other flows that use this ID join the same conversation.": "Guardado para todo el proyecto, por lo que otros flujos que usan este ID se unen a la misma conversación.",
   "Messages sent before the question, such as a system instruction.": "Mensajes enviados antes de la pregunta, como una instrucción del sistema.",
   "flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav or webm.": "flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav o webm.",
   "whisper-large-v3 is the most accurate; turbo is faster.": "whisper-large-v3 es el más preciso; turbo es más rápido.",
