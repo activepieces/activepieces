@@ -32,6 +32,7 @@ export const listInvoices = createAction({
     }),
     subscription_id: Property.ShortText({
       displayName: 'Subscription ID',
+      description: 'Only invoices of this subscription. Not supported on sites with consolidated invoicing.',
       required: false,
     }),
     status: Property.StaticDropdown({

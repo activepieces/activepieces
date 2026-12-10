@@ -188,7 +188,7 @@ describe('update_subscription_item flags', () => {
     const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { subscription: { id: 's1' } } });
     await runAction({ name: 'update_subscription_item', propsValue: { subscription_id: 's1', item_price_id: 'p', end_of_term: true, prorate: 'false' } });
     const body = String(send.mock.calls[0][0].body);
-    expect(body).toContain('end_of_term=true');
+    expect(body).toContain('change_option=end_of_term');
     expect(body).toContain('prorate=false');
     await expect(runAction({ name: 'update_subscription_item', propsValue: { subscription_id: 's1', item_price_id: 'p', prorate: 'maybe' } })).rejects.toThrow('Prorate must be Yes or No.');
   });

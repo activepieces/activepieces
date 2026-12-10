@@ -42,7 +42,6 @@ export const listSubscriptions = createAction({
           { label: 'Non Renewing', value: 'non_renewing' },
           { label: 'Paused', value: 'paused' },
           { label: 'Cancelled', value: 'cancelled' },
-          { label: 'Transferred', value: 'transferred' },
         ],
       },
     }),
