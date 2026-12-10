@@ -118,6 +118,10 @@ function optionNameKey(name: string): string {
     return name.trim().toLowerCase()
 }
 
+function hasUniqueOptionNames(names: string[]): boolean {
+    return new Set(names.map(optionNameKey)).size === names.length
+}
+
 const NUMBER_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 const ISO_DATE = z.union([
     z.iso.date(),
@@ -151,6 +155,7 @@ export const tableV2Values = {
     parseCellValueForDatabase,
     optionNameKey,
     castScalarToText,
+    hasUniqueOptionNames,
 }
 
 export const TABLE_V2_VALUE_LIMITS = {
