@@ -4781,5 +4781,17 @@
   "{count} sorts": "{count} sorts",
   "{max} sorts is the limit": "{max} sorts is the limit",
   "Drag to change the sort order": "Drag to change the sort order",
-  "Search for a field…": "Search for a field…"
+  "Search for a field…": "Search for a field…",
+  "Delete filter": "Delete filter",
+  "No options found": "No options found",
+  "Remove {name}": "Remove {name}",
+  "Select a date…": "Select a date…",
+  "Select one or more options…": "Select one or more options…",
+  "Type a value…": "Type a value…",
+  "Where": "Where",
+  "And": "And",
+  "Add filter rule": "Add filter rule",
+  "Add filter group": "Add filter group",
+  "A group to nest more filters": "A group to nest more filters",
+  "Add to advanced filter": "Add to advanced filter"
 }
