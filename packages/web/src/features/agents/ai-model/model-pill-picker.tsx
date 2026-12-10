@@ -1,6 +1,12 @@
 import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Check, ChevronDown, LucideIcon, TriangleAlert } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  LucideIcon,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import {
   memo,
@@ -161,24 +167,60 @@ function PillPanel<T>({
     (rows.find((row) => row.selected) ?? rows[0])?.id ?? '',
   );
   const slideRef = useRef(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
 
   const needle = search.trim().toLowerCase();
   const visibleGroups = useMemo(
     () =>
       groups
-        .map((group) => ({
-          ...group,
-          rows: group.rows.filter((row) => matchesSearch({ row, needle })),
-        }))
+        .map((group) =>
+          capGroup({
+            group: {
+              ...group,
+              rows: group.rows.filter((row) => matchesSearch({ row, needle })),
+            },
+            expanded: expanded.includes(group.id),
+          }),
+        )
         .filter((group) => group.rows.length > 0),
-    [groups, needle],
+    [groups, needle, expanded],
+  );
+  const sizerRows = useMemo(
+    () =>
+      groups.flatMap(
+        (group) =>
+          capGroup({ group, expanded: expanded.includes(group.id) }).rows,
+      ),
+    [groups, expanded],
   );
   const noMatch = visibleGroups.length === 0;
   const showHeadings = visibleGroups.length > 1;
-  const active = rows.find((row) => row.id === highlighted);
+  const activeRow = rows.find((row) => row.id === highlighted);
+  const activeShowAll = visibleGroups.find(
+    (group) => showAllId(group.id) === highlighted,
+  );
+  const active =
+    activeRow ??
+    (isNil(activeShowAll)
+      ? undefined
+      : {
+          id: highlighted,
+          footer: {
+            title: t(
+              '{count, plural, =1 {1 more model} other {# more models}}',
+              {
+                count: activeShowAll.hiddenCount,
+              },
+            ),
+            facts: t('Currently showing the first {count}', {
+              count: GROUP_CAP,
+            }),
+            capabilities: '',
+          },
+        });
   const sizers = useMemo(
     () =>
-      rows.map((row) => (
+      sizerRows.map((row) => (
         <div
           key={row.id}
           aria-hidden
@@ -199,8 +241,13 @@ function PillPanel<T>({
           )}
         </div>
       )),
-    [rows],
+    [sizerRows],
   );
+
+  const showAll = (group: CappedGroup<T>) => {
+    setExpanded((current) => [...current, group.id]);
+    setHighlighted(group.firstHiddenId ?? '');
+  };
 
   const pickById = useCallback(
     (id: string) => {
@@ -299,6 +346,24 @@ function PillPanel<T>({
                 {group.rows.map((row) => (
                   <PillRowItem key={row.id} row={row} onPick={pickById} />
                 ))}
+                {group.hiddenCount > 0 && (
+                  <CommandItem
+                    value={showAllId(group.id)}
+                    data-row-id={showAllId(group.id)}
+                    onSelect={() => showAll(group)}
+                    className="h-9 gap-2.5 rounded-[10px] px-2.5 text-sm leading-5 text-gray-11 data-[selected=true]:bg-transparent data-[selected=true]:text-gray-12"
+                  >
+                    <span
+                      aria-hidden
+                      className="flex size-5.5 shrink-0 items-center justify-center rounded-md border border-gray-6 bg-panel"
+                    >
+                      <Plus className="size-3.5 text-gray-11" />
+                    </span>
+                    {t('Show all {count}', {
+                      count: group.totalCount,
+                    })}
+                  </CommandItem>
+                )}
               </div>
             ))}
           </div>
@@ -476,6 +541,41 @@ function focusComposer({ trigger }: { trigger: HTMLElement | null }) {
 }
 
 const SEARCH_THRESHOLD = 8;
+const GROUP_CAP = 30;
+
+function capGroup<T>({
+  group,
+  expanded,
+}: {
+  group: PillGroup<T>;
+  expanded: boolean;
+}): CappedGroup<T> {
+  const totalCount = group.rows.length;
+  if (expanded || totalCount <= GROUP_CAP) {
+    return { ...group, totalCount, hiddenCount: 0, firstHiddenId: null };
+  }
+  const head = group.rows.slice(0, GROUP_CAP);
+  const selectedBelow = group.rows.slice(GROUP_CAP).find((row) => row.selected);
+  const rows = isNil(selectedBelow) ? head : [...head, selectedBelow];
+  return {
+    ...group,
+    rows,
+    totalCount,
+    hiddenCount: totalCount - rows.length,
+    firstHiddenId:
+      group.rows.slice(GROUP_CAP).find((row) => !row.selected)?.id ?? null,
+  };
+}
+
+function showAllId(groupId: string): string {
+  return `${groupId}:show-all`;
+}
+
+type CappedGroup<T> = PillGroup<T> & {
+  totalCount: number;
+  hiddenCount: number;
+  firstHiddenId: string | null;
+};
 
 export type PillIcon =
   | { kind: 'credits'; icon: LucideIcon }
