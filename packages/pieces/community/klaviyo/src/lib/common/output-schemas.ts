@@ -34,9 +34,15 @@ const subscriptionsField: OutputSchemaField = {
   description: 'Email and SMS marketing consent. Present only when subscriptions were requested.',
 };
 
-const rawProfileAttributes: OutputSchemaField[] = [
+const rawIdentityFields: OutputSchemaField[] = [
   ...profileIdentityFields,
   { key: 'anonymous_id', label: 'Anonymous ID' },
+  { key: 'whatsapp_bsuid', label: 'WhatsApp Business-Scoped User ID' },
+  { key: 'identifiers', label: 'Identifiers', description: 'Other identifiers Klaviyo holds for this profile; often empty.' },
+];
+
+const rawProfileAttributes: OutputSchemaField[] = [
+  ...rawIdentityFields,
   { key: 'location', label: 'Location', children: locationFields },
   { key: 'properties', label: 'Custom Properties' },
   subscriptionsField,
@@ -70,7 +76,7 @@ const upsertProfile: OutputSchema = {
       children: [
         { key: 'id', label: 'Profile ID' },
         { key: 'type', label: 'Type' },
-        { key: 'attributes', label: 'Attributes', children: [...profileIdentityFields, { key: 'anonymous_id', label: 'Anonymous ID' }, { key: 'location', label: 'Location', children: locationFields }, { key: 'properties', label: 'Custom Properties' }, subscriptionsField] },
+        { key: 'attributes', label: 'Attributes', children: [...rawIdentityFields, { key: 'location', label: 'Location', children: locationFields }, { key: 'properties', label: 'Custom Properties' }, subscriptionsField] },
         { key: 'relationships', label: 'Relationships', description: 'Links to the profile\'s lists, segments and other related records.' },
         { key: 'links', label: 'Links', description: 'API link to this profile.' },
       ],
