@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { DataTable } from '@/components/custom/data-table';
 import { DataTableInputPopover } from '@/components/custom/data-table/data-table-input-popover';
+import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import {
   InviteUserDialog,
@@ -165,16 +166,17 @@ export const MembersSettings = () => {
           filterValue={filterValue}
           handleFilterChange={setFilterValue}
         />
-        {userHasPermissionToInviteUser && (
+        <PermissionNeededTooltip hasPermission={userHasPermissionToInviteUser}>
           <AnimatedIconButton
             icon={UserRoundPlusIcon}
             iconSize={16}
+            disabled={!userHasPermissionToInviteUser}
             onClick={() => setInviteOpen(true)}
             data-testid="project-members-add-button"
           >
             {t('Invite members')}
           </AnimatedIconButton>
-        )}
+        </PermissionNeededTooltip>
       </div>
       <DataTable
         columns={columns}
@@ -199,11 +201,13 @@ export const MembersSettings = () => {
         errorStateEntity={t('members')}
         onRetry={refetch}
         hidePagination={true}
-        emptyStateTextTitle={t('No members found')}
-        emptyStateTextDescription={t(
-          'Start by inviting team members to collaborate.',
-        )}
-        emptyStateIcon={<Users className="size-14" />}
+        emptyStateTextTitle={
+          filterValue ? t('No members match this search') : t('No members yet')
+        }
+        emptyStateTextDescription={
+          filterValue ? '' : t('Invite members to work on this project.')
+        }
+        emptyStateIcon={<Users />}
       />
       <InviteUserDialog
         open={inviteOpen}

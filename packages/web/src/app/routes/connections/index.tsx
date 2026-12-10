@@ -23,8 +23,8 @@ import {
 } from '@/components/custom/data-table';
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { PlusIcon } from '@/components/icons/plus';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -62,7 +62,6 @@ import {
   UsedByCell,
 } from './connection-cells';
 import { ConnectionsPageTop } from './connections-view';
-import { ViewOnlyNote } from './row-menu';
 
 function AppConnectionsPage() {
   const navigate = useNavigate();
@@ -348,8 +347,6 @@ function AppConnectionsPage() {
     },
   ];
 
-  const isFirstRun =
-    !hasFilters && !isLoading && !isError && page?.data.length === 0 && !cursor;
 
   const deletableRows = selectedRows.filter(
     (row) => row.scope === AppConnectionScope.PROJECT,
@@ -431,7 +428,6 @@ function AppConnectionsPage() {
         }}
       >
         <Button disabled={!canWrite}>
-          <PlusIcon size={16} />
           {t('Create connection')}
         </Button>
       </NewConnectionDialog>
@@ -442,7 +438,7 @@ function AppConnectionsPage() {
     <div className="flex w-full flex-col">
       <ConnectionsPageTop
         view="connections"
-        actions={isFirstRun ? undefined : createButton}
+        actions={createButton}
         note={canWrite ? undefined : <ViewOnlyNote />}
       />
       <div
@@ -473,9 +469,7 @@ function AppConnectionsPage() {
               >
                 {t('Clear filters')}
               </Button>
-            ) : (
-              canWrite && createButton
-            )
+            ) : undefined
           }
           columns={columns}
           page={page}

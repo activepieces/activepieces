@@ -67,14 +67,6 @@ export function RowMenuItem({
   );
 }
 
-export function ViewOnlyNote() {
-  return (
-    <p className="text-sm text-gray-11">
-      {t('View only · Ask a project admin to edit')}
-    </p>
-  );
-}
-
 type RowMenuItemProps = {
   icon: React.ComponentType;
   children: React.ReactNode;

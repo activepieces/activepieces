@@ -100,7 +100,7 @@ const PiecesSettings = () => {
         line={t('Choosing which apps this project can use is locked.')}
       />
       {platform.plan.managePiecesEnabled && (
-        <Alert variant="primary">
+        <Alert variant="default" className="border-0 bg-gray-2">
           <Info className="size-4" />
           <AlertDescription className="flex items-center gap-2">
             {t(

@@ -27,7 +27,7 @@ export const alertMutations = {
         queryClient.invalidateQueries({
           queryKey: createAlertQueryKey(projectId),
         });
-        toast.success(t('Your changes have been saved.'), {
+        toast.success(t('Email added'), {
           duration: 3000,
         });
         params?.onSuccess?.();
@@ -58,7 +58,7 @@ export const alertMutations = {
         queryClient.invalidateQueries({
           queryKey: createAlertQueryKey(projectId),
         });
-        toast.success(t('Your changes have been saved.'), {
+        toast.success(t('Email removed'), {
           duration: 3000,
         });
       },

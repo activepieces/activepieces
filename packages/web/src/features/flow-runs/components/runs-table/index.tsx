@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   CURSOR_QUERY_PARAM,
@@ -249,13 +250,7 @@ export const RunsTable = () => {
       {isRefetchError && (
         <RefreshFailedNote updatedAt={dataUpdatedAt} className="px-4 pb-2" />
       )}
-      {!canWriteRun && (
-        <p className="px-4 pb-2 text-xs text-gray-11">
-          {t(
-            'View only. Retrying, cancelling and archiving runs need edit access.',
-          )}
-        </p>
-      )}
+      {!canWriteRun && <ViewOnlyNote className="px-4 pb-2" />}
       <RunsList
         runs={runs}
         isLoading={isLoading || !hasDateRange}

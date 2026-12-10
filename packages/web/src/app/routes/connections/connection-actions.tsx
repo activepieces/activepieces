@@ -193,7 +193,7 @@ export function ConnectionRowMenu({
               disabledReason={editReason}
               onSelect={() => onAction({ kind: 'delete', connection })}
             >
-              {t('Delete')}
+              {t('Delete connection')}
             </RowMenuItem>
           </>
         )}

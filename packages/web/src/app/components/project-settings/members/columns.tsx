@@ -8,7 +8,7 @@ import {
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Info, Trash2, User, Shield, ChevronDown } from 'lucide-react';
+import { Info, Trash2, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -22,11 +22,20 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { internalErrorToast } from '@/components/ui/sonner';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  RowMenuItem,
+  RowMenuTrigger,
+} from '@/app/routes/connections/row-menu';
 import {
   projectMembersApi,
   userInvitationApi,
@@ -134,7 +143,7 @@ const RoleCell = ({
               <Info className="h-4 w-4 text-warning-11 absolute left-0 top-1/2 -translate-y-1/2 -translate-x-6" />
             </TooltipTrigger>
             <TooltipContent>
-              <p>{t('Pending Invitation')}</p>
+              <p>{t('Invitation pending')}</p>
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -161,6 +170,7 @@ const RoleCell = ({
           roles={roles}
           isLoading={rolesLoading}
           isAssigningRole={isAssigningRole}
+          ariaLabel={t('Role')}
         />
       </div>
     </PermissionNeededTooltip>
@@ -240,9 +250,16 @@ const ActionsCell = ({
     row.original.type === 'member'
       ? `${row.original.data.user.firstName} ${row.original.data.user.lastName}`
       : row.original.data.email;
+  const actionLabel = revokesInvite
+    ? t('Revoke invitation')
+    : isPlatformInvitation
+    ? t('Remove from project')
+    : row.original.type === 'invitation'
+    ? t('Revoke invitation')
+    : t('Remove member');
 
   return (
-    <PermissionNeededTooltip hasPermission={userHasPermissionToDelete}>
+    <>
       <ConfirmationDeleteDialog
         open={isConfirmOpen}
         onOpenChange={(open) => {
@@ -263,10 +280,10 @@ const ActionsCell = ({
         }}
         title={
           isPlatformInvitation
-            ? t('Remove from this project?')
+            ? t('Remove {name} from this project?', { name: displayName })
             : row.original.type === 'invitation'
-            ? t('Remove Invitation')
-            : t('Remove Member')
+            ? t('Revoke invitation for {email}?', { email: displayName })
+            : t('Remove {name} from this project?', { name: displayName })
         }
         message={
           stillJoinsAsDefaultProject
@@ -289,24 +306,40 @@ const ActionsCell = ({
         }
         mutationFn={() => deleteMember()}
         entityName={displayName}
-        buttonText={revokesInvite ? t('Revoke invite') : undefined}
-      >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={!userHasPermissionToDelete}
-          aria-label={t('Remove')}
-          data-testid="project-member-remove"
-        >
-          <Trash2 className="h-4 w-4 text-danger-11" />
-        </Button>
-      </ConfirmationDeleteDialog>
+        buttonText={actionLabel}
+      />
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <RowMenuTrigger
+              aria-label={t('Actions for {name}', { name: displayName })}
+              data-testid="project-member-actions"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            <RowMenuItem
+              icon={Trash2}
+              destructive
+              disabledReason={
+                userHasPermissionToDelete ? undefined : t('Permission needed')
+              }
+              onSelect={() => {
+                if (isLastProject) {
+                  setIsLastProjectOpen(true);
+                  return;
+                }
+                setIsConfirmOpen(true);
+              }}
+            >
+              <span data-testid="project-member-remove">{actionLabel}</span>
+            </RowMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       <LastProjectDialog
         open={isLastProjectOpen}
         onOpenChange={setIsLastProjectOpen}
         memberName={displayName}
       />
-    </PermissionNeededTooltip>
+    </>
   );
 };
 
@@ -334,11 +367,7 @@ export const membersTableColumns = ({
     accessorKey: 'member',
     size: 250,
     header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('User Name')}
-        icon={User}
-      />
+      <DataTableColumnHeader column={column} title={t('Member')} />
     ),
     cell: ({ row }) => {
       if (row.original.type === 'invitation') {
@@ -411,7 +440,7 @@ export const membersTableColumns = ({
     accessorKey: 'role',
     size: 180,
     header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Role')} icon={Shield} />
+      <DataTableColumnHeader column={column} title={t('Role')} />
     ),
     cell: ({ row }) => {
       return (

@@ -1,19 +1,19 @@
 import { Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Bell, Trash, UserRound } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 
-import { LoadingSpinner } from '@/components/custom/spinner';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item';
+  RowMenuItem,
+  RowMenuTrigger,
+} from '@/app/routes/connections/row-menu';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { LoadingSpinner } from '@/components/custom/spinner';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import {
   Tooltip,
@@ -33,115 +33,113 @@ export const TeamProjectAlerts = () => {
     data: alertsData,
     isLoading: alertsLoading,
     isError: alertsError,
+    refetch,
   } = alertQueries.useAlertsEmailList();
   const { mutate: deleteAlert } = alertMutations.useDeleteAlert();
 
   const writeAlertPermission =
     checkAccess(Permission.WRITE_ALERT) &&
     checkAccess(Permission.WRITE_PROJECT);
+  const deniedReason = writeAlertPermission
+    ? undefined
+    : t('Only project admins can do this');
 
   return (
-    <>
-      <Alert variant="default">
-        <Bell className="inline w-4 h-4 text-warning-11" />
-        <div className="flex flex-col gap-1">
-          <AlertTitle>{t('Frequency')}</AlertTitle>
-          <AlertDescription className="text-sm">
-            {t(
-              'You’ll get an email if any flow fails. Only the first failure per flow each day sends an alert. Other failures are summarized in a daily email.',
-            )}
-          </AlertDescription>
-        </div>
-      </Alert>
-      <Item variant="outline" size="sm">
-        <ItemMedia variant="icon">
-          <UserRound />
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle>{t('Notify flow owners')}</ItemTitle>
-          <ItemDescription>
+    <div className="flex flex-col gap-8">
+      <p className="text-sm text-gray-11">
+        {t(
+          'Each flow sends at most one failure email a day. Other failures arrive in a daily summary.',
+        )}
+      </p>
+      <div className="flex items-center justify-between gap-4 border-y border-gray-6 py-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Label htmlFor="notify-flow-owners" className="text-sm font-medium">
+            {t('Notify flow owners')}
+          </Label>
+          <p className="text-xs text-gray-11">
             {t(
               'Also email the flow owner when their flow fails, even if they are not in the list below.',
             )}
-          </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Switch
-                  checked={project.notifyFlowOwnerOnFailure}
-                  disabled={writeAlertPermission === false}
-                  onCheckedChange={(checked) =>
-                    projectCollectionUtils.update(project.id, {
-                      notifyFlowOwnerOnFailure: checked,
-                    })
-                  }
-                />
-              </span>
-            </TooltipTrigger>
-            {writeAlertPermission === false && (
-              <TooltipContent side="bottom">
-                {t('Only project admins can do this')}
-              </TooltipContent>
-            )}
-          </Tooltip>
-        </ItemActions>
-      </Item>
-      <div>
+          </p>
+        </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="shrink-0">
+              <Switch
+                id="notify-flow-owners"
+                checked={project.notifyFlowOwnerOnFailure}
+                disabled={!writeAlertPermission}
+                onCheckedChange={(checked) =>
+                  projectCollectionUtils.update(project.id, {
+                    notifyFlowOwnerOnFailure: checked,
+                  })
+                }
+              />
+            </span>
+          </TooltipTrigger>
+          {deniedReason && (
+            <TooltipContent side="bottom">{deniedReason}</TooltipContent>
+          )}
+        </Tooltip>
+      </div>
+      <section className="flex flex-col gap-3" aria-labelledby="alert-emails">
+        <h3 id="alert-emails" className="text-sm font-medium text-gray-12">
+          {t('Emails')}
+        </h3>
         {alertsLoading && (
-          <div className="flex items-center justify-center py-8">
-            <LoadingSpinner className="w-6 h-6" />
+          <div className="flex items-center py-4">
+            <LoadingSpinner className="size-5" />
           </div>
         )}
         {alertsError && (
-          <div className="text-center text-danger-11 py-8 text-sm">
-            {t('Error, please try again.')}
-          </div>
+          <DataFetchErrorState
+            variant="inline"
+            entity={t('alert emails')}
+            onRetry={refetch}
+          />
         )}
         {alertsData && alertsData.length === 0 && (
-          <div className="text-center text-gray-11 py-8 text-sm">
-            {t('No emails added yet.')}
-          </div>
+          <p className="text-sm text-gray-11">{t('No emails yet')}</p>
         )}
         {Array.isArray(alertsData) && alertsData.length > 0 && (
-          <ItemGroup className="gap-2">
+          <ul className="border-t border-gray-6">
             {alertsData.map((alert) => (
-              <Item key={alert.id} variant="outline" size="sm">
-                <ItemMedia variant="icon">
-                  <Bell />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle data-testid="alert-email-receiver">
-                    {alert.receiver}
-                  </ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="hover:bg-danger-3"
-                        onClick={() => deleteAlert(alert)}
-                        disabled={writeAlertPermission === false}
-                      >
-                        <Trash className="size-4 text-danger-11" />
-                      </Button>
-                    </TooltipTrigger>
-                    {writeAlertPermission === false && (
-                      <TooltipContent side="bottom">
-                        {t('Only project admins can do this')}
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                </ItemActions>
-              </Item>
+              <li
+                key={alert.id}
+                className="flex min-h-11 items-center justify-between gap-4 border-b border-gray-6 py-1.5"
+              >
+                <span
+                  className="min-w-0 truncate text-sm text-gray-12"
+                  data-testid="alert-email-receiver"
+                  title={alert.receiver}
+                >
+                  {alert.receiver}
+                </span>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <RowMenuTrigger
+                      aria-label={t('Actions for {name}', {
+                        name: alert.receiver,
+                      })}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-52">
+                    <RowMenuItem
+                      icon={Trash2}
+                      destructive
+                      disabledReason={deniedReason}
+                      onSelect={() => deleteAlert(alert)}
+                    >
+                      {t('Remove email')}
+                    </RowMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
             ))}
-          </ItemGroup>
+          </ul>
         )}
-      </div>
-      <AddAlertEmailForm />
-    </>
+        <AddAlertEmailForm />
+      </section>
+    </div>
   );
 };

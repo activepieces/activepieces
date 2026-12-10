@@ -426,11 +426,7 @@ const InviteUserDialogInternal = ({
     return null;
   }
 
-  const dialogTitle = hasLinks
-    ? t('Invitation Links')
-    : isPlatformInvite
-    ? t('Invite members')
-    : t('Add Members');
+  const dialogTitle = hasLinks ? t('Invitation links') : t('Invite members');
 
   const dialogDescription = getDialogDescription({
     hasLinks,
@@ -590,13 +586,11 @@ const InviteUserDialogInternal = ({
                     <Button
                       type="submit"
                       loading={isPending}
-                      loadingText={
-                        isPlatformInvite ? t('Inviting…') : t('Adding…')
-                      }
+                      loadingText={t('Inviting…')}
                       disabled={needsAProjectFirst || everyEmailIsSkipped}
                       {...adminControl(AdminControl.USERS_INVITE_SUBMIT)}
                     >
-                      {isPlatformInvite ? t('Invite') : t('Add')}
+                      {t('Invite members')}
                     </Button>
                   </DialogFooter>
                 </form>
@@ -662,7 +656,7 @@ const InviteUserDialogInternal = ({
                       {...adminControl(AdminControl.USERS_INVITE_ALL_COPY)}
                     >
                       <CopyIcon height={15} width={15} />
-                      {t('Copy All')}
+                      {t('Copy all')}
                     </Button>
                     <Button
                       type="button"
@@ -861,10 +855,10 @@ function getDialogDescription({
 
   return isSmtpConfigured
     ? t(
-        'Platform members get instant access. New users will receive an invitation email.',
+        'People already in your organization join right away. Others get an invitation email.',
       )
     : t(
-        'Platform members get instant access. New users will need to visit the invitation link.',
+        'People already in your organization join right away. Others get an invitation link to share.',
       );
 }
 

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import {
   CURSOR_QUERY_PARAM,
@@ -171,11 +172,13 @@ const ProjectReleasesPage = () => {
         title={t('Releases')}
         actions={
           <>
-            <PushEverythingDialog>
-              <Button variant="outline" disabled={!canWrite}>
-                {t('Push to Git')}
-              </Button>
-            </PushEverythingDialog>
+            <PermissionNeededTooltip hasPermission={canWrite}>
+              <PushEverythingDialog>
+                <Button variant="outline" disabled={!canWrite}>
+                  {t('Push to Git')}
+                </Button>
+              </PushEverythingDialog>
+            </PermissionNeededTooltip>
             <PermissionNeededTooltip hasPermission={canWrite}>
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
@@ -199,7 +202,7 @@ const ProjectReleasesPage = () => {
           </>
         }
       />
-      {/* Phones: one column. Source, author and date move under the name. */}
+      {!canWrite && <ViewOnlyNote className="px-4 pb-2" />}
       <div className="max-md:[&_tr>*:first-child]:w-auto! max-md:[&_tr>*:first-child]:min-w-0! max-md:[&_tr>*:first-child]:max-w-none! max-md:[&_tr>*:nth-child(2)]:hidden max-md:[&_tr>*:nth-child(3)]:hidden max-md:[&_tr>*:nth-child(4)]:hidden">
         <DataTable
           emptyStateTextTitle={t('No releases yet')}

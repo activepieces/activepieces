@@ -18,6 +18,7 @@ import { flowApprovalsHooks } from '../hooks/flow-approvals-hooks';
 
 export function RejectApprovalDialog({
   requestId,
+  flowName,
   open,
   onOpenChange,
   onRejected,
@@ -28,6 +29,7 @@ export function RejectApprovalDialog({
         <RejectApprovalForm
           key={open ? 'open' : 'closed'}
           requestId={requestId}
+          flowName={flowName}
           onDone={() => {
             onOpenChange(false);
             onRejected?.();
@@ -40,9 +42,11 @@ export function RejectApprovalDialog({
 
 function RejectApprovalForm({
   requestId,
+  flowName,
   onDone,
 }: {
   requestId: string;
+  flowName?: string;
   onDone: () => void;
 }) {
   const [reason, setReason] = useState('');
@@ -60,7 +64,11 @@ function RejectApprovalForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{t('Reject this request?')}</DialogTitle>
+        <DialogTitle>
+          {flowName
+            ? t('Reject approval for "{name}"?', { name: flowName })
+            : t('Reject approval?')}
+        </DialogTitle>
         <DialogDescription>
           {t('The flow stays as it is. The submitter sees your reason.')}
         </DialogDescription>
@@ -82,7 +90,7 @@ function RejectApprovalForm({
           </Button>
         </DialogClose>
         <Button type="submit" variant="destructive" loading={isPending}>
-          {t('Reject')}
+          {t('Reject approval')}
         </Button>
       </DialogFooter>
     </form>
@@ -91,6 +99,7 @@ function RejectApprovalForm({
 
 type RejectApprovalDialogProps = {
   requestId: string;
+  flowName?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRejected?: () => void;

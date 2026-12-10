@@ -12,6 +12,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -443,6 +444,7 @@ const AutomationsPageContent = ({
           />
         }
       />
+      {!canWrite && <ViewOnlyNote className="px-4 pb-2" />}
       <div className="flex min-w-0 xl:pl-4">
         {foldersEnabled && (
           <div className="hidden pt-2 xl:block">

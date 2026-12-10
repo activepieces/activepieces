@@ -204,7 +204,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   <Label htmlFor="sensitive" className="text-sm font-medium">
                     {t('Sensitive project')}
                   </Label>
-                  <FormDescription className="text-sm text-gray-11">
+                  <FormDescription className="text-xs text-gray-11">
                     {t('Publishing a flow in this project needs approval.')}
                   </FormDescription>
                 </div>
@@ -263,7 +263,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   <FormDescription className="text-xs text-gray-11">
                     {isRateLimiterEnabled === false
                       ? t(
-                          'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
+                          'Concurrency limits are off for this installation. Your server admin can turn them on.',
                         )
                       : isCloud
                       ? t(

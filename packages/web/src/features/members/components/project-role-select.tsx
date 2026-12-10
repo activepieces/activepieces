@@ -37,14 +37,15 @@ export const ProjectRoleSelect = ({ form }: ProjectRoleSelectProps) => {
       name="projectRole"
       render={({ field }) => (
         <FormItem className="grid gap-3">
-          <Label>{t('Project Role')}</Label>
+          <Label>{t('Role')}</Label>
           <RoleSelector
             type="project"
             value={field.value || defaultProjectRole}
             onValueChange={field.onChange}
             roles={roles}
-            placeholder={t('Select a project role')}
+            placeholder={t('Select role')}
             isLoading={rolesLoading}
+            ariaLabel={t('Role')}
           />
           <FormMessage />
         </FormItem>

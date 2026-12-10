@@ -9,6 +9,7 @@ import { t } from 'i18next';
 import { Navigate, NavLink, useLocation, useParams } from 'react-router-dom';
 
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { AlertsSettings } from '@/app/components/project-settings/alerts';
 import { GitSyncSettings } from '@/app/components/project-settings/environment';
 import { GeneralSettingsSection } from '@/app/components/project-settings/general/general-section';
@@ -86,6 +87,7 @@ export function ProjectSettingsPage() {
           >
             {active.label}
           </h2>
+          {active.viewOnly && <ViewOnlyNote />}
           <SectionContent id={active.id} key={`${project.id}-${active.id}`} />
         </section>
       </div>
@@ -141,11 +143,17 @@ function useVisibleSections(): VisibleSection[] {
     isPlatformAdmin: platformRole === PlatformRole.ADMIN,
   });
   const candidates: (VisibleSection & { show: boolean })[] = [
-    { id: 'general', label: t('General'), show: hasGeneralSettings },
+    {
+      id: 'general',
+      label: t('General'),
+      show: hasGeneralSettings,
+      viewOnly: !checkAccess(Permission.WRITE_PROJECT),
+    },
     {
       id: 'members',
       label: t('Members'),
       wide: true,
+      viewOnly: !checkAccess(Permission.WRITE_INVITATION),
       show:
         isTeam &&
         checkAccess(Permission.READ_PROJECT_MEMBER) &&
@@ -154,12 +162,16 @@ function useVisibleSections(): VisibleSection[] {
     {
       id: 'alerts',
       label: t('Alerts'),
+      viewOnly:
+        !checkAccess(Permission.WRITE_ALERT) ||
+        !checkAccess(Permission.WRITE_PROJECT),
       show: checkAccess(Permission.READ_ALERT) && !!showAlerts,
     },
     { id: 'apps', label: t('Apps'), wide: true, show: true },
     {
       id: 'git-sync',
       label: t('Git sync'),
+      viewOnly: !checkAccess(Permission.WRITE_PROJECT_RELEASE),
       show: checkAccess(Permission.READ_PROJECT_RELEASE),
     },
   ];
@@ -170,4 +182,5 @@ type VisibleSection = {
   id: SettingsSectionId;
   label: string;
   wide?: boolean;
+  viewOnly?: boolean;
 };

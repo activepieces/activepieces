@@ -11,6 +11,7 @@ import { Eye, MoreHorizontal, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import {
   CURSOR_QUERY_PARAM,
@@ -152,16 +153,16 @@ export function ApprovalsPage() {
     <div className="flex flex-col w-full">
       <ProjectPageHeader title={t('Approvals')} />
       {!canApprove && (
-        <p
-          role="status"
-          className="mx-4 mb-2 rounded-lg bg-gray-2 px-3 py-2 text-sm text-gray-11"
-        >
-          {canWithdraw
-            ? t(
-                'View only · Only project admins can approve or reject. You can withdraw your own requests.',
-              )
-            : t('View only · Only project admins can approve or reject.')}
-        </p>
+        <ViewOnlyNote
+          className="px-4 pb-2"
+          message={
+            canWithdraw
+              ? t(
+                  'View only · Only project admins can approve or reject. You can withdraw your own requests.',
+                )
+              : t('View only · Only project admins can approve or reject.')
+          }
+        />
       )}
       <div
         className={cn(
@@ -270,6 +271,7 @@ function ApprovalRowActions({
         <>
           <RejectApprovalDialog
             requestId={request.id}
+            flowName={flowName}
             open={rejectOpen}
             onOpenChange={setRejectOpen}
           />

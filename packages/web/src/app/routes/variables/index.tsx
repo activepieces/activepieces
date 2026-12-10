@@ -4,7 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { Link2, RotateCw, Search, Trash2, Variable } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import { VariableDialog } from '@/app/variables/variable-dialog';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
@@ -17,9 +17,9 @@ import {
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { FormattedDate } from '@/components/custom/formatted-date';
+import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import { PlusIcon } from '@/components/icons/plus';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,11 +39,7 @@ import { cn } from '@/lib/utils';
 
 import { OwnerCell, ownerFilterLast } from '../connections/connection-cells';
 import { ConnectionsPageTop } from '../connections/connections-view';
-import {
-  RowMenuItem,
-  RowMenuTrigger,
-  ViewOnlyNote,
-} from '../connections/row-menu';
+import { RowMenuItem, RowMenuTrigger } from '../connections/row-menu';
 
 const copyReferenceToClipboard = (name: string) =>
   clipboardUtils.copy({
@@ -207,7 +203,7 @@ function VariablesPage() {
                 disabledReason={editReason}
                 onSelect={() => setDeleting(row.original)}
               >
-                {t('Delete')}
+                {t('Delete variable')}
               </RowMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -265,12 +261,6 @@ function VariablesPage() {
   );
 
   const hasFilters = !!name || ownerEmails.length > 0;
-  const isFirstRun =
-    !hasFilters &&
-    !isLoading &&
-    !isError &&
-    !cursor &&
-    filteredData?.data.length === 0;
   const editReason = canWrite
     ? undefined
     : t('Only members who can edit variables can do this');
@@ -278,7 +268,6 @@ function VariablesPage() {
   const createButton = (
     <PermissionNeededTooltip hasPermission={canWrite}>
       <Button disabled={!canWrite} onClick={() => setCreateOpen(true)}>
-        <PlusIcon size={16} />
         {t('Create variable')}
       </Button>
     </PermissionNeededTooltip>
@@ -288,19 +277,11 @@ function VariablesPage() {
     <div className="flex flex-col w-full">
       <ConnectionsPageTop
         view="variables"
-        actions={isFirstRun ? undefined : createButton}
-        note={
-          isFirstRun ? undefined : (
-            <div className="flex flex-col gap-1">
-              <VariablesExplainer />
-              {!canWrite && <ViewOnlyNote />}
-            </div>
-          )
-        }
+        actions={createButton}
+        note={canWrite ? undefined : <ViewOnlyNote />}
       />
       <div
         className={cn(
-          // The wide Name column gives way to the card layout below md.
           canWrite
             ? 'max-md:[&_tr>*:nth-child(2)]:!w-auto max-md:[&_tr>*:nth-child(2)]:!min-w-0 max-md:[&_tr>*:nth-child(2)]:!max-w-none'
             : 'max-md:[&_tr>*:nth-child(1)]:!w-auto max-md:[&_tr>*:nth-child(1)]:!min-w-0 max-md:[&_tr>*:nth-child(1)]:!max-w-none',
@@ -315,7 +296,11 @@ function VariablesPage() {
               ? t('No variables match these filters')
               : t('No variables yet')
           }
-          emptyStateTextDescription=""
+          emptyStateTextDescription={
+            hasFilters
+              ? ''
+              : t('Values you reuse in flows, like IDs or keys for HTTP steps.')
+          }
           emptyStateIcon={<Variable className="size-5 text-gray-11" />}
           emptyStateAction={
             hasFilters ? (
@@ -326,12 +311,7 @@ function VariablesPage() {
               >
                 {t('Clear filters')}
               </Button>
-            ) : (
-              <div className="flex flex-col items-center gap-3">
-                <VariablesExplainer />
-                {canWrite ? createButton : <ViewOnlyNote />}
-              </div>
-            )
+            ) : undefined
           }
           columns={columns}
           page={filteredData}
@@ -386,20 +366,6 @@ function VariablesPage() {
         }}
       />
     </div>
-  );
-}
-
-function VariablesExplainer() {
-  return (
-    <p className="text-sm text-gray-11">
-      {t('Values you reuse in flows, like IDs or keys for HTTP steps.')}{' '}
-      <Link
-        to="/connections"
-        className="text-accent-11 underline-offset-4 hover:underline"
-      >
-        {t('To sign in to an app, create a connection.')}
-      </Link>
-    </p>
   );
 }
 

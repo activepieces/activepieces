@@ -23,6 +23,7 @@ interface RoleSelectorProps {
   roles?: Array<{ name: string; permissions: string[] }>;
   isLoading?: boolean;
   isAssigningRole?: boolean;
+  ariaLabel?: string;
 }
 
 export const RoleSelector = ({
@@ -34,6 +35,7 @@ export const RoleSelector = ({
   roles = [],
   isLoading = false,
   isAssigningRole = false,
+  ariaLabel,
 }: RoleSelectorProps) => {
   const newMemberSettings = platformHooks.useNewMemberSettings();
   const isPlatform = type === 'platform';
@@ -42,7 +44,7 @@ export const RoleSelector = ({
   const showProjectSpinner = projectRolesLoading || projectRoleAssigning;
   const selectDisabled = disabled || showProjectSpinner;
 
-  const label = isPlatform ? t('Platform Roles') : t('Project Roles');
+  const label = isPlatform ? t('Platform roles') : t('Project roles');
 
   const options = isPlatform
     ? roleCopy
@@ -73,16 +75,16 @@ export const RoleSelector = ({
       onValueChange={onValueChange}
       disabled={selectDisabled}
     >
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full" aria-label={ariaLabel}>
         {showProjectSpinner ? (
           <span className="flex items-center gap-2 font-normal text-gray-11">
             <Loader2 className="size-4 animate-spin" />
-            {projectRoleAssigning ? t('Saving...') : t('Loading...')}
+            {projectRoleAssigning ? t('Saving…') : t('Loading…')}
           </span>
         ) : selectedRole ? (
           <span className="font-normal">{selectedRole.label}</span>
         ) : (
-          <SelectValue placeholder={placeholder || t('Select Role')} />
+          <SelectValue placeholder={placeholder || t('Select role')} />
         )}
       </SelectTrigger>
       <SelectContent
