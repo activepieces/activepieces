@@ -80,7 +80,7 @@ export const mailchimpCommon = {
     auth: mailchimpAuth,
     displayName: 'Campaign',
     refreshers: [],
-    description: 'Only sent campaigns have a report.',
+    description: 'Pick a campaign.',
     required: true,
     options: async ({ auth }) => {
       if (!auth) {
@@ -134,11 +134,23 @@ export const mailchimpCommon = {
     });
 
     // Get campaigns with essential fields for dropdown
-    return await (mailchimp as any).campaigns.list({
-      fields: ['campaigns.id', 'campaigns.settings.title', 'campaigns.status', 'total_items'],
-      count: 1000,
-      ...(options?.status ? { status: options.status } : {}),
-    });
+    const campaigns: unknown[] = [];
+    let totalItems = 0;
+    for (let page = 0; page < CAMPAIGN_DROPDOWN_MAX_PAGES; page++) {
+      const response = await (mailchimp as any).campaigns.list({
+        fields: ['campaigns.id', 'campaigns.settings.title', 'campaigns.status', 'total_items'],
+        count: 1000,
+        offset: page * 1000,
+        ...(options?.status ? { status: options.status } : {}),
+      });
+      const batch: unknown[] = Array.isArray(response?.campaigns) ? response.campaigns : [];
+      totalItems = typeof response?.total_items === 'number' ? response.total_items : campaigns.length + batch.length;
+      campaigns.push(...batch);
+      if (batch.length < 1000 || campaigns.length >= totalItems) {
+        break;
+      }
+    }
+    return { campaigns, total_items: totalItems };
   },
 
   mailChimpDraftCampaignIdDropdown: Property.Dropdown<string,true,typeof mailchimpAuth >({
@@ -450,3 +462,5 @@ type EnableTriggerResponse = {
   url: string;
   list_id: string;
 };
+
+const CAMPAIGN_DROPDOWN_MAX_PAGES = 10;

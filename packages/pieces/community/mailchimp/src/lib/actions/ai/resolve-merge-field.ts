@@ -51,7 +51,9 @@ export const resolveMergeFieldAi = createAction({
 });
 
 function describeCandidates<T>({ matches, label }: { matches: T[]; label: (item: T) => string }): string {
-  return matches.slice(1, 11).map(label).join(', ');
+  const shown = matches.slice(1, 11).map(label).join(', ');
+  const hidden = matches.length - 11;
+  return hidden > 0 ? `${shown} and ${hidden} more` : shown;
 }
 
 type MergeField = { merge_id: number; tag: string; name: string; type: string; required?: boolean };

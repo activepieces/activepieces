@@ -67,7 +67,9 @@ export const resolveInterestAi = createAction({
 });
 
 function describeCandidates<T>({ matches, label }: { matches: T[]; label: (item: T) => string }): string {
-  return matches.slice(1, 11).map(label).join(', ');
+  const shown = matches.slice(1, 11).map(label).join(', ');
+  const hidden = matches.length - 11;
+  return hidden > 0 ? `${shown} and ${hidden} more` : shown;
 }
 
 type Category = { id: string; title: string };

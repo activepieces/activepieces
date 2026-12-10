@@ -219,7 +219,7 @@ function readPaging({
 }
 
 function requireText({ value, label }: { value: unknown; label: string }): string {
-  const text = typeof value === 'string' ? value.trim() : '';
+  const text = typeof value === 'string' ? value.trim() : typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
   if (text.length === 0) {
     throw new Error(`${label} is required.`);
   }
@@ -266,7 +266,7 @@ function toStringList(value: unknown): string[] {
   const raw: unknown[] = Array.isArray(value)
     ? value
     : typeof value === 'string'
-    ? value.split(',')
+    ? [value]
     : [];
   const result: string[] = [];
   for (const item of raw) {
