@@ -98,6 +98,14 @@ async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Pr
     return rows.map((row) => row.id)
 }
 
+async function clearRows({ manager, tableId }: DataTableParams): Promise<number> {
+    await setLockTimeout({ manager, timeout: TRUNCATE_LOCK_TIMEOUT })
+    const recordCount = await lockRecordCount({ manager, tableId })
+    await manager.query(`TRUNCATE ${sqlNames.dataTable(tableId)}`)
+    await manager.query('UPDATE "table_v2" SET "recordCount" = 0 WHERE "id" = $1', [tableId])
+    return recordCount ?? 0
+}
+
 async function recountRecords({ manager, tableId }: DataTableParams): Promise<RecountResult | null> {
     await setLockTimeout({ manager, timeout: RECOUNT_LOCK_TIMEOUT })
     const before = await lockRecordCount({ manager, tableId })
@@ -186,6 +194,7 @@ const UPDATE_INPUT_RECORD = 'record'
 const DELETED_ROWS = 'deleted'
 const RECOUNT_LOCK_TIMEOUT = '2s'
 const COUNTER_LOCK_TIMEOUT = '5s'
+const TRUNCATE_LOCK_TIMEOUT = '2s'
 
 export const dataTableDml = {
     increaseRecordCount,
@@ -197,6 +206,7 @@ export const dataTableDml = {
     countRows,
     updateRows,
     deleteRows,
+    clearRows,
     recountRecords,
 }
 
