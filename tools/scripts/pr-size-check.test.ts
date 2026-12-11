@@ -118,6 +118,18 @@ describe('collectSizes', () => {
         expect(linesOf({ numstat, area: 'packages/web' })).toBe(10)
     })
 
+    it('excludes the rendered breaking-changes pages and the release feed, which .gitattributes marks generated', () => {
+        const numstat = numstatOf([
+            [247, 1343, 'docs/install/reference/breaking-changes.mdx'],
+            [3, 191, 'docs/install/reference/breaking-changes-unreleased.mdx'],
+            [60, 0, 'releases.json'],
+            [12, 0, 'docs/install/reference/breaking-changes/entries/some-entry.md'],
+        ])
+        const report = prSizeCheck.collectSizes({ numstat })
+        expect(report.meaningfulTotal).toBe(12)
+        expect(report.excludedTotal).toBe(1844)
+    })
+
     it('skips binary files, which numstat reports as "-"', () => {
         const report = prSizeCheck.collectSizes({ numstat: '-\t-\tpackages/web/src/assets/logo.png\n5\t5\tpackages/web/src/app.tsx' })
         expect(report.meaningfulTotal).toBe(10)
