@@ -31,6 +31,12 @@ export const microsoftOnenote = createPiece({
     ...microsoftOneNoteAiActions,
     createCustomApiCallAction({
       auth: microsoftOneNoteAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to /v1.0 on Microsoft Graph.',
+          placeholder: '/me/onenote/notebooks',
+        },
+      },
       baseUrl: (auth) =>
         auth ? `${microsoftOneNoteClient.baseUrl({ auth })}/v1.0/` : '',
       authMapping: async (auth) => ({
