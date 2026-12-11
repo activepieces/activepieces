@@ -136,8 +136,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
     .filter(
       (p) =>
         (p.type === ProjectType.TEAM || p.ownerId === currentUserId) &&
-        (!hasQuery ||
-          spaceName(p).toLowerCase().includes(query.toLowerCase())),
+        (!hasQuery || spaceName(p).toLowerCase().includes(query.toLowerCase())),
     )
     .slice(0, SEARCH_LIMIT);
 

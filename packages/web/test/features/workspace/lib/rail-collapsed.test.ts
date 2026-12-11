@@ -16,9 +16,9 @@ describe('railIsOpen', () => {
   });
 
   it('stays open when the Assistant would open, since the rail no longer folds for it', () => {
-    expect(
-      railUtils.railIsOpen({ ...base, pathname: '/platform/users' }),
-    ).toBe(true);
+    expect(railUtils.railIsOpen({ ...base, pathname: '/platform/users' })).toBe(
+      true,
+    );
   });
 
   it('stays closed when the user collapsed it', () => {
