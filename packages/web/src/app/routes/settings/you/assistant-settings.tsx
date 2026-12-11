@@ -1,11 +1,14 @@
 import { t } from 'i18next';
 import { useState } from 'react';
 
-import { AccountRow, AccountRows } from '@/app/routes/account-settings/account-row';
 import { InstructionsEditor } from '@/app/components/settings-hub/sections/memory/general-section';
 import { ImportMemoryDialog } from '@/app/components/settings-hub/sections/memory/import-memory-dialog';
 import { ManageMemoriesDialog } from '@/app/components/settings-hub/sections/memory/manage-memories-dialog';
 import { useChatMemory } from '@/app/components/settings-hub/sections/memory/use-chat-memory';
+import {
+  AccountRow,
+  AccountRows,
+} from '@/app/routes/account-settings/account-row';
 import { Button } from '@/components/ui/button';
 
 export function AssistantSettings() {

@@ -17,7 +17,9 @@ function SettingsParamRedirect() {
   const section = settingsSections.resolve(requested);
   return (
     <Navigate
-      to={`/settings/space/${isNil(section) ? '' : settingsSections.toPage(section)}`}
+      to={`/settings/space/${
+        isNil(section) ? '' : settingsSections.toPage(section)
+      }`}
       replace
     />
   );

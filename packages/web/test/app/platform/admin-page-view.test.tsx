@@ -54,9 +54,13 @@ vi.mock(
   () => ({ PieceSetDetailsPage: () => <div>piece set</div> }),
 );
 
-import { platformRoutes } from '@/app/routes/platform-routes';
+import {
+  platformLegacyRoutes,
+  platformRoutes,
+} from '@/app/routes/platform-routes';
 
-const PlatformRoutes = () => useRoutes(platformRoutes);
+const PlatformRoutes = () =>
+  useRoutes([...platformRoutes, ...platformLegacyRoutes]);
 
 const visit = (url: string) =>
   render(
@@ -86,31 +90,31 @@ beforeEach(() => {
 
 describe('admin page view telemetry', () => {
   it('names the page by its route, never by the id in the URL', async () => {
-    visit('/platform/pieces/piece-sets/ps_42');
+    visit('/settings/org/apps/sets/ps_42');
     expect(await screen.findByText('piece set')).toBeDefined();
     await waitFor(() =>
       expect(capturedViews()).toEqual([
-        { page: '/platform/pieces/piece-sets/:id', locked: false },
+        { page: '/settings/org/apps/sets/:id', locked: false },
       ]),
     );
   });
 
-  it('counts only the page /platform redirects to', async () => {
-    visit('/platform');
+  it('counts only the page an old /platform link redirects to', async () => {
+    visit('/platform/projects');
     expect(await screen.findByText('projects')).toBeDefined();
     await waitFor(() =>
       expect(capturedViews()).toEqual([
-        { page: '/platform/projects', locked: false },
+        { page: '/settings/org/spaces', locked: false },
       ]),
     );
   });
 
   it('counts only the sub-page a released ?tab= link redirects to', async () => {
-    visit('/platform/health?tab=runs');
+    visit('/settings/system/health?tab=runs');
     expect(await screen.findByText('runs health')).toBeDefined();
     await waitFor(() =>
       expect(capturedViews()).toEqual([
-        { page: '/platform/health/runs', locked: false },
+        { page: '/settings/system/health/runs', locked: false },
       ]),
     );
   });
@@ -120,18 +124,18 @@ describe('admin page view telemetry', () => {
     expect(await screen.findByText('sso')).toBeDefined();
     await waitFor(() =>
       expect(capturedViews()).toEqual([
-        { page: '/platform/sso', locked: false },
+        { page: '/settings/org/sign-in', locked: false },
       ]),
     );
   });
 
   it('marks a page shown under the sample overlay as locked', async () => {
     ssoEnabled = false;
-    visit('/platform/sso');
+    visit('/settings/org/sign-in');
     expect(await screen.findByText('sso')).toBeDefined();
     await waitFor(() =>
       expect(capturedViews()).toEqual([
-        { page: '/platform/sso', locked: true },
+        { page: '/settings/org/sign-in', locked: true },
       ]),
     );
   });

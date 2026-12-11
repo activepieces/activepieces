@@ -132,7 +132,9 @@ export function useSettingsNav(): SettingsNav {
       if (items.length === 0) {
         return [];
       }
-      return [{ id: group, label: groupLabel({ group, project, isTeam }), items }];
+      return [
+        { id: group, label: groupLabel({ group, project, isTeam }), items },
+      ];
     },
   );
 

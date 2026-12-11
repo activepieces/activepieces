@@ -35,11 +35,7 @@ export function SettingsRail({ nav }: { nav: SettingsNav }) {
           ))}
         </nav>
       ) : (
-        <SearchResults
-          nav={nav}
-          query={query}
-          onPick={() => setQuery('')}
-        />
+        <SearchResults nav={nav} query={query} onPick={() => setQuery('')} />
       )}
     </div>
   );
@@ -59,49 +55,47 @@ function RailGroup({
       <h3 className="truncate px-2.5 pb-1 text-xs font-medium text-gray-11">
         {group.label}
       </h3>
-      {group.id === 'org' ? (
-        nav.orgAreas.map((area) => {
-          const open = area.items.some((item) => item.id === activeId);
-          const [first] = area.items;
-          return (
-            <div key={area.id} className="flex flex-col gap-0.5">
-              <RailLink
-                to={first.path}
-                label={area.label}
-                active={open && area.items.length === 1}
-                expanded={open && area.items.length > 1}
-                locked={area.items.length === 1 && first.locked}
-                testId={`settings-rail-${area.id}`}
-              />
-              {open &&
-                area.items.length > 1 &&
-                area.items.map((item) => (
-                  <RailLink
-                    key={item.id}
-                    to={item.path}
-                    label={item.label}
-                    active={item.id === activeId}
-                    locked={item.locked}
-                    nested
-                    testId={`settings-rail-${item.id}`}
-                  />
-                ))}
-            </div>
-          );
-        })
-      ) : (
-        group.items.map((item) => (
-          <RailLink
-            key={item.id}
-            to={item.path}
-            label={item.label}
-            active={item.id === activeId}
-            locked={item.locked}
-            opensPage={OPENS_PAGE.includes(item.id)}
-            testId={`settings-rail-${item.id}`}
-          />
-        ))
-      )}
+      {group.id === 'org'
+        ? nav.orgAreas.map((area) => {
+            const open = area.items.some((item) => item.id === activeId);
+            const [first] = area.items;
+            return (
+              <div key={area.id} className="flex flex-col gap-0.5">
+                <RailLink
+                  to={first.path}
+                  label={area.label}
+                  active={open && area.items.length === 1}
+                  expanded={open && area.items.length > 1}
+                  locked={area.items.length === 1 && first.locked}
+                  testId={`settings-rail-${area.id}`}
+                />
+                {open &&
+                  area.items.length > 1 &&
+                  area.items.map((item) => (
+                    <RailLink
+                      key={item.id}
+                      to={item.path}
+                      label={item.label}
+                      active={item.id === activeId}
+                      locked={item.locked}
+                      nested
+                      testId={`settings-rail-${item.id}`}
+                    />
+                  ))}
+              </div>
+            );
+          })
+        : group.items.map((item) => (
+            <RailLink
+              key={item.id}
+              to={item.path}
+              label={item.label}
+              active={item.id === activeId}
+              locked={item.locked}
+              opensPage={OPENS_PAGE.includes(item.id)}
+              testId={`settings-rail-${item.id}`}
+            />
+          ))}
     </div>
   );
 }
@@ -217,7 +211,13 @@ function search({
       .join(' ')
       .toLowerCase();
     return haystack.includes(needle)
-      ? [{ id: setting.id, label, where: `${groupLabel(page)} · ${page.label}` }]
+      ? [
+          {
+            id: setting.id,
+            label,
+            where: `${groupLabel(page)} · ${page.label}`,
+          },
+        ]
       : [];
   });
   const pages = nav.pages
@@ -226,7 +226,11 @@ function search({
         page.label.toLowerCase().includes(needle) &&
         !settings.some((item) => item.label === page.label),
     )
-    .map((page) => ({ id: page.id, label: page.label, where: groupLabel(page) }));
+    .map((page) => ({
+      id: page.id,
+      label: page.label,
+      where: groupLabel(page),
+    }));
   return [...settings, ...pages].slice(0, MAX_RESULTS);
 }
 

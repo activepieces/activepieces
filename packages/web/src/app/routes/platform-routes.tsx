@@ -287,7 +287,10 @@ export const platformRoutes = [
   }),
   ...[
     { path: '/settings/org/audit-log/streaming/new', title: 'New destination' },
-    { path: '/settings/org/audit-log/streaming/:id', title: 'Edit destination' },
+    {
+      path: '/settings/org/audit-log/streaming/:id',
+      title: 'Edit destination',
+    },
   ].map(({ path, title }) =>
     adminRoute({
       path,
@@ -337,7 +340,11 @@ export const platformRoutes = [
   }),
   ...(
     [
-      { path: '/settings/system/health', title: 'Health', healthSection: 'system' },
+      {
+        path: '/settings/system/health',
+        title: 'Health',
+        healthSection: 'system',
+      },
       {
         path: '/settings/system/health/runs',
         title: 'Runs health',
@@ -354,7 +361,10 @@ export const platformRoutes = [
       path,
       title,
       section: 'health',
-      legacyTabs: { basePath: '/settings/system/health', tabPaths: HEALTH_TAB_PATHS },
+      legacyTabs: {
+        basePath: '/settings/system/health',
+        tabPaths: HEALTH_TAB_PATHS,
+      },
       page: <SettingsHealthPage section={healthSection} />,
     }),
   ),

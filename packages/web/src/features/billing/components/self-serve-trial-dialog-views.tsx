@@ -209,7 +209,10 @@ export function TrialStarted({
   const shortcuts = [
     { label: t('Set up single sign-on'), to: '/settings/org/sign-in' },
     { label: t('Review audit logs'), to: '/settings/org/audit-log' },
-    { label: t('Connect a secret manager'), to: '/settings/org/secret-managers' },
+    {
+      label: t('Connect a secret manager'),
+      to: '/settings/org/secret-managers',
+    },
   ];
   return (
     <DialogFrame

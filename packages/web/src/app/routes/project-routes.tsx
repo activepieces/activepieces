@@ -69,7 +69,6 @@ const ConnectionsAndVariablesPage = lazyWithRetry(
   'connections',
 );
 
-
 function RunsRoute() {
   return (
     <div className="flex flex-col">

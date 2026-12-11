@@ -23,7 +23,7 @@ export function useSettingHighlightFromUrl() {
     if (isNil(requested)) {
       return;
     }
-    const stop = highlight(requested);
+    highlight(requested);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -32,7 +32,6 @@ export function useSettingHighlightFromUrl() {
       },
       { replace: true },
     );
-    return stop;
   }, [requested, setSearchParams]);
 }
 

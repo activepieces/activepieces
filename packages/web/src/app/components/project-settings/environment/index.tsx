@@ -1,8 +1,8 @@
 import { isNil, Permission, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { ReactNode } from 'react';
-import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';

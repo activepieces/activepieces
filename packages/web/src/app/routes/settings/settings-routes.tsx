@@ -100,7 +100,7 @@ function LegacySectionRedirect() {
   const { section } = useParams<{ section?: string }>();
   const resolved = settingsSections.resolve(section);
   if (resolved === null) {
-    return <RedirectKeepingLocation to="/settings/space/general" />;
+    return <RedirectKeepingLocation to="/settings" />;
   }
   return (
     <RedirectKeepingLocation

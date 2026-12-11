@@ -62,7 +62,10 @@ export function UsageListPage() {
         title={
           <AiCenterTrail
             crumbs={[
-              { label: t('AI usage'), to: `/settings/org/ai/usage${view.search}` },
+              {
+                label: t('AI usage'),
+                to: `/settings/org/ai/usage${view.search}`,
+              },
             ]}
             current={usageFormat.dimensionLabel({ dimension })}
           />

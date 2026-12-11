@@ -1,6 +1,5 @@
 import { t } from 'i18next';
 
-
 const GROUPS = ['you', 'space', 'org', 'system'] as const;
 
 const PAGES = [
@@ -17,9 +16,24 @@ const PAGES = [
     group: 'space',
     path: '/settings/space/ai-clients',
   },
-  { id: 'org-general', group: 'org', area: 'general', path: '/settings/org/general' },
-  { id: 'org-people', group: 'org', area: 'people', path: '/settings/org/people' },
-  { id: 'org-spaces', group: 'org', area: 'spaces', path: '/settings/org/spaces' },
+  {
+    id: 'org-general',
+    group: 'org',
+    area: 'general',
+    path: '/settings/org/general',
+  },
+  {
+    id: 'org-people',
+    group: 'org',
+    area: 'people',
+    path: '/settings/org/people',
+  },
+  {
+    id: 'org-spaces',
+    group: 'org',
+    area: 'spaces',
+    path: '/settings/org/spaces',
+  },
   { id: 'org-apps', group: 'org', area: 'apps-ai', path: '/settings/org/apps' },
   {
     id: 'org-templates',
@@ -104,7 +118,12 @@ const SETTINGS: readonly SettingDef[] = [
   { id: 'profile.photo', page: 'profile', label: () => t('Profile photo') },
   { id: 'profile.name', page: 'profile', label: () => t('Name') },
   { id: 'profile.email', page: 'profile', label: () => t('Email') },
-  { id: 'appearance.theme', page: 'appearance', label: () => t('Theme'), keywords: 'dark light mode' },
+  {
+    id: 'appearance.theme',
+    page: 'appearance',
+    label: () => t('Theme'),
+    keywords: 'dark light mode',
+  },
   { id: 'appearance.language', page: 'appearance', label: () => t('Language') },
   {
     id: 'assistant.instructions',
@@ -112,20 +131,35 @@ const SETTINGS: readonly SettingDef[] = [
     label: () => t('Personal instructions'),
     keywords: 'ai prompt',
   },
-  { id: 'assistant.memory', page: 'assistant', label: () => t('Memory'), keywords: 'remember facts ai' },
+  {
+    id: 'assistant.memory',
+    page: 'assistant',
+    label: () => t('Memory'),
+    keywords: 'remember facts ai',
+  },
   {
     id: 'assistant.import',
     page: 'assistant',
     label: () => t('Import memory from another AI'),
   },
-  { id: 'space.name', page: 'space-general', label: () => t('Space name'), keywords: 'color project' },
+  {
+    id: 'space.name',
+    page: 'space-general',
+    label: () => t('Space name'),
+    keywords: 'color project',
+  },
   {
     id: 'space.approval',
     page: 'space-general',
     label: () => t('Publishing needs approval'),
     keywords: 'sensitive approvals publish',
   },
-  { id: 'space.external-id', page: 'space-general', label: () => t('External ID'), keywords: 'embedding' },
+  {
+    id: 'space.external-id',
+    page: 'space-general',
+    label: () => t('External ID'),
+    keywords: 'embedding',
+  },
   {
     id: 'space.concurrency',
     page: 'space-general',
@@ -137,39 +171,164 @@ const SETTINGS: readonly SettingDef[] = [
     page: 'space-general',
     label: () => t('Active flows limit'),
   },
-  { id: 'space.members', page: 'space-members', label: () => t('Members'), keywords: 'invite role people' },
+  {
+    id: 'space.members',
+    page: 'space-members',
+    label: () => t('Members'),
+    keywords: 'invite role people',
+  },
   {
     id: 'space.alerts',
     page: 'space-alerts',
     label: () => t('Failure emails'),
     keywords: 'alerts notifications email',
   },
-  { id: 'space.apps', page: 'space-apps', label: () => t('Apps'), keywords: 'pieces' },
-  { id: 'space.git', page: 'space-releases', label: () => t('Git sync'), keywords: 'repository branch' },
-  { id: 'space.releases', page: 'space-releases', label: () => t('Releases'), keywords: 'environments deploy' },
-  { id: 'space.ai-clients', page: 'space-ai-clients', label: () => t('AI clients'), keywords: 'mcp claude cursor' },
-  { id: 'org.general', page: 'org-general', label: () => t('Organization name and branding'), keywords: 'logo color telemetry defaults' },
-  { id: 'org.people', page: 'org-people', label: () => t('People'), keywords: 'users members invite deactivate' },
-  { id: 'org.roles', page: 'org-people', label: () => t('Roles'), keywords: 'permissions custom roles' },
-  { id: 'org.spaces', page: 'org-spaces', label: () => t('Spaces'), keywords: 'projects' },
-  { id: 'org.apps', page: 'org-apps', label: () => t('Apps'), keywords: 'pieces custom oauth' },
-  { id: 'org.app-sets', page: 'org-apps', label: () => t('App sets'), keywords: 'piece sets' },
+  {
+    id: 'space.apps',
+    page: 'space-apps',
+    label: () => t('Apps'),
+    keywords: 'pieces',
+  },
+  {
+    id: 'space.git',
+    page: 'space-releases',
+    label: () => t('Git sync'),
+    keywords: 'repository branch',
+  },
+  {
+    id: 'space.releases',
+    page: 'space-releases',
+    label: () => t('Releases'),
+    keywords: 'environments deploy',
+  },
+  {
+    id: 'space.ai-clients',
+    page: 'space-ai-clients',
+    label: () => t('AI clients'),
+    keywords: 'mcp claude cursor',
+  },
+  {
+    id: 'org.general',
+    page: 'org-general',
+    label: () => t('Organization name and branding'),
+    keywords: 'logo color telemetry defaults',
+  },
+  {
+    id: 'org.people',
+    page: 'org-people',
+    label: () => t('People'),
+    keywords: 'users members invite deactivate',
+  },
+  {
+    id: 'org.roles',
+    page: 'org-people',
+    label: () => t('Roles'),
+    keywords: 'permissions custom roles',
+  },
+  {
+    id: 'org.spaces',
+    page: 'org-spaces',
+    label: () => t('Spaces'),
+    keywords: 'projects',
+  },
+  {
+    id: 'org.apps',
+    page: 'org-apps',
+    label: () => t('Apps'),
+    keywords: 'pieces custom oauth',
+  },
+  {
+    id: 'org.app-sets',
+    page: 'org-apps',
+    label: () => t('App sets'),
+    keywords: 'piece sets',
+  },
   { id: 'org.templates', page: 'org-templates', label: () => t('Templates') },
-  { id: 'org.ai', page: 'org-ai', label: () => t('AI providers'), keywords: 'openai anthropic gemini keys' },
-  { id: 'org.ai-tiers', page: 'org-ai', label: () => t('Default model'), keywords: 'tiers model gemini' },
-  { id: 'org.ai-capabilities', page: 'org-ai', label: () => t('AI capabilities'), keywords: 'knowledge base' },
-  { id: 'org.ai-usage', page: 'org-ai', label: () => t('AI usage'), keywords: 'spend cost' },
-  { id: 'org.mcp', page: 'org-mcp', label: () => t('MCP tools'), keywords: 'ai clients' },
-  { id: 'org.connections', page: 'org-connections', label: () => t('Shared connections'), keywords: 'global' },
-  { id: 'org.sign-in', page: 'org-sign-in', label: () => t('Sign-in'), keywords: 'sso saml google domains password' },
-  { id: 'org.audit-log', page: 'org-audit-log', label: () => t('Audit log'), keywords: 'events streaming' },
-  { id: 'org.secret-managers', page: 'org-secret-managers', label: () => t('Secret managers'), keywords: 'vault' },
+  {
+    id: 'org.ai',
+    page: 'org-ai',
+    label: () => t('AI providers'),
+    keywords: 'openai anthropic gemini keys',
+  },
+  {
+    id: 'org.ai-tiers',
+    page: 'org-ai',
+    label: () => t('Default model'),
+    keywords: 'tiers model gemini',
+  },
+  {
+    id: 'org.ai-capabilities',
+    page: 'org-ai',
+    label: () => t('AI capabilities'),
+    keywords: 'knowledge base',
+  },
+  {
+    id: 'org.ai-usage',
+    page: 'org-ai',
+    label: () => t('AI usage'),
+    keywords: 'spend cost',
+  },
+  {
+    id: 'org.mcp',
+    page: 'org-mcp',
+    label: () => t('MCP tools'),
+    keywords: 'ai clients',
+  },
+  {
+    id: 'org.connections',
+    page: 'org-connections',
+    label: () => t('Shared connections'),
+    keywords: 'global',
+  },
+  {
+    id: 'org.sign-in',
+    page: 'org-sign-in',
+    label: () => t('Sign-in'),
+    keywords: 'sso saml google domains password',
+  },
+  {
+    id: 'org.audit-log',
+    page: 'org-audit-log',
+    label: () => t('Audit log'),
+    keywords: 'events streaming',
+  },
+  {
+    id: 'org.secret-managers',
+    page: 'org-secret-managers',
+    label: () => t('Secret managers'),
+    keywords: 'vault',
+  },
   { id: 'org.api-keys', page: 'org-api-keys', label: () => t('API keys') },
-  { id: 'org.embedding', page: 'org-embedding', label: () => t('Embedding'), keywords: 'sdk signing keys domains' },
-  { id: 'org.billing', page: 'org-billing', label: () => t('Plan and billing'), keywords: 'seats credits subscription usage' },
-  { id: 'org.analytics', page: 'org-analytics', label: () => t('Analytics'), keywords: 'impact time saved' },
-  { id: 'system.health', page: 'system-health', label: () => t('Health'), keywords: 'workers queue runs triggers' },
-  { id: 'system.worker-groups', page: 'system-worker-groups', label: () => t('Worker groups'), keywords: 'machines dedicated' },
+  {
+    id: 'org.embedding',
+    page: 'org-embedding',
+    label: () => t('Embedding'),
+    keywords: 'sdk signing keys domains',
+  },
+  {
+    id: 'org.billing',
+    page: 'org-billing',
+    label: () => t('Plan and billing'),
+    keywords: 'seats credits subscription usage',
+  },
+  {
+    id: 'org.analytics',
+    page: 'org-analytics',
+    label: () => t('Analytics'),
+    keywords: 'impact time saved',
+  },
+  {
+    id: 'system.health',
+    page: 'system-health',
+    label: () => t('Health'),
+    keywords: 'workers queue runs triggers',
+  },
+  {
+    id: 'system.worker-groups',
+    page: 'system-worker-groups',
+    label: () => t('Worker groups'),
+    keywords: 'machines dedicated',
+  },
 ];
 
 function pageLabel(id: SettingsPageId): string {
@@ -260,9 +419,7 @@ function pageForPath(pathname: string): SettingsPage | null {
   const matches = PAGES.filter(
     (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
   );
-  return (
-    matches.sort((a, b) => b.path.length - a.path.length)[0] ?? null
-  );
+  return matches.sort((a, b) => b.path.length - a.path.length)[0] ?? null;
 }
 
 export const settingsCatalog = {

@@ -26,9 +26,9 @@ export function SettingsLayout() {
       <div className="flex min-h-0 flex-1 border-t border-gray-6 max-md:flex-col">
         <aside
           className={cn(
-            'w-64 shrink-0 border-r border-gray-6 p-3 md:sticky md:top-0 md:max-h-svh md:self-start md:overflow-y-auto',
+            'w-64 shrink-0 p-3 md:sticky md:top-0 md:max-h-svh md:self-start md:overflow-y-auto',
             !isIndex && 'max-md:hidden',
-            isIndex && 'max-md:w-full max-md:border-r-0',
+            isIndex && 'max-md:w-full',
           )}
         >
           <SettingsRail nav={nav} />
@@ -36,7 +36,7 @@ export function SettingsLayout() {
         <div
           data-slot="settings-content"
           className={cn(
-            'flex min-w-0 flex-1 flex-col',
+            'flex min-w-0 flex-1 flex-col md:border-l md:border-gray-6',
             adminSurface.page,
             isIndex && 'max-md:hidden',
           )}
