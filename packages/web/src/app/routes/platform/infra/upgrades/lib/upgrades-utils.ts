@@ -152,8 +152,16 @@ function supportText({
     : workers.mismatchedVersions.join(', ') || 'none';
   const lines: [string, string][] = [
     ['Running version', report.runningTag],
-    ['Image digest', report.runningImageDigest ?? UNKNOWN],
-    ['Install method', `${report.installMethod} (detected)`],
+    [
+      `Published image digest for ${report.runningTag}`,
+      report.runningImageDigest ?? UNKNOWN,
+    ],
+    [
+      'Install method',
+      report.installMethod === UpgradeInstallMethod.OTHER
+        ? 'not detected'
+        : `${report.installMethod} (detected)`,
+    ],
     ['App version', health?.release.current ?? UNKNOWN],
     [
       'App instances',
@@ -161,10 +169,7 @@ function supportText({
         diagnostics?.apps.instances.map((app) => app.version) ?? [],
       ).join(', ')}`,
     ],
-    [
-      'Workers',
-      `${workers?.total ?? UNKNOWN}, mismatched: ${mismatched}`,
-    ],
+    ['Workers', `${workers?.total ?? UNKNOWN}, mismatched: ${mismatched}`],
     ['Postgres', diagnostics?.versions.postgres ?? UNKNOWN],
     ['Redis', diagnostics?.versions.redis ?? UNKNOWN],
     ['pgvector', diagnostics?.versions.pgvector ?? UNKNOWN],

@@ -30,6 +30,24 @@ export class UpgradesPage extends BasePage {
     return this.page.getByTestId('upgrades-path');
   }
 
+  versionCard(): Locator {
+    return this.page.getByTestId('upgrades-version-card');
+  }
+
+  installMethod(): Locator {
+    return this.page.getByTestId('upgrades-install-method');
+  }
+
+  refreshMessage(): Locator {
+    return this.page.getByTestId('upgrades-refresh-message');
+  }
+
+  async refresh(): Promise<void> {
+    const refreshed = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/v1/upgrades/report/refresh'));
+    await this.page.getByTestId('upgrades-refresh').click();
+    expect((await refreshed).status()).toBe(200);
+  }
+
   feedBanner(): Locator {
     return this.page.getByTestId('upgrades-feed-banner');
   }

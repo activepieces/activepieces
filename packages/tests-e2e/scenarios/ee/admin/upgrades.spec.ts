@@ -15,21 +15,36 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.runningVersion()).toBeVisible();
   });
 
-  test('version card shows the running version, the newest release and the target picker', async ({ page, upgradesReport }) => {
+  test('version card shows the upgrade path from the running version to the target, and the target picker', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: releaseFeedReport() });
     const upgradesPage = new UpgradesPage(page);
 
     await upgradesPage.open();
 
-    await expect(upgradesPage.runningVersion()).toContainText('You run 0.95.0');
-    await expect(upgradesPage.runningVersion()).toContainText(`sha256:${'e'.repeat(64)}`);
-    await expect(upgradesPage.newestRelease()).toContainText('Newest release 0.97.0');
-    await expect(upgradesPage.path()).toContainText('One upgrade, straight to 0.97.0, 2 releases in between');
+    await expect(upgradesPage.runningVersion()).toContainText('0.95.0');
+    await expect(upgradesPage.runningVersion()).toContainText('You run');
+    await expect(upgradesPage.newestRelease()).toContainText('0.97.0');
+    await expect(upgradesPage.newestRelease()).toContainText('Newest release');
+    await expect(upgradesPage.versionCard()).toContainText('3 releases');
+    await expect(upgradesPage.path()).toContainText('One upgrade, straight to 0.97.0. Every release in between comes with it');
+    await expect(upgradesPage.versionCard()).not.toContainText('sha256:');
+    await expect(upgradesPage.installMethod()).toBeHidden();
     await upgradesPage.pickTarget('0.96.0');
-    await expect(upgradesPage.path()).toContainText('One upgrade, straight to 0.96.0');
+    await expect(upgradesPage.path()).toHaveText('One upgrade, straight to 0.96.0.');
+    await expect(upgradesPage.newestRelease()).toContainText('Target');
   });
 
-  test('every note between the running and the target version appears under Needs your review', async ({ page, upgradesReport }) => {
+  test('refresh checks the release feed again and says when it was checked less than a minute ago', async ({ page, upgradesReport }) => {
+    await upgradesReport.answer({ report: releaseFeedReport() });
+    const upgradesPage = new UpgradesPage(page);
+    await upgradesPage.open();
+
+    await upgradesPage.refresh();
+
+    await expect(upgradesPage.refreshMessage()).toHaveText('Checked less than a minute ago');
+  });
+
+  test('every note between the running and the target version appears under Breaking changes', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: releaseFeedReport() });
     const upgradesPage = new UpgradesPage(page);
 
@@ -69,6 +84,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     const text = await upgradesPage.copyForSupport();
 
     expect(text).toContain('Running version: 0.95.0');
+    expect(text).toContain(`Published image digest for 0.95.0: sha256:${'e'.repeat(64)}`);
     expect(text).toContain('Target: 0.97.0');
     expect(text).toMatch(/^Postgres: \d+/m);
     expect(text).toContain('Notes to review: blocks-upgrade 1, flows-fail 1');

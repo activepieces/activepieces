@@ -22,7 +22,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
 
-import { CopyForSupportButton } from './components/copy-for-support-button';
 import { ReleaseNotesSheet } from './components/release-notes-sheet';
 import { ReviewList } from './components/review-list';
 import { VersionCard } from './components/version-card';
@@ -73,20 +72,17 @@ export default function UpgradesPage() {
         resources={adminPageResources.upgrades}
       >
         {report && (
-          <>
-            <CopyForSupportButton report={report} notes={notes} />
-            <Button
-              {...adminControl(AdminControl.UPGRADES_RELEASE_NOTES_OPEN)}
-              data-testid="upgrades-release-notes-open"
-              variant="outline"
-              size="sm"
-              disabled={report.target === report.runningTag}
-              onClick={() => setNotesOpen(true)}
-            >
-              <FileText className="size-4" />
-              {t('Release notes')}
-            </Button>
-          </>
+          <Button
+            {...adminControl(AdminControl.UPGRADES_RELEASE_NOTES_OPEN)}
+            data-testid="upgrades-release-notes-open"
+            variant="outline"
+            size="sm"
+            disabled={report.target === report.runningTag}
+            onClick={() => setNotesOpen(true)}
+          >
+            <FileText className="size-4" />
+            {t('Release notes')}
+          </Button>
         )}
       </AdminPageHeader>
       {isError && !report ? (
@@ -99,7 +95,12 @@ export default function UpgradesPage() {
       ) : (
         <>
           <FeedBanner report={report} />
-          <VersionCard report={report} onTargetChange={setTarget} />
+          <VersionCard
+            report={report}
+            notes={notes}
+            selectedTarget={target}
+            onTargetChange={setTarget}
+          />
           <ReviewList
             report={report}
             notes={notes}

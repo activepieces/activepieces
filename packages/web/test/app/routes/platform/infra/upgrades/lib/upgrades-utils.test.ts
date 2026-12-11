@@ -120,7 +120,7 @@ describe('upgradesUtils.supportText', () => {
 
     expect(text.split('\n')).toEqual([
       `Running version: ${RUNNING}`,
-      `Image digest: ${DIGEST}`,
+      `Published image digest for ${RUNNING}: ${DIGEST}`,
       'Install method: kubernetes (detected)',
       'App version: 0.95.0',
       'App instances: 2 on 0.95.0',
@@ -137,9 +137,10 @@ describe('upgradesUtils.supportText', () => {
   });
 
   it('writes unknown for anything health or diagnostics could not answer', () => {
-    const text = upgradesUtils.supportText({ report: buildReport({ digest: null }), notes: [], health: null, diagnostics: null });
+    const text = upgradesUtils.supportText({ report: buildReport({ digest: null, installMethod: UpgradeInstallMethod.OTHER }), notes: [], health: null, diagnostics: null });
 
-    expect(text).toContain('Image digest: unknown');
+    expect(text).toContain(`Published image digest for ${RUNNING}: unknown`);
+    expect(text).toContain('Install method: not detected');
     expect(text).toContain('Workers: unknown, mismatched: unknown');
     expect(text).toContain('Postgres: unknown');
   });

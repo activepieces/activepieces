@@ -207,6 +207,7 @@ export enum AdminControl {
   UPGRADES_NOTE_REOPEN_RUN = 'upgrades.note-reopen.run',
   UPGRADES_NOTE_STEPS_COPY = 'upgrades.note-steps.copy',
   UPGRADES_RELEASE_NOTES_OPEN = 'upgrades.release-notes.open',
+  UPGRADES_REPORT_REFRESH_RUN = 'upgrades.report-refresh.run',
   UPGRADES_SUPPORT_INFO_COPY = 'upgrades.support-info.copy',
   USERS_ACTIVATE_RUN = 'users.activate.run',
   USERS_DEACTIVATE_RUN = 'users.deactivate.run',
