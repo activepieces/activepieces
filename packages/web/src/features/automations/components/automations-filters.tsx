@@ -4,7 +4,17 @@ import {
   FlowStatus,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Link2, ListFilter, Search, ToggleLeft, User, X } from 'lucide-react';
+import {
+  Boxes,
+  Layers,
+  Link2,
+  ListFilter,
+  Search,
+  Sparkles,
+  ToggleLeft,
+  User,
+  X,
+} from 'lucide-react';
 import { ReactNode } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
@@ -15,8 +25,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { Toggle } from '@/components/ui/toggle';
 
-import { AutomationsFilters as Filters, AutomationsKind } from '../lib/types';
+import {
+  AutomationType,
+  AutomationsFilters as Filters,
+  AutomationsPageKind,
+} from '../lib/types';
 
 import { MultiSelectFilter } from './multi-select-filter';
 
@@ -28,6 +43,13 @@ export const AutomationsFilters = ({
   onStatusFilterChange,
   onConnectionFilterChange,
   onOwnerFilterChange,
+  onTypeFilterChange,
+  onMadeByAssistantChange,
+  showTypes,
+  showMadeByAssistant,
+  spaceOptions,
+  currentSpaceId,
+  onSpaceFilterChange,
   ownerOptions,
   showOwner,
   connections,
@@ -49,9 +71,44 @@ export const AutomationsFilters = ({
     };
   });
 
+  const spaceControl =
+    spaceOptions.length > 1 ? (
+      <MultiSelectFilter
+        label={t('Space')}
+        icon={<Boxes />}
+        options={spaceOptions}
+        selectedValues={
+          filters.spaceFilter.length > 0
+            ? filters.spaceFilter
+            : [currentSpaceId]
+        }
+        onChange={(values) =>
+          onSpaceFilterChange(
+            values.length === 1 && values[0] === currentSpaceId ? [] : values,
+          )
+        }
+        searchable
+      />
+    ) : null;
+
   const filterControls =
-    kind === 'flow' ? (
+    kind === 'automations' ? (
       <>
+        {spaceControl}
+        {showTypes && (
+          <MultiSelectFilter
+            label={t('Type')}
+            icon={<Layers />}
+            options={[
+              { value: 'flow', label: t('Flows') },
+              { value: 'agent', label: t('Agents') },
+            ]}
+            selectedValues={filters.typeFilter}
+            onChange={(values) =>
+              onTypeFilterChange(values.filter(isAutomationType))
+            }
+          />
+        )}
         <MultiSelectFilter
           label={t('Status')}
           icon={<ToggleLeft />}
@@ -80,10 +137,27 @@ export const AutomationsFilters = ({
           onChange={onConnectionFilterChange}
           searchable
         />
+        {showMadeByAssistant && (
+          <Toggle
+            variant="outline"
+            size="sm"
+            pressed={filters.madeByAssistant}
+            onPressedChange={onMadeByAssistantChange}
+            className="justify-start data-[state=on]:border-gray-8 data-[state=on]:bg-gray-4"
+          >
+            <Sparkles />
+            {t('Made by Assistant')}
+          </Toggle>
+        )}
       </>
-    ) : null;
+    ) : (
+      spaceControl
+    );
 
   const activeCount =
+    (filters.spaceFilter.length > 0 ? 1 : 0) +
+    filters.typeFilter.length +
+    (filters.madeByAssistant ? 1 : 0) +
     filters.statusFilter.length +
     filters.ownerFilter.length +
     filters.connectionFilter.length;
@@ -115,7 +189,7 @@ export const AutomationsFilters = ({
       </div>
       {filterControls && (
         <>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden min-w-0 flex-wrap items-center gap-2 md:flex">
             {filterControls}
           </div>
           <Popover>
@@ -151,13 +225,20 @@ export const AutomationsFilters = ({
 };
 
 type AutomationsFiltersProps = {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   searchInput: string;
   onSearchChange: (value: string) => void;
   filters: Filters;
   onStatusFilterChange: (value: string[]) => void;
   onConnectionFilterChange: (value: string[]) => void;
   onOwnerFilterChange: (value: string[]) => void;
+  onTypeFilterChange: (value: AutomationType[]) => void;
+  onMadeByAssistantChange: (value: boolean) => void;
+  showTypes: boolean;
+  showMadeByAssistant: boolean;
+  spaceOptions: { value: string; label: string }[];
+  currentSpaceId: string;
+  onSpaceFilterChange: (value: string[]) => void;
   ownerOptions: { value: string; label: string; icon?: ReactNode }[];
   showOwner: boolean;
   connections: AppConnectionWithoutSensitiveData[] | undefined;
@@ -167,13 +248,10 @@ type AutomationsFiltersProps = {
   leading?: ReactNode;
 };
 
-function searchLabel(kind: AutomationsKind): string {
-  switch (kind) {
-    case 'flow':
-      return t('Search flows');
-    case 'table':
-      return t('Search tables');
-    case 'agent':
-      return t('Search agents');
-  }
+function searchLabel(kind: AutomationsPageKind): string {
+  return kind === 'table' ? t('Search tables') : t('Search automations');
+}
+
+function isAutomationType(value: string): value is AutomationType {
+  return value === 'flow' || value === 'agent';
 }

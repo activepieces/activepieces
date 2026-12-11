@@ -2,6 +2,10 @@ import { AgentSummary, PopulatedFlow, Table } from '@activepieces/shared';
 
 export type AutomationsKind = 'flow' | 'table' | 'agent';
 
+export type AutomationsPageKind = 'automations' | 'table';
+
+export type AutomationType = 'flow' | 'agent';
+
 export type AutomationsSort = 'default' | 'name-asc' | 'name-desc';
 
 export type FolderView =
@@ -32,4 +36,7 @@ export type AutomationsFilters = {
   statusFilter: string[];
   connectionFilter: string[];
   ownerFilter: string[];
+  typeFilter: AutomationType[];
+  madeByAssistant: boolean;
+  spaceFilter: string[];
 };

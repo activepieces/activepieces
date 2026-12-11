@@ -153,9 +153,9 @@ export const projectRoutes = [
     handle: shellHandles.project,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
-        <PageTitle title="Flows">
+        <PageTitle title="Automations">
           <SuspenseWrapper>
-            <AutomationsPage kind="flow" />
+            <AutomationsPage kind="automations" />
           </SuspenseWrapper>
         </PageTitle>
       </RoutePermissionGuard>

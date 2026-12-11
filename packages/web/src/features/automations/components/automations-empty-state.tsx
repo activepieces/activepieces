@@ -1,6 +1,6 @@
 import { Template, TemplateType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight, LayoutTemplate, Plus, Upload } from 'lucide-react';
+import { Bot, ChevronRight, LayoutTemplate, Plus, Upload } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,32 +19,36 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { cn } from '@/lib/utils';
 
 import { useAgentChatStarters } from '../hooks/use-agent-chat-starters';
-import { AutomationsKind } from '../lib/types';
+import { AutomationsPageKind } from '../lib/types';
 
 import { deniedLabel } from './create-new-menu';
 
 export const AutomationsEmptyState = ({
   kind,
   canWrite,
+  canWriteAgent = false,
   isCreating,
   onCreate,
+  onCreateAgent,
   onImport,
   onBrowseTemplates,
 }: {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   canWrite: boolean;
+  canWriteAgent?: boolean;
   isCreating: boolean;
   onCreate: () => void;
+  onCreateAgent?: () => void;
   onImport: () => void;
   onBrowseTemplates: () => void;
 }) => {
   const { embedState } = useEmbedding();
   const chat = useAgentChatStarters();
-  const showImport =
-    kind === 'table' ||
-    (kind === 'flow' && !embedState.hideExportAndImportFlow);
+  const isFlowPage = kind === 'automations';
+  const showImport = !isFlowPage || !embedState.hideExportAndImportFlow;
   const deniedReason = deniedLabel(kind);
-  const copy = emptyCopy(kind);
+  const withAgents = isFlowPage && canWriteAgent && onCreateAgent !== undefined;
+  const copy = emptyCopy({ kind, withAgents });
 
   const options: OptionCardProps[] = [
     {
@@ -54,7 +58,7 @@ export const AutomationsEmptyState = ({
       onClick: onCreate,
       busy: isCreating,
     },
-    ...(kind === 'flow'
+    ...(isFlowPage
       ? [
           {
             icon: <LayoutTemplate />,
@@ -68,16 +72,25 @@ export const AutomationsEmptyState = ({
       ? [
           {
             icon: <Upload />,
-            title: kind === 'flow' ? t('Import a flow') : t('Import a table'),
-            description:
-              kind === 'flow'
-                ? t('Upload a flow exported as JSON.')
-                : t('Upload a table exported as JSON.'),
+            title: isFlowPage ? t('Import a flow') : t('Import a table'),
+            description: isFlowPage
+              ? t('Upload a flow exported as JSON.')
+              : t('Upload a table exported as JSON.'),
             onClick: onImport,
           },
         ]
       : []),
   ];
+  const agentOption: OptionCardProps | null =
+    withAgents && onCreateAgent
+      ? {
+          icon: <Bot />,
+          title: t('Create an agent'),
+          description: t('Write its instructions and pick its tools.'),
+          onClick: onCreateAgent,
+          busy: isCreating,
+        }
+      : null;
 
   return (
     <div
@@ -88,7 +101,14 @@ export const AutomationsEmptyState = ({
         <h2 className="text-base font-semibold text-gray-12">{copy.title}</h2>
         <p className="text-sm text-gray-11">{copy.line}</p>
       </div>
-      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          agentOption
+            ? '@2xl:grid-cols-2 @5xl:grid-cols-4'
+            : '@2xl:grid-cols-3',
+        )}
+      >
         {options.map((option) => (
           <OptionCard
             key={option.title}
@@ -96,11 +116,12 @@ export const AutomationsEmptyState = ({
             deniedReason={canWrite ? undefined : deniedReason}
           />
         ))}
+        {agentOption && <OptionCard {...agentOption} />}
       </div>
-      {kind === 'agent' && chat.starters.length > 0 && canWrite && (
+      {isFlowPage && chat.starters.length > 0 && canWriteAgent && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-gray-12">
-            {t('Or ask Chat to build one')}
+            {t('Or ask the Assistant to build an agent')}
           </h2>
           <div className="flex flex-wrap gap-2">
             {chat.starters.map((starter) => (
@@ -116,36 +137,36 @@ export const AutomationsEmptyState = ({
           </div>
         </section>
       )}
-      {kind === 'flow' && (
+      {isFlowPage && (
         <SuggestedTemplates onBrowseTemplates={onBrowseTemplates} />
       )}
     </div>
   );
 };
 
-function emptyCopy(kind: AutomationsKind) {
-  switch (kind) {
-    case 'flow':
-      return {
-        title: t('No flows yet'),
-        line: t('A flow runs steps across your apps when its trigger fires.'),
-        scratch: t('Pick a trigger, then add steps.'),
-      };
-    case 'table':
-      return {
-        title: t('No tables yet'),
-        line: t('Tables store data your flows can read and write.'),
-        scratch: t('Add columns and rows yourself.'),
-      };
-    case 'agent':
-      return {
-        title: t('No agents yet'),
-        line: t(
-          'An agent follows instructions you write and does the work using the apps you have connected.',
-        ),
-        scratch: t('Write its instructions and pick its tools.'),
-      };
+function emptyCopy({
+  kind,
+  withAgents,
+}: {
+  kind: AutomationsPageKind;
+  withAgents: boolean;
+}) {
+  if (kind === 'table') {
+    return {
+      title: t('No tables yet'),
+      line: t('Tables store data your flows can read and write.'),
+      scratch: t('Add columns and rows yourself.'),
+    };
   }
+  return {
+    title: t('No automations yet'),
+    line: withAgents
+      ? t(
+          'A flow runs steps across your apps when its trigger fires. An agent follows instructions you write.',
+        )
+      : t('A flow runs steps across your apps when its trigger fires.'),
+    scratch: t('Pick a trigger, then add steps.'),
+  };
 }
 
 function OptionCard({

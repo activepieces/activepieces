@@ -2,38 +2,52 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { ListItem, SelectedItemsMap } from '../lib/types';
 
-export function useAutomationsSelection(visibleItems: ListItem[]) {
+export function useAutomationsSelection({
+  visibleItems,
+  isSelectable,
+}: {
+  visibleItems: ListItem[];
+  isSelectable: (item: ListItem) => boolean;
+}) {
+  const selectableItems = useMemo(
+    () => visibleItems.filter(isSelectable),
+    [visibleItems, isSelectable],
+  );
   const [rawSelection, setSelectedItems] = useState<SelectedItemsMap>(
     new Map(),
   );
   const selectedItems = useMemo(() => {
-    const visibleIds = new Set(visibleItems.map((item) => item.id));
-    return new Map([...rawSelection].filter(([id]) => visibleIds.has(id)));
-  }, [rawSelection, visibleItems]);
+    const selectableIds = new Set(selectableItems.map((item) => item.id));
+    return new Map([...rawSelection].filter(([id]) => selectableIds.has(id)));
+  }, [rawSelection, selectableItems]);
 
-  const toggleItemSelection = useCallback((item: ListItem) => {
-    setSelectedItems((prev) => {
-      const next = new Map(prev);
-      if (next.has(item.id)) {
-        next.delete(item.id);
-      } else {
-        next.set(item.id, item);
-      }
-      return next;
-    });
-  }, []);
+  const toggleItemSelection = useCallback(
+    (item: ListItem) => {
+      if (!isSelectable(item)) return;
+      setSelectedItems((prev) => {
+        const next = new Map(prev);
+        if (next.has(item.id)) {
+          next.delete(item.id);
+        } else {
+          next.set(item.id, item);
+        }
+        return next;
+      });
+    },
+    [isSelectable],
+  );
 
   const allSelected =
-    visibleItems.length > 0 &&
-    visibleItems.every((item) => selectedItems.has(item.id));
+    selectableItems.length > 0 &&
+    selectableItems.every((item) => selectedItems.has(item.id));
 
   const toggleAllSelection = useCallback(() => {
     setSelectedItems(
       allSelected
         ? new Map()
-        : new Map(visibleItems.map((item) => [item.id, item])),
+        : new Map(selectableItems.map((item) => [item.id, item])),
     );
-  }, [allSelected, visibleItems]);
+  }, [allSelected, selectableItems]);
 
   const clearSelection = useCallback(() => setSelectedItems(new Map()), []);
 

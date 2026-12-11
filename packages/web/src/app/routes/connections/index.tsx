@@ -7,7 +7,14 @@ import {
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Cable, CheckIcon, Puzzle, Search, Trash2 } from 'lucide-react';
+import {
+  Cable,
+  CheckIcon,
+  Puzzle,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -32,6 +39,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { assistantActions } from '@/features/assistant/assistant-actions';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import {
   appConnectionsApi,
   appConnectionsHooks,
@@ -82,6 +91,7 @@ function AppConnectionsPage() {
   };
   const showScope = platform.plan.globalConnectionsEnabled;
   const { isEmbedded } = useEmbedding().embedState;
+  const assistantAvailable = useAssistantAvailable();
 
   const [selectedRows, setSelectedRows] = useState<
     AppConnectionWithoutSensitiveData[]
@@ -361,7 +371,35 @@ function AppConnectionsPage() {
     : deletableRows.length === 0
     ? t('Shared connections can only be deleted by an admin')
     : undefined;
+  const askAssistantAction: BulkAction<AppConnectionWithoutSensitiveData> = {
+    render: (rows) => (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          assistantActions.askAbout({
+            context: {
+              kind: 'connections',
+              label: t(
+                '{count, plural, =1 {1 selected connection} other {# selected connections}}',
+                { count: rows.length },
+              ),
+              items: rows.map((row) => ({
+                id: row.id,
+                name: row.displayName,
+                type: row.pieceName,
+              })),
+            },
+          })
+        }
+      >
+        <Sparkles />
+        {t('Ask Assistant')}
+      </Button>
+    ),
+  };
   const bulkActions: BulkAction<AppConnectionWithoutSensitiveData>[] = [
+    ...(assistantAvailable ? [askAssistantAction] : []),
     {
       render: (_, resetSelection) => (
         <Tooltip>

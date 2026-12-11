@@ -1,13 +1,21 @@
-import { FlowRunStatus, FolderDto, isNil } from '@activepieces/shared';
+import {
+  FlowRunStatus,
+  FlowStatus,
+  FolderDto,
+  isNil,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Bot,
   CircleCheck,
   CircleDashed,
   CircleX,
+  Sparkles,
   Star,
+  Workflow,
 } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -38,24 +46,11 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { HandlerFlowStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
-import { AutomationsKind, AutomationsSort, ListItem } from '../lib/types';
+import { AutomationsPageKind, AutomationsSort, ListItem } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export function automationsItemHref(item: ListItem): string {
-  switch (item.type) {
-    case 'flow':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/flows/${item.id}`,
-      );
-    case 'table':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/tables/${item.id}`,
-      );
-    case 'agent':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/agents/${item.id}`,
-      );
-  }
+  return `/projects/${item.data.projectId}/${ITEM_PATHS[item.type]}/${item.id}`;
 }
 
 export const AutomationsTable = ({
@@ -78,14 +73,19 @@ export const AutomationsTable = ({
   onOpen,
   renderActions,
   emptyState,
+  spaceName,
+  isForeign,
+  showAssistantMark,
 }: AutomationsTableProps) => {
   const folderNames = new Map(folders.map((f) => [f.id, f.displayName]));
   const SortIcon = SORT_ICONS[sort];
+  const isTables = kind === 'table';
   const colCount =
     3 +
     (columns.folder ? 1 : 0) +
-    (kind === 'flow' && columns.owner ? 1 : 0) +
-    (kind === 'table' ? 0 : 1);
+    (columns.space ? 1 : 0) +
+    (!isTables && columns.owner ? 1 : 0) +
+    (isTables ? 0 : 1);
 
   const folderLabel = (item: ListItem) =>
     item.folderId
@@ -121,12 +121,15 @@ export const AutomationsTable = ({
                 <SortIcon className="size-3.5" />
               </button>
             </TableHead>
+            {columns.space && (
+              <TableHead className={FIT_HEAD}>{t('Space')}</TableHead>
+            )}
             {columns.folder && (
               <TableHead className={cn(FIT_HEAD, '@max-4xl/page:hidden')}>
                 {t('Folder')}
               </TableHead>
             )}
-            {kind === 'flow' && columns.owner && (
+            {!isTables && columns.owner && (
               <TableHead className={cn(FIT_HEAD, '@max-5xl/page:hidden')}>
                 {t('Owner')}
               </TableHead>
@@ -136,11 +139,10 @@ export const AutomationsTable = ({
             >
               {t('Updated')}
             </TableHead>
-            {kind === 'flow' && (
-              <TableHead className={FIT_HEAD}>{t('On')}</TableHead>
-            )}
-            {kind === 'agent' && (
-              <TableHead className={FIT_HEAD}>{t('Status')}</TableHead>
+            {!isTables && (
+              <TableHead className={FIT_HEAD}>
+                {columns.type ? t('Status') : t('On')}
+              </TableHead>
             )}
             <TableHead
               className="w-12 min-w-12 pr-4 last:pr-4"
@@ -167,11 +169,11 @@ export const AutomationsTable = ({
                     className="relative h-11 border-gray-6 hover:bg-gray-2 data-[state=selected]:bg-accent-3"
                   >
                     <TableCell className="w-10 pl-4">
-                      <Checkbox
-                        className="relative z-10"
-                        aria-label={t('Select {name}', { name: item.name })}
-                        checked={selected}
-                        onCheckedChange={() => onToggleItem(item)}
+                      <RowCheckbox
+                        item={item}
+                        selected={selected}
+                        foreign={isForeign(item)}
+                        onToggle={() => onToggleItem(item)}
                       />
                     </TableCell>
                     <TableCell className="w-full max-w-0 px-2 py-1.5">
@@ -180,6 +182,8 @@ export const AutomationsTable = ({
                         pinned={isPinned(item.id)}
                         onTogglePin={() => onTogglePin(item.id)}
                         onOpen={onOpen}
+                        showType={columns.type}
+                        showAssistantMark={showAssistantMark}
                         failedBadge={
                           item.type === 'flow' && (
                             <FailedBadge
@@ -191,6 +195,14 @@ export const AutomationsTable = ({
                         }
                       />
                     </TableCell>
+                    {columns.space && (
+                      <TableCell className="px-2 text-gray-11">
+                        <TruncatedText
+                          text={spaceName(item)}
+                          className="max-w-32"
+                        />
+                      </TableCell>
+                    )}
                     {columns.folder && (
                       <TableCell className="px-2 text-gray-11 @max-4xl/page:hidden">
                         <TruncatedText
@@ -199,7 +211,7 @@ export const AutomationsTable = ({
                         />
                       </TableCell>
                     )}
-                    {item.type === 'flow' && columns.owner && (
+                    {item.type !== 'table' && columns.owner && (
                       <TableCell className="px-2 @max-5xl/page:hidden">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
@@ -212,7 +224,7 @@ export const AutomationsTable = ({
                     </TableCell>
                     {item.type === 'flow' && (
                       <TableCell className="px-2 whitespace-nowrap">
-                        <FlowOnCell item={item} />
+                        <FlowOnCell item={item} readOnly={isForeign(item)} />
                       </TableCell>
                     )}
                     {item.type === 'agent' && (
@@ -247,11 +259,12 @@ export const AutomationsTable = ({
                   data-state={selected ? 'selected' : undefined}
                   className="relative flex items-start gap-3 border-b border-gray-6 px-4 py-3 data-[state=selected]:bg-accent-3"
                 >
-                  <Checkbox
-                    className="relative z-10 mt-0.5"
-                    aria-label={t('Select {name}', { name: item.name })}
-                    checked={selected}
-                    onCheckedChange={() => onToggleItem(item)}
+                  <RowCheckbox
+                    item={item}
+                    selected={selected}
+                    foreign={isForeign(item)}
+                    onToggle={() => onToggleItem(item)}
+                    className="mt-0.5"
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <NameCell
@@ -259,9 +272,19 @@ export const AutomationsTable = ({
                       pinned={isPinned(item.id)}
                       onTogglePin={() => onTogglePin(item.id)}
                       onOpen={onOpen}
+                      showType={columns.type}
+                      showAssistantMark={showAssistantMark}
                       compact
                     />
                     <div className="flex min-w-0 items-center gap-2 text-xs text-gray-11">
+                      {columns.space && (
+                        <>
+                          <span className="min-w-0 truncate">
+                            {spaceName(item)}
+                          </span>
+                          <span aria-hidden>·</span>
+                        </>
+                      )}
                       {columns.folder && (
                         <>
                           <span className="min-w-0 truncate">
@@ -278,7 +301,7 @@ export const AutomationsTable = ({
                     {item.type === 'agent' && <AgentStatus item={item} />}
                     {item.type === 'flow' && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <FlowOnCell item={item} />
+                        <FlowOnCell item={item} readOnly={isForeign(item)} />
                         <FailedBadge
                           flowId={item.id}
                           count={failedCounts.get(item.id)}
@@ -302,6 +325,8 @@ export function NameCell({
   onTogglePin,
   onOpen,
   failedBadge,
+  showType = false,
+  showAssistantMark = false,
   compact = false,
 }: {
   item: ListItem;
@@ -309,6 +334,8 @@ export function NameCell({
   onTogglePin: () => void;
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   failedBadge?: ReactNode;
+  showType?: boolean;
+  showAssistantMark?: boolean;
   compact?: boolean;
 }) {
   const href = automationsItemHref(item);
@@ -339,6 +366,7 @@ export function NameCell({
           {pinned ? t('Remove from favorites') : t('Add to favorites')}
         </TooltipContent>
       </Tooltip>
+      {showType && <TypeIcon item={item} />}
       <TextWithTooltip tooltipMessage={name}>
         <Link
           to={href}
@@ -365,10 +393,14 @@ export function NameCell({
           className="relative z-10 flex shrink-0 gap-0.5"
         />
       )}
-      {item.type === 'flow' && (
-        <span className="relative z-10 shrink-0">
-          <FlowCreatedByBadge createdBy={item.data.createdBy} />
-        </span>
+      {showAssistantMark && automationsUtils.isMadeByAssistant(item) ? (
+        <MadeByAssistantBadge />
+      ) : (
+        item.type === 'flow' && (
+          <span className="relative z-10 shrink-0">
+            <FlowCreatedByBadge createdBy={item.data.createdBy} />
+          </span>
+        )
       )}
       {failedBadge}
       {item.type === 'agent' && !compact && item.data.toolCount > 0 && (
@@ -381,6 +413,78 @@ export function NameCell({
         </div>
       )}
     </div>
+  );
+}
+
+function RowCheckbox({
+  item,
+  selected,
+  foreign,
+  onToggle,
+  className,
+}: {
+  item: ListItem;
+  selected: boolean;
+  foreign: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const checkbox = (
+    <Checkbox
+      className={cn('relative z-10', className)}
+      aria-label={t('Select {name}', { name: item.name })}
+      checked={selected}
+      disabled={foreign}
+      onCheckedChange={onToggle}
+    />
+  );
+  if (!foreign) return checkbox;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={cn('relative z-10 inline-flex', className)}>
+          {checkbox}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('Open its space to change it')}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function TypeIcon({ item }: { item: ListItem }) {
+  const isAgent = item.type === 'agent';
+  const Icon = isAgent ? Bot : Workflow;
+  const label = isAgent ? t('Agent') : t('Flow');
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={label}
+          className="relative z-10 flex size-4 shrink-0 items-center justify-center text-gray-11"
+        >
+          <Icon className="size-4" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function MadeByAssistantBadge() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={t('Made by Assistant')}
+          className="relative z-10 inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-gray-3 text-gray-11"
+        >
+          <Sparkles className="size-3.5" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('Made by Assistant')}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -408,18 +512,39 @@ function FailedBadge({
       className="relative z-10 inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-danger-3 px-2 text-xs font-medium whitespace-nowrap text-danger-11 hover:bg-danger-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-9"
     >
       <CircleX className="size-3.5" aria-hidden />
-      {t('Failed · {count} today', { count })}
+      <span className="@max-3xl/page:hidden">
+        {t('Failed · {count} today', { count })}
+      </span>
+      <span className="hidden @max-3xl/page:inline" aria-hidden>
+        {count}
+      </span>
+      <span className="sr-only @3xl/page:hidden">
+        {t('Failed · {count} today', { count })}
+      </span>
       <span className="sr-only">{t('View runs')}</span>
     </Link>
   );
 }
 
-export function FlowOnCell({ item }: { item: ListItem }) {
+export function FlowOnCell({
+  item,
+  readOnly = false,
+}: {
+  item: ListItem;
+  readOnly?: boolean;
+}) {
   if (item.type !== 'flow') return null;
   if (isNil(item.data.publishedVersionId)) {
     return (
       <span className="min-w-0 truncate text-gray-11">
         {t('Not published')}
+      </span>
+    );
+  }
+  if (readOnly) {
+    return (
+      <span className="text-gray-11">
+        {item.data.status === FlowStatus.ENABLED ? t('On') : t('Off')}
       </span>
     );
   }
@@ -491,6 +616,11 @@ function sortActionLabel(sort: AutomationsSort): string {
   }
 }
 
+const ITEM_PATHS = {
+  flow: 'flows',
+  table: 'tables',
+  agent: 'agents',
+} as const satisfies Record<ListItem['type'], string>;
 const HEAD = 'px-2 text-xs font-medium text-gray-11';
 const FIT_HEAD = cn(HEAD, 'w-px whitespace-nowrap');
 const ARIA_SORT = {
@@ -509,11 +639,11 @@ type OwnerInfo = { label: string; icon?: ReactNode };
 type FailedRange = { since: string; until: string };
 
 type AutomationsTableProps = {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   items: ListItem[];
   isLoading: boolean;
   folders: FolderDto[];
-  columns: { folder: boolean; owner: boolean };
+  columns: { folder: boolean; owner: boolean; type: boolean; space: boolean };
   owners: Map<string, OwnerInfo>;
   headerState: boolean | 'indeterminate';
   isSelected: (item: ListItem) => boolean;
@@ -528,4 +658,7 @@ type AutomationsTableProps = {
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   renderActions: (item: ListItem) => ReactNode;
   emptyState?: ReactNode;
+  spaceName: (item: ListItem) => string;
+  isForeign: (item: ListItem) => boolean;
+  showAssistantMark: boolean;
 };

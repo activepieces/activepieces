@@ -6,6 +6,7 @@ import {
   CircleStop,
   Redo,
   RotateCw,
+  Sparkles,
   X,
 } from 'lucide-react';
 
@@ -30,6 +31,7 @@ export function RunsBulkBar({
   onSelectAll,
   onClear,
   onAction,
+  onAskAssistant,
 }: RunsBulkBarProps) {
   const allFailed =
     rows.length > 0 && rows.every((row) => isFailedState(row.status));
@@ -68,6 +70,12 @@ export function RunsBulkBar({
         </Button>
       )}
       <div className="ml-auto flex flex-wrap items-center gap-2">
+        {onAskAssistant && (
+          <Button variant="outline" size="sm" onClick={onAskAssistant}>
+            <Sparkles />
+            {t('Ask Assistant')}
+          </Button>
+        )}
         <PermissionNeededTooltip hasPermission={canWriteRun}>
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild disabled={!canWriteRun}>
@@ -154,4 +162,5 @@ type RunsBulkBarProps = {
   onSelectAll: () => void;
   onClear: () => void;
   onAction: (kind: RunActionKind) => void;
+  onAskAssistant?: () => void;
 };

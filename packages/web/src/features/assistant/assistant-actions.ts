@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
 import {
@@ -18,6 +20,10 @@ function ask({
   useAssistantPanel.getState().setOpen(true);
 }
 
+function askAbout({ context }: { context: AssistantAskContext }): void {
+  ask({ prompt: t('Help me with these.'), context });
+}
+
 function openChat({ chatId }: { chatId: string }): void {
   useChatPanel.getState().showConversation(chatId);
   useAssistantPanel.getState().setOpen(true);
@@ -32,17 +38,14 @@ function pageContextOf(context: AssistantAskContext): AssistantPageContext {
   return {
     kind: context.kind,
     id: context.id ?? (items.length === 1 ? items[0].id : undefined),
-    label:
-      items.length === 1 && context.label !== items[0].name
-        ? `${context.label} · ${items[0].name}`
-        : context.label,
+    label: context.label,
     ...(items.length > 1
       ? { selection: { ids: items.map((item) => item.id), noun: context.noun } }
       : {}),
   };
 }
 
-export const assistantActions = { ask, openChat, open };
+export const assistantActions = { ask, askAbout, openChat, open };
 
 export type AssistantAskContext = {
   kind: AssistantPageContext['kind'];

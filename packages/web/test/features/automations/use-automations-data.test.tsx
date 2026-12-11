@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const listFlows = vi.fn();
 const listFolders = vi.fn();
 const listTables = vi.fn();
+const listAgents = vi.fn();
 vi.mock('@/features/flows/api/flows-api', () => ({
   flowsApi: { list: (request: unknown) => listFlows(request) },
 }));
@@ -18,10 +19,14 @@ vi.mock('@/features/tables/api/tables-api', () => ({
   tablesApi: { list: (request: unknown) => listTables(request) },
 }));
 
+vi.mock('@/features/automations/api/agents-list', () => ({
+  automationsAgentsApi: { listAll: () => listAgents() },
+}));
+
 import { useAutomationsData } from '@/features/automations/hooks/use-automations-data';
 import {
   AutomationsFilters,
-  AutomationsKind,
+  AutomationsPageKind,
   FolderView,
 } from '@/features/automations/lib/types';
 
@@ -47,21 +52,35 @@ const folder = {
   numberOfTables: 0,
 } as unknown as FolderDto;
 
+const agent = {
+  id: 'agent_1',
+  displayName: 'Lead researcher',
+  updated: '2026-02-01T00:00:00.000Z',
+  folderId: 'folder_1',
+  ownerId: 'user_1',
+  metadata: { madeByAssistant: true },
+};
+
 const noFilters: AutomationsFilters = {
   searchTerm: '',
   statusFilter: [],
   connectionFilter: [],
   ownerFilter: [],
+  typeFilter: [],
+  madeByAssistant: false,
+  spaceFilter: [],
 };
 
 function render({
-  kind = 'flow',
+  kind = 'automations',
+  agentsVisible = false,
   folderView = { type: 'all' },
   filters = noFilters,
   page = 0,
   foldersEnabled = true,
 }: {
-  kind?: AutomationsKind;
+  kind?: AutomationsPageKind;
+  agentsVisible?: boolean;
   folderView?: FolderView;
   filters?: AutomationsFilters;
   page?: number;
@@ -78,6 +97,7 @@ function render({
       useAutomationsData({
         projectId: 'test_project',
         kind,
+        agentsVisible,
         filters,
         folderView,
         pinnedIds: new Set(),
@@ -96,6 +116,69 @@ describe('useAutomationsData', () => {
     listFolders.mockResolvedValue([folder]);
     listFlows.mockResolvedValue({ data: flows, next: null, previous: null });
     listTables.mockResolvedValue({ data: [table], next: null, previous: null });
+    listAgents.mockResolvedValue([agent]);
+  });
+
+  it('mixes agents in with flows when agents are visible', async () => {
+    const { result } = render({ agentsVisible: true });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.totalItems).toBe(26);
+    expect(result.current.items[0].id).toBe('agent_1');
+    expect(result.current.folderCounts.get('folder_1')).toBe(14);
+  });
+
+  it('keeps only agents when the type filter asks for agents', async () => {
+    const { result } = render({
+      agentsVisible: true,
+      filters: { ...noFilters, typeFilter: ['agent'] },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listFlows).not.toHaveBeenCalled();
+    expect(result.current.items.map((item) => item.id)).toEqual(['agent_1']);
+  });
+
+  it('leaves agents out when a flow-only filter is on', async () => {
+    const { result } = render({
+      agentsVisible: true,
+      filters: { ...noFilters, statusFilter: ['ENABLED'] },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listAgents).not.toHaveBeenCalled();
+    expect(result.current.totalItems).toBe(25);
+  });
+
+  it('keeps only what the Assistant made', async () => {
+    const { result } = render({
+      agentsVisible: true,
+      filters: { ...noFilters, madeByAssistant: true },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.items.map((item) => item.id)).toEqual(['agent_1']);
+  });
+
+  it('adds the other spaces picked in the Space filter', async () => {
+    const { result } = render({
+      filters: { ...noFilters, spaceFilter: ['test_project', 'other_space'] },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listFlows.mock.calls.map((call) => call[0].projectId)).toEqual(
+      expect.arrayContaining(['test_project', 'other_space']),
+    );
+    expect(result.current.totalItems).toBe(50);
+  });
+
+  it('keeps the flows when only the agents fail to load', async () => {
+    listAgents.mockRejectedValue(new Error('boom'));
+    const { result } = render({ agentsVisible: true });
+    await waitFor(() => expect(result.current.isAgentsError).toBe(true));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.totalItems).toBe(25);
+  });
+
+  it('does not list agents when they are not visible', async () => {
+    const { result } = render({});
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listAgents).not.toHaveBeenCalled();
   });
 
   it('lists every flow flat, newest first, one page at a time', async () => {
