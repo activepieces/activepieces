@@ -5675,5 +5675,6 @@
   "Ask Assistant about \"{prompt}\"": "Ask Assistant about \"{prompt}\"",
   "Search or ask the Assistant": "Search or ask the Assistant",
   "Main": "Main",
-  "Step": "Step"
+  "Step": "Step",
+  "Switch space": "Switch space"
 }

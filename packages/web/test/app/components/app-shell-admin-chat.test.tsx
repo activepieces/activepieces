@@ -105,7 +105,6 @@ vi.mock('@/app/components/shell/assistant-column', () => ({
     return open ? <aside aria-label="Assistant" /> : null;
   },
   AssistantSheet: () => null,
-  AssistantFab: () => null,
   useAssistantShortcut: () => undefined,
 }));
 

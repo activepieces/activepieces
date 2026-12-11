@@ -436,6 +436,7 @@ export function DataTable<
                   return (
                     <TableHead
                       key={header.id}
+                      className={columnHideClass(header.column.columnDef)}
                       style={
                         size
                           ? { width: size, minWidth: size, maxWidth: size }
@@ -523,6 +524,7 @@ export function DataTable<
                           return (
                             <TableCell
                               key={cell.id}
+                              className={columnHideClass(cell.column.columnDef)}
                               style={
                                 size
                                   ? {
@@ -617,6 +619,7 @@ export function DataTable<
                       return (
                         <TableCell
                           key={cell.id}
+                          className={columnHideClass(cell.column.columnDef)}
                           style={
                             size
                               ? {
@@ -842,8 +845,27 @@ function RowActionsCell<TData, TValue>({
   );
 }
 
+function columnHideClass<TData, TValue>(
+  column: TanstackColumnDef<TData, TValue>,
+): string | undefined {
+  const hideBelow = column.meta?.hideBelow;
+  return hideBelow ? HIDE_BELOW_CLASS[hideBelow] : undefined;
+}
+
+const HIDE_BELOW_CLASS: Record<ColumnHideBelow, string> = {
+  '3xl': '@max-3xl/page:hidden',
+  '4xl': '@max-4xl/page:hidden',
+  '5xl': '@max-5xl/page:hidden',
+  '6xl': '@max-6xl/page:hidden',
+};
+
+export type ColumnHideBelow = '3xl' | '4xl' | '5xl' | '6xl';
+
 declare module '@tanstack/react-table' {
   interface TableMeta<TData extends RowData> {
     rowActions?: ((row: TData) => React.ReactNode)[];
+  }
+  interface ColumnMeta<TData extends RowData, TValue> {
+    hideBelow?: ColumnHideBelow;
   }
 }

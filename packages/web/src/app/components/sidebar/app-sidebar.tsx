@@ -48,6 +48,8 @@ import { cn } from '@/lib/utils';
 
 import { AppFooterNav, AppNav } from './app-nav';
 import { PlatformNav } from './platform';
+import { PhoneScope } from '../shell/scope-picker';
+
 import { sidebarStyles } from './sidebar-styles';
 import { SidebarUser } from './sidebar-user';
 
@@ -186,6 +188,11 @@ function AppHeader() {
             />
           </HeaderActions>
         </SidebarMenuItem>
+        {isMobile && (
+          <SidebarMenuItem className="pt-1">
+            <PhoneScope onSwitch={closeMobileSheet} />
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
     </SidebarHeader>
   );

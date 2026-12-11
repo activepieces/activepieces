@@ -122,10 +122,12 @@ export const AutomationsTable = ({
               </button>
             </TableHead>
             {columns.folder && (
-              <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
+              <TableHead className={cn(FIT_HEAD, '@max-4xl/page:hidden')}>
+                {t('Folder')}
+              </TableHead>
             )}
             {kind === 'flow' && columns.owner && (
-              <TableHead className={cn(FIT_HEAD, 'hidden xl:table-cell')}>
+              <TableHead className={cn(FIT_HEAD, '@max-5xl/page:hidden')}>
                 {t('Owner')}
               </TableHead>
             )}
@@ -188,7 +190,7 @@ export const AutomationsTable = ({
                       />
                     </TableCell>
                     {columns.folder && (
-                      <TableCell className="px-2 text-gray-11">
+                      <TableCell className="px-2 text-gray-11 @max-4xl/page:hidden">
                         <TruncatedText
                           text={folderLabel(item)}
                           className="max-w-32"
@@ -196,7 +198,7 @@ export const AutomationsTable = ({
                       </TableCell>
                     )}
                     {item.type === 'flow' && columns.owner && (
-                      <TableCell className="hidden px-2 xl:table-cell">
+                      <TableCell className="px-2 @max-5xl/page:hidden">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
                     )}

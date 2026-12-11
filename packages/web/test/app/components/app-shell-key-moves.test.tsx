@@ -31,7 +31,6 @@ vi.mock('@/app/components/sidebar/app-sidebar', () => ({
 vi.mock('@/app/components/shell/assistant-column', () => ({
   AssistantColumn: () => null,
   AssistantSheet: () => null,
-  AssistantFab: () => null,
   useAssistantShortcut: () => undefined,
 }));
 vi.mock('@/features/assistant/use-assistant-available', () => ({

@@ -1,6 +1,7 @@
 import { isObject } from '@activepieces/core-utils';
 import { create } from 'zustand';
 
+import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { safeStorage } from '@/lib/safe-storage';
 
 const STORAGE_KEY = 'assistant-panel';
@@ -33,7 +34,7 @@ function save({ open, width }: Saved): void {
 export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
   const update = (patch: Partial<Saved>) => {
     set(patch);
-    save(get());
+    if (!windowSizeHooks.isPhone()) save(get());
   };
   return {
     ...readSaved(),
@@ -43,6 +44,15 @@ export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
     toggle: () => update({ open: !get().open }),
     setWidth: (width) => update({ width: clampWidth(width) }),
   };
+});
+
+let wasPhone = windowSizeHooks.isPhone();
+windowSizeHooks.subscribe(() => {
+  const phone = windowSizeHooks.isPhone();
+  if (wasPhone && !phone) {
+    useAssistantPanel.setState({ open: readSaved().open });
+  }
+  wasPhone = phone;
 });
 
 export const assistantPanelUtils = {
