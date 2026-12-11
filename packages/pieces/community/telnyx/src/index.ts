@@ -10,7 +10,7 @@ export const telnyx = createPiece({
   displayName: 'Telnyx',
   description:
     'Telecom API platform for SMS messaging, voice calls, and messaging webhooks.',
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/telnyx.png',
   categories: [PieceCategory.COMMUNICATION, PieceCategory.DEVELOPER_TOOLS],
   auth: telnyxAuth,
@@ -20,6 +20,13 @@ export const telnyx = createPiece({
     makeCallAction,
     createCustomApiCallAction({
       baseUrl: () => 'https://api.telnyx.com/v2',
+      props: {
+        url: {
+          description:
+            'Full URL, or a path relative to https://api.telnyx.com/v2',
+          placeholder: '/phone_numbers',
+        },
+      },
       auth: telnyxAuth,
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.secret_text}`,
