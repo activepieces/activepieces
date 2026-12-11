@@ -1,6 +1,6 @@
 {
   "Search public X/Twitter posts, users, timelines, and trends for automation workflows.": "搜索公开的 X/Twitter 帖子、 用户、时间安排和自动化工作流趋势。",
-  "Create an API key in Xquik, then paste it here. API docs: https://docs.xquik.com/api-reference/overview": "Create an API key in Xquik, then paste it here. API docs: https://docs.xquik.com/api-reference/overview",
+  "Create an API key in Xquik, then paste it here. API docs: https://docs.xquik.com/api-reference/overview": "在 Xquik 中创建一个 API key，然后将其粘贴到此处。API 文档：https://docs.xquik.com/api-reference/overview",
   "Search Tweets": "搜索推文",
   "Get Tweet": "Get Tweet",
   "Search Users": "搜索用户",
@@ -33,8 +33,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Search query. Supports keywords, hashtags, from:user, exact phrases, and X search operators.": "搜索查询。支持关键词，哈希标记，来自：用户，准确短语和 X 搜索操作员。",
   "Return latest posts or top engagement-ranked posts.": "返回最新帖子或顶级约定级别的帖子。",

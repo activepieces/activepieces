@@ -1,6 +1,6 @@
 {
   "Privacy-friendly website analytics": "私密网站分析",
-  "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key": "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key",
+  "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key": "要获取您的 API 密钥：\n1. 登录到您的 Plausible Analytics 账户\n2. 点击右上角菜单中的您的账户名称，然后转到 **设置**\n3. 在左侧边栏中转到 **API 密钥**\n4. 点击 **新建 API 密钥**，选择 **Stats API** 或 **Sites API**，然后保存密钥",
   "Get Realtime Visitors": "获取实时访问者",
   "Get Aggregate Stats": "获取聚合统计",
   "Get Traffic Breakdown": "获取流量明细表",
@@ -72,8 +72,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误返回为输出",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select a site": "选择一个站点",
   "Domain of the site (must be globally unique)": "站点的域 (必须是全局唯一)",

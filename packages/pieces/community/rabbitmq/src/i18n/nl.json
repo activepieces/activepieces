@@ -11,7 +11,7 @@
   "Virtual host name. Leave empty for the default \"/\".": "Naam van de virtuele host. Laat leeg voor de standaard \"/\".",
   "Connect with TLS. Most hosted brokers require this.": "Verbind met TLS. De meeste gehoste brokers vereisen dit.",
   "Optional. Base URL of the RabbitMQ Management plugin (for example http://localhost:15672). Uses the same username and password.": "Optioneel. Basis-URL van de RabbitMQ Management-plugin (bijvoorbeeld http://localhost:15672). Gebruikt dezelfde gebruikersnaam en hetzelfde wachtwoord.",
-  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.",
+  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Verbind met je RabbitMQ-broker via AMQP. Voeg de Management API-URL toe zodat AI-agents queues, exchanges en bindings kunnen weergeven.",
   "Send Message to Exchange": "sendMessageToExchange",
   "Send Message to Queue": "sendMessageWachtrij",
   "Publish to Queue": "Publiceren naar wachtrij",

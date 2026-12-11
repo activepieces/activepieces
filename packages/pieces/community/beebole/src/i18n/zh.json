@@ -1,6 +1,6 @@
 {
   "Time tracking and project management. Create companies, projects, people, and log time entries.": "时间跟踪和项目管理。创建公司、项目、人员和记录时间。",
-  "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api",
+  "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "要获取您的 Beebole API token：\n\n1. 登录您的 Beebole 账户：https://beebole-apps.com\n2. 前往 **Customize → API Token**\n3. 生成新的 API token\n4. 复制 token 并粘贴到下方\n\n需要帮助？请参阅：https://beebole.com/help/api",
   "Create Person": "创建人员",
   "Create Company": "创建公司",
   "Create Project": "创建项目",
@@ -43,8 +43,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The company this person belongs to.": "此人所属的公司",
   "The full name of the person (e.g. \"Jane Doe\").": "该人的全名(如简·多伊)。",
