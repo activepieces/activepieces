@@ -8,6 +8,22 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
+
+**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except one case: field definitions are now checked before the request, so an Object or Array of Objects field whose properties are set to an empty list now fails with an error that names the field, instead of being sent to Extracta.ai.
+
+#### What you need to do
+
+If an AI agent or MCP setup called Extract File Data as a tool, switch it to Create Extraction and Upload File. If an Extract File Data step has an Object or Array of Objects field whose properties are an empty list, add its properties or remove the field.
+
+#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret
+
+Both triggers now have a required **Webhook Secret Key** field and check the signature of every delivery against it. Before, they accepted deliveries with no signature, and checked signed ones against the API key instead of the webhook secret.
+
+#### What you need to do
+
+Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
