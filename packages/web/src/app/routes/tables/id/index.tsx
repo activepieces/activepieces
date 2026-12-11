@@ -19,6 +19,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 import {
   ApTableHeader,
   NewFieldPopup,
@@ -36,7 +37,6 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
 import './react-data-grid.css';
-import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 const ApTableEditorPage = () => {
   const navigate = useNavigate();

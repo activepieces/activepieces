@@ -48,7 +48,8 @@ function current(): AssistantPageContext | null {
 function dismiss(): void {
   const { entries } = useAssistantContextStore.getState();
   const context = entries[entries.length - 1]?.context;
-  if (context) useAssistantContextStore.setState({ dismissedKey: keyOf(context) });
+  if (context)
+    useAssistantContextStore.setState({ dismissedKey: keyOf(context) });
 }
 
 function takeOutgoing(): AssistantOutgoingContext {

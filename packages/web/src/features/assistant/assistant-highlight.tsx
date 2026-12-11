@@ -130,9 +130,9 @@ function clear(): void {
   useHighlightStore.setState({ request: null });
 }
 
-const useHighlightStore = create<{ request: HighlightRequest | null }>(
-  () => ({ request: null }),
-);
+const useHighlightStore = create<{ request: HighlightRequest | null }>(() => ({
+  request: null,
+}));
 
 const TEXT_CANDIDATES =
   'label, button, a, h1, h2, h3, h4, td, th, dt, li, p, span, [role="row"]';

@@ -16,6 +16,9 @@ import { useEmbedding } from '@/components/providers/embed-provider';
 import { SocketProvider } from '@/components/providers/socket-provider';
 import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar-shadcn';
+import { AssistantPanel } from '@/features/assistant/assistant-panel';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import {
   CreditsUsageAlert,
   ManagePlanDialog,
@@ -27,9 +30,6 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
-import { AssistantPanel } from '@/features/assistant/assistant-panel';
-import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
-import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { templatesHooks } from '@/features/templates';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
@@ -222,7 +222,11 @@ function useAssistantToggleKey(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === 'j') {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === 'j'
+      ) {
         event.preventDefault();
         useAssistantPanel.getState().toggle();
       }

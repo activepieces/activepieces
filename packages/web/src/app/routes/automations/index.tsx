@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { useAgentsAvailable } from '@/features/agents';
 import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
 import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
+import { useAutomationsAssistantContext } from '@/features/assistant/assistant-page-contexts';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { AutomationsFilters } from '@/features/automations/components/automations-filters';
 import { AutomationsPagination } from '@/features/automations/components/automations-pagination';
@@ -68,7 +69,6 @@ import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
-import { useAutomationsAssistantContext } from '@/features/assistant/assistant-page-contexts';
 
 export const AutomationsPage = ({ kind }: { kind: AutomationsKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();

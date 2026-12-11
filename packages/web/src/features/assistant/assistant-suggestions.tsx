@@ -56,7 +56,10 @@ function promptsFor(context: AssistantPageContext | null): string[] {
     case 'runs':
       return selected > 0
         ? [t('Retry these runs'), t('Why did these fail?')]
-        : [t('Show me failed runs from this week'), t('Fix the latest failure')];
+        : [
+            t('Show me failed runs from this week'),
+            t('Fix the latest failure'),
+          ];
     case 'flow':
       return [
         t('Add a filter so only US leads go on'),
@@ -65,7 +68,9 @@ function promptsFor(context: AssistantPageContext | null): string[] {
     case 'automations':
       return [
         t('Which automations send email to customers?'),
-        t('When someone fills my Typeform, add them to HubSpot and tell #sales in Slack'),
+        t(
+          'When someone fills my Typeform, add them to HubSpot and tell #sales in Slack',
+        ),
       ];
     case 'settings':
       return [
@@ -82,7 +87,9 @@ function promptsFor(context: AssistantPageContext | null): string[] {
       ];
     default:
       return [
-        t('When someone fills my Typeform, add them to HubSpot and tell #sales in Slack'),
+        t(
+          'When someone fills my Typeform, add them to HubSpot and tell #sales in Slack',
+        ),
         t('Fix the latest failure'),
         t('Which automations send email to customers?'),
         t('Make publishing in this space need approval'),

@@ -47,7 +47,9 @@ export function AssistantModeMenu() {
             <span className="flex flex-col">
               <span>{t('Do it')}</span>
               <span className="text-xs text-gray-11">
-                {t('Makes changes you can undo right away. Still asks before sending, deleting or publishing.')}
+                {t(
+                  'Makes changes you can undo right away. Still asks before sending, deleting or publishing.',
+                )}
               </span>
             </span>
           </DropdownMenuRadioItem>

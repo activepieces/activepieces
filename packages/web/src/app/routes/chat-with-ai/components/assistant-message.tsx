@@ -3,6 +3,7 @@ import { Brain, ChevronDown, Volume2, VolumeOff } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { memo, useMemo, useState } from 'react';
 
+import { AssistantToolBlock } from '@/app/components/assistant/assistant-tool-block';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { Markdown } from '@/components/prompt-kit/markdown';
 import {
@@ -16,7 +17,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { AssistantToolBlock } from '@/app/components/assistant/assistant-tool-block';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
 import {

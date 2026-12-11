@@ -3,6 +3,9 @@ import { Compass, Filter, MousePointerClick, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ChatLine } from '@/app/routes/chat-with-ai/components/chat-ui/chat-line';
+import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
+import { assistantTasks } from '@/features/assistant/assistant-tasks';
+import { assistantTools } from '@/features/assistant/assistant-tools';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
 import { AnyToolPart, chatPartUtils } from '@/features/chat/lib/chat-types';
 
@@ -23,10 +26,7 @@ import {
   ResultsInput,
   StoryInput,
 } from './assistant-cards';
-import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
 import { AssistantReviewBar } from './assistant-review-bar';
-import { assistantTasks } from '@/features/assistant/assistant-tasks';
-import { assistantTools } from '@/features/assistant/assistant-tools';
 
 export function AssistantToolBlock({
   part,
@@ -111,8 +111,12 @@ function GateCard({
   const rejectGate = useChatStoreContext((s) => s.rejectGate);
   const [clicked, setClicked] = useState<'approved' | 'rejected' | null>(null);
   const toolCallId = chatPartUtils.getToolCallId(part);
-  const output = part.state === 'output-available' && isRecord(part.output) ? part.output : null;
-  const decided = readDecision(output) ?? (clicked === 'rejected' ? 'rejected' : null);
+  const output =
+    part.state === 'output-available' && isRecord(part.output)
+      ? part.output
+      : null;
+  const decided =
+    readDecision(output) ?? (clicked === 'rejected' ? 'rejected' : null);
   const waiting = part.state === 'input-available' && live && decided === null;
   const decision: Decision = {
     state: decided ?? (clicked === 'approved' ? 'working' : 'pending'),
@@ -130,20 +134,23 @@ function GateCard({
     return <AssistantPlanCard plan={readPlan(input)} decision={decision} />;
   }
   if (toolName === assistantTools.CARD_TOOLS.refusal) {
-    return <AssistantRefusalCard refusal={readRefusal(input)} decision={decision} />;
+    return (
+      <AssistantRefusalCard refusal={readRefusal(input)} decision={decision} />
+    );
   }
   const change = readChange(input);
   return (
     <>
       <AssistantChangeCard change={change} decision={decision} />
-      {decision.interactive && (change.surface === 'canvas' || change.surface === 'table') && (
-        <AssistantReviewBar
-          label={change.review ?? change.title}
-          keepLabel={change.primary ?? t('Keep')}
-          onKeep={decision.approve}
-          onDiscard={decision.reject}
-        />
-      )}
+      {decision.interactive &&
+        (change.surface === 'canvas' || change.surface === 'table') && (
+          <AssistantReviewBar
+            label={change.review ?? change.title}
+            keepLabel={change.primary ?? t('Keep')}
+            onKeep={decision.approve}
+            onDiscard={decision.reject}
+          />
+        )}
     </>
   );
 }
@@ -206,7 +213,9 @@ function ClientActionLine({
   );
 }
 
-function readDecision(output: Record<string, unknown> | null): 'approved' | 'rejected' | null {
+function readDecision(
+  output: Record<string, unknown> | null,
+): 'approved' | 'rejected' | null {
   if (!output) return null;
   if (output.decision === 'approved') return 'approved';
   if (output.decision === 'rejected') return 'rejected';
@@ -245,12 +254,18 @@ function readChange(input: Record<string, unknown>): ChangeInput {
     ...optional('primary', input.primary),
     ...optional('review', input.review),
     ...(input.destructive === true ? { destructive: true } : {}),
-    ...(input.surface === 'canvas' || input.surface === 'table' ? { surface: input.surface } : {}),
+    ...(input.surface === 'canvas' || input.surface === 'table'
+      ? { surface: input.surface }
+      : {}),
   };
 }
 
 function readRefusal(input: Record<string, unknown>): RefusalInput {
-  return { title: str(input.title), reason: str(input.reason), primary: str(input.primary) };
+  return {
+    title: str(input.title),
+    reason: str(input.reason),
+    primary: str(input.primary),
+  };
 }
 
 function readReceipt(input: Record<string, unknown>): ReceiptInput {
@@ -288,7 +303,12 @@ function readResults(input: Record<string, unknown>): ResultsInput {
 function readStory(input: Record<string, unknown>): StoryInput {
   return {
     steps: list(input.steps).map((step) => ({
-      status: step.status === 'failed' ? 'failed' : step.status === 'skipped' ? 'skipped' : 'ok',
+      status:
+        step.status === 'failed'
+          ? 'failed'
+          : step.status === 'skipped'
+          ? 'skipped'
+          : 'ok',
       label: str(step.label),
       ...optional('detail', step.detail),
       ...optional('highlight', step.highlight),

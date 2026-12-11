@@ -8,6 +8,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { useAutomationsMutations } from '@/features/automations/hooks/use-automations-mutations';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
@@ -27,7 +28,6 @@ import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { NeedsAttention, useNeedsAttentionVisible } from './needs-attention';
 import { RecentFlows } from './recent-flows';
-import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 export function HomePage() {
   const { checkAccess } = useAuthorization();

@@ -15,6 +15,7 @@ import { GeneralSettingsSection } from '@/app/components/project-settings/genera
 import { MembersSettings } from '@/app/components/project-settings/members';
 import { PiecesSettings } from '@/app/components/project-settings/pieces';
 import { ViewOnlyNote } from '@/components/custom/view-only-note';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 import { projectMembersHooks } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -24,7 +25,6 @@ import { userHooks } from '@/hooks/user-hooks';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { settingsSections, SettingsSectionId } from './settings-sections';
-import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 export function ProjectSettingsPage() {
   const { section } = useParams<{ section?: string }>();
@@ -36,7 +36,9 @@ export function ProjectSettingsPage() {
   useAssistantContext({
     kind: 'settings',
     id: active?.id,
-    label: active ? t('Settings · {section}', { section: active.label }) : t('Settings'),
+    label: active
+      ? t('Settings · {section}', { section: active.label })
+      : t('Settings'),
   });
 
   if (isNil(active) || section !== active.id) {

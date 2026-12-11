@@ -19,10 +19,9 @@ import {
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { ChatStatus } from '@/lib/statuses';
-
 import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
 import { assistantHighlight } from '@/features/assistant/assistant-highlight';
+import { ChatStatus } from '@/lib/statuses';
 
 export function AssistantPlanCard({
   plan,
@@ -31,9 +30,7 @@ export function AssistantPlanCard({
   plan: PlanInput;
   decision: Decision;
 }) {
-  const [connected, setConnected] = useState<Record<string, ConnectState>>(
-    {},
-  );
+  const [connected, setConnected] = useState<Record<string, ConnectState>>({});
   const stateOf = (app: PlanApp): ConnectState =>
     connected[app.name] ?? (app.connected ? 'connected' : 'idle');
   const connect = (app: PlanApp) => {
@@ -50,13 +47,22 @@ export function AssistantPlanCard({
         meta={t('Plan')}
         trailing={<DecisionStatus decision={decision} />}
       />
-      <Rows rows={plan.steps.map((step) => ({ label: step.label, after: step.text, logoUrl: step.logoUrl }))} />
+      <Rows
+        rows={plan.steps.map((step) => ({
+          label: step.label,
+          after: step.text,
+          logoUrl: step.logoUrl,
+        }))}
+      />
       {plan.apps.length > 0 && (
         <ul className="flex flex-col divide-y divide-gray-5 rounded-lg border border-gray-5">
           {plan.apps.map((app) => {
             const state = stateOf(app);
             return (
-              <li key={app.name} className="flex min-w-0 items-center gap-3 px-3 py-2">
+              <li
+                key={app.name}
+                className="flex min-w-0 items-center gap-3 px-3 py-2"
+              >
                 <LogoPlate src={app.logoUrl} alt="" size="xs" />
                 <span className="min-w-0 flex-1 truncate text-sm text-gray-12">
                   {app.name}
@@ -72,7 +78,9 @@ export function AssistantPlanCard({
                     disabled={state === 'connecting' || !decision.interactive}
                     onClick={() => connect(app)}
                   >
-                    {state === 'connecting' && <Loader2 className="animate-spin" />}
+                    {state === 'connecting' && (
+                      <Loader2 className="animate-spin" />
+                    )}
                     {t('Connect')}
                   </Button>
                 )}
@@ -107,7 +115,9 @@ export function AssistantChangeCard({
       <Rows
         rows={[
           ...change.rows,
-          ...(change.access ? [{ label: t('Who gains access'), after: change.access }] : []),
+          ...(change.access
+            ? [{ label: t('Who gains access'), after: change.access }]
+            : []),
           ...(change.connections
             ? [{ label: t('Connections shared'), after: change.connections }]
             : []),
@@ -151,9 +161,7 @@ export function AssistantRefusalCard({
         meta={refusal.reason}
       />
       {decision.state === 'approved' ? (
-        <StatusLabel status={ChatStatus.DONE}>
-          {t('Request sent')}
-        </StatusLabel>
+        <StatusLabel status={ChatStatus.DONE}>{t('Request sent')}</StatusLabel>
       ) : (
         <DecisionFooter
           decision={decision}
@@ -178,8 +186,16 @@ export function AssistantReceiptCard({ receipt }: { receipt: ReceiptInput }) {
   return (
     <StatusCard>
       <StatusCardHeader
-        tile={<ChatStatusIcon status={state === 'undone' ? ChatStatus.STOPPED : ChatStatus.DONE} />}
-        title={state === 'undone' ? t('Undone: {title}', { title: receipt.title }) : receipt.title}
+        tile={
+          <ChatStatusIcon
+            status={state === 'undone' ? ChatStatus.STOPPED : ChatStatus.DONE}
+          />
+        }
+        title={
+          state === 'undone'
+            ? t('Undone: {title}', { title: receipt.title })
+            : receipt.title
+        }
         meta={receipt.meta}
       />
       {receipt.lines && receipt.lines.length > 0 && (
@@ -207,7 +223,11 @@ export function AssistantReceiptCard({ receipt }: { receipt: ReceiptInput }) {
               undo().catch(() => setState('done'));
             }}
           >
-            {state === 'undoing' ? <Loader2 className="animate-spin" /> : <Undo2 />}
+            {state === 'undoing' ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <Undo2 />
+            )}
             {t('Undo')}
           </Button>
         )}
@@ -223,14 +243,18 @@ export function AssistantProgressCard({
   progress: ProgressInput;
   finished: boolean;
 }) {
-  const done = finished ? progress.total : Math.min(progress.done, progress.total);
+  const done = finished
+    ? progress.total
+    : Math.min(progress.done, progress.total);
   return (
     <StatusCard>
       <StatusCardHeader
         title={finished ? progress.doneLabel ?? progress.label : progress.label}
         meta={t('{done} of {total}', { done, total: progress.total })}
         trailing={
-          <StatusLabel status={finished ? ChatStatus.DONE : ChatStatus.WORKING} />
+          <StatusLabel
+            status={finished ? ChatStatus.DONE : ChatStatus.WORKING}
+          />
         }
       />
       <Progress value={(done / Math.max(progress.total, 1)) * 100} />
@@ -249,8 +273,14 @@ export function AssistantResultsCard({ results }: { results: ResultsInput }) {
           >
             {item.logoUrl && <LogoPlate src={item.logoUrl} alt="" size="xs" />}
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-medium text-gray-12">{item.title}</span>
-              {item.meta && <span className="truncate text-xs text-gray-11">{item.meta}</span>}
+              <span className="truncate text-sm font-medium text-gray-12">
+                {item.title}
+              </span>
+              {item.meta && (
+                <span className="truncate text-xs text-gray-11">
+                  {item.meta}
+                </span>
+              )}
             </span>
             <ChevronRight className="size-4 shrink-0 text-gray-9" />
           </Link>
@@ -268,21 +298,33 @@ export function AssistantStoryCard({ story }: { story: StoryInput }) {
           <button
             type="button"
             className="flex w-full min-w-0 items-start gap-2 rounded-md px-1 py-1 text-left transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3"
-            onMouseEnter={() => assistantHighlight.show({ text: step.highlight ?? step.label })}
+            onMouseEnter={() =>
+              assistantHighlight.show({ text: step.highlight ?? step.label })
+            }
             onMouseLeave={() => assistantHighlight.clear()}
-            onFocus={() => assistantHighlight.show({ text: step.highlight ?? step.label })}
+            onFocus={() =>
+              assistantHighlight.show({ text: step.highlight ?? step.label })
+            }
             onBlur={() => assistantHighlight.clear()}
           >
             <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
               {step.status === 'skipped' ? (
                 <CircleSlash className="size-3.5 text-gray-9" />
               ) : (
-                <ChatStatusIcon status={step.status === 'failed' ? ChatStatus.FAILED : ChatStatus.DONE} />
+                <ChatStatusIcon
+                  status={
+                    step.status === 'failed'
+                      ? ChatStatus.FAILED
+                      : ChatStatus.DONE
+                  }
+                />
               )}
             </span>
             <span className="min-w-0 text-sm">
               <span className="font-medium text-gray-12">{step.label}</span>
-              {step.detail && <span className="text-gray-11"> · {step.detail}</span>}
+              {step.detail && (
+                <span className="text-gray-11"> · {step.detail}</span>
+              )}
             </span>
           </button>
         </li>
@@ -311,7 +353,10 @@ function RowItem({ row }: { row: Row }) {
         {row.before && (
           <>
             <span className="text-gray-11 line-through">{row.before}</span>
-            <ChevronRight aria-label={t('changes to')} className="size-3.5 text-gray-9" />
+            <ChevronRight
+              aria-label={t('changes to')}
+              className="size-3.5 text-gray-9"
+            />
           </>
         )}
         <span className="min-w-0 break-words">{row.after}</span>
@@ -325,7 +370,9 @@ function DecisionStatus({ decision }: { decision: Decision }) {
     return <StatusLabel status={ChatStatus.DONE}>{t('Applied')}</StatusLabel>;
   }
   if (decision.state === 'rejected') {
-    return <StatusLabel status={ChatStatus.STOPPED}>{t('Cancelled')}</StatusLabel>;
+    return (
+      <StatusLabel status={ChatStatus.STOPPED}>{t('Cancelled')}</StatusLabel>
+    );
   }
   if (decision.state === 'working') {
     return <StatusLabel status={ChatStatus.WORKING} />;
@@ -380,7 +427,12 @@ export type Decision = {
   reject: () => void;
 };
 
-export type Row = { label: string; before?: string; after: string; logoUrl?: string };
+export type Row = {
+  label: string;
+  before?: string;
+  after: string;
+  logoUrl?: string;
+};
 
 export type PlanApp = { name: string; logoUrl?: string; connected: boolean };
 

@@ -10,10 +10,10 @@ import { BuilderPage } from '@/app/builder';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 import { flowHooks, flowsApi, sampleDataHooks } from '@/features/flows';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
-import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 function BuilderSkeleton() {
   return (
@@ -54,7 +54,9 @@ const FlowBuilderPage = () => {
   });
 
   useAssistantContext(
-    flow ? { kind: 'flow', id: flow.id, label: flow.version.displayName } : null,
+    flow
+      ? { kind: 'flow', id: flow.id, label: flow.version.displayName }
+      : null,
   );
 
   const { data: sampleData, isLoading: isSampleDataLoading } =

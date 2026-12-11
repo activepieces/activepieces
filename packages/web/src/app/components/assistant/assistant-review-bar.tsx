@@ -3,9 +3,8 @@ import { Sparkles } from 'lucide-react';
 import { createPortal } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
-import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
-
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 
 export function AssistantReviewBar({
   label,

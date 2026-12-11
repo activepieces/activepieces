@@ -17,10 +17,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { chatConversations } from '@/features/chat/lib/chat-conversations';
-import { chatQueryKeys } from '@/features/chat/lib/chat-query-keys';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-
 import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
 import {
   AssistantComposerSlots,
@@ -33,6 +29,10 @@ import { AssistantMentionPicker } from '@/features/assistant/assistant-mention-p
 import { AssistantModeMenu } from '@/features/assistant/assistant-mode-menu';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { AssistantSuggestions } from '@/features/assistant/assistant-suggestions';
+import { chatConversations } from '@/features/chat/lib/chat-conversations';
+import { chatQueryKeys } from '@/features/chat/lib/chat-query-keys';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+
 import { AssistantTaskChip } from './assistant-task-chip';
 
 export function AssistantPanelView() {
