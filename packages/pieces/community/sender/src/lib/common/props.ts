@@ -5,8 +5,8 @@ import { senderApi } from './api';
 
 function groupId<R extends boolean>({
 	required,
-	displayName = 'Groups',
-	description = 'Select one or more groups',
+	displayName = 'Group',
+	description = 'Select a group',
 }: PropParams<R>) {
 	return Property.Dropdown<string, R, typeof senderAuth>({
 		auth: senderAuth,
@@ -25,7 +25,7 @@ function groupId<R extends boolean>({
 					options: groups.map((group) => ({ label: group.title, value: group.id })),
 				};
 			} catch (error) {
-				return disabledOptions({ placeholder: 'Error loading groups' });
+				return disabledOptions({ placeholder: 'Failed to load groups. Check your connection.' });
 			}
 		},
 	});
@@ -53,7 +53,7 @@ function groupIds<R extends boolean>({
 					options: groups.map((group) => ({ label: group.title, value: group.id })),
 				};
 			} catch (error) {
-				return disabledOptions({ placeholder: 'Error loading groups' });
+				return disabledOptions({ placeholder: 'Failed to load groups. Check your connection.' });
 			}
 		},
 	});
@@ -62,7 +62,7 @@ function groupIds<R extends boolean>({
 function subscriber<R extends boolean>({
 	required,
 	displayName = 'Subscriber',
-	description = 'Select a subscriber',
+	description = 'Lists the first 50 subscribers; map an email for others.',
 }: PropParams<R>) {
 	return Property.Dropdown<string, R, typeof senderAuth>({
 		auth: senderAuth,
@@ -81,7 +81,7 @@ function subscriber<R extends boolean>({
 					options: subscribers.map((sub) => ({ label: sub.email, value: sub.email })),
 				};
 			} catch (error) {
-				return disabledOptions({ placeholder: 'Error loading subscribers' });
+				return disabledOptions({ placeholder: 'Failed to load subscribers. Check your connection.' });
 			}
 		},
 	});
@@ -90,7 +90,7 @@ function subscriber<R extends boolean>({
 function subscribers<R extends boolean>({
 	required,
 	displayName = 'Subscribers',
-	description = 'Select one or more subscribers to delete',
+	description = 'Lists the first 50 subscribers; map emails for others.',
 }: PropParams<R>) {
 	return Property.MultiSelectDropdown<string, R, typeof senderAuth>({
 		auth: senderAuth,
@@ -109,7 +109,7 @@ function subscribers<R extends boolean>({
 					options: subscribers.map((sub) => ({ label: sub.email, value: sub.email })),
 				};
 			} catch (error) {
-				return disabledOptions({ placeholder: 'Error loading subscribers' });
+				return disabledOptions({ placeholder: 'Failed to load subscribers. Check your connection.' });
 			}
 		},
 	});
@@ -118,7 +118,7 @@ function subscribers<R extends boolean>({
 function campaignId<R extends boolean>({
 	required,
 	displayName = 'Campaign',
-	description = 'Select a campaign',
+	description = 'Lists your first 50 draft campaigns.',
 }: PropParams<R>) {
 	return Property.Dropdown<string, R, typeof senderAuth>({
 		auth: senderAuth,
@@ -141,7 +141,7 @@ function campaignId<R extends boolean>({
 					options: campaigns.map((c) => ({ label: c.title || c.subject || c.id, value: c.id })),
 				};
 			} catch (error) {
-				return disabledOptions({ placeholder: 'Error loading campaigns' });
+				return disabledOptions({ placeholder: 'Failed to load campaigns. Check your connection.' });
 			}
 		},
 	});

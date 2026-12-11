@@ -8,6 +8,7 @@ export type SenderSubscriber = {
 	email: string;
 	firstname?: string | null;
 	lastname?: string | null;
+	subscriber_tags?: SenderGroup[] | null;
 };
 export type SenderCampaign = { id: string; title?: string; subject?: string };
 export type SenderWebhook = { id: string };

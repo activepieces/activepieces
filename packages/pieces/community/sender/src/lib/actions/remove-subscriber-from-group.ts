@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { senderAuth } from '../auth';
 import { senderApi } from '../common/api';
 import { senderProps } from '../common/props';
@@ -10,12 +10,16 @@ export const removeSubscriberFromGroupAction = createAction({
   outputSchema: senderRemoveSubscriberFromGroupOutputSchema,
   classification: 'WRITE',
   displayName: 'Remove Subscriber from Group',
-  description: 'Remove a subscriber from a specific group',
+  description: 'Removes subscribers from one group',
   audience: 'human',
   aiMetadata: { description: 'Removes one or more subscribers from a specific group/list in a Sender account, identified by group ID and subscriber IDs. Use to unsegment contacts without unsubscribing them globally. Idempotent: removing contacts no longer in the group leaves the group unchanged.', idempotent: true },
   props: {
     subscribers: senderProps.subscribers({ required: true }),
-    groupId: senderProps.groupId({ required: false }),
+    groupId: senderProps.groupId({ required: true, description: 'Group to remove them from.' }),
+    info: Property.MarkDown({
+      value: 'They stay subscribed and keep their other groups.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
   async run(context) {
     const { subscribers, groupId } = context.propsValue;

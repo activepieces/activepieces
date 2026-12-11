@@ -11,8 +11,8 @@ export const newUnsubscriberFromGroupTrigger = createTrigger({
   name: 'new_unsubscriber_from_group',
   outputSchema: senderSubscriberTriggerOutputSchema,
   classification: 'READ',
-  displayName: 'New Unsubscriber From Group',
-  description: 'Fires when a subscriber is removed/unsubscribed from a specific group',
+  displayName: 'New Unsubscriber from Group',
+  description: 'Fires when a subscriber leaves a specific group',
   aiMetadata: {
     description: 'Fires when a subscriber is removed from or unsubscribes from one specific group/list (identified by group ID) in the connected Sender account, representing that contact leaving the monitored group.',
   },
@@ -20,7 +20,8 @@ export const newUnsubscriberFromGroupTrigger = createTrigger({
   props: {
     groupId: Property.ShortText({
       displayName: 'Group ID',
-      description: 'The ID of the group to monitor',
+      description: 'Find it with a Custom API Call to /groups (the id field).',
+      placeholder: 'eZVD4w',
       required: true,
     }),
   },

@@ -8,6 +8,19 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
+
+- **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
+- **Add Subscriber to Group** keeps the groups the subscriber is already in, and **Groups** is now required.
+- **Remove Subscriber from Group** now requires **Group**. Steps without one failed before.
+- **Update Subscriber** keeps the current first and last name when those fields are empty. **Email** is no longer required; it was never sent.
+
+#### What you need to do
+
+- Steps that read the output of Unsubscribe Subscriber: map the fields of the subscriber record instead.
+- Flows that relied on Unsubscribe Subscriber deleting the contact: use Custom API Call with `DELETE /subscribers`.
+- Add Subscriber to Group steps with no groups selected: pick at least one group.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
