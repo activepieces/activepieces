@@ -3,8 +3,8 @@ import { AgentPieceProps, AI_PIECE_NAME, FlowActionType, flowStructureUtil, Flow
 import semver from 'semver'
 import { Migration } from '.'
 
-export const migrateV28AiPieceModelPicker: Migration = {
-    targetSchemaVersion: '28',
+export const migrateV29AiPieceModelPicker: Migration = {
+    targetSchemaVersion: '29',
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE || step.settings.pieceName !== AI_PIECE_NAME) {
@@ -38,7 +38,7 @@ export const migrateV28AiPieceModelPicker: Migration = {
                 },
             }
         })
-        return { ...newVersion, schemaVersion: '29' }
+        return { ...newVersion, schemaVersion: '30' }
     },
 }
 
