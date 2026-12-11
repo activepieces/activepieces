@@ -11,7 +11,7 @@ export const messageReceivedTrigger = createTrigger({
   classification: 'READ',
   displayName: 'Message Received',
   description:
-    'Triggers when Telnyx delivers a message.received webhook event.',
+    'Triggers when one of your Telnyx numbers receives a message.',
   aiMetadata: {
     description:
       'Fires when Telnyx delivers an inbound message via its message.received webhook, representing an incoming SMS/MMS received on a configured messaging profile. Requires manually configuring the Telnyx messaging webhook (v2) to the given URL; events for other event types are ignored.',
@@ -19,18 +19,18 @@ export const messageReceivedTrigger = createTrigger({
   props: {
     webhook_instructions: Property.MarkDown({
       value: `
-To use this trigger, configure your Telnyx messaging webhook manually:
+Telnyx does not register this webhook for you. In the Telnyx portal:
 
-1. Open your Telnyx portal.
-2. Go to the messaging profile or inbound messaging configuration you use for SMS.
-3. Set the webhook URL to:
+1. Open the messaging profile your number uses.
+2. Set its inbound webhook URL to:
 
 \`\`\`text
 {{webhookUrl}}
 \`\`\`
 
-4. Make sure webhook API version is **v2**.
-5. Enable or send **message.received** events to this webhook URL.
+3. Set the webhook API version to **v2**.
+
+Only **message.received** events start the flow; other events are ignored.
       `,
     }),
   },
