@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
 import { listIdDropdown, profileIdsMultiSelectDropdown } from '../common/props';
@@ -25,24 +25,31 @@ export const unsubscribeProfile = createAction({
     idempotent: true,
   },
   outputSchema: klaviyoOutputSchemas.unsubscribeProfile,
+  propertyGroups: [
+    { key: 'audience', display: 'section', label: 'Audience', icon: 'users', props: ['unsubscribe_info', 'list_id', 'profile_ids'] },
+    { key: 'channels', display: 'section', label: 'Channels', icon: 'send', props: ['unsubscribe_email', 'unsubscribe_sms', 'unsubscribe_sms_transactional'] },
+  ],
   props: {
+    unsubscribe_info: Property.MarkDown({
+      value: 'Up to 100 profiles per run. A profile that is not in the list is unsubscribed from all marketing on the chosen channels.',
+      variant: MarkdownVariant.WARNING,
+    }),
     list_id: listIdDropdown,
     profile_ids: profileIdsMultiSelectDropdown,
     unsubscribe_email: Property.Checkbox({
       displayName: 'Unsubscribe from Email',
-      description: 'Unsubscribe selected profiles from email marketing.',
+      description: 'Unsubscribe from email marketing.',
       required: false,
     }),
     unsubscribe_sms: Property.Checkbox({
       displayName: 'Unsubscribe from SMS',
-      description: 'Unsubscribe selected profiles from SMS marketing.',
+      description: 'Unsubscribe from SMS marketing.',
       required: false,
       defaultValue: false,
     }),
     unsubscribe_sms_transactional: Property.Checkbox({
       displayName: 'Unsubscribe from SMS Transactional',
-      description:
-        'Unsubscribe selected profiles from SMS transactional messages.',
+      description: 'Unsubscribe from transactional SMS messages.',
       required: false,
       defaultValue: false,
     }),
