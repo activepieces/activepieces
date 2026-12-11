@@ -30,7 +30,7 @@ import { upgradeItemStatusService } from './store/upgrade-item-status.service'
 
 export const upgradeReportService = (log: FastifyBaseLogger) => ({
     async get({ platformId, target: requestedTarget, refresh = false }: { platformId: string, target?: string, refresh?: boolean }): Promise<UpgradeReport> {
-        const feed = await releaseFeedService(log).get()
+        const feed = await releaseFeedService(log).get({ force: refresh })
         if (!isNil(requestedTarget)) {
             assertInFeed({ entries: feed.entries, target: requestedTarget })
         }
