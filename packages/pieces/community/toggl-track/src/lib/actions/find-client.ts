@@ -22,12 +22,13 @@ export const findClient = createAction({
     workspace_id: togglCommon.workspace_id,
     name: Property.ShortText({
       displayName: 'Client Name',
-      description: 'The name of the client to find (case-insensitive).',
+      description: 'Part of the client name. Not case-sensitive.',
+      placeholder: 'Acme',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Filter clients by their status.',
+      description: 'Which clients to return.',
       required: false,
       options: {
         options: [
@@ -38,6 +39,15 @@ export const findClient = createAction({
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['workspace_id', 'name', 'status'],
+    },
+  ],
   outputSchema: togglOutputSchemas.clientList,
   async run(context) {
     const { name, status } = context.propsValue;

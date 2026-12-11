@@ -21,10 +21,20 @@ export const getTimeEntry = createAction({
     workspace_id: togglCommon.optional_workspace_id,
     time_entry_id: Property.ShortText({
       displayName: 'Time Entry ID',
-      description: 'The ID of the time entry (from Find Time Entry or a trigger).',
+      description: 'From Find Time Entry or a trigger\'s output.',
+      placeholder: '3456789012',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Time entry',
+      icon: 'calendar',
+      props: ['workspace_id', 'time_entry_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.timeEntry,
   async run(context) {
     const auth = context.auth;

@@ -15,7 +15,7 @@ export const findTimeEntry = createAction({
   name: 'find_time_entry',
   classification: 'SEARCH',
   displayName: 'Find Time Entry',
-  description: 'Find time entries by description.',
+  description: 'Find your time entries by description and date.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -26,48 +26,69 @@ export const findTimeEntry = createAction({
     workspace_id: togglCommon.optional_workspace_id,
     description: Property.ShortText({
       displayName: 'Description Contains',
-      description:
-        'Search for time entries containing this text in description.',
+      description: 'Part of the entry description. Not case-sensitive.',
+      placeholder: 'meeting',
       required: false,
     }),
     start_date: Property.ShortText({
       displayName: 'Start Date',
       description:
-        'Get entries from start_date (YYYY-MM-DD or RFC3339 format).',
+        'Entries from this date. Empty on Toggl 2.0: the last 9 days.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
     end_date: Property.ShortText({
       displayName: 'End Date',
-      description: 'Get entries until end_date (YYYY-MM-DD or RFC3339 format).',
+      description: 'Entries up to this date.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
     before: Property.ShortText({
       displayName: 'Before Date',
       description:
-        'Get entries before given date (YYYY-MM-DD or RFC3339 format).',
+        'Entries before this date. Use End Date or Before, not both.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
     }),
     since: Property.Number({
-      displayName: 'Since Timestamp',
-      description:
-        'Entries modified since this UNIX timestamp (range start on Toggl 2.0).',
+      displayName: 'Modified Since',
+      description: 'A UNIX timestamp. Start of the range on Toggl 2.0.',
       required: false,
     }),
     meta: Property.Checkbox({
       displayName: 'Include Meta Data',
       description:
-        'Include meta entity data. Toggl Track (Classic) only.',
+        'Add project and client details. Toggl Track (Classic) only.',
       required: false,
+      advanced: true,
       defaultValue: false,
     }),
     include_sharing: Property.Checkbox({
       displayName: 'Include Sharing',
-      description:
-        'Include sharing details in the response. Toggl Track (Classic) only.',
+      description: 'Add sharing details. Toggl Track (Classic) only.',
       required: false,
+      advanced: true,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['workspace_id', 'description'],
+    },
+    {
+      key: 'dates',
+      display: 'section',
+      label: 'Dates',
+      icon: 'calendar',
+      props: ['start_date', 'end_date', 'before', 'since'],
+    },
+  ],
   outputSchema: togglOutputSchemas.timeEntryList,
   async run(context) {
     const {

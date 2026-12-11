@@ -9,7 +9,7 @@ export const deleteGroup = createAction({
   name: 'delete_group',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Group',
-  description: 'Delete a group (team) from an organization.',
+  description: 'Delete a group from an organization.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -17,14 +17,24 @@ export const deleteGroup = createAction({
     idempotent: false,
   },
   props: {
-    organization_id: togglCommon.organization_id,
     workspace_id: togglCommon.workspace_id,
+    organization_id: togglCommon.organization_id,
     group_id: Property.ShortText({
       displayName: 'Group ID',
-      description: 'The ID of the group to delete (group_id from Create Group).',
+      description: 'The group_id from Create Group.',
+      placeholder: '123456',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'group',
+      display: 'section',
+      label: 'Group to delete',
+      icon: 'trash',
+      props: ['workspace_id', 'organization_id', 'group_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.deleted,
   async run(context) {
     const auth = context.auth;

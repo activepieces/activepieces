@@ -23,9 +23,19 @@ export const updateTag = createAction({
     name: Property.ShortText({
       displayName: 'New Name',
       description: 'The new name of the tag.',
+      placeholder: 'urgent',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'tag',
+      display: 'section',
+      label: 'Tag',
+      icon: 'tag',
+      props: ['workspace_id', 'tag_id', 'name'],
+    },
+  ],
   outputSchema: togglOutputSchemas.tag,
   async run(context) {
     const { name } = context.propsValue;
