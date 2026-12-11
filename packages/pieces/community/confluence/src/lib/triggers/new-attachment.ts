@@ -38,13 +38,15 @@ export const newAttachmentTrigger = createTrigger({
   outputSchema: newAttachmentOutputSchema,
   classification: 'READ',
   displayName: 'New Attachment',
-  description:
-    'Triggers when a new attachment is uploaded to the selected page.',
+  description: 'Triggers when a file is attached to the selected page.',
   aiMetadata: {
     description: 'Fires when a new attachment is uploaded to the selected Confluence page. Each event represents one newly added attachment (first version); new versions of an existing attachment do not fire this.',
   },
   auth: confluenceAuth,
   type: TriggerStrategy.POLLING,
+  propertyGroups: [
+    { key: 'page', display: 'section', label: 'Page', icon: 'file', props: ['spaceId', 'pageId'] },
+  ],
   props,
   sampleData: {
     id: 'att-1234',

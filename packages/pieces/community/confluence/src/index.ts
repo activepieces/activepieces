@@ -66,6 +66,12 @@ export const confluence = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => (auth ? confluenceClient.baseUrl({ auth }) : ''),
       auth: confluenceAuth,
+      props: {
+        url: {
+          description: "Full URL, or a path relative to your Confluence site's /wiki address.",
+          placeholder: '/api/v2/pages',
+        },
+      },
       authMapping: async (auth) => {
         const authValue = auth.props;
         return {
