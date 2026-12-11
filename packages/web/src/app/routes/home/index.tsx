@@ -263,7 +263,11 @@ function Greeting({
     : null;
   return (
     <div className="flex flex-col">
-      <ProjectPageHeader title={title} width="band" actions={actions || undefined} />
+      <ProjectPageHeader
+        title={title}
+        width="band"
+        actions={actions || undefined}
+      />
       <p
         className={cn(
           'min-h-5 text-sm text-gray-11 tabular-nums',

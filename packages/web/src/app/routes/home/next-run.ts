@@ -41,13 +41,12 @@ function nextRunAt({
       continue;
     }
     if (!fields.hour.has(at.getUTCHours())) {
-      cursor =
-        Date.UTC(
-          at.getUTCFullYear(),
-          at.getUTCMonth(),
-          at.getUTCDate(),
-          at.getUTCHours() + 1,
-        );
+      cursor = Date.UTC(
+        at.getUTCFullYear(),
+        at.getUTCMonth(),
+        at.getUTCDate(),
+        at.getUTCHours() + 1,
+      );
       continue;
     }
     if (fields.minute.has(at.getUTCMinutes())) {

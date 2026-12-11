@@ -103,8 +103,7 @@ export function NeedsAttention({
     : [];
   const failedFlows = access.runs ? groupFailedRuns(failed.runs) : [];
   const failingFlowIds = new Set(failedFlows.map((item) => item.flowId));
-  const fixFor = (flowId: string) =>
-    fixes.find((fix) => fix.flowId === flowId);
+  const fixFor = (flowId: string) => fixes.find((fix) => fix.flowId === flowId);
   const brokenConnections = access.connections
     ? (connections.data?.data ?? []).filter(
         (connection) => connection.status !== AppConnectionStatus.ACTIVE,
@@ -151,14 +150,16 @@ export function NeedsAttention({
         <Button
           size="xs"
           variant="outline"
-          onClick={() =>
-            fixWithAssistant({ runId: item.latest.id, flowName })
-          }
+          onClick={() => fixWithAssistant({ runId: item.latest.id, flowName })}
         >
           {fix ? t('Review fix') : t('Fix')}
         </Button>
       ) : (
-        <Button size="xs" variant="outline" onClick={() => openRun(item.latest.id)}>
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() => openRun(item.latest.id)}
+        >
           {t('View run')}
         </Button>
       ),

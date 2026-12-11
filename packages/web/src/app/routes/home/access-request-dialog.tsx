@@ -59,9 +59,7 @@ export function AccessRequestDialog({
                   resource: request.resource.name,
                 })}
               </DialogTitle>
-              <DialogDescription>
-                {accessSentence(request)}
-              </DialogDescription>
+              <DialogDescription>{accessSentence(request)}</DialogDescription>
             </DialogHeader>
             {request.reason && (
               <p className="rounded-lg bg-gray-2 p-3 text-sm text-gray-12">
@@ -80,7 +78,9 @@ export function AccessRequestDialog({
               </Button>
               <Button
                 type="button"
-                loading={resolve.isPending && resolve.variables?.decision === 'APPROVE'}
+                loading={
+                  resolve.isPending && resolve.variables?.decision === 'APPROVE'
+                }
                 disabled={resolve.isPending}
                 onClick={() => decide('APPROVE')}
               >
