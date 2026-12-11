@@ -22,20 +22,37 @@ export const createClient = createAction({
     name: Property.ShortText({
       displayName: 'Client Name',
       description: 'The name of the new client.',
+      placeholder: 'Acme Inc.',
       required: true,
+    }),
+    notes: Property.LongText({
+      displayName: 'Notes',
+      description: 'Notes about the client. Toggl Track (Classic) only.',
+      required: false,
     }),
     external_reference: Property.ShortText({
       displayName: 'External Reference',
       description:
-        'External system reference. Toggl Track (Classic) only.',
-      required: false,
-    }),
-    notes: Property.LongText({
-      displayName: 'Notes',
-      description: 'Notes for the client. Toggl Track (Classic) only.',
+        'An ID from another system. Toggl Track (Classic) only.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'client',
+      display: 'section',
+      label: 'Client',
+      icon: 'user',
+      props: ['workspace_id', 'name'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'text',
+      props: ['notes', 'external_reference'],
+    },
+  ],
   outputSchema: togglOutputSchemas.client,
   async run(context) {
     const { name, external_reference, notes } = context.propsValue;

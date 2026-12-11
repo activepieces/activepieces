@@ -21,6 +21,15 @@ export const getClient = createAction({
     workspace_id: togglCommon.workspace_id,
     client_id: togglCommon.required_client_id,
   },
+  propertyGroups: [
+    {
+      key: 'client',
+      display: 'section',
+      label: 'Client',
+      icon: 'user',
+      props: ['workspace_id', 'client_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.client,
   async run(context) {
     const auth = context.auth;

@@ -1,6 +1,7 @@
 import {
   createAction,
   isNil,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
 import { togglTrackAuth } from '../auth';
@@ -25,42 +26,32 @@ export const updateTimeEntry = createAction({
     workspace_id: togglCommon.workspace_id,
     time_entry_id: Property.ShortText({
       displayName: 'Time Entry ID',
-      description: 'The ID of the time entry to update.',
+      description: "From Find Time Entry or a trigger's output.",
+      placeholder: '3456789012',
       required: true,
+    }),
+    changes_info: Property.MarkDown({
+      value:
+        'Fields left empty keep their current value. Tags replaces the current list; use the Clear options to remove values.',
+      variant: MarkdownVariant.INFO,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Leave empty to keep the current description.',
+      description: 'New description.',
       required: false,
     }),
     clear_description: Property.Checkbox({
       displayName: 'Clear Description',
-      description: 'Remove the description.',
+      description: 'Remove the current description.',
       required: false,
       defaultValue: false,
-    }),
-    start: Property.DateTime({
-      displayName: 'Start Time',
-      description: 'New start time. Leave empty to keep the current start.',
-      required: false,
-    }),
-    stop: Property.DateTime({
-      displayName: 'Stop Time',
-      description: 'New stop time. Leave empty to keep the current stop.',
-      required: false,
-    }),
-    duration: Property.Number({
-      displayName: 'Duration (in seconds)',
-      description:
-        'New duration; ignored when Stop Time is given. Empty keeps current.',
-      required: false,
     }),
     project_id: togglCommon.optional_project_id,
     task_id: togglCommon.optional_task_id,
     tags: togglCommon.tags,
     clear_tags: Property.Checkbox({
       displayName: 'Clear Tags',
-      description: 'Remove every tag from the time entry.',
+      description: 'Remove every tag from the entry.',
       required: false,
       defaultValue: false,
     }),
@@ -68,7 +59,47 @@ export const updateTimeEntry = createAction({
       displayName: 'Billable',
       description: 'Whether the time entry is billable.',
     }),
+    start: Property.DateTime({
+      displayName: 'Start Time',
+      description: 'New start time, in UTC.',
+      required: false,
+      width: 'half',
+    }),
+    stop: Property.DateTime({
+      displayName: 'Stop Time',
+      description: 'New stop time, in UTC.',
+      required: false,
+      width: 'half',
+    }),
+    duration: Property.Number({
+      displayName: 'Duration',
+      description: 'In seconds. Ignored when Stop Time is set.',
+      required: false,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Time entry to update',
+      icon: 'file',
+      props: ['workspace_id', 'time_entry_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['changes_info', 'description', 'clear_description', 'project_id', 'task_id', 'tags', 'clear_tags', 'billable'],
+    },
+    {
+      key: 'time',
+      display: 'section',
+      label: 'Time',
+      icon: 'calendar',
+      props: ['start', 'stop', 'duration'],
+    },
+  ],
   outputSchema: togglOutputSchemas.timeEntry,
   async run(context) {
     const {
