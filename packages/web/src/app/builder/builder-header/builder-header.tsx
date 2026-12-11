@@ -52,6 +52,7 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
+import { FixWithAssistantButton } from '@/features/flow-runs/components/fix-with-assistant';
 import { FlowVersionStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
@@ -485,6 +486,7 @@ const RunActions = ({
           <RunNavButtons neighbours={neighbours} />
         </>
       )}
+      <FixWithAssistantButton run={run} size={isNarrow ? 'icon-sm' : 'sm'} />
       {canRetry && (
         <RunRetryMenu run={run} viewedRunId={run.id}>
           {({ isRetrying }) => (
