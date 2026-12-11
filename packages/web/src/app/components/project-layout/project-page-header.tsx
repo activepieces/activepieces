@@ -5,7 +5,7 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
-import { ShellHeaderContent } from '../shell/shell-header';
+import { ShellHeaderContent } from '../shell/shell-header-content';
 
 import { PageWidth, pageWidth } from './page-width';
 import { projectNavUtils, useProjectNavItems } from './project-nav';

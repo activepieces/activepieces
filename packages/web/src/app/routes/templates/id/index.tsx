@@ -16,7 +16,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { FlowCanvas } from '@/app/builder/flow-canvas';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
-import { ShellHeaderContent } from '@/app/components/shell/shell-header';
+import { ShellHeaderContent } from '@/app/components/shell/shell-header-content';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';

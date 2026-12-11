@@ -11,7 +11,7 @@ import {
 } from 'react-router-dom';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
-import { ShellHeaderContent } from '@/app/components/shell/shell-header';
+import { ShellHeaderContent } from '@/app/components/shell/shell-header-content';
 import { Button } from '@/components/ui/button';
 import {
   Empty,

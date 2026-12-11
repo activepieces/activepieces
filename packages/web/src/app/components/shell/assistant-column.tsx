@@ -101,7 +101,8 @@ export function AssistantSheet() {
   const open = useAssistantPanel((s) => s.open);
   const setOpen = useAssistantPanel((s) => s.setOpen);
   useEffect(() => {
-    useAssistantPanel.getState().setOpen(false);
+    useAssistantPanel.getState().setOnPhone(true);
+    return () => useAssistantPanel.getState().setOnPhone(false);
   }, []);
   return (
     <Sheet open={open} onOpenChange={setOpen}>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
@@ -35,15 +35,17 @@ describe('useAssistantPanel', () => {
 
   it('does not overwrite the saved desktop state from a phone', () => {
     useAssistantPanel.getState().setOpen(true);
-    resizeTo(390);
+    useAssistantPanel.getState().setOnPhone(true);
+    expect(useAssistantPanel.getState().open).toBe(false);
 
+    useAssistantPanel.getState().setOpen(true);
     useAssistantPanel.getState().setOpen(false);
     expect(useAssistantPanel.getState().open).toBe(false);
     expect(
       JSON.parse(localStorage.getItem('assistant-panel') ?? '{}').open,
     ).toBe(true);
 
-    resizeTo(1280);
+    useAssistantPanel.getState().setOnPhone(false);
     expect(useAssistantPanel.getState().open).toBe(true);
   });
 });
@@ -71,9 +73,3 @@ describe('useSuppressAssistantToggle', () => {
   });
 });
 
-function resizeTo(width: number) {
-  act(() => {
-    window.innerWidth = width;
-    window.dispatchEvent(new Event('resize'));
-  });
-}
