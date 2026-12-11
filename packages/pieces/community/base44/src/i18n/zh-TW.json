@@ -3,8 +3,8 @@
   "App ID": "App ID",
   "API Token": "API Token",
   "Your Base44 application ID": "Your Base44 application ID",
-  "Your Base44 service token. Leave empty to access only public app data.": "Your Base44 service token. Leave empty to access only public app data.",
-  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.",
+  "Your Base44 service token. Leave empty to access only public app data.": "您的 Base44 服務權杖。留空可僅存取公開應用程式資料。",
+  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "使用您的 App ID 和 API 權杖來驗證您的 Base44 應用程式。\n\n**App ID**：您的 Base44 應用程式 ID（必填）\n**Token**：您的 Base44 服務權杖（選填）。設定後，請求會以服務角色執行（可管理存取所有應用程式資料）；未設定時，僅可使用可公開讀取的資料。\n\n您可以在 Base44 應用程式設定或儀表板中找到這些資訊。",
   "Create Entity": "Create Entity",
   "Find Entity Record": "Find Entity Record",
   "Find or Create Entity": "Find or Create Entity",
@@ -42,7 +42,7 @@
   "Entity Event": "Entity Event",
   "Triggers when an entity is created or updated": "Triggers when an entity is created or updated",
   "Event Type": "Event Type",
-  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "When to trigger. \"Updated\" ignores newly created records that were never edited.",
+  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "何時觸發。「Updated」會忽略從未編輯過的新建立記錄。",
   "Created": "Created",
   "Updated": "Updated"
 }
