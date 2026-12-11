@@ -10,12 +10,14 @@ import { releaseFeedSignature, ReleaseFeedSignatureCheck } from './release-feed-
 
 let cached: GetReleaseFeedResponse = { fetchedAt: null, status: ReleaseFeedStatus.UNREACHABLE, entries: [] }
 let nextFetchAt = 0
+let lastFetchStartedAt = 0
 let mismatchRetryPending = false
 let inFlight: Promise<void> | undefined
 
 export const releaseFeedService = (log: FastifyBaseLogger) => ({
-    async get(): Promise<GetReleaseFeedResponse> {
-        if (Date.now() < nextFetchAt) {
+    async get({ force = false }: { force?: boolean } = {}): Promise<GetReleaseFeedResponse> {
+        const forced = force && Date.now() - lastFetchStartedAt >= FORCED_FETCH_INTERVAL_MS
+        if (isNil(inFlight) && !forced && Date.now() < nextFetchAt) {
             return cached
         }
         inFlight ??= refresh({ log }).finally(() => {
@@ -27,6 +29,7 @@ export const releaseFeedService = (log: FastifyBaseLogger) => ({
 })
 
 async function refresh({ log }: { log: FastifyBaseLogger }): Promise<void> {
+    lastFetchStartedAt = Date.now()
     const url = feedUrl()
     const [feed, signatureFile] = await Promise.all([
         download({ url }),
@@ -104,6 +107,7 @@ const CACHE_TTL_MS = 60 * 60 * 1000
 const FAILURE_BACKOFF_MS = 5 * 60 * 1000
 const MISMATCH_RETRY_DELAY_MS = 10_000
 const REQUEST_TIMEOUT_MS = 10_000
+const FORCED_FETCH_INTERVAL_MS = 60 * 1000
 
 export const DEFAULT_RELEASE_FEED_URL = 'https://releases.activepieces.com/releases.json'
 

@@ -2,6 +2,7 @@ import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
+import { ArrowUpIcon } from '@/components/icons/arrow-up';
 import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { FileHeartIcon } from '@/components/icons/file-heart';
 import { FileJson2Icon } from '@/components/icons/file-json2';
@@ -235,6 +236,15 @@ export function PlatformNav() {
             },
           ],
         },
+        ...(edition === ApEdition.ENTERPRISE
+          ? [
+              {
+                to: '/platform/upgrades',
+                label: t('Upgrades'),
+                icon: ArrowUpIcon,
+              },
+            ]
+          : []),
         {
           to: '/platform/triggers',
           label: t('Triggers'),

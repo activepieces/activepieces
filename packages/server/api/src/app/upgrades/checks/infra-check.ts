@@ -108,7 +108,7 @@ const COMPONENT_NAMES: Record<UpgradeCheckInfraComponent, string> = {
 
 const REDIS_DEADLINE_MS = 5000
 
-export const infraCheck = { evaluate, withDeadline }
+export const infraCheck = { evaluate, withDeadline, runningVersion }
 
 type VersionRow = {
     version: string | null

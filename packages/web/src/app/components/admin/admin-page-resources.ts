@@ -149,6 +149,12 @@ export const adminPageResources = {
   health: [
     docs({ label: () => t('Health guide'), path: 'admin-guide/guides/health' }),
   ],
+  upgrades: [
+    docs({
+      label: () => t('Breaking changes'),
+      path: 'install/reference/breaking-changes',
+    }),
+  ],
   triggers: [
     docs({
       label: () => t('Trigger health guide'),

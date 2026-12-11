@@ -38,6 +38,7 @@ const PlatformConfigurationsPage = React.lazy(() =>
   })),
 );
 const TriggerHealthPage = React.lazy(() => import('./platform/infra/triggers'));
+const UpgradesPage = React.lazy(() => import('./platform/infra/upgrades'));
 const SettingsWorkersPage = React.lazy(
   () => import('./platform/infra/workers'),
 );
@@ -623,6 +624,18 @@ export const platformRoutes = [
         <PageTitle title="Configurations">
           <SuspenseWrapper>
             <PlatformConfigurationsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/upgrades',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Upgrades">
+          <SuspenseWrapper>
+            <UpgradesPage />
           </SuspenseWrapper>
         </PageTitle>
       </PlatformAdminGuard>

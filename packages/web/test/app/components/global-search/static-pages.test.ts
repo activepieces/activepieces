@@ -67,6 +67,22 @@ describe('global search AI Usage page', () => {
   });
 });
 
+describe('global search Upgrades page', () => {
+  it.each([
+    [ApEdition.ENTERPRISE, true],
+    [ApEdition.COMMUNITY, false],
+    [ApEdition.CLOUD, false],
+  ])('on %s shows to platform admins: %s', (edition, visible) => {
+    expect(
+      staticPageUtils.isVisible({
+        page: pageAt({ href: '/platform/upgrades' }),
+        isPlatformAdmin: true,
+        edition,
+      }),
+    ).toBe(visible);
+  });
+});
+
 describe('global search history entries', () => {
   it('drops a page entry that is no longer a search page', () => {
     expect(

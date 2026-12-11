@@ -27,6 +27,7 @@ type MarkdownProps = {
   variant?: MarkdownVariant;
   className?: string;
   loading?: string;
+  literal?: boolean;
 };
 
 const Container = ({
@@ -68,7 +69,14 @@ const Container = ({
 };
 
 const ApMarkdown = React.memo(
-  ({ markdown, variables, variant, className, loading }: MarkdownProps) => {
+  ({
+    markdown,
+    variables,
+    variant,
+    className,
+    loading,
+    literal = false,
+  }: MarkdownProps) => {
     if (loading && loading.length > 0) {
       return (
         <Container variant={variant}>
@@ -81,7 +89,9 @@ const ApMarkdown = React.memo(
       return null;
     }
 
-    const markdownProcessed = applyVariables(markdown, variables ?? {});
+    const markdownProcessed = literal
+      ? markdown
+      : applyVariables(markdown, variables ?? {});
 
     return (
       <Container variant={variant}>
