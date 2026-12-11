@@ -258,24 +258,27 @@ function Greeting({
         )
     : null;
   return (
-    <div className="flex flex-col">
+    <>
       <ProjectPageHeader
-        title={title}
+        title={t('Home')}
         width="band"
         actions={actions || undefined}
       />
-      {(summary !== null || (showRunSummary && today.isLoading)) && (
-        <p
-          className={cn(
-            'min-h-5 text-sm text-gray-11 tabular-nums',
-            DASHBOARD_CONTENT_PADDING_X,
-            pageWidth.band,
-          )}
-        >
-          {summary}
-        </p>
-      )}
-    </div>
+      <div
+        className={cn(
+          'flex flex-col gap-1 pt-6',
+          DASHBOARD_CONTENT_PADDING_X,
+          pageWidth.band,
+        )}
+      >
+        <h2 className="text-xl font-semibold tracking-tight text-gray-12">
+          {title}
+        </h2>
+        {(summary !== null || (showRunSummary && today.isLoading)) && (
+          <p className="min-h-5 text-sm text-gray-11 tabular-nums">{summary}</p>
+        )}
+      </div>
+    </>
   );
 }
 
