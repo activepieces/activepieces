@@ -1,0 +1,25 @@
+{
+  "name": "@activepieces/piece-aivideowatch",
+  "version": "0.1.0",
+  "description": "Activepieces community piece for AIVideoWatch — live verified AI video output-second pricing ($/sec) across 90 platforms and 32 models including Seedance 2.5 and HappyWan (Wan 4.0).",
+  "license": "MIT",
+  "homepage": "https://aivideowatch.com",
+  "repository": "https://github.com/watchingyourback1/ai-video-pricing-index",
+  "author": "AIVideoWatch <data@aivideowatch.com>",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test test/live-smoke.test.mjs"
+  },
+  "dependencies": {
+    "@activepieces/pieces-common": "^0.12.5",
+    "@activepieces/pieces-framework": "^0.32.0",
+    "tslib": "^2.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3"
+  }
+}
