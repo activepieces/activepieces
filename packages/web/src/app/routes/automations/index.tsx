@@ -377,27 +377,27 @@ const AutomationsPageContent = ({
           emptyState={renderEmptyView()}
           renderActions={(item) =>
             isForeign(item) ? null : (
-            <ItemActionsMenu
-              item={item}
-              isDuplicating={mutations.isDuplicating}
-              onRename={() =>
-                openRename({ type: item.type, id: item.id, name: item.name })
-              }
-              onMove={() => openMove([item])}
-              onDuplicate={() =>
-                item.type === 'flow' && mutations.duplicateFlow(item.data)
-              }
-              onExport={() => {
-                if (item.type === 'flow') mutations.exportFlow(item.data);
-                if (item.type === 'table') mutations.exportTable(item.data);
-              }}
-              onDelete={() => setItemToDelete(item)}
-              onOwnerChange={data.invalidateAll}
-              onMoveToProject={() =>
-                item.type === 'agent' && setAgentToMove(item.data)
-              }
-            />
-          )
+              <ItemActionsMenu
+                item={item}
+                isDuplicating={mutations.isDuplicating}
+                onRename={() =>
+                  openRename({ type: item.type, id: item.id, name: item.name })
+                }
+                onMove={() => openMove([item])}
+                onDuplicate={() =>
+                  item.type === 'flow' && mutations.duplicateFlow(item.data)
+                }
+                onExport={() => {
+                  if (item.type === 'flow') mutations.exportFlow(item.data);
+                  if (item.type === 'table') mutations.exportTable(item.data);
+                }}
+                onDelete={() => setItemToDelete(item)}
+                onOwnerChange={data.invalidateAll}
+                onMoveToProject={() =>
+                  item.type === 'agent' && setAgentToMove(item.data)
+                }
+              />
+            )
           }
         />
         {data.isTruncated && (

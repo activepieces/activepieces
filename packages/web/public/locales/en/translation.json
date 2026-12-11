@@ -5684,5 +5684,7 @@
   "{count, plural, =1 {1 selected connection} other {# selected connections}}": "{count, plural, =1 {1 selected connection} other {# selected connections}}",
   "{count, plural, =1 {1 selected item} other {# selected items}}": "{count, plural, =1 {1 selected item} other {# selected items}}",
   "{count, plural, =1 {1 selected run} other {# selected runs}}": "{count, plural, =1 {1 selected run} other {# selected runs}}",
-  "{count, plural, =1 {Delete 1 automation?} other {Delete # automations?}}": "{count, plural, =1 {Delete 1 automation?} other {Delete # automations?}}"
+  "{count, plural, =1 {Delete 1 automation?} other {Delete # automations?}}": "{count, plural, =1 {Delete 1 automation?} other {Delete # automations?}}",
+  "Open its space to change it": "Open its space to change it",
+  "Space": "Space"
 }

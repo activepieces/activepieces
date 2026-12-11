@@ -151,10 +151,8 @@ export function useAutomationsData({
     combine: combineOtherSpaces,
   });
 
-  const primaryItems =
-    withFlows && spaces.current ? primaryQuery.data : EMPTY;
-  const currentAgents =
-    withAgents && spaces.current ? agentsQuery.data : EMPTY;
+  const primaryItems = withFlows && spaces.current ? primaryQuery.data : EMPTY;
+  const currentAgents = withAgents && spaces.current ? agentsQuery.data : EMPTY;
   const otherItems = otherQueries.items;
   const agentItems = useMemo(
     () => [
@@ -246,7 +244,12 @@ export function useAutomationsData({
 }
 
 function combineOtherSpaces(
-  results: { data: ListItem[] | undefined; isLoading: boolean; isFetching: boolean; isLoadingError: boolean }[],
+  results: {
+    data: ListItem[] | undefined;
+    isLoading: boolean;
+    isFetching: boolean;
+    isLoadingError: boolean;
+  }[],
 ) {
   return {
     items: results.flatMap((result) => result.data ?? []),
