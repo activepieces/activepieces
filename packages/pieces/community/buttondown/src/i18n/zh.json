@@ -1,6 +1,6 @@
 {
   "Automate your Buttondown newsletter workflows.": "自动化您的按钮式通讯工作流。",
-  "Create an API key from https://buttondown.com/keys and paste it here.": "Create an API key from https://buttondown.com/keys and paste it here.",
+  "Create an API key from https://buttondown.com/keys and paste it here.": "从 https://buttondown.com/keys 创建一个 API key，然后将其粘贴到这里。",
   "Create Subscriber": "创建订阅者",
   "List Subscribers": "列出订阅者",
   "Send Email": "发送电子邮件",
@@ -44,8 +44,8 @@
   "Query Parameters": "查询参数",
   "Body Type": "正文类型",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The email address of the subscriber.": "订阅者的电子邮件地址.",
   "Set the subscriber status. Use \"regular\" to bypass double opt-in.": "设置订阅者状态。使用 \"regular \" 绕过双选入口。",

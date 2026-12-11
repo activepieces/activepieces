@@ -1,15 +1,15 @@
 {
-  "Stop or fail a running flow, or get a link to the current run.": "Stop or fail a running flow, or get a link to the current run.",
+  "Stop or fail a running flow, or get a link to the current run.": "停止或使运行中的流程失败，或者获取当前运行的链接。",
   "Get Run Info": "获取运行信息",
   "Fail Flow": "故障流",
   "Stop Flow": "停止流",
-  "Gets this run's ID and a link to open it.": "Gets this run's ID and a link to open it.",
-  "Fails this step with your error message.": "Fails this step with your error message.",
-  "Ends the run at this step and marks it as succeeded.": "Ends the run at this step and marks it as succeeded.",
+  "Gets this run's ID and a link to open it.": "获取此运行的 ID 和用于打开它的链接。",
+  "Fails this step with your error message.": "使用你的错误消息使此步骤失败。",
+  "Ends the run at this step and marks it as succeeded.": "在此步骤结束运行，并将其标记为成功。",
   "Markdown": "Markdown",
   "Error Message": "错误消息",
-  "Outputs this run's ID and a link that opens the run.": "Outputs this run's ID and a link that opens the run.",
-  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.",
-  "Shown as the step's error. Can include data from earlier steps.": "Shown as the step's error. Can include data from earlier steps.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "The run ends here and is marked as succeeded. Steps after this one do not run."
+  "Outputs this run's ID and a link that opens the run.": "输出此运行的 ID 和一个可打开该运行的链接。",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "运行会在此处失败，后续步骤不会执行。如果启用了添加错误处理器，则只有此步骤会失败。失败分支会运行，流程继续。",
+  "Shown as the step's error. Can include data from earlier steps.": "显示为此步骤的错误。可以包含来自前面步骤的数据。",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "运行会在此处结束并标记为成功。此步骤之后的步骤不会执行。"
 }

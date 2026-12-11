@@ -1,6 +1,6 @@
 {
   "Streamline your scheduling": "Streamline je planning",
-  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.",
+  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "Om een persoonlijk toegangstoken te maken:\n1. Open in TidyCal onder Integraties [API-sleutels beheren](https://tidycal.com/integrations/advanced).\n2. Klik op het tabblad **Persoonlijke tokens** op **Token maken**, voer een naam in en klik op **Maken**.\n3. Kopieer het token nu: TidyCal toont het maar één keer.\n\nToegang tot de API vereist een betaald TidyCal-abonnement.",
   "Custom API Call": "Custom API Call",
   "Make a custom API call to a specific endpoint": "Maak een aangepaste API call naar een specifiek eindpunt",
   "Method": "Methode",
@@ -29,11 +29,11 @@
   "Booking Canceled": "Boeking geannuleerd",
   "New Booking": "Nieuwe boeking",
   "New Contact": "Nieuw contactpersoon",
-  "Triggers when a booking is canceled": "Triggers when a booking is canceled",
+  "Triggers when a booking is canceled": "Triggert wanneer een boeking wordt geannuleerd",
   "Triggers when a new booking is created": "Triggert wanneer een nieuwe boeking wordt gemaakt",
   "Triggers when a new contact is created": "Triggert wanneer een nieuw contact wordt aangemaakt",
   "Markdown": "Markdown",
-  "Checks TidyCal periodically and runs once for each canceled booking.": "Checks TidyCal periodically and runs once for each canceled booking.",
-  "Checks TidyCal periodically and runs once for each new booking.": "Checks TidyCal periodically and runs once for each new booking.",
-  "Checks TidyCal periodically and runs once for each new contact.": "Checks TidyCal periodically and runs once for each new contact."
+  "Checks TidyCal periodically and runs once for each canceled booking.": "Controleert TidyCal periodiek en wordt één keer uitgevoerd voor elke geannuleerde boeking.",
+  "Checks TidyCal periodically and runs once for each new booking.": "Controleert TidyCal periodiek en wordt één keer uitgevoerd voor elke nieuwe boeking.",
+  "Checks TidyCal periodically and runs once for each new contact.": "Controleert TidyCal periodiek en wordt één keer uitgevoerd voor elk nieuw contact."
 }

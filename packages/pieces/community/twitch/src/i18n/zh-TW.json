@@ -168,8 +168,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "For example loltyler1 or https://twitch.tv/faker.": "例如 loltyler1 或 https://twitch.tv/faker。",
   "Numeric Twitch user IDs.": "數字型 Twitch 使用者 ID。",
@@ -256,5 +256,5 @@
   "Streamer(s) Go Live": "Streamer(s) Go Live",
   "Triggers when a stream from a list of streamers has started": "Triggers when a stream from a list of streamers has started",
   "Streamer Name(s)/URL(s)": "Streamer Name(s)/URL(s)",
-  "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required.": "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required."
+  "Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required.": "新增你要監控的實況主的使用者名稱或 URL（例如，loltyler1 或 https://twitch.tv/faker）。空白或無效項目將被忽略；至少需要一個有效項目。"
 }
