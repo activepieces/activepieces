@@ -127,12 +127,15 @@ function itemStateLabel(item: ListItem): string {
 }
 
 function recordOpen(item: ListItem) {
+  if (item.type === 'agent') {
+    return;
+  }
   recordAccess({
     id: `${item.type}-${item.id}`,
     type: item.type,
     label: item.name,
     href: automationsItemHref(item),
-    status: item.type === 'flow' ? item.data.status : undefined,
+    status: item.type === 'flow' ? item.data.status : null,
     folderName: null,
     projectName: null,
   });
