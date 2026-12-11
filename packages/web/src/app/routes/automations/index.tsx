@@ -72,6 +72,8 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
+import { useSpaceName } from './use-space-name';
+
 export const AutomationsPage = ({ kind }: { kind: AutomationsPageKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
   const projectId = projectIdFromUrl ?? authenticationSession.getProjectId()!;
@@ -182,6 +184,7 @@ const AutomationsPageContent = ({
   });
   const { pieces } = piecesHooks.usePieces({});
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
+  const spaceName = useSpaceName();
   const spaceOptions = embedState.isEmbedded
     ? []
     : [...allProjects]
@@ -190,11 +193,11 @@ const AutomationsPageContent = ({
           value: project.id,
           label:
             project.id === projectId
-              ? t('{space} (this space)', { space: getProjectName(project) })
-              : getProjectName(project),
+              ? t('{space} (this space)', { space: spaceName(project) })
+              : spaceName(project),
         }));
   const spaceNames = new Map(
-    allProjects.map((project) => [project.id, getProjectName(project)]),
+    allProjects.map((project) => [project.id, spaceName(project)]),
   );
   const showSpaceColumn =
     automationsUtils.spacesToShow({
@@ -551,12 +554,9 @@ const AutomationsPageContent = ({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="grid grid-cols-1 px-4 [&>*]:col-start-1 [&>*]:row-start-1">
-            {!isProjectEmpty && (
-              <div
-                className={cn(selectedCount > 0 && 'invisible')}
-                inert={selectedCount > 0}
-              >
+          <div className="min-h-12 px-4">
+            {!isProjectEmpty && selectedCount === 0 && (
+              <div>
                 <AutomationsFilters
                   kind={kind}
                   searchInput={searchInput}
@@ -585,7 +585,7 @@ const AutomationsPageContent = ({
               </div>
             )}
             {selectedCount > 0 && (
-              <div className="self-start">
+              <div>
                 <AutomationsSelectionBar
                   kind={kind}
                   selectedCount={selectedCount}

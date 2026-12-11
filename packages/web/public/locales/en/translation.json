@@ -5711,5 +5711,6 @@
   "They are in {space}.": "They are in {space}.",
   "Why did this run fail?": "Why did this run fail?",
   "{space} (this space)": "{space} (this space)",
-  "Explain with Assistant": "Explain with Assistant"
+  "Explain with Assistant": "Explain with Assistant",
+  "{name}'s work": "{name}'s work"
 }
