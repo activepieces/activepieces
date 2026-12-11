@@ -512,7 +512,15 @@ function FailedBadge({
       className="relative z-10 inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-danger-3 px-2 text-xs font-medium whitespace-nowrap text-danger-11 hover:bg-danger-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger-9"
     >
       <CircleX className="size-3.5" aria-hidden />
-      {t('Failed · {count} today', { count })}
+      <span className="@max-3xl/page:hidden">
+        {t('Failed · {count} today', { count })}
+      </span>
+      <span className="hidden @max-3xl/page:inline" aria-hidden>
+        {count}
+      </span>
+      <span className="sr-only @3xl/page:hidden">
+        {t('Failed · {count} today', { count })}
+      </span>
       <span className="sr-only">{t('View runs')}</span>
     </Link>
   );
