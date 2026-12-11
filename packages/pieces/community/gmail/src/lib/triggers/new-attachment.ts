@@ -7,7 +7,8 @@ import {
 } from '@activepieces/pieces-framework';
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient, GmailAuthValue } from '../auth';
-import { gmail as googleGmail } from '@googleapis/gmail';
+import { gmail as googleGmail, gmail_v1 } from '@googleapis/gmail';
+import { gmailMessagePoll } from '../common/poll-messages';
 import {
   parseRawMessage,
   convertAttachment,
@@ -61,132 +62,86 @@ export const gmailNewAttachmentTrigger = createTrigger({
     return;
   },
   async run(context) {
-    const lastFetchEpochMS = (await context.store.get<number>('lastPoll')) ?? 0;
-
-    const items = await pollRecentMessages({
-      auth: context.auth,
-      props: context.propsValue,
-      files: context.files,
-      lastFetchEpochMS: lastFetchEpochMS,
+    const gmail = await gmailClient(context.auth);
+    return gmailMessagePoll.poll({
+      store: context.store,
+      gmail,
+      query: buildQuery(context.propsValue),
+      labelIds: labelIdsOf(context.propsValue),
+      toEvents: (message) =>
+        toAttachmentEvents({
+          message,
+          extension: extensionOf(context.propsValue),
+          files: context.files,
+        }),
     });
-
-    const newLastEpochMilliSeconds = items.reduce(
-      (acc, item) => Math.max(acc, item.epochMilliSeconds),
-      lastFetchEpochMS
-    );
-    await context.store.put('lastPoll', newLastEpochMilliSeconds);
-    return items
-      .filter((f) => f.epochMilliSeconds > lastFetchEpochMS)
-      .map((item) => item.data);
   },
   async test(context) {
-    const lastFetchEpochMS = (await context.store.get<number>('lastPoll')) ?? 0;
-
-    const items = await pollRecentMessages({
-      auth: context.auth,
-      props: context.propsValue,
-      files: context.files,
-      lastFetchEpochMS: lastFetchEpochMS,
+    const gmail = await gmailClient(context.auth);
+    const events = await gmailMessagePoll.newest({
+      gmail,
+      query: buildQuery(context.propsValue),
+      labelIds: labelIdsOf(context.propsValue),
+      toEvents: (message) =>
+        toAttachmentEvents({
+          message,
+          extension: extensionOf(context.propsValue),
+          files: context.files,
+        }),
     });
-
-    return getFirstFiveOrAll(items.map((item) => item.data));
+    return getFirstFiveOrAll(events);
   },
 });
 
-async function pollRecentMessages({
-  auth,
-  props,
-  files,
-  lastFetchEpochMS,
-}: {
-  auth: GmailAuthValue;
-  props: Props;
-  files: FilesService;
-  lastFetchEpochMS: number;
-}): Promise<
-  {
-    epochMilliSeconds: number;
-    data: unknown;
-  }[]
-> {
+async function gmailClient(auth: GmailAuthValue): Promise<gmail_v1.Gmail> {
   const authClient = await createGoogleClient(auth);
+  return googleGmail({ version: 'v1', auth: authClient });
+}
 
-  const gmail = googleGmail({ version: 'v1', auth: authClient });
+function extensionOf(props: Props): string | undefined {
+  return props.filenameExtension?.trim().replace(/^\./, '').toLowerCase();
+}
 
-  // construct query
-  const query = ['has:attachment'];
-  const extension = props.filenameExtension
-    ?.trim()
-    .replace(/^\./, '')
-    .toLowerCase();
-  const maxResults = lastFetchEpochMS === 0 ? 5 : 20;
-  const afterUnixSeconds = Math.floor(lastFetchEpochMS / 1000);
+function buildQuery(props: Props): string[] {
+  const extension = extensionOf(props);
+  return [
+    'has:attachment',
+    ...(props.from ? [`from:(${props.from})`] : []),
+    ...(props.to ? [`to:(${props.to})`] : []),
+    ...(props.subject ? [`subject:(${props.subject})`] : []),
+    ...(props.category ? [`category:${props.category}`] : []),
+    ...(extension ? [`filename:${extension}`] : []),
+  ];
+}
 
-  if (props.from) query.push(`from:(${props.from})`);
-  if (props.to) query.push(`to:(${props.to})`);
-  if (props.subject) query.push(`subject:(${props.subject})`);
-  if (props.category) query.push(`category:${props.category}`);
-  if (extension) query.push(`filename:${extension}`);
-  if (afterUnixSeconds != null && afterUnixSeconds > 0)
-    query.push(`after:${afterUnixSeconds}`);
+function labelIdsOf(props: Props): string[] | undefined {
+  return props.label ? [props.label.id] : undefined;
+}
 
-  // List Messages
-  const messagesResponse = await gmail.users.messages.list({
-    userId: 'me',
-    q: query.join(' '),
-    maxResults,
-    ...(props.label ? { labelIds: [props.label.id] } : {}),
-  });
-
-  // Reverse to process oldest-first so partial progress doesn't skip messages
-  const messages = (messagesResponse.data.messages || []).slice().reverse();
-
-  const pollingResponse = [];
-  for (const message of messages) {
-    try {
-      const rawMailResponse = await gmail.users.messages.get({
-        userId: 'me',
-        id: message.id!,
-        format: 'raw',
-      });
-
-      const parsedMailResponse = await parseRawMessage(
-        rawMailResponse.data.raw as string
-      );
-
-      const { attachments, ...restOfParsedMailResponse } = parsedMailResponse;
-      const parsedAttachments = await convertAttachment(
-        extension
-          ? attachments.filter((attachment) =>
-              attachment.filename?.toLowerCase().endsWith(`.${extension}`)
-            )
-          : attachments,
-        files
-      );
-
-      for (const attachment of parsedAttachments) {
-        pollingResponse.push({
-          epochMilliSeconds: Number(rawMailResponse.data.internalDate),
-          data: {
-            attachment,
-            message: {
-              id: message.id,
-              ...restOfParsedMailResponse,
-            },
-          },
-        });
-      }
-    } catch (error: any) {
-      const isRateLimit =
-        error.status === 429 ||
-        (error.status === 403 &&
-          /quota|rate.?limit/i.test(error.message ?? ''));
-      if (isRateLimit) {
-        break;
-      }
-      throw error;
-    }
-  }
-
-  return pollingResponse;
+async function toAttachmentEvents({
+  message,
+  extension,
+  files,
+}: {
+  message: gmail_v1.Schema$Message;
+  extension: string | undefined;
+  files: FilesService;
+}): Promise<unknown[]> {
+  const parsedMailResponse = await parseRawMessage(message.raw as string);
+  const { attachments, ...restOfParsedMailResponse } = parsedMailResponse;
+  const parsedAttachments = await convertAttachment(
+    extension
+      ? attachments.filter((attachment) =>
+          attachment.filename?.toLowerCase().endsWith(`.${extension}`)
+        )
+      : attachments,
+    files
+  );
+  return parsedAttachments.map((attachment) => ({
+    attachment,
+    message: {
+      id: message.id,
+      ...restOfParsedMailResponse,
+    },
+  }));
 }
