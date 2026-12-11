@@ -26,6 +26,10 @@
    },
    "redirects": [
       {
+         "source": "/about/changelog",
+         "destination": "https://www.activepieces.com/changelog"
+      },
+      {
          "source": "/getting-started/introduction",
          "destination": "/overview/welcome"
       },
