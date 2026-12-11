@@ -19,7 +19,7 @@ export const clockify = createPiece({
 	auth: clockifyAuth,
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/clockify.png',
-	authors: ['rimjhimyadav', 'kishanprmr'],
+	authors: ['rimjhimyadav', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		createTaskAction,
 		createTimeEntryAction,
@@ -32,6 +32,12 @@ export const clockify = createPiece({
 		createCustomApiCallAction({
 			auth: clockifyAuth,
 			baseUrl: () => clockifyClient.baseUrl(),
+			props: {
+				url: {
+					description: `Full URL, or a path relative to ${clockifyClient.baseUrl()}`,
+					placeholder: '/workspaces',
+				},
+			},
 			authMapping: async (auth) => {
 				return {
 					'X-Api-Key': auth.secret_text,

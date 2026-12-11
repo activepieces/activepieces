@@ -6,12 +6,14 @@ function workspaceId<R extends boolean>({
 	required,
 	displayName = 'Workspace',
 	description,
+	advanced,
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: clockifyAuth,
 		displayName,
 		description,
 		required,
+		advanced,
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
@@ -37,12 +39,14 @@ function projectId<R extends boolean>({
 	required,
 	displayName = 'Project',
 	description,
+	advanced,
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: clockifyAuth,
 		displayName,
 		description,
 		required,
+		advanced,
 		refreshers: ['workspaceId'],
 		options: async ({ auth, workspaceId }) => {
 			if (!auth) {
@@ -53,7 +57,7 @@ function projectId<R extends boolean>({
 
 			if (!workspaceId) {
 				return disabledOptions({
-					placeholder: 'Please select workspace first.',
+					placeholder: 'Please select a workspace first.',
 				});
 			}
 
@@ -75,14 +79,16 @@ function projectId<R extends boolean>({
 
 function assigneeIds<R extends boolean>({
 	required,
-	displayName = 'Assignee',
+	displayName = 'Assignees',
 	description,
+	advanced,
 }: PropParams<R>) {
 	return Property.MultiSelectDropdown({
 		auth: clockifyAuth,
 		displayName,
 		description,
 		required,
+		advanced,
 		refreshers: ['workspaceId'],
 		options: async ({ auth, workspaceId }) => {
 			if (!auth) {
@@ -93,7 +99,7 @@ function assigneeIds<R extends boolean>({
 
 			if (!workspaceId) {
 				return disabledOptions({
-					placeholder: 'Please select workspace first.',
+					placeholder: 'Please select a workspace first.',
 				});
 			}
 
@@ -105,7 +111,7 @@ function assigneeIds<R extends boolean>({
 			return {
 				disabled: false,
 				options: users.map((user) => ({
-					label: user.email,
+					label: user.name ? `${user.name} (${user.email})` : user.email,
 					value: user.id,
 				})),
 			};
@@ -113,12 +119,18 @@ function assigneeIds<R extends boolean>({
 	});
 }
 
-function taskId<R extends boolean>({ required, displayName = 'Task', description }: PropParams<R>) {
+function taskId<R extends boolean>({
+	required,
+	displayName = 'Task',
+	description,
+	advanced,
+}: PropParams<R>) {
 	return Property.Dropdown({
 		auth: clockifyAuth,
 		displayName,
 		description,
 		required,
+		advanced,
 		refreshers: ['workspaceId', 'projectId'],
 		options: async ({ auth, workspaceId, projectId }) => {
 			if (!auth) {
@@ -129,12 +141,12 @@ function taskId<R extends boolean>({ required, displayName = 'Task', description
 
 			if (!workspaceId) {
 				return disabledOptions({
-					placeholder: 'Please select workspace first.',
+					placeholder: 'Please select a workspace first.',
 				});
 			}
 
 			if (!projectId) {
-				return disabledOptions({ placeholder: 'Please select project first.' });
+				return disabledOptions({ placeholder: 'Please select a project first.' });
 			}
 
 			const tasks = await clockifyApi.listTasks({
@@ -154,12 +166,18 @@ function taskId<R extends boolean>({ required, displayName = 'Task', description
 	});
 }
 
-function tagIds<R extends boolean>({ required, displayName = 'Tags', description }: PropParams<R>) {
+function tagIds<R extends boolean>({
+	required,
+	displayName = 'Tags',
+	description,
+	advanced,
+}: PropParams<R>) {
 	return Property.MultiSelectDropdown({
 		auth: clockifyAuth,
 		displayName,
 		description,
 		required,
+		advanced,
 		refreshers: ['workspaceId'],
 		options: async ({ auth, workspaceId }) => {
 			if (!auth) {
@@ -170,7 +188,7 @@ function tagIds<R extends boolean>({ required, displayName = 'Tags', description
 
 			if (!workspaceId) {
 				return disabledOptions({
-					placeholder: 'Please select workspace first.',
+					placeholder: 'Please select a workspace first.',
 				});
 			}
 
@@ -206,4 +224,5 @@ export type PropParams<R extends boolean> = {
 	required: R;
 	displayName?: string;
 	description?: string;
+	advanced?: boolean;
 };
