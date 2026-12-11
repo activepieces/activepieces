@@ -41,7 +41,7 @@ export const softr = createPiece({
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/softr.png',
 	categories: [PieceCategory.CONTENT_AND_FILES, PieceCategory.PRODUCTIVITY],
-	authors: ['Sanket6652'],
+	authors: ['Sanket6652', 'Talaljaber'],
 	actions: [
 		createAppUser,
 		createDatabaseRecord,
