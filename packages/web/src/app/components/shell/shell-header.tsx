@@ -93,7 +93,3 @@ export function ShellHeaderContent({
     slot,
   );
 }
-
-export function useShellHeaderMounted(): boolean {
-  return useHeaderSlot((s) => s.slot !== null);
-}
