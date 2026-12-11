@@ -28,7 +28,7 @@ import { upgradeNoteStatusService } from './store/upgrade-note-status.service'
 
 export const upgradeReportService = (log: FastifyBaseLogger) => ({
     async get({ platformId, target: requestedTarget, refresh = false }: { platformId: string, target?: string, refresh?: boolean }): Promise<UpgradeReport> {
-        const feed = await releaseFeedService(log).get()
+        const feed = await releaseFeedService(log).get({ force: refresh })
         const runningTag = apVersionUtil.getRunningTag()
         const latestTag = apVersionUtil.getLatestRelease({ entries: feed.entries })
         const hotfixTag = apVersionUtil.getHotfixOnLine({ entries: feed.entries, running: runningTag })

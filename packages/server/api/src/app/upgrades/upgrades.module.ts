@@ -50,7 +50,7 @@ const RefreshUpgradeReportRouteConfig = {
     },
     schema: {
         tags: ['upgrades'],
-        description: 'Runs the upgrade checks again, at most once a minute per platform, and returns the report for the target',
+        description: 'Fetches the release feed and runs the upgrade checks again, each at most once a minute, and returns the report for the target',
         body: GetUpgradeReportRequest,
         response: {
             200: UpgradeReport,
