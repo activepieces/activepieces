@@ -21,21 +21,25 @@ export const findCustomersAction = createAction({
     idempotent: true,
   },
   props: {
-    email_address: Property.ShortText({ displayName: 'Email', required: false }),
-    phone_number: Property.ShortText({ displayName: 'Phone', description: 'For example +14155550123.', required: false }),
-    reference_id: Property.ShortText({ displayName: 'Reference ID', required: false }),
+    email_address: Property.ShortText({ displayName: 'Email', required: false, width: 'half', placeholder: 'jane@example.com' }),
+    phone_number: Property.ShortText({ displayName: 'Phone', required: false, width: 'half', placeholder: '+14155550123' }),
+    reference_id: Property.ShortText({ displayName: 'Reference ID', required: false, width: 'half' }),
     match: Property.StaticDropdown({
       displayName: 'Match',
-      description: 'Exact match, or partial match (contains) for email, phone and reference ID.',
+      description: 'Exact, or contains, for email, phone and reference ID.',
       required: false,
       defaultValue: 'exact',
+      width: 'half',
       options: { options: [{ label: 'Exact', value: 'exact' }, { label: 'Partial', value: 'fuzzy' }] },
     }),
-    created_after: Property.DateTime({ displayName: 'Created After', required: false }),
-    created_before: Property.DateTime({ displayName: 'Created Before', required: false }),
+    created_after: Property.DateTime({ displayName: 'Created After', required: false, width: 'half' }),
+    created_before: Property.DateTime({ displayName: 'Created Before', required: false, width: 'half' }),
     limit: squareProps.limitProp({ max: 100, fallback: 50 }),
     cursor: squareProps.cursorProp(),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['email_address', 'phone_number', 'reference_id', 'match', 'created_after', 'created_before'] },
+  ],
   outputSchema: squareOutputSchemas.customers,
   async run(context) {
     const p = context.propsValue;

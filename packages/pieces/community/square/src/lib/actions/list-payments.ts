@@ -21,11 +21,14 @@ export const listPaymentsAction = createAction({
   },
   props: {
     location_id: Property.ShortText({ displayName: 'Location ID', description: 'Leave empty for all locations.', required: false }),
-    begin_time: Property.DateTime({ displayName: 'Created After', required: false }),
-    end_time: Property.DateTime({ displayName: 'Created Before', required: false }),
+    begin_time: Property.DateTime({ displayName: 'Created After', required: false, width: 'half' }),
+    end_time: Property.DateTime({ displayName: 'Created Before', required: false, width: 'half' }),
     limit: squareProps.limitProp({ max: 100, fallback: 50 }),
     cursor: squareProps.cursorProp(),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['location_id', 'begin_time', 'end_time'] },
+  ],
   outputSchema: squareOutputSchemas.payments,
   async run(context) {
     const p = context.propsValue;

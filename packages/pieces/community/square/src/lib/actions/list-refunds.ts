@@ -20,17 +20,21 @@ export const listRefundsAction = createAction({
     idempotent: true,
   },
   props: {
-    location_id: Property.ShortText({ displayName: 'Location ID', description: 'Leave empty for all locations.', required: false }),
+    location_id: Property.ShortText({ displayName: 'Location ID', description: 'Leave empty for all locations.', required: false, width: 'half' }),
     status: Property.StaticDropdown({
       displayName: 'Status',
       required: false,
+      width: 'half',
       options: { options: ['PENDING', 'COMPLETED', 'REJECTED', 'FAILED'].map((value) => ({ label: value.charAt(0) + value.slice(1).toLowerCase(), value })) },
     }),
-    begin_time: Property.DateTime({ displayName: 'Created After', required: false }),
-    end_time: Property.DateTime({ displayName: 'Created Before', required: false }),
+    begin_time: Property.DateTime({ displayName: 'Created After', required: false, width: 'half' }),
+    end_time: Property.DateTime({ displayName: 'Created Before', required: false, width: 'half' }),
     limit: squareProps.limitProp({ max: 100, fallback: 50 }),
     cursor: squareProps.cursorProp(),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['location_id', 'status', 'begin_time', 'end_time'] },
+  ],
   outputSchema: squareOutputSchemas.refunds,
   async run(context) {
     const p = context.propsValue;

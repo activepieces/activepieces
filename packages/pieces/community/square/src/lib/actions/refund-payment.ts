@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { squareAuth } from '../auth';
 import { squareClient, SquareApiError } from '../common/client';
@@ -24,8 +24,9 @@ export const refundPaymentAction = createAction({
     idempotent: false,
   },
   props: {
+    refund_warning: Property.MarkDown({ value: 'Card refunds send real money back to the buyer and cannot be undone.', variant: MarkdownVariant.WARNING }),
     payment_id: Property.ShortText({ displayName: 'Payment ID', description: 'Map it from the New Payment trigger, Get Payment or List Payments.', required: true }),
-    amount: Property.ShortText({ displayName: 'Amount to Refund', description: 'Decimal amount in the payment currency, for example 12.50. Must not exceed what is left to refund.', required: true }),
+    amount: Property.ShortText({ displayName: 'Amount to Refund', description: 'In the payment currency; at most what is left to refund.', placeholder: '12.50', required: true }),
     reason: Property.ShortText({ displayName: 'Reason', description: 'Shown to the buyer on the refund receipt.', required: false }),
     idempotency_key: squareProps.idempotencyKey(),
   },
