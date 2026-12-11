@@ -39,9 +39,7 @@ function flowWith({
         type: FlowTriggerType.PIECE,
         settings: {
           pieceName: '@activepieces/piece-schedule',
-          input: fromTriggerSource
-            ? {}
-            : { cron_expression: cron, timezone },
+          input: fromTriggerSource ? {} : { cron_expression: cron, timezone },
         },
       },
     },
