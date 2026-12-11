@@ -1,5 +1,5 @@
 {
-  "The Gistly API now lives at Supadata. Use the Supadata piece instead.": "The Gistly API now lives at Supadata. Use the Supadata piece instead.",
+  "The Gistly API now lives at Supadata. Use the Supadata piece instead.": "Gistly API 现已迁移到 Supadata。请改用 Supadata piece。",
   "\nTo obtain your free Gistly API Key, sign up at [Gistly](https://gist.ly/youtube-transcript-api) and then copy the key available in the [dashboard](https://api-portal.gist.ly/).\n": "\n获取您免费的 Gistly API 密钥， 在 [Gistly](https://gist.ly/youtube-transcript-api上注册，然后复制 [dashboard](https://api-portal.gist.ly/中可用的密钥。\n",
   "Get Transcript": "Get Transcript",
   "Fetches transcript of a YouTube video.": "获取 YouTube 视频的字幕。",
