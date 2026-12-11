@@ -18,7 +18,8 @@ export const findTagByName = createAction({
   props: {
     search_query: Property.ShortText({
       displayName: 'Tag Name',
-      description: 'Search for tags whose name contains this value.',
+      description: 'Finds tags whose name contains this text.',
+      placeholder: 'VIP',
       required: true,
     }),
   },

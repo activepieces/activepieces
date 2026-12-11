@@ -24,7 +24,7 @@ export const addProfileToList = createAction({
     profile_id: allProfileIdsMultiSelectDropdown,
   },
   async run({ auth, propsValue }) {
-    const listId = klaviyoInputs.requireText({ value: propsValue.list_id, label: 'List Id' });
+    const listId = klaviyoInputs.requireText({ value: propsValue.list_id, label: 'List' });
     const profileIds = normalizeProfileIds(propsValue.profile_id);
     if (profileIds.length === 0) {
       throw new Error('At least one profile is required');
