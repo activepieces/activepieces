@@ -8,7 +8,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShellRoute } from '@/app/components/app-shell';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { shellHandles } from '@/lib/shell-handle';
 
 const session = vi.hoisted(() => ({ isAdmin: true }));
@@ -50,6 +50,9 @@ vi.mock('@/app/components/global-search/global-search-context', () => ({
 }));
 
 vi.mock('@/app/components/sidebar/app-sidebar', () => ({
+  ShellSidebarProvider: ({ children }: React.PropsWithChildren) => (
+    <>{children}</>
+  ),
   AppSidebar: () => <nav aria-label="App sidebar" />,
 }));
 
@@ -96,24 +99,34 @@ vi.mock('@/hooks/flags-hooks', () => ({
   flagsHooks: { useFlag: () => ({ data: 'ce' }) },
 }));
 
-vi.mock('@/app/components/chat-panel/chat-window', () => ({
-  ChatPanel: () => {
-    const open = useChatPanel((s) => s.open);
-    const mode = useChatPanel((s) => s.mode);
-    return (
-      <aside aria-label="Chat" data-open={String(open)} data-mode={mode} />
-    );
+vi.mock('@/app/components/shell/assistant-column', () => ({
+  AssistantColumn: () => {
+    const open = useAssistantPanel((s) => s.open);
+    return open ? <aside aria-label="Assistant" /> : null;
   },
-  useChatWidth: () => 'closed',
+  AssistantSheet: () => null,
+  AssistantFab: () => null,
+  useAssistantShortcut: () => undefined,
 }));
 
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => <button type="button">Chat notch</button>,
+vi.mock('@/app/components/shell/shell-header', () => ({
+  ShellHeader: () => <header>Shell header</header>,
 }));
 
-vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
-  ChatContentColumn: ({ children }: React.PropsWithChildren) => <>{children}</>,
-  PageSkeleton: () => null,
+vi.mock('@/app/components/shell/phone-tab-bar', () => ({
+  PhoneTabBar: () => null,
+}));
+
+vi.mock('@/app/components/shell/right-column', () => ({
+  useAssistantInSharedColumn: () => false,
+}));
+
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => true,
+}));
+
+vi.mock('@/features/workspace/lib/window-size-hooks', () => ({
+  windowSizeHooks: { useIsPhone: () => false },
 }));
 
 vi.mock('@/lib/error-reporting', () => ({
@@ -124,48 +137,53 @@ vi.mock('@/hooks/use-session-project-id', () => ({
   useSessionProjectId: () => null,
 }));
 
-describe('AppShellRoute chat on admin pages', () => {
+describe('AppShellRoute Assistant on admin pages', () => {
   beforeEach(() => {
     session.isAdmin = true;
-    useChatPanel.setState({ open: false, mode: 'left' });
+    useAssistantPanel.setState({ open: true });
   });
 
   afterEach(cleanup);
 
-  it('shows the chat and notch to an admin on an admin route', () => {
+  it('docks the Assistant for an admin on an admin route, without the page header', () => {
     renderAt({ path: '/platform/projects' });
 
     expect(screen.getByText('Admin page')).toBeTruthy();
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
-    expect(screen.getByText('Chat notch')).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Shell header')).toBeNull();
   });
 
-  it('sends a member to the home page without mounting the chat', () => {
+  it('sends a member to the home page without mounting the Assistant', () => {
     session.isAdmin = false;
     renderAt({ path: '/platform/projects' });
 
     expect(screen.getByText('Home page')).toBeTruthy();
     expect(screen.queryByText('Admin page')).toBeNull();
-    expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
+    expect(
+      screen.queryByRole('complementary', { name: 'Assistant' }),
+    ).toBeNull();
   });
 
-  it('shows the chat and notch on a project page', () => {
+  it('shows the header and the Assistant on a project page', () => {
     renderAt({ path: '/flows' });
 
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
-    expect(screen.getByText('Chat notch')).toBeTruthy();
+    expect(screen.getByText('Shell header')).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant' }),
+    ).toBeTruthy();
   });
 
-  it('restores the dock as it was when returning from admin', async () => {
-    useChatPanel.setState({ open: true, mode: 'right' });
+  it('keeps the Assistant open when returning from admin', async () => {
     const view = renderAt({ path: '/flows' });
 
     await act(() => view.navigate('/platform/projects'));
     await act(() => view.navigate('/flows'));
-    const chat = screen.getByRole('complementary', { name: 'Chat' });
-    expect(chat.getAttribute('data-open')).toBe('true');
-    expect(chat.getAttribute('data-mode')).toBe('right');
-    expect(useChatPanel.getState().open).toBe(true);
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant' }),
+    ).toBeTruthy();
+    expect(useAssistantPanel.getState().open).toBe(true);
   });
 });
 

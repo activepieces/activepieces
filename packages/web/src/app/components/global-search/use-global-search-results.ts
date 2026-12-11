@@ -2,6 +2,8 @@ import {
   ApEdition,
   ApFlagId,
   PROJECT_COLOR_PALETTE,
+  ProjectType,
+  ProjectWithLimits,
 } from '@activepieces/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
@@ -23,6 +25,7 @@ import { STATIC_PAGES, staticPageUtils, type StaticPage } from './static-pages';
 
 const SEARCH_LIMIT = 6;
 const SUPPLEMENT_THRESHOLD = 5;
+const MIN_SPACES_SHOWN = 2;
 
 function getTimePeriod(
   timestamp: number,
@@ -53,9 +56,9 @@ export function useGlobalSearchResults(query: string, open: boolean) {
   const hideTables = embedState.hideTables;
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
   const currentProject = allProjects.find((p) => p.id === projectId);
-  const currentProjectName = currentProject
-    ? getProjectName(currentProject)
-    : null;
+  const showSpaces = allProjects.length >= MIN_SPACES_SHOWN;
+  const currentProjectName =
+    currentProject && showSpaces ? spaceName(currentProject) : null;
   const hasQuery = query.length > 0;
 
   const accessHistory = getAccessHistory().filter(
@@ -128,10 +131,12 @@ export function useGlobalSearchResults(query: string, open: boolean) {
       (!hasQuery || p.label.toLowerCase().includes(query.toLowerCase())),
   ).slice(0, SEARCH_LIMIT);
 
-  const matchedProjects = allProjects
+  const currentUserId = authenticationSession.getCurrentUserId();
+  const matchedProjects = (showSpaces ? allProjects : [])
     .filter(
       (p) =>
-        !hasQuery || p.displayName.toLowerCase().includes(query.toLowerCase()),
+        (p.type === ProjectType.TEAM || p.ownerId === currentUserId) &&
+        (!hasQuery || spaceName(p).toLowerCase().includes(query.toLowerCase())),
     )
     .slice(0, SEARCH_LIMIT);
 
@@ -185,7 +190,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
     const palette = project.icon
       ? PROJECT_COLOR_PALETTE[project.icon.color]
       : null;
-    const name = getProjectName(project);
+    const name = spaceName(project);
     return {
       id: `project-${project.id}`,
       type: 'project' as const,
@@ -357,7 +362,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
     },
     {
       type: 'project',
-      heading: t('Projects'),
+      heading: t('Spaces'),
       items: projectResults,
       isLoading: false,
     },
@@ -370,6 +375,12 @@ export function useGlobalSearchResults(query: string, open: boolean) {
   ].filter((g) => g.isLoading || g.items.length > 0);
 
   return { groups, isLoading: isSearchLoading };
+}
+
+function spaceName(project: Pick<ProjectWithLimits, 'type' | 'displayName'>) {
+  return project.type === ProjectType.PERSONAL
+    ? t('Your work')
+    : getProjectName(project);
 }
 
 export type SearchResultItem = {
