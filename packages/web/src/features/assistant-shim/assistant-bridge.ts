@@ -1,9 +1,8 @@
-import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 
-import { startChat } from '@/features/chat';
-import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
-import { flagsHooks } from '@/hooks/flags-hooks';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
 /*
  * TODO(assistant slice): local shim. Replace with
@@ -14,12 +13,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
  * `assistantBridge.send` and `assistantBridge.ask`.
  */
 
-export function useAssistantAvailable(): boolean {
-  const chatEnabled = useChatEnabled();
-  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  return chatEnabled && edition !== ApEdition.COMMUNITY;
-}
-
 function send({
   prompt,
   context,
@@ -27,22 +20,26 @@ function send({
   prompt: string;
   context?: AssistantContext;
 }): void {
-  startChat({
-    prompt: context ? `${prompt}\n\n${describe(context)}` : prompt,
-  });
+  open(context ? `${prompt}\n\n${describe(context)}` : prompt);
 }
 
 function ask({ context }: { context: AssistantContext }): void {
-  startChat({
-    prompt: `${t('Help me with these.')}\n\n${describe(context)}`,
-  });
+  open(`${t('Help me with these.')}\n\n${describe(context)}`);
+}
+
+function open(prompt: string): void {
+  useChatPanel.getState().newChat(prompt);
+  useAssistantPanel.getState().setOpen(true);
 }
 
 function describe(context: AssistantContext): string {
-  const names = context.items.map((item) => item.name).join(', ');
-  return t('Sees: {label} ({names})', { label: context.label, names });
+  const items = context.items
+    .map((item) => `${item.name} [${item.type ?? context.kind} ${item.id}]`)
+    .join(', ');
+  return t('Sees: {label} ({names})', { label: context.label, names: items });
 }
 
+export { useAssistantAvailable };
 export const assistantBridge = { send, ask };
 
 export type AssistantContext = {

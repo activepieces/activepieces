@@ -1,4 +1,9 @@
-import { FlowRunStatus, FolderDto, isNil } from '@activepieces/shared';
+import {
+  FlowRunStatus,
+  FlowStatus,
+  FolderDto,
+  isNil,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   ArrowDown,
@@ -70,6 +75,7 @@ export const AutomationsTable = ({
   emptyState,
   spaceName,
   isForeign,
+  showAssistantMark,
 }: AutomationsTableProps) => {
   const folderNames = new Map(folders.map((f) => [f.id, f.displayName]));
   const SortIcon = SORT_ICONS[sort];
@@ -122,7 +128,7 @@ export const AutomationsTable = ({
               <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
             )}
             {!isTables && columns.owner && (
-              <TableHead className={cn(FIT_HEAD, 'hidden xl:table-cell')}>
+              <TableHead className={cn(FIT_HEAD, 'hidden 2xl:table-cell')}>
                 {t('Owner')}
               </TableHead>
             )}
@@ -173,6 +179,7 @@ export const AutomationsTable = ({
                         onTogglePin={() => onTogglePin(item.id)}
                         onOpen={onOpen}
                         showType={columns.type}
+                        showAssistantMark={showAssistantMark}
                         failedBadge={
                           item.type === 'flow' && (
                             <FailedBadge
@@ -201,7 +208,7 @@ export const AutomationsTable = ({
                       </TableCell>
                     )}
                     {item.type !== 'table' && columns.owner && (
-                      <TableCell className="hidden px-2 xl:table-cell">
+                      <TableCell className="hidden px-2 2xl:table-cell">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
                     )}
@@ -213,7 +220,7 @@ export const AutomationsTable = ({
                     </TableCell>
                     {item.type === 'flow' && (
                       <TableCell className="px-2 whitespace-nowrap">
-                        <FlowOnCell item={item} />
+                        <FlowOnCell item={item} readOnly={isForeign(item)} />
                       </TableCell>
                     )}
                     {item.type === 'agent' && (
@@ -262,6 +269,7 @@ export const AutomationsTable = ({
                       onTogglePin={() => onTogglePin(item.id)}
                       onOpen={onOpen}
                       showType={columns.type}
+                      showAssistantMark={showAssistantMark}
                       compact
                     />
                     <div className="flex min-w-0 items-center gap-2 text-xs text-gray-11">
@@ -289,7 +297,7 @@ export const AutomationsTable = ({
                     {item.type === 'agent' && <AgentStatus item={item} />}
                     {item.type === 'flow' && (
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <FlowOnCell item={item} />
+                        <FlowOnCell item={item} readOnly={isForeign(item)} />
                         <FailedBadge
                           flowId={item.id}
                           count={failedCounts.get(item.id)}
@@ -314,6 +322,7 @@ export function NameCell({
   onOpen,
   failedBadge,
   showType = false,
+  showAssistantMark = false,
   compact = false,
 }: {
   item: ListItem;
@@ -322,6 +331,7 @@ export function NameCell({
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   failedBadge?: ReactNode;
   showType?: boolean;
+  showAssistantMark?: boolean;
   compact?: boolean;
 }) {
   const href = automationsItemHref(item);
@@ -379,7 +389,7 @@ export function NameCell({
           className="relative z-10 flex shrink-0 gap-0.5"
         />
       )}
-      {automationsUtils.isMadeByAssistant(item) ? (
+      {showAssistantMark && automationsUtils.isMadeByAssistant(item) ? (
         <MadeByAssistantBadge />
       ) : (
         item.type === 'flow' && (
@@ -504,12 +514,25 @@ function FailedBadge({
   );
 }
 
-export function FlowOnCell({ item }: { item: ListItem }) {
+export function FlowOnCell({
+  item,
+  readOnly = false,
+}: {
+  item: ListItem;
+  readOnly?: boolean;
+}) {
   if (item.type !== 'flow') return null;
   if (isNil(item.data.publishedVersionId)) {
     return (
       <span className="min-w-0 truncate text-gray-11">
         {t('Not published')}
+      </span>
+    );
+  }
+  if (readOnly) {
+    return (
+      <span className="text-gray-11">
+        {item.data.status === FlowStatus.ENABLED ? t('On') : t('Off')}
       </span>
     );
   }
@@ -625,4 +648,5 @@ type AutomationsTableProps = {
   emptyState?: ReactNode;
   spaceName: (item: ListItem) => string;
   isForeign: (item: ListItem) => boolean;
+  showAssistantMark: boolean;
 };

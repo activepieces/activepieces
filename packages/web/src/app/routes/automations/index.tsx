@@ -116,6 +116,7 @@ const AutomationsPageContent = ({
     setTypeFilter,
     setMadeByAssistant,
     setSpaceFilter,
+    clearFlowOnlyFilters,
     folderView,
     setFolderView,
     sort,
@@ -146,7 +147,18 @@ const AutomationsPageContent = ({
     foldersEnabled,
   });
 
-  const selection = useAutomationsSelection(data.items);
+  const isForeign = useCallback(
+    (item: ListItem) => item.data.projectId !== projectId,
+    [projectId],
+  );
+  const isSelectable = useCallback(
+    (item: ListItem) => !isForeign(item),
+    [isForeign],
+  );
+  const selection = useAutomationsSelection({
+    visibleItems: data.items,
+    isSelectable,
+  });
   const mutations = useAutomationsMutations({
     invalidateAll: data.invalidateAll,
     clearSelection: selection.clearSelection,
@@ -172,19 +184,23 @@ const AutomationsPageContent = ({
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
   const spaceOptions = embedState.isEmbedded
     ? []
-    : allProjects.map((project) => ({
-        value: project.id,
-        label: getProjectName(project),
-      }));
+    : [...allProjects]
+        .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId))
+        .map((project) => ({
+          value: project.id,
+          label:
+            project.id === projectId
+              ? t('{space} (this space)', { space: getProjectName(project) })
+              : getProjectName(project),
+        }));
   const spaceNames = new Map(
-    spaceOptions.map((option) => [option.value, option.label]),
+    allProjects.map((project) => [project.id, getProjectName(project)]),
   );
   const showSpaceColumn =
     automationsUtils.spacesToShow({
       currentProjectId: projectId,
       spaceFilter: filters.spaceFilter,
     }).others.length > 0;
-  const isForeign = (item: ListItem) => item.data.projectId !== projectId;
 
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -320,6 +336,40 @@ const AutomationsPageContent = ({
     onDeleteFolder: setFolderToDelete,
   };
 
+  const hiddenAgentsFilters = [
+    filters.statusFilter.length > 0 && t('Status'),
+    filters.connectionFilter.length > 0 && t('Connection'),
+  ].filter((name): name is string => !!name);
+  const agentsHiddenByFilters =
+    agentsVisible &&
+    hiddenAgentsFilters.length > 0 &&
+    (filters.typeFilter.length === 0 || filters.typeFilter.includes('agent'));
+  const agentsNote = data.isAgentsError ? (
+    <div className="px-4 pb-2">
+      <DataFetchErrorState
+        variant="inline"
+        entity={t('agents')}
+        onRetry={data.retryAgents}
+      />
+    </div>
+  ) : agentsHiddenByFilters ? (
+    <div className="flex flex-wrap items-center gap-2 px-4 pb-2 text-sm text-gray-11">
+      {hiddenAgentsFilters.length > 1
+        ? t('Agents are hidden by the Status and Connection filters')
+        : t('Agents are hidden by the {filter} filter', {
+            filter: hiddenAgentsFilters[0],
+          })}
+      <Button
+        variant="link"
+        size="sm"
+        className="h-auto p-0"
+        onClick={clearFlowOnlyFilters}
+      >
+        {t('Clear')}
+      </Button>
+    </div>
+  ) : null;
+
   const renderBody = () => {
     if (data.isError) {
       return (
@@ -338,6 +388,7 @@ const AutomationsPageContent = ({
           kind={kind}
           canWrite={canWrite}
           canWriteAgent={agentsVisible && canWriteAgent}
+          onCreateAgent={handleCreateAgent}
           isCreating={mutations.isCreating}
           onCreate={handleCreate}
           onImport={handleImport}
@@ -363,6 +414,7 @@ const AutomationsPageContent = ({
           }}
           spaceName={(item) => spaceNames.get(item.data.projectId) ?? ''}
           isForeign={isForeign}
+          showAssistantMark={assistantAvailable}
           owners={owners}
           headerState={selection.headerState}
           isSelected={(item) => selection.selectedItems.has(item.id)}
@@ -499,26 +551,12 @@ const AutomationsPageContent = ({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="px-4">
-            {selectedCount > 0 ? (
-              <AutomationsSelectionBar
-                kind={kind}
-                selectedCount={selectedCount}
-                canExport={selectedItems.some((item) => item.type !== 'agent')}
-                onAskAssistant={assistantAvailable ? askAssistant : undefined}
-                canWrite={canWriteSelection}
-                canMove={canWriteSelection && canWriteFolder}
-                isMoving={mutations.isMoving}
-                isExporting={mutations.isExporting}
-                onMoveClick={() => openMove(selectedItems)}
-                onDeleteClick={() => setIsBulkDeleteOpen(true)}
-                onExportClick={() =>
-                  mutations.bulkExport(selection.selectedItems)
-                }
-                onClearSelection={selection.clearSelection}
-              />
-            ) : (
-              !isProjectEmpty && (
+          <div className="grid px-4 [&>*]:col-start-1 [&>*]:row-start-1">
+            {!isProjectEmpty && (
+              <div
+                className={cn(selectedCount > 0 && 'invisible')}
+                inert={selectedCount > 0}
+              >
                 <AutomationsFilters
                   kind={kind}
                   searchInput={searchInput}
@@ -532,6 +570,7 @@ const AutomationsPageContent = ({
                   showTypes={agentsVisible}
                   showMadeByAssistant={assistantAvailable && !isTables}
                   spaceOptions={spaceOptions}
+                  currentSpaceId={projectId}
                   onSpaceFilterChange={setSpaceFilter}
                   ownerOptions={ownerOptions}
                   showOwner={showOwner}
@@ -540,12 +579,34 @@ const AutomationsPageContent = ({
                   hasActiveFilters={filtersActive}
                   onClearAllFilters={clearAllFilters}
                   leading={
-                    foldersEnabled ? <FolderSelect {...railProps} /> : null
-                  }
-                />
-              )
+                    foldersEnabled ? <FolderSelect {...railProps} />
+              </div>
+            )}
+            {selectedCount > 0 && (
+              <div className="self-start">
+                <AutomationsSelectionBar
+                kind={kind}
+                selectedCount={selectedCount}
+                canExport={selectedItems.some((item) => item.type !== 'agent')}
+                exportsFlowsOnly={selectedItems.some(
+                  (item) => item.type === 'agent',
+                )}
+                onAskAssistant={assistantAvailable ? askAssistant : undefined}
+                canWrite={canWriteSelection}
+                canMove={canWriteSelection && canWriteFolder}
+                isMoving={mutations.isMoving}
+                isExporting={mutations.isExporting}
+                onMoveClick={() => openMove(selectedItems)}
+                onDeleteClick={() => setIsBulkDeleteOpen(true)}
+                onExportClick={() =>
+                  mutations.bulkExport(selection.selectedItems)
+                }
+                onClearSelection={selection.clearSelection}
+              />
+              </div>
             )}
           </div>
+          {agentsNote}
           {renderBody()}
         </div>
       </div>
@@ -632,7 +693,13 @@ const AutomationsPageContent = ({
         open={isBulkDeleteOpen}
         onOpenChange={setIsBulkDeleteOpen}
         title={bulkDeleteCopy(selectedItems).title}
-        message={bulkDeleteCopy(selectedItems).body}
+        message={
+          showSpaceColumn
+            ? `${bulkDeleteCopy(selectedItems).body} ${t('They are in {space}.', {
+                space: spaceNames.get(projectId) ?? '',
+              })}`
+            : bulkDeleteCopy(selectedItems).body
+        }
         warning={
           enabledSelectedCount > 0
             ? t(

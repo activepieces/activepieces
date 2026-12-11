@@ -59,10 +59,14 @@ export function ReconnectAndRetry({
     <div className="px-4 pb-2">
       <div
         role="status"
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-gray-2 px-3 py-2 text-sm"
+        className="flex flex-col items-start gap-2 rounded-lg bg-warning-3 px-3 py-2 text-sm sm:flex-row sm:items-center sm:gap-3"
       >
-        <Unplug className="size-4 shrink-0 text-warning-11" aria-hidden />
-        <span className="min-w-0 flex-1 text-gray-12">
+        <span className="flex min-w-0 flex-1 items-start gap-2 sm:items-center">
+          <Unplug
+            className="mt-0.5 size-4 shrink-0 text-warning-11 sm:mt-0"
+            aria-hidden
+          />
+          <span className="min-w-0 text-gray-12">
           {t(
             '{connection} needs reconnecting. {count, plural, =1 {1 failed run here used it.} other {# failed runs here used it.}}',
             {
@@ -70,6 +74,7 @@ export function ReconnectAndRetry({
               count: broken.runs.length,
             },
           )}
+          </span>
         </span>
         <Button
           size="sm"

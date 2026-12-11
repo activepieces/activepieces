@@ -48,6 +48,7 @@ export const AutomationsFilters = ({
   showTypes,
   showMadeByAssistant,
   spaceOptions,
+  currentSpaceId,
   onSpaceFilterChange,
   ownerOptions,
   showOwner,
@@ -76,8 +77,16 @@ export const AutomationsFilters = ({
         label={t('Space')}
         icon={<Boxes />}
         options={spaceOptions}
-        selectedValues={filters.spaceFilter}
-        onChange={onSpaceFilterChange}
+        selectedValues={
+          filters.spaceFilter.length > 0
+            ? filters.spaceFilter
+            : [currentSpaceId]
+        }
+        onChange={(values) =>
+          onSpaceFilterChange(
+            values.length === 1 && values[0] === currentSpaceId ? [] : values,
+          )
+        }
         searchable
       />
     ) : null;
@@ -146,7 +155,7 @@ export const AutomationsFilters = ({
     );
 
   const activeCount =
-    filters.spaceFilter.length +
+    (filters.spaceFilter.length > 0 ? 1 : 0) +
     filters.typeFilter.length +
     (filters.madeByAssistant ? 1 : 0) +
     filters.statusFilter.length +
@@ -228,6 +237,7 @@ type AutomationsFiltersProps = {
   showTypes: boolean;
   showMadeByAssistant: boolean;
   spaceOptions: { value: string; label: string }[];
+  currentSpaceId: string;
   onSpaceFilterChange: (value: string[]) => void;
   ownerOptions: { value: string; label: string; icon?: ReactNode }[];
   showOwner: boolean;

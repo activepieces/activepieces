@@ -1,3 +1,4 @@
+import { Permission } from '@activepieces/core-utils';
 import { FlowRun, isFailedState } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Sparkles } from 'lucide-react';
@@ -8,16 +9,35 @@ import {
   assistantBridge,
   useAssistantAvailable,
 } from '@/features/assistant-shim/assistant-bridge';
+import { useAuthorization } from '@/hooks/authorization-hooks';
 
 export function useCanFixWithAssistant(run: FlowRun | null): boolean {
   const available = useAssistantAvailable();
   return available && run !== null && isFailedState(run.status);
 }
 
-export function fixRunWithAssistant(run: FlowRun): void {
+export function useFixAction(): FixAction {
+  const { checkAccess } = useAuthorization();
+  const canFix =
+    checkAccess(Permission.WRITE_FLOW) && checkAccess(Permission.WRITE_RUN);
+  return canFix
+    ? { label: t('Fix with Assistant'), prompt: t('Fix this run') }
+    : {
+        label: t('Ask Assistant why it failed'),
+        prompt: t('Why did this run fail?'),
+      };
+}
+
+export function fixRunWithAssistant({
+  run,
+  prompt,
+}: {
+  run: FlowRun;
+  prompt: string;
+}): void {
   const flowName = run.flowVersion?.displayName || t('Untitled');
   assistantBridge.send({
-    prompt: t('Fix this run'),
+    prompt,
     context: {
       kind: 'run',
       label: run.failedStep
@@ -41,6 +61,7 @@ export function FixWithAssistantButton({
   onClick?: () => void;
 }) {
   const canFix = useCanFixWithAssistant(run);
+  const action = useFixAction();
   if (!canFix) {
     return null;
   }
@@ -48,27 +69,32 @@ export function FixWithAssistantButton({
     <Button
       variant="outline"
       size={size}
-      aria-label={t('Fix with Assistant')}
+      aria-label={action.label}
       onClick={() => {
         onClick?.();
-        fixRunWithAssistant(run);
+        fixRunWithAssistant({ run, prompt: action.prompt });
       }}
     >
       <Sparkles />
-      {size === 'sm' && t('Fix with Assistant')}
+      {size === 'sm' && action.label}
     </Button>
   );
 }
 
 export function FixWithAssistantMenuItem({ run }: { run: FlowRun }) {
   const canFix = useCanFixWithAssistant(run);
+  const action = useFixAction();
   if (!canFix) {
     return null;
   }
   return (
-    <DropdownMenuItem onSelect={() => fixRunWithAssistant(run)}>
+    <DropdownMenuItem
+      onSelect={() => fixRunWithAssistant({ run, prompt: action.prompt })}
+    >
       <Sparkles />
-      {t('Fix with Assistant')}
+      {action.label}
     </DropdownMenuItem>
   );
 }
+
+type FixAction = { label: string; prompt: string };

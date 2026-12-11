@@ -11,6 +11,7 @@ export const AutomationsSelectionBar = ({
   kind,
   selectedCount,
   canExport,
+  exportsFlowsOnly,
   onAskAssistant,
   canWrite,
   canMove,
@@ -24,6 +25,7 @@ export const AutomationsSelectionBar = ({
   kind: AutomationsPageKind;
   selectedCount: number;
   canExport: boolean;
+  exportsFlowsOnly: boolean;
   onAskAssistant?: () => void;
   canWrite: boolean;
   canMove: boolean;
@@ -83,7 +85,7 @@ export const AutomationsSelectionBar = ({
           loading={isExporting}
         >
           <Download />
-          {t('Export')}
+          {exportsFlowsOnly ? t('Export flows') : t('Export')}
         </Button>
       )}
       <PermissionNeededTooltip hasPermission={canWrite}>

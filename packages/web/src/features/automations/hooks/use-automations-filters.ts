@@ -100,6 +100,11 @@ export function useAutomationsFilters() {
     [updateParams],
   );
 
+  const clearFlowOnlyFilters = useCallback(
+    () => updateParams({ [STATUS_PARAM]: null, [CONNECTION_PARAM]: null }),
+    [updateParams],
+  );
+
   const setSpaceFilter = useCallback(
     (value: string[]) =>
       updateParams({ [SPACE_PARAM]: value.length > 0 ? value : null }),
@@ -160,6 +165,7 @@ export function useAutomationsFilters() {
     setTypeFilter,
     setMadeByAssistant,
     setSpaceFilter,
+    clearFlowOnlyFilters,
     folderView,
     setFolderView,
     sort,

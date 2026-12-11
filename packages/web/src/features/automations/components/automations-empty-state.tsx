@@ -1,6 +1,12 @@
 import { Template, TemplateType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight, LayoutTemplate, Plus, Upload } from 'lucide-react';
+import {
+  Bot,
+  ChevronRight,
+  LayoutTemplate,
+  Plus,
+  Upload,
+} from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -29,6 +35,7 @@ export const AutomationsEmptyState = ({
   canWriteAgent = false,
   isCreating,
   onCreate,
+  onCreateAgent,
   onImport,
   onBrowseTemplates,
 }: {
@@ -37,6 +44,7 @@ export const AutomationsEmptyState = ({
   canWriteAgent?: boolean;
   isCreating: boolean;
   onCreate: () => void;
+  onCreateAgent?: () => void;
   onImport: () => void;
   onBrowseTemplates: () => void;
 }) => {
@@ -45,7 +53,8 @@ export const AutomationsEmptyState = ({
   const isFlowPage = kind === 'automations';
   const showImport = !isFlowPage || !embedState.hideExportAndImportFlow;
   const deniedReason = deniedLabel(kind);
-  const copy = emptyCopy(kind);
+  const withAgents = isFlowPage && canWriteAgent && onCreateAgent !== undefined;
+  const copy = emptyCopy({ kind, withAgents });
 
   const options: OptionCardProps[] = [
     {
@@ -78,6 +87,16 @@ export const AutomationsEmptyState = ({
         ]
       : []),
   ];
+  const agentOption: OptionCardProps | null =
+    withAgents && onCreateAgent
+      ? {
+          icon: <Bot />,
+          title: t('Create an agent'),
+          description: t('Write its instructions and pick its tools.'),
+          onClick: onCreateAgent,
+          busy: isCreating,
+        }
+      : null;
 
   return (
     <div
@@ -88,7 +107,14 @@ export const AutomationsEmptyState = ({
         <h2 className="text-base font-semibold text-gray-12">{copy.title}</h2>
         <p className="text-sm text-gray-11">{copy.line}</p>
       </div>
-      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-3">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          agentOption
+            ? '@2xl:grid-cols-2 @5xl:grid-cols-4'
+            : '@2xl:grid-cols-3',
+        )}
+      >
         {options.map((option) => (
           <OptionCard
             key={option.title}
@@ -96,6 +122,7 @@ export const AutomationsEmptyState = ({
             deniedReason={canWrite ? undefined : deniedReason}
           />
         ))}
+        {agentOption && <OptionCard {...agentOption} />}
       </div>
       {isFlowPage && chat.starters.length > 0 && canWriteAgent && (
         <section className="flex flex-col gap-3">
@@ -123,7 +150,13 @@ export const AutomationsEmptyState = ({
   );
 };
 
-function emptyCopy(kind: AutomationsPageKind) {
+function emptyCopy({
+  kind,
+  withAgents,
+}: {
+  kind: AutomationsPageKind;
+  withAgents: boolean;
+}) {
   if (kind === 'table') {
     return {
       title: t('No tables yet'),
@@ -133,7 +166,11 @@ function emptyCopy(kind: AutomationsPageKind) {
   }
   return {
     title: t('No automations yet'),
-    line: t('A flow runs steps across your apps when its trigger fires.'),
+    line: withAgents
+      ? t(
+          'A flow runs steps across your apps when its trigger fires. An agent follows instructions you write.',
+        )
+      : t('A flow runs steps across your apps when its trigger fires.'),
     scratch: t('Pick a trigger, then add steps.'),
   };
 }

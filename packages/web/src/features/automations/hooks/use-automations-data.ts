@@ -221,11 +221,21 @@ export function useAutomationsData({
     ]);
   }, [queryClient]);
 
+  const usesPrimary = withFlows && spaces.current;
+  const usesAgents = withAgents && spaces.current;
   const queries = [
-    withFlows && spaces.current ? primaryQuery : null,
-    withAgents && spaces.current ? agentsQuery : null,
+    usesPrimary ? primaryQuery : null,
+    usesAgents ? agentsQuery : null,
     otherQueries,
   ].filter((query) => query !== null);
+  const listQueries = [
+    usesPrimary ? primaryQuery : null,
+    otherSpaceIds.length > 0 ? otherQueries : null,
+  ].filter((query) => query !== null);
+  const agentsFailed = usesAgents && agentsQuery.isLoadingError;
+  const isError =
+    listQueries.some((query) => query.isLoadingError) ||
+    (agentsFailed && listQueries.length === 0);
 
   return {
     folders: foldersQuery.data ?? [],
@@ -237,7 +247,9 @@ export function useAutomationsData({
     isTruncated: (primaryItems?.length ?? 0) >= ROOT_ITEMS_LIMIT,
     isLoading: queries.some((query) => query.isLoading),
     isFetching: queries.some((query) => query.isFetching),
-    isError: queries.some((query) => query.isLoadingError),
+    isError,
+    isAgentsError: agentsFailed && !isError,
+    retryAgents: () => agentsQuery.refetch(),
     isPlaceholderData: primaryQuery.isPlaceholderData,
     invalidateAll,
   };

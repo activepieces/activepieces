@@ -167,6 +167,14 @@ describe('useAutomationsData', () => {
     expect(result.current.totalItems).toBe(50);
   });
 
+  it('keeps the flows when only the agents fail to load', async () => {
+    listAgents.mockRejectedValue(new Error('boom'));
+    const { result } = render({ agentsVisible: true });
+    await waitFor(() => expect(result.current.isAgentsError).toBe(true));
+    expect(result.current.isError).toBe(false);
+    expect(result.current.totalItems).toBe(25);
+  });
+
   it('does not list agents when they are not visible', async () => {
     const { result } = render({});
     await waitFor(() => expect(result.current.isLoading).toBe(false));
