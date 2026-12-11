@@ -11,7 +11,7 @@ export const recordEventAction = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Records one named event for a person, for example Signed Up or Purchased, which Encharge can use to start flows and build segments. The person is found by email or user ID and is created when new; person fields can be set in the same call. It needs the Write Key in the connection. Each call records a new event, so a retry duplicates it. To only change a person, use Create or Update Person.',
+      'Records one named event for a person, for example Signed Up or Purchased, which Encharge can use to start flows and build segments. The person is found by email or user ID and is created when new; person fields can be set in the same call. Each call records a new event, so a retry duplicates it. To only change a person, use Create or Update Person.',
     idempotent: false,
   },
   props: {
@@ -55,6 +55,7 @@ export const recordEventAction = createAction({
     const properties = enchargeApi.isRecord(propsValue.properties) ? propsValue.properties : {};
     await enchargeApi.recordEvent({
       writeKey: enchargeApi.text(auth.props.writeKey),
+      apiKey: auth.props.apiKey,
       body: {
         name,
         user: {

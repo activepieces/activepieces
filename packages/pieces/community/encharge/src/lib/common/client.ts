@@ -40,13 +40,22 @@ function call({
   });
 }
 
-async function recordEvent({ writeKey, body }: { writeKey: string | undefined; body: Record<string, unknown> }): Promise<unknown> {
-  if (writeKey === undefined) {
-    throw new Error(
-      `Record Event needs the Write Key of your Encharge account. Copy the Write Key, the short key, from ${KEYS_PAGE} into the Write Key field of the connection.`
-    );
-  }
-  return send({ token: writeKey, method: HttpMethod.POST, url: enchargeApi.INGEST_URL, body, key: 'write' });
+function recordEvent({
+  writeKey,
+  apiKey,
+  body,
+}: {
+  writeKey: string | undefined;
+  apiKey: string;
+  body: Record<string, unknown>;
+}): Promise<unknown> {
+  return send({
+    token: writeKey ?? apiKey,
+    method: HttpMethod.POST,
+    url: enchargeApi.INGEST_URL,
+    body,
+    key: writeKey === undefined ? 'apiForEvents' : 'write',
+  });
 }
 
 function isApiKeyShape(value: string): boolean {
@@ -154,9 +163,7 @@ function describeFailure({ status, body, key }: { status: number; body: unknown;
     return `Encharge did not accept the API key, because the value in the API Key field is not an API key. It may be the Write Key. The API key is the long key with two dots in it; copy it from ${KEYS_PAGE} into the API Key field of the connection.`;
   }
   if (status === 401 || (reason !== undefined && KEY_REFUSED.test(reason))) {
-    return key === 'api'
-      ? `Encharge did not accept the API key. Copy the API key again from ${KEYS_PAGE} and update the connection.`
-      : `Encharge did not accept the Write Key. Copy the Write Key, the short key and not the API key, from ${KEYS_PAGE} into the Write Key field of the connection.`;
+    return KEY_REFUSED_MESSAGES[key];
   }
   if (status === 429) {
     return 'Encharge rate limit reached. Try again in a minute.';
@@ -196,6 +203,11 @@ const IDENTIFIERS = ['email', 'userId', 'id'] as const;
 const KEYS_PAGE = 'Account > Account Info in Encharge (app.encharge.io/account/info)';
 const NOT_AN_API_KEY = /should be JWT token/i;
 const KEY_REFUSED = /not logged in|write key/i;
+const KEY_REFUSED_MESSAGES: Record<KeyKind, string> = {
+  api: `Encharge did not accept the API key. Copy the API key again from ${KEYS_PAGE} and update the connection.`,
+  write: `Encharge did not accept the Write Key. Copy the Write Key, the short key and not the API key, from ${KEYS_PAGE} into the Write Key field of the connection.`,
+  apiForEvents: `Encharge did not accept the API key for Record Event. Copy the Write Key, the short key, from ${KEYS_PAGE} into the Write Key field of the connection.`,
+};
 
 export class EnchargeApiError extends Error {
   readonly status: number;
@@ -207,6 +219,6 @@ export class EnchargeApiError extends Error {
   }
 }
 
-type KeyKind = 'api' | 'write';
+type KeyKind = 'api' | 'write' | 'apiForEvents';
 
 export type PersonIdentity = { key: (typeof IDENTIFIERS)[number]; value: string };

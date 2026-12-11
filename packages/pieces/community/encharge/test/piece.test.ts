@@ -281,15 +281,21 @@ describe('record_event', () => {
     expect(result).toEqual({ recorded: true, event_name: 'Purchased', email: 'jane@example.com', user_id: '1042' });
   });
 
-  it('asks for the write key before calling Encharge when the connection has none', async () => {
-    const calls = stubApi({});
-    await expect(call({ fn: recordEventAction.run, ctx: makeContext({ props: { name: 'Signed Up', userId: '1042' } }) })).rejects.toThrow(
-      'Record Event needs the Write Key of your Encharge account'
-    );
-    expect(calls).toHaveLength(0);
+  it('uses the API key when the connection has no write key', async () => {
+    const calls = stubApi({ 'POST ingest': { body: {} } });
+    expect(await call({ fn: recordEventAction.run, ctx: makeContext({ props: { name: 'Signed Up', userId: '1042' } }) })).toMatchObject({ recorded: true });
+    expect(calls[0]).toMatchObject({ method: 'POST', host: 'ingest.encharge.io' });
+    expect(calls[0].headers['x-encharge-token']).toBe(API_KEY);
   });
 
-  it('never sends the API key to the ingest host, and explains a refused write key', async () => {
+  it('asks for the write key when Encharge refuses the API key for an event', async () => {
+    stubApi({ 'POST ingest': { status: 401, body: { error: { message: "Can't find this account." } } } });
+    await expect(call({ fn: recordEventAction.run, ctx: makeContext({ props: { name: 'Signed Up', userId: '1042' } }) })).rejects.toThrow(
+      'Encharge did not accept the API key for Record Event. Copy the Write Key'
+    );
+  });
+
+  it('sends the write key and not the API key when both are set, and explains a refused write key', async () => {
     const calls = stubApi({ 'POST ingest': { status: 401, body: { error: 'Invalid write key.' } } });
     const failure = call({ fn: recordEventAction.run, ctx: makeContext({ writeKey: WRITE_KEY, props: { name: 'Signed Up', userId: '1042' } }) });
     await expect(failure).rejects.toThrow('Encharge did not accept the Write Key');
