@@ -1,7 +1,10 @@
 import { t } from 'i18next';
 
 import { useAgentsAvailable } from '@/features/agents';
-import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 
 export function useAgentChatStarters() {
   const assistantAvailable = useAssistantAvailable();

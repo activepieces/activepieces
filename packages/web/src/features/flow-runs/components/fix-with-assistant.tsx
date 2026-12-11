@@ -4,7 +4,10 @@ import { Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 
 export function useCanFixWithAssistant(run: FlowRun | null): boolean {
   const available = useAssistantAvailable();

@@ -21,6 +21,10 @@ import { Button } from '@/components/ui/button';
 import { useAgentsNavVisible } from '@/features/agents';
 import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
 import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { AutomationsFilters } from '@/features/automations/components/automations-filters';
 import { AutomationsPagination } from '@/features/automations/components/automations-pagination';
@@ -62,7 +66,6 @@ import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
 import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 

@@ -40,6 +40,10 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
+import {
   appConnectionsApi,
   appConnectionsHooks,
   appConnectionsQueries,
@@ -51,7 +55,6 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
-import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 

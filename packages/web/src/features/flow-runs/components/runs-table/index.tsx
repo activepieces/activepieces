@@ -27,13 +27,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import {
   useAuthorization,
   useIsPlatformAdmin,
 } from '@/hooks/authorization-hooks';
-import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
 import { useNewWindow } from '@/lib/navigation-utils';
 
