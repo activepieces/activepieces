@@ -15,9 +15,10 @@ function clampWidth(width: number): number {
 
 function readSaved(): Saved {
   const saved = safeStorage.readJson({ area: 'local', key: STORAGE_KEY });
-  if (!isObject(saved)) return DEFAULTS;
+  const open = useChatPanel.getState().open;
+  if (!isObject(saved)) return { ...DEFAULTS, open };
   return {
-    open: saved.open === true,
+    open,
     width:
       typeof saved.width === 'number'
         ? clampWidth(saved.width)

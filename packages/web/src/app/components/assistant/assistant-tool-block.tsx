@@ -1,3 +1,4 @@
+import { tryCatchSync } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Compass, Filter, MousePointerClick, Settings2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -112,9 +113,7 @@ function GateCard({
   const [clicked, setClicked] = useState<'approved' | 'rejected' | null>(null);
   const toolCallId = chatPartUtils.getToolCallId(part);
   const output =
-    part.state === 'output-available' && isRecord(part.output)
-      ? part.output
-      : null;
+    part.state === 'output-available' ? outputRecord(part.output) : null;
   const decided =
     readDecision(output) ?? (clicked === 'rejected' ? 'rejected' : null);
   const waiting = part.state === 'input-available' && live && decided === null;
@@ -332,6 +331,13 @@ function str(value: unknown): string {
 
 function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function outputRecord(value: unknown): Record<string, unknown> | null {
+  if (isRecord(value)) return value;
+  if (typeof value !== 'string') return null;
+  const parsed = tryCatchSync<unknown>(() => JSON.parse(value)).data;
+  return isRecord(parsed) ? parsed : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
