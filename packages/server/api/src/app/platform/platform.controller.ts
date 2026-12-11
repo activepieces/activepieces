@@ -1,6 +1,6 @@
 import { ActivepiecesError, ApId, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { apDayjs } from '@activepieces/server-utils'
-import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PlatformWithoutSensitiveData, PrincipalType, SelfServeTrialState, SERVICE_KEY_SECURITY_OPENAPI, StartedSelfServeTrial, UpdatePlatformRequestBody } from '@activepieces/shared'
+import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PlatformRole, PlatformWithoutSensitiveData, PrincipalType, SelfServeTrialState, SERVICE_KEY_SECURITY_OPENAPI, StartedSelfServeTrial, UpdatePlatformRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -109,8 +109,12 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
         }
         const platform = await platformService(req.log).getOneWithPlanAndUsageOrThrow(req.principal.platform.id)
         if (req.principal.type === PrincipalType.USER) {
-            const isEmbedded = await userIdentityHelper(req.log).isUserEmbedded(req.principal.id)
+            const [isEmbedded, user] = await Promise.all([
+                userIdentityHelper(req.log).isUserEmbedded(req.principal.id),
+                userService(req.log).getOneOrFail({ id: req.principal.id }),
+            ])
             const chatEnabled = chatVisibilityHelper.resolveChatEnabledForUser({ platform, isEmbedded })
+            const canReadLicenseKey = !isEmbedded && user.platformRole === PlatformRole.ADMIN
             return addSelfServeTrialToPlatform({
                 log: req.log,
                 includeSelfServeTrial: !isEmbedded,
@@ -119,12 +123,12 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
                     plan: {
                         ...platform.plan,
                         chatEnabled,
-                        ...(isEmbedded ? { licenseKey: null } : {}),
+                        ...(canReadLicenseKey ? {} : { licenseKey: null }),
                     },
                 },
             })
         }
-        return platform
+        return { ...platform, plan: { ...platform.plan, licenseKey: null } }
     })
 
     app.get('/assets/:id', GetAssetRequest, async (req, reply) => {

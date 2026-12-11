@@ -665,7 +665,57 @@ describe('Platform API', () => {
             expect(responseBody.plan.licenseKey).toBeNull()
         })
 
-        it('Returns license key for non-embedded users', async () => {
+        it.each([PlatformRole.MEMBER, PlatformRole.OPERATOR])('Hides license key from a platform %s', async (platformRole) => {
+            const { mockPlatform } = await mockAndSaveBasicSetup({
+                plan: {
+                    licenseKey: 'test-license-key',
+                },
+            })
+            const { mockUser } = await mockBasicUser({
+                user: {
+                    platformId: mockPlatform.id,
+                    platformRole,
+                },
+            })
+            const mockToken = await generateMockToken({
+                type: PrincipalType.USER,
+                id: mockUser.id,
+                platform: { id: mockPlatform.id },
+            })
+
+            const response = await app?.inject({
+                method: 'GET',
+                url: `/api/v1/platforms/${mockPlatform.id}`,
+                headers: { authorization: `Bearer ${mockToken}` },
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(response?.json().plan.licenseKey).toBeNull()
+        })
+
+        it('Hides license key from API keys', async () => {
+            const { mockPlatform } = await mockAndSaveBasicSetup({
+                plan: {
+                    licenseKey: 'test-license-key',
+                },
+            })
+            const mockToken = await generateMockToken({
+                type: PrincipalType.SERVICE,
+                id: 'test_api_key',
+                platform: { id: mockPlatform.id },
+            })
+
+            const response = await app?.inject({
+                method: 'GET',
+                url: `/api/v1/platforms/${mockPlatform.id}`,
+                headers: { authorization: `Bearer ${mockToken}` },
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            expect(response?.json().plan.licenseKey).toBeNull()
+        })
+
+        it('Returns license key for platform admins', async () => {
             // arrange
             const { mockOwner, mockPlatform } = await mockAndSaveBasicSetup({
                 plan: {
