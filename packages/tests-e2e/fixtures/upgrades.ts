@@ -14,6 +14,11 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
           const target = new URL(route.request().url()).searchParams.get('target') ?? report.target;
           await route.fulfill({ status: 200, json: forTarget({ report, target }) });
         });
+        await page.unroute(isRefreshRequest);
+        await page.route(isRefreshRequest, async (route: Route) => {
+          const body: { target?: string } = route.request().postDataJSON() ?? {};
+          await route.fulfill({ status: 200, json: forTarget({ report, target: body.target ?? report.target }) });
+        });
       },
       hits: () => hits,
     });
@@ -87,6 +92,10 @@ function note({ noteId, release, title, impact }: { noteId: string; release: str
 
 function isReportRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report');
+}
+
+function isRefreshRequest(url: URL): boolean {
+  return url.pathname.endsWith('/v1/upgrades/report/refresh');
 }
 
 type FakeReportItem = { noteId: string; release: string; title: string; impact: string; affects: unknown; body: string; status: string; reviewReason: string; findings: unknown[] };

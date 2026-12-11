@@ -35,12 +35,18 @@ export function ReviewList({
   const hasNewer = report.target !== report.runningTag;
   return (
     <SettingsPanel
-      title={t('Needs your review')}
+      title={
+        hasNewer
+          ? t('Breaking changes between {running} and {target}', {
+              running: report.runningTag,
+              target: report.target,
+            })
+          : t('Breaking changes')
+      }
       description={
         hasNewer
           ? t(
-              'Breaking changes from {running} to {target} that apply to this instance, most severe first.',
-              { running: report.runningTag, target: report.target },
+              'Every breaking change in these releases, most severe first. Checks that tell which ones apply to this instance come next.',
             )
           : undefined
       }
