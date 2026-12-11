@@ -7,7 +7,6 @@ export const scrapelessApiAuth = PieceAuth.SecretText({
   required: true,
   validate: async ({ auth }) => {
     try {
-      // Validate API key format first
       const formatValidation = await ScrapelessValidator.validateApiKey(auth);
       if (!formatValidation.isValid) {
         return {
