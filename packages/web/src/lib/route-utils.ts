@@ -4,6 +4,7 @@ import { authenticationSession } from './authentication-session';
 
 export const routesThatRequireProjectId = {
   home: '/home',
+  homeAttention: '/home/attention',
   runs: '/runs',
   singleRun: '/runs/:runId',
   flows: '/flows',
