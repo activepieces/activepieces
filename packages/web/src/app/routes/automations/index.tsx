@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button';
 import { useAgentsNavVisible } from '@/features/agents';
 import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
 import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
-import { useAutomationsAssistantAskContext } from '@/features/assistant/assistant-page-contexts';
+import { useAutomationsAssistantContext } from '@/features/assistant/assistant-page-contexts';
 import { assistantActions } from '@/features/assistant/assistant-actions';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
@@ -92,7 +92,7 @@ const AutomationsPageContent = ({
   projectId: string;
   kind: AutomationsPageKind;
 }) => {
-  useAutomationsAssistantAskContext();
+  useAutomationsAssistantContext();
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
   const foldersEnabled = !embedState.hideFolders;
