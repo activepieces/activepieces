@@ -18,6 +18,16 @@ export const upgradesApi = {
       target ? { target } : undefined,
     );
   },
+  refreshReport({
+    target,
+  }: {
+    target: string | undefined;
+  }): Promise<UpgradeReport> {
+    return api.post<UpgradeReport>(
+      '/v1/upgrades/report/refresh',
+      target ? { target } : {},
+    );
+  },
   setNoteStatus({
     noteId,
     request,

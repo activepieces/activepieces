@@ -37,6 +37,31 @@ export const upgradesQueries = {
 };
 
 export const upgradesMutations = {
+  useRefreshReport: ({ target }: { target: string | undefined }) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: async ({
+        previous,
+      }: {
+        previous: UpgradeReport;
+      }): Promise<RefreshResult> => {
+        const report = await upgradesApi.refreshReport({ target });
+        return {
+          report,
+          tooSoon:
+            report.checkedAt === previous.checkedAt &&
+            report.feedFreshness.fetchedAt === previous.feedFreshness.fetchedAt,
+        };
+      },
+      onSuccess: ({ report }) => {
+        queryClient.setQueryData([...upgradesKeys.all, target ?? null], report);
+        return queryClient.invalidateQueries({
+          queryKey: upgradesKeys.all,
+          predicate: (query) => query.queryKey[1] !== (target ?? null),
+        });
+      },
+    });
+  },
   useSetNoteStatus: () => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -113,3 +138,8 @@ function optimisticRecord({
     statusChangedAt: new Date().toISOString(),
   };
 }
+
+type RefreshResult = {
+  report: UpgradeReport;
+  tooSoon: boolean;
+};
