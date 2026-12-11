@@ -56,12 +56,7 @@ export function AssistantToolBlock({
     case assistantTools.CARD_TOOLS.refusal:
       return (
         <div className="py-2">
-          <GateCard
-            part={part}
-            toolName={toolName}
-            input={input}
-            live={isStreaming}
-          />
+          <GateCard part={part} toolName={toolName} input={input} />
         </div>
       );
     case assistantTools.CARD_TOOLS.receipt:
@@ -105,12 +100,10 @@ function GateCard({
   part,
   toolName,
   input,
-  live,
 }: {
   part: AnyToolPart;
   toolName: string;
   input: Record<string, unknown>;
-  live: boolean;
 }) {
   const approveGate = useChatStoreContext((s) => s.approveGate);
   const rejectGate = useChatStoreContext((s) => s.rejectGate);
@@ -120,7 +113,7 @@ function GateCard({
     part.state === 'output-available' ? outputRecord(part.output) : null;
   const decided =
     readDecision(output) ?? (clicked === 'rejected' ? 'rejected' : null);
-  const waiting = part.state === 'input-available' && live && decided === null;
+  const waiting = part.state === 'input-available' && decided === null;
   const decision: Decision = {
     state: decided ?? (clicked === 'approved' ? 'working' : 'pending'),
     interactive: waiting && clicked === null,

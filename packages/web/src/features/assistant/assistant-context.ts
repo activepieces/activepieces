@@ -25,7 +25,8 @@ export function useAssistantContext(context: AssistantPageContext | null) {
 export function useCurrentAssistantContext(): AssistantPageContext | null {
   const entries = useAssistantContextStore((s) => s.entries);
   const dismissed = useAssistantContextStore((s) => s.dismissedKey);
-  return shownContext({ entries, dismissed });
+  const focused = useAssistantContextStore((s) => s.focused);
+  return focused ?? shownContext({ entries, dismissed });
 }
 
 function shownContext({
@@ -41,12 +42,20 @@ function shownContext({
 }
 
 function current(): AssistantPageContext | null {
-  const { entries, dismissedKey } = useAssistantContextStore.getState();
-  return shownContext({ entries, dismissed: dismissedKey });
+  const { entries, dismissedKey, focused } = useAssistantContextStore.getState();
+  return focused ?? shownContext({ entries, dismissed: dismissedKey });
+}
+
+function focus(context: AssistantPageContext | null): void {
+  useAssistantContextStore.setState({ focused: context });
 }
 
 function dismiss(): void {
-  const { entries } = useAssistantContextStore.getState();
+  const { entries, focused } = useAssistantContextStore.getState();
+  if (focused) {
+    useAssistantContextStore.setState({ focused: null });
+    return;
+  }
   const context = entries[entries.length - 1]?.context;
   if (context)
     useAssistantContextStore.setState({ dismissedKey: keyOf(context) });
@@ -58,7 +67,7 @@ function takeOutgoing(): AssistantOutgoingContext {
     page: current(),
     mentions: useAssistantContextStore.getState().pendingMentions,
   };
-  useAssistantContextStore.setState({ pendingMentions: [] });
+  useAssistantContextStore.setState({ pendingMentions: [], focused: null });
   return outgoing;
 }
 
@@ -125,10 +134,17 @@ const useAssistantContextStore = create<{
   entries: ContextEntry[];
   dismissedKey: string | null;
   pendingMentions: AssistantMention[];
-}>(() => ({ entries: [], dismissedKey: null, pendingMentions: [] }));
+  focused: AssistantPageContext | null;
+}>(() => ({
+  entries: [],
+  dismissedKey: null,
+  pendingMentions: [],
+  focused: null,
+}));
 
 export const assistantContextUtils = {
   current,
+  focus,
   dismiss,
   takeOutgoing,
   addMention,
@@ -150,8 +166,10 @@ export type AssistantContextKind =
   | 'tables'
   | 'table'
   | 'connections'
+  | 'connection'
   | 'settings'
   | 'agent'
+  | 'chat'
   | 'page';
 
 export type AssistantPageContext = {
