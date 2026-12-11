@@ -49,6 +49,7 @@ import {
   useAssistantShortcut,
 } from './shell/assistant-column';
 import { PhoneTabBar } from './shell/phone-tab-bar';
+import { useAssistantInSharedColumn } from './shell/right-column';
 import { ShellHeader } from './shell/shell-header';
 import { AppSidebar, ShellSidebarProvider } from './sidebar/app-sidebar';
 
@@ -111,6 +112,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isBuilder = handle.shell === 'builder';
   const isProject = handle.shell === 'project';
   const pageRef = usePageScrollReset();
+  const assistantInBuilderColumn = useAssistantInSharedColumn() && isBuilder;
   useAssistantShortcut(assistantAvailable && !embedded);
 
   if (isPlatform && !isPlatformAdmin) {
@@ -165,7 +167,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                     </Suspense>
                   </div>
                 </div>
-                {showAssistant && !phone && (
+                {showAssistant && !phone && !assistantInBuilderColumn && (
                   <AssistantBoundary>
                     <AssistantColumn />
                   </AssistantBoundary>
