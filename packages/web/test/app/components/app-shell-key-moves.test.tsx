@@ -15,10 +15,6 @@ const passThrough = vi.hoisted(
 );
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
-vi.mock('@/app/components/chat-panel/chat-window', () => ({
-  ChatPanel: () => null,
-  useChatWidth: () => 'closed',
-}));
 vi.mock('@/app/components/allow-logged-in-user-only-guard', () => ({
   AllowOnlyLoggedInUserOnlyGuard: passThrough,
 }));
@@ -29,14 +25,17 @@ vi.mock('@/app/components/global-search/global-search-context', () => ({
   GlobalSearchProvider: passThrough,
 }));
 vi.mock('@/app/components/sidebar/app-sidebar', () => ({
+  ShellSidebarProvider: passThrough,
   AppSidebar: () => null,
 }));
-vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
-  ChatContentColumn: passThrough,
-  PageSkeleton: () => null,
+vi.mock('@/app/components/shell/assistant-column', () => ({
+  AssistantColumn: () => null,
+  AssistantSheet: () => null,
+  AssistantFab: () => null,
+  useAssistantShortcut: () => undefined,
 }));
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => null,
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => false,
 }));
 vi.mock('@/components/ui/sidebar-shadcn', () => ({
   SidebarInset: passThrough,
@@ -73,7 +72,7 @@ afterEach(() => {
 });
 
 describe('AppShell', () => {
-  it('watches key presses on admin pages, where the chat is off', () => {
+  it('watches key presses on admin pages, where the Assistant is off', () => {
     const watch = vi.spyOn(layoutMove, 'watchKeyPresses');
     const router = createMemoryRouter(
       [

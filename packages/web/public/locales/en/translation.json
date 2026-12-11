@@ -5691,5 +5691,22 @@
   "{count} succeeded": "{count} succeeded",
   "Next {time}": "Next {time}",
   "{name} ({email}) will join {resource} and see its flows, tables and runs.": "{name} ({email}) will join {resource} and see its flows, tables and runs.",
-  "Show me the fix you prepared for {flow}": "Show me the fix you prepared for {flow}"
+  "Show me the fix you prepared for {flow}": "Show me the fix you prepared for {flow}",
+  "Hide Assistant": "Hide Assistant",
+  "Resize Assistant": "Resize Assistant",
+  "Ask or tell the Assistant to do something": "Ask or tell the Assistant to do something",
+  "Ask Assistant": "Ask Assistant",
+  "Assistant couldn't load. Your chats are safe.": "Assistant couldn't load. Your chats are safe.",
+  "Search spaces": "Search spaces",
+  "No spaces found": "No spaces found",
+  "Spaces": "Spaces",
+  "Members' work": "Members' work",
+  "Create space": "Create space",
+  "Your work": "Your work",
+  "Invite member": "Invite member",
+  "Open settings": "Open settings",
+  "Ask Assistant about \"{prompt}\"": "Ask Assistant about \"{prompt}\"",
+  "Search or ask the Assistant": "Search or ask the Assistant",
+  "Main": "Main",
+  "Step": "Step"
 }

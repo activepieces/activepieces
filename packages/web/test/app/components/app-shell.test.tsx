@@ -15,6 +15,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShellRoute } from '@/app/components/app-shell';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { shellHandles } from '@/lib/shell-handle';
 
 const template = vi.hoisted(() => {
@@ -77,6 +78,9 @@ vi.mock('@/app/components/global-search/global-search-context', () => ({
 }));
 
 vi.mock('@/app/components/sidebar/app-sidebar', () => ({
+  ShellSidebarProvider: ({ children }: React.PropsWithChildren) => (
+    <>{children}</>
+  ),
   AppSidebar: ({ mode }: { mode: string }) => {
     sidebarModes.push(mode);
     return <nav aria-label="App sidebar" />;
@@ -128,23 +132,34 @@ vi.mock('@/hooks/platform-hooks', () => ({
   },
 }));
 
-vi.mock('@/app/components/chat-panel/chat-window', () => ({
-  ChatPanel: () => {
-    if (chat.crash) throw new Error('chat crashed');
-    return <aside aria-label="Chat" />;
+vi.mock('@/app/components/shell/assistant-column', () => ({
+  AssistantColumn: () => {
+    if (chat.crash) throw new Error('assistant crashed');
+    return <aside aria-label="Assistant" />;
   },
-  ChatSheetLauncher: () => null,
-  useChatWidth: () => 'full',
-  useChatSheetLauncherShown: () => false,
-  useChatSheet: () => ({ show: () => undefined, hide: () => undefined }),
+  AssistantSheet: () => null,
+  AssistantFab: () => null,
+  useAssistantShortcut: () => undefined,
 }));
 
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => null,
+vi.mock('@/app/components/shell/shell-header', () => ({
+  ShellHeader: () => null,
 }));
 
-vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
-  ChatContentColumn: ({ children }: React.PropsWithChildren) => <>{children}</>,
+vi.mock('@/app/components/shell/phone-tab-bar', () => ({
+  PhoneTabBar: () => null,
+}));
+
+vi.mock('@/app/components/shell/right-column', () => ({
+  useAssistantInSharedColumn: () => false,
+}));
+
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => chat.on,
+}));
+
+vi.mock('@/features/workspace/lib/window-size-hooks', () => ({
+  windowSizeHooks: { useIsPhone: () => false },
 }));
 
 vi.mock('@/lib/error-reporting', () => ({
@@ -199,37 +214,49 @@ describe('AppShellRoute on a template link', () => {
   });
 });
 
-describe('AppShellRoute on the chat page', () => {
-  afterEach(cleanup);
-
-  it('shows the chat when it is on', () => {
-    chat.on = true;
-    renderAt('/chat');
-
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+describe('AppShellRoute with the Assistant', () => {
+  beforeEach(() => {
+    useAssistantPanel.setState({ open: true });
   });
 
-  it('offers a retry when the chat crashes', () => {
+  afterEach(cleanup);
+
+  it('docks the Assistant beside the page when it is on and open', () => {
+    chat.on = true;
+    renderAt('/');
+
+    expect(screen.getByText('Home')).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant' }),
+    ).toBeTruthy();
+  });
+
+  it('offers a retry when the Assistant crashes', () => {
     chat.on = true;
     chat.crash = true;
     const quiet = vi
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
-    renderAt('/chat');
+    renderAt('/');
 
     expect(screen.getByRole('alert')).toBeTruthy();
     chat.crash = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
+    expect(
+      screen.getByRole('complementary', { name: 'Assistant' }),
+    ).toBeTruthy();
     quiet.mockRestore();
   });
 
-  it('leaves the chat page when the chat is off or hidden', () => {
+  it('shows no Assistant when AI is off', () => {
     chat.on = false;
-    renderAt('/chat');
+    renderAt('/');
 
     expect(screen.getByText('Home')).toBeTruthy();
+    expect(
+      screen.queryByRole('complementary', { name: 'Assistant' }),
+    ).toBeNull();
   });
 });
 
@@ -276,7 +303,6 @@ function renderAt(path: string) {
             handle: shellHandles.templateDetails,
             element: <TemplatePage />,
           },
-          { path: '/chat', handle: shellHandles.chat, element: null },
           {
             path: '/platform/projects',
             handle: shellHandles.platform,

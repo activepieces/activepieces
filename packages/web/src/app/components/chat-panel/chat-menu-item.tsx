@@ -1,30 +1,24 @@
 import { t } from 'i18next';
+import { Sparkles } from 'lucide-react';
 
 import { Shortcut } from '@/components/custom/shortcut';
-import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-import { useChatOn } from '@/features/workspace/lib/use-chat-on';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 
-import { useChatSheet } from './chat-window';
-
-// Pages without the sidebar get their way into chat from the page's own menu.
 export function ChatMenuItem() {
-  const chatOn = useChatOn();
+  const available = useAssistantAvailable();
   const phone = windowSizeHooks.useIsPhone();
-  const sheet = useChatSheet();
-  if (!chatOn) {
+  if (!available) {
     return null;
   }
   return (
     <DropdownMenuItem
-      onSelect={() =>
-        phone ? sheet.show() : useChatPanel.getState().setOpen(true)
-      }
+      onSelect={() => useAssistantPanel.getState().setOpen(true)}
     >
-      <ChatSparkIcon className="size-4" />
-      <span>{t('Chat')}</span>
+      <Sparkles className="size-4" />
+      <span>{t('Ask Assistant')}</span>
       {!phone && (
         <Shortcut
           variant="compact"

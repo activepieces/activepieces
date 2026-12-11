@@ -5,6 +5,8 @@ import { Link, matchPath, useLocation } from 'react-router-dom';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
+import { ShellHeaderContent } from '../shell/shell-header';
+
 import { PageWidth, pageWidth } from './page-width';
 import { projectNavUtils, useProjectNavItems } from './project-nav';
 
@@ -21,7 +23,11 @@ export function ProjectPageHeader({
   const embedded = embedState.isEmbedded;
   const showNav = embedded && !embedState.hideSideNav;
 
-  if (embedded && !showNav && isNil(actions)) {
+  if (!embedded) {
+    return <ShellHeaderContent title={title} actions={actions} />;
+  }
+
+  if (!showNav && isNil(actions)) {
     return null;
   }
 
@@ -33,13 +39,7 @@ export function ProjectPageHeader({
         DASHBOARD_CONTENT_PADDING_X,
       )}
     >
-      {showNav ? (
-        <ProjectNavStrip />
-      ) : embedded ? null : (
-        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-gray-12 [text-wrap:balance]">
-          {title}
-        </h1>
-      )}
+      {showNav && <ProjectNavStrip />}
       {!isNil(actions) && (
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {actions}

@@ -58,20 +58,20 @@ describe('determineDefaultRoute', () => {
         checkAccess: allow([Permission.READ_TABLE]),
         chatEnabled: true,
       }),
-    ).toBe('/chat');
+    ).toBe('/tables');
     expect(determineDefaultRoute({ checkAccess: () => false })).toBe(
       '/settings',
     );
   });
 
-  it('skips Home when there is no current project', () => {
+  it('skips Home when there is no current project, and never lands on a chat page', () => {
     session.projectId = null;
     expect(
       determineDefaultRoute({
         checkAccess: allow([Permission.READ_FLOW]),
         chatEnabled: true,
       }),
-    ).toBe('/chat');
+    ).toBe('/flows');
     session.projectId = 'p1';
   });
 });
