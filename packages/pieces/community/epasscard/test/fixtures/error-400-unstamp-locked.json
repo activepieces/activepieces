@@ -1,0 +1,6 @@
+{
+  "status": 400,
+  "code": "UNSTAMP_LOCKED",
+  "message": "This card does not allow unstamping",
+  "errors": []
+}

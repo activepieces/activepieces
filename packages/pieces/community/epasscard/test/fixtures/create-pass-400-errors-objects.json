@@ -1,0 +1,8 @@
+{
+  "status": 400,
+  "message": "Validation failed",
+  "errors": [
+    { "field": "fields", "message": "fields must contain at least one item" },
+    { "field": "fields[0].uid" }
+  ]
+}

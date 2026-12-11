@@ -1,0 +1,4 @@
+{
+  "status": 503,
+  "message": "Webhook signing is not configured on this server"
+}

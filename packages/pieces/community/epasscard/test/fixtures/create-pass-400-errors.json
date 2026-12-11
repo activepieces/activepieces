@@ -1,0 +1,8 @@
+{
+  "status": 400,
+  "message": "Validation failed",
+  "errors": [
+    "fields[0].uid is required",
+    "fields[2]: unknown key \"name\""
+  ]
+}
