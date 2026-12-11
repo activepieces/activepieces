@@ -20,7 +20,7 @@ export const microsoftOnenote = createPiece({
   auth: microsoftOneNoteAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-onenote.png',
-  authors: ['fortunamide', 'onyedikachi-david'],
+  authors: ['fortunamide', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     createNotebookAction,
     createSectionAction,
