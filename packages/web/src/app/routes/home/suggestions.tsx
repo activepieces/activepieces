@@ -12,6 +12,7 @@ import { appConnectionsQueries } from '@/features/connections';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
 import { templatesApi } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { cn } from '@/lib/utils';
 
 import { SectionLink } from './home-section';
 
@@ -77,7 +78,15 @@ export function Suggestions({
   return (
     <section className="flex flex-col gap-3 px-4" aria-label={title}>
       <div className="flex min-h-8 items-center justify-between gap-4">
-        <h2 className="text-sm font-medium text-gray-11">{title}</h2>
+        <h2
+          className={cn(
+            onPick
+              ? 'text-sm font-medium text-gray-11'
+              : 'text-base font-semibold text-gray-12',
+          )}
+        >
+          {title}
+        </h2>
         {!onPick && (
           <SectionLink to="/templates">{t('All templates')}</SectionLink>
         )}
