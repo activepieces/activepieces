@@ -307,6 +307,9 @@
       "@activepieces/piece-clearout": [
         "packages/pieces/community/clearout/src/index.ts"
       ],
+      "@activepieces/piece-clerkfield": [
+        "packages/pieces/community/clerkfield/src/index.ts"
+      ],
       "@activepieces/piece-clickfunnels": [
         "packages/pieces/community/clickfunnels/src/index.ts"
       ],
