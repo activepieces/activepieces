@@ -112,7 +112,7 @@ function HomeContent({ projectId }: { projectId: string }) {
         )}
         {isProjectEmpty ? (
           <AutomationsEmptyState
-            kind="flow"
+            kind="automations"
             canWrite={canWriteFlows}
             isCreating={mutations.isCreating}
             onCreate={() => mutations.createFlow(undefined)}

@@ -1,15 +1,17 @@
 import { t } from 'i18next';
-import { Download, FolderInput, Trash2, X } from 'lucide-react';
+import { Download, FolderInput, Sparkles, Trash2, X } from 'lucide-react';
 
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 
-import { AutomationsKind } from '../lib/types';
+import { AutomationsPageKind } from '../lib/types';
 
 export const AutomationsSelectionBar = ({
   kind,
   selectedCount,
+  canExport,
+  onAskAssistant,
   canWrite,
   canMove,
   isMoving,
@@ -19,8 +21,10 @@ export const AutomationsSelectionBar = ({
   onExportClick,
   onClearSelection,
 }: {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   selectedCount: number;
+  canExport: boolean;
+  onAskAssistant?: () => void;
   canWrite: boolean;
   canMove: boolean;
   isMoving: boolean;
@@ -32,8 +36,7 @@ export const AutomationsSelectionBar = ({
 }) => {
   const { embedState } = useEmbedding();
   const showExport =
-    kind === 'table' ||
-    (kind === 'flow' && !embedState.hideExportAndImportFlow);
+    canExport && (kind === 'table' || !embedState.hideExportAndImportFlow);
 
   return (
     <div
@@ -53,6 +56,12 @@ export const AutomationsSelectionBar = ({
       <span className="pr-2 text-sm font-medium text-gray-12 tabular-nums">
         {t('{count} selected', { count: selectedCount })}
       </span>
+      {onAskAssistant && (
+        <Button variant="outline" size="sm" onClick={onAskAssistant}>
+          <Sparkles />
+          {t('Ask Assistant')}
+        </Button>
+      )}
       {!embedState.hideFolders && (
         <PermissionNeededTooltip hasPermission={canMove}>
           <Button

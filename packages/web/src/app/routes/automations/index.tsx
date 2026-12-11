@@ -11,7 +11,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
-import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -19,7 +18,7 @@ import { ListMessage } from '@/components/custom/list-message';
 import { ViewOnlyNote } from '@/components/custom/view-only-note';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
-import { useAgentsAvailable } from '@/features/agents';
+import { useAgentsNavVisible } from '@/features/agents';
 import { DeleteAgentDialog } from '@/features/agents/delete-agent-dialog';
 import { MoveAgentDialog } from '@/features/agents/move-agent-dialog';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
@@ -31,10 +30,7 @@ import {
   automationsItemHref,
 } from '@/features/automations/components/automations-table';
 import { CreateFolderDialog } from '@/features/automations/components/create-folder-dialog';
-import {
-  CreateNewMenu,
-  createLabel,
-} from '@/features/automations/components/create-new-menu';
+import { CreateNewMenu } from '@/features/automations/components/create-new-menu';
 import { DeleteFolderDialog } from '@/features/automations/components/delete-folder-dialog';
 import {
   FolderRail,
@@ -54,7 +50,7 @@ import { useFailedRunsToday } from '@/features/automations/hooks/use-failed-runs
 import { useOwnerOptions } from '@/features/automations/hooks/use-owner-options';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
 import {
-  AutomationsKind,
+  AutomationsPageKind,
   FolderView,
   ListItem,
 } from '@/features/automations/lib/types';
@@ -66,33 +62,19 @@ import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
 import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { assistantBridge, useAssistantAvailable } from '@/lib/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
-export const AutomationsPage = ({ kind }: { kind: AutomationsKind }) => {
+export const AutomationsPage = ({ kind }: { kind: AutomationsPageKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
   const projectId = projectIdFromUrl ?? authenticationSession.getProjectId()!;
-
-  const agentsAvailable = useAgentsAvailable();
-  const content = (
+  return (
     <AutomationsPageContent
       key={`${projectId}-${kind}`}
       projectId={projectId}
       kind={kind}
     />
-  );
-  if (kind !== 'agent') {
-    return content;
-  }
-  return (
-    <LockedFeatureGuard
-      featureKey="AGENTS"
-      locked={!agentsAvailable}
-      lockTitle={t('Unlock Agents')}
-      lockDescription={t('Build an agent once, then use it in any flow.')}
-    >
-      {content}
-    </LockedFeatureGuard>
   );
 };
 
@@ -101,14 +83,20 @@ const AutomationsPageContent = ({
   kind,
 }: {
   projectId: string;
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
 }) => {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
   const foldersEnabled = !embedState.hideFolders;
 
   const { checkAccess } = useAuthorization();
-  const canWrite = checkAccess(WRITE_PERMISSION[kind]);
+  const isTables = kind === 'table';
+  const canWrite = checkAccess(
+    isTables ? Permission.WRITE_TABLE : Permission.WRITE_FLOW,
+  );
+  const canWriteAgent = checkAccess(Permission.WRITE_AGENT);
+  const agentsVisible = useAgentsNavVisible() && !isTables;
+  const assistantAvailable = useAssistantAvailable();
   const copy = pageCopy(kind);
   const canWriteFolder = checkAccess(Permission.WRITE_FOLDER);
   const canReadRuns = checkAccess(Permission.READ_RUN);
@@ -119,6 +107,8 @@ const AutomationsPageContent = ({
     setStatusFilter,
     setConnectionFilter,
     setOwnerFilter,
+    setTypeFilter,
+    setMadeByAssistant,
     folderView,
     setFolderView,
     sort,
@@ -139,6 +129,7 @@ const AutomationsPageContent = ({
   const data = useAutomationsData({
     projectId,
     kind,
+    agentsVisible,
     filters,
     folderView: view,
     pinnedIds,
@@ -157,10 +148,10 @@ const AutomationsPageContent = ({
 
   const { counts: failedCounts, range: failedRange } = useFailedRunsToday({
     projectId,
-    enabled: kind === 'flow' && canReadRuns,
+    enabled: !isTables && canReadRuns,
   });
 
-  const showOwner = kind === 'flow' && !embedState.isEmbedded;
+  const showOwner = !isTables && !embedState.isEmbedded;
   const ownerOptions = useOwnerOptions();
   const owners = useMemo(
     () => new Map(ownerOptions.map((option) => [option.value, option])),
@@ -212,19 +203,15 @@ const AutomationsPageContent = ({
     setMoveFolderId('');
   };
 
-  const handleCreate = () => {
-    switch (kind) {
-      case 'flow':
-        return mutations.createFlow(targetFolderId);
-      case 'table':
-        return mutations.createTable(targetFolderId);
-      case 'agent':
-        return mutations.createAgent(targetFolderId);
-    }
-  };
+  const handleCreate = () =>
+    isTables
+      ? mutations.createTable(targetFolderId)
+      : mutations.createFlow(targetFolderId);
+
+  const handleCreateAgent = () => mutations.createAgent(targetFolderId);
 
   const handleImport = () =>
-    kind === 'flow' ? setIsImportFlowOpen(true) : setIsImportTableOpen(true);
+    isTables ? setIsImportTableOpen(true) : setIsImportFlowOpen(true);
 
   const handleBrowseTemplates = () => {
     if (embedState.isEmbedded) {
@@ -275,6 +262,23 @@ const AutomationsPageContent = ({
   const enabledSelectedCount = selectedItems.filter(
     (item) => item.type === 'flow' && item.data.status === FlowStatus.ENABLED,
   ).length;
+  const canWriteSelection = selectedItems.every((item) =>
+    checkAccess(WRITE_PERMISSION[item.type]),
+  );
+  const askAssistant = () =>
+    assistantBridge.ask({
+      context: {
+        kind: 'automations',
+        label: t('{count, plural, =1 {1 selected item} other {# selected items}}', {
+          count: selectedCount,
+        }),
+        items: selectedItems.map((item) => ({
+          id: item.id,
+          name: item.name,
+          type: item.type,
+        })),
+      },
+    });
 
   const railProps = {
     kind,
@@ -307,6 +311,7 @@ const AutomationsPageContent = ({
         <AutomationsEmptyState
           kind={kind}
           canWrite={canWrite}
+          canWriteAgent={agentsVisible && canWriteAgent}
           isCreating={mutations.isCreating}
           onCreate={handleCreate}
           onImport={handleImport}
@@ -326,6 +331,7 @@ const AutomationsPageContent = ({
               foldersEnabled &&
               (view.type === 'all' || view.type === 'favorites'),
             owner: showOwner,
+            type: agentsVisible,
           }}
           owners={owners}
           headerState={selection.headerState}
@@ -422,7 +428,7 @@ const AutomationsPageContent = ({
           canWrite ? (
             <Button size="sm" onClick={handleCreate}>
               <Plus />
-              {createLabel(kind)}
+              {isTables ? t('Create table') : t('Create flow')}
             </Button>
           ) : undefined
         }
@@ -438,8 +444,11 @@ const AutomationsPageContent = ({
           <CreateNewMenu
             kind={kind}
             canWrite={canWrite}
+            canWriteAgent={canWriteAgent}
+            showAgents={agentsVisible}
             isCreating={mutations.isCreating}
             onCreate={handleCreate}
+            onCreateAgent={handleCreateAgent}
             onImport={handleImport}
             onSelectTemplate={handleBrowseTemplates}
           />
@@ -463,8 +472,10 @@ const AutomationsPageContent = ({
               <AutomationsSelectionBar
                 kind={kind}
                 selectedCount={selectedCount}
-                canWrite={canWrite}
-                canMove={canWrite && canWriteFolder}
+                canExport={selectedItems.some((item) => item.type !== 'agent')}
+                onAskAssistant={assistantAvailable ? askAssistant : undefined}
+                canWrite={canWriteSelection}
+                canMove={canWriteSelection && canWriteFolder}
                 isMoving={mutations.isMoving}
                 isExporting={mutations.isExporting}
                 onMoveClick={() => openMove(selectedItems)}
@@ -484,6 +495,10 @@ const AutomationsPageContent = ({
                   onStatusFilterChange={setStatusFilter}
                   onConnectionFilterChange={setConnectionFilter}
                   onOwnerFilterChange={setOwnerFilter}
+                  onTypeFilterChange={setTypeFilter}
+                  onMadeByAssistantChange={setMadeByAssistant}
+                  showTypes={agentsVisible}
+                  showMadeByAssistant={assistantAvailable && !isTables}
                   ownerOptions={ownerOptions}
                   showOwner={showOwner}
                   connections={connections?.data}
@@ -582,8 +597,8 @@ const AutomationsPageContent = ({
       <ConfirmationDeleteDialog
         open={isBulkDeleteOpen}
         onOpenChange={setIsBulkDeleteOpen}
-        title={bulkDeleteTitle({ kind, count: selectedCount })}
-        message={copy.bulkDeleteBody}
+        title={bulkDeleteCopy(selectedItems).title}
+        message={bulkDeleteCopy(selectedItems).body}
         warning={
           enabledSelectedCount > 0
             ? t(
@@ -618,7 +633,7 @@ const AutomationsPageContent = ({
         }}
       />
 
-      {kind === 'flow' && (
+      {!isTables && (
         <ImportFlowDialog
           key={targetFolderId ?? 'root-import-flow'}
           insideBuilder={false}
@@ -637,7 +652,7 @@ const AutomationsPageContent = ({
         </ImportFlowDialog>
       )}
 
-      {kind === 'table' && !embedState.hideTables && (
+      {isTables && !embedState.hideTables && (
         <ImportTableDialog
           open={isImportTableOpen}
           setIsOpen={setIsImportTableOpen}
@@ -655,67 +670,67 @@ const AutomationsPageContent = ({
   );
 };
 
-function pageCopy(kind: AutomationsKind) {
-  switch (kind) {
-    case 'flow':
-      return {
-        title: t('Flows'),
-        entity: t('flows'),
-        noMatches: t('No flows match these filters'),
-        starHint: t('Star a flow to keep it here.'),
-        allInFolders: t('Every flow is in a folder'),
-        bulkDeleteBody: t(
-          'Their versions and run history are deleted too. This can’t be undone.',
-        ),
-      };
-    case 'table':
-      return {
-        title: t('Tables'),
-        entity: t('tables'),
-        noMatches: t('No tables match this search'),
-        starHint: t('Star a table to keep it here.'),
-        allInFolders: t('Every table is in a folder'),
-        bulkDeleteBody: t(
-          'All their rows are deleted too. This can’t be undone.',
-        ),
-      };
-    case 'agent':
-      return {
-        title: t('Agents'),
-        entity: t('agents'),
-        noMatches: t('No agents match this search'),
-        starHint: t('Star an agent to keep it here.'),
-        allInFolders: t('Every agent is in a folder'),
-        bulkDeleteBody: t(
-          'Their instructions, tools and conversations are deleted too. This can’t be undone.',
-        ),
-      };
+function pageCopy(kind: AutomationsPageKind) {
+  if (kind === 'table') {
+    return {
+      title: t('Tables'),
+      entity: t('tables'),
+      noMatches: t('No tables match this search'),
+      starHint: t('Star a table to keep it here.'),
+      allInFolders: t('Every table is in a folder'),
+    };
   }
+  return {
+    title: t('Automations'),
+    entity: t('automations'),
+    noMatches: t('No automations match these filters'),
+    starHint: t('Star an automation to keep it here.'),
+    allInFolders: t('Every automation is in a folder'),
+  };
 }
 
-function bulkDeleteTitle({
-  kind,
-  count,
-}: {
-  kind: AutomationsKind;
-  count: number;
-}): string {
-  switch (kind) {
-    case 'flow':
-      return t('{count, plural, =1 {Delete 1 flow?} other {Delete # flows?}}', {
-        count,
-      });
-    case 'table':
-      return t(
+function bulkDeleteCopy(items: ListItem[]): { title: string; body: string } {
+  const count = items.length;
+  const types = new Set(items.map((item) => item.type));
+  if (types.size === 1 && types.has('table')) {
+    return {
+      title: t(
         '{count, plural, =1 {Delete 1 table?} other {Delete # tables?}}',
         { count },
-      );
-    case 'agent':
-      return t(
+      ),
+      body: t('All their rows are deleted too. This can’t be undone.'),
+    };
+  }
+  if (types.size === 1 && types.has('agent')) {
+    return {
+      title: t(
         '{count, plural, =1 {Delete 1 agent?} other {Delete # agents?}}',
         { count },
-      );
+      ),
+      body: t(
+        'Their instructions, tools and conversations are deleted too. This can’t be undone.',
+      ),
+    };
   }
+  if (types.size === 1) {
+    return {
+      title: t('{count, plural, =1 {Delete 1 flow?} other {Delete # flows?}}', {
+        count,
+      }),
+      body: t(
+        'Their versions and run history are deleted too. This can’t be undone.',
+      ),
+    };
+  }
+  return {
+    title: t(
+      '{count, plural, =1 {Delete 1 automation?} other {Delete # automations?}}',
+      { count },
+    ),
+    body: t(
+      'Flows lose their versions and run history. Agents lose their instructions, tools and conversations. This can’t be undone.',
+    ),
+  };
 }
 
 function renameTitle(target: RenameTarget | null): string {

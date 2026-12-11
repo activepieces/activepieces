@@ -96,6 +96,20 @@ describe('automationsUtils.filterItems', () => {
   });
 });
 
+describe('automationsUtils.isMadeByAssistant', () => {
+  it('reads the madeByAssistant flag from the metadata', () => {
+    const made = automationsUtils.flowToItem({
+      id: 'm',
+      folderId: null,
+      updated: '2026-01-01',
+      metadata: { madeByAssistant: true },
+      version: { displayName: 'Made' },
+    } as unknown as PopulatedFlow);
+    expect(automationsUtils.isMadeByAssistant(made)).toBe(true);
+    expect(automationsUtils.isMadeByAssistant(items[0])).toBe(false);
+  });
+});
+
 describe('automationsUtils.sortItems', () => {
   const names = (sort: 'default' | 'name-asc' | 'name-desc') =>
     automationsUtils.sortItems({ items, sort }).map((item) => item.name);

@@ -70,20 +70,19 @@ function filterItems({
   view,
   pinnedIds,
   ownerFilter,
-  nameSearch = '',
+  madeByAssistant = false,
 }: {
   items: ListItem[];
   view: FolderView;
   pinnedIds: Set<string>;
   ownerFilter: string[];
-  nameSearch?: string;
+  madeByAssistant?: boolean;
 }): ListItem[] {
   const owners = new Set(ownerFilter);
-  const needle = nameSearch.trim().toLowerCase();
   return items.filter((item) => {
-    if (needle && !item.name.toLowerCase().includes(needle)) return false;
+    if (madeByAssistant && !isMadeByAssistant(item)) return false;
     if (owners.size > 0) {
-      const ownerId = item.type === 'flow' ? item.data.ownerId : null;
+      const ownerId = item.type === 'table' ? null : item.data.ownerId;
       if (!ownerId || !owners.has(ownerId)) return false;
     }
     switch (view.type) {
@@ -97,6 +96,18 @@ function filterItems({
         return item.folderId === view.folderId;
     }
   });
+}
+
+function isMadeByAssistant(item: ListItem): boolean {
+  if (item.type === 'table') return false;
+  const metadata: unknown =
+    'metadata' in item.data ? item.data.metadata : undefined;
+  return (
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    'madeByAssistant' in metadata &&
+    metadata.madeByAssistant === true
+  );
 }
 
 function countByFolder(items: ListItem[]): Map<string, number> {
@@ -113,7 +124,9 @@ function hasActiveFilters(filters: AutomationsFilters): boolean {
     filters.searchTerm.length > 0 ||
     filters.statusFilter.length > 0 ||
     filters.connectionFilter.length > 0 ||
-    filters.ownerFilter.length > 0
+    filters.ownerFilter.length > 0 ||
+    filters.typeFilter.length > 0 ||
+    filters.madeByAssistant
   );
 }
 
@@ -186,6 +199,7 @@ export const automationsUtils = {
   sortItems,
   countByFolder,
   filterItems,
+  isMadeByAssistant,
   hasActiveFilters,
   nextSort,
   parseFolderView,

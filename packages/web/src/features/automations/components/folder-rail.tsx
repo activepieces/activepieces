@@ -35,7 +35,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-import { AutomationsKind, FolderView } from '../lib/types';
+import { AutomationsPageKind, FolderView } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export const FolderRail = ({
@@ -313,7 +313,7 @@ function FolderActionsMenu({
   );
 }
 
-function fixedViewOptions(kind: AutomationsKind) {
+function fixedViewOptions(kind: AutomationsPageKind) {
   return [
     {
       value: 'all',
@@ -336,15 +336,8 @@ function fixedViewOptions(kind: AutomationsKind) {
   ];
 }
 
-function allLabel(kind: AutomationsKind): string {
-  switch (kind) {
-    case 'flow':
-      return t('All flows');
-    case 'table':
-      return t('All tables');
-    case 'agent':
-      return t('All agents');
-  }
+function allLabel(kind: AutomationsPageKind): string {
+  return kind === 'table' ? t('All tables') : t('All automations');
 }
 
 function folderLink(folderId: string): string {
@@ -359,7 +352,7 @@ const ROW_BASE =
 const ALL_VALUE = 'all';
 
 type FolderRailProps = {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   folders: FolderDto[];
   folderCounts: Map<string, number>;
   isLoading: boolean;

@@ -12,8 +12,10 @@ import { tablesApi } from '@/features/tables/api/tables-api';
 
 import { automationsAgentsApi } from '../api/agents-list';
 import {
+  AutomationType,
   AutomationsFilters,
   AutomationsKind,
+  AutomationsPageKind,
   AutomationsSort,
   FolderView,
   ListItem,
@@ -23,6 +25,7 @@ import { automationsUtils, ROOT_ITEMS_LIMIT } from '../lib/utils';
 export function useAutomationsData({
   projectId,
   kind,
+  agentsVisible,
   filters,
   folderView,
   pinnedIds,
@@ -32,7 +35,8 @@ export function useAutomationsData({
   foldersEnabled,
 }: {
   projectId: string;
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
+  agentsVisible: boolean;
   filters: AutomationsFilters;
   folderView: FolderView;
   pinnedIds: Set<string>;
@@ -55,33 +59,32 @@ export function useAutomationsData({
     enabled: foldersEnabled,
   });
 
-  const serverFolderId =
-    kind === 'agent'
-      ? undefined
-      : automationsUtils.serverFolderId(effectiveView);
+  const isTables = kind === 'table';
+  const wantsType = (type: AutomationType) =>
+    filters.typeFilter.length === 0 || filters.typeFilter.includes(type);
+  const flowOnlyFilters =
+    filters.statusFilter.length > 0 || filters.connectionFilter.length > 0;
+  const withFlows = isTables || wantsType('flow');
+  const withAgents =
+    !isTables && agentsVisible && wantsType('agent') && !flowOnlyFilters;
+
+  const serverFolderId = automationsUtils.serverFolderId(effectiveView);
   const nameSort = sort === 'default' ? undefined : 'NAME';
   const order =
     sort === 'name-asc' ? 'ASC' : sort === 'name-desc' ? 'DESC' : undefined;
 
-  const itemsQuery = useQuery({
-    queryKey:
-      kind === 'agent'
-        ? [QUERY_ROOT.agent, 'automations-list', projectId]
-        : [
-            QUERY_ROOT[kind],
-            projectId,
-            serverFolderId ?? 'all',
-            filters.searchTerm,
-            filters.statusFilter,
-            filters.connectionFilter,
-            sort,
-          ],
+  const primaryQuery = useQuery({
+    queryKey: [
+      isTables ? QUERY_ROOT.table : QUERY_ROOT.flow,
+      projectId,
+      serverFolderId ?? 'all',
+      filters.searchTerm,
+      filters.statusFilter,
+      filters.connectionFilter,
+      sort,
+    ],
     queryFn: async (): Promise<ListItem[]> => {
-      if (kind === 'agent') {
-        const agents = await automationsAgentsApi.listAll({ projectId });
-        return agents.map(automationsUtils.agentToItem);
-      }
-      if (kind === 'flow') {
+      if (!isTables) {
         const flows = await flowsApi.list({
           projectId,
           folderId: serverFolderId,
@@ -116,43 +119,60 @@ export function useAutomationsData({
     staleTime: STALE_TIME,
     refetchOnMount: 'always',
     placeholderData: keepPreviousData,
+    enabled: withFlows,
   });
 
-  const loadedItems = itemsQuery.data;
-  const visibleItems = useMemo(
-    () =>
-      automationsUtils.sortItems({
-        items: automationsUtils.filterItems({
-          items: loadedItems ?? [],
-          view: effectiveView,
-          pinnedIds,
-          ownerFilter: filters.ownerFilter,
-          nameSearch: kind === 'agent' ? filters.searchTerm : '',
-        }),
-        sort,
+  const agentsQuery = useQuery({
+    queryKey: [QUERY_ROOT.agent, 'automations-list', projectId],
+    queryFn: async (): Promise<ListItem[]> => {
+      const agents = await automationsAgentsApi.listAll({ projectId });
+      return agents.map(automationsUtils.agentToItem);
+    },
+    staleTime: STALE_TIME,
+    refetchOnMount: 'always',
+    enabled: withAgents,
+  });
+
+  const primaryItems = withFlows ? primaryQuery.data : EMPTY;
+  const agentItems = withAgents ? agentsQuery.data : EMPTY;
+  const visibleItems = useMemo(() => {
+    const matchingAgents = (agentItems ?? []).filter((item) =>
+      item.name.toLowerCase().includes(filters.searchTerm.trim().toLowerCase()),
+    );
+    return automationsUtils.sortItems({
+      items: automationsUtils.filterItems({
+        items: [...(primaryItems ?? []), ...matchingAgents],
+        view: effectiveView,
+        pinnedIds,
+        ownerFilter: filters.ownerFilter,
+        madeByAssistant: filters.madeByAssistant,
       }),
-    [
-      loadedItems,
-      effectiveView,
-      pinnedIds,
-      filters.ownerFilter,
-      filters.searchTerm,
-      kind,
       sort,
-    ],
-  );
+    });
+  }, [
+    primaryItems,
+    agentItems,
+    effectiveView,
+    pinnedIds,
+    filters.ownerFilter,
+    filters.madeByAssistant,
+    filters.searchTerm,
+    sort,
+  ]);
 
   const folderCounts = useMemo(() => {
-    if (kind === 'agent') {
-      return automationsUtils.countByFolder(loadedItems ?? []);
+    const agentCounts = automationsUtils.countByFolder(agentItems ?? []);
+    if (!withFlows) {
+      return agentCounts;
     }
     return new Map(
       (foldersQuery.data ?? []).map((folder) => [
         folder.id,
-        kind === 'flow' ? folder.numberOfFlows : folder.numberOfTables,
+        (isTables ? folder.numberOfTables : folder.numberOfFlows) +
+          (agentCounts.get(folder.id) ?? 0),
       ]),
     );
-  }, [kind, loadedItems, foldersQuery.data]);
+  }, [withFlows, isTables, agentItems, foldersQuery.data]);
 
   const pageItems = automationsUtils.paginate({
     items: visibleItems,
@@ -169,6 +189,11 @@ export function useAutomationsData({
     ]);
   }, [queryClient]);
 
+  const queries = [
+    withFlows ? primaryQuery : null,
+    withAgents ? agentsQuery : null,
+  ].filter((query) => query !== null);
+
   return {
     folders: foldersQuery.data ?? [],
     folderCounts,
@@ -176,11 +201,11 @@ export function useAutomationsData({
     isFoldersReady: foldersEnabled && foldersQuery.isSuccess,
     items: pageItems,
     totalItems: visibleItems.length,
-    isTruncated: (loadedItems?.length ?? 0) >= ROOT_ITEMS_LIMIT,
-    isLoading: itemsQuery.isLoading,
-    isFetching: itemsQuery.isFetching,
-    isError: itemsQuery.isLoadingError,
-    isPlaceholderData: itemsQuery.isPlaceholderData,
+    isTruncated: (primaryItems?.length ?? 0) >= ROOT_ITEMS_LIMIT,
+    isLoading: queries.some((query) => query.isLoading),
+    isFetching: queries.some((query) => query.isFetching),
+    isError: queries.some((query) => query.isLoadingError),
+    isPlaceholderData: primaryQuery.isPlaceholderData,
     invalidateAll,
   };
 }
@@ -190,6 +215,7 @@ function isFlowStatus(value: string): value is FlowStatus {
 }
 
 const STALE_TIME = 30_000;
+const EMPTY: ListItem[] = [];
 const QUERY_ROOT: Record<AutomationsKind, string> = {
   flow: 'root-flows',
   table: 'root-tables',

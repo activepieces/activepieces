@@ -4,10 +4,13 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  Bot,
   CircleCheck,
   CircleDashed,
   CircleX,
+  Sparkles,
   Star,
+  Workflow,
 } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -38,7 +41,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { HandlerFlowStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
-import { AutomationsKind, AutomationsSort, ListItem } from '../lib/types';
+import { AutomationsPageKind, AutomationsSort, ListItem } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export function automationsItemHref(item: ListItem): string {
@@ -81,11 +84,12 @@ export const AutomationsTable = ({
 }: AutomationsTableProps) => {
   const folderNames = new Map(folders.map((f) => [f.id, f.displayName]));
   const SortIcon = SORT_ICONS[sort];
+  const isTables = kind === 'table';
   const colCount =
     3 +
     (columns.folder ? 1 : 0) +
-    (kind === 'flow' && columns.owner ? 1 : 0) +
-    (kind === 'table' ? 0 : 1);
+    (!isTables && columns.owner ? 1 : 0) +
+    (isTables ? 0 : 1);
 
   const folderLabel = (item: ListItem) =>
     item.folderId
@@ -124,7 +128,7 @@ export const AutomationsTable = ({
             {columns.folder && (
               <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
             )}
-            {kind === 'flow' && columns.owner && (
+            {!isTables && columns.owner && (
               <TableHead className={cn(FIT_HEAD, 'hidden xl:table-cell')}>
                 {t('Owner')}
               </TableHead>
@@ -132,11 +136,10 @@ export const AutomationsTable = ({
             <TableHead className={cn(FIT_HEAD, 'text-right')}>
               {t('Updated')}
             </TableHead>
-            {kind === 'flow' && (
-              <TableHead className={FIT_HEAD}>{t('On')}</TableHead>
-            )}
-            {kind === 'agent' && (
-              <TableHead className={FIT_HEAD}>{t('Status')}</TableHead>
+            {!isTables && (
+              <TableHead className={FIT_HEAD}>
+                {columns.type ? t('Status') : t('On')}
+              </TableHead>
             )}
             <TableHead
               className="w-12 min-w-12 pr-4 last:pr-4"
@@ -176,6 +179,7 @@ export const AutomationsTable = ({
                         pinned={isPinned(item.id)}
                         onTogglePin={() => onTogglePin(item.id)}
                         onOpen={onOpen}
+                        showType={columns.type}
                         failedBadge={
                           item.type === 'flow' && (
                             <FailedBadge
@@ -195,7 +199,7 @@ export const AutomationsTable = ({
                         />
                       </TableCell>
                     )}
-                    {item.type === 'flow' && columns.owner && (
+                    {item.type !== 'table' && columns.owner && (
                       <TableCell className="hidden px-2 xl:table-cell">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
@@ -255,6 +259,7 @@ export const AutomationsTable = ({
                       pinned={isPinned(item.id)}
                       onTogglePin={() => onTogglePin(item.id)}
                       onOpen={onOpen}
+                      showType={columns.type}
                       compact
                     />
                     <div className="flex min-w-0 items-center gap-2 text-xs text-gray-11">
@@ -298,6 +303,7 @@ export function NameCell({
   onTogglePin,
   onOpen,
   failedBadge,
+  showType = false,
   compact = false,
 }: {
   item: ListItem;
@@ -305,6 +311,7 @@ export function NameCell({
   onTogglePin: () => void;
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   failedBadge?: ReactNode;
+  showType?: boolean;
   compact?: boolean;
 }) {
   const href = automationsItemHref(item);
@@ -335,6 +342,7 @@ export function NameCell({
           {pinned ? t('Remove from favorites') : t('Add to favorites')}
         </TooltipContent>
       </Tooltip>
+      {showType && <TypeIcon item={item} />}
       <TextWithTooltip tooltipMessage={name}>
         <Link
           to={href}
@@ -361,10 +369,14 @@ export function NameCell({
           className="relative z-10 flex shrink-0 gap-0.5"
         />
       )}
-      {item.type === 'flow' && (
-        <span className="relative z-10 shrink-0">
-          <FlowCreatedByBadge createdBy={item.data.createdBy} />
-        </span>
+      {automationsUtils.isMadeByAssistant(item) ? (
+        <MadeByAssistantBadge />
+      ) : (
+        item.type === 'flow' && (
+          <span className="relative z-10 shrink-0">
+            <FlowCreatedByBadge createdBy={item.data.createdBy} />
+          </span>
+        )
       )}
       {failedBadge}
       {item.type === 'agent' && !compact && item.data.toolCount > 0 && (
@@ -377,6 +389,43 @@ export function NameCell({
         </div>
       )}
     </div>
+  );
+}
+
+function TypeIcon({ item }: { item: ListItem }) {
+  const isAgent = item.type === 'agent';
+  const Icon = isAgent ? Bot : Workflow;
+  const label = isAgent ? t('Agent') : t('Flow');
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={label}
+          className="relative z-10 flex size-4 shrink-0 items-center justify-center text-gray-11"
+        >
+          <Icon className="size-4" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function MadeByAssistantBadge() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          role="img"
+          aria-label={t('Made by Assistant')}
+          className="relative z-10 inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-gray-3 text-gray-11"
+        >
+          <Sparkles className="size-3.5" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('Made by Assistant')}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -505,11 +554,11 @@ type OwnerInfo = { label: string; icon?: ReactNode };
 type FailedRange = { since: string; until: string };
 
 type AutomationsTableProps = {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   items: ListItem[];
   isLoading: boolean;
   folders: FolderDto[];
-  columns: { folder: boolean; owner: boolean };
+  columns: { folder: boolean; owner: boolean; type: boolean };
   owners: Map<string, OwnerInfo>;
   headerState: boolean | 'indeterminate';
   isSelected: (item: ListItem) => boolean;

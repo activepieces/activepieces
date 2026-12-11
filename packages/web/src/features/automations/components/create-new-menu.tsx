@@ -1,10 +1,11 @@
 import { t } from 'i18next';
 import {
   ChevronDown,
+  Bot,
   LayoutTemplate,
   Loader2,
-  MessageSquare,
   Plus,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { ReactNode, useState } from 'react';
@@ -15,6 +16,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
@@ -27,32 +30,38 @@ import {
 } from '@/components/ui/tooltip';
 
 import { useAgentChatStarters } from '../hooks/use-agent-chat-starters';
-import { AutomationsKind } from '../lib/types';
+import { AutomationsPageKind } from '../lib/types';
 
 export const CreateNewMenu = ({
   kind,
   canWrite,
+  canWriteAgent,
+  showAgents,
   isCreating,
   onCreate,
+  onCreateAgent,
   onImport,
   onSelectTemplate,
 }: {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   canWrite: boolean;
+  canWriteAgent: boolean;
+  showAgents: boolean;
   isCreating: boolean;
   onCreate: () => void;
+  onCreateAgent: () => void;
   onImport: () => void;
   onSelectTemplate: () => void;
 }) => {
   const { embedState } = useEmbedding();
   const [isOpen, setIsOpen] = useState(false);
   const chat = useAgentChatStarters();
-  const showImport =
-    kind === 'table' ||
-    (kind === 'flow' && !embedState.hideExportAndImportFlow);
+  const isTable = kind === 'table';
+  const showImport = isTable || !embedState.hideExportAndImportFlow;
+  const agentItems = !isTable && showAgents && canWriteAgent;
   const label = createLabel(kind);
 
-  if (!canWrite) {
+  if (!canWrite && !agentItems) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
@@ -85,75 +94,82 @@ export const CreateNewMenu = ({
           <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <MenuItem
-          disabled={isCreating}
-          loading={isCreating}
-          icon={<Plus />}
-          label={t('From scratch')}
-          onSelect={onCreate}
-        />
-        {kind === 'flow' && (
-          <MenuItem
-            disabled={isCreating}
-            icon={<LayoutTemplate />}
-            label={t('From template')}
-            onSelect={onSelectTemplate}
-            closeOnSelect
-          />
+      <DropdownMenuContent align="end" className="w-56">
+        {canWrite && (
+          <>
+            {!isTable && agentItems && (
+              <DropdownMenuLabel>{t('Flow')}</DropdownMenuLabel>
+            )}
+            <MenuItem
+              disabled={isCreating}
+              loading={isCreating}
+              icon={<Plus />}
+              label={t('From scratch')}
+              onSelect={onCreate}
+            />
+            {!isTable && (
+              <MenuItem
+                disabled={isCreating}
+                icon={<LayoutTemplate />}
+                label={t('From template')}
+                onSelect={onSelectTemplate}
+                closeOnSelect
+              />
+            )}
+            {showImport && (
+              <MenuItem
+                disabled={isCreating}
+                icon={<Upload />}
+                label={isTable ? t('Import table') : t('Import flow')}
+                onSelect={onImport}
+                closeOnSelect
+              />
+            )}
+          </>
         )}
-        {kind === 'agent' && chat.starters.length > 0 && (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={isCreating}>
-              <MessageSquare />
-              {t('Build with Chat')}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-56">
-              {chat.starters.map((starter) => (
-                <DropdownMenuItem
-                  key={starter}
-                  onSelect={() => chat.askChat(starter)}
-                >
-                  {starter}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        {showImport && (
-          <MenuItem
-            disabled={isCreating}
-            icon={<Upload />}
-            label={kind === 'flow' ? t('Import flow') : t('Import table')}
-            onSelect={onImport}
-            closeOnSelect
-          />
+        {agentItems && (
+          <>
+            {canWrite && <DropdownMenuSeparator />}
+            <DropdownMenuLabel>{t('Agent')}</DropdownMenuLabel>
+            <MenuItem
+              disabled={isCreating}
+              icon={<Bot />}
+              label={t('Write instructions')}
+              onSelect={onCreateAgent}
+            />
+            {chat.starters.length > 0 && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={isCreating}>
+                  <Sparkles />
+                  {t('Build with Assistant')}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-56">
+                  {chat.starters.map((starter) => (
+                    <DropdownMenuItem
+                      key={starter}
+                      onSelect={() => chat.askChat(starter)}
+                    >
+                      {starter}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 };
 
-export function createLabel(kind: AutomationsKind): string {
-  switch (kind) {
-    case 'flow':
-      return t('Create flow');
-    case 'table':
-      return t('Create table');
-    case 'agent':
-      return t('Create agent');
-  }
+export function createLabel(kind: AutomationsPageKind): string {
+  return kind === 'table' ? t('Create table') : t('Create');
 }
 
-export function deniedLabel(kind: AutomationsKind): string {
-  switch (kind) {
-    case 'flow':
-      return t('Only project editors can create flows');
-    case 'table':
-      return t('Only project editors can create tables');
-    case 'agent':
-      return t('Only project editors can create agents');
-  }
+export function deniedLabel(kind: AutomationsPageKind): string {
+  return kind === 'table'
+    ? t('Only project editors can create tables')
+    : t('Only project editors can create flows');
 }
 
 function MenuItem({
