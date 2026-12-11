@@ -93,9 +93,7 @@ export function NeedsAttention({
 
   const fixes = aiOn ? inbox.data?.proposedFixes ?? [] : [];
   const questions = aiOn ? inbox.data?.aiQuestions ?? [] : [];
-  const accessRequests = access.members
-    ? inbox.data?.accessRequests ?? []
-    : [];
+  const accessRequests = access.members ? inbox.data?.accessRequests ?? [] : [];
   const failedFlows = access.runs ? groupFailedRuns(failed.runs) : [];
   const failingFlowIds = new Set(failedFlows.map((item) => item.flowId));
   const fixFor = (flowId: string) => fixes.find((fix) => fix.flowId === flowId);
@@ -147,11 +145,13 @@ export function NeedsAttention({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => fixWithAssistant({
+          onClick={() =>
+            fixWithAssistant({
               runId: item.latest.id,
               flowName,
               hasFix: !!fix,
-            })}
+            })
+          }
         >
           {fix ? t('Review fix') : t('Fix')}
         </Button>
