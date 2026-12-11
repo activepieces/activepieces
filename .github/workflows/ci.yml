@@ -1,18 +1,20 @@
 name: CI
 on:
   pull_request:
+  merge_group:
 
 permissions:
   actions: read
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
   # turbo --affected diffs against this ref. CI checkouts have origin/<base> but no local main.
-  TURBO_SCM_BASE: origin/${{ github.base_ref }}
+  # merge_group events carry no base_ref; the queue only runs on main.
+  TURBO_SCM_BASE: origin/${{ github.base_ref || 'main' }}
   TURBO_TELEMETRY_DISABLED: "1"
 
 jobs:
@@ -235,3 +237,21 @@ jobs:
       - name: Run tool-search integration tests on Postgres
         working-directory: packages/server/api
         run: npx vitest run test/integration/ce/tool-search --bail 1 --passWithNoTests=false --no-file-parallelism
+
+  # The one check the main ruleset requires, for PRs and merge-queue groups alike. Skipped jobs
+  # pass; a failed or cancelled one fails it. Requiring the jobs themselves would stall the queue
+  # whenever a job is skipped, because a skipped matrix job never reports its expanded name.
+  ci-result:
+    name: CI result
+    runs-on: ubuntu-latest
+    needs: [changes, lint, build-test, api-tests, tool-search-postgres]
+    if: always()
+    steps:
+      - name: Fail if any job failed or was cancelled
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          if echo "$RESULTS" | jq -e 'any(. == "failure" or . == "cancelled")' > /dev/null; then
+            exit 1
+          fi
