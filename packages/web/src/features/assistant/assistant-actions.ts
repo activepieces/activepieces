@@ -1,6 +1,9 @@
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
-import { AssistantPageContext, assistantContextUtils } from './assistant-context';
+import {
+  AssistantPageContext,
+  assistantContextUtils,
+} from './assistant-context';
 import { useAssistantPanel } from './assistant-panel-store';
 
 function ask({

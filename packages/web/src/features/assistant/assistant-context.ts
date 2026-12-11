@@ -42,7 +42,8 @@ function shownContext({
 }
 
 function current(): AssistantPageContext | null {
-  const { entries, dismissedKey, focused } = useAssistantContextStore.getState();
+  const { entries, dismissedKey, focused } =
+    useAssistantContextStore.getState();
   return focused ?? shownContext({ entries, dismissed: dismissedKey });
 }
 
