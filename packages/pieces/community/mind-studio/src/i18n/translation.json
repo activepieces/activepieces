@@ -1,5 +1,6 @@
 {
   "Run MindStudio workflows and get AI results.": "Run MindStudio workflows and get AI results.",
+  "API Key": "API Key",
   "Your MindStudio API key (Bearer token).": "Your MindStudio API key (Bearer token).",
   "Run Workflow": "Run Workflow",
   "Run a workflow from your MindStudio app and start a thread.": "Run a workflow from your MindStudio app and start a thread.",

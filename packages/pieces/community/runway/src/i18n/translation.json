@@ -1,5 +1,6 @@
 {
   "AI-powered content generation platform for creating high-quality images and videos using text prompts": "AI-powered content generation platform for creating high-quality images and videos using text prompts",
+  "API Key": "API Key",
   "1. Sign in to the [Runway developer portal](https://dev.runwayml.com).\n2. Open **API Keys** and create a key.\n3. Copy the key and paste it here.": "1. Sign in to the [Runway developer portal](https://dev.runwayml.com).\n2. Open **API Keys** and create a key.\n3. Copy the key and paste it here.",
   "Generate Image From Text": "Generate Image From Text",
   "Generate Video From Image": "Generate Video From Image",
@@ -39,6 +40,8 @@
   "Content moderation settings (not available for veo3)": "Content moderation settings (not available for veo3)",
   "The Task ID returned by a Generate Image or Generate Video step.": "The Task ID returned by a Generate Image or Generate Video step.",
   "Save the generated files to the flow once the task has succeeded.": "Save the generated files to the flow once the task has succeeded.",
+  "https://example.com/frame.jpg": "https://example.com/frame.jpg",
+  "e.g. 3f2a8c1e-5b7d-4e9a-9c61-0d2f4b8e7a15": "e.g. 3f2a8c1e-5b7d-4e9a-9c61-0d2f4b8e7a15",
   "Gen4 Image": "Gen4 Image",
   "Gen4 Image Turbo": "Gen4 Image Turbo",
   "HD Landscape (1920x1080)": "HD Landscape (1920x1080)",
@@ -64,6 +67,14 @@
   "Veo3": "Veo3",
   "First Frame": "First Frame",
   "Last Frame": "Last Frame",
+  "Best quality": "Best quality",
+  "Fastest": "Fastest",
+  "Fast": "Fast",
+  "Balanced": "Balanced",
+  "By Google": "By Google",
+  "Tag": "Tag",
+  "HTTPS link or data URI of the image.": "HTTPS link or data URI of the image.",
+  "3–16 letters, numbers or underscores, starting with a letter.": "3–16 letters, numbers or underscores, starting with a letter.",
   "Prompt and References": "Prompt and References",
   "Starting Image": "Starting Image"
 }

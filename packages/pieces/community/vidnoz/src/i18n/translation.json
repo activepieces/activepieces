@@ -1,5 +1,6 @@
 {
   "AI video generation platform": "AI video generation platform",
+  "API Key": "API Key",
   "Enter your Vidnoz API Key. You can get this from your Vidnoz account under API Credentials.": "Enter your Vidnoz API Key. You can get this from your Vidnoz account under API Credentials.",
   "Generate Video with Avatar": "Generate Video with Avatar",
   "Generate Video with Template": "Generate Video with Template",
@@ -31,6 +32,11 @@
   "Silence": "Silence",
   "Solid color": "Solid color",
   "Image or video": "Image or video",
+  "TTS Voice ID": "TTS Voice ID",
+  "TTS Text": "TTS Text",
+  "Audio Asset ID": "Audio Asset ID",
+  "Audio URL": "Audio URL",
+  "Silence Duration (seconds)": "Silence Duration (seconds)",
   "New Generated Video": "New Generated Video",
   "Triggers when a new generated video appears in your Vidnoz account.": "Triggers when a new generated video appears in your Vidnoz account.",
   "Limit": "Limit",
