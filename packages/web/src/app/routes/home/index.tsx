@@ -8,7 +8,6 @@ import { useNavigate } from 'react-router-dom';
 
 import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { useAssistantContext } from '@/features/assistant/assistant-context';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
