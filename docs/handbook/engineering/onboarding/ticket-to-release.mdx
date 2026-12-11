@@ -1,0 +1,165 @@
+---
+title: "Ticket to Release"
+icon: "route"
+---
+
+This page shows how a change goes from a Linear ticket to Cloud and to self-hosted, and what you do at each step. One rule holds it together: every change gets a test at each step, and self-hosted gets only what Cloud proved.
+
+```
+ Your part, before the merge      The machine's part, after the merge
+┌────────┐   ┌────┐   ┌─────────┐   ┌───────┐   ┌─────────────┐
+│ Ticket │ → │ PR │ → │ Staging │ → │ Cloud │ → │ Self-hosted │
+└────────┘   └────┘   └─────────┘   └───────┘   └─────────────┘
+```
+
+| Step | What happens |
+|---|---|
+| Ticket | A Feature or Bug template. Each acceptance criterion names its E2E test. A project has a Co-Owner. |
+| PR | Names its ticket. In a co-owned project, the Co-Owner reviews it. |
+| Staging | Every merge to `main` deploys. |
+| Cloud | The Cloud gate checks the newest staging commit, Sunday to Wednesday. One person approves. |
+| Self-hosted | Cloud's tested image, 7 or more days later, every other Tuesday. |
+
+Each deploy adds a Linear release to the tickets it ships: **Staging**, **Cloud** and **Self-hosted**. Nobody types them; the deploy jobs sync them. Read the ticket's releases before you tell a customer that a fix is released.
+
+## Your part, before the merge
+
+### 1. Every PR names its ticket
+
+- Write `Fixes ENG-123` on the last PR of a ticket, and `Refs ENG-123` on an earlier one. `Fixes` closes the ticket at merge.
+- The `Linear ticket check` workflow fails a PR that is not a draft and names no ticket, or names one that does not exist or is canceled.
+- Make tickets from the **Feature** or **Bug** template. Both have `Problem`, `Acceptance criteria` and `Decisions`.
+- AI agents follow the same rules as people.
+
+### 2. Every acceptance criterion names its E2E test
+
+Each criterion ends with ``E2E: `<test title>` `` or `no-e2e: <reason>`:
+
+```md
+## Acceptance criteria
+- AC-1: A member renames a flow from the flow list. E2E: `renames a flow from the list`
+- AC-2: The new name shows in the audit log. no-e2e: covered by an API test
+```
+
+- An E2E test is a Playwright browser test that clicks through the real app. See [E2E Tests](/handbook/engineering/playbooks/e2e-tests).
+- A ticket with any `no-e2e` criterion carries the `no-e2e` label, so the gaps are visible.
+- The criteria are the contract for done. The Cloud gate runs the tests, so a green gate means each criterion in the cut passed. There is no separate sign-off.
+
+### 3. Every project gets a Co-Owner
+
+A Linear project with a label from the `Co-Owner` group gets a second engineer, who co-writes the scope, approves it and reviews every PR.
+
+1. **Idea**: the PM brings a problem.
+2. **Scope**: the Owner and the Co-Owner write `AC-1`, `AC-2`… with the PM.
+3. **Approach note**: the Owner posts it in Discord `#questions`. The review window is 1 business day.
+4. **Scope approved**: the Co-Owner moves the project to **Ready for Development**. Nobody builds before this, people or agents.
+5. **Build**: the `Linear ticket check` requests the Co-Owner's review on each PR.
+6. **Demo** (optional): the Owner shows the work on staging after standup. Ideas that change a criterion go back through the Co-Owner; the rest become follow-up tickets.
+
+| Role | Does |
+|---|---|
+| PM | Brings the problem. Agrees the acceptance criteria before the build. |
+| Owner | Scopes and builds. The project lead in Linear. |
+| Co-Owner | Co-writes the scope, approves it, reviews every PR. |
+| Area lead | Names Co-Owners. Breaks a tie in 1 business day. |
+
+No Co-Owner, and round-robin review, for a bug, a support issue, a hotfix, work that fits one PR, or a rushed feature (a project with no Co-Owner label). Every other check stays. Details, templates and edge cases: [Project Co-Ownership](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/project-co-ownership.md).
+
+### 4. Discuss in #questions, not in DMs
+
+Product and business questions about a ticket go to the Discord `#questions` forum, one post per ticket.
+
+- `/ask <ticket>` opens the ticket's post, or adds to it, and links it to the ticket.
+- `/decide` saves the decision on the ticket and marks the post **Resolved**.
+- To let your agents ask, read and decide, run `/mcp-token` once and run the command it shows. The token acts as you: never paste it anywhere.
+
+Discord keeps the discussion; Linear keeps the decision. See [Discord Questions](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/discord-questions.md).
+
+## The machine's part, after the merge
+
+### Staging: every merge
+
+Each merge to `main` builds a `version.sha.beta` image and deploys it to staging. There is no freeze.
+
+### Cloud gate: Sunday to Wednesday, 8 AM UTC
+
+| | Step | What happens |
+|---|---|---|
+| 1 | Cut | Takes the newest `main` commit that staging deployed. |
+| 2 | Check | Runs the E2E matrix, the upgrade test and the benchmark on that commit's staging image. |
+| 3 | Approve | The release captain sees the tickets and the new migrations, and approves. |
+| 4 | Deploy | The canary hosts, then the fleet, minutes apart. The same image. |
+| 5 | Record | A Linear **Cloud** release on each ticket. |
+
+- To ship on a given day, your merge must be on staging by 8 AM UTC. A merge after Wednesday's cut waits for Sunday.
+- A red E2E matrix or upgrade test means no deploy that day. Cloud keeps its image until `main` is fixed.
+- A scheduled run needs no approval when its candidate contains what Cloud runs and adds no migration that cannot roll back.
+- Rollback is by hand with `continuous-delivery-rollback.yml`, in about 7 minutes. No migration runs down.
+- To stop the scheduled runs for a freeze or an incident, run `pause-releases.yml`.
+
+### What the gate checks
+
+| Check | What it does | Blocks the deploy |
+|---|---|---|
+| E2E matrix | Runs every spec on 4 setups: EE shared with DB storage and a code sandbox; EE split with S3 and a process sandbox; CE shared with S3; CE split with DB storage. | Yes |
+| Upgrade test | Installs the last self-hosted release, makes flows and a paused run, upgrades to the candidate, and checks that the flows run and the paused run resumes. | Yes |
+| Benchmark | Runs the candidate against the image Cloud runs now. | No, report only |
+
+A PR with the `ready-for-e2e` label runs the same matrix before the merge.
+
+### Self-hosted: every other Tuesday, 6 AM UTC
+
+`release-self-hosted.yml` takes the newest image the Cloud gate deployed 7 or more days ago, which no rollback replaced. It runs the smoke test and the CE and EE matrix on it, and the release captain approves. The same image, with the same digest, goes to Docker Hub and GHCR. There is no separate self-hosted build.
+
+- A merged change reaches self-hosted in 7 to 14 days. This is slow on purpose: most of our users self-host, and the Cloud traffic is the test.
+- After the release, a sync PR moves `main` to the next minor version. Merge it soon, or the next release fails.
+
+### Hotfix: the same road, faster
+
+1. Merge the fix into `main`.
+2. Run `continuous-delivery-cloud.yml` by hand with `hotfix_prs`, for example `17001,17005`.
+3. The gate picks only those PRs onto the commit Cloud runs, and runs the same checks and the same approval.
+
+- The rest of `main` waits for the next full run.
+- A hotfix deploy records no Linear release; the next full run does.
+- A self-hosted hotfix is a manual `release-self-hosted.yml` run in build mode, with a tag such as `0.94.1-hotfix.1`.
+- In an emergency, run the gate with `skip_tests`. If Cloud is down and that is too slow, use `emergency-cloud-deploy.yml`.
+
+Workflow details: [Releases & Deployment](/handbook/engineering/playbooks/releases) and [Release Cycle](/handbook/engineering/onboarding/release-cycle).
+
+## What we chose not to do
+
+| Rejected | Instead |
+|---|---|
+| A staging branch rebuilt each day | `main` is the only branch |
+| Release candidates cut by hand | The Cloud gate cuts one |
+| A `cloud` branch with cherry-picks | Hotfix mode picks merged PRs |
+| New Linear statuses for each step | Linear releases; Done means merged |
+| A staging freeze at night | Every merge deploys |
+| E2E against staging after each deploy | The matrix in the Cloud gate |
+| The E2E matrix on every PR | On the `ready-for-e2e` label |
+| Canary releases days ahead of the fleet | The same image, minutes before the fleet |
+| Customers test our release candidates | We test before the release |
+| A hotfix path that skips the checks | The same checks, the same approval |
+| A final review after the build | The Co-Owner reviews each PR |
+
+## Known gaps
+
+- Nothing watches Cloud after a deploy yet, so a bad deploy shows up as a customer report. A monitor bot is planned (ENG-1593).
+- No matrix setup runs `AP_EDITION=cloud`. stg-cloud gets every merge, but the gate does not read its result, so Cloud-only code (billing, credits) is not checked before Cloud.
+
+## Checklist
+
+**Engineers**
+
+1. Name the ticket in every PR.
+2. End every acceptance criterion with `E2E:` or `no-e2e:` and a reason.
+3. Ask in `#questions`, not in a DM.
+4. On staging by 8 AM UTC, Sunday to Wednesday? It ships to Cloud that day.
+5. Read the ticket's releases before you tell a customer "released".
+6. Co-Owner? Write the criteria with the Owner, then approve the scope.
+
+**Product**
+
+1. Bring the problem. Agree the acceptance criteria before the build starts.
+2. Discuss in the ticket's `#questions` post.
