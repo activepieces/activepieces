@@ -865,6 +865,7 @@ declare module '@tanstack/react-table' {
   interface TableMeta<TData extends RowData> {
     rowActions?: ((row: TData) => React.ReactNode)[];
   }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     hideBelow?: ColumnHideBelow;
   }

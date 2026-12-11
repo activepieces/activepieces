@@ -120,11 +120,7 @@ export function AssistantSheet() {
   );
 }
 
-export function AssistantToggle({
-  iconOnly = false,
-}: {
-  iconOnly?: boolean;
-}) {
+export function AssistantToggle() {
   const available = useAssistantAvailable();
   const suppressed = useAssistantToggleSuppressed();
   const open = useAssistantPanel((s) => s.open);
@@ -134,8 +130,8 @@ export function AssistantToggle({
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
-          variant={iconOnly ? 'ghost' : 'outline'}
-          size={iconOnly ? 'icon-sm' : 'sm'}
+          variant="outline"
+          size="sm"
           className="shrink-0 @max-3xl/header:size-8 @max-3xl/header:px-0"
           aria-label={t('Assistant')}
           aria-controls={ASSISTANT_COLUMN_ID}
@@ -143,9 +139,7 @@ export function AssistantToggle({
           onClick={() => useAssistantPanel.getState().setOpen(true)}
         >
           <Sparkles />
-          {!iconOnly && (
-            <span className="@max-3xl/header:hidden">{t('Assistant')}</span>
-          )}
+          <span className="@max-3xl/header:hidden">{t('Assistant')}</span>
         </Button>
       </TooltipTrigger>
       <TooltipContent>

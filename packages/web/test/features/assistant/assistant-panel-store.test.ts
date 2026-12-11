@@ -50,18 +50,24 @@ describe('useAssistantPanel', () => {
 
 describe('useSuppressAssistantToggle', () => {
   it('hides the toggle while any page asks for it', () => {
-    const toggle = renderHook(() => useAssistantToggleSuppressed());
-    const first = renderHook(() => useSuppressAssistantToggle());
-    const second = renderHook(() => useSuppressAssistantToggle());
-    expect(toggle.result.current).toBe(true);
+    const { result, rerender } = renderHook(() =>
+      useAssistantToggleSuppressed(),
+    );
+    const { unmount: unmountFirst } = renderHook(() =>
+      useSuppressAssistantToggle(),
+    );
+    const { unmount: unmountSecond } = renderHook(() =>
+      useSuppressAssistantToggle(),
+    );
+    expect(result.current).toBe(true);
 
-    first.unmount();
-    toggle.rerender();
-    expect(toggle.result.current).toBe(true);
+    unmountFirst();
+    rerender();
+    expect(result.current).toBe(true);
 
-    second.unmount();
-    toggle.rerender();
-    expect(toggle.result.current).toBe(false);
+    unmountSecond();
+    rerender();
+    expect(result.current).toBe(false);
   });
 });
 

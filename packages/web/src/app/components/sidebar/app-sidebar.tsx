@@ -46,10 +46,10 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { determineDefaultRoute } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
 
-import { AppFooterNav, AppNav } from './app-nav';
-import { PlatformNav } from './platform';
 import { PhoneScope } from '../shell/scope-picker';
 
+import { AppFooterNav, AppNav } from './app-nav';
+import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
 import { SidebarUser } from './sidebar-user';
 

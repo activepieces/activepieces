@@ -323,4 +323,3 @@ function rightColumnLabel(type: RightSideBarType): string {
 }
 
 export { BuilderPage };
-
