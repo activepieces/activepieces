@@ -133,6 +133,12 @@ const base = createCustomApiCallAction({
   auth: constantContactAuth,
   baseUrl: () => CONSTANT_CONTACT_API_URL,
   authMapping: async (auth) => authHeaders(auth.access_token),
+  props: {
+    url: {
+      description: `Path relative to ${CONSTANT_CONTACT_API_URL}, or a full URL on that host.`,
+      placeholder: '/contacts',
+    },
+  },
 });
 
 export const constantContactCustomApiCallAction = createAction({
