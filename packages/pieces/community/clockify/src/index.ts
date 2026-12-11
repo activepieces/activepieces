@@ -32,6 +32,12 @@ export const clockify = createPiece({
 		createCustomApiCallAction({
 			auth: clockifyAuth,
 			baseUrl: () => clockifyClient.baseUrl(),
+			props: {
+				url: {
+					description: `Full URL, or a path relative to ${clockifyClient.baseUrl()}`,
+					placeholder: '/workspaces',
+				},
+			},
 			authMapping: async (auth) => {
 				return {
 					'X-Api-Key': auth.secret_text,
