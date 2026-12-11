@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "Build and deploy AI-powered workflows and agents.",
+  "API Key": "API Key",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "Your API key can be found in the **Workspace Settings** section of your AirOps account.",
   "Run Workflow": "Run Workflow",
   "Run Workflow (Async)": "Run Workflow (Async)",

@@ -1,5 +1,6 @@
 {
   "AI photo editing: remove backgrounds, generate AI backgrounds, create images from prompts and retouch product photos": "AI photo editing: remove backgrounds, generate AI backgrounds, create images from prompts and retouch product photos",
+  "Connection": "Connection",
   "API key": "API key",
   "Create an API key in the [Photoroom API dashboard](https://app.photoroom.com/api-dashboard). Prefix the key with `sandbox_` to make free, watermarked test calls.": "Create an API key in the [Photoroom API dashboard](https://app.photoroom.com/api-dashboard). Prefix the key with `sandbox_` to make free, watermarked test calls.",
   "Remove background": "Remove background",
@@ -118,5 +119,15 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Request",
-  "Data to send": "Data to send"
+  "Data to send": "Data to send",
+  "File Name": "File Name",
+  "File URL": "File URL",
+  "Uncertainty Score": "Uncertainty Score",
+  "AI Background Seed": "AI Background Seed",
+  "Plan": "Plan",
+  "Images": "Images",
+  "Available Images": "Available Images",
+  "Subscription Images": "Subscription Images",
+  "Confidence of the segmentation between 0 and 1; higher means less confident. Set to -1 for images containing humans. Absent when the API does not return it.": "Confidence of the segmentation between 0 and 1; higher means less confident. Set to -1 for images containing humans. Absent when the API does not return it.",
+  "Seed used by the AI generation; pass it as the seed input of a later call to reproduce a similar result. Absent when the API does not return it.": "Seed used by the AI generation; pass it as the seed input of a later call to reproduce a similar result. Absent when the API does not return it."
 }
