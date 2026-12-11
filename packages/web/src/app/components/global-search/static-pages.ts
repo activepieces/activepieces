@@ -40,7 +40,7 @@ export type StaticPage = {
 export const STATIC_PAGES: StaticPage[] = [
   {
     id: 'page-automations',
-    label: 'Flows',
+    label: 'Automations',
     href: '/flows',
     icon: WorkflowIcon,
     requiresPermission: Permission.READ_FLOW,
@@ -61,7 +61,7 @@ export const STATIC_PAGES: StaticPage[] = [
   },
   {
     id: 'page-mcp',
-    label: 'MCP',
+    label: 'AI clients',
     href: '/mcp-server',
     icon: ConnectIcon,
     hiddenInEmbed: true,
@@ -69,7 +69,7 @@ export const STATIC_PAGES: StaticPage[] = [
   // Admin pages
   {
     id: 'page-platform-projects',
-    label: 'Admin — Projects',
+    label: 'Admin — Spaces',
     href: '/platform/projects',
     icon: LayoutGridIcon,
     requiresPlatformAdmin: true,

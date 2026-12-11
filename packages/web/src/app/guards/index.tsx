@@ -1,12 +1,12 @@
-import { Permission } from '@activepieces/core-utils';
-import { lazy, ReactNode, Suspense, useEffect } from 'react';
+import { isNil, Permission } from '@activepieces/core-utils';
+import { lazy, Suspense, useEffect } from 'react';
 import {
   Navigate,
   Outlet,
   RouterProvider,
   createBrowserRouter,
   createMemoryRouter,
-  useLocation,
+  useParams,
 } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
@@ -16,13 +16,17 @@ import { publicRoutes, templateRoutes } from '@/app/routes/public-routes';
 import { settingsRoutes } from '@/app/routes/settings/settings-routes';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
-import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
+import { useAuthorization } from '@/hooks/authorization-hooks';
+import { authenticationSession } from '@/lib/authentication-session';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routeLocation } from '@/lib/route-location';
+import { determineDefaultRoute } from '@/lib/route-utils';
 import { shellHandles } from '@/lib/shell-handle';
 
 import { AppShellRoute } from '../components/app-shell';
@@ -34,14 +38,16 @@ import { DefaultRoute } from './default-route';
 import { RoutePermissionGuard } from './permission-guard';
 import { TokenCheckerWrapper } from './project-route-wrapper';
 
-const chatElement = <PageTitle title="Chat">{null}</PageTitle>;
-
 const chatRoutes = [
-  { path: '/chat', handle: shellHandles.chat, element: <ChatHome /> },
+  {
+    path: '/chat',
+    handle: shellHandles.projectRedirect,
+    element: <ChatRedirect />,
+  },
   {
     path: '/chat/:conversationId',
-    handle: shellHandles.chat,
-    element: <ChatEnabledGuard>{chatElement}</ChatEnabledGuard>,
+    handle: shellHandles.projectRedirect,
+    element: <ChatRedirect />,
   },
 ];
 
@@ -154,31 +160,24 @@ function AppRoot() {
   );
 }
 
-function ChatEnabledGuard({ children }: { children: ReactNode }) {
-  const chatEnabled = useChatEnabled();
-  if (!chatEnabled) {
+function ChatRedirect() {
+  const available = useAssistantAvailable();
+  const { conversationId } = useParams();
+  const { checkAccess } = useAuthorization();
+  const lastPage = useChatPanel((s) => s.lastPage);
+  useEffect(() => {
+    if (!available) return;
+    if (conversationId) {
+      useChatPanel.getState().showConversation(conversationId);
+    }
+    useAssistantPanel.getState().setOpen(true);
+  }, [available, conversationId]);
+  if (isNil(authenticationSession.getProjectId())) {
     return <Navigate to="/" replace />;
   }
-  return <>{children}</>;
-}
-
-function ChatHome() {
-  const chatEnabled = useChatEnabled();
-  const conversationId = useChatPanel((s) => s.conversationId);
-  const { state } = useLocation();
-  if (!chatEnabled) {
-    return <Navigate to="/" replace />;
-  }
-  if (conversationId !== null) {
-    return (
-      <Navigate
-        to={chatPanelUtils.routeFor(conversationId)}
-        replace
-        state={state}
-      />
-    );
-  }
-  return chatElement;
+  return (
+    <Navigate to={lastPage ?? determineDefaultRoute({ checkAccess })} replace />
+  );
 }
 
 function withErrorElement<T extends object>(route: T) {

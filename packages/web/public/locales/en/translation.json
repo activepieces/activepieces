@@ -5689,5 +5689,21 @@
   "The Assistant keeps these in mind in every chat.": "The Assistant keeps these in mind in every chat.",
   "Used by embedding to match this space to your SaaS ID": "Used by embedding to match this space to your SaaS ID",
   "View only · Ask a space admin to edit": "View only · Ask a space admin to edit",
-  "Your work": "Your work"
+  "Your work": "Your work",
+  "Hide Assistant": "Hide Assistant",
+  "Resize Assistant": "Resize Assistant",
+  "Ask or tell the Assistant to do something": "Ask or tell the Assistant to do something",
+  "Ask Assistant": "Ask Assistant",
+  "Assistant couldn't load. Your chats are safe.": "Assistant couldn't load. Your chats are safe.",
+  "Search spaces": "Search spaces",
+  "No spaces found": "No spaces found",
+  "Members' work": "Members' work",
+  "Create space": "Create space",
+  "New automation": "New automation",
+  "Invite member": "Invite member",
+  "Open settings": "Open settings",
+  "Ask Assistant about \"{prompt}\"": "Ask Assistant about \"{prompt}\"",
+  "Search or ask the Assistant": "Search or ask the Assistant",
+  "Main": "Main",
+  "Step": "Step"
 }

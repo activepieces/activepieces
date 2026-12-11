@@ -49,12 +49,13 @@ describe('DefaultRoute', () => {
     expect(screen.getByText('Home page')).toBeTruthy();
   });
 
-  it('opens the chat when the plan has it and no Home section is visible', () => {
+  it('never opens a chat page, even when the plan has chat and no Home section is visible', () => {
     embed.isEmbedded = false;
     access.granted = false;
     renderAtRoot();
 
-    expect(screen.getByText('Chat page')).toBeTruthy();
+    expect(screen.queryByText('Chat page')).toBeNull();
+    expect(screen.getByText('Settings page')).toBeTruthy();
   });
 
   it('skips Home and the chat inside an embed', () => {
@@ -74,6 +75,7 @@ function renderAtRoot() {
         <Route path="/chat" element={<p>Chat page</p>} />
         <Route path="/projects/p1/home" element={<p>Home page</p>} />
         <Route path="/projects/p1/flows" element={<p>Flows page</p>} />
+        <Route path="/projects/p1/settings" element={<p>Settings page</p>} />
       </Routes>
     </MemoryRouter>,
   );

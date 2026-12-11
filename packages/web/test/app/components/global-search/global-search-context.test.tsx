@@ -56,6 +56,16 @@ vi.mock('@/app/components/global-search/search-result-item', () => ({
   SearchResultRow: () => null,
 }));
 
+vi.mock('@/app/components/global-search/search-commands', () => ({
+  useSearchCommands: () => [],
+  useAskAssistantCommand: () => null,
+  searchCommandUtils: { isSentence: () => false },
+}));
+
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => false,
+}));
+
 vi.mock('@/app/components/global-search/access-history', () => ({
   recordAccess: vi.fn(),
 }));

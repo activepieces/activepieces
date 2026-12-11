@@ -38,7 +38,6 @@ export const canSeeHome = (checkAccess: (permission: Permission) => boolean) =>
 
 export const determineDefaultRoute = ({
   checkAccess,
-  chatEnabled,
   embedded = false,
 }: {
   checkAccess: (permission: Permission) => boolean;
@@ -48,9 +47,6 @@ export const determineDefaultRoute = ({
   const inProject = authenticationSession.getProjectId() !== null;
   if (!embedded && inProject && canSeeHome(checkAccess)) {
     return authenticationSession.appendProjectRoutePrefix('/home');
-  }
-  if (chatEnabled && !embedded) {
-    return CHAT_ROUTE;
   }
   if (checkAccess(Permission.READ_FLOW)) {
     return authenticationSession.appendProjectRoutePrefix('/flows');
