@@ -1380,6 +1380,9 @@
       "@activepieces/piece-surveymonkey": [
         "packages/pieces/community/surveymonkey/src/index.ts"
       ],
+      "@activepieces/piece-switchy": [
+        "packages/pieces/community/switchy/src/index.ts"
+      ],
       "@activepieces/piece-systeme-io": [
         "packages/pieces/community/systeme-io/src/index.ts"
       ],
