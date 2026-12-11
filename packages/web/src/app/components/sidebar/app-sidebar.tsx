@@ -46,6 +46,8 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { determineDefaultRoute } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
 
+import { SettingsSidebar } from '@/app/routes/settings/settings-sidebar';
+
 import { AppFooterNav, AppNav } from './app-nav';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
@@ -73,6 +75,7 @@ export function ShellSidebarProvider({
 
 export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
   const { embedState } = useEmbedding();
+  const { isMobile } = useSidebar();
   const isPlatform = mode === 'platform';
   const isHidden =
     !isPlatform && (embedState.isEmbedded || embedState.hideSideNav);
@@ -81,9 +84,13 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
     return null;
   }
 
+  if (mode === 'settings' && !isMobile) {
+    return <SettingsSidebar />;
+  }
+
   return (
     <Sidebar collapsible="icon" className="border-r-0">
-      {mode === 'app' ? <AppHeader /> : <PlatformHeader />}
+      {isPlatform ? <PlatformHeader /> : <AppHeader />}
       <SidebarContent
         className={cn(
           sidebarStyles.scrollArea,
@@ -91,10 +98,10 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
           isPlatform && sidebarStyles.fadeBottom,
         )}
       >
-        {mode === 'app' ? <AppNav /> : <PlatformNav />}
+        {isPlatform ? <PlatformNav /> : <AppNav />}
       </SidebarContent>
       <SidebarFooter className="gap-1 overflow-hidden">
-        {mode === 'app' ? <AppFooterExtras /> : <PlatformFooterExtras />}
+        {isPlatform ? <PlatformFooterExtras /> : <AppFooterExtras />}
         <SidebarUser />
       </SidebarFooter>
     </Sidebar>
@@ -338,4 +345,4 @@ const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width-icon': '3rem',
 };
 
-export type AppSidebarMode = 'app' | 'platform';
+export type AppSidebarMode = 'app' | 'platform' | 'settings';

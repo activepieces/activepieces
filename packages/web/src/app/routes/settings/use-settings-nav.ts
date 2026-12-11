@@ -105,10 +105,9 @@ export function useSettingsNav(): SettingsNav {
             {
               ...base,
               group: folded ? 'you' : 'space',
-              label:
-                folded && page.id === 'space-alerts'
-                  ? t('Notifications')
-                  : base.label,
+              label: folded
+                ? foldedLabel({ id: page.id, label: base.label, isTeam })
+                : base.label,
               viewOnly: check.viewOnly,
             },
           ];
@@ -151,6 +150,25 @@ export function useSettingsNav(): SettingsNav {
     }),
     spacesVisible,
   };
+}
+
+function foldedLabel({
+  id,
+  label,
+  isTeam,
+}: {
+  id: SpaceSectionPageId;
+  label: string;
+  isTeam: boolean;
+}): string {
+  switch (id) {
+    case 'space-alerts':
+      return t('Notifications');
+    case 'space-general':
+      return isTeam ? t('Space') : t('Your work');
+    default:
+      return label;
+  }
 }
 
 function groupLabel({

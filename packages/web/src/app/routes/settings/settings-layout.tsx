@@ -23,20 +23,16 @@ export function SettingsLayout() {
   return (
     <div className="flex min-h-full flex-col">
       <ProjectPageHeader title={t('Settings')} />
-      <div className="flex min-h-0 flex-1 border-t border-gray-6 max-md:flex-col">
-        <aside
-          className={cn(
-            'w-64 shrink-0 p-3 md:sticky md:top-0 md:max-h-svh md:self-start md:overflow-y-auto',
-            !isIndex && 'max-md:hidden',
-            isIndex && 'max-md:w-full',
-          )}
-        >
-          <SettingsRail nav={nav} />
-        </aside>
+      <div className="flex min-h-0 flex-1 max-md:flex-col">
+        {isIndex && (
+          <aside className="w-full p-3 md:hidden">
+            <SettingsRail nav={nav} />
+          </aside>
+        )}
         <div
           data-slot="settings-content"
           className={cn(
-            'flex min-w-0 flex-1 flex-col md:border-l md:border-gray-6',
+            'flex min-w-0 flex-1 flex-col',
             adminSurface.page,
             isIndex && 'max-md:hidden',
           )}

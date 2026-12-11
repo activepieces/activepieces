@@ -59,7 +59,7 @@ export function GitSyncSettings() {
           description={
             project.releasesEnabled ? (
               <>
-                {t('Create and apply releases in this space.')}{' '}
+                {t('Create and apply releases.')}{' '}
                 <Link
                   to={`/projects/${project.id}/releases`}
                   className="text-accent-11 underline-offset-4 hover:underline"
@@ -68,7 +68,7 @@ export function GitSyncSettings() {
                 </Link>
               </>
             ) : (
-              t('Create and apply releases in this space.')
+              t('Create and apply releases.')
             )
           }
           control={

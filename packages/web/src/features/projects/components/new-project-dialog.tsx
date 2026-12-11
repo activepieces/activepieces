@@ -68,7 +68,7 @@ export const NewProjectDialog = (props: NewProjectDialogProps) => {
     >
       <DialogContent aria-describedby={undefined}>
         <DialogHeader>
-          <DialogTitle>{t('Create project')}</DialogTitle>
+          <DialogTitle>{t('Create space')}</DialogTitle>
         </DialogHeader>
         {(!isLoadingConnections || !globalConnectionsEnabled) && (
           <NewProjectForm
@@ -220,7 +220,7 @@ const NewProjectForm = ({
                   value={field.value ?? ''}
                 />
                 <span className="text-xs text-gray-11">
-                  {t('Receives flow failure emails for this project.')}
+                  {t('Receives flow failure emails for this space.')}
                 </span>
                 <FormMessage />
               </FormItem>
@@ -232,7 +232,7 @@ const NewProjectForm = ({
               render={({ field }) => (
                 <FormItem className="flex items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="sensitive">{t('Sensitive project')}</Label>
+                    <Label htmlFor="sensitive">{t('Publishing needs approval')}</Label>
                     <FormDescription>
                       {t(
                         'When enabled, publishing flows in this project requires approval.',
@@ -255,7 +255,7 @@ const NewProjectForm = ({
               name="globalConnectionExternalIds"
               render={({ field }) => (
                 <FormItem className="grid space-y-2">
-                  <Label>{t('Connections shared with this project')}</Label>
+                  <Label>{t('Connections shared with this space')}</Label>
                   <MultiSelectPieceProperty
                     placeholder={t('Select connections')}
                     options={
@@ -309,7 +309,7 @@ const NewProjectForm = ({
                 submit(e);
               }}
             >
-              {t('Create project')}
+              {t('Create space')}
             </Button>
           </DialogFooter>
         </form>

@@ -186,7 +186,7 @@ function DefaultProjectBadge() {
         <Badge variant="secondary">{t('Default')}</Badge>
       </TooltipTrigger>
       <TooltipContent side="top">
-        {t('All new members join this project as Editors.')}
+        {t('All new members join this space as Editors.')}
       </TooltipContent>
     </Tooltip>
   );

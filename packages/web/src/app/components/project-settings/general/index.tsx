@@ -197,7 +197,9 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   disabled={form.formState.disabled}
                 />
                 <FormDescription className="text-xs text-gray-11">
-                  {t('Used by embedding to match this space to your SaaS ID')}
+                  {showGeneralSettings
+                    ? t('Used by embedding to match this space to your SaaS ID')
+                    : t('Used by embedding to match your work to your SaaS ID')}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -217,7 +219,9 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     {t('Publishing needs approval')}
                   </Label>
                   <FormDescription className="text-xs text-gray-11">
-                    {t('Publishing a flow in this space needs an approval.')}
+                    {showGeneralSettings
+                      ? t('Publishing a flow in this space needs an approval.')
+                      : t('Publishing a flow in your work needs an approval.')}
                   </FormDescription>
                 </div>
                 <Switch
@@ -279,11 +283,11 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                         )
                       : isCloud
                       ? t(
-                          'Maximum number of flows that can run at the same time for this space, up to the {value} allowed by your plan',
+                          'Maximum number of flows that can run at the same time, up to the {value} allowed by your plan',
                           { value: planConcurrentJobsLimit },
                         )
                       : t(
-                          'Maximum number of flows that can run at the same time for this space',
+                          'Maximum number of flows that can run at the same time',
                         )}
                   </FormDescription>
                   <FormMessage />
@@ -320,7 +324,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   />
                   <FormDescription className="text-xs text-gray-11">
                     {t(
-                      'Maximum number of flows turned on in this space. Leave empty for no limit.',
+                      'Maximum number of flows turned on. Leave empty for no limit.',
                     )}
                   </FormDescription>
                   <FormMessage />

@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar-shadcn';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
+import { useRememberLastPage } from '@/features/settings-nav';
 import {
   CreditsUsageAlert,
   ManagePlanDialog,
@@ -122,6 +123,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const assistantInBuilderColumn = useAssistantInSharedColumn() && isBuilder;
   useAssistantShortcut(assistantAvailable && !embedded);
   useEffect(() => layoutMove.watchKeyPresses(), []);
+  useRememberLastPage();
 
   if (isPlatform && !isPlatformAdmin) {
     return <Navigate to="/" replace />;
@@ -135,7 +137,17 @@ function AppShell({ handle }: { handle: RouteHandle }) {
     <GlobalSearchProvider>
       <ShellSidebarProvider>
         <div className="flex h-svh w-full overflow-hidden max-md:flex-col">
-          {!isBuilder && <AppSidebar mode={isPlatform ? 'platform' : 'app'} />}
+          {!isBuilder && (
+            <AppSidebar
+              mode={
+                isPlatform
+                  ? 'platform'
+                  : handle.sidebar === 'settings'
+                  ? 'settings'
+                  : 'app'
+              }
+            />
+          )}
           <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-gray-2">
             <div
               className={cn(

@@ -1,9 +1,13 @@
+import { isNil } from '@activepieces/core-utils';
+import { UserStatus } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { SearchInput } from '@/components/custom/search-input';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { projectMembersHooks } from '@/features/members';
 import {
   settingsCatalog,
   settingsHighlight,
@@ -52,9 +56,11 @@ function RailGroup({
   const activeId = settingsCatalog.pageForPath(pathname)?.id;
   return (
     <div className="flex flex-col gap-0.5">
-      <h3 className="truncate px-2.5 pb-1 text-xs font-medium text-gray-11">
-        {group.label}
-      </h3>
+      <TextWithTooltip tooltipMessage={group.label}>
+        <h3 className="truncate px-2.5 pb-1 text-xs font-medium text-gray-11">
+          {group.label}
+        </h3>
+      </TextWithTooltip>
       {group.id === 'org'
         ? nav.orgAreas.map((area) => {
             const open = area.items.some((item) => item.id === activeId);
@@ -66,7 +72,7 @@ function RailGroup({
                   label={area.label}
                   active={open && area.items.length === 1}
                   expanded={open && area.items.length > 1}
-                  locked={area.items.length === 1 && first.locked}
+                  locked={area.items.every((item) => item.locked)}
                   testId={`settings-rail-${area.id}`}
                 />
                 {open &&
@@ -108,8 +114,10 @@ function RailLink({
   locked,
   nested,
   opensPage,
+  trailing,
   testId,
 }: {
+  trailing?: ReactNode;
   to: string;
   label: string;
   active: boolean;
@@ -133,6 +141,7 @@ function RailLink({
       )}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      {trailing}
       {locked && (
         <Lock aria-label={t('Locked')} className="size-3.5 shrink-0" />
       )}
@@ -143,6 +152,21 @@ function RailLink({
         />
       )}
     </Link>
+  );
+}
+
+function MembersCount() {
+  const { projectMembers } = projectMembersHooks.useProjectMembers();
+  const count = projectMembers?.filter(
+    (member) => member.user.status === UserStatus.ACTIVE,
+  ).length;
+  if (isNil(count)) {
+    return null;
+  }
+  return (
+    <span className="text-xs font-normal tabular-nums text-gray-11">
+      {count}
+    </span>
   );
 }
 

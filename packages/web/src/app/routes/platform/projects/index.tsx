@@ -34,7 +34,6 @@ import { PlatformAdminProjectAlertSubscriptionBulkActions } from '@/features/pro
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
-import { formatUtils } from '@/lib/format-utils';
 
 import { projectsTableColumns } from './columns';
 import { projectDeleteUtils } from './project-delete-utils';
@@ -210,11 +209,9 @@ export default function ProjectsPage() {
             {isDisabled && (
               <TooltipContent side="right">
                 {isCurrentProject
-                  ? t(
-                      'Cannot delete active project, switch to another project first',
-                    )
+                  ? t('Switch to another space before deleting this one')
                   : t(
-                      "Personal projects cannot be deleted, and you can't subscribe to their alerts",
+                      "Personal work can't be deleted or subscribed to for alerts",
                     )}
               </TooltipContent>
             )}
@@ -292,13 +289,13 @@ export default function ProjectsPage() {
                                 to="/settings/org/general"
                                 className="whitespace-nowrap font-medium text-accent-11 hover:underline"
                               >
-                                {t('Change default projects')}
+                                {t('Change default spaces')}
                               </Link>
                             </span>
                           )}
                         </>
                       }
-                      entityName={t('Projects')}
+                      entityName={t('Spaces')}
                       buttonText={t('Delete')}
                       pendingText={t('Deleting…')}
                       controlId={AdminControl.PROJECTS_DELETE_CONFIRM}
@@ -412,14 +409,14 @@ export default function ProjectsPage() {
           }
           used={teamProjectsCount}
           limit={platform.plan.billedTeamProjectsLimit}
-          label={t('projects')}
+          label={t('spaces')}
         >
           <CreateProjectButton variant="full" projects={allProjects} />
         </LockedFeatureUsage>
       </AdminPageHeader>
       <AdminDataTable
         getRowId={(project) => project.id}
-        emptyStateTextTitle={t('No projects found')}
+        emptyStateTextTitle={t('No spaces found')}
         emptyStateTextDescription={t(
           'Start by creating projects to manage your automation teams',
         )}
@@ -444,7 +441,7 @@ export default function ProjectsPage() {
             options: Object.values(ProjectType).map((type) => {
               return {
                 label:
-                  formatUtils.convertEnumToHumanReadable(type) + ' Project',
+                  type === ProjectType.TEAM ? t('Space') : t('Personal'),
                 value: type,
               };
             }),
@@ -459,7 +456,7 @@ export default function ProjectsPage() {
         }}
         isLoading={false}
         isError={false}
-        errorStateEntity={t('projects')}
+        errorStateEntity={t('spaces')}
         clientPagination={true}
         bulkActions={bulkActions}
         actions={actions}

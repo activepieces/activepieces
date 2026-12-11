@@ -81,18 +81,18 @@ function buildAdminNav({
           id: 'members',
           to: '/settings/org/people',
           icon: UsersIcon,
-          title: t('Members'),
+          title: t('People'),
           description: t(
             'Invite people, change their role or turn off access.',
           ),
           docsPath: 'admin-guide/guides/permissions',
           tabs: [
-            { to: '/settings/org/people', label: t('Members'), end: true },
+            { to: '/settings/org/people', label: t('People'), end: true },
             {
               to: '/settings/org/people/roles',
               label: t('Roles'),
               description: t(
-                'Choose what each role can view and edit in a project.',
+                'Choose what each role can view and edit in a space.',
               ),
               locked: !plan.projectRolesEnabled,
             },
@@ -102,9 +102,9 @@ function buildAdminNav({
           id: 'projects',
           to: '/settings/org/spaces',
           icon: BoxIcon,
-          title: t('Projects'),
+          title: t('Spaces'),
           description: t(
-            'Every project in your organization, with its members and flows.',
+            'Every space in your organization, with its members and flows.',
           ),
           docsPath: 'admin-guide/guides/structure-projects',
         },
@@ -113,7 +113,7 @@ function buildAdminNav({
           to: '/settings/org/analytics',
           icon: ChartColumnBigIcon,
           title: t('Analytics'),
-          description: t('How much work your flows do, across projects.'),
+          description: t('How much work your flows do, across spaces.'),
           locked: !plan.analyticsEnabled,
           featureKey: 'ANALYTICS',
         },
@@ -137,7 +137,7 @@ function buildAdminNav({
               to: '/settings/org/apps/sets',
               label: t('App sets'),
               description: t(
-                'Choose which apps each project sees, and which steps a flow needs before it can be published.',
+                'Choose which apps each space sees, and which steps a flow needs before it can be published.',
               ),
               locked: !plan.managePiecesEnabled,
             },
@@ -159,7 +159,7 @@ function buildAdminNav({
           icon: SparklesIcon,
           title: t('AI'),
           description: t(
-            'Connect AI provider keys and choose which projects can use them.',
+            'Connect AI provider keys and choose which spaces can use them.',
           ),
           docsPath: 'admin-guide/guides/setup-ai-providers',
           locked: !plan.aiProvidersEnabled,
@@ -199,7 +199,7 @@ function buildAdminNav({
           icon: UnplugIcon,
           title: t('Connections'),
           description: t(
-            'Connections in every project. Create one here to share it with several projects.',
+            'Connections in every space. Create one here to share it with several spaces.',
           ),
           docsPath: 'admin-guide/guides/global-connections',
         },
@@ -293,7 +293,7 @@ function buildAdminNav({
           icon: McpSvg,
           title: t('MCP'),
           description: t(
-            'Choose the tools AI clients can use in every project and in Chat. They act with the signed-in member’s permissions.',
+            'Choose the tools AI clients can use in every space and in the Assistant. They act with the signed-in member’s permissions.',
           ),
           docsPath: 'mcp/overview',
           tabs: [
@@ -357,7 +357,7 @@ function buildAdminNav({
           icon: ServerIcon,
           title: t('Worker groups'),
           description: t(
-            'Servers set aside for specific projects or flows. Everything else runs on your shared workers.',
+            'Servers set aside for specific spaces or flows. Everything else runs on your shared workers.',
           ),
           docsPath: 'install/configure-operate/worker-groups',
           locked: workerGroupsLock.reason({ edition, plan }) !== null,

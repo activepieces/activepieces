@@ -1,3 +1,4 @@
+import React from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
@@ -10,8 +11,13 @@ import { shellHandles } from '@/lib/shell-handle';
 import { platformLegacyRoutes, platformRoutes } from '../platform-routes';
 
 import { SettingsIndex, SettingsLayout } from './settings-layout';
-import { FramedPageId, SettingsPage } from './settings-pages';
+import type { FramedPageId } from './settings-pages';
 import { settingsSections } from './settings-sections';
+import { useSettingsNav } from './use-settings-nav';
+
+const SettingsPage = React.lazy(() =>
+  import('./settings-pages').then((m) => ({ default: m.SettingsPage })),
+);
 
 const FRAMED_TITLES: Record<FramedPageId, string> = {
   profile: 'Profile',
@@ -28,7 +34,7 @@ const FRAMED_TITLES: Record<FramedPageId, string> = {
 export const settingsRoutes = [
   {
     path: '/settings',
-    handle: shellHandles.project,
+    handle: shellHandles.settings,
     element: (
       <PageTitle title="Settings">
         <SettingsLayout />
@@ -98,6 +104,9 @@ function isFramed(id: SettingsPageId): id is FramedPageId {
 
 function LegacySectionRedirect() {
   const { section } = useParams<{ section?: string }>();
+  if (section === undefined) {
+    return <FirstSpacePageRedirect />;
+  }
   const resolved = settingsSections.resolve(section);
   if (resolved === null) {
     return <RedirectKeepingLocation to="/settings" />;
@@ -107,4 +116,10 @@ function LegacySectionRedirect() {
       to={`/settings/space/${settingsSections.toPage(resolved)}`}
     />
   );
+}
+
+function FirstSpacePageRedirect() {
+  const { pages } = useSettingsNav();
+  const first = pages.find((page) => page.id.startsWith('space-'));
+  return <RedirectKeepingLocation to={first?.path ?? '/settings'} />;
 }

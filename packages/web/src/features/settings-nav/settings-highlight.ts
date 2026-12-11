@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { settingsCatalog } from './settings-catalog';
@@ -19,11 +19,14 @@ export function useOpenSetting() {
 export function useSettingHighlightFromUrl() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get(SETTING_PARAM);
+  const stopRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopRef.current?.(), []);
   useEffect(() => {
     if (isNil(requested)) {
       return;
     }
-    highlight(requested);
+    stopRef.current?.();
+    stopRef.current = highlight(requested);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
@@ -42,16 +45,16 @@ function pathFor(id: string): string | null {
   if (isNil(page)) {
     return null;
   }
-  return `${page.path}?${SETTING_PARAM}=${encodeURIComponent(
+  return `${setting?.path ?? page.path}?${SETTING_PARAM}=${encodeURIComponent(
     setting?.id ?? page.id,
   )}`;
 }
 
 function highlight(id: string): () => void {
-  const started = Date.now();
+  const started = performance.now();
   let cleanup: (() => void) | null = null;
   const timer = window.setInterval(() => {
-    const elapsed = Date.now() - started;
+    const elapsed = performance.now() - started;
     const element = findTarget({ id, allowFallback: elapsed > FALLBACK_MS });
     if (isNil(element) && elapsed < FIND_TIMEOUT_MS) {
       return;
@@ -80,8 +83,13 @@ function findTarget({
   if (!isNil(exact) || !allowFallback) {
     return exact;
   }
-  return document.querySelector<HTMLElement>(
-    `[data-slot="settings-content"] h1, [data-slot="settings-content"] h2`,
+  return (
+    document.querySelector<HTMLElement>(
+      `[data-slot="settings-content"] [data-slot="admin-tabs"] a[aria-current="page"]`,
+    ) ??
+    document.querySelector<HTMLElement>(
+      `[data-slot="settings-content"] h1, [data-slot="settings-content"] h2`,
+    )
   );
 }
 

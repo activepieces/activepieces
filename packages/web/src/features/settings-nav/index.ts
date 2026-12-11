@@ -11,3 +11,4 @@ export {
   useOpenSetting,
   useSettingHighlightFromUrl,
 } from './settings-highlight';
+export { lastPage, useRememberLastPage } from './last-page';

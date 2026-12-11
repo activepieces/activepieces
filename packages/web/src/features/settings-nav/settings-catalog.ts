@@ -222,6 +222,7 @@ const SETTINGS: readonly SettingDef[] = [
   {
     id: 'org.roles',
     page: 'org-people',
+    path: '/settings/org/people/roles',
     label: () => t('Roles'),
     keywords: 'permissions custom roles',
   },
@@ -240,6 +241,7 @@ const SETTINGS: readonly SettingDef[] = [
   {
     id: 'org.app-sets',
     page: 'org-apps',
+    path: '/settings/org/apps/sets',
     label: () => t('App sets'),
     keywords: 'piece sets',
   },
@@ -251,20 +253,29 @@ const SETTINGS: readonly SettingDef[] = [
     keywords: 'openai anthropic gemini keys',
   },
   {
+    id: 'org.ai-default-model',
+    page: 'org-ai',
+    label: () => t('Default chat model'),
+    keywords: 'model gemini claude gpt',
+  },
+  {
     id: 'org.ai-tiers',
     page: 'org-ai',
-    label: () => t('Default model'),
-    keywords: 'tiers model gemini',
+    path: '/settings/org/ai/tiers',
+    label: () => t('AI tiers'),
+    keywords: 'model fallback',
   },
   {
     id: 'org.ai-capabilities',
     page: 'org-ai',
+    path: '/settings/org/ai/capabilities',
     label: () => t('AI capabilities'),
     keywords: 'knowledge base',
   },
   {
     id: 'org.ai-usage',
     page: 'org-ai',
+    path: '/settings/org/ai/usage',
     label: () => t('AI usage'),
     keywords: 'spend cost',
   },
@@ -273,6 +284,13 @@ const SETTINGS: readonly SettingDef[] = [
     page: 'org-mcp',
     label: () => t('MCP tools'),
     keywords: 'ai clients',
+  },
+  {
+    id: 'org.mcp-activity',
+    page: 'org-mcp',
+    path: '/settings/org/mcp/activity',
+    label: () => t('MCP activity'),
+    keywords: 'ai clients claude cursor log',
   },
   {
     id: 'org.connections',
@@ -290,7 +308,14 @@ const SETTINGS: readonly SettingDef[] = [
     id: 'org.audit-log',
     page: 'org-audit-log',
     label: () => t('Audit log'),
-    keywords: 'events streaming',
+    keywords: 'events',
+  },
+  {
+    id: 'org.streaming',
+    page: 'org-audit-log',
+    path: '/settings/org/audit-log/streaming',
+    label: () => t('Event streaming'),
+    keywords: 'audit destinations webhook opentelemetry',
   },
   {
     id: 'org.secret-managers',
@@ -320,8 +345,36 @@ const SETTINGS: readonly SettingDef[] = [
   {
     id: 'system.health',
     page: 'system-health',
-    label: () => t('Health'),
-    keywords: 'workers queue runs triggers',
+    label: () => t('System health'),
+    keywords: 'version disk ram cpu',
+  },
+  {
+    id: 'system.workers',
+    page: 'system-health',
+    path: '/settings/system/health/workers',
+    label: () => t('Workers'),
+    keywords: 'machines sandboxes',
+  },
+  {
+    id: 'system.runs',
+    page: 'system-health',
+    path: '/settings/system/health/runs',
+    label: () => t('Runs health'),
+    keywords: 'jobs success rate errors',
+  },
+  {
+    id: 'system.queue',
+    page: 'system-health',
+    path: '/settings/system/health/queue',
+    label: () => t('Queue'),
+    keywords: 'jobs waiting stuck',
+  },
+  {
+    id: 'system.triggers',
+    page: 'system-health',
+    path: '/settings/system/health/triggers',
+    label: () => t('Triggers health'),
+    keywords: 'polling webhooks',
   },
   {
     id: 'system.worker-groups',
@@ -448,6 +501,7 @@ export type OrgAreaId = (typeof ORG_AREAS)[number];
 export type SettingDef = {
   id: string;
   page: SettingsPageId;
+  path?: string;
   label: () => string;
   keywords?: string;
 };
