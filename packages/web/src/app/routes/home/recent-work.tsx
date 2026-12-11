@@ -1,8 +1,6 @@
 import { FlowStatus, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { recordAccess } from '@/app/components/global-search/access-history';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -17,19 +15,19 @@ import {
   automationsItemHref,
 } from '@/features/automations/components/automations-table';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
-import { FlowListItem } from '@/features/automations/lib/types';
+import { ListItem } from '@/features/automations/lib/types';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
-import { HomeSection } from './home-section';
+import { HomeSection, SectionLink } from './home-section';
 
-export function RecentFlows({
+export function RecentWork({
   items,
   isLoading,
   isLoadingError,
   onRetry,
 }: {
-  items: FlowListItem[];
+  items: ListItem[];
   isLoading: boolean;
   isLoadingError: boolean;
   onRetry: () => Promise<unknown>;
@@ -46,22 +44,20 @@ export function RecentFlows({
 
   return (
     <HomeSection
-      title={t('Recent flows')}
+      title={t('Recent')}
       action={
-        <Link
-          to={authenticationSession.appendProjectRoutePrefix('/flows')}
-          className="flex items-center gap-1 rounded-sm text-sm font-medium text-gray-11 hover:text-gray-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
+        <SectionLink
+          to={authenticationSession.appendProjectRoutePrefix('/automations')}
         >
-          {t('All flows')}
-          <ChevronRight className="size-4" aria-hidden />
-        </Link>
+          {t('All automations')}
+        </SectionLink>
       }
     >
       {isLoadingError ? (
         <div className="flex min-h-14 items-center border-b border-gray-6 px-4 py-2">
           <DataFetchErrorState
             variant="inline"
-            entity={t('flows')}
+            entity={t('recent work')}
             onRetry={onRetry}
           />
         </div>
@@ -92,7 +88,7 @@ export function RecentFlows({
                   </div>
                   <UpdatedAt date={new Date(item.updated)} />
                   <span className="w-24 shrink-0 truncate text-right text-gray-11">
-                    {flowStateLabel(item)}
+                    {itemStateLabel(item)}
                   </span>
                 </li>
               ))}
@@ -117,20 +113,26 @@ function UpdatedAt({ date }: { date: Date }) {
   );
 }
 
-function flowStateLabel(item: FlowListItem): string {
+function itemStateLabel(item: ListItem): string {
+  if (item.type === 'table') {
+    return t('Table');
+  }
+  if (item.type === 'agent') {
+    return t('Agent');
+  }
   if (isNil(item.data.publishedVersionId)) {
     return t('Not published');
   }
   return item.data.status === FlowStatus.ENABLED ? t('On') : t('Off');
 }
 
-function recordOpen(item: FlowListItem) {
+function recordOpen(item: ListItem) {
   recordAccess({
     id: `${item.type}-${item.id}`,
     type: item.type,
     label: item.name,
     href: automationsItemHref(item),
-    status: item.data.status,
+    status: item.type === 'flow' ? item.data.status : undefined,
     folderName: null,
     projectName: null,
   });

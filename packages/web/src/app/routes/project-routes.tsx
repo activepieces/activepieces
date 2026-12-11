@@ -24,6 +24,7 @@ import { ProjectRouterWrapper } from '../guards/project-route-wrapper';
 import { ApprovalsPage } from './approvals';
 import { AutomationsPage } from './automations';
 import { HomePage } from './home';
+import { NeedsAttentionPage } from './home/attention-page';
 import { LegacyPiecesRedirect } from './mcp-server/legacy-pieces-redirect';
 import { McpReachGuard } from './mcp-server/mcp-reach-guard';
 import { RedirectKeepingLocation } from './redirect-keeping-location';
@@ -134,6 +135,15 @@ export const projectRoutes = [
     element: (
       <PageTitle title="Home">
         <HomePage />
+      </PageTitle>
+    ),
+  }),
+  ...ProjectRouterWrapper({
+    path: routesThatRequireProjectId.homeAttention,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Needs attention">
+        <NeedsAttentionPage />
       </PageTitle>
     ),
   }),

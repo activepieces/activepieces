@@ -11,9 +11,17 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { CircleCheck, Clock, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import {
+  CircleCheck,
+  Clock,
+  LucideIcon,
+  MessageCircleQuestion,
+  ShieldCheck,
+  UserPlus,
+  Wrench,
+} from 'lucide-react';
+import { ReactNode, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 import {
   getEditReason,
@@ -22,7 +30,6 @@ import {
 import { ConnectionFixButton } from '@/app/routes/connections/connection-cells';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useFailedRunsToday } from '@/features/automations/hooks/use-failed-runs-today';
 import {
   appConnectionsQueries,
@@ -35,11 +42,15 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
+import { AccessRequestDialog, accessSentence } from './access-request-dialog';
+import { askAssistant, useAssistantAvailable } from './assistant-bridge';
+import { AccessRequestItem, assistantInbox } from './assistant-inbox';
 import { AttentionRow, AttentionRowSkeleton } from './attention-row';
-import { HomeSection } from './home-section';
+import { HomeSection, SectionLink } from './home-section';
 
 export function useNeedsAttentionVisible(): boolean {
   const access = useAttentionAccess();
@@ -49,13 +60,19 @@ export function useNeedsAttentionVisible(): boolean {
 export function NeedsAttention({
   projectId,
   hideWhenHealthy,
+  limit,
 }: {
   projectId: string;
   hideWhenHealthy: boolean;
+  limit: number | null;
 }) {
+  const navigate = useNavigate();
   const access = useAttentionAccess();
+  const aiOn = useAssistantAvailable();
+  const [reviewing, setReviewing] = useState<AccessRequestItem | null>(null);
   const failed = useFailedRunsToday({ projectId, enabled: access.runs });
   const queued = useStuckQueuedRuns({ projectId, enabled: access.runs });
+  const inbox = assistantInbox.useAssistantInbox({ projectId, enabled: true });
   const connections = appConnectionsQueries.useAppConnections({
     request: {
       projectId,
@@ -74,7 +91,20 @@ export function NeedsAttention({
     },
   });
 
+  const inboxItems = inbox.data ?? [];
+  const fixes = aiOn
+    ? inboxItems.filter((item) => item.type === 'PROPOSED_FIX')
+    : [];
+  const questions = aiOn
+    ? inboxItems.filter((item) => item.type === 'AI_QUESTION')
+    : [];
+  const accessRequests = access.members
+    ? inboxItems.filter((item) => item.type === 'ACCESS_REQUEST')
+    : [];
   const failedFlows = access.runs ? groupFailedRuns(failed.runs) : [];
+  const failingFlowIds = new Set(failedFlows.map((item) => item.flowId));
+  const fixFor = (flowId: string) =>
+    fixes.find((fix) => fix.flowId === flowId);
   const brokenConnections = access.connections
     ? (connections.data?.data ?? []).filter(
         (connection) => connection.status !== AppConnectionStatus.ACTIVE,
@@ -84,6 +114,189 @@ export function NeedsAttention({
     ? approvals.data?.data.length ?? 0
     : 0;
   const queuedCount = access.runs ? queued.data?.length ?? 0 : 0;
+
+  const openRun = (runId: string) =>
+    navigate(authenticationSession.appendProjectRoutePrefix(`/runs/${runId}`));
+  const fixWithAssistant = ({
+    runId,
+    flowName,
+  }: {
+    runId: string;
+    flowName: string;
+  }) => {
+    openRun(runId);
+    askAssistant({
+      prompt: t('Why did {flow} fail, and how do I fix it?', {
+        flow: flowName,
+      }),
+      context: { kind: 'run', id: runId, label: flowName },
+    });
+  };
+
+  const failedRows: Row[] = failedFlows.map((item) => {
+    const flowName = item.latest.flowVersion?.displayName || t('Untitled');
+    const fix = fixFor(item.flowId);
+    return {
+      key: `failed-${item.flowId}`,
+      icon: flowRunUtils.getStatusIcon(FlowRunStatus.FAILED),
+      iconClassName: statusColors.of(FlowRunStatus.FAILED).text,
+      title: flowName,
+      meta: fix
+        ? t('{failed} · Fix ready: {summary}', {
+            failed: failedMeta(item),
+            summary: fix.summary,
+          })
+        : failedMeta(item),
+      action: aiOn ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() =>
+            fixWithAssistant({ runId: item.latest.id, flowName })
+          }
+        >
+          {fix ? t('Review fix') : t('Fix')}
+        </Button>
+      ) : (
+        <Button size="xs" variant="outline" onClick={() => openRun(item.latest.id)}>
+          {t('View run')}
+        </Button>
+      ),
+    };
+  });
+  const fixRows: Row[] = fixes
+    .filter((fix) => !failingFlowIds.has(fix.flowId))
+    .map((fix) => ({
+      key: `fix-${fix.id}`,
+      icon: Wrench,
+      iconClassName: 'text-gray-11',
+      title: fix.flowName,
+      meta: t('Fix ready: {summary}', { summary: fix.summary }),
+      action: (
+        <Button
+          size="xs"
+          variant="outline"
+          onClick={() =>
+            fixWithAssistant({ runId: fix.runId, flowName: fix.flowName })
+          }
+        >
+          {t('Review fix')}
+        </Button>
+      ),
+    }));
+  const connectionRows: Row[] = brokenConnections.map((connection) => ({
+    key: `connection-${connection.id}`,
+    icon: appConnectionUtils.getStatusIcon(connection.status),
+    iconClassName: statusColors.of(connection.status).text,
+    title: connection.displayName,
+    meta: connectionMeta(connection),
+    action: (
+      <ConnectionFixButton
+        connection={connection}
+        disabledReason={getEditReason({
+          connection,
+          access: access.connectionAccess,
+        })}
+        onFix={() => requestReconnect(connection)}
+      />
+    ),
+  }));
+  const questionRows: Row[] = questions.map((question) => ({
+    key: `question-${question.id}`,
+    icon: MessageCircleQuestion,
+    iconClassName: 'text-gray-11',
+    title: question.question,
+    meta: t('The Assistant asks · {chat}', { chat: question.chatTitle }),
+    action: (
+      <Button
+        size="xs"
+        variant="outline"
+        onClick={() =>
+          askAssistant({
+            prompt: question.question,
+            context: {
+              kind: 'chat',
+              id: question.chatId,
+              label: question.chatTitle,
+            },
+          })
+        }
+      >
+        {t('Answer')}
+      </Button>
+    ),
+  }));
+  const accessRows: Row[] = accessRequests.map((request) => ({
+    key: `access-${request.id}`,
+    icon: UserPlus,
+    iconClassName: 'text-gray-11',
+    title: t('{name} asks for access to {resource}', {
+      name: request.requester.name,
+      resource: request.resource.name,
+    }),
+    meta: accessSentence(request),
+    action: (
+      <Button size="xs" variant="outline" onClick={() => setReviewing(request)}>
+        {t('Review')}
+      </Button>
+    ),
+  }));
+  const approvalRows: Row[] =
+    pendingApprovals > 0
+      ? [
+          {
+            key: 'approvals',
+            icon: ShieldCheck,
+            iconClassName: statusColors.of(FlowApprovalRequestState.PENDING)
+              .text,
+            title:
+              pendingApprovals > MAX_COUNTED_APPROVALS
+                ? t('More than 10 flows wait for approval')
+                : t(
+                    '{count, plural, one {# flow waits for approval} other {# flows wait for approval}}',
+                    { count: pendingApprovals },
+                  ),
+            action: (
+              <Button asChild size="xs" variant="outline">
+                <Link
+                  to={authenticationSession.appendProjectRoutePrefix(
+                    '/approvals',
+                  )}
+                >
+                  {t('Review')}
+                </Link>
+              </Button>
+            ),
+          },
+        ]
+      : [];
+  const queuedRows: Row[] =
+    queuedCount > 0
+      ? [
+          {
+            key: 'queued',
+            icon: Clock,
+            iconClassName: statusColors.of(FlowRunStatus.QUEUED).text,
+            title: t(
+              '{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}',
+              { count: queuedCount },
+            ),
+            action: (
+              <Button asChild size="xs" variant="outline">
+                <Link
+                  to={runsLink([
+                    ['status', FlowRunStatus.QUEUED],
+                    ['createdAfter', queued.range.since],
+                    ['createdBefore', queued.range.until],
+                  ])}
+                >
+                  {t('View runs')}
+                </Link>
+              </Button>
+            ),
+          },
+        ]
+      : [];
 
   const errors = [
     access.runs &&
@@ -109,48 +322,58 @@ export function NeedsAttention({
       },
   ].filter((error) => !!error);
 
-  const fixedRows =
-    (pendingApprovals > 0 ? 1 : 0) + (queuedCount > 0 ? 1 : 0) + errors.length;
-  const slots = Math.max(MAX_ROWS - fixedRows, 0);
-  const connectionSlots = Math.min(
-    brokenConnections.length,
-    slots,
-    failedFlows.length > 0 ? Math.max(slots - failedFlows.length, 1) : slots,
-  );
-  const failedSlots = Math.min(failedFlows.length, slots - connectionSlots);
-  const shownFailed = failedFlows.slice(0, failedSlots);
-  const shownConnections = brokenConnections.slice(0, connectionSlots);
-  const moreFailed = failedFlows.length > shownFailed.length;
-  const moreConnections = brokenConnections.length > shownConnections.length;
+  const groups = [
+    failedRows,
+    fixRows,
+    connectionRows,
+    questionRows,
+    accessRows,
+    approvalRows,
+    queuedRows,
+  ];
+  const total = groups.reduce((sum, group) => sum + group.length, 0);
+  const shown = pickRows({
+    groups,
+    limit: limit === null ? total : Math.max(limit - errors.length, 0),
+  });
 
   const isLoading =
     (access.runs && (failed.isLoading || queued.isLoading)) ||
     (access.connections && connections.isLoading) ||
-    (access.approvals && approvals.isLoading);
+    (access.approvals && approvals.isLoading) ||
+    inbox.isLoading;
 
-  const rowCount = shownFailed.length + shownConnections.length + fixedRows;
+  const rowCount = shown.length + errors.length;
   if (hideWhenHealthy && !isLoading && rowCount === 0) {
     return null;
   }
-
-  const runsLink = (params: [string, string][]) =>
-    authenticationSession.appendProjectRoutePrefix(
-      `/runs?${new URLSearchParams(params)}`,
-    );
+  const hidden = total - shown.length;
+  const skeletonRows = limit ?? MAX_ROWS;
 
   return (
-    <HomeSection title={t('Needs attention')}>
+    <HomeSection
+      title={t('Needs attention')}
+      hideHeader={limit === null}
+      action={
+        limit !== null &&
+        hidden > 0 &&
+        !isLoading && (
+          <SectionLink
+            to={authenticationSession.appendProjectRoutePrefix(
+              routesThatRequireProjectId.homeAttention,
+            )}
+          >
+            {t('See all {count}', { count: total })}
+          </SectionLink>
+        )
+      }
+    >
       {isLoading ? (
-        <>
-          <ul>
-            {Array.from({ length: MAX_ROWS }).map((_, index) => (
-              <AttentionRowSkeleton key={index} />
-            ))}
-          </ul>
-          <div className="flex h-8 items-end px-4">
-            <Skeleton className="h-4 w-36" />
-          </div>
-        </>
+        <ul>
+          {Array.from({ length: skeletonRows }).map((_, index) => (
+            <AttentionRowSkeleton key={index} />
+          ))}
+        </ul>
       ) : rowCount === 0 ? (
         <p className="flex items-center gap-2 border-b border-gray-6 px-4 py-4 text-sm text-gray-11">
           <CircleCheck
@@ -166,95 +389,16 @@ export function NeedsAttention({
         </p>
       ) : (
         <ul>
-          {shownFailed.map((item) => (
+          {shown.map((row) => (
             <AttentionRow
-              key={item.flowId}
-              icon={flowRunUtils.getStatusIcon(FlowRunStatus.FAILED)}
-              iconClassName={statusColors.of(FlowRunStatus.FAILED).text}
-              title={item.latest.flowVersion?.displayName || t('Untitled')}
-              meta={failedMeta(item)}
-              action={
-                <Button asChild size="xs" variant="outline">
-                  <Link
-                    to={authenticationSession.appendProjectRoutePrefix(
-                      `/runs/${item.latest.id}`,
-                    )}
-                  >
-                    {t('View run')}
-                  </Link>
-                </Button>
-              }
+              key={row.key}
+              icon={row.icon}
+              iconClassName={row.iconClassName}
+              title={row.title}
+              meta={row.meta}
+              action={row.action}
             />
           ))}
-          {shownConnections.map((connection) => (
-            <AttentionRow
-              key={connection.id}
-              icon={appConnectionUtils.getStatusIcon(connection.status)}
-              iconClassName={statusColors.of(connection.status).text}
-              title={connection.displayName}
-              meta={connectionMeta(connection)}
-              action={
-                <ConnectionFixButton
-                  connection={connection}
-                  disabledReason={getEditReason({
-                    connection,
-                    access: access.connectionAccess,
-                  })}
-                  onFix={() => requestReconnect(connection)}
-                />
-              }
-            />
-          ))}
-          {pendingApprovals > 0 && (
-            <AttentionRow
-              icon={ShieldCheck}
-              iconClassName={
-                statusColors.of(FlowApprovalRequestState.PENDING).text
-              }
-              title={
-                pendingApprovals > MAX_COUNTED_APPROVALS
-                  ? t('More than 10 flows wait for approval')
-                  : t(
-                      '{count, plural, one {# flow waits for approval} other {# flows wait for approval}}',
-                      { count: pendingApprovals },
-                    )
-              }
-              action={
-                <Button asChild size="xs" variant="outline">
-                  <Link
-                    to={authenticationSession.appendProjectRoutePrefix(
-                      '/approvals',
-                    )}
-                  >
-                    {t('Review')}
-                  </Link>
-                </Button>
-              }
-            />
-          )}
-          {queuedCount > 0 && (
-            <AttentionRow
-              icon={Clock}
-              iconClassName={statusColors.of(FlowRunStatus.QUEUED).text}
-              title={t(
-                '{count, plural, one {# run queued for over 10 min} other {# runs queued for over 10 min}}',
-                { count: queuedCount },
-              )}
-              action={
-                <Button asChild size="xs" variant="outline">
-                  <Link
-                    to={runsLink([
-                      ['status', FlowRunStatus.QUEUED],
-                      ['createdAfter', queued.range.since],
-                      ['createdBefore', queued.range.until],
-                    ])}
-                  >
-                    {t('View runs')}
-                  </Link>
-                </Button>
-              }
-            />
-          )}
           {errors.map((error) => (
             <li
               key={error.key}
@@ -269,38 +413,43 @@ export function NeedsAttention({
           ))}
         </ul>
       )}
-      {(moreFailed || moreConnections) && !isLoading && (
-        <div className="flex min-h-8 flex-wrap items-end gap-x-4 gap-y-1 px-4">
-          {moreFailed && (
-            <Link
-              to={runsLink([
-                ['status', FlowRunStatus.FAILED],
-                ['createdAfter', failed.range.since],
-                ['createdBefore', failed.range.until],
-              ])}
-              className="text-sm font-medium text-gray-11 underline-offset-4 hover:text-gray-12 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
-            >
-              {t('View all failed runs')}
-            </Link>
-          )}
-          {moreConnections && (
-            <Link
-              to={`${authenticationSession.appendProjectRoutePrefix(
-                '/connections',
-              )}?${new URLSearchParams([
-                ['status', AppConnectionStatus.ERROR],
-                ['status', AppConnectionStatus.MISSING],
-              ])}`}
-              className="text-sm font-medium text-gray-11 underline-offset-4 hover:text-gray-12 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-9"
-            >
-              {t('View all {count} connections that need attention', {
-                count: brokenConnections.length,
-              })}
-            </Link>
-          )}
-        </div>
-      )}
+      {limit === null &&
+        !isLoading &&
+        (failedRows.length > 0 || connectionRows.length > 0) && (
+          <div className="flex min-h-8 flex-wrap items-end gap-x-4 gap-y-1 px-4">
+            {failedRows.length > 0 && (
+              <SectionLink
+                to={runsLink([
+                  ['status', FlowRunStatus.FAILED],
+                  ['createdAfter', failed.range.since],
+                  ['createdBefore', failed.range.until],
+                ])}
+              >
+                {t('View all failed runs')}
+              </SectionLink>
+            )}
+            {connectionRows.length > 0 && (
+              <SectionLink
+                to={`${authenticationSession.appendProjectRoutePrefix(
+                  '/connections',
+                )}?${new URLSearchParams([
+                  ['status', AppConnectionStatus.ERROR],
+                  ['status', AppConnectionStatus.MISSING],
+                ])}`}
+              >
+                {t('View connections that need attention')}
+              </SectionLink>
+            )}
+          </div>
+        )}
       {dialogs}
+      <AccessRequestDialog
+        projectId={projectId}
+        request={reviewing}
+        onOpenChange={(open) => {
+          if (!open) setReviewing(null);
+        }}
+      />
     </HomeSection>
   );
 }
@@ -314,6 +463,7 @@ function useAttentionAccess() {
   return {
     runs: checkAccess(Permission.READ_RUN),
     connections: checkAccess(Permission.READ_APP_CONNECTION),
+    members: checkAccess(Permission.WRITE_PROJECT_MEMBER),
     approvals:
       platform.plan.environmentsEnabled &&
       !!project.sensitive &&
@@ -365,6 +515,29 @@ function useStuckQueuedRuns({
   return { ...query, range };
 }
 
+function pickRows({
+  groups,
+  limit,
+}: {
+  groups: Row[][];
+  limit: number;
+}): Row[] {
+  const firsts = groups.flatMap((group) => group.slice(0, 1)).slice(0, limit);
+  const picked = new Set(firsts.map((row) => row.key));
+  const rest = groups
+    .flat()
+    .filter((row) => !picked.has(row.key))
+    .slice(0, Math.max(limit - firsts.length, 0));
+  rest.forEach((row) => picked.add(row.key));
+  return groups.flat().filter((row) => picked.has(row.key));
+}
+
+function runsLink(params: [string, string][]) {
+  return authenticationSession.appendProjectRoutePrefix(
+    `/runs?${new URLSearchParams(params)}`,
+  );
+}
+
 function groupFailedRuns(runs: FlowRun[]): FailedFlow[] {
   const byFlow = new Map<string, FailedFlow>();
   for (const run of runs) {
@@ -412,6 +585,15 @@ const CONNECTIONS_LIMIT = 100;
 const QUEUED_LIMIT = 100;
 const STUCK_AFTER_MINUTES = 10;
 const QUEUED_LOOKBACK_DAYS = 30;
+
+type Row = {
+  key: string;
+  icon: LucideIcon;
+  iconClassName: string;
+  title: string;
+  meta?: string;
+  action: ReactNode;
+};
 
 type FailedFlow = {
   flowId: string;
