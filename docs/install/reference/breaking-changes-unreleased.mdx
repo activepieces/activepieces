@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
+
+- **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
+- **Custom API Call** now sends the **Organization** you pick as the `orgId` header, as its description always said. It overrides an `orgId` you also typed in **Headers**.
+
+#### What you need to do
+
+- List Tickets steps or branches that check for an empty output: check that `data` is empty instead.
+- Custom API Call steps with both an Organization picked and an `orgId` header typed: keep only the one you want.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
