@@ -1,5 +1,5 @@
 import { QueryParams } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { clockifyAuth } from '../auth';
 import { clockifyApi } from '../common/api';
 import { clockifyProps } from '../common/props';
@@ -11,25 +11,48 @@ export const findTimeEntryAction = createAction({
 	outputSchema: foundTimeEntriesOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find Time Entry',
-	description: 'Finds a time entry by description, start datetime or end datetime.',
+	description: 'Finds your time entries by description, time, project or task.',
 	audience: 'human',
 	aiMetadata: {
 		description:
 			"Searches the authenticated user's time entries on a workspace, optionally filtered by description, start/end datetime, project, or task. With no filters it returns recent entries; supplied filters narrow the results. Use to locate an existing entry or verify logged time. Read-only and idempotent.",
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'where',
+			label: 'Where',
+			display: 'section',
+			icon: 'location',
+			props: ['workspaceId'],
+		},
+		{
+			key: 'filters',
+			label: 'Filters',
+			display: 'section',
+			icon: 'filter',
+			props: ['filtersInfo', 'projectId', 'taskId', 'description', 'start', 'end'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
+		filtersInfo: Property.MarkDown({
+			value: 'Searches only your own time entries. With no filters, returns your latest 50.',
+			variant: MarkdownVariant.INFO,
+		}),
 		start: Property.DateTime({
-			displayName: 'Start Datetime',
+			displayName: 'From',
+			width: 'half',
 			required: false,
 		}),
 		end: Property.DateTime({
-			displayName: 'End Datetime',
+			displayName: 'To',
+			width: 'half',
 			required: false,
 		}),
 		description: Property.LongText({
-			displayName: 'Entry Description',
+			displayName: 'Description',
+			description: 'Finds entries whose description contains this text.',
 			required: false,
 		}),
 		projectId: clockifyProps.projectId({ required: false }),
