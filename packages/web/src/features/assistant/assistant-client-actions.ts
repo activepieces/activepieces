@@ -129,7 +129,7 @@ function openSetting(input: Record<string, unknown>): void {
   const id = text(input.id);
   const highlight = highlightOf(input);
   if (settingOpener && id && settingOpener(id)) {
-    assistantHighlight.show(highlight);
+    if (input.row === true) assistantHighlight.show(highlight);
     return;
   }
   goTo({
