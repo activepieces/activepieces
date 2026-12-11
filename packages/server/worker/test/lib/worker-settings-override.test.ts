@@ -9,6 +9,7 @@ import {
     WebsocketServerEvent,
 } from '@activepieces/shared'
 import type { WorkerToApiContract, WorkerSettingsResponse } from '@activepieces/shared'
+import { systemUsage } from '@activepieces/server-utils'
 
 const mockWorkerSettingsSet = vi.fn()
 
@@ -119,6 +120,9 @@ describe('worker settings override', () => {
         delete process.env.AP_WORKER_GROUP_ID
         delete process.env.AP_REUSE_SANDBOX
         delete process.env.AP_SANDBOX_MEMORY_LIMIT
+        delete process.env.AP_SANDBOX_MEMORY_LIMIT_PERCENT
+        delete process.env.AP_WORKER_CONCURRENCY
+        vi.restoreAllMocks()
         await new Promise<void>((resolve) => {
             ioServer.close(() => resolve())
         })
@@ -222,6 +226,35 @@ describe('worker settings override', () => {
 
         const stored = mockWorkerSettingsSet.mock.calls[0][0] as WorkerSettingsResponse
         expect(stored.SANDBOX_MEMORY_LIMIT).toBe('524288')
+    }, 10_000)
+
+    it('AP_SANDBOX_MEMORY_LIMIT_PERCENT resolves from the cgroup limit and concurrency, and wins over AP_SANDBOX_MEMORY_LIMIT', async () => {
+        process.env.AP_SANDBOX_MEMORY_LIMIT_PERCENT = '60'
+        process.env.AP_SANDBOX_MEMORY_LIMIT = '2097152'
+        process.env.AP_WORKER_CONCURRENCY = '2'
+        vi.spyOn(systemUsage, 'getCgroupMemoryLimitBytes').mockResolvedValue(1024 ** 3)
+        await connectAndWaitForSettings(buildWorkerSettingsResponse({ SANDBOX_MEMORY_LIMIT: '1048576' }))
+
+        const stored = mockWorkerSettingsSet.mock.calls[0][0] as WorkerSettingsResponse
+        expect(stored.SANDBOX_MEMORY_LIMIT).toBe('314572')
+    }, 10_000)
+
+    it('AP_SANDBOX_MEMORY_LIMIT_PERCENT without a cgroup limit falls back to AP_SANDBOX_MEMORY_LIMIT', async () => {
+        process.env.AP_SANDBOX_MEMORY_LIMIT_PERCENT = '60'
+        process.env.AP_SANDBOX_MEMORY_LIMIT = '2097152'
+        vi.spyOn(systemUsage, 'getCgroupMemoryLimitBytes').mockResolvedValue(null)
+        await connectAndWaitForSettings(buildWorkerSettingsResponse({ SANDBOX_MEMORY_LIMIT: '1048576' }))
+
+        const stored = mockWorkerSettingsSet.mock.calls[0][0] as WorkerSettingsResponse
+        expect(stored.SANDBOX_MEMORY_LIMIT).toBe('2097152')
+    }, 10_000)
+
+    it.each(['invalid', '0', '101', '50%', '-1'])('invalid AP_SANDBOX_MEMORY_LIMIT_PERCENT %s throws', async (value) => {
+        process.env.AP_SANDBOX_MEMORY_LIMIT_PERCENT = value
+
+        const err = await connectAndExpectCrash(buildWorkerSettingsResponse())
+        expect(err.message).toMatch(/AP_SANDBOX_MEMORY_LIMIT_PERCENT must be an integer percentage/)
+        expect(mockWorkerSettingsSet).not.toHaveBeenCalled()
     }, 10_000)
 
     it.each(['invalid', '2097152KB', '0', '-1'])('invalid local AP_SANDBOX_MEMORY_LIMIT %s throws', async (value) => {
