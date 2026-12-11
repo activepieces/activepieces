@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pineconeClient } from '../common/client';
 import type { PineconeRecord, RecordMetadata } from '../common/types';
 import { pineconeAuth } from '../auth';
@@ -9,89 +9,119 @@ export const upsertVectorAction = createAction({
   name: 'upsert_vector',
   outputSchema: upsertVectorOutputSchema,
   classification: 'WRITE',
-  displayName: 'Upsert Vector',
-  description: 'Upsert vectors into a namespace. Overwrites existing vectors with the same ID.',
+  displayName: 'Upsert Vectors',
+  description: 'Add vectors to a namespace, replacing any with the same ID.',
   audience: 'human',
   aiMetadata: { description: 'Writes (inserts or overwrites) vectors into a namespace of a Pinecone index, accepting either a single vector or a batch of vectors supplied as structured rows, chosen via the input method. Use to store or refresh embeddings keyed by ID; each vector requires an ID and numeric values. Idempotent: because writes are keyed on the vector ID, repeating the same call overwrites the same records to the same state without creating duplicates.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'index',
+      display: 'section',
+      label: 'Index',
+      icon: 'inbox',
+      props: ['indexName', 'namespace']
+    },
+    {
+      key: 'vectors',
+      display: 'section',
+      label: 'Vectors',
+      icon: 'code',
+      props: ['vectorsInput', 'vectors_info', 'id', 'values', 'vectors']
+    }
+  ],
   props: {
     indexName: Property.ShortText({
       displayName: 'Index Name',
-      description: 'The name of the index to upsert vectors into',
-      required: true
-    }),
-    indexHost: Property.ShortText({
-      displayName: 'Index Host',
-      description:
-        'The unique host for the index (optional, see Pinecone docs for targeting an index)',
-      required: false
+      description: 'Name of the index, as shown in the Pinecone console.',
+      placeholder: 'my-index',
+      required: true,
+      width: 'half'
     }),
     namespace: Property.ShortText({
       displayName: 'Namespace',
-      description:
-        'The namespace where you upsert vectors (e.g., "example-namespace")',
+      description: 'Namespace inside the index. Clear it to use the default one.',
+      placeholder: 'my-namespace',
       required: false,
-      defaultValue: 'example-namespace'
+      defaultValue: 'example-namespace',
+      width: 'half'
     }),
     vectorsInput: Property.StaticDropdown({
       displayName: 'Input Method',
-      description: 'Choose how to provide vector data',
+      description: 'Send one vector, or several as a list.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Single Vector', value: 'single' },
-          { label: 'Multiple Vectors (JSON)', value: 'multiple' }
+          { label: 'One Vector', value: 'single', description: 'ID + values', icon: 'text' },
+          { label: 'Many Vectors', value: 'multiple', description: 'List of rows', icon: 'code' }
         ]
       },
       defaultValue: 'single'
     }),
+    vectors_info: Property.MarkDown({
+      value: 'One Vector uses Vector ID and Vector Values. Many Vectors uses the Vectors list.',
+      variant: MarkdownVariant.INFO
+    }),
     id: Property.ShortText({
       displayName: 'Vector ID',
-      description: 'The unique identifier for the vector (e.g., "vec1")',
+      description: 'ID of the vector, up to 512 characters.',
+      placeholder: 'vec-1',
       required: false
     }),
     values: Property.Array({
       displayName: 'Vector Values',
-      description:
-        'Array of numbers representing the vector (e.g., [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1])',
+      description: 'Numbers of the vector; count must match the index dimension.',
       required: false
     }),
-
     vectors: Property.Array({
       displayName: 'Vectors',
-      description: 'Array of vectors to upsert (for multiple vectors input)',
+      description: 'One row per vector, up to 1,000.',
       required: false,
       properties: {
         id: Property.ShortText({
           displayName: 'Vector ID',
-          description: 'Unique identifier for this vector',
+          description: 'Unique ID of this vector.',
+          placeholder: 'vec-1',
           required: true
         }),
         values: Property.LongText({
           displayName: 'Vector Values',
-          description: 'Comma-separated numbers (e.g., 0.1,0.2,0.3,0.4)',
+          description: 'Comma-separated numbers.',
+          placeholder: '0.1, 0.2, 0.3',
           required: true
         }),
         metadataKeys: Property.LongText({
           displayName: 'Metadata Keys',
-          description: 'Comma-separated metadata field names (e.g., genre,year,rating)',
+          description: 'Comma-separated field names.',
+          placeholder: 'genre, year',
           required: false
         }),
         metadataValues: Property.LongText({
           displayName: 'Metadata Values',
-          description: 'Comma-separated metadata values (e.g., comedy,2020,8.5)',
+          description: 'Comma-separated values, same order as the keys.',
+          placeholder: 'drama, 2020',
           required: false
         }),
         sparseIndices: Property.LongText({
           displayName: 'Sparse Indices',
-          description: 'Comma-separated indices for sparse vector (e.g., 1,312,822)',
+          description: 'Comma-separated positions.',
+          placeholder: '1, 312, 822',
           required: false
         }),
         sparseValues: Property.LongText({
           displayName: 'Sparse Values',
-          description: 'Comma-separated values for sparse vector (e.g., 0.1,0.2,0.3)',
+          description: 'Comma-separated values, same count as indices.',
+          placeholder: '0.5, 0.3, 0.2',
           required: false
         })
       }
+    }),
+    indexHost: Property.ShortText({
+      displayName: 'Index Host',
+      description: 'Skips the index lookup; copy it from the index page in the console.',
+      placeholder: 'my-index-abc123.svc.aped-4627-b74a.pinecone.io',
+      required: false,
+      advanced: true
     })
   },
   async run(context) {
