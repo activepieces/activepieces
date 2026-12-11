@@ -149,7 +149,7 @@ export function AssistantFab() {
   if (open) return null;
   return (
     <Button
-      className="fixed right-4 bottom-[calc(var(--phone-tabs-height)+1rem)] z-30 shadow-over"
+      className="fixed right-4 bottom-18 z-30 shadow-over"
       onClick={() => useAssistantPanel.getState().setOpen(true)}
     >
       <Sparkles />

@@ -126,10 +126,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   return (
     <GlobalSearchProvider>
       <ShellSidebarProvider>
-        <div
-          style={PHONE_TABS_STYLE}
-          className="flex h-svh w-full overflow-hidden max-md:flex-col"
-        >
+        <div className="flex h-svh w-full overflow-hidden max-md:flex-col">
           {!isBuilder && <AppSidebar mode={isPlatform ? 'platform' : 'app'} />}
           <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-gray-2">
             <div
@@ -273,9 +270,5 @@ const PAGE_CLASS: Record<RouteHandle['shell'], string> = {
   builder: 'flex min-h-0 flex-1 flex-col',
   platform: 'flex flex-col flex-1 overflow-auto [scrollbar-gutter:stable]',
 };
-
-const PHONE_TABS_STYLE: React.CSSProperties & {
-  '--phone-tabs-height': string;
-} = { '--phone-tabs-height': '3.5rem' };
 
 type ShellVariant = 'shell' | 'bare';

@@ -26,7 +26,7 @@ function PhoneTabs() {
   return (
     <nav
       aria-label={t('Main')}
-      className="flex h-(--phone-tabs-height) shrink-0 items-stretch border-t border-gray-6 bg-panel pb-[env(safe-area-inset-bottom)]"
+      className="flex h-14 shrink-0 items-stretch border-t border-gray-6 bg-panel pb-[env(safe-area-inset-bottom)]"
     >
       {tabs.map((tab) => {
         const active =
