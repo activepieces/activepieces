@@ -507,7 +507,7 @@ export function ChatComposer({
                   </button>
                 </FileUploadTrigger>
               </PromptInputAction>
-              {leftActions}
+              {!slots && leftActions}
               {slots?.toolbar({
                 value,
                 fill: (text) => {

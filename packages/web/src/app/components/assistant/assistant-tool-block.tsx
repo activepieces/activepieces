@@ -67,7 +67,11 @@ export function AssistantToolBlock({
     case assistantTools.CARD_TOOLS.receipt:
       return (
         <div className="py-2">
-          <AssistantReceiptCard receipt={readReceipt(input)} />
+          <ReceiptBlock
+            toolCallId={chatPartUtils.getToolCallId(part)}
+            receipt={readReceipt(input)}
+            live={isStreaming}
+          />
         </div>
       );
     case assistantTools.CARD_TOOLS.progress:
@@ -176,6 +180,24 @@ function ProgressBlock({
     });
   }, [toolCallId, progress.label, progress.done, progress.total, finished]);
   return <AssistantProgressCard progress={progress} finished={finished} />;
+}
+
+function ReceiptBlock({
+  toolCallId,
+  receipt,
+  live,
+}: {
+  toolCallId: string;
+  receipt: ReceiptInput;
+  live: boolean;
+}) {
+  useEffect(() => {
+    const key = `refresh:${toolCallId}`;
+    if (!live || ran.has(key)) return;
+    ran.add(key);
+    assistantClientActions.refresh().catch(() => undefined);
+  }, [live, toolCallId]);
+  return <AssistantReceiptCard receipt={receipt} />;
 }
 
 function ClientActionLine({

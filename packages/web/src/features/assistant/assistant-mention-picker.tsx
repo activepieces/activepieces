@@ -85,7 +85,12 @@ export function AssistantMentionPicker({
           </PromptInputAction>
         </span>
       </PopoverAnchor>
-      <PopoverContent side="top" align="start" className="w-80 p-0">
+      <PopoverContent
+        side="top"
+        align="start"
+        collisionPadding={12}
+        className="w-80 p-0"
+      >
         <Command>
           <CommandInput placeholder={t('Search automations, people, runs…')} />
           <div className="flex flex-wrap gap-1 border-b border-gray-5 p-2">

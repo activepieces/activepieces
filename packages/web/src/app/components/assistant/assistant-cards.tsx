@@ -348,18 +348,22 @@ function RowItem({ row }: { row: Row }) {
   return (
     <>
       <dt className="text-gray-11">{row.label}</dt>
-      <dd className="flex min-w-0 flex-wrap items-center gap-1.5 text-gray-12">
-        {row.logoUrl && <LogoPlate src={row.logoUrl} alt="" size="xxs" />}
-        {row.before && (
-          <>
-            <span className="text-gray-11 line-through">{row.before}</span>
-            <ChevronRight
-              aria-label={t('changes to')}
-              className="size-3.5 text-gray-9"
-            />
-          </>
+      <dd className="flex min-w-0 items-start gap-1.5 text-gray-12">
+        {row.logoUrl && (
+          <LogoPlate src={row.logoUrl} alt="" size="xxs" className="mt-0.5" />
         )}
-        <span className="min-w-0 break-words">{row.after}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {row.before && (
+            <>
+              <span className="text-gray-11 line-through">{row.before}</span>
+              <ChevronRight
+                aria-label={t('changes to')}
+                className="size-3.5 text-gray-9"
+              />
+            </>
+          )}
+          <span className="min-w-0 break-words">{row.after}</span>
+        </span>
       </dd>
     </>
   );
