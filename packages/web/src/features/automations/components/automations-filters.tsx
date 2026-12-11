@@ -189,7 +189,7 @@ export const AutomationsFilters = ({
       </div>
       {filterControls && (
         <>
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden min-w-0 flex-wrap items-center gap-2 md:flex">
             {filterControls}
           </div>
           <Popover>
