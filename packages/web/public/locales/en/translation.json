@@ -5661,7 +5661,6 @@
   "Give {name} access to {resource}?": "Give {name} access to {resource}?",
   "Decline": "Decline",
   "Give access": "Give access",
-  "{name} ({email}) will be able to view {resource}.": "{name} ({email}) will be able to view {resource}.",
   "{name} ({email}) will be able to view and edit {resource}.": "{name} ({email}) will be able to view and edit {resource}.",
   "{name} ({email}) will be able to use {resource} in their flows.": "{name} ({email}) will be able to use {resource} in their flows.",
   "New automation": "New automation",
@@ -5690,5 +5689,7 @@
   "recent work": "recent work",
   "What ran today": "What ran today",
   "{count} succeeded": "{count} succeeded",
-  "Next {time}": "Next {time}"
+  "Next {time}": "Next {time}",
+  "{name} ({email}) will join {resource} and see its flows, tables and runs.": "{name} ({email}) will join {resource} and see its flows, tables and runs.",
+  "Show me the fix you prepared for {flow}": "Show me the fix you prepared for {flow}"
 }

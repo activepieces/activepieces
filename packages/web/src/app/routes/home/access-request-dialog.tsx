@@ -13,7 +13,7 @@ import {
 
 import {
   AccessDecision,
-  AccessRequestItem,
+  AccessRequest,
   assistantInbox,
 } from './assistant-inbox';
 
@@ -23,7 +23,7 @@ export function AccessRequestDialog({
   onOpenChange,
 }: {
   projectId: string;
-  request: AccessRequestItem | null;
+  request: AccessRequest | null;
   onOpenChange: (open: boolean) => void;
 }) {
   const resolve = assistantInbox.useResolveAccessRequest({ projectId });
@@ -35,7 +35,9 @@ export function AccessRequestDialog({
         onSuccess: () => {
           toast(
             decision === 'APPROVE'
-              ? t('{name} has access now', { name: request.requester.name })
+              ? t('{name} has access now', {
+                  name: assistantInbox.requesterName(request),
+                })
               : t('Request declined'),
           );
           onOpenChange(false);
@@ -55,15 +57,15 @@ export function AccessRequestDialog({
             <DialogHeader>
               <DialogTitle>
                 {t('Give {name} access to {resource}?', {
-                  name: request.requester.name,
-                  resource: request.resource.name,
+                  name: assistantInbox.requesterName(request),
+                  resource: request.resourceName,
                 })}
               </DialogTitle>
               <DialogDescription>{accessSentence(request)}</DialogDescription>
             </DialogHeader>
-            {request.reason && (
+            {request.message && (
               <p className="rounded-lg bg-gray-2 p-3 text-sm text-gray-12">
-                {request.reason}
+                {request.message}
               </p>
             )}
             <DialogFooter>
@@ -94,21 +96,24 @@ export function AccessRequestDialog({
   );
 }
 
-export function accessSentence(request: AccessRequestItem): string {
+export function accessSentence(request: AccessRequest): string {
   const params = {
-    name: request.requester.name,
+    name: assistantInbox.requesterName(request),
     email: request.requester.email,
-    resource: request.resource.name,
+    resource: request.resourceName,
   };
-  switch (request.access) {
-    case 'VIEW':
-      return t('{name} ({email}) will be able to view {resource}.', params);
-    case 'EDIT':
+  switch (request.resourceType) {
+    case 'flow':
       return t(
         '{name} ({email}) will be able to view and edit {resource}.',
         params,
       );
-    case 'USE':
+    case 'project':
+      return t(
+        '{name} ({email}) will join {resource} and see its flows, tables and runs.',
+        params,
+      );
+    case 'connection':
       return t(
         '{name} ({email}) will be able to use {resource} in their flows.',
         params,

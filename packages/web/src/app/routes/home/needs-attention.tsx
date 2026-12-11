@@ -48,7 +48,7 @@ import { cn } from '@/lib/utils';
 
 import { AccessRequestDialog, accessSentence } from './access-request-dialog';
 import { askAssistant, useAssistantAvailable } from './assistant-bridge';
-import { AccessRequestItem, assistantInbox } from './assistant-inbox';
+import { AccessRequest, assistantInbox } from './assistant-inbox';
 import { AttentionRow, AttentionRowSkeleton } from './attention-row';
 import { HomeSection, SectionLink } from './home-section';
 
@@ -69,7 +69,7 @@ export function NeedsAttention({
   const navigate = useNavigate();
   const access = useAttentionAccess();
   const aiOn = useAssistantAvailable();
-  const [reviewing, setReviewing] = useState<AccessRequestItem | null>(null);
+  const [reviewing, setReviewing] = useState<AccessRequest | null>(null);
   const failed = useFailedRunsToday({ projectId, enabled: access.runs });
   const queued = useStuckQueuedRuns({ projectId, enabled: access.runs });
   const inbox = assistantInbox.useAssistantInbox({ projectId, enabled: true });
@@ -91,15 +91,10 @@ export function NeedsAttention({
     },
   });
 
-  const inboxItems = inbox.data ?? [];
-  const fixes = aiOn
-    ? inboxItems.filter((item) => item.type === 'PROPOSED_FIX')
-    : [];
-  const questions = aiOn
-    ? inboxItems.filter((item) => item.type === 'AI_QUESTION')
-    : [];
+  const fixes = aiOn ? inbox.data?.proposedFixes ?? [] : [];
+  const questions = aiOn ? inbox.data?.aiQuestions ?? [] : [];
   const accessRequests = access.members
-    ? inboxItems.filter((item) => item.type === 'ACCESS_REQUEST')
+    ? inbox.data?.accessRequests ?? []
     : [];
   const failedFlows = access.runs ? groupFailedRuns(failed.runs) : [];
   const failingFlowIds = new Set(failedFlows.map((item) => item.flowId));
@@ -119,15 +114,17 @@ export function NeedsAttention({
   const fixWithAssistant = ({
     runId,
     flowName,
+    hasFix,
   }: {
     runId: string;
     flowName: string;
+    hasFix: boolean;
   }) => {
     openRun(runId);
     askAssistant({
-      prompt: t('Why did {flow} fail, and how do I fix it?', {
-        flow: flowName,
-      }),
+      prompt: hasFix
+        ? t('Show me the fix you prepared for {flow}', { flow: flowName })
+        : t('Why did {flow} fail, and how do I fix it?', { flow: flowName }),
       context: { kind: 'run', id: runId, label: flowName },
     });
   };
@@ -150,7 +147,11 @@ export function NeedsAttention({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => fixWithAssistant({ runId: item.latest.id, flowName })}
+          onClick={() => fixWithAssistant({
+              runId: item.latest.id,
+              flowName,
+              hasFix: !!fix,
+            })}
         >
           {fix ? t('Review fix') : t('Fix')}
         </Button>
@@ -178,7 +179,11 @@ export function NeedsAttention({
           size="xs"
           variant="outline"
           onClick={() =>
-            fixWithAssistant({ runId: fix.runId, flowName: fix.flowName })
+            fixWithAssistant({
+              runId: fix.runId,
+              flowName: fix.flowName,
+              hasFix: true,
+            })
           }
         >
           {t('Review fix')}
@@ -232,10 +237,10 @@ export function NeedsAttention({
     icon: UserPlus,
     iconClassName: 'text-gray-11',
     title: t('{name} asks for access to {resource}', {
-      name: request.requester.name,
-      resource: request.resource.name,
+      name: assistantInbox.requesterName(request),
+      resource: request.resourceName,
     }),
-    meta: accessSentence(request),
+    meta: request.message ?? accessSentence(request),
     action: (
       <Button size="xs" variant="outline" onClick={() => setReviewing(request)}>
         {t('Review')}

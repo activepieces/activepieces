@@ -12,7 +12,7 @@ function useAssistantInbox({
 }) {
   return useQuery({
     queryKey: queryKey(projectId),
-    queryFn: () => listInbox({ projectId }),
+    queryFn: () => getAttention({ projectId }),
     enabled,
     staleTime: 60_000,
     retry: false,
@@ -23,77 +23,98 @@ function useResolveAccessRequest({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: AccessDecision }) =>
-      api.post<void>(`/v1/assistant/inbox/${id}/resolve`, { decision }),
+      api.post<void>(`/v1/home/attention/access-requests/${id}/resolve`, {
+        decision,
+      }),
     onSuccess: (_, { id }) => {
-      queryClient.setQueryData<AssistantInboxItem[]>(
+      queryClient.setQueryData<HomeAttention>(
         queryKey(projectId),
-        (items) => items?.filter((item) => item.id !== id),
+        (attention) =>
+          attention && {
+            ...attention,
+            accessRequests: attention.accessRequests.filter(
+              (request) => request.id !== id,
+            ),
+          },
       );
     },
   });
 }
 
-async function listInbox({
+async function getAttention({
   projectId,
 }: {
   projectId: string;
-}): Promise<AssistantInboxItem[]> {
+}): Promise<HomeAttention> {
   const { data, error } = await tryCatch(() =>
-    api.get<{ data: AssistantInboxItem[] }>('/v1/assistant/inbox', {
-      projectId,
-    }),
+    api.get<HomeAttention>('/v1/home/attention', { projectId }),
   );
   if (error) {
-    return [];
+    return EMPTY;
   }
-  return data.data;
+  return data;
 }
 
 function queryKey(projectId: string) {
-  return ['assistant-inbox', projectId];
+  return ['home-attention', projectId];
+}
+
+function requesterName(request: AccessRequest): string {
+  const name = [request.requester.firstName, request.requester.lastName]
+    .filter(Boolean)
+    .join(' ');
+  return name || request.requester.email;
 }
 
 export const assistantInbox = {
   useAssistantInbox,
   useResolveAccessRequest,
+  requesterName,
+};
+
+const EMPTY: HomeAttention = {
+  proposedFixes: [],
+  accessRequests: [],
+  aiQuestions: [],
 };
 
 export type AccessDecision = 'APPROVE' | 'DECLINE';
 
-export type ProposedFixItem = {
+export type ProposedFix = {
   id: string;
-  type: 'PROPOSED_FIX';
-  created: string;
   flowId: string;
   flowName: string;
   runId: string;
   summary: string;
+  chatId: string;
+  created: string;
 };
 
-export type AiQuestionItem = {
+export type AiQuestion = {
   id: string;
-  type: 'AI_QUESTION';
-  created: string;
   chatId: string;
   chatTitle: string;
   question: string;
-};
-
-export type AccessRequestItem = {
-  id: string;
-  type: 'ACCESS_REQUEST';
   created: string;
-  requester: { id: string; name: string; email: string };
-  resource: {
-    kind: 'FLOW' | 'TABLE' | 'CONNECTION' | 'SPACE';
-    id: string;
-    name: string;
-  };
-  access: 'VIEW' | 'EDIT' | 'USE';
-  reason: string | null;
 };
 
-export type AssistantInboxItem =
-  | ProposedFixItem
-  | AiQuestionItem
-  | AccessRequestItem;
+export type AccessRequest = {
+  id: string;
+  requester: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  resourceType: 'flow' | 'project' | 'connection';
+  resourceId: string;
+  resourceName: string;
+  message: string | null;
+  created: string;
+};
+
+export type HomeAttention = {
+  proposedFixes: ProposedFix[];
+  accessRequests: AccessRequest[];
+  aiQuestions: AiQuestion[];
+};
