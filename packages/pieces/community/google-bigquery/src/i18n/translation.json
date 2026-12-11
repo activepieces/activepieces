@@ -1,5 +1,13 @@
 {
   "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse": "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse",
+  "Markdown": "Markdown",
+  "Service Account JSON": "Service Account JSON",
+  "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Cl": "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Click on the service account you just created, then open the **Keys** tab.\n7. Click **Add Key** → **Create new key** → select **JSON** → click **Create**.\n8. A `.json` file will download — open it in a text editor and paste the entire contents into the field below.",
+  "Paste the full contents of the downloaded .json key file here": "Paste the full contents of the downloaded .json key file here",
+  "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`": "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`",
+  "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.": "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.",
+  "Connection": "Connection",
+  "Service Account": "Service Account",
   "Run a Query": "Run a Query",
   "Create Row": "Create Row",
   "Create Rows": "Create Rows",

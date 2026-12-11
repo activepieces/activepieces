@@ -30,8 +30,12 @@
   "Starts a new list if nothing is saved under this key yet.": "Starts a new list if nothing is saved under this key yet.",
   "Items already in the list are not added again.": "Items already in the list are not added again.",
   "The first matching item is removed.": "The first matching item is removed.",
+  "last_order_id": "last_order_id",
   "Project": "Project",
   "Flow": "Flow",
   "Run": "Run",
+  "All flows": "All flows",
+  "This flow only": "This flow only",
+  "This run only": "This run only",
   "Storage": "Storage"
 }
