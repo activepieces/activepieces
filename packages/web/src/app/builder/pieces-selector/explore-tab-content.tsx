@@ -74,6 +74,7 @@ const ExploreTabContent = ({
                 className="rounded-md py-3"
                 key={pieceMetadata.displayName}
                 onClick={() => setSelectedPieceInExplore(pieceMetadata)}
+                data-testid={`piece-selector-explore-${pieceMetadata.displayName}`}
               >
                 <div className="flex gap-2 items-center h-full">
                   <PieceIcon
