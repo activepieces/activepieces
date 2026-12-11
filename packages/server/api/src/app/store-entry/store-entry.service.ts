@@ -8,20 +8,30 @@ const storeEntryRepo = repoFactory<StoreEntry>(StoreEntryEntity)
 export const storeEntryService = {
     async upsert({ projectId, request }: { projectId: ProjectId, request: PutStoreEntryRequest }): Promise<StoreEntry | null> {
         const value = sanitizeObjectForPostgresql(request.value)
-        const insertResult = await storeEntryRepo().upsert({
-            id: apId(),
-            key: request.key,
-            value,
-            projectId,
-        }, ['projectId', 'key'])
+        // Only overwrite value/updated on conflict. repo.upsert() also sets "id" = EXCLUDED."id",
+        // which rewrites the primary key on every update, so no update can be HOT and the
+        // table and its indexes bloat (constant autovacuum on store-entry in production).
+        const insertResult = await storeEntryRepo()
+            .createQueryBuilder()
+            .insert()
+            .values({
+                id: apId(),
+                key: request.key,
+                value,
+                projectId,
+            })
+            .orUpdate(['value', 'updated'], ['projectId', 'key'])
+            .returning(['id', 'created', 'updated'])
+            .execute()
 
+        const row = insertResult.raw[0]
         return {
             projectId,
             key: request.key,
             value,
-            id: insertResult.identifiers[0].id,
-            created: insertResult.generatedMaps[0].created,
-            updated: insertResult.generatedMaps[0].updated,
+            id: row.id,
+            created: row.created,
+            updated: row.updated,
         }
     },
     async getOne({
