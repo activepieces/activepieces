@@ -3,8 +3,8 @@
   "App ID": "App ID",
   "API Token": "API Token",
   "Your Base44 application ID": "Uw Base44 aanvraag ID",
-  "Your Base44 service token. Leave empty to access only public app data.": "Your Base44 service token. Leave empty to access only public app data.",
-  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.",
+  "Your Base44 service token. Leave empty to access only public app data.": "Uw Base44-servicetoken. Laat leeg om alleen openbare appgegevens te openen.",
+  "Authenticate with your Base44 app using your App ID and API token.\n\n**App ID**: Your Base44 application ID (required)\n**Token**: Your Base44 service token (optional). When set, requests run with the service role (admin access to all app data); without it only publicly readable data is available.\n\nYou can find these in your Base44 app settings or dashboard.": "Verifieer met uw Base44-app met behulp van uw App ID en API-token.\n\n**App ID**: Uw Base44-applicatie-ID (vereist)\n**Token**: Uw Base44-servicetoken (optioneel). Wanneer ingesteld, worden aanvragen uitgevoerd met de servicerol (admin-toegang tot alle appgegevens); zonder dit is alleen openbaar leesbare data beschikbaar.\n\nU kunt deze vinden in de instellingen of het dashboard van uw Base44-app.",
   "Create Entity": "Entiteit aanmaken",
   "Find Entity Record": "Zoek Entiteit Record",
   "Find or Create Entity": "Zoek of maak entiteit",
@@ -42,7 +42,7 @@
   "Entity Event": "Entiteit gebeurtenis",
   "Triggers when an entity is created or updated": "Triggert wanneer een entiteit wordt aangemaakt of bijgewerkt",
   "Event Type": "Gebeurtenis type",
-  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "When to trigger. \"Updated\" ignores newly created records that were never edited.",
+  "When to trigger. \"Updated\" ignores newly created records that were never edited.": "Wanneer te triggeren. \"Bijgewerkt\" negeert nieuw aangemaakte records die nooit zijn bewerkt.",
   "Created": "Aangemaakt",
   "Updated": "Gewijzigd"
 }
