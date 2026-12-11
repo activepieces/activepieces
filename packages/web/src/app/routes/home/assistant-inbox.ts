@@ -1,5 +1,7 @@
 import { tryCatch } from '@activepieces/core-utils';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { t } from 'i18next';
+import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 
@@ -37,6 +39,9 @@ function useResolveAccessRequest({ projectId }: { projectId: string }) {
             ),
           },
       );
+    },
+    onError: () => {
+      toast.error(t('Couldn’t save your answer. Try again.'));
     },
   });
 }

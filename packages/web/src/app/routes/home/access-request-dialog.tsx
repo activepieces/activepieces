@@ -42,9 +42,6 @@ export function AccessRequestDialog({
           );
           onOpenChange(false);
         },
-        onError: () => {
-          toast.error(t('Couldn’t save your answer. Try again.'));
-        },
       },
     );
   };
