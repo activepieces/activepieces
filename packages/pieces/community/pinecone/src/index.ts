@@ -19,7 +19,7 @@ export const pinecone = createPiece({
   auth: pineconeAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/pinecone.png',
-  authors: ['fortunamide', 'onyedikachi-david'],
+  authors: ['fortunamide', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     createIndexAction,
     upsertVectorAction,
