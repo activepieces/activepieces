@@ -27,6 +27,7 @@ import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { NeedsAttention, useNeedsAttentionVisible } from './needs-attention';
 import { RecentFlows } from './recent-flows';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 export function HomePage() {
   const { checkAccess } = useAuthorization();
@@ -49,6 +50,7 @@ export function HomePage() {
 }
 
 function HomeContent({ projectId }: { projectId: string }) {
+  useAssistantContext({ kind: 'home', label: t('Home') });
   const navigate = useNavigate();
   const { checkAccess } = useAuthorization();
   const chatOn = useChatOn();

@@ -24,6 +24,7 @@ import { userHooks } from '@/hooks/user-hooks';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { settingsSections, SettingsSectionId } from './settings-sections';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 export function ProjectSettingsPage() {
   const { section } = useParams<{ section?: string }>();
@@ -32,6 +33,11 @@ export function ProjectSettingsPage() {
   const sections = useVisibleSections();
   const requested = settingsSections.resolve(section ?? hash.slice(1));
   const active = sections.find((item) => item.id === requested);
+  useAssistantContext({
+    kind: 'settings',
+    id: active?.id,
+    label: active ? t('Settings · {section}', { section: active.label }) : t('Settings'),
+  });
 
   if (isNil(active) || section !== active.id) {
     const target = active?.id ?? sections[0]?.id ?? 'apps';

@@ -134,30 +134,30 @@ async function loadMentions(): Promise<AssistantMention[]> {
   if (!projectId) return [];
   const settled = await Promise.all<AssistantMention[]>([
     flowsApi
-      .list({ projectId, limit: LIMIT })
-      .then((page) => page.data.map((flow) => ({ kind: 'flow', id: flow.id, label: flow.version.displayName })))
+      .list({ projectId, limit: LIMIT, cursor: undefined })
+      .then((page) => page.data.map((flow) => entry({ kind: 'flow', id: flow.id, label: flow.version.displayName })))
       .catch(() => []),
     tablesApi
       .list({ projectId, limit: LIMIT })
-      .then((page) => page.data.map((table) => ({ kind: 'table', id: table.id, label: table.name })))
+      .then((page) => page.data.map((table) => entry({ kind: 'table', id: table.id, label: table.name })))
       .catch(() => []),
     flowRunsApi
       .list({ projectId, limit: RUN_LIMIT })
       .then((page) =>
         page.data.map((run) =>
-          ({ kind: 'run', id: run.id, label: t('Run of {flow}', { flow: run.flowVersion?.displayName ?? '' }) }),
+          entry({ kind: 'run', id: run.id, label: t('Run of {flow}', { flow: run.flowVersion?.displayName ?? '' }) }),
         ),
       )
       .catch(() => []),
     appConnectionsApi
       .list({ projectId, limit: LIMIT })
-      .then((page) => page.data.map((connection) => ({ kind: 'connection', id: connection.id, label: connection.displayName })))
+      .then((page) => page.data.map((connection) => entry({ kind: 'connection', id: connection.id, label: connection.displayName })))
       .catch(() => []),
     projectMembersApi
       .list({ projectId, limit: LIMIT })
       .then((page) =>
         page.data.map((member) =>
-          ({
+          entry({
             kind: 'person',
             id: member.userId,
             label: [member.user.firstName, member.user.lastName].filter(Boolean).join(' ') || member.user.email,
@@ -167,23 +167,27 @@ async function loadMentions(): Promise<AssistantMention[]> {
       .catch(() => []),
     foldersApi
       .list()
-      .then((folders) => folders.map((folder) => ({ kind: 'folder', id: folder.id, label: folder.displayName })))
+      .then((folders) => folders.map((folder) => entry({ kind: 'folder', id: folder.id, label: folder.displayName })))
       .catch(() => []),
     chatApi
       .listConversations({ limit: RUN_LIMIT })
-      .then((page) => page.data.map((chat) => ({ kind: 'chat', id: chat.id, label: chat.title ?? t('Untitled chat') })))
+      .then((page) => page.data.map((chat) => entry({ kind: 'chat', id: chat.id, label: chat.title ?? t('Untitled chat') })))
       .catch(() => []),
   ]);
   return [...settled.flat(), ...settingMentions()];
 }
 
+function entry(mention: AssistantMention): AssistantMention {
+  return mention;
+}
+
 function settingMentions(): AssistantMention[] {
   return [
-    { kind: 'setting', id: 'space-general', label: t('Space name and approvals') },
-    { kind: 'setting', id: 'space-members', label: t('Members') },
-    { kind: 'setting', id: 'space-alerts', label: t('Alerts') },
-    { kind: 'setting', id: 'you-appearance', label: t('Appearance') },
-    { kind: 'setting', id: 'you-assistant', label: t('Assistant instructions and memory') },
+    entry({ kind: 'setting', id: 'space-general', label: t('Space name and approvals') }),
+    entry({ kind: 'setting', id: 'space-members', label: t('Members') }),
+    entry({ kind: 'setting', id: 'space-alerts', label: t('Alerts') }),
+    entry({ kind: 'setting', id: 'you-appearance', label: t('Appearance') }),
+    entry({ kind: 'setting', id: 'you-assistant', label: t('Assistant instructions and memory') }),
   ];
 }
 

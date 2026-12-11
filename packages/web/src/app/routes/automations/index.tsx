@@ -68,6 +68,7 @@ import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
+import { useAutomationsAssistantContext } from '@/features/assistant/assistant-page-contexts';
 
 export const AutomationsPage = ({ kind }: { kind: AutomationsKind }) => {
   const { projectId: projectIdFromUrl } = useParams<{ projectId: string }>();
@@ -103,6 +104,7 @@ const AutomationsPageContent = ({
   projectId: string;
   kind: AutomationsKind;
 }) => {
+  useAutomationsAssistantContext();
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
   const foldersEnabled = !embedState.hideFolders;

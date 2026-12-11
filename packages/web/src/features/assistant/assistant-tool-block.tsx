@@ -296,7 +296,7 @@ function readStory(input: Record<string, unknown>): StoryInput {
   };
 }
 
-function optional<K extends string>(key: K, value: unknown): Partial<Record<K, string>> {
+function optional(key: string, value: unknown): Record<string, string> {
   return typeof value === 'string' && value.length > 0
     ? Object.fromEntries([[key, value]])
     : {};

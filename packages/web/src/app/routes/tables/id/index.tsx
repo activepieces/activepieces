@@ -36,6 +36,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
 import './react-data-grid.css';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
 
 const ApTableEditorPage = () => {
   const navigate = useNavigate();
@@ -66,6 +67,16 @@ const ApTableEditorPage = () => {
 
   // the lock lives in the table state provider, above the take-over refresh
   // remount boundary, so refreshing never releases the just-acquired lock
+  useAssistantContext(
+    table
+      ? {
+          kind: 'table',
+          id: table.id,
+          label: table.name,
+          selection: { ids: [...selectedRecords], noun: 'rows' },
+        }
+      : null,
+  );
   const { lockedBy, acquiring, takeOver } = useTableLock();
   const blockedByLock = !!lockedBy || acquiring;
 

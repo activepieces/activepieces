@@ -8,6 +8,8 @@ import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { flowRunsApi } from '@/features/flow-runs';
 import { flowsApi, sampleDataHooks } from '@/features/flows';
+import { useAssistantContext } from '@/features/assistant/assistant-context';
+import { assistantPageContexts } from '@/features/assistant/assistant-page-contexts';
 
 const FlowRunPage = () => {
   const { runId, projectId } = useParams();
@@ -31,6 +33,8 @@ const FlowRunPage = () => {
     },
     enabled: runId !== undefined,
   });
+
+  useAssistantContext(assistantPageContexts.runContext(data));
 
   const { data: sampleData, isLoading: isSampleDataLoading } =
     sampleDataHooks.useSampleDataForFlow(data?.flow?.version, projectId);
