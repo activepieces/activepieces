@@ -68,6 +68,7 @@ export function WhatRan({
   const [now] = useState(() => new Date());
   const rows = buildRows({ runs: today.runs, flows, now });
   const shown = rows.slice(0, MAX_ROWS);
+  const showNext = shown.some((row) => !isNil(row.nextRun));
   const isLoading = today.isLoading || flowsLoading;
 
   if (!isLoading && !today.isLoadingError && rows.length === 0) {
@@ -135,16 +136,18 @@ export function WhatRan({
                       count={row.failed}
                       label={t('{count} failed', { count: row.failed })}
                     />
-                    <span className="w-40 truncate text-right text-gray-11">
-                      {isNil(row.nextRun)
-                        ? ''
-                        : t('Next {time}', {
-                            time: formatUtils.formatDateWithTime(
-                              row.nextRun,
-                              true,
-                            ),
-                          })}
-                    </span>
+                    {showNext && (
+                      <span className="w-40 truncate text-right text-gray-11">
+                        {isNil(row.nextRun)
+                          ? ''
+                          : t('Next {time}', {
+                              time: formatUtils.formatDateWithTime(
+                                row.nextRun,
+                                true,
+                              ),
+                            })}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}

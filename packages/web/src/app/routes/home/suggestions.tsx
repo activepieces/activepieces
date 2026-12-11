@@ -46,18 +46,15 @@ export function Suggestions({
   const templates = useQuery({
     queryKey: ['home-suggestions', type, pieces],
     queryFn: async () => {
+      const popular = await listPopular({ type });
       const mine =
         pieces.length > 0
-          ? await templatesApi.list({ type, pieces })
+          ? await templatesApi.list({ type: popular.type, pieces })
           : { data: [] };
-      if (mine.data.length >= COUNT) {
-        return mine.data.slice(0, COUNT);
-      }
-      const popular = await templatesApi.list({ type });
       const seen = new Set(mine.data.map((template) => template.id));
       return [
         ...mine.data,
-        ...popular.data.filter((template) => !seen.has(template.id)),
+        ...popular.templates.filter((template) => !seen.has(template.id)),
       ].slice(0, COUNT);
     },
     enabled: !connections.isLoading,
@@ -121,6 +118,19 @@ export function Suggestions({
       </div>
     </section>
   );
+}
+
+async function listPopular({
+  type,
+}: {
+  type: TemplateType;
+}): Promise<{ type: TemplateType; templates: Template[] }> {
+  const own = await templatesApi.list({ type });
+  if (own.data.length > 0 || type === TemplateType.OFFICIAL) {
+    return { type, templates: own.data };
+  }
+  const official = await templatesApi.list({ type: TemplateType.OFFICIAL });
+  return { type: TemplateType.OFFICIAL, templates: official.data };
 }
 
 const COUNT = 3;

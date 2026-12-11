@@ -91,7 +91,8 @@ export function NeedsAttention({
     },
   });
 
-  const fixes = aiOn ? inbox.data?.proposedFixes ?? [] : [];
+  const canFix = aiOn && access.writeFlows;
+  const fixes = canFix ? inbox.data?.proposedFixes ?? [] : [];
   const questions = aiOn ? inbox.data?.aiQuestions ?? [] : [];
   const accessRequests = access.members ? inbox.data?.accessRequests ?? [] : [];
   const failedFlows = access.runs ? groupFailedRuns(failed.runs) : [];
@@ -141,7 +142,7 @@ export function NeedsAttention({
             summary: fix.summary,
           })
         : failedMeta(item),
-      action: aiOn ? (
+      action: canFix ? (
         <Button
           size="xs"
           variant="outline"
@@ -470,6 +471,7 @@ function useAttentionAccess() {
     runs: checkAccess(Permission.READ_RUN),
     connections: checkAccess(Permission.READ_APP_CONNECTION),
     members: checkAccess(Permission.WRITE_PROJECT_MEMBER),
+    writeFlows: checkAccess(Permission.WRITE_FLOW),
     approvals:
       platform.plan.environmentsEnabled &&
       !!project.sensitive &&
