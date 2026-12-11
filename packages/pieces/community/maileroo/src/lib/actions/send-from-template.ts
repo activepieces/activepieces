@@ -1,4 +1,4 @@
-import { ApFile, createAction, Property } from '@activepieces/pieces-framework';
+import { ApFile, createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { spreadIfDefined } from '@activepieces/pieces-framework';
 
@@ -12,57 +12,70 @@ export const sendFromTemplate = createAction({
   outputSchema: mailerooSendFromTemplateOutputSchema,
   classification: 'WRITE',
   displayName: 'Send Email using Template',
-  description: 'Sends an email from an existing template.',
+  description: 'Send an email built from a saved Maileroo template.',
   audience: 'both',
   aiMetadata: {
     description: 'Sends an email through Maileroo whose body is rendered from a saved template, passing key-value template data to fill its {{ variable }} placeholders (subject also supports these). Choose this over the plain send action when the message content lives in a Maileroo template; supports CC/BCC, reply-to, attachments, and tracking. Requires a numeric template_id from the Templates dashboard, and the sender address must be on a verified domain. Not idempotent: each call dispatches a new email.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'recipients',
+      display: 'tabs',
+      label: 'Recipients',
+      description: 'Press Enter after each address.',
+      props: ['to', 'cc', 'bcc', 'reply_to'],
+    },
+  ],
   props: {
+    connection_note: Property.MarkDown({
+      value: 'Use a Maileroo connection made with a **Sending Key**.',
+      variant: MarkdownVariant.INFO,
+    }),
     from: Property.ShortText({
       displayName: 'From Email',
-      description: 'Sender email address. Must be from a verified domain.',
+      description: 'Must be an address on a domain you verified in Maileroo.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
     from_name: Property.ShortText({
-      displayName: 'From Name',
-      description: 'Sender display name.',
+      displayName: 'Sender Name',
+      description: 'Name shown in the inbox instead of your address.',
+      placeholder: 'Jane at Acme',
       required: false,
     }),
     to: Property.Array({
       displayName: 'To',
-      description: 'Recipient email addresses.',
       required: true,
-    }),
-    subject: Property.ShortText({
-      displayName: 'Subject',
-      description: 'Email subject (max 255 characters). Supports template variables using {{ variable_name }} syntax.',
-      required: true,
-    }),
-    template_id: Property.Number({
-      displayName: 'Template ID',
-      description: 'The ID of the template to use (found in the Templates dashboard).',
-      required: true,
-    }),
-    template_data: Property.Object({
-      displayName: 'Template Data',
-      description:
-        'Key-value pairs to fill template variables. The string {{ name }} in the template will be replaced with the value of "name".',
-      required: false,
     }),
     cc: Property.Array({
-      displayName: 'CC',
-      description: 'Carbon copy recipients.',
+      displayName: 'Cc',
       required: false,
     }),
     bcc: Property.Array({
-      displayName: 'BCC',
-      description: 'Blind carbon copy recipients.',
+      displayName: 'Bcc',
       required: false,
     }),
     reply_to: Property.ShortText({
       displayName: 'Reply To',
-      description: 'Email address to receive replies.',
+      description: 'Replies go to this address instead of the sender.',
+      placeholder: 'support@acme.com',
+      required: false,
+    }),
+    subject: Property.ShortText({
+      displayName: 'Subject',
+      description: "Up to 255 characters. Can use the template's variables.",
+      placeholder: 'Your March invoice',
+      required: true,
+    }),
+    template_id: Property.Number({
+      displayName: 'Template ID',
+      description: 'Find it on the Templates page in Maileroo.',
+      required: true,
+    }),
+    template_data: Property.Object({
+      displayName: 'Template Data',
+      description: "Values for the template's variables, keyed by variable name.",
       required: false,
     }),
     attachments: Property.Array({
@@ -76,8 +89,8 @@ export const sendFromTemplate = createAction({
       },
     }),
     tracking: Property.Checkbox({
-      displayName: 'Enable Tracking',
-      description: 'Enable open and click tracking. Defaults to account settings if not specified.',
+      displayName: 'Track Opens and Clicks',
+      description: 'When off, this email is not tracked, whatever your account setting.',
       required: false,
     }),
   },

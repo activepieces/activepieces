@@ -47,7 +47,7 @@ export const maileroo = createPiece({
     PieceCategory.COMMUNICATION,
   ],
   description: 'Email Delivery Service with Real-Time Analytics and Reporting',
-  authors: ['codegino'],
+  authors: ['codegino', 'Talaljaber'],
   actions: [
     sendEmail,
     sendFromTemplate,
@@ -85,6 +85,12 @@ export const maileroo = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => baseUrlFor(auth?.props.keyType),
       auth: mailerooAuth,
+      props: {
+        url: {
+          description: "Full URL, or a path relative to your connection's Maileroo API.",
+          placeholder: '/emails',
+        },
+      },
       authMapping: async (auth) =>
         auth.props.keyType === 'account'
           ? { Authorization: `Bearer ${auth.props.apiKey}` }
