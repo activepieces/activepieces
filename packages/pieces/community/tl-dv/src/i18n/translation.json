@@ -1,5 +1,6 @@
 {
   "Record meetings, get transcripts, and access meeting notes automatically.": "Record meetings, get transcripts, and access meeting notes automatically.",
+  "API Key": "API Key",
   "Your tl;dv API key. You can find this at https://tldv.io/app/settings/personal-settings/api-keys": "Your tl;dv API key. You can find this at https://tldv.io/app/settings/personal-settings/api-keys",
   "Upload Recording": "Upload Recording",
   "List Meetings": "List Meetings",
@@ -40,6 +41,7 @@
   "All": "All",
   "Internal": "Internal",
   "External": "External",
+  "Email": "Email",
   "Meeting Ready": "Meeting Ready",
   "Transcript Ready": "Transcript Ready",
   "Triggers when a meeting has finished processing and is ready": "Triggers when a meeting has finished processing and is ready",

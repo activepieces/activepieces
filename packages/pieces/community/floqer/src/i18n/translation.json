@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Run Floqer shortcuts and push rows into workflow sheets.",
+  "API Key": "API Key",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Run Shortcut",
   "Add Rows": "Add Rows",
@@ -52,5 +53,23 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Request",
-  "Data to send": "Data to send"
+  "Data to send": "Data to send",
+  "Rows Added": "Rows Added",
+  "Rows Queued For Run": "Rows Queued For Run",
+  "Rejected Rows": "Rejected Rows",
+  "Original Row": "Original Row",
+  "Errors": "Errors",
+  "Field": "Field",
+  "Code": "Code",
+  "Message": "Message",
+  "Warnings": "Warnings",
+  "Rows Queued": "Rows Queued",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "How many rows Floqer accepted and wrote. Equals the length of Row IDs.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "The row exactly as it was sent, so it can be fixed and resent.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Why the row was rejected. Codes include malformed_row and unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished."
 }

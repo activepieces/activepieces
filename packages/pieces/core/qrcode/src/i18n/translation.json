@@ -4,5 +4,6 @@
   "Turn text or a link into a PNG QR code image.": "Turn text or a link into a PNG QR code image.",
   "Text or Link": "Text or Link",
   "Encoded into a PNG image file. About 2,300 characters at most.": "Encoded into a PNG image file. About 2,300 characters at most.",
+  "https://example.com": "https://example.com",
   "QR Code": "QR Code"
 }

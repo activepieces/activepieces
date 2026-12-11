@@ -1,5 +1,6 @@
 {
   "AI-powered document structuring and data extraction": "AI-powered document structuring and data extraction",
+  "API Key": "API Key",
   "\nTo get your API key:\n1. Log in to your Hystruct dashboard\n2. Click on your profile picture (top right)\n3. Click **Settings**\n4. Click **API Keys**\n5. Copy and paste your API key here\n": "\nTo get your API key:\n1. Log in to your Hystruct dashboard\n2. Click on your profile picture (top right)\n3. Click **Settings**\n4. Click **API Keys**\n5. Copy and paste your API key here\n",
   "Create Job": "Create Job",
   "Create and queue a new job to run for a workflow": "Create and queue a new job to run for a workflow",

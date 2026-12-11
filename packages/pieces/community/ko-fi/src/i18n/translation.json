@@ -1,5 +1,6 @@
 {
   "Receive triggers for donations, subscriptions, commissions, and shop orders from Ko-fi.": "Receive triggers for donations, subscriptions, commissions, and shop orders from Ko-fi.",
+  "Verification Token": "Verification Token",
   "Your Ko-fi webhook verification token. Find it in Ko-fi Dashboard > Settings > API/Webhooks > Advanced Settings > Webhook verification token.": "Your Ko-fi webhook verification token. Find it in Ko-fi Dashboard > Settings > API/Webhooks > Advanced Settings > Webhook verification token.",
   "New Donation": "New Donation",
   "New Subscription": "New Subscription",

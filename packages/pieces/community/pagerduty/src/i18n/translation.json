@@ -1,5 +1,6 @@
 {
   "Incident management workflows for PagerDuty REST API v2.": "Incident management workflows for PagerDuty REST API v2.",
+  "PagerDuty API Key": "PagerDuty API Key",
   "PagerDuty REST API token from Integrations > API Access Keys. Activepieces sends it as Authorization: Token token=<API_KEY>.": "PagerDuty REST API token from Integrations > API Access Keys. Activepieces sends it as Authorization: Token token=<API_KEY>.",
   "Create Incident": "Create Incident",
   "List Incidents": "List Incidents",

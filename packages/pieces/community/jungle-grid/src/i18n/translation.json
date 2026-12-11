@@ -1,5 +1,6 @@
 {
   "Submit async compute jobs, monitor status and logs, and retrieve artifacts from Jungle Grid.": "Submit async compute jobs, monitor status and logs, and retrieve artifacts from Jungle Grid.",
+  "Connection": "Connection",
   "API Base URL": "API Base URL",
   "API Key": "API Key",
   "Base URL for the Jungle Grid API. Keep the default unless Jungle Grid provides a specific endpoint for your workspace.": "Base URL for the Jungle Grid API. Keep the default unless Jungle Grid provides a specific endpoint for your workspace.",

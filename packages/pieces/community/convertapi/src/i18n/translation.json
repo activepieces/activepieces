@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "Convert, merge and split documents, images and PDFs with 300+ file converters.",
+  "API Token": "API Token",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.",
   "Merge PDF Files": "Merge PDF Files",
   "Split PDF File": "Split PDF File",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "e.g. combined": "e.g. combined",
+  "e.g. 1-3,5,7-9": "e.g. 1-3,5,7-9",
+  "e.g. invoice": "e.g. invoice",
   "No bookmarks": "No bookmarks",
   "Use file names": "Use file names",
   "Use PDF titles": "Use PDF titles",
@@ -83,5 +87,18 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Request",
-  "Data to send": "Data to send"
+  "Data to send": "Data to send",
+  "File Name": "File Name",
+  "File Extension": "File Extension",
+  "File Size": "File Size",
+  "Conversion Cost": "Conversion Cost",
+  "PDF Parts": "PDF Parts",
+  "Converted Files": "Converted Files",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "The converted file, stored in Activepieces. Pass this to any step that takes a file input.",
+  "Name of the output file, including its extension.": "Name of the output file, including its extension.",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.",
+  "Size of the output file in bytes.": "Size of the output file in bytes.",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.",
+  "One stored PDF per part, in page order.": "One stored PDF per part, in page order.",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page."
 }

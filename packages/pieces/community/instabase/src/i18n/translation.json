@@ -1,5 +1,6 @@
 {
   "Integrate with Instabase AI Hub to automate document processing and AI workflows": "Integrate with Instabase AI Hub to automate document processing and AI workflows",
+  "Connection": "Connection",
   "API Token": "API Token",
   "IB Context": "IB Context",
   "API Root URL": "API Root URL",
@@ -69,6 +70,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "File": "File",
+  "File to upload": "File to upload",
   "Request": "Request",
   "Data to send": "Data to send",
   "New Conversation": "New Conversation",
