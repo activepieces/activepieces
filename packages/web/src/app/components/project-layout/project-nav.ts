@@ -5,6 +5,7 @@ import {
   Bot,
   History,
   House,
+  LayoutTemplate,
   LucideIcon,
   Package,
   PlugZap,
@@ -68,13 +69,15 @@ export function buildProjectNavItems({
       to: inProject('/home'),
       label: t('Home'),
       icon: House,
+      placement: 'main',
       show: !embedded && canSeeHome(checkAccess),
     },
     {
       id: 'flows',
       to: inProject('/flows'),
-      label: t('Flows'),
+      label: t('Automations'),
       icon: Workflow,
+      placement: 'main',
       show: checkAccess(Permission.READ_FLOW),
     },
     {
@@ -82,6 +85,7 @@ export function buildProjectNavItems({
       to: inProject('/tables'),
       label: t('Tables'),
       icon: Table2,
+      placement: 'main',
       show: checkAccess(Permission.READ_TABLE) && !embed.hideTables,
     },
     {
@@ -89,6 +93,7 @@ export function buildProjectNavItems({
       to: '/agents',
       label: t('Agents'),
       icon: Bot,
+      placement: 'hidden',
       show: agentsVisible && !embedded,
     },
     {
@@ -96,6 +101,7 @@ export function buildProjectNavItems({
       to: inProject('/runs'),
       label: t('Runs'),
       icon: History,
+      placement: 'main',
       show: checkAccess(Permission.READ_RUN),
     },
     {
@@ -106,13 +112,23 @@ export function buildProjectNavItems({
       activeOn: inProject('/connections'),
       label: t('Connections'),
       icon: PlugZap,
+      placement: 'main',
       show: canReadConnections || canReadVariables,
+    },
+    {
+      id: 'templates',
+      to: '/templates',
+      label: t('Templates'),
+      icon: LayoutTemplate,
+      placement: 'more',
+      show: !embedded,
     },
     {
       id: 'approvals',
       to: inProject('/approvals'),
       label: t('Approvals'),
       icon: ShieldCheck,
+      placement: 'more',
       count: pendingApprovals,
       show:
         environmentsEnabled &&
@@ -125,6 +141,7 @@ export function buildProjectNavItems({
       to: inProject('/releases'),
       label: t('Releases'),
       icon: Package,
+      placement: 'more',
       show:
         project.releasesEnabled &&
         checkAccess(Permission.READ_PROJECT_RELEASE) &&
@@ -133,8 +150,9 @@ export function buildProjectNavItems({
     {
       id: 'mcp',
       to: inProject('/mcp-server'),
-      label: t('MCP'),
+      label: t('AI clients'),
       icon: Unplug,
+      placement: 'more',
       show: reachesMcp && !embedded,
     },
   ];
@@ -168,8 +186,11 @@ export type ProjectNavItem = {
   activeOn?: string;
   label: string;
   icon: LucideIcon;
+  placement: ProjectNavPlacement;
   count?: number;
 };
+
+export type ProjectNavPlacement = 'main' | 'more' | 'hidden';
 
 export type ProjectNavId =
   | 'home'
@@ -178,6 +199,7 @@ export type ProjectNavId =
   | 'agents'
   | 'runs'
   | 'connections'
+  | 'templates'
   | 'approvals'
   | 'releases'
   | 'mcp';

@@ -23,6 +23,7 @@ import { STATIC_PAGES, staticPageUtils, type StaticPage } from './static-pages';
 
 const SEARCH_LIMIT = 6;
 const SUPPLEMENT_THRESHOLD = 5;
+const MIN_SPACES_SHOWN = 2;
 
 function getTimePeriod(
   timestamp: number,
@@ -128,7 +129,8 @@ export function useGlobalSearchResults(query: string, open: boolean) {
       (!hasQuery || p.label.toLowerCase().includes(query.toLowerCase())),
   ).slice(0, SEARCH_LIMIT);
 
-  const matchedProjects = allProjects
+  const showSpaces = allProjects.length >= MIN_SPACES_SHOWN;
+  const matchedProjects = (showSpaces ? allProjects : [])
     .filter(
       (p) =>
         !hasQuery || p.displayName.toLowerCase().includes(query.toLowerCase()),
@@ -357,7 +359,7 @@ export function useGlobalSearchResults(query: string, open: boolean) {
     },
     {
       type: 'project',
-      heading: t('Projects'),
+      heading: t('Spaces'),
       items: projectResults,
       isLoading: false,
     },

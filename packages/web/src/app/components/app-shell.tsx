@@ -7,9 +7,9 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { RefreshCw, X } from 'lucide-react';
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { useEmbedding } from '@/components/providers/embed-provider';
@@ -28,32 +28,29 @@ import {
   useInviteOffer,
 } from '@/features/members';
 import { templatesHooks } from '@/features/templates';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-import { layoutMove } from '@/features/workspace/lib/layout-move';
-import { useChatOn } from '@/features/workspace/lib/use-chat-on';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
+import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { errorReporting } from '@/lib/error-reporting';
+import { pageColumnUtils } from '@/lib/page-column-utils';
 import { RouteHandle, useShellMatch } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
 import { AllowOnlyLoggedInUserOnlyGuard } from './allow-logged-in-user-only-guard';
-import {
-  ChatContentColumn,
-  PageSkeleton,
-} from './chat-panel/chat-content-column';
-import { ChatNotch } from './chat-panel/chat-notch';
-import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
-import {
-  ChatPanel,
-  useChatSheet,
-  useChatWidth,
-} from './chat-panel/chat-window';
-import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { LegacySettingsLinkRedirect } from './project-settings/legacy-settings-link';
-import { AppSidebar } from './sidebar/app-sidebar';
+import {
+  AssistantColumn,
+  AssistantFab,
+  AssistantSheet,
+  useAssistantShortcut,
+} from './shell/assistant-column';
+import { PhoneTabBar } from './shell/phone-tab-bar';
+import { ShellHeader } from './shell/shell-header';
+import { AppSidebar, ShellSidebarProvider } from './sidebar/app-sidebar';
 
 export function AppShellRoute() {
   const { handle, templateId } = useShellMatch();
@@ -107,115 +104,112 @@ function BarePage() {
 function AppShell({ handle }: { handle: RouteHandle }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const embedded = useEmbedding().embedState.isEmbedded;
-  const chatOn = useChatOn();
+  const assistantAvailable = useAssistantAvailable();
+  const phone = windowSizeHooks.useIsPhone();
   const isPlatformAdmin = useIsPlatformAdmin();
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
-  const chatWidth = useChatWidth();
-  const notchShown = useNotchShown();
-  useEffect(() => layoutMove.watchKeyPresses(), []);
-  const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
+  const isProject = handle.shell === 'project';
   const pageRef = usePageScrollReset();
-  const shellRef = useRef<HTMLDivElement>(null);
-
-  if (handle.chat === 'full' && !chatOn) {
-    return <Navigate to="/" replace />;
-  }
+  useAssistantShortcut(assistantAvailable && !embedded);
 
   if (isPlatform && !isPlatformAdmin) {
     return <Navigate to="/" replace />;
   }
 
+  const showHeader = isProject && !embedded;
+  const showTabs = isProject && !embedded && phone;
+  const showAssistant = assistantAvailable && !embedded;
+
   return (
     <GlobalSearchProvider>
-      <div
-        ref={shellRef}
-        className={cn(
-          'flex h-full w-full overflow-hidden',
-          !embedded && 'max-md:h-svh max-md:flex-col',
-        )}
-      >
-        {!isBuilder && (
-          <div className="contents" inert={chatWidth === 'sheet'}>
-            <AppSidebar mode={isPlatform ? 'platform' : 'app'} />
-          </div>
-        )}
+      <ShellSidebarProvider>
         <div
-          className={cn(
-            'flex h-svh flex-1 min-w-0',
-            !isPlatform && 'md:will-change-transform',
-            !embedded && 'max-md:h-auto max-md:min-h-0',
-          )}
+          style={PHONE_TABS_STYLE}
+          className="flex h-svh w-full overflow-hidden max-md:flex-col"
         >
-          <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
+          {!isBuilder && <AppSidebar mode={isPlatform ? 'platform' : 'app'} />}
+          <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-gray-2">
             <div
-              style={notchClearanceStyle(notchShown)}
               className={cn(
-                'relative flex-1 flex flex-col overflow-hidden',
+                'relative flex min-h-0 flex-1 flex-col overflow-hidden',
                 !embedded &&
-                  (tightInset
+                  (isBuilder
                     ? 'p-1.5'
-                    : 'pr-2 pt-3 pb-3 max-md:pl-2 max-md:pt-2'),
+                    : 'pt-3 pr-2 pb-3 max-md:p-0 max-md:pt-2'),
               )}
             >
               <div
                 className={cn(
-                  'relative flex h-full overflow-clip [view-transition-name:ap-card]',
+                  'relative flex h-full overflow-clip',
                   isPlatform ? 'bg-(--admin-page)' : 'bg-panel',
-                  !embedded && 'rounded-xl border border-gray-6',
+                  !embedded &&
+                    'rounded-xl border border-gray-6 max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0',
                   embedded && isBuilder && 'border-l',
                 )}
               >
-                {chatOn && (
-                  <ErrorBoundary
-                    fallbackRender={({ resetErrorBoundary }) => (
-                      <ChatPanelError
-                        onRetry={resetErrorBoundary}
-                        onClose={() => {
-                          useChatPanel.getState().setOpen(false);
-                          resetErrorBoundary();
-                        }}
-                      />
-                    )}
-                    onError={(error, info) =>
-                      errorReporting.report({
-                        error,
-                        componentStack: info.componentStack,
-                        source: 'react-error-boundary',
-                      })
-                    }
-                  >
-                    <ChatPanel pageRootRef={shellRef} />
-                  </ErrorBoundary>
-                )}
-                <ChatContentColumn>
+                <div
+                  id={pageColumnUtils.ID}
+                  className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden"
+                >
+                  {showHeader && <ShellHeader />}
                   {!isBuilder && <SelfServeTrialEndingAlert />}
-                  {handle.shell === 'project' && <LegacySettingsLinkRedirect />}
-                  {handle.shell === 'project' && <ProjectCreditsAlert />}
+                  {isProject && <LegacySettingsLinkRedirect />}
+                  {isProject && <ProjectCreditsAlert />}
                   <div
                     ref={pageRef}
                     className={cn('relative', PAGE_CLASS[handle.shell])}
                   >
-                    <Suspense fallback={<PageFallback />}>
+                    <Suspense fallback={<RouteLoadingBar />}>
                       <Outlet />
                     </Suspense>
                   </div>
-                </ChatContentColumn>
+                </div>
+                {showAssistant && !phone && (
+                  <AssistantBoundary>
+                    <AssistantColumn />
+                  </AssistantBoundary>
+                )}
               </div>
-              {chatOn && (
-                <ChatNotch
-                  className={
-                    isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
-                  }
-                />
-              )}
             </div>
           </SidebarInset>
+          {showTabs && <PhoneTabBar />}
         </div>
-      </div>
+        {showAssistant && phone && (
+          <AssistantBoundary>
+            <AssistantSheet />
+            {showTabs && <AssistantFab />}
+          </AssistantBoundary>
+        )}
+      </ShellSidebarProvider>
       {edition !== ApEdition.COMMUNITY && <ManagePlanDialog />}
       <SelfServeTrialDialog />
     </GlobalSearchProvider>
+  );
+}
+
+function AssistantBoundary({ children }: { children: React.ReactNode }) {
+  return (
+    <ErrorBoundary
+      fallbackRender={({ resetErrorBoundary }) => (
+        <AssistantPanelError
+          onRetry={resetErrorBoundary}
+          onClose={() => {
+            useAssistantPanel.getState().setOpen(false);
+            resetErrorBoundary();
+          }}
+        />
+      )}
+      onError={(error, info) =>
+        errorReporting.report({
+          error,
+          componentStack: info.componentStack,
+          source: 'react-error-boundary',
+        })
+      }
+    >
+      {children}
+    </ErrorBoundary>
   );
 }
 
@@ -228,63 +222,34 @@ function usePageScrollReset() {
   return pageRef;
 }
 
-export function ChatPanelError({
+export function AssistantPanelError({
   onRetry,
   onClose,
 }: {
   onRetry: () => void;
   onClose: () => void;
 }) {
-  const chatWidth = useChatWidth();
-  const navigate = useNavigate();
-  const { key } = useLocation();
-  const sheet = useChatSheet();
-  if (chatWidth === 'closed') return null;
-  const close = () => {
-    if (chatWidth === 'sheet') sheet.hide();
-    onClose();
-    if (chatWidth !== 'full') return;
-    if (key === 'default') {
-      navigate('/');
-    } else {
-      navigate(-1);
-    }
-  };
+  const open = useAssistantPanel((s) => s.open);
+  if (!open) return null;
   return (
     <div
       role="alert"
-      className={cn(
-        'flex shrink-0 flex-col items-start gap-3 bg-gray-1 p-4',
-        chatWidth === 'full' ? 'flex-1' : 'w-72',
-        chatWidth === 'right' && 'order-last border-l',
-        chatWidth !== 'right' && chatWidth !== 'full' && 'border-r',
-      )}
+      className="flex w-72 shrink-0 flex-col items-start gap-3 border-l border-gray-6 bg-panel p-4"
     >
       <p className="text-sm text-gray-11">
-        {t("Chat couldn't load. Your chats are safe.")}
+        {t("Assistant couldn't load. Your chats are safe.")}
       </p>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={onRetry}>
           <RefreshCw className="size-4" />
           {t('Try again')}
         </Button>
-        <Button variant="ghost" size="sm" onClick={close}>
+        <Button variant="ghost" size="sm" onClick={onClose}>
           <X className="size-4" />
           {t('Close')}
         </Button>
       </div>
     </div>
-  );
-}
-
-function PageFallback() {
-  const chatWidth = useChatWidth();
-  const besideChat = chatWidth === 'left' || chatWidth === 'right';
-  return (
-    <>
-      <RouteLoadingBar />
-      {besideChat && <PageSkeleton />}
-    </>
   );
 }
 
@@ -306,5 +271,9 @@ const PAGE_CLASS: Record<RouteHandle['shell'], string> = {
   builder: 'flex min-h-0 flex-1 flex-col',
   platform: 'flex flex-col flex-1 overflow-auto [scrollbar-gutter:stable]',
 };
+
+const PHONE_TABS_STYLE: React.CSSProperties & {
+  '--phone-tabs-height': string;
+} = { '--phone-tabs-height': '3.5rem' };
 
 type ShellVariant = 'shell' | 'bare';
