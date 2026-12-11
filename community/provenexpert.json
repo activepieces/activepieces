@@ -55,6 +55,7 @@
   "actions.send_survey_invitation_email.props.text.description": "Optional custom message body. Leave empty to use the survey default body.",
   "actions.send_survey_invitation_email.props.text.displayName": "Email Body",
   "auth.description": "Connect your ProvenExpert account to access reviews, surveys, and invitations.\n\n**How to get your API credentials:**\n1. Log in to your [ProvenExpert account](https://www.provenexpert.com/).\n2. Go to **integrations ** from the left side panel.\n3.  Copy your **Username** and **API Key**.\n4. Paste them into the fields below.",
+  "auth.displayName": "Connection",
   "auth.props.api_id.description": "Your ProvenExpert Username.",
   "auth.props.api_id.displayName": "Username",
   "auth.props.api_key.description": "Your ProvenExpert API Key.",

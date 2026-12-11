@@ -65,6 +65,7 @@
   "actions.upload-docuemnt.displayName": "Upload Document",
   "actions.upload-docuemnt.props.file.displayName": "File",
   "auth.description": "You can obtain your API key by navigating to [API Settings](https://app.slidespeak.co/settings/developer).",
+  "auth.displayName": "API Key",
   "triggers.new-presentation.description": "Triggers when a new presentation is created.",
   "triggers.new-presentation.displayName": "New Presentation"
 }

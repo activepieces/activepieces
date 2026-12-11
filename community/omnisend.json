@@ -79,5 +79,6 @@
   "actions.send_customer_event.props.properties.description": "Custom key-value properties to include with the event (e.g. {\"orderId\": \"12345\", \"totalPrice\": 99.99}).",
   "actions.send_customer_event.props.properties.displayName": "Event Properties",
   "auth.description": "\nTo obtain your Omnisend API key:\n1. Log in to your [Omnisend account](https://app.omnisend.com).\n2. Go to **Store settings → Integrations & API → API Keys**.\n3. Click **Create API Key**, give it a name.\n4. Copy the generated key and paste it here.\n",
+  "auth.displayName": "API Key",
   "description": "All-in-one ecommerce marketing platform for email, SMS, and push notification campaigns with powerful automation and segmentation."
 }

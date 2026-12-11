@@ -56,6 +56,7 @@
   "actions.send-sms.props.reference.displayName": "Reference",
   "actions.send-sms.props.scheduledFor.description": "Message to be sent at a specific datetime eg. 2025-04-27T15:08:18.613Z. If not set, the message will be sent immediately.",
   "actions.send-sms.props.scheduledFor.displayName": "Scheduled For (UTC timestamp)",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Bird API Access Key from Settings > Security > Access Keys",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.channelId.description": "Your SMS channel ID from Bird dashboard",

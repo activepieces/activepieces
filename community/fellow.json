@@ -27,6 +27,7 @@
   "actions.get-note.description": "Retrieves a note by its ID.",
   "actions.get-note.displayName": "Get AI Note",
   "actions.get-note.props.noteId.displayName": "Note ID",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "You can obtain API key by navigating to **User Settings -> Developer Tools**.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.subdomain.description": "You can obtain your workspace domain from URL.For example,subdomain for 'https://**test**.fellow.app/' is **test**.",

@@ -28,8 +28,10 @@
   "actions.retable_create_project.displayName": "Create Project",
   "actions.retable_create_project.props.color.description": "Hex color code.",
   "actions.retable_create_project.props.color.displayName": "Color",
+  "actions.retable_create_project.props.color.placeholder": "#898cff",
   "actions.retable_create_project.props.desc.displayName": "Description",
   "actions.retable_create_project.props.name.displayName": "Name",
+  "actions.retable_create_project.props.name.placeholder": "Marketing Website",
   "actions.retable_create_project.props.workspace_id.displayName": "Workspace",
   "actions.retable_create_record.description": "Adds a new record (row) to a table.",
   "actions.retable_create_record.displayName": "Create Record",
@@ -46,6 +48,7 @@
   "actions.retable_create_workspace.displayName": "Create Workspace",
   "actions.retable_create_workspace.props.desc.displayName": "Description",
   "actions.retable_create_workspace.props.name.displayName": "Name",
+  "actions.retable_create_workspace.props.name.placeholder": "Sales Team",
   "actions.retable_get_projects.description": "Lists the projects in a workspace.",
   "actions.retable_get_projects.displayName": "Get Projects",
   "actions.retable_get_projects.props.workspace_id.displayName": "Workspace",
@@ -56,5 +59,6 @@
   "actions.retable_get_workspaces.description": "Lists every workspace your API key can access.",
   "actions.retable_get_workspaces.displayName": "Get Workspaces",
   "auth.description": "\nTo get your API key:\n\n1. In Retable, click your profile picture (top right) and open **Account Overview**.\n2. Open the **API** section and enable the API key.\n3. Copy the key. It starts with `RTBLv1-`.",
+  "auth.displayName": "API Key",
   "description": "Turn your spreadsheets into smart database apps"
 }

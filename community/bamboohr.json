@@ -25,6 +25,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Follow [these instructions](https://documentation.bamboohr.com/docs/getting-started#authentication) to get your API key",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API key",
   "auth.props.companyDomain.description": "The subdomain used to access BambooHR. If you access BambooHR at https://mycompany.bamboohr.com, then the companyDomain is \"mycompany\"",
   "auth.props.companyDomain.displayName": "Company domain",

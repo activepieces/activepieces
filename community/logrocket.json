@@ -32,6 +32,7 @@
   "actions.requestHighlights.props.webhookUrl.description": "URL where highlights results will be posted when ready. You can get this from the \"Highlights Ready\" trigger.",
   "actions.requestHighlights.props.webhookUrl.displayName": "Webhook URL",
   "auth.description": "\nTo get your LogRocket API key:\n\n1. **Login to your LogRocket Dashboard**\n2. **Go to Settings > General Settings**\n3. **Copy your API key** from the API Key section\n4. **Paste it here**\n\nYour API key is used to authenticate requests to the LogRocket API.\n  ",
+  "auth.displayName": "API Key",
   "description": "Get AI-generated summaries of user sessions to understand customer behavior and troubleshoot issues faster.",
   "triggers.highlightsReady.description": "Trigger when session highlights are ready. Use this webhook URL when requesting highlights.",
   "triggers.highlightsReady.displayName": "Highlights Ready",

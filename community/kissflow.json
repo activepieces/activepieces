@@ -32,6 +32,7 @@
   "actions.downloadAttachmentFromFormField.props.instanceId.displayName": "Instance ID",
   "actions.downloadAttachmentFromFormField.props.processId.displayName": "Process ID",
   "auth.description": "\nYou can generate your Access Key following these instructions:\nhttps://community.kissflow.com/t/35h4az8/api-authentication#access-keys\n    ",
+  "auth.displayName": "Connection",
   "auth.props.accessKeyId.displayName": "Access Key ID",
   "auth.props.accessKeySecret.displayName": "Access Key Secret",
   "auth.props.accountId.displayName": "Account ID",

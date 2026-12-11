@@ -99,6 +99,11 @@
   "actions.delete_multiple_time_entries.props.continueOnError.displayName": "Continue on Error",
   "actions.delete_multiple_time_entries.props.entries.description": "List of time entries to delete. Each row requires the time entry ID and the date it was logged on (YYYY-MM-DD).",
   "actions.delete_multiple_time_entries.props.entries.displayName": "Time Entries to Delete",
+  "actions.delete_multiple_time_entries.props.entries.properties.date.description": "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").",
+  "actions.delete_multiple_time_entries.props.entries.properties.date.displayName": "Date",
+  "actions.delete_multiple_time_entries.props.entries.properties.id.description": "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.",
+  "actions.delete_multiple_time_entries.props.entries.properties.id.displayName": "Time Entry ID",
   "auth.description": "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api",
+  "auth.displayName": "API Token",
   "description": "Time tracking and project management. Create companies, projects, people, and log time entries."
 }

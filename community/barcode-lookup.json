@@ -6,5 +6,6 @@
   "actions.searchByBarcode.props.formatted.description": "Return results in a clean, easy to read format",
   "actions.searchByBarcode.props.formatted.displayName": "Formatted Output",
   "auth.description": "API Key for Barcode Lookup",
+  "auth.displayName": "API Key",
   "description": "Lookup product information by barcode number"
 }

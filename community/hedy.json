@@ -148,6 +148,7 @@
   "actions.update-topic.props.topicId.description": "The topic ID as shown in the Hedy dashboard.",
   "actions.update-topic.props.topicId.displayName": "Topic ID",
   "auth.description": "Connect your Hedy account using an API key from Settings → API.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Generate an API key from your Hedy dashboard under Settings → API, then paste the key here (it begins with `hedy_live_`).",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.region.description": "Select EU if your Hedy account uses EU data residency.",

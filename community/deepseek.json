@@ -12,15 +12,19 @@
   "actions.ask_deepseek.props.memoryInfo.displayName": "Markdown",
   "actions.ask_deepseek.props.memoryKey.description": "Runs that share this ID continue one conversation. Empty: no memory.",
   "actions.ask_deepseek.props.memoryKey.displayName": "Conversation Memory ID",
+  "actions.ask_deepseek.props.memoryKey.placeholder": "e.g. support-chat-42",
   "actions.ask_deepseek.props.model.description": "deepseek-reasoner thinks first; chat is faster.",
   "actions.ask_deepseek.props.model.displayName": "Model",
   "actions.ask_deepseek.props.presencePenalty.description": "From -2 to 2. Higher values steer the reply toward new topics.",
   "actions.ask_deepseek.props.presencePenalty.displayName": "Presence Penalty",
   "actions.ask_deepseek.props.prompt.description": "What you want the model to answer or do.",
   "actions.ask_deepseek.props.prompt.displayName": "Question",
+  "actions.ask_deepseek.props.prompt.placeholder": "e.g. Summarize this email in three bullet points",
   "actions.ask_deepseek.props.responseFormat.description": "JSON also needs the question to ask for JSON.",
   "actions.ask_deepseek.props.responseFormat.displayName": "Response Format",
+  "actions.ask_deepseek.props.responseFormat.options.options[value=json_object].description": "JSON object",
   "actions.ask_deepseek.props.responseFormat.options.options[value=json_object].label": "JSON",
+  "actions.ask_deepseek.props.responseFormat.options.options[value=text].description": "Plain reply",
   "actions.ask_deepseek.props.responseFormat.options.options[value=text].label": "Text",
   "actions.ask_deepseek.props.roles.description": "Messages sent before the question, such as a system instruction.",
   "actions.ask_deepseek.props.roles.displayName": "Roles",
@@ -28,5 +32,6 @@
   "actions.ask_deepseek.props.temperature.displayName": "Temperature",
   "actions.ask_deepseek.props.topP.description": "From 0 to 1. Adjust this or Temperature, not both.",
   "actions.ask_deepseek.props.topP.displayName": "Top P",
-  "auth.description": "To get your API key:\n1. Sign in at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys).\n2. Click **Create new API key**, name it, and copy the key (it starts with `sk-`)."
+  "auth.description": "To get your API key:\n1. Sign in at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys).\n2. Click **Create new API key**, name it, and copy the key (it starts with `sk-`).",
+  "auth.displayName": "API Key"
 }

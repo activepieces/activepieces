@@ -332,5 +332,6 @@
   "actions.upload-file-to-session.props.fileId.displayName": "File",
   "actions.upload-file-to-session.props.sessionIds.description": "Select one or more sessions to make the file available on. Leave empty to make available to all sessions.",
   "actions.upload-file-to-session.props.sessionIds.displayName": "Session IDs",
-  "auth.description": "\n\t\tEnter your Airtop API key. You can get your API key from the [Airtop Dashboard](https://portal.airtop.ai/api-keys).\n\t\t\n\t\t**How to get your API key:**\n\t\t1. Go to the [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. Sign in to your account\n\t\t3. Navigate to API Keys section\n\t\t4. Create a new API key or copy an existing one\n\t\t5. Paste the key here\n\t"
+  "auth.description": "\n\t\tEnter your Airtop API key. You can get your API key from the [Airtop Dashboard](https://portal.airtop.ai/api-keys).\n\t\t\n\t\t**How to get your API key:**\n\t\t1. Go to the [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. Sign in to your account\n\t\t3. Navigate to API Keys section\n\t\t4. Create a new API key or copy an existing one\n\t\t5. Paste the key here\n\t",
+  "auth.displayName": "API Key"
 }

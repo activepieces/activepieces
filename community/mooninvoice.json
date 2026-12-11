@@ -376,6 +376,7 @@
   "actions.createTask.props.taskType.description": "Type of task like Hours, Minutes etc.",
   "actions.createTask.props.taskType.displayName": "Task Type",
   "auth.description": "\n# MoonInvoice Authentication\n\nTo authenticate with MoonInvoice API, you need:\n\n1. **Email**: Your MoonInvoice account email address\n2. **Secret Key**: Your MoonInvoice secret key for API access\n\n## Getting Your Credentials\n\nIf you don't have your API credentials yet, please contact us at **support@mooninvoice.com** to get your API secret key or if you have any queries.\n\n## API Documentation\n\nFor more information about MoonInvoice API, visit: https://www.mooninvoice.com/docs/api\n  ",
+  "auth.displayName": "MoonInvoice API Key",
   "auth.props.email.description": "Your MoonInvoice account email address",
   "auth.props.email.displayName": "Email",
   "auth.props.secret_text.description": "Your MoonInvoice API secret key (contact support@mooninvoice.com if you need one)",

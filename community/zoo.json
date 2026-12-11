@@ -600,5 +600,6 @@
   "actions.update_user_subscription.props.planId.description": "ID of the subscription plan",
   "actions.update_user_subscription.props.planId.displayName": "Plan ID",
   "auth.description": "Your Zoo API Key (Bearer Token).",
+  "auth.displayName": "API Key",
   "description": "Generate and iterate on 3D models from text descriptions using ML endpoints."
 }

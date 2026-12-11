@@ -25,6 +25,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Generate an API key in Deploy → Developer Tools → API Keys.",
+  "auth.displayName": "API Key",
   "description": "Moveo.AI is a conversational AI platform that powers the toughest conversations through GenAI agents, driving efficiency and financial outcomes.",
   "triggers.dialog_expired.description": "Triggers when the dialog expires.",
   "triggers.dialog_expired.displayName": "Dialog Expired",

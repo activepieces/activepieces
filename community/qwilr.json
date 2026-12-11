@@ -43,6 +43,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\n    1. Go to your Qwilr account settings.\n    2. Navigate to API Settings.\n    3. Copy your access token.",
+  "auth.displayName": "API Key",
   "description": "Create beautiful, interactive sales documents and proposals with Qwilr. Automate page creation, track views, and handle acceptance events.",
   "triggers.page_accepted.description": "Triggers when a Qwilr page is accepted",
   "triggers.page_accepted.displayName": "Page Accepted",

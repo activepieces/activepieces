@@ -32,6 +32,7 @@
   "actions.removeTag.props.tags.description": "List of tags to remove",
   "actions.removeTag.props.tags.displayName": "Tags",
   "auth.description": "\n  1. Log in to your Wonderchat account.\n  2. Click on your **Profile card**.\n  2. Go to your **User settings**.\n  3. Click on the the **API keys** tab.\n  3. If you already have a key, copy it, if not generate one.\n  ",
+  "auth.displayName": "API Key",
   "description": "Wonderchat is a no-code chatbot platform that lets you deploy AI-powered chatbots for websites quickly.",
   "triggers.newUserMessage.description": "Triggers when a new message is sent by a user in a specific chatlog.",
   "triggers.newUserMessage.displayName": "New User Message",

@@ -34,6 +34,7 @@
   "actions.get_bill.props.bill_id.description": "The ID of the bill to retrieve",
   "actions.get_bill.props.bill_id.displayName": "Bill ID",
   "auth.description": "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.",
+  "auth.displayName": "API Secret Key",
   "description": "Create and manage bills and collections with Billplz API",
   "triggers.get_collections.description": "Triggers when there are new collections",
   "triggers.get_collections.displayName": "Get Collections"

@@ -8,5 +8,6 @@
   "actions.send_message.props.session_id.description": "The ID of the session",
   "actions.send_message.props.session_id.displayName": "Session ID",
   "auth.description": "Enter your ChatFly API key",
+  "auth.displayName": "API Key",
   "description": "ChatFly allows you to build AI chatbots trained on your data."
 }

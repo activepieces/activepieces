@@ -84,5 +84,6 @@
   "actions.list_contacts.props.sort.options.options[value=timestamp].label": "Last Used",
   "actions.list_contacts.props.sort.options.options[value=usedCount].label": "Used Count",
   "auth.description": "Your Mixmax API token (X-API-Token). Find it at Settings > API in Mixmax.",
+  "auth.displayName": "API Token",
   "description": "Email productivity and automation platform for Gmail — sequences, tracking, templates, and integrations"
 }

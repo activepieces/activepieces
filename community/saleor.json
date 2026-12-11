@@ -13,6 +13,7 @@
   "actions.rawGraphqlQuery.props.query.displayName": "Query",
   "actions.rawGraphqlQuery.props.variables.displayName": "Parameters",
   "auth.description": "Saleor",
+  "auth.displayName": "Connection",
   "auth.props.apiUrl.description": "Your Saleor GraphQL API endpoint",
   "auth.props.apiUrl.displayName": "Saleor API URL",
   "auth.props.token.description": "Your token",

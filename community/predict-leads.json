@@ -196,6 +196,7 @@
   "actions.predict-leads_get_a_job_opening_by_id.props.jobOpeningId.description": "The ID of the job opening to retrieve.",
   "actions.predict-leads_get_a_job_opening_by_id.props.jobOpeningId.displayName": "Job Opening ID",
   "auth.description": "\n    To obtain your PredictLeads tokens, follow these steps:\n\n    1. Have a PredictLeads account - Create a new user here: https://predictleads.com/sign_up.\n    2. Go to: https://predictleads.com/subscriptions.\n    3. In the subscription page, locate the API Key and Tokens section where you can also find the usage.\n    ",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "The key of the Predict Leads account.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.apiToken.description": "The token of the Predict Leads account.",

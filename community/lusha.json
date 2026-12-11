@@ -34,5 +34,6 @@
   "actions.search_companies.props.requestBody.displayName": "Request Body",
   "actions.search_companies.props.resultLimit.description": "Maximum number of companies to return. The maximum is 10000 results.",
   "actions.search_companies.props.resultLimit.displayName": "Maximum Results",
-  "auth.description": "Please enter the API Key obtained from Lusha."
+  "auth.description": "Please enter the API Key obtained from Lusha.",
+  "auth.displayName": "API Key"
 }

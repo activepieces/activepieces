@@ -180,6 +180,7 @@
   "actions.update_candidate.props.website_url.description": "Updated personal website or portfolio URL.",
   "actions.update_candidate.props.website_url.displayName": "Website URL",
   "auth.description": "To connect Greenhouse, you need OAuth2 credentials from a registered Greenhouse partner application.\n\n**Steps to get credentials:**\n1. Contact **partner-support@greenhouse.io** to register your integration.\n2. Provide: integration name, required scopes, and your redirect URI.\n3. Greenhouse will issue a **Client ID** and **Client Secret**.\n\n**Required scopes:** `harvest:candidates:list`, `harvest:candidates:create`, `harvest:candidates:update`, `harvest:applications:list`, `harvest:jobs:list`, `harvest:job_posts:list`, `harvest:interviews:list`, `harvest:scorecards:list`, `harvest:notes:create`",
+  "auth.displayName": "Greenhouse",
   "description": "Recruiting and onboarding software",
   "triggers.candidate_hired.description": "Triggers when a candidate is hired.",
   "triggers.candidate_hired.displayName": "Candidate Hired",

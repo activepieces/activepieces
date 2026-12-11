@@ -51,6 +51,7 @@
   "actions.updateOpportunityStage.displayName": "Update opportunity stage",
   "actions.updateOpportunityStage.props.opportunityId.displayName": "Opportunity ID",
   "actions.updateOpportunityStage.props.stage.displayName": "Stage",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API key",
   "description": "Lever is a modern, collaborative recruiting platform that powers a more human approach to hiring."
 }

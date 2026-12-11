@@ -195,6 +195,7 @@
   "actions.update_ticket.props.ticket_ref.description": "Select a ticket from your Wayfront workspace.",
   "actions.update_ticket.props.ticket_ref.displayName": "Ticket",
   "auth.description": "Provide your Wayfront workspace URL and bearer token.",
+  "auth.displayName": "Connection",
   "auth.props.apiToken.description": "Your Wayfront bearer token",
   "auth.props.apiToken.displayName": "API Token",
   "auth.props.workspaceUrl.description": "Your Wayfront workspace URL (e.g. example.wayfront.com)",

@@ -151,6 +151,7 @@
   "actions.update_lead.props.sales_value.description": "The monetary value of the lead (e.g., \"150.00\").",
   "actions.update_lead.props.sales_value.displayName": "Sales Value",
   "auth.description": "\n  To get your API credentials:\n  1. Log in to your WhatConverts dashboard.\n  2. Navigate to an account and select a profile.\n  3. Select the **Tracking** dropdown menu.\n  4. Click on **Integrations**, then **API Keys**.\n  5. Click **Generate API Key** to get your Token and Secret.\n  ",
+  "auth.displayName": "Connection",
   "auth.props.api_secret.description": "Your WhatConverts API Secret.",
   "auth.props.api_secret.displayName": "API Secret",
   "auth.props.api_token.description": "Your WhatConverts API Token.",

@@ -99,6 +99,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "API key acquired from your Beamer settings",
+  "auth.displayName": "API Key",
   "description": "Engage users with targeted announcements",
   "triggers.new_post_on_beamer.description": "Triggers when new post is found in your beamer account",
   "triggers.new_post_on_beamer.displayName": "New Beamer Post",

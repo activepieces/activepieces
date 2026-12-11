@@ -5,6 +5,7 @@
   "actions.add_tag.props.info.displayName": "Markdown",
   "actions.add_tag.props.name.description": "Type a word or map a value from an earlier step, like a customer ID.",
   "actions.add_tag.props.name.displayName": "Tag Name",
+  "actions.add_tag.props.name.placeholder": "escalated",
   "description": "Tag flow runs so you can filter them later",
   "displayName": "Tags"
 }

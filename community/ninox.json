@@ -94,6 +94,7 @@
   "actions.uploadFile.props.tid.description": "Select the table",
   "actions.uploadFile.props.tid.displayName": "Table ID",
   "auth.description": "**Enter your Ninox Personal Access Token (API key).**\n\n---\n\n### How to obtain your API key\n\n1. Visit [ninox.com](https://ninox.com) and log in.\n2. Click the **Start Ninox** button to open the web app.\n3. In the top-right corner, click the **Actions** gear icon.\n4. Select **Integrations** from the drop-down menu.\n5. In the pop-up window, click the **Generate** button.\n6. Copy the API key to your clipboard and paste it here.\n",
+  "auth.displayName": "Ninox API Key",
   "triggers.newRecord.description": "Triggers when a new record is created in a table.",
   "triggers.newRecord.displayName": "New Record",
   "triggers.newRecord.props.dbid.description": "Select the database containing the table.",

@@ -125,5 +125,6 @@
   "actions.uploadSourceFile.props.teamId.description": "The team to use.",
   "actions.uploadSourceFile.props.teamId.displayName": "Team",
   "auth.description": "The API key for authenticating with DocsBot.",
+  "auth.displayName": "API Key",
   "description": "DocsBot AI allows you to build AI-powered chatbots that pull answers from your existing documentation and content. This integration enables workflows to ask DocsBot questions and update its training sources dynamically."
 }

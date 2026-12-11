@@ -122,5 +122,6 @@
   "actions.update_doc.props.url.description": "An external link for the tile.",
   "actions.update_doc.props.url.displayName": "URL",
   "auth.description": "\n**Authenticate with your Slite API key.**\n\n1. Open your organization menu at the top-left of the Slite app.\n2. Go to **Settings → API**.\n3. Click **Create a new key** and follow the steps.\n4. Copy the key (it is shown only once) and paste it here.\n",
+  "auth.displayName": "API Key",
   "description": "Slite is a modern knowledge base. Create, search, update, and ask questions about your team docs."
 }

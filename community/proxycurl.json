@@ -47,5 +47,6 @@
   "actions.search_people.props.summary_keywords.description": "Optional keywords expected in the summary/about section.",
   "actions.search_people.props.summary_keywords.displayName": "Summary Keywords",
   "auth.description": "\nTo use Proxycurl:\n1. Sign in to your Proxycurl account at https://nubela.co/proxycurl.\n2. Open your dashboard and copy your API key.\n3. Paste the API key here.\n\nAuthentication note:\n- Proxycurl's public SDK/docs show Bearer token authorization for API requests.\n",
+  "auth.displayName": "Proxycurl API Key",
   "description": "Enrich LinkedIn people and company profiles with Proxycurl."
 }

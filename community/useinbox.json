@@ -86,6 +86,7 @@
   "actions.update_contact.props.tags.description": "Optional. Tags to attach to the contact (e.g. \"vip\", \"newsletter\"). Leave empty to keep existing tags.",
   "actions.update_contact.props.tags.displayName": "Tags",
   "auth.description": "Connect your INBOX account by entering the email and password you use to sign in at https://app.useinbox.com.\n\nEach request exchanges these credentials for a short-lived bearer token, so make sure the credentials belong to a user that has access to the API.",
+  "auth.displayName": "Connection",
   "auth.password.description": "Your INBOX account password.",
   "auth.password.displayName": "Password",
   "auth.username.description": "The email address you sign in to INBOX with.",

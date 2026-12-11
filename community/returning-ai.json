@@ -7,10 +7,12 @@
   "actions.reactMessage.props.description.displayName": "Markdown",
   "actions.reactMessage.props.emoji.description": "Emoji shortcode to react with.",
   "actions.reactMessage.props.emoji.displayName": "Emoji",
+  "actions.reactMessage.props.emoji.placeholder": ":sparkling_heart:",
   "actions.reactMessage.props.messageId.description": "ID of the message, from Returning AI's Get Messages API.",
   "actions.reactMessage.props.messageId.displayName": "Message ID",
   "actions.reactMessage.props.user.description": "Username or email of a community member.",
   "actions.reactMessage.props.user.displayName": "Sender",
+  "actions.reactMessage.props.user.placeholder": "jane or jane@example.com",
   "actions.replyMessage.description": "Replies to a message as a chosen user.",
   "actions.replyMessage.displayName": "Reply to Message",
   "actions.replyMessage.propertyGroups[key=reply].label": "Reply",
@@ -23,6 +25,7 @@
   "actions.replyMessage.props.messageId.displayName": "Message ID",
   "actions.replyMessage.props.user.description": "Username or email of a community member.",
   "actions.replyMessage.props.user.displayName": "Sender",
+  "actions.replyMessage.props.user.placeholder": "jane or jane@example.com",
   "actions.sendMessage.description": "Posts a message to a channel as a chosen user.",
   "actions.sendMessage.displayName": "Send Channel Message",
   "actions.sendMessage.propertyGroups[key=content].label": "Message",
@@ -40,5 +43,7 @@
   "actions.sendMessage.props.message.displayName": "Message",
   "actions.sendMessage.props.user.description": "Username or email of a community member.",
   "actions.sendMessage.props.user.displayName": "Sender",
-  "auth.description": "To get your API key:\n1. Open your community admin.\n2. Go to **Settings > Integration > API Keys**.\n3. Create a key and paste it here."
+  "actions.sendMessage.props.user.placeholder": "jane or jane@example.com",
+  "auth.description": "To get your API key:\n1. Open your community admin.\n2. Go to **Settings > Integration > API Keys**.\n3. Create a key and paste it here.",
+  "auth.displayName": "API Key"
 }

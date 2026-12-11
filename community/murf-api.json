@@ -107,5 +107,6 @@
   "actions.voice-changer-convert.props.rate.displayName": "Rate",
   "actions.voice-changer-convert.props.voiceId.description": "Choose a voice for converting text into speech",
   "actions.voice-changer-convert.props.voiceId.displayName": "Voice",
-  "auth.description": "Enter your API key from https://murf.ai"
+  "auth.description": "Enter your API key from https://murf.ai",
+  "auth.displayName": "API Key"
 }

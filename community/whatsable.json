@@ -3,8 +3,11 @@
   "actions.sendMessage.displayName": "Send Message",
   "actions.sendMessage.props.text.description": "Delivers only if the recipient messaged you in the last 24 hours.",
   "actions.sendMessage.props.text.displayName": "Message",
+  "actions.sendMessage.props.text.placeholder": "Hi Sam, your order has shipped.",
   "actions.sendMessage.props.to.description": "Phone number with country code, starting with +.",
   "actions.sendMessage.props.to.displayName": "To",
+  "actions.sendMessage.props.to.placeholder": "+15558675310",
   "auth.description": "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.",
+  "auth.displayName": "API Key",
   "description": "Send WhatsApp messages from your WhatsAble account"
 }

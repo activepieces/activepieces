@@ -5,6 +5,9 @@
   "actions.send_reward.props.brand_codes.displayName": "Brand Codes",
   "actions.send_reward.props.contacts.description": "List of recipients",
   "actions.send_reward.props.contacts.displayName": "Recipients",
+  "actions.send_reward.props.contacts.properties.email.displayName": "Email",
+  "actions.send_reward.props.contacts.properties.firstname.displayName": "First Name",
+  "actions.send_reward.props.contacts.properties.lastname.displayName": "Last Name",
   "actions.send_reward.props.expiry_date.description": "Claim deadline (defaults to 1 year if not set)",
   "actions.send_reward.props.expiry_date.displayName": "Expiry Date",
   "actions.send_reward.props.gift_template.description": "Template ID from your Giftbit account (optional if subject/message provided)",
@@ -34,5 +37,6 @@
   "actions.send_reward.props.use_testbed.description": "Enable for testing. Disable for production.",
   "actions.send_reward.props.use_testbed.displayName": "Use Testbed Environment",
   "auth.description": "Get your API token from Account → API keys in your Giftbit dashboard.",
+  "auth.displayName": "API Token",
   "description": "Send digital gift cards and rewards to recipients via email."
 }

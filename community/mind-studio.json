@@ -12,5 +12,6 @@
   "actions.run_workflow.props.workflow.description": "Workflow name to run (without the .flow extension).",
   "actions.run_workflow.props.workflow.displayName": "Workflow",
   "auth.description": "Your MindStudio API key (Bearer token).",
+  "auth.displayName": "API Key",
   "description": "Run MindStudio workflows and get AI results."
 }

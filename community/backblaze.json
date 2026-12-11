@@ -28,6 +28,7 @@
   "actions.upload-backblaze-file.props.type.options.options[value=text/plain].label": "text/plain",
   "actions.upload-backblaze-file.props.type.options.options[value=video/mp4].label": "video/mp4",
   "auth.description": "\nThis piece allows you to upload files to BackBlaze Bucket compatible services.\n\nBackBlaze Settings:\nRegions: https://www.backblaze.com/apidocs/introduction-to-the-s3-compatible-api\nEndpoint: leave blank\n",
+  "auth.displayName": "Connection",
   "auth.props.accessKeyId.displayName": "Access Key ID",
   "auth.props.bucket.displayName": "Bucket",
   "auth.props.endpoint.displayName": "Endpoint",

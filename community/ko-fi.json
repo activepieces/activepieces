@@ -1,5 +1,6 @@
 {
   "auth.description": "Your Ko-fi webhook verification token. Find it in Ko-fi Dashboard > Settings > API/Webhooks > Advanced Settings > Webhook verification token.",
+  "auth.displayName": "Verification Token",
   "description": "Receive triggers for donations, subscriptions, commissions, and shop orders from Ko-fi.",
   "triggers.new_commission.description": "Triggers when a new commission is received on Ko-fi.",
   "triggers.new_commission.displayName": "New Commission",

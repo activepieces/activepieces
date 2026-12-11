@@ -95,5 +95,6 @@
   "actions.custom_api_call.props.response_is_binary.displayName": "Response is Binary",
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
-  "auth.description": "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    "
+  "auth.description": "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ",
+  "auth.displayName": "API Key"
 }

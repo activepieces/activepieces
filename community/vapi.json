@@ -59,5 +59,6 @@
   "actions.update_assistant.props.provider.description": "Optional model provider (e.g. openai). Required if updating model config.",
   "actions.update_assistant.props.provider.displayName": "Provider",
   "auth.description": "\n  To obtain your Vapi API key:\n\n  1. Log in to your [Vapi Dashboard](https://dashboard.vapi.ai).\n  2. Navigate to **Organization Settings** → **API Keys**.\n  3. Copy your Private API key.\n  ",
+  "auth.displayName": "API Key",
   "description": "AI voice agent platform. Create outbound calls, manage assistants, and retrieve call details."
 }

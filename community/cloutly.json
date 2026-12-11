@@ -40,5 +40,6 @@
   "actions.sendReviewInvite.props.salesRepEmail.displayName": "Sales Rep Email",
   "actions.sendReviewInvite.props.sourceCustomerId.displayName": "Source Customer ID",
   "auth.description": "Please enter the API Key obtained from Cloutly.",
+  "auth.displayName": "API Key",
   "description": "Review Management Tool"
 }

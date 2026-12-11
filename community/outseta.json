@@ -475,6 +475,7 @@
   "actions.update_person.props.title.description": "Job title (e.g. CEO, Engineer).",
   "actions.update_person.props.title.displayName": "Title",
   "auth.description": "Connect Activepieces to your Outseta account using the Admin API.\n\n**To get your credentials:**\n1. Log in to your Outseta account\n2. Go to **Settings → Integrations → API**\n3. Copy your **API Key** and **API Secret**\n4. Your domain is your Outseta subdomain, e.g. `https://yourcompany.outseta.com`\n\nNeed help? See [Outseta API docs](https://documenter.getpostman.com/view/3613332/outseta-rest-api-v1).",
+  "auth.displayName": "Outseta Admin API",
   "auth.props.apiKey.description": "Found in Outseta → Settings → Integrations → API",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.apiSecret.description": "Found alongside your API Key in Outseta → Settings → Integrations → API",

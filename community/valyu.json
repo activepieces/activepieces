@@ -233,5 +233,6 @@
   "actions.search.props.url_only.description": "When set to true, only returns URLs for results (no content). Only applies when search_type is web or news.",
   "actions.search.props.url_only.displayName": "URL Only",
   "auth.description": "Obtain your API key from [Valyu Platform](https://platform.valyu.ai/user/account/apikeys).",
+  "auth.displayName": "API Key",
   "description": "Search the web, research papers, and proprietary datasets with intelligent query processing."
 }

@@ -588,6 +588,7 @@
   "actions.getContactDetails.props.userId.displayName": "User Id",
   "actions.getContactDetails.props.xref.displayName": "Contact Xref",
   "auth.description": "\n  Follow these instructions to get your Upgrade.chat API Key:\n\n  1. Visit the following website: https://crm.upgrade.chat/ or the beta website: https://betacrm.upgrade.chat/\n  2. Once on the website, locate and click on the admin to obtain your Upgrade.chat API Key.\n",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": "Enter the API Key",
   "auth.props.api_key.displayName": "Secret API Key",
   "auth.props.base_url.description": "Select the base environment URL",

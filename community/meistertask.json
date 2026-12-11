@@ -100,6 +100,7 @@
   "actions.update_task.props.status.options.options[value=2].label": "Completed",
   "actions.update_task.props.task_id.displayName": "Task",
   "auth.description": "Authentication for MeisterTask (uses MindMeister OAuth2)",
+  "auth.displayName": "Connection",
   "description": "Intuitive online task manager for teams, personal productivity, and everything in between.",
   "triggers.new_attachment.description": "Triggers when an attachment is created.",
   "triggers.new_attachment.displayName": "New Attachment",

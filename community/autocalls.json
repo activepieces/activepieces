@@ -42,6 +42,7 @@
   "actions.sendSms.props.to.description": "Enter the phone number of the customer",
   "actions.sendSms.props.to.displayName": "Customer phone number",
   "auth.description": "Create an API key in your Autocalls account and paste the value here. Get API key here -> https://app.autocalls.ai.",
+  "auth.displayName": "API Key",
   "description": "Automate phone calls using our AI calling platform.",
   "triggers.getAssistants.description": "Triggers when assistants are fetched or updated in your Autocalls account.",
   "triggers.getAssistants.displayName": "Updated Assistant",

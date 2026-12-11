@@ -68,5 +68,11 @@
   "actions.find-contact.props.campaignId.displayName": "Campaign",
   "actions.find-contact.props.email.description": "The email address of the contact to find.",
   "actions.find-contact.props.email.displayName": "Email Address",
+  "auth[0].description": "Connect your GetResponse account using OAuth2.",
+  "auth[0].displayName": "Connection",
+  "auth[1].description": "Authenticate using a GetResponse API key.\n\nTo get your API key:\n1. Sign in to your GetResponse account.\n2. Go to **Tools > Integrations and API > API**.\n3. Create or copy an API key.\n4. Paste it below.",
+  "auth[1].displayName": "API Key",
+  "auth[1].props.apiKey.description": "Your GetResponse API key.",
+  "auth[1].props.apiKey.displayName": "API Key",
   "description": "Email marketing and automation platform for contacts, campaigns, and newsletters."
 }

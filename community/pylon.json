@@ -23,5 +23,6 @@
   "actions.custom_api_call.props.response_is_binary.description": "Enable for files like PDFs, images, etc.",
   "actions.custom_api_call.props.response_is_binary.displayName": "Response is Binary",
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
-  "actions.custom_api_call.props.timeout.displayName": "Timeout"
+  "actions.custom_api_call.props.timeout.displayName": "Timeout",
+  "auth.displayName": "API Key"
 }

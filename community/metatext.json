@@ -41,5 +41,6 @@
   "actions.finetune_model.props.taskType.options.options[value=extraction].label": "Extraction",
   "actions.finetune_model.props.taskType.options.options[value=generation].label": "Generation",
   "auth.description": "Contact support@metatext.io to get your API key.",
+  "auth.displayName": "API Key",
   "description": "AI content moderation and safety guard API"
 }

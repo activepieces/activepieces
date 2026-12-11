@@ -25,5 +25,6 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\nMySendingBox API keyis available under the developer portal.\n(https://app.mysendingbox.fr/account/keys)",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API Key"
 }

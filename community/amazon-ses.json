@@ -147,6 +147,7 @@
   "actions.update_email_template.props.templateName.displayName": "Template to Update",
   "actions.update_email_template.props.textPart.description": "Plain text email content with variables like {{firstName}}",
   "actions.update_email_template.props.textPart.displayName": "Text Content",
+  "auth.displayName": "Connection",
   "auth.props.accessKeyId.displayName": "Access Key ID",
   "auth.props.region.displayName": "Region",
   "auth.props.region.options.options[0].label": "Default",

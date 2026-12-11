@@ -44,5 +44,6 @@
   "actions.web_search.props.summary.description": "Include a text summary for each search result.",
   "actions.web_search.props.summary.displayName": "Show Summary",
   "auth.description": "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n",
+  "auth.displayName": "API Key",
   "description": "Web search API for AI agents, providing real-time web pages, images, and news."
 }

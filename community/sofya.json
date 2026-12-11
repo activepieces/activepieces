@@ -71,5 +71,6 @@
   "actions.search.props.topic.options.options[value=general].label": "General",
   "actions.search.props.topic.options.options[value=news].label": "News",
   "auth.description": "\nFollow these steps to obtain your Sofya API Key:\n\n1. Visit [Sofya](https://sofya.co) and create an account (sign up with GitHub for 1,000 free credits per month on most accounts).\n2. Open your [dashboard](https://sofya.co/dashboard).\n3. Copy your API key (it starts with `ay_live_`).\n",
+  "auth.displayName": "API Key",
   "description": "Web tools for AI agents: search the web, fetch pages as clean markdown, extract structured data with AI, and run deep multi-source research."
 }

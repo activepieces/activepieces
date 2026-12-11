@@ -70,6 +70,7 @@
   "actions.getSubmissionDetails.props.include_metadata.displayName": "Include Technical Metadata",
   "actions.getSubmissionDetails.props.submission_id.displayName": "Submission",
   "auth.description": "Connect your Formstack account",
+  "auth.displayName": "Connection",
   "triggers.newForm.description": "Triggers when a new form is created",
   "triggers.newForm.displayName": "New Form",
   "triggers.newSubmission.description": "Triggers when a form receives a new submission",

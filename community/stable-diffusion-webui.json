@@ -4,6 +4,7 @@
   "actions.textToImage.props.advancedParameters.displayName": "Advanced parameters (key/value)",
   "actions.textToImage.props.model.displayName": "Model",
   "actions.textToImage.props.prompt.displayName": "Prompt",
+  "auth.displayName": "Connection",
   "auth.props.baseUrl.displayName": "Stable Diffusion web UI API base URL",
   "description": "A web interface for Stable Diffusion"
 }

@@ -106,5 +106,9 @@
   "actions.list_droplets.props.type.displayName": "Type",
   "actions.list_droplets.props.type.options.options[value=droplets].label": "Standard Droplets",
   "actions.list_droplets.props.type.options.options[value=gpus].label": "GPU Droplets",
+  "auth[0].description": "Connect your DigitalOcean account using OAuth2.",
+  "auth[0].displayName": "Connection",
+  "auth[1].description": "Generate a Personal Access Token from DigitalOcean Control Panel under API > Personal access tokens.",
+  "auth[1].displayName": "Personal Access Token",
   "description": "Cloud infrastructure provider for developers."
 }

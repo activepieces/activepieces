@@ -135,6 +135,7 @@
   "actions.get-entry-details.props.sortDirection.options.options[value=ASC].label": "Ascending (Oldest first)",
   "actions.get-entry-details.props.sortDirection.options.options[value=DESC].label": "Descending (Newest first)",
   "auth.description": "Enter your Wufoo API Key and Subdomain.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.subdomain.description": "Your Wufoo account subdomain (e.g., for fishbowl.wufoo.com, use \"fishbowl\")",
   "auth.props.subdomain.displayName": "Subdomain",

@@ -49,6 +49,7 @@
   "actions.send_sms.props.to.description": "The destination phone number in E.164 format.",
   "actions.send_sms.props.to.displayName": "To",
   "auth.description": "Your Telnyx API key.",
+  "auth.displayName": "API Key",
   "description": "Telecom API platform for SMS messaging, voice calls, and messaging webhooks.",
   "triggers.message_received.description": "Triggers when Telnyx delivers a message.received webhook event.",
   "triggers.message_received.displayName": "Message Received",

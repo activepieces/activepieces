@@ -81,6 +81,7 @@
   "actions.update_OOO.props.user_id.description": "ID of the user for the time off request (required for creating new request)",
   "actions.update_OOO.props.user_id.displayName": "User ID",
   "auth.description": "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.",
+  "auth.displayName": "API Key",
   "description": "Workforce management platform for scheduling and forecasting",
   "triggers.OOO_status_changed.description": "Triggers on approval/rejection of OOO.",
   "triggers.OOO_status_changed.displayName": "OOO Status Changed",

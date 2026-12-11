@@ -75,6 +75,7 @@
   "actions.upload_file_from_url.displayName": "Upload File from URL",
   "actions.upload_file_from_url.props.url.description": "The public URL of the image or video to upload",
   "actions.upload_file_from_url.props.url.displayName": "File URL",
+  "auth.displayName": "Postiz Connection",
   "auth.props.api_key.description": "To get your API key:\n1. Log in to your Postiz dashboard\n2. Go to **Settings > Developers > Public API**\n3. Generate a new API key and copy it",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.base_url.description": "The API base URL. Use `https://api.postiz.com/public/v1` for Postiz Cloud, or `https://your-domain.com/api/public/v1` for self-hosted instances.",

@@ -59,5 +59,6 @@
   "actions.trust_profile.props.type.options.options[value=capability].label": "Capability",
   "actions.trust_profile.props.type.options.options[value=solution].label": "Solution",
   "auth.description": "Your Strale API key (starts with sk_live_). Get one free at https://strale.dev/signup — includes 2.00 EUR trial credits. Some actions (Search, Trust Profile) work without a key.",
+  "auth.displayName": "API Key",
   "description": "Trust layer for AI agents. 271 quality-scored API capabilities: company verification across 27 countries, sanctions screening, IBAN/VAT validation, web intelligence, and more. Every result includes a quality score and audit trail."
 }

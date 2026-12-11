@@ -91,6 +91,7 @@
   "actions.update-task.props.taskId.displayName": "Task ID",
   "actions.update-task.props.workspaceId.displayName": "Workspace ID",
   "auth.description": "You can obtain API key from [API Settings](https://app.usemotion.com/web/settings/api).",
+  "auth.displayName": "API Key",
   "triggers.task-created.description": "Triggers when a new task is created.",
   "triggers.task-created.displayName": "Task Created",
   "triggers.task-created.props.workspaceId.displayName": "Workspace ID"

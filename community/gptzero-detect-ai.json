@@ -8,5 +8,6 @@
   "actions.scanText.props.text.description": "The text content to scan for AI-generated content",
   "actions.scanText.props.text.displayName": "Text",
   "auth.description": "https://app.gptzero.me/app/api to get your API key",
+  "auth.displayName": "GPTZero API Key",
   "description": "Detect AI-generated text with GPTZero API"
 }

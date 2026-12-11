@@ -132,5 +132,6 @@
   "actions.search.props.session_id.description": "Optional session identifier to share context across search/extract calls.",
   "actions.search.props.session_id.displayName": "Session ID",
   "auth.description": "\n**Get your Parallel API key:**\n\n1. Sign in at https://platform.parallel.ai\n2. Navigate to **API Keys**\n3. Create a new key and paste it here.\n  ",
+  "auth.displayName": "API Key",
   "description": "Web research APIs for AI: search, extract, multi-hop research tasks, entity discovery (FindAll), and web monitoring."
 }

@@ -137,6 +137,7 @@
   "actions.update_object.props.record.description": "Pick the record by name. For a custom resource, enter its numeric ID.",
   "actions.update_object.props.record.displayName": "Record",
   "auth.description": "Connect using an OAuth 2.0 OpenID Connect client with the **Client Credentials** grant. In Coupa, go to **Setup → Integrations → OAuth2/OpenID Connect Clients**, create a client, and copy the Client ID and Client Secret. Scopes use the form `core.accounting.read` — list yours at `https://{your-instance}/oauth2/scopes`.",
+  "auth.displayName": "Connection",
   "auth.props.clientId.displayName": "Client ID",
   "auth.props.clientSecret.displayName": "Client Secret",
   "auth.props.instanceUrl.description": "Your Coupa hostname only, e.g. `company.coupahost.com` (without `https://`).",

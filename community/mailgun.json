@@ -132,6 +132,7 @@
   "actions.validate_email.props.providerLookup.description": "Enable additional mailbox provider checks for more accurate results.",
   "actions.validate_email.props.providerLookup.displayName": "Provider Lookup",
   "auth.description": "To get your API key:\n1. Log in to your [Mailgun dashboard](https://app.mailgun.com)\n2. Go to **Settings > API Security**\n3. Copy your **Private API Key** (starts with `key-`)",
+  "auth.displayName": "Mailgun Connection",
   "auth.props.api_key.description": "Your Mailgun private API key (starts with `key-`)",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.region.description": "Select the region your Mailgun account is in. Most accounts use US.",

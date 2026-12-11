@@ -67,6 +67,7 @@
   "actions.use_template.props.templateId.description": "The ID of the template to use",
   "actions.use_template.props.templateId.displayName": "Template ID",
   "auth.description": "Your PromptMate API key",
+  "auth.displayName": "API Key",
   "description": "AI-powered automation platform",
   "triggers.new_app_result.description": "Triggers when there is a new app result from PromptMate",
   "triggers.new_app_result.displayName": "New App Result",

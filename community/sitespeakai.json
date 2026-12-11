@@ -26,6 +26,7 @@
   "actions.sendQuery.props.prompt.description": "The question or query text you want the chatbot to answer.",
   "actions.sendQuery.props.prompt.displayName": "Prompt",
   "auth.description": "**Enter your SiteSpeakAI API Key.**\n---\n### How to obtain your API key\n1. Sign up / log in at [SiteSpeakAI](https://sitespeak.ai/).\n2. Go to **Dashboard → Settings → API Keys**.\n3. Generate or copy an API key.\n4. Paste it here.\n",
+  "auth.displayName": "SiteSpeakAI API Key",
   "description": "Integrate with Sitespeakai to leverage AI-powered chatbots and enhance user interactions on your website.",
   "triggers.newLead.description": "Triggers when a new lead with an email address is created in SiteSpeakAI.",
   "triggers.newLead.displayName": "New Lead",

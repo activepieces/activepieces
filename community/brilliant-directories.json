@@ -35,6 +35,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\n  Brilliant Directories Authentication.\n\n  Please enter your API key which can be generated from here: https://ww2.managemydirectory.com/admin/apiSettings\n\n  Then enter your brilliant directories website instance URL appended with /api like the example.\n  ",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": "The api key of the brilliant directories account account",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.site_url.description": "The url of the brilliant directories instance.",

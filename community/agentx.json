@@ -45,6 +45,7 @@
   "actions.sendMessageToExistingConversation.props.message.description": "The message you want to send to the agent.",
   "actions.sendMessageToExistingConversation.props.message.displayName": "Message",
   "auth.description": "**Enter your AgentX API Key**\n---\n### How to obtain your API key\n1. Visit [AgentX](https://www.agentx.so/) and log in.\n2. Click on your avatar (bottom-left corner).\n3. Copy your API Key from the popup window.\n4. Paste it here.\n\n",
+  "auth.displayName": "AgentX API Key",
   "triggers.new_agent.description": "Triggers when a new AgentX agent is created.",
   "triggers.new_agent.displayName": "New Agent",
   "triggers.new_conversation.description": "Triggers when a new conversation begins with a specific Agent. Only detects conversations created after the trigger is enabled.",

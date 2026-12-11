@@ -45,6 +45,7 @@
   "actions.sendChatMessage.props.to.description": "The person or group that the message will be sent to. Defaults to \"everyone\". On non-Zoom platforms, only \"everyone\" is supported",
   "actions.sendChatMessage.props.to.displayName": "Send To",
   "auth.description": "Your Recall AI API Key.",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": "Your Recall AI API Key.",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.server.description": "The Recall AI server to connect to.",

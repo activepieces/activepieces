@@ -65,5 +65,6 @@
   "actions.list_subscriptions.props.state.options.options[value=future].label": "Future",
   "actions.list_subscriptions.props.state.options.options[value=paused].label": "Paused",
   "auth.description": "You can obtain API key from [Developer Settings](https://app.recurly.com/go/developer/api_keys).",
+  "auth.displayName": "API Key",
   "description": "Manage subscriptions, billing accounts, and recurring revenue with Recurly."
 }

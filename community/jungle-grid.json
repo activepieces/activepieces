@@ -168,6 +168,7 @@
   "actions.submit_job.props.workload_type.options.options[value=inference].label": "Inference",
   "actions.submit_job.props.workload_type.options.options[value=training].label": "Training",
   "auth.description": "Connect with a scoped Jungle Grid API key. Use the default API base URL unless your workspace provides a custom endpoint.",
+  "auth.displayName": "Connection",
   "auth.props.api_base_url.description": "Base URL for the Jungle Grid API. Keep the default unless Jungle Grid provides a specific endpoint for your workspace.",
   "auth.props.api_base_url.displayName": "API Base URL",
   "auth.props.api_key.description": "Paste a scoped Jungle Grid API key from the Jungle Grid portal.",

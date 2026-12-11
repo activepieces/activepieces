@@ -43,6 +43,7 @@
   "actions.sendOneLog.props.service.description": "The service to send to Datadog",
   "actions.sendOneLog.props.service.displayName": "Service",
   "auth.description": "Datadog authentication requires an API key and a site (by default, US1).",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "Datadog API key",
   "auth.props.appKey.displayName": "Datadog App key (required for some endpoints)",
   "auth.props.site.displayName": "Site",

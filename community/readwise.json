@@ -71,6 +71,7 @@
   "actions.get_highlights.props.updated_after.description": "Return only highlights updated after this date.",
   "actions.get_highlights.props.updated_after.displayName": "Updated After",
   "auth.description": "Your Readwise access token. Get it at https://readwise.io/access_token",
+  "auth.displayName": "Access Token",
   "description": "Save and retrieve your highlights from Readwise — your reading notes, all in one place.",
   "triggers.new_highlight.description": "Fires when a new highlight is saved to Readwise.",
   "triggers.new_highlight.displayName": "New Highlight"

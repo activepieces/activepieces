@@ -20,6 +20,7 @@
   "actions.findContactByName.props.search.description": "Search contacts by name, email, or phone number",
   "actions.findContactByName.props.search.displayName": "Search",
   "auth.description": "API Key for Echowin. Get it from [Echowin Settings](https://echo.win/portal/settings/integrations)",
+  "auth.displayName": "Echowin API Key",
   "triggers.newContact.description": "Trigger when a new contact is created in Echowin",
   "triggers.newContact.displayName": "New Contact"
 }

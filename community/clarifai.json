@@ -81,5 +81,6 @@
   "actions.workflow_predict.props.workflowUrl.description": "URL of the Clarifai workflow. For example https://clarifai.com/clarifai/main/workflows/Demographics. Find more workflows at https://clarifai.com/explore/workflows",
   "actions.workflow_predict.props.workflowUrl.displayName": "Workflow URL",
   "auth.description": "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n",
+  "auth.displayName": "PAT Key",
   "description": "AI-powered visual recognition"
 }

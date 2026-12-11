@@ -46,5 +46,6 @@
   "actions.renameSpace.props.spaceId.displayName": "Space",
   "actions.renameSpace.props.space_name.displayName": "Space Name",
   "auth.description": "Please use your personal **API KEY**. You can generate one in your [Medullar account profile](https://my.medullar.com/my-account), under the **API Keys** section.",
+  "auth.displayName": "API Key",
   "description": "AI-powered discovery & insight platform that acts as your extended digital mind"
 }

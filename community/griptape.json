@@ -60,6 +60,7 @@
   "actions.getStructureRun.props.structure_id.displayName": "Structure",
   "actions.getStructureRun.props.structure_run_id.description": "Select the structure run",
   "actions.getStructureRun.props.structure_run_id.displayName": "Structure Run",
+  "auth.displayName": "API Key",
   "triggers.assistantRunCompletes.description": "Trigger when an assistant run is completed (succeeded, failed, or cancelled)",
   "triggers.assistantRunCompletes.displayName": "Assistant Run Completes",
   "triggers.assistantRunCompletes.props.assistant_id.description": "Select the assistant",

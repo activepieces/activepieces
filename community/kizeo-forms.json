@@ -83,6 +83,7 @@
   "actions.push_data.props.formId.displayName": "Form",
   "actions.push_data.props.userId.displayName": "User",
   "auth.description": "\nTo connect to Kizeo Forms, you need an API Token provided by their support team.\n",
+  "auth.displayName": "Kizeo Forms API Key",
   "description": "Create custom mobile forms",
   "triggers.event_on_data.description": "Handle EventOnData events via webhooks",
   "triggers.event_on_data.displayName": "Event On Data",

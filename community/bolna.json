@@ -37,6 +37,7 @@
   "actions.makePhoneCall.props.userData.description": "Additional user dynamic variables as defined in the agent prompt (JSON object)",
   "actions.makePhoneCall.props.userData.displayName": "User Data",
   "auth.description": "\nTo get your API Key:\n\n1. Login to the dashboard at https://platform.bolna.ai\n2. Navigate to Developers tab from the left menu bar after login\n3. Click the button Generate a new API Key to generate a key\n4. Get your API Key\n",
+  "auth.displayName": "Bolna AI API Key",
   "triggers.callCompletionReport.description": "Triggers when  Bolna call report  it is completed",
   "triggers.callCompletionReport.displayName": "Call Completion Report",
   "triggers.callCompletionReport.props.markdown.description": "## Bolna AI Webhook Setup\n                To use this trigger, you need to manually set up a webhook in your Bolna AI account:\n    \n                1. Login to your Bolna AI account.\n                2. Navigate to **Agent Setup** tab on the left navigation menu.\n                3. Go to **Analytics** .\n                4. Add to the **Push all execution data to webhook**  and specify the following URL:\n                ```text\n                {{webhookUrl}}\n                ```\n                5. Click Save Agent.\n                ",

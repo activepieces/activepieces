@@ -122,6 +122,7 @@
   "actions.update_gorgias_ticket.props.subject.displayName": "Subject",
   "actions.update_gorgias_ticket.props.ticketId.displayName": "Ticket ID",
   "auth.description": "To connect your Gorgias account:\n\n1. Copy your helpdesk subdomain (for example, `acme` from `https://acme.gorgias.com`).\n2. In Gorgias, create or copy an API key.\n3. Use the email address associated with that API key.\n\nAuthentication uses HTTP Basic auth with `email:api_key`.",
+  "auth.displayName": "Gorgias",
   "auth.props.api_key.description": "Your Gorgias API key.",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.domain.description": "Your Gorgias subdomain only, for example `acme` from https://acme.gorgias.com.",

@@ -28,6 +28,7 @@
   "actions.upload_csv.props.filename.description": "Custom filename for the uploaded CSV. Include .gz or .zip extension if the file is compressed.",
   "actions.upload_csv.props.filename.displayName": "Filename (Optional)",
   "auth.description": "Get your API key from Manage Account → Get API Key dialog in your SeekTable dashboard.",
+  "auth.displayName": "API Key",
   "description": "Generate and automate reports from SeekTable.",
   "triggers.new_csv_cube.description": "Triggers when a new CSV cube is added to your SeekTable account.",
   "triggers.new_csv_cube.displayName": "New CSV Cube",

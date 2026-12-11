@@ -53,6 +53,7 @@
   "actions.write_secret.props.secretPath.description": "The path to store the secret (e.g., myapp/database)",
   "actions.write_secret.props.secretPath.displayName": "Secret Path",
   "auth.description": "\nConnect to HashiCorp Vault to securely manage secrets.\n\n**Authentication Methods:**\n- **Token**: Use a Vault token directly\n- **AppRole**: Use Role ID and Secret ID for machine authentication\n",
+  "auth.displayName": "Connection",
   "auth.props.apiVersion.description": "The version of the KV secrets engine",
   "auth.props.apiVersion.displayName": "KV Secrets Engine Version",
   "auth.props.apiVersion.options.options[value=v1].label": "Version 1 (KV v1)",

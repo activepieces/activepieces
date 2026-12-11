@@ -66,6 +66,7 @@
   "actions.make-call.props.webhook_url.description": "URL to receive call status updates (optional).",
   "actions.make-call.props.webhook_url.displayName": "Webhook URL",
   "auth.description": "\nFollow these steps to obtain your Kallbot API Key:\n\n1. Go to [Kallabot](https://kallabot.com/) and log in to your account.\n2. Click on your profile picture in the top right corner.\n3. Select **Settings** from the dropdown menu.\n4. Navigate to the **API & Integrations** tab.\n5. Copy the generated API key and paste it here.\n",
+  "auth.displayName": "API Key",
   "description": "AI-powered voice agents and conversational interfaces.",
   "triggers.catch_webhook.description": "Receives webhook data when call events occur from Kallabot AI agents.",
   "triggers.catch_webhook.displayName": "Call Events Webhook",

@@ -29,5 +29,6 @@
   "actions.verifyEmailAddress.props.email.description": "The email address to verify",
   "actions.verifyEmailAddress.props.email.displayName": "Email Address",
   "auth.description": "Your Neverbounce API Key. Get it from https://neverbounce.com/",
+  "auth.displayName": "API Key",
   "description": "NeverBounce is an email verification service that improves deliverability and helps businesses adhere to strict deliverability guidelines."
 }

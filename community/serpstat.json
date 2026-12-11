@@ -75,5 +75,6 @@
   "actions.get_suggestions.props.se.options.options[value=g_vn].label": "Vietnam",
   "actions.get_suggestions.props.size.description": "Number of results per page in response.",
   "actions.get_suggestions.props.size.displayName": "Size",
-  "auth.description": "You can obtain your API token from your Serpstat account. Go to your Serpstat dashboard and navigate to API settings to get your token."
+  "auth.description": "You can obtain your API token from your Serpstat account. Go to your Serpstat dashboard and navigate to API settings to get your token.",
+  "auth.displayName": "API Token"
 }

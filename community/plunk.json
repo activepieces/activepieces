@@ -56,6 +56,7 @@
   "actions.track_event.props.subscribed.description": "When enabled, contacts auto-created by this event will be marked as subscribed.",
   "actions.track_event.props.subscribed.displayName": "Mark Contact as Subscribed",
   "auth.description": "Find both API keys in your Plunk project's API settings.\n\n  - Secret API key (`sk_*`) is required for sending email and managing contacts.\n  - Public API key (`pk_*`) is optional.It is only used by the Track Event action.",
+  "auth.displayName": "Connection",
   "auth.props.publicKey.description": "Required only for the Track Event action.",
   "auth.props.publicKey.displayName": "Public API Key",
   "auth.props.secretKey.description": "Used for /v1/send, /v1/contacts, and the Custom API Call action.",

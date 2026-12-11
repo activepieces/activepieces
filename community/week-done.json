@@ -123,5 +123,6 @@
   "actions.update_item.props.update_period.displayName": "Period (Required when updating Type)",
   "actions.update_item.props.user_id.displayName": "User (Filter)",
   "auth.description": "Weekdone OAuth2 Authentication",
+  "auth.displayName": "Connection",
   "description": "Goal-setting and progress tracking software that helps teams align their objectives and key results (OKRs)."
 }

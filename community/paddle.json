@@ -76,6 +76,7 @@
   "actions.update-subscription.props.subscriptionId.description": "Select the Paddle subscription to use.",
   "actions.update-subscription.props.subscriptionId.displayName": "Subscription",
   "auth.description": "Authenticate with a Paddle API key.\n\nLive and sandbox keys are supported automatically.\n\nYou can create API keys from **Developer Tools > Authentication** in the Paddle dashboard.",
+  "auth.displayName": "API Key",
   "description": "Manage customers, subscriptions, and recurring billing with Paddle Billing.",
   "triggers.newActiveSubscription.description": "Triggers when a subscription activates — a trial converts or the first payment succeeds.",
   "triggers.newActiveSubscription.displayName": "New Active Subscription",

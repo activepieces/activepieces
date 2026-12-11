@@ -8,5 +8,6 @@
   "actions.analyze-ip-address.displayName": "Analyze IP Address",
   "actions.analyze-ip-address.props.enableAI.displayName": "Enable AI?",
   "actions.analyze-ip-address.props.ip.displayName": "Ip Address",
-  "auth.description": "You can obtain your API key from [API Key List](https://app.opportify.ai/api-keys/list)."
+  "auth.description": "You can obtain your API key from [API Key List](https://app.opportify.ai/api-keys/list).",
+  "auth.displayName": "API Key"
 }

@@ -154,5 +154,6 @@
   "actions.uploadAFile.displayName": "Upload Audio File",
   "actions.uploadAFile.props.audio_file.description": "The audio or video file to upload",
   "actions.uploadAFile.props.audio_file.displayName": "Audio File",
-  "auth.description": "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n"
+  "auth.description": "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n",
+  "auth.displayName": "Gladia API Key"
 }

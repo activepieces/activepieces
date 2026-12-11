@@ -94,5 +94,6 @@
   "actions.generate_video.props.voice.displayName": "Voice",
   "actions.generate_video.props.ypos.description": "Position of captions (take reference values from dashboard)",
   "actions.generate_video.props.ypos.displayName": "Caption Position",
-  "auth.description": "You can create API key from [Profile Settings](https://ai.vadoo.tv/profile)."
+  "auth.description": "You can create API key from [Profile Settings](https://ai.vadoo.tv/profile).",
+  "auth.displayName": "API Key"
 }

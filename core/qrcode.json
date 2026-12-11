@@ -3,6 +3,7 @@
   "actions.text_to_qrcode.displayName": "Generate QR Code",
   "actions.text_to_qrcode.props.text.description": "Encoded into a PNG image file. About 2,300 characters at most.",
   "actions.text_to_qrcode.props.text.displayName": "Text or Link",
+  "actions.text_to_qrcode.props.text.placeholder": "https://example.com",
   "description": "Make QR code images from text or links.",
   "displayName": "QR Code"
 }

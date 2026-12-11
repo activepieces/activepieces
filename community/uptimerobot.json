@@ -52,5 +52,6 @@
   "actions.pause_resume_monitor.props.monitor_id_override.description": "Use this to pass a dynamic Monitor ID from a previous step. If set, this overrides the dropdown selection above.",
   "actions.pause_resume_monitor.props.monitor_id_override.displayName": "Or Enter Monitor ID",
   "auth.description": "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.",
+  "auth.displayName": "API Key",
   "description": "Monitor your websites, APIs, and servers. Get alerted when things go down."
 }

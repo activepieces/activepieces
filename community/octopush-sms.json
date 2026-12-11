@@ -65,6 +65,7 @@
   "actions.sendANewSms.props.with_replies.description": "Enable to receive recipient replies",
   "actions.sendANewSms.props.with_replies.displayName": "Enable Replies",
   "auth.description": "\n\n",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": " Your Octopush API Key",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.api_login.description": " Your Octopush API Login",

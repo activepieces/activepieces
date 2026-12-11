@@ -108,5 +108,6 @@
   "actions.getAiTranscription.props.url.description": "URL to the audio file to transcribe",
   "actions.getAiTranscription.props.url.displayName": "Audio File URL",
   "auth.description": "Easy Peasy AI API Key. Get it from [Easy Peasy AI Settings](https://easy-peasy.ai/settings) - Navigate to the **API** tab from the top bar",
+  "auth.displayName": "API Key",
   "description": "Create professional-quality music in any genre with just a text prompt. From hip-hop to classical, our AI generates custom tracks for your projects in seconds."
 }

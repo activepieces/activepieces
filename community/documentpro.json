@@ -60,6 +60,7 @@
   "actions.uploadDocument.props.file.description": "The document file to upload (PDF, JPEG, PNG, or TIFF, max 6MB)",
   "actions.uploadDocument.props.file.displayName": "File",
   "auth.description": "\nTo get your DocumentPro API Key:\n\n1. **Login** to your DocumentPro account\n2. **Go to** https://app.documentpro.ai/workflows\n3. **Select** a workflow\n4. **Change tab** to \"Workflow\" from the top bar\n5. **Find** the \"Upload\" tab\n6. **Click** \"Upload via API\"\n7. **Click** the \"Generate API Key\" button\n8. **Copy** your API key and paste it here\n  ",
+  "auth.displayName": "API Key",
   "description": "DocumentPro is an AI-powered document processing platform that automates data extraction from various document types using advanced machine learning algorithms.",
   "triggers.newDocument.description": "Triggers when a new document is uploaded to DocumentPro",
   "triggers.newDocument.displayName": "New Document",

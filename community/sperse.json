@@ -588,6 +588,7 @@
   "actions.getContactDetails.props.userId.displayName": "User Id",
   "actions.getContactDetails.props.xref.displayName": "Contact Xref",
   "auth.description": "\n  Follow these instructions to get your Sperse API Key:\n  1. Visit the following website: https://app.sperse.com/, or the beta website: https://beta.sperse.com, or the test website: https://testadmin.sperse.com \n  2. Once on the website, locate and click on the admin to obtain your sperse API Key.\n",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": "Enter the API Key",
   "auth.props.api_key.displayName": "Secret API Key",
   "auth.props.base_url.description": "Select the base environment URL",

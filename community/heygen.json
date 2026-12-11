@@ -85,6 +85,7 @@
   "actions.upload_asset.props.file.description": "The file to upload (JPEG, PNG, MP4, WEBM, or MPEG).",
   "actions.upload_asset.props.file.displayName": "File",
   "auth.description": "You can obtain your API key by navigating to your Space Settings in HeyGen App.",
+  "auth.displayName": "API Key",
   "description": "Generate and manage AI avatar videos using HeyGen.",
   "triggers.video_generation_completed.description": "Triggers when a video is generated successfully.",
   "triggers.video_generation_completed.displayName": "New Avatar Video Event (Success)",

@@ -104,6 +104,7 @@
   "actions.update_objective.props.search_type.options.options[value=department].label": "Department",
   "actions.update_objective.props.search_type.options.options[value=team].label": "Team",
   "actions.update_objective.props.search_type.options.options[value=user].label": "Personal (User)",
+  "auth.displayName": "Connection",
   "description": "OKR & weekly status reporting tool for teams.",
   "triggers.new_item.description": "Triggers when a new item is added to a Weekdone report.",
   "triggers.new_item.displayName": "New Item",

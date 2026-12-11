@@ -618,6 +618,7 @@
   "actions.upload_to_folder.props.folderId.description": "Numeric ID of the destination folder. Use 0 (or leave empty) to save to the root of the user file system. Look up folder IDs with the \"List Files\" action.",
   "actions.upload_to_folder.props.folderId.displayName": "Folder ID",
   "auth.description": "\nClick **Connect** below to authorize Activepieces to access your SimplyPrint account. The connection refreshes automatically. Revoke any time from **SimplyPrint → Panel → Settings → Connected apps**.\n",
+  "auth.displayName": "Connection",
   "description": "3D printer fleet management: monitor printers, manage the print queue, track filament, and automate print jobs.",
   "triggers.ai_failure_detected.description": "Fires when the AI failure detector flags a potential print failure.",
   "triggers.ai_failure_detected.displayName": "AI Failure Detected",

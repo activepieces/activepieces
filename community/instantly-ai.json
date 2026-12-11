@@ -97,6 +97,7 @@
   "actions.search_leads.props.search.description": "Search string to find leads - can be First Name, Last Name, or Email (e.g. \"John Doe\").",
   "actions.search_leads.props.search.displayName": "Search",
   "auth.description": "\nYou can obtain an API key from **Settings->Integrations->API Keys**.\n",
+  "auth.displayName": "API Key",
   "description": "Powerful cold email outreach and lead engagement platform.",
   "triggers.campaign_status_changed.description": "Triggers when a campaign status changes (completed, paused, etc.).",
   "triggers.campaign_status_changed.displayName": "Campaign Status Changed",

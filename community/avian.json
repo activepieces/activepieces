@@ -23,5 +23,6 @@
   "actions.ask_avian.props.topP.description": "An alternative to sampling with temperature, called nucleus sampling, where the model considers the results of the tokens with top_p probability mass. So 0.1 means only the tokens comprising the top 10% probability mass are considered. Values <=1. We generally recommend altering this or temperature but not both.",
   "actions.ask_avian.props.topP.displayName": "Top P",
   "auth.description": "\n      Follow these instructions to get your Avian API Key:\n\n1. Visit https://avian.io and sign up for an account.\n2. Navigate to the API Keys section of your dashboard.\n3. Create a new API key and copy it.",
+  "auth.displayName": "API Key",
   "description": "Integrate with Avian  to leverage its powerful language models for generating human-like text based on your prompts."
 }

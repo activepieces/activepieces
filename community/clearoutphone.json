@@ -12,5 +12,6 @@
   "actions.validatePhoneNumber.props.phoneNumber.description": "The phone number to validate (e.g., +447766733573 )",
   "actions.validatePhoneNumber.props.phoneNumber.displayName": "Phone Number",
   "auth.description": "ClearoutPhone API Key\n\n## Generating an API Token\n\nOnce signed up and logged in, click on **Dashboard -> API** tab available on left sidebar and then click on **\"Generate API Token\"**. \n.",
+  "auth.displayName": "API Key",
   "description": "ClearoutPhone is a phone number validation and verification service that helps businesses ensure the accuracy and validity of their phone number data."
 }

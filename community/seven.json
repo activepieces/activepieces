@@ -48,6 +48,7 @@
   "actions.send-voice-call.props.to.description": "Recipient number(s) of the voice calls.",
   "actions.send-voice-call.props.to.displayName": "To",
   "auth.description": "You can find your API key in [Developer Menu](https://app.seven.io/developer).",
+  "auth.displayName": "API key",
   "description": "Business Messaging Gateway",
   "triggers.new_incoming_sms.description": "Triggers when a new SMS message is received",
   "triggers.new_incoming_sms.displayName": "New Incoming SMS",

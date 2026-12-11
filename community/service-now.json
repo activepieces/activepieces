@@ -287,6 +287,7 @@
   "actions.update_record.props.sysparm_view.options.options[value=mobile].label": "Mobile",
   "actions.update_record.props.table.description": "ServiceNow table to work with",
   "actions.update_record.props.table.displayName": "Table",
+  "auth.displayName": "Connection",
   "auth.props.instanceUrl.description": "Your ServiceNow instance URL without trailing slash (e.g., https://dev12345.service-now.com)",
   "auth.props.instanceUrl.displayName": "Instance URL",
   "auth.props.password.description": "Your ServiceNow password (not API token)",

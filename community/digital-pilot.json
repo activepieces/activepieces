@@ -16,6 +16,7 @@
   "actions.remove_target_account.props.tagId.description": "The ID of the tag",
   "actions.remove_target_account.props.tagId.displayName": "Tag ID",
   "auth.description": "Enter your DigitalPilot API key",
+  "auth.displayName": "API Key",
   "triggers.new_high_intent_visit.description": "Triggers when a business exhibits high intent behavior on your website",
   "triggers.new_high_intent_visit.displayName": "New High Intent Visit",
   "triggers.new_high_intent_visit.props.tagId.description": "The ID of the tag",

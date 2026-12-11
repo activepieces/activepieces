@@ -41,5 +41,6 @@
   "actions.send_ebook_download_links.props.watermark_phone.description": "Only applies when the eBook uses **Social DRM (EditionMark)**. This phone number will be embedded as a watermark. Leave empty for Adobe DRM or Readium LCP books.",
   "actions.send_ebook_download_links.props.watermark_phone.displayName": "Customer's Phone for Watermark (Social DRM)",
   "auth.description": "Your EditionGuard API token.\n\n**How to get your API token:**\n1. Log in to your [EditionGuard dashboard](https://app.editionguard.com)\n2. Go to **Settings** (top-bar menu)\n3. Find the **API** section and copy your **Rest API Token**",
+  "auth.displayName": "API Token",
   "description": "Secure eBook DRM and fulfillment — protect and deliver EPUB, MOBI, and PDF files with Adobe DRM, Readium LCP, or Social DRM."
 }

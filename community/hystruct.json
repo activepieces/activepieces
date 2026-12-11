@@ -4,6 +4,7 @@
   "actions.create_job.props.workflowId.description": "The ID of the workflow to run",
   "actions.create_job.props.workflowId.displayName": "Workflow ID",
   "auth.description": "\nTo get your API key:\n1. Log in to your Hystruct dashboard\n2. Click on your profile picture (top right)\n3. Click **Settings**\n4. Click **API Keys**\n5. Copy and paste your API key here\n",
+  "auth.displayName": "API Key",
   "description": "AI-powered document structuring and data extraction",
   "triggers.workflow_event.description": "Triggers when a workflow event occurs (e.g., job completed, data updated)",
   "triggers.workflow_event.displayName": "Workflow Event",

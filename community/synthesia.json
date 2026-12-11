@@ -61,6 +61,7 @@
   "actions.createVideo.props.visibility.options.options[value=private].label": "Private",
   "actions.createVideo.props.visibility.options.options[value=public].label": "Public",
   "auth.description": "\nTo get your Synthesia API Key:\n\n1. Go to the upper right corner of the Synthesia application and click on your account.\n2. Select **Integrations**\n3. Click on **Add** to add a new Synthesia API key.\n4. Copy this key using the 3-dot button on the right side of your API key.\n5. Paste it below.\n\n**Note:** When you create an API key it will belong to your account, not the workspace.\n",
+  "auth.displayName": "API Key",
   "description": "Create AI videos from text in minutes using Synthesia",
   "triggers.newVideoReady.description": "Trigger when a new video is completed in Synthesia",
   "triggers.newVideoReady.displayName": "New Video Ready"

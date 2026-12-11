@@ -108,6 +108,7 @@
   "actions.get_prospect_responses.props.prospect_id.description": "The unique ID of the prospect",
   "actions.get_prospect_responses.props.prospect_id.displayName": "Prospect ID",
   "auth.description": "\nTo obtain your API key:\n1. Log into your Woodpecker account\n2. Go to Marketplace (top-right) → Integrations → API keys\n3. Click **Create a key**\n4. Copy the key and paste it here\n",
+  "auth.displayName": "API Key",
   "description": "Cold email automation tool for sales teams to send personalized outreach campaigns",
   "triggers.campaign_completed.description": "Triggers when a campaign is completed",
   "triggers.campaign_completed.displayName": "Campaign Completed",

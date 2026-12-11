@@ -88,6 +88,7 @@
   "actions.update_user.props.mobilePhone.displayName": "Mobile Phone",
   "actions.update_user.props.userId.description": "Select a user",
   "actions.update_user.props.userId.displayName": "User",
+  "auth.displayName": "Connection",
   "auth.props.apiToken.description": "Your Okta API token (from Admin → Security → API → Tokens)",
   "auth.props.apiToken.displayName": "API Token",
   "auth.props.domain.description": "Your Okta organization domain (e.g., https://dev-12345.okta.com or dev-12345.okta.com)",

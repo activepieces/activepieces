@@ -117,6 +117,7 @@
   "actions.run_dax_query.props.workspace_id.description": "The Power BI workspace to use. Defaults to \"My workspace\" (your personal workspace).",
   "actions.run_dax_query.props.workspace_id.displayName": "Workspace",
   "auth.description": "If you'd like to use your own custom Azure app instead of the default app, follow the [Azure app creation guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app#register-an-application),\n set the **Redirect URI** to {{redirectUrl}} and add the following **Power BI Service (Delegated) permissions** under **API permissions**:\n - Dataset.ReadWrite.All\n - Report.ReadWrite.All\n - Content.Create\n - Workspace.Read.All\n - offline_access",
+  "auth.displayName": "Connection",
   "auth.props.cloud.description": "Select your Microsoft cloud environment.",
   "auth.props.cloud.displayName": "Cloud Environment",
   "auth.props.cloud.options.options[value=login.microsoftonline.com].label": "Commercial (Global)",

@@ -22,6 +22,7 @@
   "actions.stop_collection_for_direct_partial_payment.props.invoice_number.displayName": "Invoice Number",
   "actions.stop_collection_for_direct_partial_payment.props.unique_identifier.displayName": "Unique Identifier",
   "auth.description": "You can find API Key in your Respaid account",
+  "auth.displayName": "API Key",
   "triggers.new_campaign_creation.description": "Triggers when the campaign is created.",
   "triggers.new_campaign_creation.displayName": "New Campaign Creation Result",
   "triggers.new_cancelled_case.description": "Triggers when a collection process for a given sequence (case) was cancelled.",

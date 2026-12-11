@@ -107,6 +107,7 @@
   "actions.sendSms.props.to.description": "Destination number in e164 format",
   "actions.sendSms.props.to.displayName": "To",
   "auth.description": "VoIPstudio API Key\n\n**Web Dashboard - Add API Key**\n\nFollow steps below to add API Key for a user:\n\n1. In Administration panel edit user for whom API Keys needs to be added.\n2. Go to API Keys section.\n3. Enter a name for your API Key, this can be anything you like. For example a name of your application that will use this API Key.\n4. Click \"Add\" button.\n5. Click \"Eye\" icon to retrieve the actual API Key",
+  "auth.displayName": "API Key",
   "description": "VoIPstudio is a complete business phone system and scalable call center",
   "triggers.callConnected.description": "Triggered when a call is connected",
   "triggers.callConnected.displayName": "Call Connected",

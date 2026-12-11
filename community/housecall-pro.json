@@ -580,5 +580,6 @@
   "actions.update_job_schedule.props.start_time.description": "Start time of job in ISO8601 format (e.g., 2021-01-14T20:14:00)",
   "actions.update_job_schedule.props.start_time.displayName": "Start Time",
   "auth.description": "Your Housecall Pro API Key. You can find it in your Housecall Pro account settings under API.",
+  "auth.displayName": "API Key",
   "description": "Manage your home service business with Housecall Pro CRM integration"
 }

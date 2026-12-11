@@ -71,5 +71,6 @@
   "actions.search_users.props.query.description": "Name, username, brand, or keyword to search for.",
   "actions.search_users.props.query.displayName": "Query",
   "auth.description": "Create an API key in Xquik, then paste it here. API docs: https://docs.xquik.com/api-reference/overview",
+  "auth.displayName": "Xquik API Key",
   "description": "Search public X/Twitter posts, users, timelines, and trends for automation workflows."
 }

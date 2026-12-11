@@ -97,5 +97,6 @@
   "actions.importInvoice.props.totalTaxAmount.displayName": "Total Tax Amount",
   "actions.importInvoice.props.updatedDate.description": "Date the invoice was last updated (format: dd/MM/yy, M/dd/yy, or yyyy-MM-dd)",
   "actions.importInvoice.props.updatedDate.displayName": "Updated Date",
-  "auth.description": "Your Tidely API Key. Get it from your Tidely account settings."
+  "auth.description": "Your Tidely API Key. Get it from your Tidely account settings.",
+  "auth.displayName": "Tidely API Key"
 }

@@ -62,6 +62,7 @@
   "actions.get_tickets.description": "Get Ticket instances from Freshdesk.",
   "actions.get_tickets.displayName": "Get Tickets",
   "auth.description": "Get the API token by visiting your profile settings and clicking View API key",
+  "auth.displayName": "Connection",
   "auth.props.access_token.description": "Enter the API token",
   "auth.props.access_token.displayName": "API Token",
   "auth.props.base_url.description": "Enter the base URL",

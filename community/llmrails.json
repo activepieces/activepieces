@@ -34,5 +34,6 @@
   "actions.search.props.text.description": "Search query",
   "actions.search.props.text.displayName": "Text",
   "auth.description": "\nFollow these instructions to get your LLMRails API Key:\n\n1. Visit the following website: https://console.llmrails.com/api-keys.\n2. Once on the website, click on create a key.\n3. Once you have created a key, copy it and use it for the Api key field on the site.\n",
+  "auth.displayName": "API Key",
   "description": "LLM Rails Platform"
 }

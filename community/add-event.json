@@ -218,6 +218,7 @@
   "actions.update_event.props.title.description": "The event title.",
   "actions.update_event.props.title.displayName": "Title",
   "auth.description": "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n",
+  "auth.displayName": "API Key",
   "description": "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.",
   "triggers.new_calendar_subscriber.description": "Triggers when a new subscriber is added to your AddEvent calendar. Leave the calendar blank to watch all of them.",
   "triggers.new_calendar_subscriber.displayName": "New Calendar Subscriber",

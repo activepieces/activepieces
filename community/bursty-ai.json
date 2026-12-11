@@ -6,5 +6,6 @@
   "actions.runWorkflow.props.workflow_id.description": "The ID of the Bursty AI workflow to run",
   "actions.runWorkflow.props.workflow_id.displayName": "Workflow ID",
   "auth.description": "API Key for Bursty-ai",
+  "auth.displayName": "API Key",
   "description": "Automate content creation, SEO optimization, email outreach, and influencer partnerships with BurstyAI's no-code AI workflows."
 }

@@ -97,6 +97,7 @@
   "actions.update_affiliate.props.payout_email.description": "The email address where the affiliate receives payouts.",
   "actions.update_affiliate.props.payout_email.displayName": "Payout Email",
   "auth.description": "To get your API key:\n1. Log in to your PromoteKit dashboard.\n2. Go to **Settings > API Keys**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n",
+  "auth.displayName": "API Key",
   "description": "Affiliate marketing platform integrated with Stripe.",
   "triggers.new_affiliate_event.description": "Triggers when a PromoteKit affiliate event is received.",
   "triggers.new_affiliate_event.displayName": "New Affiliate Event",

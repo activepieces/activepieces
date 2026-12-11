@@ -172,6 +172,7 @@
   "actions.generate_einvoice.props.webhookUrl.description": "URL the generated file is delivered to (required for Webhook delivery).",
   "actions.generate_einvoice.props.webhookUrl.displayName": "Webhook URL",
   "auth.description": "Get an API key from the PolyDoc dashboard (dashboard.polydoc.tech, API Keys). It is sent as Authorization: Bearer <key>.\n\nTurn on **Sandbox** to test against sandbox quota (output is watermarked). Leave it off for production conversions.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Your PolyDoc API key from dashboard.polydoc.tech.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.sandbox.description": "Use sandbox quota (watermarked output).",

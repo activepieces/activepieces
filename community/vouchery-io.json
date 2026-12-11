@@ -19,6 +19,10 @@
   "actions.createCustomer.props.birthdate.displayName": "Birthdate",
   "actions.createCustomer.props.categories.description": "Array of category objects to determine how customer is related to specific categories",
   "actions.createCustomer.props.categories.displayName": "Categories",
+  "actions.createCustomer.props.categories.properties.name.description": "Name of the category",
+  "actions.createCustomer.props.categories.properties.name.displayName": "Category Name",
+  "actions.createCustomer.props.categories.properties.tag.description": "tag",
+  "actions.createCustomer.props.categories.properties.tag.displayName": "tag",
   "actions.createCustomer.props.email.description": "Customer email address",
   "actions.createCustomer.props.email.displayName": "Email",
   "actions.createCustomer.props.identifier.description": "Unique customer identifier in your application. Can be hash, id, email or any other unique value",
@@ -69,5 +73,6 @@
   "actions.findVoucher.props.team.description": "Team metadata (multiple values allowed)",
   "actions.findVoucher.props.team.displayName": "Team",
   "auth.description": "Vouchery-io API Key",
+  "auth.displayName": "API Key",
   "description": "Vouchery is a  voucher and gift card management platform."
 }

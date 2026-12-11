@@ -159,6 +159,7 @@
   "actions.update-brand.props.SiteTitle.displayName": "Site Title",
   "actions.update-brand.props.Text.displayName": "Text",
   "auth.description": "\n**Host Url**: The VTEX store host (e.g `{{accountName}}.{{environment}}.com`)\n**App Key** and **App Token**: To get your app key and app token, follow the steps below:\n1. Go to your vtex account on **Account Settings** -> **Account** -> **Security**\n2. Click on **Generate access key and secret**\n4. Copy the access key as your **App Key** and the secret is your **App Token**.\n",
+  "auth.displayName": "Connection",
   "auth.props.appKey.description": "VTEX App Key",
   "auth.props.appKey.displayName": "App Key",
   "auth.props.appToken.description": "VTEX App Token",

@@ -25,6 +25,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Follow [these instructions](https://docs.scenario.com/docs/get-api-key) to get your API key",
+  "auth.displayName": "Connection",
   "auth.password.displayName": "API secret",
   "auth.username.description": "Starts with \"api_\"",
   "auth.username.displayName": "API access key"

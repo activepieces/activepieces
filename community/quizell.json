@@ -152,5 +152,6 @@
   "actions.update_product.props.vendor.description": "The brand or vendor name for this product.",
   "actions.update_product.props.vendor.displayName": "Vendor / Brand",
   "auth.description": "To get your Quizell API token:\n1. Log in to your [Quizell](https://quizell.com) account.\n2. Go to **Settings** in the left sidebar.\n3. Navigate to **API & Integrations**.\n4. Copy your API token from there.\n\nNeed help? See [Quizell API Docs](https://docs.quizell.com).",
+  "auth.displayName": "API Token",
   "description": "Quiz-based product recommendation and lead capture platform."
 }

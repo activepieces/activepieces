@@ -171,6 +171,7 @@
   "actions.update_link.props.video.description": "Update the custom link preview video (og:video).",
   "actions.update_link.props.video.displayName": "OG Video URL",
   "auth.description": "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n",
+  "auth.displayName": "API Key",
   "description": "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.",
   "triggers.link_clicked.description": "Triggers in real time whenever one of your Dub short links is clicked.",
   "triggers.link_clicked.displayName": "Link Clicked",

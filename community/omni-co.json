@@ -160,5 +160,6 @@
   "actions.runQuery.props.resultType.options.options[value=xlsx].label": "XLSX",
   "actions.runQuery.props.userId.description": "Optional UUID to run the query as a specific user",
   "actions.runQuery.props.userId.displayName": "User ID",
-  "auth.description": "\n"
+  "auth.description": "\n",
+  "auth.displayName": "Omni API Key"
 }

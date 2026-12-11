@@ -80,6 +80,7 @@
   "actions.upsert_environment_variable.props.value.description": "Environment variable value.",
   "actions.upsert_environment_variable.props.value.displayName": "Value",
   "auth.description": "Authenticate with a Vercel personal access token. Optionally provide a team ID or team slug to operate on team-owned resources.",
+  "auth.displayName": "Connection",
   "auth.props.slug.description": "Optional. Team slug. Ignored when Team ID is provided.",
   "auth.props.slug.displayName": "Team Slug",
   "auth.props.teamId.description": "Optional. Use this to target a specific Vercel team.",

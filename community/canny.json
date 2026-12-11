@@ -59,6 +59,7 @@
   "actions.retrieve_post.props.id.description": "The unique identifier of the post.",
   "actions.retrieve_post.props.id.displayName": "Post ID",
   "auth.description": "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.",
+  "auth.displayName": "API Key",
   "description": "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.",
   "triggers.new_comment.description": "Triggers when a new comment is created on a post.",
   "triggers.new_comment.displayName": "New Comment",

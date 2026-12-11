@@ -42,6 +42,7 @@
   "actions.run-robot.props.runInfo.description": "The step returns the queued task. To get the scraped data, use Get Task Details or a Task Finished trigger.",
   "actions.run-robot.props.runInfo.displayName": "Markdown",
   "auth.description": "You can find your Browse AI API key on the dashboard under Settings → API Key.",
+  "auth.displayName": "API Key",
   "triggers.task_finished_successfully.description": "Triggers when a robot finishes a task successfully.",
   "triggers.task_finished_successfully.displayName": "Task Finished Successfully",
   "triggers.task_finished_successfully.props.robotId.description": "Select a robot from your Browse AI account",

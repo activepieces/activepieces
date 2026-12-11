@@ -65,6 +65,7 @@
   "actions.update-subscriber.props.variables.description": "Subscriber variables to update (e.g., name, custom fields)",
   "actions.update-subscriber.props.variables.displayName": "Variables",
   "auth.description": "Enter your SendPulse client credentials",
+  "auth.displayName": "Connection",
   "auth.props.clientId.displayName": "Client ID",
   "auth.props.clientSecret.displayName": "Client Secret",
   "triggers.new_subscriber.description": "Fires when new subscriber is added",

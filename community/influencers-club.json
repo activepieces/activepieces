@@ -90,5 +90,6 @@
   "actions.findSimilarCreator.props.platform.options.options[value=twitter].label": "Twitter/X",
   "actions.findSimilarCreator.props.platform.options.options[value=youtube].label": "YouTube",
   "auth.description": "API Key for Influencers Club",
+  "auth.displayName": "Influencers Club API Key",
   "description": "Connect to Influencers.club to enrich and find influencers for your marketing campaigns."
 }

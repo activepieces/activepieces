@@ -13,6 +13,7 @@
   "actions.track.props.event.displayName": "Event Name",
   "actions.track.props.properties.displayName": "Event Properties",
   "actions.track.props.userId.displayName": "User ID",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Your API key of Dittofeed.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.baseUrl.description": "The base URL of your Dittofeed instance.",

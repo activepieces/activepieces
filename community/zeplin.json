@@ -76,6 +76,7 @@
   "actions.updateScreen.props.screenId.description": "Select the Zeplin screen",
   "actions.updateScreen.props.screenId.displayName": "Screen",
   "auth.description": "Zeplin Personal Access Token",
+  "auth.displayName": "Zeplin Personal Access Token",
   "triggers.newNote.description": "Triggered when a new note is created on a screen",
   "triggers.newNote.displayName": "New Note",
   "triggers.newScreen.description": "Triggered when a new screen is created in a project",

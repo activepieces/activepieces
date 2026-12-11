@@ -117,6 +117,7 @@
   "actions.upload_video.props.file.description": "The video file to upload (MP4, MOV, AVI, etc.).",
   "actions.upload_video.props.file.displayName": "Video File",
   "auth.description": "Connect your Trust account using your Workspace ID and API key.",
+  "auth.displayName": "Connection",
   "auth.props.api_key.description": "Go to your Trust dashboard > Settings > API to generate an API key.",
   "auth.props.api_key.displayName": "API Key",
   "auth.props.workspace_id.description": "Your Trust workspace ID. Find it in your Trust dashboard URL: https://app.usetrust.io/workspace/{workspaceId}/...",

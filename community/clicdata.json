@@ -20,5 +20,14 @@
   "actions.refresh_table.props.mode.options.options[value=updateappend].label": "Update + Append",
   "actions.refresh_table.props.table_id.description": "Select the table to insert data into",
   "actions.refresh_table.props.table_id.displayName": "Table",
+  "auth[0].description": "Connect your ClicData account using OAuth2. Supports both Authorization Code (user-based) and Client Credentials (server-to-server) flows. Configure your preferred flow in ClicData under Account > API Apps.",
+  "auth[0].displayName": "Connection",
+  "auth[1].description": "API key generated in ClicData under Account > API Apps",
+  "auth[1].displayName": "API Key",
+  "auth[2].description": "Sign in using your ClicData user credentials (used to build the Basic token).",
+  "auth[2].displayName": "Basic Auth",
+  "auth[2].props.clientId.displayName": "Client ID",
+  "auth[2].props.userEmail.displayName": "User Email",
+  "auth[2].props.userPassword.displayName": "User Password",
   "description": "ClicData enables True Performance with an end-to-end data analytics platform: connect, transform, automate, visualize and share data from 300+ sources."
 }

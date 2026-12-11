@@ -1,4 +1,5 @@
 {
+  "auth.displayName": "Connection",
   "auth.props.proxyBaseUrl.description": "The URL of your AnyHook server",
   "auth.props.proxyBaseUrl.displayName": "AnyHook Server URL",
   "description": "AnyHook GraphQL enables real-time communication through AnyHook proxy server by allowing you to subscribe and listen to GraphQL subscription events",

@@ -91,6 +91,7 @@
   "actions.update_data_source.props.hidden.description": "Hide the data source",
   "actions.update_data_source.props.hidden.displayName": "Hidden",
   "auth.description": "\n## IBM Cognos Analytics Authentication\n\nEnter your Cognos Analytics credentials:\n- **Username**: Your Cognos username\n- **Password**: Your Cognos password\n  ",
+  "auth.displayName": "Connection",
   "auth.props.CAMNamespace.description": "CAM namespace for authentication (e.g., LDAP)",
   "auth.props.CAMNamespace.displayName": "CAM Namespace",
   "auth.props.baseurl.description": "Cognos server URL (e.g., https://your-cognos-server.com)",

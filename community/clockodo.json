@@ -319,6 +319,7 @@
   "actions.update_user.props.wage_type.displayName": "Wage Type",
   "actions.update_user.props.wage_type.options.options[value=1].label": "Salary",
   "actions.update_user.props.wage_type.options.options[value=2].label": "Hourly wage",
+  "auth.displayName": "Connection",
   "auth.props.company_email.description": "A contact email for your company or app",
   "auth.props.company_email.displayName": "Company E-Mail",
   "auth.props.company_name.description": "Your company name or app name",

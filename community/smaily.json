@@ -36,6 +36,7 @@
   "actions.get-subscriber.displayName": "Get Subscriber",
   "actions.get-subscriber.props.email.displayName": "Email",
   "auth.description": "\n  1. Click on profile pic (top right corner), navigate to **Preferences**.\n  2. Go to **Integrations** tab and click on **Create a New User**.\n  3. Copy generated domain, user and password.",
+  "auth.displayName": "Connection",
   "auth.props.domain.displayName": "Domain",
   "auth.props.password.displayName": "Password",
   "auth.props.username.displayName": "User Name"

@@ -82,6 +82,7 @@
   "actions.create_content.props.video_duration.options.options[value=long].label": "Long",
   "actions.create_content.props.video_duration.options.options[value=short].label": "Short",
   "auth.description": "In Predis.ai, go to Pricing & Account -> Rest API to generate an API key.",
+  "auth.displayName": "API Key",
   "description": "AI-powered social media content creation platform. Generate posts, videos, carousels, images, quotes, and memes with automated creation and webhook notifications.",
   "triggers.post_created.description": "Triggers when a post generation completes or fails.",
   "triggers.post_created.displayName": "Post Created",

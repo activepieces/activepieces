@@ -304,6 +304,7 @@
   "actions.update_contract_workspace.props.user.description": "User ID to perform the action on behalf of.",
   "actions.update_contract_workspace.props.user.displayName": "User",
   "auth.description": "\nAuthenticate to SAP Ariba APIs.\n\n**Option 1: API Key Only**\n- Fill in only Application Key and API Base URL.\n\n**Option 2: OAuth + API Key**\n- Fill in all fields including OAuth Client ID, Client Secret, and OAuth Server URL.\n\n**Steps:**\n1. Log in to the [SAP Ariba Developer Portal](https://developer.ariba.com/api/).\n2. Click **Manage** and select your application.\n3. **Application Key**: Copy from the **Application Key** field.\n4. **OAuth Client ID** (optional): Copy from the **OAuth Client ID** field.\n5. **OAuth Client Secret** (optional): Click **Actions** > **Generate OAuth Secret**. Copy immediately.\n6. **OAuth Server URL** (optional): Find in **Environment details** (e.g., `https://api.ariba.com`).\n7. **API Base URL**: The API runtime URL (e.g., `https://openapi.ariba.com/api/purchase-orders-buyer/v1/prod`).\n  ",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "The Application Key for your application.",
   "auth.props.apiKey.displayName": "Application Key (APIKey)",
   "auth.props.baseUrl.description": "The API Runtime URL (e.g., https://openapi.ariba.com/api/purchase-orders-buyer/v1/prod).",

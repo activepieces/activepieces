@@ -87,6 +87,7 @@
   "actions.getCalls.props.toNumber.description": "Filter by destination phone number",
   "actions.getCalls.props.toNumber.displayName": "To Number",
   "auth.description": "\nTo get your Openmic AI API key:\n1. Log in to your Openmic dashboard at https://app.openmic.ai\n2. Navigate to  API Keys section in the left Navigation\n3. Generate a new API key\n4. Copy and paste the key here\n  ",
+  "auth.displayName": "Openmic AI API Key",
   "description": "An AI-powered platform that automates phone calls using advanced language models.",
   "triggers.newPostCallSummary.description": "Trigger when a new call completes with comprehensive call data and analysis",
   "triggers.newPostCallSummary.displayName": "New Post-call Summary",

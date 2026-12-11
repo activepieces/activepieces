@@ -165,5 +165,6 @@
   "actions.updateTransaction.props.transactionType.description": "e.g., sale, rent",
   "actions.updateTransaction.props.transactionType.displayName": "Transaction Type",
   "auth.description": "API Key for Lofty",
+  "auth.displayName": "API Key",
   "description": "Lofty is a product of the technology company Lofty Inc, which offers a complete tech solution for real estate agents."
 }

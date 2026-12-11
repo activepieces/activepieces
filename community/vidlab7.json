@@ -20,5 +20,6 @@
   "actions.createVideo.props.webhookUrl.description": "The URL to which the webhook will be sent when video generation is complete",
   "actions.createVideo.props.webhookUrl.displayName": "Webhook URL",
   "auth.description": "\nTo generate your API key:\n\n1. Log in to [studio.vidlab7.com](https://studio.vidlab7.com/)\n2. Click on **API** in the bottom section of the left-hand menu\n3. Click the **Generate new key** button at the top right\n4. Give your key a descriptive name and click **Generate**\n5. Copy and store the key securely (you'll only see it once)\n  ",
+  "auth.displayName": "API Key",
   "description": "AI Avatars that pitch, show demos, qualify buyers, follow up, secure meetings and close deals – on autopilot."
 }

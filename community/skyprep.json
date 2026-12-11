@@ -52,6 +52,7 @@
   "actions.updateUser.props.work_phone.description": "The work phone number of the user",
   "actions.updateUser.props.work_phone.displayName": "Work Phone",
   "auth.description": "Skyprep API Key",
+  "auth.displayName": "API Key",
   "description": " SkyPrep is a powerful Learning Management System (LMS) designed to help businesses and organizations deliver effective training and educational content to their employees and users.",
   "triggers.courceFailed.description": "Trigger when a user fails a course",
   "triggers.courceFailed.displayName": "Course Failed",

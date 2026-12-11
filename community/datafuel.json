@@ -47,5 +47,6 @@
   "actions.scrape-website.props.prompt.description": "Prompt to crawl data",
   "actions.scrape-website.props.prompt.displayName": "AI Prompt",
   "actions.scrape-website.props.url.displayName": "URL",
-  "auth.description": "You can obtain API key from [Settings](https://app.datafuel.dev/account/api_key)."
+  "auth.description": "You can obtain API key from [Settings](https://app.datafuel.dev/account/api_key).",
+  "auth.displayName": "API Key"
 }

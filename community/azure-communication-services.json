@@ -15,5 +15,6 @@
   "actions.send_email.props.subject.displayName": "Subject",
   "actions.send_email.props.to.description": "Emails of the recipients",
   "actions.send_email.props.to.displayName": "To",
+  "auth.displayName": "Connection string",
   "description": "Communication services from Microsoft Azure"
 }

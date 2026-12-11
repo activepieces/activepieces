@@ -46,5 +46,6 @@
   "actions.walletSegment.props.network.displayName": "Network",
   "actions.walletSegment.props.walletAddress.displayName": "Wallet Address",
   "auth.description": "Enter your ChainAware API key.",
+  "auth.displayName": "API Key",
   "description": "Detect risky wallet behavior"
 }

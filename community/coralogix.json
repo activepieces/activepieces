@@ -100,6 +100,7 @@
   "actions.setAlertActive.props.alertId.description": "The ID of the alert to enable or disable. Use the \"List Alert Definitions\" action to find IDs.",
   "actions.setAlertActive.props.alertId.displayName": "Alert ID",
   "auth.description": "Management API uses api.coralogix.com. Select ingestion region domain and provide both API keys.",
+  "auth.displayName": "Coralogix Credentials",
   "auth.props.coralogixDomain.description": "Select your Coralogix regional domain for ingestion endpoints.",
   "auth.props.coralogixDomain.displayName": "Ingestion Region Domain",
   "auth.props.coralogixDomain.options.options[value=ap1.coralogix.com].label": "AP1 (<team>.app.coralogix.in)",

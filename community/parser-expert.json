@@ -14,5 +14,6 @@
   "actions.upload_document.props.webpage_url.description": "The URL of the webpage to extract content from. This will be ignored if file is provided.",
   "actions.upload_document.props.webpage_url.displayName": "Webpage URL",
   "auth.description": "Your Parser Expert API key. You can find this in your dashboard under Integration -> New API Key.",
+  "auth.displayName": "API Key",
   "description": "Parse documents and extract data from PDFs, DOCX files, images, and webpages using Parser Expert's powerful API."
 }

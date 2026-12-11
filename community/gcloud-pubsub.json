@@ -4,6 +4,7 @@
   "actions.publish_to_topic.props.message.displayName": "Message",
   "actions.publish_to_topic.props.topic.displayName": "Topic",
   "auth.description": "\nYou can get it from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials/serviceaccountkey).\n",
+  "auth.displayName": "Connection",
   "auth.props.json.displayName": "Service Key (JSON)",
   "description": "Google Cloud's event streaming service",
   "triggers.new_message_in_topic.description": "Trigger when a new message is sended.",

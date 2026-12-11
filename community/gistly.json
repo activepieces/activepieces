@@ -5,5 +5,6 @@
   "actions.get_transcript.props.text.displayName": "Merge Text",
   "actions.get_transcript.props.url.displayName": "YouTube URL",
   "auth.description": "\nTo obtain your free Gistly API Key, sign up at [Gistly](https://gist.ly/youtube-transcript-api) and then copy the key available in the [dashboard](https://api-portal.gist.ly/).\n",
+  "auth.displayName": "API Key",
   "description": "The Gistly API now lives at Supadata. Use the Supadata piece instead."
 }

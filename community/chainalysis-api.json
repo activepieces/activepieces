@@ -4,5 +4,6 @@
   "actions.checkAddressSanction.props.address.description": "Address to check for sanctions",
   "actions.checkAddressSanction.props.address.displayName": "Address",
   "auth.description": "API Key for Chainalysis Screening API",
+  "auth.displayName": "API Key",
   "description": "Chainalysis Screening API allows you to check if a blockchain address is sanctioned."
 }

@@ -1,5 +1,6 @@
 {
   "auth.description": "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n",
+  "auth.displayName": "API Key",
   "description": "Restaurant reservation and guest management platform",
   "triggers.formitable_booking_accepted.description": "Triggers when a booking is accepted.",
   "triggers.formitable_booking_accepted.displayName": "Booking Accepted",

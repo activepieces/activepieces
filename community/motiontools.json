@@ -74,6 +74,7 @@
   "actions.create2stopBooking.props.stop2_type.displayName": "Stop 2 Type",
   "actions.create2stopBooking.props.stop2_zip_code.displayName": "Stop 2 Postal Code",
   "auth.description": "API Key for authenticating with Motiontools. Refer https://help.motiontools.io/en/articles/10476909-create-an-api-key",
+  "auth.displayName": "Motiontools API Key",
   "description": "Digitize processes, boost efficiency and excite users with MotionTools, the operating system for fleet-based service providers.",
   "triggers.bookingCreated.description": "Triggers when a new booking is created.  Only available if you have a MotionToolsadmin account",
   "triggers.bookingCreated.displayName": "Booking Created",

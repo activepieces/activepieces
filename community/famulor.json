@@ -252,6 +252,7 @@
   "actions.updateLead.props.variables.description": "Custom fields merged with existing lead variables (leave empty to skip)",
   "actions.updateLead.props.variables.displayName": "Variables",
   "auth.description": "Create an API key in your Famulor account and paste the value here. Get API key here -> https://app.famulor.de.",
+  "auth.displayName": "API Key",
   "description": "AI-powered calling and SMS platform. Automate outbound campaigns, manage leads, and get real-time call analytics.",
   "triggers.conversationEnded.description": "Triggers when a chat conversation ends.",
   "triggers.conversationEnded.displayName": "Conversation Ended",

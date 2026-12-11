@@ -74,6 +74,7 @@
   "actions.create_task.props.status.options.options[value=Completed].label": "Completed",
   "actions.create_task.props.status.options.options[value=Hidden].label": "Hidden",
   "auth.description": "Connect your FreeAgent account",
+  "auth.displayName": "Connection",
   "description": "Accounting and invoicing software for small businesses",
   "triggers.new_contact.description": "Triggers when a new contact is created",
   "triggers.new_contact.displayName": "New Contact",

@@ -5,5 +5,6 @@
   "actions.trigger_wootric_survey.props.emails.displayName": "Emails",
   "actions.trigger_wootric_survey.props.surveyImmediately.description": "Enter \"true\" to survey immediately to bypass checks, otherwise \"false\"",
   "actions.trigger_wootric_survey.props.surveyImmediately.displayName": "Survey Immediately",
+  "auth.displayName": "Connection",
   "description": "Measure and boost customer happiness"
 }

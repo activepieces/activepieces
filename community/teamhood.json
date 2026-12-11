@@ -150,6 +150,7 @@
   "actions.update_item.props.workspaceId.description": "Select a Teamhood workspace.",
   "actions.update_item.props.workspaceId.displayName": "Workspace",
   "auth.description": "Connect your Teamhood account to use this piece.\n\n**How to get your credentials:**\n1. Log in to your Teamhood account at https://app.teamhood.com.\n2. Open **Settings → Integrations → Teamhood API**.\n3. Copy your  API key.\n4. Your **API URL** is shown on the same page. It looks like `https://api-YOURTENANT.teamhood.com` — replace `YOURTENANT` with the subdomain from the URL you use to log in.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Teamhood API key generated from Settings → Integrations → Teamhood API in Teamhood.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.baseUrl.description": "Your tenant-specific Teamhood API URL (e.g. https://api-YOURTENANT.teamhood.com).",

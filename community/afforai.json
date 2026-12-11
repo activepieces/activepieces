@@ -7,10 +7,16 @@
   "actions.afforai_ask_chatbot.props.google.displayName": "Google Search",
   "actions.afforai_ask_chatbot.props.history.description": "One row per message, oldest first.",
   "actions.afforai_ask_chatbot.props.history.displayName": "Chat History",
+  "actions.afforai_ask_chatbot.props.history.properties.content.displayName": "Message",
+  "actions.afforai_ask_chatbot.props.history.properties.role.description": "User for your messages, Assistant for the chatbot's replies.",
+  "actions.afforai_ask_chatbot.props.history.properties.role.displayName": "Role",
+  "actions.afforai_ask_chatbot.props.history.properties.role.options.options[value=assistant].label": "Assistant",
+  "actions.afforai_ask_chatbot.props.history.properties.role.options.options[value=user].label": "User",
   "actions.afforai_ask_chatbot.props.powerful.description": "Search the chatbot's files more thoroughly before answering.",
   "actions.afforai_ask_chatbot.props.powerful.displayName": "Deep File Search",
   "actions.afforai_ask_chatbot.props.sessionID.description": "Find it in Afforai under the chatbot's Actions menu > Settings.",
   "actions.afforai_ask_chatbot.props.sessionID.displayName": "Chatbot ID",
   "auth.description": "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.",
+  "auth.displayName": "API Key",
   "description": "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research."
 }

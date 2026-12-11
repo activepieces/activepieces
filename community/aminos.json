@@ -8,6 +8,7 @@
   "actions.createUser.props.userplanid.description": "Plan ID number from the plans in your Aminos One panel",
   "actions.createUser.props.userplanid.displayName": "Plan ID",
   "auth.description": "Enter Aminos One authentication details",
+  "auth.displayName": "Connection",
   "auth.props.access_token.description": "Enter the API key from your Aminos One panel",
   "auth.props.access_token.displayName": "API key",
   "auth.props.base_url.description": "Enter the base URL",

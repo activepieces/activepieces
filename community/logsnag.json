@@ -31,6 +31,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Your LogSnag API key specific to the project",
+  "auth.displayName": "API Key",
   "triggers.newEventCreated.description": "triggers when a new event ic created and logged",
   "triggers.newEventCreated.displayName": "New event created",
   "triggers.newEventCreated.props.channel.displayName": "Channel",

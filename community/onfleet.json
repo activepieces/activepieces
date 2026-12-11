@@ -230,6 +230,7 @@
   "actions.update_worker.props.teams.displayName": "Teams",
   "actions.update_worker.props.worker.displayName": "Worker",
   "auth.description": "\nTo get an API key, follow the steps below:\n1. Go to settings -> API & Webhooks.\n2. Click the plus sign under API Keys.\n3. Enter API key name and click create key.\n4. Copy the generated key to the input below.\n",
+  "auth.displayName": "API Key",
   "description": "Last mile delivery software",
   "triggers.auto_dispatch_completed.description": "Triggers when team auto-dispatch calculation is completed",
   "triggers.auto_dispatch_completed.displayName": "Auto Dispatch Completed",

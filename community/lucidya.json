@@ -1,5 +1,6 @@
 {
   "auth.description": "To get your API Key:\n\n1. Log in to your Lucidya account\n2. Navigate to **Settings**\n3. Select **Lucidya API** from the left menu\n4. Click **Generate API Key** and select \"Social Listening API\"\n5. Copy and securely store your API token",
+  "auth.displayName": "API Key",
   "description": "AI-powered social media analytics and customer experience management",
   "triggers.new_alert.description": "Triggers when a new alert notification is generated (hourly or instant).",
   "triggers.new_alert.displayName": "New Alert Notification",

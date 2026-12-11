@@ -70,6 +70,7 @@
   "actions.update_task.props.title.description": "New title for the task",
   "actions.update_task.props.title.displayName": "Title",
   "auth.description": "Your Manus API key from https://app.manus.ai/settings/api-keys",
+  "auth.displayName": "API Key",
   "description": "AI-powered automation and task execution platform",
   "triggers.new_task_created.description": "Triggers when a new task is successfully created in Manus",
   "triggers.new_task_created.displayName": "New Task Created",

@@ -115,6 +115,7 @@
   "actions.typefully_upload_media.props.social_set_id.description": "The social set (account) to use.",
   "actions.typefully_upload_media.props.social_set_id.displayName": "Social Set",
   "auth.description": "You can obtain your API key from **Typefully Settings → API**.",
+  "auth.displayName": "API Key",
   "description": "Write, schedule, and publish social media content.",
   "triggers.typefully_new_event.description": "Triggers when a webhook event is received from Typefully.",
   "triggers.typefully_new_event.displayName": "New Event",

@@ -35,6 +35,7 @@
   "actions.update_row.props.values.description": "Column names and new values to set",
   "actions.update_row.props.values.displayName": "Values",
   "auth.description": "Connect to Oracle Database using either Service Name (host/port/service) or a full connection string.",
+  "auth.displayName": "Connection",
   "auth.props.connectionString.description": "Full connection string (e.g., host:port/serviceName)",
   "auth.props.connectionString.displayName": "Connection String",
   "auth.props.connectionType.description": "How you want to connect",

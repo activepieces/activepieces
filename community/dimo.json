@@ -257,6 +257,7 @@
   "actions.vehicle-events-upsert-webhook-numeric-action.props.webhookId.description": "ID of the webhook to update. Leave empty to create a new webhook.",
   "actions.vehicle-events-upsert-webhook-numeric-action.props.webhookId.displayName": "Webhook ID (Optional)",
   "auth.description": "You can obtain following credentials by creating Developer License at [Developer Console](https://console.dimo.org/).",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.clientId.displayName": "Client ID",
   "auth.props.redirectUri.displayName": "Redirect URI",

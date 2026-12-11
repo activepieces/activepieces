@@ -77,6 +77,7 @@
   "actions.stop_timer.props.userId.description": "The user to stop the timer for.",
   "actions.stop_timer.props.userId.displayName": "User",
   "auth.description": "Enter your TimeOps API key. You can find it in your TimeOps account settings.",
+  "auth.displayName": "API Key",
   "description": "Time tracking and project management for teams and freelancers.",
   "triggers.new_customer.description": "Triggers when a new customer is created.",
   "triggers.new_customer.displayName": "New Customer",

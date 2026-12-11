@@ -41,5 +41,6 @@
   "actions.search.props.toDate.description": "End date for search results in ISO 8601 format (YYYY-MM-DD), e.g., 2025-01-01",
   "actions.search.props.toDate.displayName": "To Date",
   "auth.description": "\nTo get your API Key:\n\n1. Go to your Linkup account dashboard\n2. Navigate to API settings\n3. Copy your API key\n4. Paste it here\n",
+  "auth.displayName": "API Key",
   "description": "Linkup is a web search engine for AI apps. Connect your AI application to the internet and get grounding data to enrich your AI's output."
 }

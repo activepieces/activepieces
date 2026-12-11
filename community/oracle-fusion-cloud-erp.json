@@ -342,6 +342,7 @@
   "actions.void_payment.props.voidDate.description": "The date when the payment is voided (YYYY-MM-DD). Defaults to today.",
   "actions.void_payment.props.voidDate.displayName": "Void Date",
   "auth.description": "\nConnect to your Oracle Fusion Cloud ERP instance using Basic Authentication.\n\n**Required:**\n- **Server URL**: Your Oracle Fusion instance URL (e.g., https://your-instance.fa.us2.oraclecloud.com)\n- **Username**: Your Oracle Cloud username with API access\n- **Password**: Your Oracle Cloud password\n\nContact your Oracle administrator if you need REST API access enabled.\n",
+  "auth.displayName": "Connection",
   "auth.props.password.description": "Your Oracle Cloud password",
   "auth.props.password.displayName": "Password",
   "auth.props.serverUrl.description": "Your Oracle Fusion Cloud instance URL (e.g., https://your-instance.fa.us2.oraclecloud.com)",

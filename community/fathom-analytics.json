@@ -106,5 +106,6 @@
   "actions.list_sites.props.starting_after.description": "Cursor for forward pagination — the last site ID from the previous page.",
   "actions.list_sites.props.starting_after.displayName": "Starting After (Cursor)",
   "auth.description": "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ",
+  "auth.displayName": "API Token",
   "description": "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports."
 }

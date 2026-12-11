@@ -7,6 +7,7 @@
   "actions.create_credential.props.category.description": "Decides which recipient fields appear below.",
   "actions.create_credential.props.category.displayName": "Category",
   "actions.create_credential.props.email.displayName": "Recipient Email",
+  "actions.create_credential.props.email.placeholder": "name@example.com",
   "actions.create_credential.props.event.displayName": "Event",
   "actions.create_credential.props.fields.displayName": "Recipient Data",
   "actions.create_credential.props.generate.description": "Produce the credential in Certopus right away.",
@@ -42,5 +43,6 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "API key acquired from your Certopus profile",
+  "auth.displayName": "API Key",
   "description": "Your certificates, made simple"
 }

@@ -161,6 +161,7 @@
   "actions.update_settings.props.response_source.options.options[value=openai_content].label": "OpenAI Content",
   "actions.update_settings.props.response_source.options.options[value=own_content].label": "Own Content",
   "auth.description": "\nTo get your CustomGPT API Key:\n\n1. Log in to [CustomGPT](https://app.customgpt.ai/login)\n2. Click the circle in the top right corner of the page and select **My Profile**\n3. Select the **API** tab\n4. Click the **Create API Key** button at the bottom of the page\n5. Copy your API key and paste it below\n\nFor more details, visit the [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication).\n",
+  "auth.displayName": "API Key",
   "description": "CustomGPT allows you to create and deploy custom AI chatbots tailored to your specific needs.",
   "triggers.new_conversation.description": "Triggers when a new conversation is created in an agent",
   "triggers.new_conversation.displayName": "New Conversation",

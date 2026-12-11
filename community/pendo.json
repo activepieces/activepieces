@@ -47,5 +47,6 @@
   "actions.track_event.props.visitorId.description": "The unique identifier for the visitor.",
   "actions.track_event.props.visitorId.displayName": "Visitor ID",
   "auth.description": "Your Pendo integration key. Found in **Settings → Integrations → Integration Keys**.",
+  "auth.displayName": "Integration Key",
   "description": "Product analytics and digital adoption platform"
 }

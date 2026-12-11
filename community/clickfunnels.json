@@ -98,6 +98,7 @@
   "actions.updateOrCreateContact.props.workspaceId.description": "Select the workspace",
   "actions.updateOrCreateContact.props.workspaceId.displayName": "Workspace",
   "auth.description": "Enter your ClickFunnels subdomain and API key.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Your ClickFunnels API key. You can find this in your ClickFunnels account settings.",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.subdomain.description": "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").",

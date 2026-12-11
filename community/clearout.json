@@ -29,6 +29,7 @@
   "actions.instant_verify.props.email.description": "Email address to verify",
   "actions.instant_verify.props.email.displayName": "Email",
   "auth.description": "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "The API token for your Clearout account",
   "auth.props.apiKey.displayName": "API Token",
   "description": "Bulk email validation and verification"

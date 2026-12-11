@@ -90,6 +90,7 @@
   "actions.update_record.props.recordId.description": "Select the record to update",
   "actions.update_record.props.recordId.displayName": "Record ID",
   "auth.description": "Enter your Insightly API key. You can find this in your Insightly account under User Settings > API Keys.",
+  "auth.displayName": "API Key",
   "triggers.deleted_record.description": "Fires when a record is deleted from Insightly",
   "triggers.deleted_record.displayName": "Deleted Record",
   "triggers.deleted_record.props.objectType.description": "The type of Insightly object to monitor for deletions",

@@ -33,5 +33,6 @@
   "actions.track_event.props.event_properties.description": "Event Properties are bits of extra information that you send along with your Events describing the details of that action. They are usually specific to the Event they’re describing and don’t apply universally to other Events. Leveraging Event Properties allows you to conduct deeper analysis to better understand user behavior for a specific action. For example, a 'Song Added to Playlist' event could have 'Artist' and 'Playlist' as the properties. Properties are sent as key-value pairs where the key is the property name and the value is the property value.",
   "actions.track_event.props.event_properties.displayName": "Event Properties",
   "auth.description": "\n      The Mixpanel token associated with your project. You can find your Mixpanel token in the project settings dialog in the Mixpanel app.\n    ",
+  "auth.displayName": "Mixpanel token",
   "description": "Simple and powerful product analytics that helps everyone make better decisions"
 }

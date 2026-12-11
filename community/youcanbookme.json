@@ -50,6 +50,7 @@
   "actions.retrieveBookingById.props.fields.description": "Comma-separated list of fields to return. Default: id,title,accountId,profileId,createdAt,startsAt,endsAt,location,tentative,timeZone,cancelled,numberOfSlots",
   "actions.retrieveBookingById.props.fields.displayName": "Fields",
   "auth.description": "\n Go to [app.youcanbookme.com](https://app.youcanbook.me/#/account/security/)\n",
+  "auth.displayName": "YouCanBookMe API Key",
   "description": "YouCanBookMe is an online scheduling tool that helps you manage appointments and bookings efficiently.",
   "triggers.newBooking.description": "Trigger when a new booking is made",
   "triggers.newBooking.displayName": "New Booking",

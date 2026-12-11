@@ -102,6 +102,7 @@
   "actions.createPptFromYoutube.props.watermark.displayName": "Watermark",
   "actions.createPptFromYoutube.props.youtubeURL.displayName": "YouTube Video URL",
   "auth.description": "**Enter your MagicSlides Access ID (API key).**\n---\n### How to obtain your API key\n1. Sign up or log in at [magicslides.app](https://www.magicslides.app/).\n2. Go to **Dashboard → API**.\n3. Copy your **Access ID** and paste it here.\n4. And copy your registered email address and paste it here.\n",
+  "auth.displayName": "Connection",
   "auth.props.accessId.description": "Enter your MagicSlides Access ID",
   "auth.props.accessId.displayName": "Access ID",
   "auth.props.email.description": "Enter your registered email address.",

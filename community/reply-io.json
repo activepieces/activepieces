@@ -111,5 +111,6 @@
   "actions.remove_from_campaign.props.email.description": "Email address of the contact to remove from the campaign.",
   "actions.remove_from_campaign.props.email.displayName": "Contact Email Address",
   "auth.description": "Your Reply.io API key. Find it in Reply.io under **Settings → API**.",
+  "auth.displayName": "Reply.io",
   "description": "Sales engagement platform for contacts, campaigns, and outbound outreach workflows."
 }

@@ -61,6 +61,7 @@
   "actions.start_training.props.knowledge_id.description": "Select the knowledge item to train.",
   "actions.start_training.props.knowledge_id.displayName": "Knowledge Item",
   "auth.description": "\n    To get your API Key:\n    1. Log in to your Aidbase dashboard.\n    2. Navigate to **Settings** in the sidebar.\n    3. Click on the **API** section.\n    4. Generate and copy your new API Key.\n    ",
+  "auth.displayName": "API Key",
   "triggers.email_priority_changed.description": "Fires when an email’s priority is changed.",
   "triggers.email_priority_changed.displayName": "Email Priority Changed",
   "triggers.email_priority_changed.props.inbox_id.description": "Select the email inbox to watch. Leave blank to trigger for all inboxes.",

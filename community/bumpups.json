@@ -140,5 +140,6 @@
   "actions.send_chat.props.prompt.displayName": "Prompt",
   "actions.send_chat.props.videoUrl.description": "The YouTube video URL.",
   "actions.send_chat.props.videoUrl.displayName": "Video URL",
-  "auth.description": "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n"
+  "auth.description": "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n",
+  "auth.displayName": "Bumpups API Key"
 }

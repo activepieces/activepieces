@@ -53,6 +53,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\n    To get your API key:\n    1. Log in to your Uscreen account\n    2. Contact your Customer Success Manager to have an API key (X-Store-Token) issued.\n    ",
+  "auth.displayName": "API Key",
   "description": "All-in-one video monetization platform for creating, hosting, and selling online courses, memberships, and video content.",
   "triggers.began_to_play_video.description": "Triggers when a user plays a video for the first time.",
   "triggers.began_to_play_video.displayName": "Began to Play Video",

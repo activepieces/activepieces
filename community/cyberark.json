@@ -363,6 +363,7 @@
   "actions.verify_credentials_bulk.props.accountIds.description": "List of unique account IDs to verify",
   "actions.verify_credentials_bulk.props.accountIds.displayName": "Account IDs",
   "auth.description": "CyberArk PVWA Authentication",
+  "auth.displayName": "Connection",
   "auth.props.password.description": "CyberArk password",
   "auth.props.password.displayName": "Password",
   "auth.props.serverUrl.description": "The PVWA server URL (e.g., https://pvwa-server)",

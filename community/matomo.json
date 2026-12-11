@@ -33,6 +33,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\nAuthenticate with Matomo.\n\nYour Matomo domain is the URL of your Matomo account, e.g. https://matomo.example.com\n\nYour Token Auth key can be found in your Matomo account under Settings > API.\n\nYour Site ID can be found in your Matomo account under Administration > Websites.\n",
+  "auth.displayName": "Connection",
   "auth.props.domain.description": "The domain of your Matomo account: https://matomo.example.com",
   "auth.props.domain.displayName": "Matomo Domain",
   "auth.props.siteId.description": "The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.",

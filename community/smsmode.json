@@ -31,5 +31,6 @@
   "actions.sendMessage.props.to.description": "The phone number to send the message to (e.g., 33600000001)",
   "actions.sendMessage.props.to.displayName": "Recipient Phone Number",
   "auth.description": "Smsmode API Key is required to authenticate requests",
+  "auth.displayName": "Smsmode API Key",
   "description": "smsmode is an SMS messaging platform that allows you to send and receive SMS messages easily."
 }

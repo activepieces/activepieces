@@ -33,5 +33,6 @@
   "actions.send_signrequest.props.signers.displayName": "Signers (JSON array)",
   "actions.send_signrequest.props.subject.displayName": "Subject",
   "actions.send_signrequest.props.title.displayName": "Title",
-  "auth.description": "Signrequest API Key"
+  "auth.description": "Signrequest API Key",
+  "auth.displayName": "API Key"
 }

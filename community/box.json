@@ -24,6 +24,7 @@
   "actions.custom_api_call.props.response_is_binary.displayName": "Response is Binary",
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
+  "auth.displayName": "Connection",
   "description": "Secure content management and collaboration",
   "triggers.new_comment.description": "Triggers when a comment is created",
   "triggers.new_comment.displayName": "New Comment",

@@ -112,5 +112,6 @@
   "actions.update-conversation.props.status.options.options[value=open].label": "Open",
   "actions.update-conversation.props.status.options.options[value=snoozed].label": "Snoozed",
   "auth.description": "Authenticate using a Kustomer API token.\n\nPaste a private Kustomer API token with access to customers, conversations, and KObjects.",
+  "auth.displayName": "API Token",
   "description": "Create and manage Kustomer customers, conversations, and custom objects."
 }

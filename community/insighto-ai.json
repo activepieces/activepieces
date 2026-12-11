@@ -57,6 +57,7 @@
   "actions.upsert_contact.props.phone_number.description": "Phone number including country code (e.g., 16501111234)",
   "actions.upsert_contact.props.phone_number.displayName": "Phone Number",
   "auth.description": "Your Insighto.ai API key",
+  "auth.displayName": "API Key",
   "description": "AI-powered platform for capturing forms, conversations, and data sources with automated processing and outbound communications",
   "triggers.new_captured_form.description": "Fires when a new form submission is captured in Insighto.ai",
   "triggers.new_captured_form.displayName": "New Captured Form",

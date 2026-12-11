@@ -27,5 +27,6 @@
   "actions.text-to-image.props.width.description": "Image width in pixels (256–1024, divisible by 8).",
   "actions.text-to-image.props.width.displayName": "Width",
   "auth.description": "Get your API key at https://modelslab.com/account/api-key",
+  "auth.displayName": "API Key",
   "description": "ModelsLab is a developer-first AI API platform for text-to-image generation, video creation, voice cloning, and more."
 }

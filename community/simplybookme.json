@@ -169,6 +169,7 @@
   "actions.find_invoice.props.status.description": "Order/invoice status",
   "actions.find_invoice.props.status.displayName": "Status",
   "auth.description": "Enter your Simplybook admin credentials to access the Admin API.",
+  "auth.displayName": "Connection",
   "auth.props.companyLogin.description": "Your Simplybook company login (e.g., \"yourcompany\" from yourcompany.simplybook.me)",
   "auth.props.companyLogin.displayName": "Company Login",
   "auth.props.userLogin.description": "Your admin user login associated with the company",

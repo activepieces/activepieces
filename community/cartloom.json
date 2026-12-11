@@ -92,6 +92,7 @@
   "actions.get_products.description": "Get a list of products from Cartloom",
   "actions.get_products.displayName": "Get Products",
   "auth.description": "Cartloom Authentication",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "The API key for your Cartloom account",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.domain.description": "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com",

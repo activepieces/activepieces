@@ -5,6 +5,7 @@
   "actions.send-message.props.topic.description": "Select a topic",
   "actions.send-message.props.topic.displayName": "Topic",
   "auth.description": "\nThis piece allows you to send messages to Amazon SNS topics.\n\nRefer to [this](https://docs.aws.amazon.com/general/latest/gr/sns.html) for **Region**. Leave the **Endpoint** blank. \n",
+  "auth.displayName": "Connection",
   "auth.props.accessKeyId.displayName": "Access Key ID",
   "auth.props.endpoint.displayName": "Endpoint",
   "auth.props.region.displayName": "Region",

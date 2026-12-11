@@ -210,6 +210,7 @@
   "actions.update_deal.props.value.description": "The monetary value of the deal (e.g., 1500).",
   "actions.update_deal.props.value.displayName": "Value (Amount)",
   "auth.description": "\n    To get your API token:\n    1. Log in to your Zendesk Sell account.\n    2. Go to **Settings > Integrations > APIs**.\n    3. If no token is active, click **Add API Token**.\n    4. Copy the **API Token**.\n    \n    You also need your login email.\n    ",
+  "auth.displayName": "Connection",
   "auth.props.api_token.description": "Your Zendesk Sell API Token.",
   "auth.props.api_token.displayName": "API Token",
   "auth.props.email.description": "Your Zendesk login email address.",

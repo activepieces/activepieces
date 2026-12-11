@@ -93,6 +93,7 @@
   "actions.find_shipping_label.props.label_id.description": "The ID of the shipping label to find",
   "actions.find_shipping_label.props.label_id.displayName": "Label ID",
   "auth.description": "Your Shippo API token",
+  "auth.displayName": "API Token",
   "description": "Multi-carrier shipping platform for real-time rates, labels, and tracking",
   "triggers.new_order.description": "Trigger when a new order is created",
   "triggers.new_order.displayName": "New Order",

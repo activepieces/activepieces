@@ -67,6 +67,7 @@
   "actions.findContact.props.email.description": "Filter contacts by email address",
   "actions.findContact.props.email.displayName": "Email",
   "auth.description": "Oncehub API Key",
+  "auth.displayName": "API Key",
   "description": "Build meaningful on-brand scheduling experiences with OnceHubs online appointment booking software",
   "triggers.bookingCanceled.description": "Triggered when User or Customer cancels a booking",
   "triggers.bookingCanceled.displayName": "Booking Canceled",

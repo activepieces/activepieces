@@ -87,6 +87,7 @@
   "actions.update_work_item.props.work_item_type.description": "Type of the work item. Used only to load the matching list of states below — it does not change the work item's type. Changing type requires a separate Azure DevOps operation not supported here.",
   "actions.update_work_item.props.work_item_type.displayName": "Work Item Type",
   "auth.description": "To get your Personal Access Token (PAT):\n\n1. Go to **Azure DevOps** and click your profile icon (top-right)\n2. Select **Personal access tokens**\n3. Click **+ New Token**\n4. Give it a name and set expiration\n5. Under **Scopes**, select:\n   - **Work Items**: Read & Write\n   - **Project and Team**: Read\n6. Click **Create** and copy the token (you won't see it again)\n\n**Organization URL** is your Azure DevOps URL, e.g. `https://dev.azure.com/mycompany`",
+  "auth.displayName": "Connection",
   "auth.props.organizationUrl.description": "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)",
   "auth.props.organizationUrl.displayName": "Organization URL",
   "auth.props.pat.description": "Your Azure DevOps PAT with Work Items (Read & Write) and Project and Team (Read) scopes.",

@@ -77,5 +77,6 @@
   "actions.send_email_with_template.props.to.displayName": "To",
   "actions.send_email_with_template.props.trackOpens.displayName": "Track Opens",
   "auth.description": "Create or copy a Postmark Server API Token from Servers → API Tokens in Postmark.",
+  "auth.displayName": "Server API Token",
   "description": "Transactional email platform for sending email, templates, and retrieving delivery and bounce insights."
 }

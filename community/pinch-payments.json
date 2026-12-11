@@ -142,6 +142,7 @@
   "actions.find_subscription.props.subscriptionId.description": "The Subscription ID in sub_XXXXXXXXXXXXXX format",
   "actions.find_subscription.props.subscriptionId.displayName": "Subscription ID",
   "auth.description": "Connect your Pinch Payments account\n\nThis connector requires Pinch Payments API credentials. (Application ID and Secret Key)\n\nHow to generate API keys:\n1. Sign in to your Pinch Payments account at https://web.getpinch.com.au\n2. Navigate to API Keys: https://web.getpinch.com.au/api-keys\n3. Create an Application to generate API credentials\n4. Copy your Application ID and Secret Key (either live or test depending on the environment)\n\nAuthentication uses Basic Auth where:\n- Username: Your Application ID\n- Password: Your Secret Key\n",
+  "auth.displayName": "Connection",
   "auth.props.environment.description": "Pinch API environment to use.",
   "auth.props.environment.displayName": "Environment",
   "auth.props.environment.options.options[value=live].label": "Live",

@@ -229,5 +229,6 @@
   "actions.universal_scraping_api.props.js_render.displayName": "Js Render",
   "actions.universal_scraping_api.props.url.displayName": "Target URL",
   "auth.description": "You can obtain your API key from [Dashboard](https://app.scrapeless.com).",
+  "auth.displayName": "API Key",
   "description": "Scrapeless is an all-in-one and highly scalable web scraping toolkit for enterprises and developers."
 }

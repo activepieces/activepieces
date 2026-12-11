@@ -37,5 +37,6 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Go to [Muna Settings → Developer](https://muna.ai/settings/developer) to generate an access key.",
+  "auth.displayName": "API Key",
   "description": "Run on-device AI predictions using Muna predictors."
 }

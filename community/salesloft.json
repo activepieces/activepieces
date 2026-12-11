@@ -93,5 +93,6 @@
   "actions.update_person.props.state.displayName": "State",
   "actions.update_person.props.title.displayName": "Job Title",
   "auth.description": "\nTo obtain your Salesloft API key:\n1. Log in to your Salesloft account.\n2. Navigate to **Settings → Integrations → API**.\n3. Click **Generate** to create a new API key.\n4. Copy the key and paste it here.\n  ",
+  "auth.displayName": "API Key",
   "description": "Sales engagement platform for cadences, people, and revenue workflows."
 }

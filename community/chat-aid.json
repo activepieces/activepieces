@@ -3,6 +3,8 @@
   "actions.addCustomSources.displayName": "Add Custom Sources",
   "actions.addCustomSources.props.files.description": "One or more files to upload (PDF, Word, Text, Markdown, HTML, Excel, CSV, PowerPoint, PNG, JPEG, GIF)",
   "actions.addCustomSources.props.files.displayName": "Files",
+  "actions.addCustomSources.props.files.properties.file.description": "File to upload",
+  "actions.addCustomSources.props.files.properties.file.displayName": "File",
   "actions.addCustomSources.props.teamId.description": "Optional team ID (defaults to org-wide)",
   "actions.addCustomSources.props.teamId.displayName": "Team ID",
   "actions.askQuestions.description": "Query your Chat Aid knowledge base and receive AI-generated answers with source citations",
@@ -43,5 +45,6 @@
   "actions.getCustomSourceById.props.sourceId.description": "The ID of the custom source to retrieve",
   "actions.getCustomSourceById.props.sourceId.displayName": "Source ID",
   "auth.description": "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n",
+  "auth.displayName": "Chat Aid API Key",
   "description": "AI-powered assistant for your knowledge base."
 }

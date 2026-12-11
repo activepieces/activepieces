@@ -177,6 +177,7 @@
   "actions.update_site.props.track_404_pages.description": "Enable tracking of 404 error pages",
   "actions.update_site.props.track_404_pages.displayName": "Track 404 Pages",
   "auth.description": "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key",
+  "auth.displayName": "API Key",
   "description": "Privacy-friendly website analytics",
   "triggers.traffic_spike.description": "Triggers once when current visitors exceed a threshold, then resets when they drop below it",
   "triggers.traffic_spike.displayName": "Traffic Spike",

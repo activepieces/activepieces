@@ -41,6 +41,7 @@
   "actions.runQuery.props.worksheet_id.description": "Optional worksheet ID",
   "actions.runQuery.props.worksheet_id.displayName": "Worksheet ID",
   "auth.description": "Authenticate with Roe AI using your API key",
+  "auth.displayName": "Roe AI Auth",
   "auth.props.apiKey.description": "Enter your Roe AI API key",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.organization_id.description": "Enter your Roe AI Organization ID",

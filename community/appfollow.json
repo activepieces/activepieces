@@ -47,6 +47,7 @@
   "actions.replyToReview.props.toDate.description": "End date for the reviews to reply to (eg. YYYY-MM-DD)",
   "actions.replyToReview.props.toDate.displayName": "To Date",
   "auth.description": "\nTo get your API Key:\n\n1. Go to [Appfollow platform](https://watch.appfollow.io/apps/)\n2. Sign up or log in to your account\n3. Click on the \"Integrations\" from  the left sidebar\n4. Navigate to the \"API Dashboard\" section\n5. Create a new API token or the use existing one\n6. Copy and save your API token\n",
+  "auth.displayName": "Appfollow API Key",
   "description": "Appfollow helps to manage and improve app reviews and ratings.",
   "triggers.newReview.description": "Triggered when a new review is added",
   "triggers.newReview.displayName": "New Review",

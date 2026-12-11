@@ -79,6 +79,7 @@
   "actions.update_task.props.url.description": "The updated URL for the task",
   "actions.update_task.props.url.displayName": "URL",
   "auth.description": "You can obtain your API token by navigating to [Developer Settings](https://app.onfragment.com/settings/account/developers).",
+  "auth.displayName": "API Token",
   "triggers.new_task.description": "Triggers when a new task is created.",
   "triggers.new_task.displayName": "New Task",
   "triggers.task_updated.description": "Triggers when a task is updated.",

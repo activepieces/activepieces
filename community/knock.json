@@ -83,5 +83,6 @@
   "actions.trigger_workflow.props.workflowKey.description": "The key of the workflow to trigger (e.g. \"new-comment\").",
   "actions.trigger_workflow.props.workflowKey.displayName": "Workflow Key",
   "auth.description": "Your Knock secret API key (starts with sk_). Found under Developer > API Keys in the Knock dashboard.",
+  "auth.displayName": "Knock Secret API Key",
   "description": "Notification infrastructure for developers. Manage users, trigger workflows, and track messages."
 }

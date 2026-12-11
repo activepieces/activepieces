@@ -35,5 +35,6 @@
   "actions.validateEmail.props.mode.options.options[value=GET].label": "GET",
   "actions.validateEmail.props.mode.options.options[value=POST].label": "POST",
   "auth.description": "Your ValidatedMails API key. You can find it in your ValidatedMails dashboard.",
+  "auth.displayName": "API Key",
   "description": "ValidatedMails validates email addresses in real time and returns status, score, and domain-level deliverability signals."
 }

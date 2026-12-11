@@ -29,6 +29,12 @@
   "actions.create_invoice.props.invoiceStatus.options.options[value=5].label": "Draft",
   "actions.create_invoice.props.lineItems.description": "Products or services being billed",
   "actions.create_invoice.props.lineItems.displayName": "Line Items",
+  "actions.create_invoice.props.lineItems.properties.description.description": "Description of the item",
+  "actions.create_invoice.props.lineItems.properties.description.displayName": "Description",
+  "actions.create_invoice.props.lineItems.properties.quantity.description": "Number of items",
+  "actions.create_invoice.props.lineItems.properties.quantity.displayName": "Quantity",
+  "actions.create_invoice.props.lineItems.properties.unitPrice.description": "Price per item",
+  "actions.create_invoice.props.lineItems.properties.unitPrice.displayName": "Unit Price",
   "actions.create_invoice.props.noteToCustomer.description": "Additional notes for the customer",
   "actions.create_invoice.props.noteToCustomer.displayName": "Note to Customer",
   "actions.delete_invoice.description": "Permanently deletes an invoice",
@@ -52,5 +58,6 @@
   "actions.mark_invoice_paid.props.invoiceId.description": "The ID or invoice number of the invoice to mark as paid",
   "actions.mark_invoice_paid.props.invoiceId.displayName": "Invoice ID",
   "auth.description": "Enter your JustInvoice API key. You can find this in your JustInvoice account settings.",
+  "auth.displayName": "API Key",
   "description": "Create and manage invoices with JustInvoice API"
 }

@@ -217,5 +217,6 @@
   "actions.submit-user-account-selection.props.id.description": "The ID of the payment for which the user account selection is being submitted.",
   "actions.submit-user-account-selection.props.id.displayName": "Payment ID",
   "auth.description": "Authentication for TrueLayer API",
+  "auth.displayName": "Connection",
   "description": "Connect with TrueLayer to leverage secure open banking services. This integration allows seamless interaction with TrueLayer's API to manage various financial processes."
 }

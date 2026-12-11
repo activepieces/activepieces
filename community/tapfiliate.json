@@ -81,5 +81,6 @@
   "actions.list_affiliates.props.referralCode.displayName": "Referral Code",
   "actions.list_affiliates.props.sourceId.displayName": "Source ID",
   "auth.description": "To obtain your API key:\n\n1. Log in to your Tapfiliate account.\n2. Open your account settings.\n3. Find the API key section.\n4. Copy the API key and paste it here.",
+  "auth.displayName": "API Key",
   "description": "Affiliate tracking and conversion management platform."
 }

@@ -36,6 +36,7 @@
   "actions.list_rooms.description": "Get a list of all rooms",
   "actions.list_rooms.displayName": "List Rooms",
   "auth.description": "\nTo get your API Key:\n\n1. Go to https://dashboard.askhandle.com\n2. Sign in to your account\n3. Navigate to API settings\n4. Create or copy your API token\n5. Paste it here\n",
+  "auth.displayName": "API Key",
   "triggers.new_lead.description": "Triggers when a new lead is created",
   "triggers.new_lead.displayName": "New Lead",
   "triggers.new_message.description": "Triggers when a new message is received",

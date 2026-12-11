@@ -254,6 +254,7 @@
   "actions.upload_file_to_project.props.projectId.description": "The project to upload the file to.",
   "actions.upload_file_to_project.props.projectId.displayName": "Project",
   "auth.description": "\n\tEnter your Teamwork username (email address) and password.\n\t",
+  "auth.displayName": "Connection",
   "auth.props.password.displayName": "Password",
   "auth.props.subdomain.description": "Your Teamwork site subdomain (e.g., mycompany for mycompany.teamwork.com)",
   "auth.props.subdomain.displayName": "Subdomain",

@@ -51,5 +51,6 @@
   "actions.run_workflow_async.props.inputs_schema.description": "Schema defining the workflow inputs (advanced).",
   "actions.run_workflow_async.props.inputs_schema.displayName": "Inputs Schema",
   "auth.description": "Your API key can be found in the **Workspace Settings** section of your AirOps account.",
+  "auth.displayName": "API Key",
   "description": "Build and deploy AI-powered workflows and agents."
 }

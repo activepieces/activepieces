@@ -43,6 +43,12 @@
   "actions.create_subscription.displayName": "Create Subscription",
   "actions.create_subscription.props.addons.description": "Additional charges to add to the base plan",
   "actions.create_subscription.props.addons.displayName": "Addons",
+  "actions.create_subscription.props.addons.properties.amount.description": "Addon amount (in cents)",
+  "actions.create_subscription.props.addons.properties.amount.displayName": "Amount",
+  "actions.create_subscription.props.addons.properties.oid.description": "Your unique ID for this addon",
+  "actions.create_subscription.props.addons.properties.oid.displayName": "Addon ID",
+  "actions.create_subscription.props.addons.properties.quantity.description": "Addon quantity",
+  "actions.create_subscription.props.addons.properties.quantity.displayName": "Quantity",
   "actions.create_subscription.props.canceled_at.description": "When this subscription was or should be canceled (optional)",
   "actions.create_subscription.props.canceled_at.displayName": "Cancellation Date",
   "actions.create_subscription.props.customer_oid.description": "Select the customer for this subscription",
@@ -73,5 +79,9 @@
   "actions.update_customer.props.notes.displayName": "Notes",
   "actions.update_customer.props.source_id.description": "Select the data source (Payment Provider or API)",
   "actions.update_customer.props.source_id.displayName": "Source",
+  "auth[0].description": "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.",
+  "auth[0].displayName": "Connection",
+  "auth[1].description": "API key found in Baremetrics Settings area",
+  "auth[1].displayName": "API Key",
   "description": "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data."
 }

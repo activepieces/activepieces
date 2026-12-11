@@ -41,6 +41,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "Authenticate with your Let's Calendar API Key",
+  "auth.displayName": "API Key",
   "auth.props.client_key.description": "Your Let's Calendar Client Key",
   "auth.props.client_key.displayName": "Client Key",
   "auth.props.secret_key.description": "Your Let's Calendar Client Secret",

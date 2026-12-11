@@ -30,5 +30,6 @@
   "actions.upload-agent-file.description": "Upload file to a Raia Agent.",
   "actions.upload-agent-file.displayName": "Upload Agent File",
   "actions.upload-agent-file.props.file.displayName": "File",
-  "auth.description": "\n    1. Open your agent in raiaAI Launch Pad and go to Agent → Skills.\n    2. Add/enable “API Skill” (toggle it Active).\n    3. In the API Skill settings, click “Generate Secret Key” (your agent’s API key)."
+  "auth.description": "\n    1. Open your agent in raiaAI Launch Pad and go to Agent → Skills.\n    2. Add/enable “API Skill” (toggle it Active).\n    3. In the API Skill settings, click “Generate Secret Key” (your agent’s API key).",
+  "auth.displayName": "API Key"
 }

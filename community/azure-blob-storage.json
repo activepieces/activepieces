@@ -62,6 +62,7 @@
   "actions.readBlob.props.container.description": "Select the container",
   "actions.readBlob.props.container.displayName": "Container",
   "auth.description": "Authenticate with Azure Blob Storage using Account Name and Account Key",
+  "auth.displayName": "Azure Blob Storage Auth",
   "auth.props.connectionString.description": "You can obtain it from 'Security + networking -> Access Keys' menu.",
   "auth.props.connectionString.displayName": "Connection String"
 }

@@ -140,6 +140,7 @@
   "actions.publish_project.props.resolution.options.options[value=4K].label": "4K",
   "actions.publish_project.props.resolution.options.options[value=720p].label": "720p",
   "auth.description": "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.",
+  "auth.displayName": "API Token",
   "description": "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.",
   "triggers.job_completed.description": "Triggers when a Descript background job (import, agent edit, or publish) finishes.",
   "triggers.job_completed.displayName": "Job Completed",

@@ -25,6 +25,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "r LiveSession API authentication.\n\n**How to get your API Key:**\n1. Go to [LiveSession settings](https://app.livesession.io/app/settings/api?tab=api_tokens)\n2. Click **API Tokens** from the left menu\n3. Click the creation button in the upper-right corner\n4. Give your token a descriptive name\n5. Select the website you want to access through the REST API\n6. Select the scopes you'd like to grant this token e.g webhooks:read, webhooks:write, sessions:read, recordings:read etc.\n7. Click confirm ",
+  "auth.displayName": "API Key",
   "description": "LiveSession is the analytics platform that helps businesses scale up based on data.",
   "triggers.sessionEvent.description": "Triggered when a session event occurs in LiveSession",
   "triggers.sessionEvent.displayName": "Session Event",

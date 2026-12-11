@@ -59,5 +59,6 @@
   "actions.send_handwritten_cards.props.templateID.displayName": "Select a Thankster Template",
   "actions.send_handwritten_cards.props.zip.description": "Enter sender zip.",
   "actions.send_handwritten_cards.props.zip.displayName": "Sender Zip",
-  "auth.description": "Go My Profile page to find your API Key at the bottom."
+  "auth.description": "Go My Profile page to find your API Key at the bottom.",
+  "auth.displayName": "API Key"
 }

@@ -47,5 +47,6 @@
   "actions.runAppGenerator.props.is_new_app_private.description": "Whether the new app to be created should be private or public.",
   "actions.runAppGenerator.props.is_new_app_private.displayName": "Is New App Private",
   "auth.description": "Flipando API Key",
+  "auth.displayName": "API Key",
   "description": "Autonomous AI Agents Revolutionizing Compliance with Smart, Adaptive Workflows."
 }

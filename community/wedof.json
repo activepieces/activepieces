@@ -938,6 +938,7 @@
   "actions.validateRegistrationFolder.props.weeklyDuration.description": "Intensité hebdomadaire de la formation, en heures par semaine",
   "actions.validateRegistrationFolder.props.weeklyDuration.displayName": "Intensité hebdomadaire",
   "auth.description": "Veuillez saisir votre clé API fournie par wedof",
+  "auth.displayName": "Clé API",
   "description": "Automatisez la gestion de vos dossiers de formations (CPF, EDOF, Kairos, AIF, OPCO et autres)",
   "triggers.certificationFolderRegistred.description": "Se déclenche lorsqu'un dossier de certification est enregistré",
   "triggers.certificationFolderRegistred.displayName": "Dossier de certification enregistré",

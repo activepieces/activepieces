@@ -158,5 +158,6 @@
   "actions.upload_url.props.url.description": "The URL of the content to upload",
   "actions.upload_url.props.url.displayName": "URL",
   "auth.description": "API Key for authentication",
+  "auth.displayName": "API Key",
   "description": "Manage memory storage, messaging, and documents through AI integration."
 }

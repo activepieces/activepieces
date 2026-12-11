@@ -6,6 +6,7 @@
   "triggers.cron_expression.propertyGroups[key=schedule].label": "Schedule",
   "triggers.cron_expression.props.cronExpression.description": "Minute, hour, day of month, month, weekday (0-6).",
   "triggers.cron_expression.props.cronExpression.displayName": "Cron Expression",
+  "triggers.cron_expression.props.cronExpression.placeholder": "0 9 * * 1-5",
   "triggers.cron_expression.props.timezone.displayName": "Timezone",
   "triggers.cron_expression.props.timezone.options.options[value=Africa/Abidjan].label": "(GMT+00:00) Africa, Abidjan",
   "triggers.cron_expression.props.timezone.options.options[value=Africa/Accra].label": "(GMT+00:00) Africa, Accra",

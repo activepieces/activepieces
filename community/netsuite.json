@@ -43,6 +43,7 @@
   "actions.runSuiteQL.props.markdown.displayName": "Markdown",
   "actions.runSuiteQL.props.query.description": "Please use :1, :2, :3 etc. for parameterized queries",
   "actions.runSuiteQL.props.query.displayName": "Query",
+  "auth.displayName": "Connection",
   "auth.props.accountId.description": "Your NetSuite account ID",
   "auth.props.accountId.displayName": "Account ID",
   "auth.props.consumerKey.description": "Your NetSuite consumer key",

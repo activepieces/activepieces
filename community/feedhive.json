@@ -108,6 +108,7 @@
   "actions.update_post.props.text.description": "The new content of the post. Leave empty to keep the current text.",
   "actions.update_post.props.text.displayName": "Post Text",
   "auth.description": "To get your FeedHive API key:\n1. Log in to your FeedHive account.\n2. Go to **Settings** → **Account** (or **Workspace**).\n3. Find the **API Key** section and copy your key.\n\nYour key starts with `fh_`.",
+  "auth.displayName": "API Key",
   "description": "Schedule, manage and publish social media content with FeedHive.",
   "triggers.comment_notification.description": "Triggers when a comment is added to one of your posts.",
   "triggers.comment_notification.displayName": "Comment Notification",

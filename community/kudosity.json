@@ -68,6 +68,7 @@
   "actions.sendSms.props.trackLinks.description": "Enable link tracking for this message",
   "actions.sendSms.props.trackLinks.displayName": "Track Links",
   "auth.description": "Kudosity API Key",
+  "auth.displayName": "API Key",
   "description": "Kudosity is a cloud-based SMS platform that enables businesses to send and receive text messages globally.",
   "triggers.linkHit.description": "Triggered when a tracked link in a message is clicked",
   "triggers.linkHit.displayName": "Link Hit",

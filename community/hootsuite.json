@@ -43,6 +43,7 @@
   "actions.get_message.props.messageId.description": "The unique ID of the post. You can get this from a previous \"Schedule Post\" action output or from the Hootsuite dashboard URL.",
   "actions.get_message.props.messageId.displayName": "Post ID",
   "auth.description": "Connect your Hootsuite account. Create an OAuth2 app and get your client credentials at https://developer.hootsuite.com.",
+  "auth.displayName": "Connection",
   "description": "Social media management — schedule posts and manage multiple networks from one dashboard.",
   "triggers.new_published_post.description": "Triggers when a post is published (sent) in Hootsuite.",
   "triggers.new_published_post.displayName": "New Published Post",

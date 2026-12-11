@@ -196,6 +196,7 @@
   "actions.updateAProduct.props.weight.description": "Product weight",
   "actions.updateAProduct.props.weight.displayName": "Weight",
   "auth.description": "Enter your BigCommerce API credentials. ",
+  "auth.displayName": "Connection",
   "auth.props.accessToken.description": "Your BigCommerce API access token",
   "auth.props.accessToken.displayName": "Access Token",
   "auth.props.instruction.description": "1. Login to https://www.bigcommerce.com/essentials/\n2. Go to Settings\n3. Scroll down to API\n4. Click on \"Store Level API Accounts\"\n5. Click \"Create API Account\" button\n6. Enter a name and add required scopes\n7. Save - you will get a downloaded file containing your access token and store hash",

@@ -66,5 +66,6 @@
   "actions.updateLead.props.update_json.description": "Optional JSON body for complex updates. Merges with individual fields above.",
   "actions.updateLead.props.update_json.displayName": "Update Payload (JSON)",
   "auth.description": "To connect your Bookedin account, please follow these steps to retrieve your API Key:\n\n    1. Log in to your Bookedin Dashboard: dashboard.bookedin.ai\n    2. From the left menu, go to **Business**\n    3. Open **Settings**\n    4. Click on **API Key**\n    5. Copy your API Key (starts with **sk_…**)\n    6. Paste the key below to authorize the integration\n\n    Your API Key allows Activepieces to securely access your Bookedin leads, agents, and booking data.\n    ",
+  "auth.displayName": "API Key",
   "description": "AI agents for lead conversion and appointment booking."
 }

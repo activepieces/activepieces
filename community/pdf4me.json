@@ -129,5 +129,6 @@
   "actions.split_pdf.props.splitAction.options.options[value=SplitSequence].label": "Split Sequence — split by a sequence of page counts",
   "actions.split_pdf.props.splitSettings.displayName": "Split Settings",
   "auth.description": "To get your PDF4me API key:\n1. Go to your [API Keys dashboard](https://dev.pdf4me.com/dashboard/#/api-keys/)\n2. Sign in or create a free account if you don't have one\n3. Copy your API key and paste it here",
+  "auth.displayName": "API Key",
   "description": "Convert, merge, split, compress, and protect PDF documents."
 }

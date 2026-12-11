@@ -39,5 +39,6 @@
   "actions.generate_chart_image.props.zTitle.description": "Title for the legend",
   "actions.generate_chart_image.props.zTitle.displayName": "Legend Title",
   "auth.description": "InstaCharts OAuth2 Authentication",
+  "auth.displayName": "Connection",
   "description": "Chart creation and visualization platform"
 }

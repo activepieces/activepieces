@@ -65,5 +65,6 @@
   "actions.plantTrees.props.notify.description": "Notification preference",
   "actions.plantTrees.props.notify.displayName": "Notify",
   "auth.description": "API Key for authenticating with 1ClickImpact",
+  "auth.displayName": "API Key",
   "description": "Make a positive environmental impact with every transaction."
 }

@@ -39,5 +39,6 @@
   "actions.humanize_text.props.model.options.options[value=cognia].label": "cognia",
   "actions.humanize_text.props.model.options.options[value=lexi].label": "lexi",
   "actions.humanize_text.props.text.displayName": "Text",
-  "auth.description": "You can obtain your API key from the [DETECTING-AI.COM Dashboard](https://detecting-ai.com) in the API section."
+  "auth.description": "You can obtain your API key from the [DETECTING-AI.COM Dashboard](https://detecting-ai.com) in the API section.",
+  "auth.displayName": "API Key"
 }

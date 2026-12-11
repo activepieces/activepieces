@@ -25,6 +25,7 @@
   "actions.custom_api_call.props.timeout.description": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "actions.custom_api_call.props.timeout.displayName": "Timeout",
   "auth.description": "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n",
+  "auth.displayName": "Developer Token",
   "description": "Video review and collaboration platform",
   "triggers.frame_trigger_asset_created.description": "Fires when a file or folder is added in the selected team.",
   "triggers.frame_trigger_asset_created.displayName": "New Asset",

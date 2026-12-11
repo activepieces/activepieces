@@ -4,6 +4,8 @@
   "actions.validateEmail.props.cacheResponse.description": "Reuse an earlier result for this address. Saved results never expire.",
   "actions.validateEmail.props.cacheResponse.displayName": "Cache Response",
   "actions.validateEmail.props.email.displayName": "Email",
+  "actions.validateEmail.props.email.placeholder": "you@example.com",
   "auth.description": "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.",
+  "auth.displayName": "API Key",
   "description": "Validate email addresses to reduce bounces and improve deliverability."
 }

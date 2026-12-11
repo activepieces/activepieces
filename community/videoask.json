@@ -73,6 +73,7 @@
   "actions.updateContact.props.respondentId.description": "The ID of the respondent to update",
   "actions.updateContact.props.respondentId.displayName": "Respondent ID",
   "auth.description": "\n",
+  "auth.displayName": "Connection",
   "triggers.formContactMessage.description": "Triggers when a contact sends a message via a form",
   "triggers.formContactMessage.displayName": "Form contact message",
   "triggers.formContactMessage.props.formId.description": "Select the team containing the database",

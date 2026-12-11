@@ -34,17 +34,22 @@
   "actions.get_youtube_comments.props.sortBy.options.options[value=top].label": "Top",
   "actions.get_youtube_comments.props.url.description": "The video's watch URL; copy it from your browser's address bar.",
   "actions.get_youtube_comments.props.url.displayName": "YouTube Video URL",
+  "actions.get_youtube_comments.props.url.placeholder": "https://www.youtube.com/watch?v=VIDEO_ID",
   "actions.get_youtube_details.description": "Get a video's title, stats, duration and channel.",
   "actions.get_youtube_details.displayName": "Get YouTube Details",
   "actions.get_youtube_details.props.url.description": "The video's watch URL; copy it from your browser's address bar.",
   "actions.get_youtube_details.props.url.displayName": "YouTube Video URL",
+  "actions.get_youtube_details.props.url.placeholder": "https://www.youtube.com/watch?v=VIDEO_ID",
   "actions.get_youtube_summary.description": "Get an AI-written summary of a YouTube video.",
   "actions.get_youtube_summary.displayName": "Get YouTube Summary",
   "actions.get_youtube_summary.props.url.description": "The video's watch URL; copy it from your browser's address bar.",
   "actions.get_youtube_summary.props.url.displayName": "YouTube Video URL",
+  "actions.get_youtube_summary.props.url.placeholder": "https://www.youtube.com/watch?v=VIDEO_ID",
   "actions.get_youtube_transcript.description": "Get a video's full transcript with timestamps; needs captions.",
   "actions.get_youtube_transcript.displayName": "Get YouTube Transcript",
   "actions.get_youtube_transcript.props.url.description": "The video's watch URL; copy it from your browser's address bar.",
   "actions.get_youtube_transcript.props.url.displayName": "YouTube Video URL",
-  "auth.description": "\n    To get your Access Key:\n    1. Sign up at SocialKit Dashboard\n    2. Copy your Access Key from the project Access Keys tab.\n    **Important:** Keep your Access Key confidential.\n  "
+  "actions.get_youtube_transcript.props.url.placeholder": "https://www.youtube.com/watch?v=VIDEO_ID",
+  "auth.description": "\n    To get your Access Key:\n    1. Sign up at SocialKit Dashboard\n    2. Copy your Access Key from the project Access Keys tab.\n    **Important:** Keep your Access Key confidential.\n  ",
+  "auth.displayName": "Access Key"
 }

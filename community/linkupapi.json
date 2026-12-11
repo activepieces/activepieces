@@ -137,6 +137,7 @@
   "actions.send_message.props.profileUrl.description": "LinkedIn profile URL of the recipient",
   "actions.send_message.props.profileUrl.displayName": "Profile URL",
   "auth.description": "Your LinkupAPI key, sent as the `x-api-key` header. Get it from https://app.linkupapi.com",
+  "auth.displayName": "API Key",
   "description": "LinkupAPI lets agents send messages, manage conversations, and automate outreach across every channel, for sales and recruitment.",
   "triggers.invitation_accepted.description": "Fires in real time when a connection request sent from the connected LinkedIn account is accepted. Registers a LinkupAPI webhook (≈10 credits/day per monitored account while active).",
   "triggers.invitation_accepted.displayName": "Invitation Accepted",

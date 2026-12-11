@@ -50,6 +50,7 @@
   "actions.get_employee_system_id.props.employmentStatuses.description": "Select one or more status",
   "actions.get_employee_system_id.props.employmentStatuses.displayName": "Employment Statuses",
   "auth.description": "Enter your OmniHR credentials to authenticate:",
+  "auth.displayName": "Connection",
   "auth.props.origin.description": "Your OmniHR origin URL",
   "auth.props.origin.displayName": "Origin",
   "auth.props.password.description": "Your OmniHR password",

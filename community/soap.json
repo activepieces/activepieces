@@ -7,6 +7,7 @@
   "actions.call_method.props.method.displayName": "Method",
   "actions.call_method.props.parsed.displayName": "Parsed",
   "actions.call_method.props.wsdl.displayName": "WSDL URL",
+  "auth.displayName": "Connection",
   "auth.props.customHeader.description": "Custom Header Content",
   "auth.props.customHeader.displayName": "Custom Header",
   "auth.props.password.description": "The WS Security password",

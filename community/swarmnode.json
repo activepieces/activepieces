@@ -31,5 +31,6 @@
   "actions.get-execution.description": "Gets AI Agent's execution details.",
   "actions.get-execution.displayName": "Get Execution",
   "actions.get-execution.props.jobId.displayName": "Agent Executor Job ID",
-  "auth.description": "You can obtain your API key from [Settings](https://app.swarmnode.ai/settings/api-keys/)."
+  "auth.description": "You can obtain your API key from [Settings](https://app.swarmnode.ai/settings/api-keys/).",
+  "auth.displayName": "API Key"
 }

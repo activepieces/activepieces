@@ -79,6 +79,7 @@
   "actions.searchCustomers.props.toDate.description": "End date in ISO-8601 format (e.g., 2024-12-31T23:59:59Z)",
   "actions.searchCustomers.props.toDate.displayName": "To Date",
   "auth.description": "\nTo get your Waitwhile API Key:\n\n1. Go to the [Integrations Settings](https://v2.waitwhile.com/account/integrations) page in your Waitwhile account\n2. Create a new API Key (or use an existing one)\n3. Copy the API Key and paste it here\n ",
+  "auth.displayName": "API Key",
   "description": "WaitWhile is an appointment scheduling and queue management platform.",
   "triggers.newOrUpdatedMessage.description": "Triggers when an SMS or EMAIL notification is created or its delivery status changes",
   "triggers.newOrUpdatedMessage.displayName": "New Or Updated Message",

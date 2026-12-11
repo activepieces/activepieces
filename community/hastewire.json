@@ -10,5 +10,6 @@
   "actions.humanize-text.props.style.options.options[value=formal].label": "formal",
   "actions.humanize-text.props.style.options.options[value=standard].label": "standard",
   "actions.humanize-text.props.text.displayName": "Input Text",
-  "auth.description": "You can obtain API key from [Settings](https://hastewire.com/humanizer/account/api-keys)."
+  "auth.description": "You can obtain API key from [Settings](https://hastewire.com/humanizer/account/api-keys).",
+  "auth.displayName": "API Key"
 }

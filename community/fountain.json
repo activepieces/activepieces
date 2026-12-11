@@ -92,6 +92,7 @@
   "actions.update_applicant.props.secure_data.description": "Secure data fields to update (key-value pairs like SSN, etc.)",
   "actions.update_applicant.props.secure_data.displayName": "Secure Data",
   "auth.description": "Enter your Fountain API key and base URL",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.description": "Enter your Fountain API key from Profile > Manage API Keys or Settings > Integrations & API Keys",
   "auth.props.apiKey.displayName": "API Key",
   "auth.props.baseUrl.description": "The base URL for your Fountain API (default: https://api.fountain.com). For example: us-2.fountain.com/api/v2",

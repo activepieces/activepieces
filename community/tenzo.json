@@ -1,4 +1,12 @@
 {
+  "auth[0].description": "Connect your Tenzo account using OAuth2. Supports both Authorization Code and Client Credentials flows.",
+  "auth[0].displayName": "Connection",
+  "auth[1].description": "API Key for Tenzo. Use \"Token\" prefix authentication method.",
+  "auth[1].displayName": "API Key",
+  "auth[2].description": "Use Application ID and API Secret Key for authentication.",
+  "auth[2].displayName": "App Credentials",
+  "auth[2].props.apiSecret.displayName": "API Secret Key",
+  "auth[2].props.appId.displayName": "Application ID",
   "description": "Extract data and insights from the Tenzo platform for sales, forecasting, and analytics.",
   "triggers.new_daily_forecast.description": "Triggers when there is a new daily forecast for a selected location.",
   "triggers.new_daily_forecast.displayName": "New Daily Forecast",

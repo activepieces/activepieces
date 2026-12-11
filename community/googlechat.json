@@ -45,6 +45,7 @@
   "actions.sendAMessage.props.text.displayName": "Message",
   "actions.sendAMessage.props.thread.description": "Select a thread to reply to, leave empty for new thread",
   "actions.sendAMessage.props.thread.displayName": "Thread",
+  "auth.displayName": "Connection",
   "description": "Google Chat is a messaging app that allows you to send and receive messages, create spaces, and more.",
   "triggers.newMention.description": "Triggers when a new mention is received in Google Chat.",
   "triggers.newMention.displayName": "New Mention",

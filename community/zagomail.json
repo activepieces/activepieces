@@ -29,6 +29,7 @@
   "actions.updateSubscriber.props.subsriberUid.description": "The ID of the subscriber you want to update.",
   "actions.updateSubscriber.props.subsriberUid.displayName": "Subscriber ID",
   "auth.description": "Please provide your application public key by generating one in your zagomail account settings or by directly visiting https://app.zagomail.com/user/api-keys/index.",
+  "auth.displayName": "Application Public Key",
   "description": "All-in-one email marketing and automation platform",
   "triggers.addedSubscriber.description": "Triggers when subscriber is signed up or confirmed.",
   "triggers.addedSubscriber.displayName": "Subscriber Added",

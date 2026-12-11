@@ -148,6 +148,7 @@
   "actions.findContact.props.searchQuery.description": "Search for contacts by name, email, or tax ID (optional)",
   "actions.findContact.props.searchQuery.displayName": "Search Query",
   "auth.description": "Quaderno API Key",
+  "auth.displayName": "API Key",
   "auth.props.account_name.description": "Your Quaderno account name https://<your_account_name>.quadernoapp.com/ (the subdomain part of your Quaderno URL) https://<your_account_name>.sandbox-quadernoapp.com/",
   "auth.props.account_name.displayName": "Account Name",
   "auth.props.api_key.description": "Your Quaderno Private API Key",

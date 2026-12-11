@@ -46,6 +46,7 @@
   "actions.split_pdf.props.remove.description": "Page numbers or ranges to remove (e.g., \"1\", \"2-5\", \"1, 3-5\")",
   "actions.split_pdf.props.remove.displayName": "Pages to Remove",
   "auth.description": "Get your API token from your dashboard by clicking API Tokens in the top right corner of your profile.",
+  "auth.displayName": "API Key",
   "description": "Merge and generate documents with dynamic data",
   "triggers.new_merged_document.description": "Triggers when a merged/populated document is created",
   "triggers.new_merged_document.displayName": "New Merged Document",

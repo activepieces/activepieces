@@ -929,5 +929,6 @@
   "actions.send_prompt.props.text.description": "Enter the beginning of your text and AI will complete it (e.g., \"The benefits of renewable energy are\")",
   "actions.send_prompt.props.text.displayName": "Text to Complete",
   "auth.description": "To get your TextCortex API key:\n1. Sign up for free at https://textcortex.com\n2. Go to your account settings\n3. Navigate to the API Key section\n4. Generate and copy your API key\n\nYour API key should start with 'gAAAAAB...'",
+  "auth.displayName": "API Key",
   "description": "AI-powered writing assistant for content creation, code generation, translations, and more using multiple AI models."
 }

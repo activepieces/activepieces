@@ -160,6 +160,7 @@
   "actions.update-record.props.record_type.options.options[value=shipmentMethods].label": "Shipment Methods",
   "actions.update-record.props.record_type.options.options[value=vendors].label": "Vendors",
   "auth.description": "\nIf you’d like to use your own custom Azure app instead of the default app, follow the [Azure app creation guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app#register-an-application),\n set the **Redirect URI** to {{redirectUrl}} and add the following **Dynamics 365 Business Central permissions** under **API permissions**:\n - Financials.ReadWrite.All\n - user_impersonation\n",
+  "auth.displayName": "Connection",
   "auth.props.cloud.description": "Select your Microsoft cloud environment.",
   "auth.props.cloud.displayName": "Cloud Environment",
   "auth.props.cloud.options.options[value=login.microsoftonline.com].label": "Commercial (Global)",

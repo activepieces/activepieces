@@ -37,5 +37,6 @@
   "actions.stop-timer.description": "Stops the currently running timer. Fails if no timer is currently active.",
   "actions.stop-timer.displayName": "Stop Timer",
   "auth.description": "You can find your API key by going to **Settings -> API** in Everhour.",
+  "auth.displayName": "API Key",
   "description": "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending."
 }

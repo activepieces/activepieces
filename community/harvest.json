@@ -164,5 +164,6 @@
   "actions.reports-uninvoiced.props.per_page.displayName": "Records per page",
   "actions.reports-uninvoiced.props.to.description": "Only report on time entries and expenses with a spent_date on or before the given date. (YYYY-MM-DD)",
   "actions.reports-uninvoiced.props.to.displayName": "To",
+  "auth.displayName": "Connection",
   "description": "Time Tracking Software with Invoicing"
 }

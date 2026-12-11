@@ -71,5 +71,6 @@
   "actions.getFile.props.fileId.description": "Select a file to retrieve its details.",
   "actions.getFile.props.fileId.displayName": "File",
   "auth.description": "Your VLM Run API Key",
+  "auth.displayName": "API Key",
   "description": "VLM Run is a visual AI platform that extracts data from images, videos, audio, and documents. It helps automate analysis workflows, such as object detection, transcription, image/audio analysis, and document parsing."
 }

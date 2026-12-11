@@ -86,6 +86,7 @@
   "actions.resolve_incident.props.resolution.description": "Optional resolution note. PagerDuty adds this to the resolve log entry.",
   "actions.resolve_incident.props.resolution.displayName": "Resolution",
   "auth.description": "PagerDuty REST API token from Integrations > API Access Keys. Activepieces sends it as Authorization: Token token=<API_KEY>.",
+  "auth.displayName": "PagerDuty API Key",
   "description": "Incident management workflows for PagerDuty REST API v2.",
   "triggers.incidentAcknowledged.description": "Triggers when an incident is acknowledged.",
   "triggers.incidentAcknowledged.displayName": "Incident Acknowledged",

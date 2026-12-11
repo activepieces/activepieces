@@ -69,6 +69,7 @@
   "actions.uploadFile.displayName": "Upload file",
   "actions.uploadFile.props.file.displayName": "File",
   "auth.description": "Dust authentication requires an API key.",
+  "auth.displayName": "Connection",
   "auth.props.apiKey.displayName": "API key",
   "auth.props.region.displayName": "Region",
   "auth.props.region.options.options[value=eu].label": "EU",

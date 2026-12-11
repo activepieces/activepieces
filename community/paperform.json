@@ -130,6 +130,7 @@
   "actions.updateSpace.props.name.displayName": "Space Name",
   "actions.updateSpace.props.spaceId.displayName": "Space",
   "auth.description": "Your Paperform API key. You can find this in your Paperform dashboard under Settings > Developer.",
+  "auth.displayName": "API Key",
   "triggers.new_form_submission.description": "Triggers when a completed form submission is received.",
   "triggers.new_form_submission.displayName": "New Form Submission",
   "triggers.new_form_submission.props.formId.displayName": "Form",

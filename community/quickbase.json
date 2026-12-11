@@ -92,6 +92,7 @@
   "actions.update_record.props.tableId.description": "Select the table",
   "actions.update_record.props.tableId.displayName": "Table",
   "auth.description": "\n## Quickbase Authentication Setup\n\n### 1. Get Your User Token\n- Log in to your Quickbase account\n- Go to **My Preferences** → **My User Information**\n- Click on **Manage User Tokens**\n- Click **New User Token**\n- Enter a name for your token and click **Create**\n- Copy the generated token (it will only be shown once)\n\n### 2. Required Permissions\nYour user token needs access to:\n- Read/write permissions for the apps and tables you want to use\n- Admin permissions for creating/deleting records (if needed)\n\n**Security Note:** Keep your user token secure - it provides access to your Quickbase data.\n",
+  "auth.displayName": "Connection",
   "auth.props.realmHostname.description": "Enter your Quickbase Realm Hostname (e.g., yourrealm.quickbase.com)",
   "auth.props.realmHostname.displayName": "Realm Hostname",
   "auth.props.userToken.description": "Enter your Quickbase User Token",

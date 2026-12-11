@@ -39,5 +39,6 @@
   "actions.encode_video.props.source.description": "Path or URL of the source video file in the storage you have configured for your service.",
   "actions.encode_video.props.source.displayName": "Source File",
   "auth.description": "Your Bearer Token from the slashed.cloud dashboard. Go to your service settings to find or generate it.",
+  "auth.displayName": "API Token",
   "description": "AV1 video encoding and transcoding via slashed.cloud."
 }
