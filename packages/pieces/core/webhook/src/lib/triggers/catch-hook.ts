@@ -247,21 +247,26 @@ export const catchWebhook = createTrigger({
       );
     }
     return [
-      redactVerifiedCredential(
+      redactVerifiedCredential({
         authenticationType,
-        context.propsValue.authFields ?? {},
-        context.payload
-      ),
+        authFields: context.propsValue.authFields ?? {},
+        payload: context.payload,
+      }),
     ];
   },
 });
 
-// The credential that just passed verification must not be stored in run history
-// or sample data. HMAC is left alone: its header holds a signature of this body,
-// not the shared secret.
 function redactVerifiedCredential<
   T extends { headers: Record<string, string> }
->(authenticationType: AuthType, authFields: DynamicPropsValue, payload: T): T {
+>({
+  authenticationType,
+  authFields,
+  payload,
+}: {
+  authenticationType: AuthType;
+  authFields: DynamicPropsValue;
+  payload: T;
+}): T {
   let headerToRedact: string | undefined;
   if (authenticationType === AuthType.BASIC) {
     headerToRedact = 'authorization';
