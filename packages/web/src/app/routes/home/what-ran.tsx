@@ -190,9 +190,10 @@ function shortWhen({ at, now }: { at: Date; now: Date }): string {
   if (days === 1) {
     return t('Tomorrow {time}', { time });
   }
-  const day = new Intl.DateTimeFormat(i18next.language, {
-    ...(days < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }),
-  }).format(at);
+  const day = new Intl.DateTimeFormat(
+    i18next.language,
+    days < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' },
+  ).format(at);
   return `${day} ${time}`;
 }
 
