@@ -4,7 +4,9 @@ import { authenticationSession } from '@/lib/authentication-session';
 
 const AgentsPage = () => (
   <Navigate
-    to={`${authenticationSession.appendProjectRoutePrefix('/flows')}?type=agent`}
+    to={`${authenticationSession.appendProjectRoutePrefix(
+      '/flows',
+    )}?type=agent`}
     replace
   />
 );

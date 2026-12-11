@@ -70,10 +70,9 @@ export const AutomationsEmptyState = ({
           {
             icon: <Upload />,
             title: isFlowPage ? t('Import a flow') : t('Import a table'),
-            description:
-              isFlowPage
-                ? t('Upload a flow exported as JSON.')
-                : t('Upload a table exported as JSON.'),
+            description: isFlowPage
+              ? t('Upload a flow exported as JSON.')
+              : t('Upload a table exported as JSON.'),
             onClick: onImport,
           },
         ]

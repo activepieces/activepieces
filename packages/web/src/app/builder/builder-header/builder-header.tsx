@@ -45,6 +45,7 @@ import {
 import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
 import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { RunStatus } from '@/features/flow-runs';
+import { FixWithAssistantButton } from '@/features/flow-runs/components/fix-with-assistant';
 import { FlowStatusToggle, flowHooks } from '@/features/flows';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
@@ -52,7 +53,6 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 import { NEW_FLOW_QUERY_PARAM } from '@/lib/route-utils';
-import { FixWithAssistantButton } from '@/features/flow-runs/components/fix-with-assistant';
 import { FlowVersionStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 

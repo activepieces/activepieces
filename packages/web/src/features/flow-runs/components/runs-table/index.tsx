@@ -33,8 +33,8 @@ import {
   useAuthorization,
   useIsPlatformAdmin,
 } from '@/hooks/authorization-hooks';
+import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
-import { assistantBridge, useAssistantAvailable } from '@/lib/assistant-bridge';
 import { useNewWindow } from '@/lib/navigation-utils';
 
 import { FailedRetryRunsDialog } from './failed-retry-runs-dialog';

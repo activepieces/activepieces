@@ -62,7 +62,7 @@ import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { ImportTableDialog } from '@/features/tables/components/import-table-dialog';
 import { TemplatesBrowseDialog } from '@/features/templates';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { assistantBridge, useAssistantAvailable } from '@/lib/assistant-bridge';
+import { assistantBridge, useAssistantAvailable } from '@/features/assistant-shim/assistant-bridge';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
@@ -269,9 +269,12 @@ const AutomationsPageContent = ({
     assistantBridge.ask({
       context: {
         kind: 'automations',
-        label: t('{count, plural, =1 {1 selected item} other {# selected items}}', {
-          count: selectedCount,
-        }),
+        label: t(
+          '{count, plural, =1 {1 selected item} other {# selected items}}',
+          {
+            count: selectedCount,
+          },
+        ),
         items: selectedItems.map((item) => ({
           id: item.id,
           name: item.name,

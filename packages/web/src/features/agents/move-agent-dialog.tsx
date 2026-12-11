@@ -87,7 +87,9 @@ export const MoveAgentDialog = ({
     >
       <DialogContent className="max-w-[460px]">
         <DialogHeader>
-          <DialogTitle>{t('Move {name} to another space', { name: agent.displayName })}</DialogTitle>
+          <DialogTitle>
+            {t('Move {name} to another space', { name: agent.displayName })}
+          </DialogTitle>
           <DialogDescription>
             {t('Pick where this agent should live.')}
           </DialogDescription>
