@@ -13,6 +13,9 @@ export const listAttachmentsAction = createAction({
 	description: 'Lists all attachments on a page.',
 	audience: 'human',
 	aiMetadata: { description: 'Lists the attachments on a Confluence page, returning their metadata including IDs. Use to enumerate a page\'s files or to find an attachment ID to feed into Download Attachment. Requires the page ID. Read-only and idempotent.', idempotent: true },
+	propertyGroups: [
+		{ key: 'page', display: 'section', label: 'Page', icon: 'file', props: ['spaceId', 'pageId'] },
+	],
 	props: {
 		spaceId: confluenceProps.spaceId({ required: true }),
 		pageId: confluenceProps.pageId({ required: true }),

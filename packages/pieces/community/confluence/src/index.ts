@@ -39,7 +39,7 @@ export const confluence = createPiece({
   auth: confluenceAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/confluence.png',
-  authors: ['geekyme', 'sanket-a11y'],
+  authors: ['geekyme', 'sanket-a11y', 'Talaljaber'],
   categories: [PieceCategory.CONTENT_AND_FILES],
   actions: [
     getPageContent,
@@ -66,6 +66,12 @@ export const confluence = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => (auth ? confluenceClient.baseUrl({ auth }) : ''),
       auth: confluenceAuth,
+      props: {
+        url: {
+          description: "Full URL, or a path relative to your Confluence site's /wiki address.",
+          placeholder: '/api/v2/pages',
+        },
+      },
       authMapping: async (auth) => {
         const authValue = auth.props;
         return {
