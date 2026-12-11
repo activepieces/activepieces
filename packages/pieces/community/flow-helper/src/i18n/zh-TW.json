@@ -1,15 +1,15 @@
 {
-  "Stop or fail a running flow, or get a link to the current run.": "Stop or fail a running flow, or get a link to the current run.",
+  "Stop or fail a running flow, or get a link to the current run.": "停止或失敗正在執行的流程，或取得目前執行的連結。",
   "Get Run Info": "Get Run Info",
   "Fail Flow": "Fail Flow",
   "Stop Flow": "Stop Flow",
-  "Gets this run's ID and a link to open it.": "Gets this run's ID and a link to open it.",
-  "Fails this step with your error message.": "Fails this step with your error message.",
-  "Ends the run at this step and marks it as succeeded.": "Ends the run at this step and marks it as succeeded.",
+  "Gets this run's ID and a link to open it.": "取得此執行的 ID 和可開啟它的連結。",
+  "Fails this step with your error message.": "以您的錯誤訊息使此步驟失敗。",
+  "Ends the run at this step and marks it as succeeded.": "在此步驟結束執行，並將其標記為成功。",
   "Markdown": "Markdown",
   "Error Message": "Error Message",
-  "Outputs this run's ID and a link that opens the run.": "Outputs this run's ID and a link that opens the run.",
-  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.",
-  "Shown as the step's error. Can include data from earlier steps.": "Shown as the step's error. Can include data from earlier steps.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "The run ends here and is marked as succeeded. Steps after this one do not run."
+  "Outputs this run's ID and a link that opens the run.": "輸出此執行的 ID 和可開啟該執行的連結。",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "執行會在此處失敗，後續步驟不會執行。如果已啟用新增錯誤處理器，只有此步驟會失敗。失敗分支會執行，而流程會繼續。",
+  "Shown as the step's error. Can include data from earlier steps.": "顯示為此步驟的錯誤。可包含來自較早步驟的資料。",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "執行會在此處結束，並標記為成功。此步驟之後的步驟不會執行。"
 }

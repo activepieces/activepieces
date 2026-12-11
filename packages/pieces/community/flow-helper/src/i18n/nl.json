@@ -1,15 +1,15 @@
 {
-  "Stop or fail a running flow, or get a link to the current run.": "Stop or fail a running flow, or get a link to the current run.",
+  "Stop or fail a running flow, or get a link to the current run.": "Stop of faal een actieve flow, of krijg een link naar de huidige run.",
   "Get Run Info": "Get Run Info",
   "Fail Flow": "Flow mislukt",
   "Stop Flow": "Stoppen met stroom",
-  "Gets this run's ID and a link to open it.": "Gets this run's ID and a link to open it.",
-  "Fails this step with your error message.": "Fails this step with your error message.",
-  "Ends the run at this step and marks it as succeeded.": "Ends the run at this step and marks it as succeeded.",
+  "Gets this run's ID and a link to open it.": "Haalt de ID van deze run op en een link om deze te openen.",
+  "Fails this step with your error message.": "Laat deze stap mislukken met je foutmelding.",
+  "Ends the run at this step and marks it as succeeded.": "Beëindigt de run bij deze stap en markeert deze als geslaagd.",
   "Markdown": "Markdown",
   "Error Message": "Fout bericht",
-  "Outputs this run's ID and a link that opens the run.": "Outputs this run's ID and a link that opens the run.",
-  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.",
-  "Shown as the step's error. Can include data from earlier steps.": "Shown as the step's error. Can include data from earlier steps.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "The run ends here and is marked as succeeded. Steps after this one do not run."
+  "Outputs this run's ID and a link that opens the run.": "Geeft de ID van deze run en een link die de run opent.",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "De run mislukt hier en latere stappen worden niet uitgevoerd. Als Error Handler toevoegen aan staat, mislukt alleen deze stap. De Failure-tak wordt uitgevoerd en de flow gaat verder.",
+  "Shown as the step's error. Can include data from earlier steps.": "Getoond als de fout van de stap. Kan gegevens van eerdere stappen bevatten.",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "De run eindigt hier en wordt gemarkeerd als geslaagd. Stappen na deze stap worden niet uitgevoerd."
 }

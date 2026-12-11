@@ -1,6 +1,6 @@
 {
   "Trust layer for AI agents. 271 quality-scored API capabilities: company verification across 27 countries, sanctions screening, IBAN/VAT validation, web intelligence, and more. Every result includes a quality score and audit trail.": "AI 代理人信任层，271种质量得分的 API 能力：27个国家的公司核查，制裁筛选，IBAN/增值税验证，以及网络情报等等。 每项结果都包括质量分数和审计线索。",
-  "Your Strale API key (starts with sk_live_). Get one free at https://strale.dev/signup — includes 2.00 EUR trial credits. Some actions (Search, Trust Profile) work without a key.": "Your Strale API key (starts with sk_live_). Get one free at https://strale.dev/signup — includes 2.00 EUR trial credits. Some actions (Search, Trust Profile) work without a key.",
+  "Your Strale API key (starts with sk_live_). Get one free at https://strale.dev/signup — includes 2.00 EUR trial credits. Some actions (Search, Trust Profile) work without a key.": "您的 Strale API 密钥（以 sk_live_ 开头）。可在 https://strale.dev/signup 免费获取一个——包含 2.00 EUR 试用额度。某些操作（搜索、Trust Profile）无需密钥即可工作。",
   "Search Capabilities": "搜索能力",
   "Execute Capability": "执行能力",
   "Check Balance": "支票余额",
@@ -23,8 +23,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Keyword or natural language description (e.g. \"validate IBAN\", \"company data Sweden\", \"sanctions check\")": "关键词或自然语言描述(例如\"验证IBAN\", \"公司数据瑞典\", \"制裁检查\")",
   "Filter results by category": "按类别筛选结果",
