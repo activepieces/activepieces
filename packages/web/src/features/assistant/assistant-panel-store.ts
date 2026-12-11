@@ -4,6 +4,11 @@ import { create } from 'zustand';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { safeStorage } from '@/lib/safe-storage';
 
+const STORAGE_KEY = 'assistant-panel';
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 560;
+const DEFAULTS: Saved = { open: false, width: 400, mode: 'ask' };
+
 function clampWidth(width: number): number {
   return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
 }
@@ -57,15 +62,10 @@ useChatPanel.subscribe((state, previous) => {
 });
 
 export const assistantPanelUtils = {
-  MIN_WIDTH: 360,
-  MAX_WIDTH: 560,
+  MIN_WIDTH,
+  MAX_WIDTH,
   clampWidth,
 };
-
-const STORAGE_KEY = 'assistant-panel';
-const MIN_WIDTH = 360;
-const MAX_WIDTH = 560;
-const DEFAULTS: Saved = { open: false, width: 400, mode: 'ask' };
 
 export type AssistantMode = 'ask' | 'do';
 

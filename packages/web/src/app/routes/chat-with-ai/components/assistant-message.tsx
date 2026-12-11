@@ -16,7 +16,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { AssistantToolBlock } from '@/features/assistant/assistant-tool-block';
+import { AssistantToolBlock } from '@/app/components/assistant/assistant-tool-block';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
 import {

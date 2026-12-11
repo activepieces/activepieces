@@ -11,10 +11,7 @@ import { ReactNode, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CardFooter } from '@/app/routes/chat-with-ai/components/chat-ui/card-footer';
-import {
-  ChatStatusIcon,
-  ChatStatusText,
-} from '@/app/routes/chat-with-ai/components/chat-ui/chat-status';
+import { ChatStatusIcon } from '@/app/routes/chat-with-ai/components/chat-ui/chat-status';
 import {
   StatusCard,
   StatusCardHeader,
@@ -24,8 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { ChatStatus } from '@/lib/statuses';
 
-import { assistantClientActions } from './assistant-client-actions';
-import { assistantHighlight } from './assistant-highlight';
+import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
+import { assistantHighlight } from '@/features/assistant/assistant-highlight';
 
 export function AssistantPlanCard({
   plan,
@@ -65,9 +62,9 @@ export function AssistantPlanCard({
                   {app.name}
                 </span>
                 {state === 'connected' ? (
-                  <ChatStatusText status={ChatStatus.DONE}>
+                  <StatusLabel status={ChatStatus.DONE}>
                     {t('Connected')}
-                  </ChatStatusText>
+                  </StatusLabel>
                 ) : (
                   <Button
                     size="xs"
@@ -154,9 +151,9 @@ export function AssistantRefusalCard({
         meta={refusal.reason}
       />
       {decision.state === 'approved' ? (
-        <ChatStatusText status={ChatStatus.DONE}>
+        <StatusLabel status={ChatStatus.DONE}>
           {t('Request sent')}
-        </ChatStatusText>
+        </StatusLabel>
       ) : (
         <DecisionFooter
           decision={decision}
@@ -233,7 +230,7 @@ export function AssistantProgressCard({
         title={finished ? progress.doneLabel ?? progress.label : progress.label}
         meta={t('{done} of {total}', { done, total: progress.total })}
         trailing={
-          <ChatStatusText status={finished ? ChatStatus.DONE : ChatStatus.WORKING} />
+          <StatusLabel status={finished ? ChatStatus.DONE : ChatStatus.WORKING} />
         }
       />
       <Progress value={(done / Math.max(progress.total, 1)) * 100} />
@@ -325,13 +322,13 @@ function RowItem({ row }: { row: Row }) {
 
 function DecisionStatus({ decision }: { decision: Decision }) {
   if (decision.state === 'approved') {
-    return <ChatStatusText status={ChatStatus.DONE}>{t('Applied')}</ChatStatusText>;
+    return <StatusLabel status={ChatStatus.DONE}>{t('Applied')}</StatusLabel>;
   }
   if (decision.state === 'rejected') {
-    return <ChatStatusText status={ChatStatus.STOPPED}>{t('Cancelled')}</ChatStatusText>;
+    return <StatusLabel status={ChatStatus.STOPPED}>{t('Cancelled')}</StatusLabel>;
   }
   if (decision.state === 'working') {
-    return <ChatStatusText status={ChatStatus.WORKING} />;
+    return <StatusLabel status={ChatStatus.WORKING} />;
   }
   return null;
 }
@@ -353,6 +350,21 @@ function DecisionFooter({
       leading={{ label: cancelLabel ?? t('Cancel'), onClick: decision.reject }}
       primary={{ label: primary, onClick: decision.approve, destructive }}
     />
+  );
+}
+
+function StatusLabel({
+  status,
+  children,
+}: {
+  status: ChatStatus;
+  children?: ReactNode;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-gray-11">
+      <ChatStatusIcon status={status} />
+      {children}
+    </span>
   );
 }
 

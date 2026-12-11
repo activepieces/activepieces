@@ -13,7 +13,7 @@ export function useRunsAssistantContext() {
     label: t('Runs'),
     filters: {
       status: statuses.map(statusLabel).join(', '),
-      flow: flows.length > 0 ? t('{count} flows', { count: flows.length }) : '',
+      flow: flows.length > 0 ? t('{count, plural, =1 {1 flow} other {# flows}}', { count: flows.length }) : '',
       after: params.get('createdAfter') ? t('Date range') : '',
     },
   });

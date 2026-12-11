@@ -3,7 +3,7 @@ import { t } from 'i18next';
 import { ChatStatusIcon } from '@/app/routes/chat-with-ai/components/chat-ui/chat-status';
 import { ChatStatus } from '@/lib/statuses';
 
-import { useAssistantTasks } from './assistant-tasks';
+import { useAssistantTasks } from '@/features/assistant/assistant-tasks';
 
 export function AssistantTaskChip() {
   const tasks = useAssistantTasks();

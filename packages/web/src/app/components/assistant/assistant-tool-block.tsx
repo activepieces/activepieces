@@ -23,10 +23,10 @@ import {
   ResultsInput,
   StoryInput,
 } from './assistant-cards';
-import { assistantClientActions } from './assistant-client-actions';
+import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
 import { AssistantReviewBar } from './assistant-review-bar';
-import { assistantTasks } from './assistant-tasks';
-import { assistantTools } from './assistant-tools';
+import { assistantTasks } from '@/features/assistant/assistant-tasks';
+import { assistantTools } from '@/features/assistant/assistant-tools';
 
 export function AssistantToolBlock({
   part,

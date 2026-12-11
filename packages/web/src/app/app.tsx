@@ -7,8 +7,10 @@ import { EmbeddingProvider } from '@/components/providers/embed-provider';
 import TelemetryProvider from '@/components/providers/telemetry-provider';
 import { ThemeProvider } from '@/components/providers/theme-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { AssistantPanelViewProvider } from '@/features/assistant/assistant-panel';
 import { RefreshAnalyticsProvider } from '@/features/platform-admin';
 
+import { AssistantPanelView } from './components/assistant/assistant-panel-view';
 import { EmbeddingAnalyticsLoader } from './components/embedding-analytics-loader';
 import { EmbeddingFontLoader } from './components/embedding-font-loader';
 import { GlobalErrorBoundary } from './components/global-error-boundary';
@@ -29,10 +31,12 @@ export function App() {
                 <TelemetryProvider>
                   <TooltipProvider>
                     <ThemeProvider storageKey="vite-ui-theme">
-                      <React.Fragment key={i18n.language}>
-                        <ApRouter />
-                        <ApErrorDialog />
-                      </React.Fragment>
+                      <AssistantPanelViewProvider view={AssistantPanelView}>
+                        <React.Fragment key={i18n.language}>
+                          <ApRouter />
+                          <ApErrorDialog />
+                        </React.Fragment>
+                      </AssistantPanelViewProvider>
                     </ThemeProvider>
                   </TooltipProvider>
                 </TelemetryProvider>

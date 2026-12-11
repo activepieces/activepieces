@@ -2,15 +2,22 @@ import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
-import { queryClient } from '@/app/query-client';
 import { api } from '@/lib/api';
 
 import { assistantHighlight } from './assistant-highlight';
 
-function bindNavigate(next: Navigate): () => void {
-  navigate = next;
+function bind({
+  navigate: nextNavigate,
+  refreshData,
+}: {
+  navigate: Navigate;
+  refreshData: RefreshData;
+}): () => void {
+  navigate = nextNavigate;
+  refreshAll = refreshData;
   return () => {
-    if (navigate === next) navigate = null;
+    if (navigate === nextNavigate) navigate = null;
+    if (refreshAll === refreshData) refreshAll = null;
   };
 }
 
@@ -140,13 +147,13 @@ async function undo(checkpointId: string): Promise<boolean> {
     .then(() => true)
     .catch(() => false);
   if (restored) {
-    await queryClient.invalidateQueries().catch(() => undefined);
+    await refresh();
   }
   return restored;
 }
 
 async function refresh(): Promise<void> {
-  await queryClient.invalidateQueries().catch(() => undefined);
+  await refreshAll?.().catch(() => undefined);
 }
 
 function currentPath(): string {
@@ -188,6 +195,7 @@ function isClientTool(name: string): boolean {
 }
 
 let navigate: Navigate | null = null;
+let refreshAll: RefreshData | null = null;
 let settingOpener: SettingOpener | null = null;
 const dialogs = new Map<string, (prefill: Record<string, unknown>) => void>();
 
@@ -204,7 +212,7 @@ const CLIENT_TOOLS = {
 const CLIENT_TOOL_NAMES = new Set<string>(Object.values(CLIENT_TOOLS));
 
 export const assistantClientActions = {
-  bindNavigate,
+  bind,
   registerSettingOpener,
   registerDialog,
   run,
@@ -215,4 +223,5 @@ export const assistantClientActions = {
 };
 
 type Navigate = (to: string) => void;
+type RefreshData = () => Promise<void>;
 type SettingOpener = (id: string) => boolean;

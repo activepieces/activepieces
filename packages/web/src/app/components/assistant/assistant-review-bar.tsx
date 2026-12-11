@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 
-import { useAssistantPanel } from './assistant-panel-store';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 
 export function AssistantReviewBar({
   label,
