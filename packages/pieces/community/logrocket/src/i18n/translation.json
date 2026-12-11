@@ -1,5 +1,6 @@
 {
   "Get AI-generated summaries of user sessions to understand customer behavior and troubleshoot issues faster.": "Get AI-generated summaries of user sessions to understand customer behavior and troubleshoot issues faster.",
+  "API Key": "API Key",
   "\nTo get your LogRocket API key:\n\n1. **Login to your LogRocket Dashboard**\n2. **Go to Settings > General Settings**\n3. **Copy your API key** from the API Key section\n4. **Paste it here**\n\nYour API key is used to authenticate requests to the LogRocket API.\n  ": "\nTo get your LogRocket API key:\n\n1. **Login to your LogRocket Dashboard**\n2. **Go to Settings > General Settings**\n3. **Copy your API key** from the API Key section\n4. **Paste it here**\n\nYour API key is used to authenticate requests to the LogRocket API.\n  ",
   "Request Highlights": "Request Highlights",
   "Identify User": "Identify User",
