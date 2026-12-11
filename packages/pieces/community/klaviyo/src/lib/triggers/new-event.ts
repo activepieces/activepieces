@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   Store,
   TriggerStrategy,
@@ -29,6 +30,10 @@ export const newEventTrigger = createTrigger({
     description: 'Fires once per new Klaviyo event of the chosen metric, optionally only for one profile, by polling events by their event time with a 10-minute look-back and de-duplicating by event ID. Events back-dated by more than 10 minutes when they reach Klaviyo are not caught; when more than 5,000 events land within 10 minutes, back-dated events older than the newest 5,000 are not caught either.',
   },
   props: {
+    window_info: Property.MarkDown({
+      value: 'Events dated more than 10 minutes before Klaviyo receives them are missed.',
+      variant: MarkdownVariant.INFO,
+    }),
     metric_id: Property.Dropdown({
       displayName: 'Metric',
       description: 'The event type to watch. Listing metrics needs a Private API Key connection.',
@@ -40,7 +45,7 @@ export const newEventTrigger = createTrigger({
     }),
     profile_id: Property.ShortText({
       displayName: 'Profile ID',
-      description: 'Optional. Only fire for events of this profile.',
+      description: "Only fire for this profile's events. Find it with Find Profile by Email/Phone.",
       required: false,
     }),
   },
