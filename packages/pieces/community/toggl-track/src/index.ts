@@ -53,7 +53,7 @@ export const togglTrack = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/toggl-track.png',
   categories: [PieceCategory.PRODUCTIVITY],
-  authors: ["Pranith124", "onyedikachi-david"],
+  authors: ["Pranith124", "onyedikachi-david", "Talaljaber"],
   actions: [
     createClient,
     createProject,
