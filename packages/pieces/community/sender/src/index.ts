@@ -37,6 +37,12 @@ export const sender = createPiece({
     createCustomApiCallAction({
       auth: senderAuth,
       baseUrl: () => senderClient.baseUrl(),
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${senderClient.baseUrl()}`,
+          placeholder: '/subscribers',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.secret_text}`,
       }),

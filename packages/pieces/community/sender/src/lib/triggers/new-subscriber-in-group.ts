@@ -12,7 +12,7 @@ export const newSubscriberInGroupTrigger = createTrigger({
   outputSchema: senderSubscriberTriggerOutputSchema,
   classification: 'READ',
   displayName: 'New Subscriber in Group',
-  description: 'Fires when a subscriber is added to a specific group/list',
+  description: 'Fires when a subscriber joins a specific group',
   aiMetadata: {
     description: 'Fires when a subscriber is added to one specific group/list (identified by group ID) in the connected Sender account, representing that contact joining the monitored group.',
   },
@@ -20,7 +20,8 @@ export const newSubscriberInGroupTrigger = createTrigger({
   props: {
     groupId: Property.ShortText({
       displayName: 'Group ID',
-      description: 'The ID of the group to monitor',
+      description: 'Find it with a Custom API Call to /groups (the id field).',
+      placeholder: 'eZVD4w',
       required: true,
     }),
   },
