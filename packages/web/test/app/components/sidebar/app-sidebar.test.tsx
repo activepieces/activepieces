@@ -6,7 +6,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppSidebar } from '@/app/components/sidebar/app-sidebar';
+import {
+  AppSidebar,
+  ShellSidebarProvider,
+} from '@/app/components/sidebar/app-sidebar';
 
 const rail = vi.hoisted(() => ({
   open: false,
@@ -87,10 +90,6 @@ vi.mock('@/app/components/sidebar/app-nav', () => ({
   AppFooterNav: () => null,
 }));
 
-vi.mock('@/app/components/sidebar/mobile-sidebar-bar', () => ({
-  MobileSidebarBar: () => null,
-}));
-
 vi.mock('@/app/components/sidebar/platform', () => ({
   PlatformNav: () => null,
 }));
@@ -136,7 +135,9 @@ describe('AppSidebar in the admin console', () => {
 function renderSidebar() {
   return render(
     <MemoryRouter initialEntries={['/platform/projects']}>
-      <AppSidebar mode="platform" />
+      <ShellSidebarProvider>
+        <AppSidebar mode="platform" />
+      </ShellSidebarProvider>
     </MemoryRouter>,
   );
 }

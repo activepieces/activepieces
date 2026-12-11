@@ -7,7 +7,13 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { RefreshCw, X } from 'lucide-react';
-import React, { Suspense, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
@@ -30,6 +36,7 @@ import {
   useInviteOffer,
 } from '@/features/members';
 import { templatesHooks } from '@/features/templates';
+import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -114,6 +121,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const pageRef = usePageScrollReset();
   const assistantInBuilderColumn = useAssistantInSharedColumn() && isBuilder;
   useAssistantShortcut(assistantAvailable && !embedded);
+  useEffect(() => layoutMove.watchKeyPresses(), []);
 
   if (isPlatform && !isPlatformAdmin) {
     return <Navigate to="/" replace />;

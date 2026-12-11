@@ -3,19 +3,22 @@ import { create } from 'zustand';
 
 import { safeStorage } from '@/lib/safe-storage';
 
+const STORAGE_KEY = 'assistant-panel';
+const MIN_WIDTH = 360;
+const MAX_WIDTH = 560;
+const DEFAULT_WIDTH = 400;
+
 function clampWidth(width: number): number {
   return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
 }
 
 function readSaved(): Saved {
   const saved = safeStorage.readJson({ area: 'local', key: STORAGE_KEY });
-  if (!isObject(saved)) return DEFAULTS;
+  if (!isObject(saved)) return { open: false, width: DEFAULT_WIDTH };
   return {
     open: saved.open === true,
     width:
-      typeof saved.width === 'number'
-        ? clampWidth(saved.width)
-        : DEFAULTS.width,
+      typeof saved.width === 'number' ? clampWidth(saved.width) : DEFAULT_WIDTH,
   };
 }
 
@@ -43,15 +46,10 @@ export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
 });
 
 export const assistantPanelUtils = {
-  MIN_WIDTH: 360,
-  MAX_WIDTH: 560,
+  MIN_WIDTH,
+  MAX_WIDTH,
   clampWidth,
 };
-
-const STORAGE_KEY = 'assistant-panel';
-const MIN_WIDTH = 360;
-const MAX_WIDTH = 560;
-const DEFAULTS: Saved = { open: false, width: 400 };
 
 type Saved = { open: boolean; width: number };
 
