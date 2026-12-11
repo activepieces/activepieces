@@ -9,7 +9,7 @@ export const makePredictionAction = createAction({
 	outputSchema: makePredictionOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Make Prediction',
-	description: 'Run Flowise Predict',
+	description: 'Send a question to a Flowise chatflow and get its answer.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -17,26 +17,36 @@ export const makePredictionAction = createAction({
 		idempotent: false,
 	},
 	auth: flowiseAuth,
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Send to', icon: 'send', props: ['chatflow_id'] },
+		{ key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['input'] },
+	],
 	props: {
 		chatflow_id: Property.ShortText({
 			displayName: 'Chatflow ID',
-			description: 'Enter the Chatflow ID',
+			description: 'Open the chatflow in Flowise and copy the last part of its URL.',
+			placeholder: '3c9e7d2a-1b4f-4e8a-9d6c-5f2b8a7e1c04',
 			required: true,
 		}),
 		input: Property.ShortText({
-			displayName: 'Input/Question',
-			description: 'Enter the Input/Question',
+			displayName: 'Question',
+			description: "Sent to the chatflow as the user's message.",
+			placeholder: 'What is your refund policy?',
 			required: true,
 		}),
 		history: Property.Json({
-			displayName: 'History',
-			description: 'Enter the History',
+			displayName: 'Chat History',
+			description:
+				'Earlier messages, e.g. [{"role": "userMessage", "content": "Hi"}]. Bot replies use "apiMessage".',
 			required: false,
+			advanced: true,
 		}),
 		overrideConfig: Property.Json({
 			displayName: 'Override Config',
-			description: 'Enter the Override Config',
+			description:
+				'Settings to override, e.g. {"sessionId": "abc"}. Other settings must be allowed in Flowise under Settings → Configuration → Security.',
 			required: false,
+			advanced: true,
 		}),
 	},
 	async run(ctx) {
