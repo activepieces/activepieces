@@ -5,6 +5,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
+  Boxes,
   Layers,
   Link2,
   ListFilter,
@@ -46,6 +47,8 @@ export const AutomationsFilters = ({
   onMadeByAssistantChange,
   showTypes,
   showMadeByAssistant,
+  spaceOptions,
+  onSpaceFilterChange,
   ownerOptions,
   showOwner,
   connections,
@@ -67,9 +70,22 @@ export const AutomationsFilters = ({
     };
   });
 
+  const spaceControl =
+    spaceOptions.length > 1 ? (
+      <MultiSelectFilter
+        label={t('Space')}
+        icon={<Boxes />}
+        options={spaceOptions}
+        selectedValues={filters.spaceFilter}
+        onChange={onSpaceFilterChange}
+        searchable
+      />
+    ) : null;
+
   const filterControls =
     kind === 'automations' ? (
       <>
+        {spaceControl}
         {showTypes && (
           <MultiSelectFilter
             label={t('Type')}
@@ -118,16 +134,19 @@ export const AutomationsFilters = ({
             size="sm"
             pressed={filters.madeByAssistant}
             onPressedChange={onMadeByAssistantChange}
-            className="justify-start"
+            className="justify-start data-[state=on]:border-gray-8 data-[state=on]:bg-gray-4"
           >
             <Sparkles />
             {t('Made by Assistant')}
           </Toggle>
         )}
       </>
-    ) : null;
+    ) : (
+      spaceControl
+    );
 
   const activeCount =
+    filters.spaceFilter.length +
     filters.typeFilter.length +
     (filters.madeByAssistant ? 1 : 0) +
     filters.statusFilter.length +
@@ -208,6 +227,8 @@ type AutomationsFiltersProps = {
   onMadeByAssistantChange: (value: boolean) => void;
   showTypes: boolean;
   showMadeByAssistant: boolean;
+  spaceOptions: { value: string; label: string }[];
+  onSpaceFilterChange: (value: string[]) => void;
   ownerOptions: { value: string; label: string; icon?: ReactNode }[];
   showOwner: boolean;
   connections: AppConnectionWithoutSensitiveData[] | undefined;

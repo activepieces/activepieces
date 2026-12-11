@@ -45,20 +45,7 @@ import { AutomationsPageKind, AutomationsSort, ListItem } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export function automationsItemHref(item: ListItem): string {
-  switch (item.type) {
-    case 'flow':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/flows/${item.id}`,
-      );
-    case 'table':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/tables/${item.id}`,
-      );
-    case 'agent':
-      return authenticationSession.appendProjectRoutePrefix(
-        `/agents/${item.id}`,
-      );
-  }
+  return `/projects/${item.data.projectId}/${ITEM_PATHS[item.type]}/${item.id}`;
 }
 
 export const AutomationsTable = ({
@@ -81,6 +68,8 @@ export const AutomationsTable = ({
   onOpen,
   renderActions,
   emptyState,
+  spaceName,
+  isForeign,
 }: AutomationsTableProps) => {
   const folderNames = new Map(folders.map((f) => [f.id, f.displayName]));
   const SortIcon = SORT_ICONS[sort];
@@ -88,6 +77,7 @@ export const AutomationsTable = ({
   const colCount =
     3 +
     (columns.folder ? 1 : 0) +
+    (columns.space ? 1 : 0) +
     (!isTables && columns.owner ? 1 : 0) +
     (isTables ? 0 : 1);
 
@@ -125,6 +115,9 @@ export const AutomationsTable = ({
                 <SortIcon className="size-3.5" />
               </button>
             </TableHead>
+            {columns.space && (
+              <TableHead className={FIT_HEAD}>{t('Space')}</TableHead>
+            )}
             {columns.folder && (
               <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
             )}
@@ -166,11 +159,11 @@ export const AutomationsTable = ({
                     className="relative h-11 border-gray-6 hover:bg-gray-2 data-[state=selected]:bg-accent-3"
                   >
                     <TableCell className="w-10 pl-4">
-                      <Checkbox
-                        className="relative z-10"
-                        aria-label={t('Select {name}', { name: item.name })}
-                        checked={selected}
-                        onCheckedChange={() => onToggleItem(item)}
+                      <RowCheckbox
+                        item={item}
+                        selected={selected}
+                        foreign={isForeign(item)}
+                        onToggle={() => onToggleItem(item)}
                       />
                     </TableCell>
                     <TableCell className="w-full max-w-0 px-2 py-1.5">
@@ -191,6 +184,14 @@ export const AutomationsTable = ({
                         }
                       />
                     </TableCell>
+                    {columns.space && (
+                      <TableCell className="px-2 text-gray-11">
+                        <TruncatedText
+                          text={spaceName(item)}
+                          className="max-w-32"
+                        />
+                      </TableCell>
+                    )}
                     {columns.folder && (
                       <TableCell className="px-2 text-gray-11">
                         <TruncatedText
@@ -247,11 +248,12 @@ export const AutomationsTable = ({
                   data-state={selected ? 'selected' : undefined}
                   className="relative flex items-start gap-3 border-b border-gray-6 px-4 py-3 data-[state=selected]:bg-accent-3"
                 >
-                  <Checkbox
-                    className="relative z-10 mt-0.5"
-                    aria-label={t('Select {name}', { name: item.name })}
-                    checked={selected}
-                    onCheckedChange={() => onToggleItem(item)}
+                  <RowCheckbox
+                    item={item}
+                    selected={selected}
+                    foreign={isForeign(item)}
+                    onToggle={() => onToggleItem(item)}
+                    className="mt-0.5"
                   />
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <NameCell
@@ -263,6 +265,14 @@ export const AutomationsTable = ({
                       compact
                     />
                     <div className="flex min-w-0 items-center gap-2 text-xs text-gray-11">
+                      {columns.space && (
+                        <>
+                          <span className="min-w-0 truncate">
+                            {spaceName(item)}
+                          </span>
+                          <span aria-hidden>·</span>
+                        </>
+                      )}
                       {columns.folder && (
                         <>
                           <span className="min-w-0 truncate">
@@ -389,6 +399,41 @@ export function NameCell({
         </div>
       )}
     </div>
+  );
+}
+
+function RowCheckbox({
+  item,
+  selected,
+  foreign,
+  onToggle,
+  className,
+}: {
+  item: ListItem;
+  selected: boolean;
+  foreign: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  const checkbox = (
+    <Checkbox
+      className={cn('relative z-10', className)}
+      aria-label={t('Select {name}', { name: item.name })}
+      checked={selected}
+      disabled={foreign}
+      onCheckedChange={onToggle}
+    />
+  );
+  if (!foreign) return checkbox;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={cn('relative z-10 inline-flex', className)}>
+          {checkbox}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{t('Open its space to change it')}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -536,6 +581,11 @@ function sortActionLabel(sort: AutomationsSort): string {
   }
 }
 
+const ITEM_PATHS = {
+  flow: 'flows',
+  table: 'tables',
+  agent: 'agents',
+} as const satisfies Record<ListItem['type'], string>;
 const HEAD = 'px-2 text-xs font-medium text-gray-11';
 const FIT_HEAD = cn(HEAD, 'w-px whitespace-nowrap');
 const ARIA_SORT = {
@@ -558,7 +608,7 @@ type AutomationsTableProps = {
   items: ListItem[];
   isLoading: boolean;
   folders: FolderDto[];
-  columns: { folder: boolean; owner: boolean; type: boolean };
+  columns: { folder: boolean; owner: boolean; type: boolean; space: boolean };
   owners: Map<string, OwnerInfo>;
   headerState: boolean | 'indeterminate';
   isSelected: (item: ListItem) => boolean;
@@ -573,4 +623,6 @@ type AutomationsTableProps = {
   onOpen: (item: ListItem, event: React.MouseEvent) => void;
   renderActions: (item: ListItem) => ReactNode;
   emptyState?: ReactNode;
+  spaceName: (item: ListItem) => string;
+  isForeign: (item: ListItem) => boolean;
 };

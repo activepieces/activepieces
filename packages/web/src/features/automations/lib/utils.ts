@@ -110,6 +110,24 @@ function isMadeByAssistant(item: ListItem): boolean {
   );
 }
 
+function spacesToShow({
+  currentProjectId,
+  spaceFilter,
+}: {
+  currentProjectId: string;
+  spaceFilter: string[];
+}): { current: boolean; others: string[] } {
+  if (spaceFilter.length === 0) {
+    return { current: true, others: [] };
+  }
+  return {
+    current: spaceFilter.includes(currentProjectId),
+    others: spaceFilter
+      .filter((id) => id !== currentProjectId)
+      .slice(0, MAX_OTHER_SPACES),
+  };
+}
+
 function countByFolder(items: ListItem[]): Map<string, number> {
   return items.reduce((counts, item) => {
     if (item.folderId) {
@@ -126,7 +144,8 @@ function hasActiveFilters(filters: AutomationsFilters): boolean {
     filters.connectionFilter.length > 0 ||
     filters.ownerFilter.length > 0 ||
     filters.typeFilter.length > 0 ||
-    filters.madeByAssistant
+    filters.madeByAssistant ||
+    filters.spaceFilter.length > 0
   );
 }
 
@@ -190,6 +209,7 @@ function paginate<T>({
 }
 
 const NAME_SORT_LOCALE = 'en';
+const MAX_OTHER_SPACES = 10;
 const FAVORITES_PARAM_VALUE = 'favorites';
 
 export const automationsUtils = {
@@ -200,6 +220,7 @@ export const automationsUtils = {
   countByFolder,
   filterItems,
   isMadeByAssistant,
+  spacesToShow,
   hasActiveFilters,
   nextSort,
   parseFolderView,

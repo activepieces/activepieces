@@ -32,6 +32,8 @@ export function useAutomationsFilters() {
     [typeKey],
   );
   const madeByAssistant = searchParams.get(MADE_BY_PARAM) === MADE_BY_ASSISTANT;
+  const spaceKey = searchParams.getAll(SPACE_PARAM).join('\0');
+  const spaceFilter = useMemo(() => splitKey(spaceKey), [spaceKey]);
   const folderParam =
     searchParams.get(FOLDER_PARAM) ?? searchParams.get(LEGACY_FOLDER_PARAM);
   const folderView = useMemo(
@@ -98,6 +100,12 @@ export function useAutomationsFilters() {
     [updateParams],
   );
 
+  const setSpaceFilter = useCallback(
+    (value: string[]) =>
+      updateParams({ [SPACE_PARAM]: value.length > 0 ? value : null }),
+    [updateParams],
+  );
+
   const setMadeByAssistant = useCallback(
     (value: boolean) =>
       updateParams({ [MADE_BY_PARAM]: value ? MADE_BY_ASSISTANT : null }),
@@ -134,6 +142,7 @@ export function useAutomationsFilters() {
     ownerFilter,
     typeFilter,
     madeByAssistant,
+    spaceFilter,
   };
 
   const clearAllFilters = useCallback(() => {
@@ -150,6 +159,7 @@ export function useAutomationsFilters() {
     setOwnerFilter,
     setTypeFilter,
     setMadeByAssistant,
+    setSpaceFilter,
     folderView,
     setFolderView,
     sort,
@@ -188,6 +198,7 @@ const SORT_PARAM = 'sort';
 const TYPE_PARAM = 'type';
 const MADE_BY_PARAM = 'made';
 const MADE_BY_ASSISTANT = 'assistant';
+const SPACE_PARAM = 'space';
 
 const FILTER_PARAMS = [
   SEARCH_PARAM,
@@ -196,4 +207,5 @@ const FILTER_PARAMS = [
   OWNER_PARAM,
   TYPE_PARAM,
   MADE_BY_PARAM,
+  SPACE_PARAM,
 ] as const;

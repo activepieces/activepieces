@@ -68,6 +68,7 @@ const noFilters: AutomationsFilters = {
   ownerFilter: [],
   typeFilter: [],
   madeByAssistant: false,
+  spaceFilter: [],
 };
 
 function render({
@@ -153,6 +154,17 @@ describe('useAutomationsData', () => {
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.items.map((item) => item.id)).toEqual(['agent_1']);
+  });
+
+  it('adds the other spaces picked in the Space filter', async () => {
+    const { result } = render({
+      filters: { ...noFilters, spaceFilter: ['test_project', 'other_space'] },
+    });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(listFlows.mock.calls.map((call) => call[0].projectId)).toEqual(
+      expect.arrayContaining(['test_project', 'other_space']),
+    );
+    expect(result.current.totalItems).toBe(50);
   });
 
   it('does not list agents when they are not visible', async () => {

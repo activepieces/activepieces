@@ -38,4 +38,5 @@ export type AutomationsFilters = {
   ownerFilter: string[];
   typeFilter: AutomationType[];
   madeByAssistant: boolean;
+  spaceFilter: string[];
 };

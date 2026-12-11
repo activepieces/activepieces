@@ -1,6 +1,7 @@
 import { FlowStatus } from '@activepieces/shared';
 import {
   keepPreviousData,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -69,9 +70,14 @@ export function useAutomationsData({
     !isTables && agentsVisible && wantsType('agent') && !flowOnlyFilters;
 
   const serverFolderId = automationsUtils.serverFolderId(effectiveView);
-  const nameSort = sort === 'default' ? undefined : 'NAME';
-  const order =
-    sort === 'name-asc' ? 'ASC' : sort === 'name-desc' ? 'DESC' : undefined;
+  const spaces = automationsUtils.spacesToShow({
+    currentProjectId: projectId,
+    spaceFilter: filters.spaceFilter,
+  });
+  const otherSpaceIds =
+    effectiveView.type === 'all' || effectiveView.type === 'favorites'
+      ? spaces.others
+      : [];
 
   const primaryQuery = useQuery({
     queryKey: [
@@ -83,43 +89,18 @@ export function useAutomationsData({
       filters.connectionFilter,
       sort,
     ],
-    queryFn: async (): Promise<ListItem[]> => {
-      if (!isTables) {
-        const flows = await flowsApi.list({
-          projectId,
-          folderId: serverFolderId,
-          limit: ROOT_ITEMS_LIMIT,
-          cursor: undefined,
-          name: filters.searchTerm || undefined,
-          status:
-            filters.statusFilter.length > 0
-              ? filters.statusFilter.filter(isFlowStatus)
-              : undefined,
-          connectionExternalIds:
-            filters.connectionFilter.length > 0
-              ? filters.connectionFilter
-              : undefined,
-          sortBy: nameSort,
-          order,
-          summary: true,
-        });
-        return flows.data.map(automationsUtils.flowToItem);
-      }
-      const tables = await tablesApi.list({
+    queryFn: () =>
+      listPrimary({
         projectId,
+        isTables,
         folderId: serverFolderId,
-        limit: ROOT_ITEMS_LIMIT,
-        cursor: undefined,
-        name: filters.searchTerm || undefined,
-        sortBy: nameSort,
-        order,
-      });
-      return tables.data.map(automationsUtils.tableToItem);
-    },
+        filters,
+        sort,
+      }),
     staleTime: STALE_TIME,
     refetchOnMount: 'always',
     placeholderData: keepPreviousData,
-    enabled: withFlows,
+    enabled: withFlows && spaces.current,
   });
 
   const agentsQuery = useQuery({
@@ -130,18 +111,69 @@ export function useAutomationsData({
     },
     staleTime: STALE_TIME,
     refetchOnMount: 'always',
-    enabled: withAgents,
+    enabled: withAgents && spaces.current,
   });
 
-  const primaryItems = withFlows ? primaryQuery.data : EMPTY;
-  const agentItems = withAgents ? agentsQuery.data : EMPTY;
+  const otherQueries = useQueries({
+    queries: otherSpaceIds.map((otherId) => ({
+      queryKey: [
+        'automations-other-space',
+        otherId,
+        kind,
+        withFlows,
+        withAgents,
+        filters.searchTerm,
+        filters.statusFilter,
+        filters.connectionFilter,
+        sort,
+      ],
+      queryFn: async (): Promise<ListItem[]> => {
+        const [primary, agents] = await Promise.all([
+          withFlows
+            ? listPrimary({
+                projectId: otherId,
+                isTables,
+                folderId: undefined,
+                filters,
+                sort,
+              })
+            : EMPTY,
+          withAgents
+            ? automationsAgentsApi
+                .listAll({ projectId: otherId })
+                .then((list) => list.map(automationsUtils.agentToItem))
+            : EMPTY,
+        ]);
+        return [...primary, ...agents];
+      },
+      staleTime: STALE_TIME,
+    })),
+    combine: combineOtherSpaces,
+  });
+
+  const primaryItems =
+    withFlows && spaces.current ? primaryQuery.data : EMPTY;
+  const currentAgents =
+    withAgents && spaces.current ? agentsQuery.data : EMPTY;
+  const otherItems = otherQueries.items;
+  const agentItems = useMemo(
+    () => [
+      ...(currentAgents ?? []),
+      ...otherItems.filter((item) => item.type === 'agent'),
+    ],
+    [currentAgents, otherItems],
+  );
+  const otherPrimary = useMemo(
+    () => otherItems.filter((item) => item.type !== 'agent'),
+    [otherItems],
+  );
   const visibleItems = useMemo(() => {
     const matchingAgents = (agentItems ?? []).filter((item) =>
       item.name.toLowerCase().includes(filters.searchTerm.trim().toLowerCase()),
     );
     return automationsUtils.sortItems({
       items: automationsUtils.filterItems({
-        items: [...(primaryItems ?? []), ...matchingAgents],
+        items: [...(primaryItems ?? []), ...otherPrimary, ...matchingAgents],
         view: effectiveView,
         pinnedIds,
         ownerFilter: filters.ownerFilter,
@@ -151,6 +183,7 @@ export function useAutomationsData({
     });
   }, [
     primaryItems,
+    otherPrimary,
     agentItems,
     effectiveView,
     pinnedIds,
@@ -161,7 +194,7 @@ export function useAutomationsData({
   ]);
 
   const folderCounts = useMemo(() => {
-    const agentCounts = automationsUtils.countByFolder(agentItems ?? []);
+    const agentCounts = automationsUtils.countByFolder(currentAgents ?? []);
     if (!withFlows) {
       return agentCounts;
     }
@@ -172,7 +205,7 @@ export function useAutomationsData({
           (agentCounts.get(folder.id) ?? 0),
       ]),
     );
-  }, [withFlows, isTables, agentItems, foldersQuery.data]);
+  }, [withFlows, isTables, currentAgents, foldersQuery.data]);
 
   const pageItems = automationsUtils.paginate({
     items: visibleItems,
@@ -186,12 +219,14 @@ export function useAutomationsData({
       queryClient.invalidateQueries({ queryKey: ['root-flows'] }),
       queryClient.invalidateQueries({ queryKey: ['root-tables'] }),
       queryClient.invalidateQueries({ queryKey: ['agents'] }),
+      queryClient.invalidateQueries({ queryKey: ['automations-other-space'] }),
     ]);
   }, [queryClient]);
 
   const queries = [
-    withFlows ? primaryQuery : null,
-    withAgents ? agentsQuery : null,
+    withFlows && spaces.current ? primaryQuery : null,
+    withAgents && spaces.current ? agentsQuery : null,
+    otherQueries,
   ].filter((query) => query !== null);
 
   return {
@@ -208,6 +243,66 @@ export function useAutomationsData({
     isPlaceholderData: primaryQuery.isPlaceholderData,
     invalidateAll,
   };
+}
+
+function combineOtherSpaces(
+  results: { data: ListItem[] | undefined; isLoading: boolean; isFetching: boolean; isLoadingError: boolean }[],
+) {
+  return {
+    items: results.flatMap((result) => result.data ?? []),
+    isLoading: results.some((result) => result.isLoading),
+    isFetching: results.some((result) => result.isFetching),
+    isLoadingError: results.some((result) => result.isLoadingError),
+  };
+}
+
+async function listPrimary({
+  projectId,
+  isTables,
+  folderId,
+  filters,
+  sort,
+}: {
+  projectId: string;
+  isTables: boolean;
+  folderId: string | undefined;
+  filters: AutomationsFilters;
+  sort: AutomationsSort;
+}): Promise<ListItem[]> {
+  const sortBy = sort === 'default' ? undefined : 'NAME';
+  const order =
+    sort === 'name-asc' ? 'ASC' : sort === 'name-desc' ? 'DESC' : undefined;
+  if (isTables) {
+    const tables = await tablesApi.list({
+      projectId,
+      folderId,
+      limit: ROOT_ITEMS_LIMIT,
+      cursor: undefined,
+      name: filters.searchTerm || undefined,
+      sortBy,
+      order,
+    });
+    return tables.data.map(automationsUtils.tableToItem);
+  }
+  const flows = await flowsApi.list({
+    projectId,
+    folderId,
+    limit: ROOT_ITEMS_LIMIT,
+    cursor: undefined,
+    name: filters.searchTerm || undefined,
+    status:
+      filters.statusFilter.length > 0
+        ? filters.statusFilter.filter(isFlowStatus)
+        : undefined,
+    connectionExternalIds:
+      filters.connectionFilter.length > 0
+        ? filters.connectionFilter
+        : undefined,
+    sortBy,
+    order,
+    summary: true,
+  });
+  return flows.data.map(automationsUtils.flowToItem);
 }
 
 function isFlowStatus(value: string): value is FlowStatus {

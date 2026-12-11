@@ -58,7 +58,10 @@ import {
   FolderView,
   ListItem,
 } from '@/features/automations/lib/types';
-import { DEFAULT_PAGE_SIZE } from '@/features/automations/lib/utils';
+import {
+  automationsUtils,
+  DEFAULT_PAGE_SIZE,
+} from '@/features/automations/lib/utils';
 import { appConnectionsQueries } from '@/features/connections';
 import { ImportFlowDialog } from '@/features/flows/components/import-flow-dialog';
 import { piecesHooks } from '@/features/pieces';
@@ -112,6 +115,7 @@ const AutomationsPageContent = ({
     setOwnerFilter,
     setTypeFilter,
     setMadeByAssistant,
+    setSpaceFilter,
     folderView,
     setFolderView,
     sort,
@@ -166,7 +170,21 @@ const AutomationsPageContent = ({
   });
   const { pieces } = piecesHooks.usePieces({});
   const { data: allProjects = [] } = projectCollectionUtils.useAll();
-  const currentProject = allProjects.find((p) => p.id === projectId);
+  const spaceOptions = embedState.isEmbedded
+    ? []
+    : allProjects.map((project) => ({
+        value: project.id,
+        label: getProjectName(project),
+      }));
+  const spaceNames = new Map(
+    spaceOptions.map((option) => [option.value, option.label]),
+  );
+  const showSpaceColumn =
+    automationsUtils.spacesToShow({
+      currentProjectId: projectId,
+      spaceFilter: filters.spaceFilter,
+    }).others.length > 0;
+  const isForeign = (item: ListItem) => item.data.projectId !== projectId;
 
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -248,10 +266,12 @@ const AutomationsPageContent = ({
         folderName:
           data.folders.find((folder) => folder.id === item.folderId)
             ?.displayName ?? null,
-        projectName: currentProject ? getProjectName(currentProject) : null,
+        projectName: projectNameOf(
+          allProjects.find((project) => project.id === item.data.projectId),
+        ),
       });
     },
-    [data.folders, currentProject],
+    [data.folders, allProjects],
   );
 
   const isProjectEmpty =
@@ -338,7 +358,10 @@ const AutomationsPageContent = ({
               (view.type === 'all' || view.type === 'favorites'),
             owner: showOwner,
             type: agentsVisible,
+            space: showSpaceColumn,
           }}
+          spaceName={(item) => spaceNames.get(item.data.projectId) ?? ''}
+          isForeign={isForeign}
           owners={owners}
           headerState={selection.headerState}
           isSelected={(item) => selection.selectedItems.has(item.id)}
@@ -352,7 +375,8 @@ const AutomationsPageContent = ({
           onSortChange={setSort}
           onOpen={handleOpen}
           emptyState={renderEmptyView()}
-          renderActions={(item) => (
+          renderActions={(item) =>
+            isForeign(item) ? null : (
             <ItemActionsMenu
               item={item}
               isDuplicating={mutations.isDuplicating}
@@ -373,7 +397,8 @@ const AutomationsPageContent = ({
                 item.type === 'agent' && setAgentToMove(item.data)
               }
             />
-          )}
+          )
+          }
         />
         {data.isTruncated && (
           <p className="px-4 pt-3 text-xs text-gray-11">
@@ -505,6 +530,8 @@ const AutomationsPageContent = ({
                   onMadeByAssistantChange={setMadeByAssistant}
                   showTypes={agentsVisible}
                   showMadeByAssistant={assistantAvailable && !isTables}
+                  spaceOptions={spaceOptions}
+                  onSpaceFilterChange={setSpaceFilter}
                   ownerOptions={ownerOptions}
                   showOwner={showOwner}
                   connections={connections?.data}
@@ -675,6 +702,12 @@ const AutomationsPageContent = ({
     </div>
   );
 };
+
+function projectNameOf(
+  project: Parameters<typeof getProjectName>[0] | undefined,
+): string | null {
+  return project ? getProjectName(project) : null;
+}
 
 function pageCopy(kind: AutomationsPageKind) {
   if (kind === 'table') {
