@@ -129,7 +129,9 @@ export function NeedsAttention({
       return;
     }
     askAssistant({
-      prompt: t('Why did {flow} fail, and how do I fix it?', { flow: flowName }),
+      prompt: t('Why did {flow} fail, and how do I fix it?', {
+        flow: flowName,
+      }),
       context: { kind: 'run', id: runId, label: flowName },
     });
   };

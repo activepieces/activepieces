@@ -191,9 +191,7 @@ function HomeContent({ projectId }: { projectId: string }) {
           )
         ) : (
           <>
-            {canReadRuns && canReadFlows && (
-              <WhatRan projectId={projectId} />
-            )}
+            {canReadRuns && canReadFlows && <WhatRan projectId={projectId} />}
             {canReadFlows && (
               <RecentWork
                 items={recentItems}

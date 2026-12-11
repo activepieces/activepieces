@@ -77,6 +77,18 @@ describe('nextRunUtils.nextRunAt', () => {
     expect(next?.toISOString()).toBe('2026-12-11T17:00:00.000Z');
   });
 
+  it('uses the offset at the run time across a DST change', () => {
+    const next = nextRunUtils.nextRunAt({
+      flow: flowWith({
+        cron: '0 9 * * *',
+        timezone: 'America/New_York',
+        fromTriggerSource: true,
+      }),
+      now: new Date('2026-03-07T15:00:00Z'),
+    });
+    expect(next?.toISOString()).toBe('2026-03-08T13:00:00.000Z');
+  });
+
   it('returns null for flows that are off or never published', () => {
     expect(
       nextRunUtils.nextRunAt({

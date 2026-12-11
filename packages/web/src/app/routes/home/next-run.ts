@@ -65,8 +65,7 @@ function toInstant({
   timeZone: string;
 }): Date {
   const guess =
-    wallClock -
-    offsetMinutes({ timeZone, at: new Date(wallClock) }) * 60_000;
+    wallClock - offsetMinutes({ timeZone, at: new Date(wallClock) }) * 60_000;
   const offsetAtGuess = offsetMinutes({ timeZone, at: new Date(guess) });
   return new Date(wallClock - offsetAtGuess * 60_000);
 }
