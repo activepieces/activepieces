@@ -805,6 +805,9 @@
       "@activepieces/piece-llmrails": [
         "packages/pieces/community/llmrails/src/index.ts"
       ],
+      "@activepieces/piece-lobstr-io": [
+        "packages/pieces/community/lobstr-io/src/index.ts"
+      ],
       "@activepieces/piece-localai": [
         "packages/pieces/community/localai/src/index.ts"
       ],
