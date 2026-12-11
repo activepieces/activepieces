@@ -25,7 +25,7 @@ function AICenter({ section }: { section: AISection }) {
       section === 'usage-detail') &&
     edition === ApEdition.COMMUNITY
   ) {
-    return <Navigate to="/platform/ai" replace />;
+    return <Navigate to="/settings/org/ai" replace />;
   }
 
   return (

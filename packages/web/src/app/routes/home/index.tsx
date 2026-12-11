@@ -106,7 +106,7 @@ function HomeContent({ projectId }: { projectId: string }) {
   const isProjectEmpty =
     canReadFlows && flows.isSuccess && flows.data.length === 0;
   const showPrompt = aiOn && canWriteFlows && !panelOpen;
-  useSuppressAssistantToggle({ suppress: showPrompt });
+  useSuppressAssistantToggle(showPrompt);
   const recentItems = [
     ...(flows.data ?? []).map(automationsUtils.flowToItem),
     ...(others.data ?? []),
@@ -181,7 +181,7 @@ function HomeContent({ projectId }: { projectId: string }) {
             </>
           ) : (
             <AutomationsEmptyState
-              kind="flow"
+              kind="automations"
               canWrite={canWriteFlows}
               isCreating={mutations.isCreating}
               onCreate={() => mutations.createFlow(undefined)}

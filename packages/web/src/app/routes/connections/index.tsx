@@ -7,7 +7,14 @@ import {
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Cable, CheckIcon, Puzzle, Search, Trash2 } from 'lucide-react';
+import {
+  Cable,
+  CheckIcon,
+  Puzzle,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -32,6 +39,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 import {
   appConnectionsApi,
   appConnectionsHooks,
@@ -82,6 +93,7 @@ function AppConnectionsPage() {
   };
   const showScope = platform.plan.globalConnectionsEnabled;
   const { isEmbedded } = useEmbedding().embedState;
+  const assistantAvailable = useAssistantAvailable();
 
   const [selectedRows, setSelectedRows] = useState<
     AppConnectionWithoutSensitiveData[]
@@ -253,6 +265,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'pieceName',
       size: 120,
+      meta: { hideBelow: '5xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('App')} />
       ),
@@ -267,6 +280,7 @@ function AppConnectionsPage() {
           {
             accessorKey: 'scope',
             size: 116,
+            meta: { hideBelow: '5xl' },
             header: ({ column }) => (
               <DataTableColumnHeader column={column} title={t('Scope')} />
             ),
@@ -298,6 +312,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'flowIds',
       size: 100,
+      meta: { hideBelow: '3xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Used by')} />
       ),
@@ -309,6 +324,7 @@ function AppConnectionsPage() {
           {
             accessorKey: 'ownerId',
             size: 130,
+            meta: { hideBelow: '6xl' },
             header: ({ column }) => (
               <DataTableColumnHeader column={column} title={t('Owner')} />
             ),
@@ -321,6 +337,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'updated',
       size: 104,
+      meta: { hideBelow: '4xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Updated')} />
       ),
@@ -356,7 +373,35 @@ function AppConnectionsPage() {
     : deletableRows.length === 0
     ? t('Shared connections can only be deleted by an admin')
     : undefined;
+  const askAssistantAction: BulkAction<AppConnectionWithoutSensitiveData> = {
+    render: (rows) => (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() =>
+          assistantBridge.ask({
+            context: {
+              kind: 'connections',
+              label: t(
+                '{count, plural, =1 {1 selected connection} other {# selected connections}}',
+                { count: rows.length },
+              ),
+              items: rows.map((row) => ({
+                id: row.id,
+                name: row.displayName,
+                type: row.pieceName,
+              })),
+            },
+          })
+        }
+      >
+        <Sparkles />
+        {t('Ask Assistant')}
+      </Button>
+    ),
+  };
   const bulkActions: BulkAction<AppConnectionWithoutSensitiveData>[] = [
+    ...(assistantAvailable ? [askAssistantAction] : []),
     {
       render: (_, resetSelection) => (
         <Tooltip>

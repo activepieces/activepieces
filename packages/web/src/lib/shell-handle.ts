@@ -45,6 +45,7 @@ const shellHandles = {
     standalone: 'sharedTemplate',
   },
   chat: { shell: 'project', chat: 'full' },
+  settings: { shell: 'project', sidebar: 'settings' },
   builder: { shell: 'builder' },
   platform: { shell: 'platform' },
 } satisfies Record<string, RouteHandle>;
@@ -69,4 +70,5 @@ export type RouteHandle = {
   allowAnonymous?: true;
   standalone?: 'sharedTemplate';
   redirectOnly?: true;
+  sidebar?: 'settings';
 };

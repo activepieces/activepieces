@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
+import { FixWithAssistantButton } from '@/features/flow-runs/components/fix-with-assistant';
 import { RunStatus } from '@/features/flow-runs/components/run-status';
 import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
@@ -128,6 +129,10 @@ export const FailedStepDialog = ({
               </p>
             )}
             <DialogFooter>
+              <FixWithAssistantButton
+                run={run}
+                onClick={() => onOpenChange(false)}
+              />
               <Button asChild>
                 <Link
                   to={authenticationSession.appendProjectRoutePrefix(

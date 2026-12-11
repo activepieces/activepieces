@@ -35,6 +35,7 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
+import { useRememberLastPage } from '@/features/settings-nav';
 import { templatesHooks } from '@/features/templates';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
@@ -51,7 +52,6 @@ import { GlobalSearchProvider } from './global-search/global-search-context';
 import { LegacySettingsLinkRedirect } from './project-settings/legacy-settings-link';
 import {
   AssistantColumn,
-  AssistantFab,
   AssistantSheet,
   useAssistantShortcut,
 } from './shell/assistant-column';
@@ -122,6 +122,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const assistantInBuilderColumn = useAssistantInSharedColumn() && isBuilder;
   useAssistantShortcut(assistantAvailable && !embedded);
   useEffect(() => layoutMove.watchKeyPresses(), []);
+  useRememberLastPage();
 
   if (isPlatform && !isPlatformAdmin) {
     return <Navigate to="/" replace />;
@@ -135,7 +136,17 @@ function AppShell({ handle }: { handle: RouteHandle }) {
     <GlobalSearchProvider>
       <ShellSidebarProvider>
         <div className="flex h-svh w-full overflow-hidden max-md:flex-col">
-          {!isBuilder && <AppSidebar mode={isPlatform ? 'platform' : 'app'} />}
+          {!isBuilder && (
+            <AppSidebar
+              mode={
+                isPlatform
+                  ? 'platform'
+                  : handle.sidebar === 'settings'
+                  ? 'settings'
+                  : 'app'
+              }
+            />
+          )}
           <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-gray-2">
             <div
               className={cn(
@@ -157,7 +168,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
               >
                 <div
                   id={pageColumnUtils.ID}
-                  className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden"
+                  className="@container/page relative isolate flex min-w-0 flex-1 flex-col overflow-hidden"
                 >
                   {showHeader && <ShellHeader />}
                   {!isBuilder && <SelfServeTrialEndingAlert />}
@@ -180,12 +191,11 @@ function AppShell({ handle }: { handle: RouteHandle }) {
               </div>
             </div>
           </SidebarInset>
-          {showTabs && <PhoneTabBar />}
+          {showTabs && <PhoneTabBar showAssistant={showAssistant} />}
         </div>
         {showAssistant && phone && (
           <AssistantBoundary>
             <AssistantSheet />
-            {showTabs && <AssistantFab />}
           </AssistantBoundary>
         )}
       </ShellSidebarProvider>

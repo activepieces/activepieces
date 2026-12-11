@@ -2,8 +2,9 @@ import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
 export { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
+export { useSuppressAssistantToggle } from '@/features/assistant/use-suppress-assistant-toggle';
 
-// TODO(home2): askAssistant -> assistantActions.ask (assistant slice), openAssistantChat -> its openChat(id), useSuppressAssistantToggle -> shell2's hook, when they land.
+// TODO(home2): askAssistant -> assistantActions.ask (assistant slice), openAssistantChat -> its openChat(id), when they land.
 export function useAssistantPanelOpen(): boolean {
   return useAssistantPanel((state) => state.open);
 }
@@ -16,14 +17,6 @@ export function askAssistant({ prompt }: AskAssistantParams): void {
 export function openAssistantChat({ chatId }: { chatId: string }): void {
   useChatPanel.getState().showConversation(chatId);
   useAssistantPanel.getState().setOpen(true);
-}
-
-export function useSuppressAssistantToggle({
-  suppress,
-}: {
-  suppress: boolean;
-}): boolean {
-  return suppress;
 }
 
 export type AssistantContext = {

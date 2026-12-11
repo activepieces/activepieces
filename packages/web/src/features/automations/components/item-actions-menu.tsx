@@ -114,7 +114,7 @@ export const ItemActionsMenu = ({
           <GatedItem
             hasPermission={canWrite}
             icon={<ArrowRightLeft />}
-            label={t('Move to another project')}
+            label={t('Move to space')}
             onSelect={onMoveToProject}
           />
         )}

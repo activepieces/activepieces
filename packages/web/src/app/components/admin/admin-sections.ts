@@ -55,7 +55,7 @@ function buildAdminNav({
       sections: [
         {
           id: 'general',
-          to: '/platform/general',
+          to: '/settings/org/general',
           icon: SettingsIcon,
           title: t('General'),
           description: isCloud
@@ -67,7 +67,7 @@ function buildAdminNav({
         },
         {
           id: 'billing',
-          to: '/platform/billing',
+          to: '/settings/org/billing',
           icon: ReceiptIcon,
           title: t('Billing'),
           description: t(
@@ -79,20 +79,20 @@ function buildAdminNav({
         },
         {
           id: 'members',
-          to: '/platform/users',
+          to: '/settings/org/people',
           icon: UsersIcon,
-          title: t('Members'),
+          title: t('People'),
           description: t(
             'Invite people, change their role or turn off access.',
           ),
           docsPath: 'admin-guide/guides/permissions',
           tabs: [
-            { to: '/platform/users', label: t('Members'), end: true },
+            { to: '/settings/org/people', label: t('People'), end: true },
             {
-              to: '/platform/users/roles',
+              to: '/settings/org/people/roles',
               label: t('Roles'),
               description: t(
-                'Choose what each role can view and edit in a project.',
+                'Choose what each role can view and edit in a space.',
               ),
               locked: !plan.projectRolesEnabled,
             },
@@ -100,20 +100,20 @@ function buildAdminNav({
         },
         {
           id: 'projects',
-          to: '/platform/projects',
+          to: '/settings/org/spaces',
           icon: BoxIcon,
-          title: t('Projects'),
+          title: t('Spaces'),
           description: t(
-            'Every project in your organization, with its members and flows.',
+            'Every space in your organization, with its members and flows.',
           ),
           docsPath: 'admin-guide/guides/structure-projects',
         },
         {
           id: 'analytics',
-          to: '/platform/analytics',
+          to: '/settings/org/analytics',
           icon: ChartColumnBigIcon,
           title: t('Analytics'),
-          description: t('How much work your flows do, across projects.'),
+          description: t('How much work your flows do, across spaces.'),
           locked: !plan.analyticsEnabled,
           featureKey: 'ANALYTICS',
         },
@@ -124,7 +124,7 @@ function buildAdminNav({
       sections: [
         {
           id: 'apps',
-          to: '/platform/pieces',
+          to: '/settings/org/apps',
           icon: PuzzleIcon,
           title: t('Apps'),
           description: t(
@@ -132,12 +132,12 @@ function buildAdminNav({
           ),
           docsPath: 'admin-guide/guides/manage-pieces',
           tabs: [
-            { to: '/platform/pieces', label: t('Apps'), end: true },
+            { to: '/settings/org/apps', label: t('Apps'), end: true },
             {
-              to: '/platform/pieces/piece-sets',
+              to: '/settings/org/apps/sets',
               label: t('App sets'),
               description: t(
-                'Choose which apps each project sees, and which steps a flow needs before it can be published.',
+                'Choose which apps each space sees, and which steps a flow needs before it can be published.',
               ),
               locked: !plan.managePiecesEnabled,
             },
@@ -145,7 +145,7 @@ function buildAdminNav({
         },
         {
           id: 'templates',
-          to: '/platform/templates',
+          to: '/settings/org/templates',
           icon: LayoutGridIcon,
           title: t('Templates'),
           description: t('Ready-made flows your members can start from.'),
@@ -155,26 +155,26 @@ function buildAdminNav({
         },
         {
           id: 'ai',
-          to: '/platform/ai',
+          to: '/settings/org/ai',
           icon: SparklesIcon,
           title: t('AI'),
           description: t(
-            'Connect AI provider keys and choose which projects can use them.',
+            'Connect AI provider keys and choose which spaces can use them.',
           ),
           docsPath: 'admin-guide/guides/setup-ai-providers',
           locked: !plan.aiProvidersEnabled,
           featureKey: PLATFORM_FEATURES.aiProviders.featureKey,
           tabs: [
-            { to: '/platform/ai', label: t('Providers'), end: true },
+            { to: '/settings/org/ai', label: t('Providers'), end: true },
             {
-              to: '/platform/ai/tiers',
+              to: '/settings/org/ai/tiers',
               label: t('Tiers'),
               description: t('Named model choices your builders pick from.'),
               docsPath: 'admin-guide/guides/ai-tiers',
               hidden: isCommunity,
             },
             {
-              to: '/platform/ai/capabilities',
+              to: '/settings/org/ai/capabilities',
               label: t('Capabilities'),
               description: t(
                 'Extra skills for chat, agents and knowledge bases.',
@@ -183,7 +183,7 @@ function buildAdminNav({
               hidden: isCommunity,
             },
             {
-              to: '/platform/ai/usage',
+              to: '/settings/org/ai/usage',
               label: t('Usage'),
               description: t(
                 'Where your AI spend goes across flows, agents and chat.',
@@ -195,11 +195,11 @@ function buildAdminNav({
         },
         {
           id: 'connections',
-          to: '/platform/connections',
+          to: '/settings/org/connections',
           icon: UnplugIcon,
           title: t('Connections'),
           description: t(
-            'Connections in every project. Create one here to share it with several projects.',
+            'Connections in every space. Create one here to share it with several spaces.',
           ),
           docsPath: 'admin-guide/guides/global-connections',
         },
@@ -210,7 +210,7 @@ function buildAdminNav({
       sections: [
         {
           id: 'sign-in',
-          to: '/platform/sso',
+          to: '/settings/org/sign-in',
           icon: LogInIcon,
           title: t('Sign-in'),
           description: t(
@@ -222,7 +222,7 @@ function buildAdminNav({
         },
         {
           id: 'api-keys',
-          to: '/platform/api-keys',
+          to: '/settings/org/api-keys',
           icon: FileJson2Icon,
           title: t('API keys'),
           description: t('Keys that let scripts and services use the API.'),
@@ -232,7 +232,7 @@ function buildAdminNav({
         },
         {
           id: 'audit-log',
-          to: '/platform/audit-log',
+          to: '/settings/org/audit-log',
           icon: HistoryIcon,
           title: t('Audit log'),
           description: t('Who did what, and when, across your organization.'),
@@ -241,13 +241,13 @@ function buildAdminNav({
           featureKey: PLATFORM_FEATURES.auditLogs.featureKey,
           tabs: [
             {
-              to: '/platform/audit-log',
+              to: '/settings/org/audit-log',
               label: t('Events'),
               end: true,
               locked: !plan.auditLogEnabled,
             },
             {
-              to: '/platform/audit-log/streaming',
+              to: '/settings/org/audit-log/streaming',
               label: t('Streaming'),
               description: t(
                 'Send every audit event to your own tools as it happens.',
@@ -259,7 +259,7 @@ function buildAdminNav({
         },
         {
           id: 'secret-managers',
-          to: '/platform/secret-managers',
+          to: '/settings/org/secret-managers',
           icon: KeyRoundIcon,
           title: t('Secret managers'),
           description: t(
@@ -276,7 +276,7 @@ function buildAdminNav({
       sections: [
         {
           id: 'embedding',
-          to: '/platform/embedding',
+          to: '/settings/org/embedding',
           icon: FrameIcon,
           title: t('Embedding'),
           description: t(
@@ -289,17 +289,17 @@ function buildAdminNav({
         },
         {
           id: 'mcp',
-          to: '/platform/mcp',
+          to: '/settings/org/mcp',
           icon: McpSvg,
           title: t('MCP'),
           description: t(
-            'Choose the tools AI clients can use in every project and in Chat. They act with the signed-in member’s permissions.',
+            'Choose the tools AI clients can use in every space and in the Assistant. They act with the signed-in member’s permissions.',
           ),
           docsPath: 'mcp/overview',
           tabs: [
-            { to: '/platform/mcp', label: t('Tools'), end: true },
+            { to: '/settings/org/mcp', label: t('Tools'), end: true },
             {
-              to: '/platform/mcp/activity',
+              to: '/settings/org/mcp/activity',
               label: t('Activity'),
               description: t(
                 'App actions run by AI clients like Claude and Cursor. Other tool calls are not logged.',
@@ -314,7 +314,7 @@ function buildAdminNav({
       sections: [
         {
           id: 'health',
-          to: '/platform/health',
+          to: '/settings/system/health',
           icon: FileHeartIcon,
           title: t('Health'),
           description: t(
@@ -322,9 +322,9 @@ function buildAdminNav({
           ),
           docsPath: 'admin-guide/guides/health',
           tabs: [
-            { to: '/platform/health', label: t('System'), end: true },
+            { to: '/settings/system/health', label: t('System'), end: true },
             {
-              to: '/platform/health/workers',
+              to: '/settings/system/health/workers',
               label: t('Workers'),
               description: t(
                 'The machines that run your flows, and how busy they are.',
@@ -332,17 +332,17 @@ function buildAdminNav({
               docsPath: 'admin-guide/guides/workers',
             },
             {
-              to: '/platform/health/runs',
+              to: '/settings/system/health/runs',
               label: t('Runs'),
               description: t('Jobs done, success rate and errors by month.'),
             },
             {
-              to: '/platform/health/queue',
+              to: '/settings/system/health/queue',
               label: t('Queue'),
               description: t('Jobs running now and jobs waiting for a worker.'),
             },
             {
-              to: '/platform/health/triggers',
+              to: '/settings/system/health/triggers',
               label: t('Triggers'),
               description: t(
                 'How each app’s triggers did over the last 14 days.',
@@ -353,11 +353,11 @@ function buildAdminNav({
         },
         {
           id: 'worker-groups',
-          to: '/platform/workers/groups',
+          to: '/settings/system/worker-groups',
           icon: ServerIcon,
           title: t('Worker groups'),
           description: t(
-            'Servers set aside for specific projects or flows. Everything else runs on your shared workers.',
+            'Servers set aside for specific spaces or flows. Everything else runs on your shared workers.',
           ),
           docsPath: 'install/configure-operate/worker-groups',
           locked: workerGroupsLock.reason({ edition, plan }) !== null,

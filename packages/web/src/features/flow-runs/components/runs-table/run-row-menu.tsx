@@ -24,6 +24,10 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  FixWithAssistantMenuItem,
+  useCanFixWithAssistant,
+} from '@/features/flow-runs/components/fix-with-assistant';
 import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -40,6 +44,7 @@ export function RunRowMenu({
   const canCancel =
     run.status === FlowRunStatus.PAUSED || run.status === FlowRunStatus.QUEUED;
   const canArchive = isNil(run.archivedAt);
+  const canFix = useCanFixWithAssistant(run);
 
   return (
     <DropdownMenu modal={false}>
@@ -58,6 +63,8 @@ export function RunRowMenu({
         className="w-52"
         onClick={(e) => e.stopPropagation()}
       >
+        <FixWithAssistantMenuItem run={run} />
+        {canFix && <DropdownMenuSeparator />}
         {canRetry && (
           <PermissionNeededTooltip hasPermission={canWriteRun}>
             {canWriteRun ? (

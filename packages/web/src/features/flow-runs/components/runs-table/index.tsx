@@ -27,6 +27,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  assistantBridge,
+  useAssistantAvailable,
+} from '@/features/assistant-shim/assistant-bridge';
 import { flowRunsApi } from '@/features/flow-runs/api/flow-runs-api';
 import { flowHooks } from '@/features/flows/hooks/flow-hooks';
 import {
@@ -46,7 +50,7 @@ import { RunsList } from './runs-list';
 import { RunsSelection, runsSelection } from './runs-selection';
 import { RunsToolbar } from './runs-toolbar';
 
-export const RunsTable = () => {
+export const RunsTable = ({ notice }: RunsTableProps) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const openNewWindow = useNewWindow();
@@ -55,6 +59,7 @@ export const RunsTable = () => {
   const canWriteRun = checkAccess(Permission.WRITE_RUN);
   const canReadFlow = checkAccess(Permission.READ_FLOW);
   const canViewInternalError = useIsPlatformAdmin();
+  const assistantAvailable = useAssistantAvailable();
 
   const [selection, setSelection] = useState<RunsSelection>(
     runsSelection.EMPTY,
@@ -199,6 +204,41 @@ export const RunsTable = () => {
       },
     });
 
+  const retryRuns = (targets: FlowRun[]) => {
+    const rows = targets.map(runsSelection.toRow);
+    setPendingAction({
+      kind: 'retry-failed-step',
+      target: {
+        type: 'selection',
+        selection: { mode: 'some', rows },
+        rows,
+        searchParams: new URLSearchParams(searchParams),
+      },
+    });
+  };
+
+  const askAssistant = () => {
+    const selected = runsSelection.knownRows({ selection, runs });
+    const names = new Map(runs.map((run) => [run.id, run]));
+    assistantBridge.ask({
+      context: {
+        kind: 'runs',
+        label:
+          selection.mode === 'all'
+            ? t('All matching runs')
+            : t(
+                '{count, plural, =1 {1 selected run} other {# selected runs}}',
+                { count: selected.length },
+              ),
+        items: selected.map((row) => ({
+          id: row.id,
+          name: names.get(row.id)?.flowVersion?.displayName ?? row.id,
+          type: row.status,
+        })),
+      },
+    });
+  };
+
   const emptyKind: RunsEmptyStateKind = hasActiveFilters
     ? 'filtered'
     : anyRun && anyRun.data.length > 0
@@ -234,6 +274,7 @@ export const RunsTable = () => {
           onSelectAll={() => setSelection({ mode: 'all', excluded: [] })}
           onClear={clearSelection}
           onAction={startBulkAction}
+          onAskAssistant={assistantAvailable ? askAssistant : undefined}
         />
       ) : isViewingRetried ? (
         <div className="flex min-h-14 items-center gap-2 px-4 py-3">
@@ -251,6 +292,7 @@ export const RunsTable = () => {
         <RefreshFailedNote updatedAt={dataUpdatedAt} className="px-4 pb-2" />
       )}
       {!canWriteRun && <ViewOnlyNote className="px-4 pb-2" />}
+      {notice?.({ runs, retry: retryRuns })}
       <RunsList
         runs={runs}
         isLoading={isLoading || !hasDateRange}
@@ -374,6 +416,13 @@ function RunsPager({ next, previous, limit, onChange }: RunsPagerProps) {
 }
 
 const RUNNING_POLL_MS = 15 * 1000;
+
+type RunsTableProps = {
+  notice?: (props: {
+    runs: FlowRun[];
+    retry: (runs: FlowRun[]) => void;
+  }) => React.ReactNode;
+};
 
 type RunsPagerProps = {
   next: string | undefined;

@@ -100,7 +100,7 @@ vi.mock('@/app/routes/platform/setup/ai/providers-tab/config-detail', () => ({
   ConfigDetail: () => <h1>Key detail</h1>,
 }));
 
-function renderTab(path = '/platform/ai') {
+function renderTab(path = '/settings/org/ai') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
@@ -158,7 +158,7 @@ describe('providers tab on a plan without aiProvidersEnabled', () => {
   it('does not open the key detail from a deep link', () => {
     state.providers = [ANTHROPIC_KEY];
 
-    renderTab('/platform/ai?config=key-1');
+    renderTab('/settings/org/ai?config=key-1');
 
     expect(screen.queryAllByRole('heading', { name: 'Key detail' })).toEqual(
       [],

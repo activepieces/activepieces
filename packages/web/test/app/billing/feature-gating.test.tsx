@@ -165,7 +165,7 @@ describe('create project gating', () => {
       <CreateProjectButton variant="icon" projects={usedTeamProjects(3)} />,
     );
     const button = screen.getByRole('button', {
-      name: 'Create project, Requires a plan upgrade',
+      name: 'Create space, Requires a plan upgrade',
     });
     expect(within(button).getByTestId('plus')).toBeDefined();
     expect(screen.queryByTestId('lock')).toBeNull();
@@ -185,7 +185,7 @@ describe('create project gating', () => {
           projects={usedTeamProjects(limit)}
         />,
       );
-      fireEvent.click(screen.getByRole('button', { name: /create project/i }));
+      fireEvent.click(screen.getByRole('button', { name: /create space/i }));
       const payload = useSelfServeTrialDialogStore.getState().payload;
       expect(payload?.featureKey).toBe('PROJECTS');
       expect(payload?.postTrialActivationCallback).toBeUndefined();
@@ -200,7 +200,7 @@ describe('create project gating', () => {
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(1)} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /create project/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create space/i }));
     act(() => {
       createProjectHandlers.onError?.(quotaExceededError());
     });
@@ -215,7 +215,7 @@ describe('create project gating', () => {
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(1)} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /create project/i }));
+    fireEvent.click(screen.getByRole('button', { name: /create space/i }));
     expect(useSelfServeTrialDialogStore.getState().payload).toBeNull();
     expect(screen.queryAllByRole('textbox').length).toBeGreaterThan(0);
   });

@@ -1,6 +1,7 @@
 import { isNil, Permission, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
@@ -53,8 +54,23 @@ export function GitSyncSettings() {
       <div className="flex flex-col">
         <GitRepositoryRow projectId={project.id} />
         <SettingRow
+          settingId="space.releases"
           title={t('Releases')}
-          description={t('Create and apply releases in this project.')}
+          description={
+            project.releasesEnabled ? (
+              <>
+                {t('Create and apply releases.')}{' '}
+                <Link
+                  to={`/projects/${project.id}/releases`}
+                  className="text-accent-11 underline-offset-4 hover:underline"
+                >
+                  {t('Open releases')}
+                </Link>
+              </>
+            ) : (
+              t('Create and apply releases.')
+            )
+          }
           control={
             <NeedsAccess allowed={canWriteProject}>
               <Switch
@@ -88,6 +104,7 @@ function GitRepositoryRow({ projectId }: { projectId: string }) {
 
   return (
     <SettingRow
+      settingId="space.git"
       title={t('Git repository')}
       description={
         isLoading ? (
@@ -167,16 +184,21 @@ function GitValue({ label, value }: { label: string; value: string }) {
 }
 
 function SettingRow({
+  settingId,
   title,
   description,
   control,
 }: {
+  settingId: string;
   title: string;
   description: ReactNode;
   control: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 border-b border-gray-6 py-4 first:pt-0 last:border-b-0">
+    <div
+      data-setting-id={settingId}
+      className="flex items-start justify-between gap-6 border-b border-gray-6 py-4 first:pt-0 last:border-b-0"
+    >
       <div className="flex min-w-0 flex-col gap-1">
         <span className="text-sm font-medium text-gray-12">{title}</span>
         <div className="text-sm text-gray-11">{description}</div>

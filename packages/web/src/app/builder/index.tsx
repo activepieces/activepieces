@@ -4,6 +4,7 @@ import {
   FlowTriggerType,
   flowStructureUtil,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelImperativeHandle } from 'react-resizable-panels';
 import { usePrevious } from 'react-use';
@@ -267,7 +268,9 @@ const BuilderPage = () => {
           }}
         >
           <div ref={rightSidePanelRef} className="flex h-full w-full flex-col">
-            {rightColumn.shared && <RightColumnTabs />}
+            {rightColumn.shared && (
+              <RightColumnTabs label={rightColumnLabel(rightSidebar)} />
+            )}
             <div
               className={cn(
                 'relative min-h-0 flex-1',
@@ -307,4 +310,16 @@ const BuilderPage = () => {
 };
 
 BuilderPage.displayName = 'BuilderPage';
+function rightColumnLabel(type: RightSideBarType): string {
+  switch (type) {
+    case RightSideBarType.RUN_SUMMARY:
+      return t('Run');
+    case RightSideBarType.RUNS:
+    case RightSideBarType.VERSIONS:
+      return t('History');
+    default:
+      return t('Step');
+  }
+}
+
 export { BuilderPage };

@@ -109,55 +109,55 @@ beforeEach(() => {
 
 describe('admin control click telemetry', () => {
   it('reports the control id with the route pattern of the page', async () => {
-    visit('/platform/projects');
+    visit('/settings/org/spaces');
     fireEvent.click(await screen.findByText('New Project'));
     expect(capturedClicks()).toEqual([
-      { control: AdminControl.PROJECTS_NEW_OPEN, page: '/platform/projects' },
+      { control: AdminControl.PROJECTS_NEW_OPEN, page: '/settings/org/spaces' },
     ]);
   });
 
   it('names the page by its route, never by the id in the URL', async () => {
-    visit('/platform/pieces/piece-sets/ps_42');
+    visit('/settings/org/apps/sets/ps_42');
     fireEvent.click(await screen.findByText('Save'));
     expect(capturedClicks()).toEqual([
       {
         control: AdminControl.PIECE_SETS_SAVE_SUBMIT,
-        page: '/platform/pieces/piece-sets/:id',
+        page: '/settings/org/apps/sets/:id',
       },
     ]);
   });
 
   it('stays silent for a button that carries no control id', async () => {
-    visit('/platform/projects');
+    visit('/settings/org/spaces');
     fireEvent.click(await screen.findByText('Plain button'));
     expect(capturedClicks()).toEqual([]);
   });
 
   it('reports a control rendered in a portal, such as a dialog button', async () => {
-    visit('/platform/projects');
+    visit('/settings/org/spaces');
     await screen.findByText('New Project');
     fireEvent.click(screen.getByText('Delete'));
     expect(capturedClicks()).toEqual([
       {
         control: AdminControl.PROJECTS_DELETE_CONFIRM,
-        page: '/platform/projects',
+        page: '/settings/org/spaces',
       },
     ]);
   });
 
   it('reports only the nearest control when one is nested in another', async () => {
-    visit('/platform/projects');
+    visit('/settings/org/spaces');
     fireEvent.click(await screen.findByText('Row action'));
     expect(capturedClicks()).toEqual([
       {
         control: AdminControl.PROJECTS_DELETE_OPEN,
-        page: '/platform/projects',
+        page: '/settings/org/spaces',
       },
     ]);
   });
 
   it('stops listening once the page is gone', async () => {
-    const { unmount } = visit('/platform/projects');
+    const { unmount } = visit('/settings/org/spaces');
     await screen.findByText('New Project');
     unmount();
     const stray = document.createElement('button');

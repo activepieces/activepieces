@@ -51,7 +51,7 @@ describe('useSaveBarGuard reload', () => {
     const router = createMemoryRouter(
       [
         { path: '/platform/infra/configurations', element: <Harness /> },
-        { path: '/platform/users', element: null },
+        { path: '/settings/org/people', element: null },
       ],
       { initialEntries: ['/platform/infra/configurations'] },
     );
@@ -59,12 +59,12 @@ describe('useSaveBarGuard reload', () => {
       root.render(<RouterProvider router={router} />);
     });
     await act(async () => {
-      await router.navigate('/platform/users?page=2');
+      await router.navigate('/settings/org/people?page=2');
     });
 
     act(() => guard.reload());
 
-    expect(assign).toHaveBeenCalledWith('/platform/users?page=2');
+    expect(assign).toHaveBeenCalledWith('/settings/org/people?page=2');
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -72,7 +72,7 @@ describe('useSaveBarGuard reload', () => {
     const router = createMemoryRouter(
       [
         { path: '/platform/infra/configurations', element: <Harness /> },
-        { path: '/platform/users', element: null },
+        { path: '/settings/org/people', element: null },
       ],
       { initialEntries: ['/platform/infra/configurations'] },
     );
@@ -80,7 +80,7 @@ describe('useSaveBarGuard reload', () => {
       root.render(<RouterProvider router={router} />);
     });
     await act(async () => {
-      await router.navigate('/platform/users');
+      await router.navigate('/settings/org/people');
     });
     const left = guard;
     await act(async () => {

@@ -227,7 +227,7 @@ function CapabilityCard({
             )}
             {needsProviderKey ? (
               <Button asChild variant="outline" size="sm">
-                <Link to="/platform/ai">
+                <Link to="/settings/org/ai">
                   {t('Connect a provider')}
                   <ArrowRight className="size-4" />
                 </Link>

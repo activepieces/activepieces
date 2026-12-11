@@ -1,29 +1,21 @@
-import { ReactNode, useId } from 'react';
+import { ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export function AccountSection({
-  title,
+export function AccountRows({
   children,
   testId,
 }: {
-  title: string;
   children: ReactNode;
   testId?: string;
 }) {
-  const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-base font-semibold text-gray-12">
-        {title}
-      </h2>
-      <div
-        data-testid={testId}
-        className="flex flex-col divide-y divide-gray-6 border-y border-gray-6"
-      >
-        {children}
-      </div>
-    </section>
+    <div
+      data-testid={testId}
+      className="flex flex-col divide-y divide-gray-6 border-y border-gray-6"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -35,7 +27,9 @@ export function AccountRow({
   media,
   action,
   className,
+  settingId,
 }: {
+  settingId?: string;
   label: ReactNode;
   labelId?: string;
   value?: ReactNode;
@@ -46,6 +40,7 @@ export function AccountRow({
 }) {
   return (
     <div
+      data-setting-id={settingId}
       className={cn(
         'flex flex-wrap items-center gap-x-4 gap-y-3 py-4',
         className,

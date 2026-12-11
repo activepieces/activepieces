@@ -184,7 +184,7 @@ describe('platform admin telemetry', () => {
     renderWithQueryClient(
       <CreateProjectButton variant="full" projects={usedTeamProjects(1)} />,
     );
-    const trigger = screen.getByRole('button', { name: /create project/i });
+    const trigger = screen.getByRole('button', { name: /create space/i });
     expect(trigger.getAttribute(ADMIN_CONTROL_ATTRIBUTE)).toBe(
       AdminControl.PROJECTS_NEW_OPEN,
     );

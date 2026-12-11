@@ -30,6 +30,7 @@ import {
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
 import { RightSideBarType } from '@/app/builder/types';
+import { AssistantIconToggle } from '@/app/components/shell/assistant-column';
 import { ActiveUsersWidget } from '@/components/custom/active-users-widget';
 import EditableText from '@/components/custom/editable-text';
 import { HomeButton } from '@/components/custom/home-button';
@@ -45,6 +46,7 @@ import {
 import { aiHighlightKey } from '@/features/chat/lib/follow/ai-highlight-key';
 import { useAiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { RunStatus } from '@/features/flow-runs';
+import { FixWithAssistantButton } from '@/features/flow-runs/components/fix-with-assistant';
 import { FlowStatusToggle, flowHooks } from '@/features/flows';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
@@ -341,6 +343,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
               </TooltipContent>
             </Tooltip>
           )}
+          <AssistantIconToggle />
           <HeaderActions
             isRunsPage={isRunsPage}
             versionStatus={versionStatus}
@@ -485,6 +488,7 @@ const RunActions = ({
           <RunNavButtons neighbours={neighbours} />
         </>
       )}
+      <FixWithAssistantButton run={run} size={isNarrow ? 'icon-sm' : 'sm'} />
       {canRetry && (
         <RunRetryMenu run={run} viewedRunId={run.id}>
           {({ isRetrying }) => (

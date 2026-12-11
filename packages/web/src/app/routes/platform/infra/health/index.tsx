@@ -90,7 +90,7 @@ export default function SettingsHealthPage({
         <SystemHealthTab
           onSeeRuns={() =>
             navigate({
-              pathname: '/platform/health/runs',
+              pathname: '/settings/system/health/runs',
               search: searchParams.toString(),
             })
           }

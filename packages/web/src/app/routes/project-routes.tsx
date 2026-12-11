@@ -69,10 +69,6 @@ const ConnectionsAndVariablesPage = lazyWithRetry(
     })),
   'connections',
 );
-const ProjectSettingsPage = lazyWithRetry(
-  () => import('./settings').then((m) => ({ default: m.ProjectSettingsPage })),
-  'project-settings',
-);
 
 function RunsRoute() {
   return (
@@ -167,9 +163,9 @@ export const projectRoutes = [
     handle: shellHandles.project,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
-        <PageTitle title="Flows">
+        <PageTitle title="Automations">
           <SuspenseWrapper>
-            <AutomationsPage kind="flow" />
+            <AutomationsPage kind="automations" />
           </SuspenseWrapper>
         </PageTitle>
       </RoutePermissionGuard>
@@ -319,22 +315,6 @@ export const projectRoutes = [
       </ApprovalsGuard>
     ),
   }),
-  ...[
-    routesThatRequireProjectId.settings,
-    routesThatRequireProjectId.settingsSection,
-  ].flatMap((path) =>
-    ProjectRouterWrapper({
-      path,
-      handle: shellHandles.project,
-      element: (
-        <PageTitle title="Settings">
-          <SuspenseWrapper>
-            <ProjectSettingsPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      ),
-    }),
-  ),
   {
     path: '/mcp-server/pieces',
     handle: shellHandles.project,

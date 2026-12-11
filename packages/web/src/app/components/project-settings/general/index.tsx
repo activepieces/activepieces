@@ -82,9 +82,9 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
     <Form {...form}>
       <div className="space-y-6">
         {showGeneralSettings && (
-          <div>
+          <div data-setting-id="space.name">
             <Label htmlFor="projectName" className="text-sm font-medium">
-              {t('Project name')}
+              {t('Space name')}
             </Label>
             <div className="flex mt-2">
               <FormField
@@ -103,7 +103,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                             variant="outline"
                             className="rounded-r-none border-r gap-1"
                             disabled={form.formState.disabled}
-                            aria-label={t('Project color')}
+                            aria-label={t('Space color')}
                           >
                             <div
                               className="h-3 w-3 rounded-none shrink-0"
@@ -169,7 +169,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                       {...field}
                       id="projectName"
                       data-testid="project-settings-name"
-                      placeholder={t('Project name')}
+                      placeholder={t('Space name')}
                       className="rounded-l-none border-l-0"
                       disabled={form.formState.disabled}
                     />
@@ -184,7 +184,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
           <FormField
             name="externalId"
             render={({ field }) => (
-              <FormItem>
+              <FormItem data-setting-id="space.external-id">
                 <Label htmlFor="externalId" className="text-sm font-medium">
                   {t('External ID')}
                 </Label>
@@ -197,7 +197,9 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   disabled={form.formState.disabled}
                 />
                 <FormDescription className="text-xs text-gray-11">
-                  {t('Used to identify the project based on your SaaS ID')}
+                  {showGeneralSettings
+                    ? t('Used by embedding to match this space to your SaaS ID')
+                    : t('Used by embedding to match your work to your SaaS ID')}
                 </FormDescription>
                 <FormMessage />
               </FormItem>
@@ -208,13 +210,18 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
           <FormField
             name="sensitive"
             render={({ field }) => (
-              <FormItem className="flex items-start justify-between gap-6">
+              <FormItem
+                data-setting-id="space.approval"
+                className="flex items-start justify-between gap-6"
+              >
                 <div className="flex flex-col gap-1">
                   <Label htmlFor="sensitive" className="text-sm font-medium">
-                    {t('Sensitive project')}
+                    {t('Publishing needs approval')}
                   </Label>
                   <FormDescription className="text-xs text-gray-11">
-                    {t('Publishing a flow in this project needs approval.')}
+                    {showGeneralSettings
+                      ? t('Publishing a flow in this space needs an approval.')
+                      : t('Publishing a flow in your work needs an approval.')}
                   </FormDescription>
                 </div>
                 <Switch
@@ -233,7 +240,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             <FormField
               name="maxConcurrentJobs"
               render={({ field }) => (
-                <FormItem>
+                <FormItem data-setting-id="space.concurrency">
                   <Label
                     htmlFor="maxConcurrentJobs"
                     className="text-sm font-medium"
@@ -276,11 +283,11 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                         )
                       : isCloud
                       ? t(
-                          'Maximum number of flows that can run at the same time for this project, up to the {value} allowed by your plan',
+                          'Maximum number of flows that can run at the same time, up to the {value} allowed by your plan',
                           { value: planConcurrentJobsLimit },
                         )
                       : t(
-                          'Maximum number of flows that can run at the same time for this project',
+                          'Maximum number of flows that can run at the same time',
                         )}
                   </FormDescription>
                   <FormMessage />
@@ -293,7 +300,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             <FormField
               name="activeFlowsLimit"
               render={({ field }) => (
-                <FormItem>
+                <FormItem data-setting-id="space.active-flows-limit">
                   <Label
                     htmlFor="activeFlowsLimit"
                     className="text-sm font-medium"
@@ -317,7 +324,7 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                   />
                   <FormDescription className="text-xs text-gray-11">
                     {t(
-                      'Maximum number of enabled flows in this project. Leave empty for no limit.',
+                      'Maximum number of flows turned on. Leave empty for no limit.',
                     )}
                   </FormDescription>
                   <FormMessage />

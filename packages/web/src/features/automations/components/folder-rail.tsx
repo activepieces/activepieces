@@ -35,7 +35,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
-import { AutomationsKind, FolderView } from '../lib/types';
+import { AutomationsPageKind, FolderView } from '../lib/types';
 import { automationsUtils } from '../lib/utils';
 
 export const FolderRail = ({
@@ -55,7 +55,7 @@ export const FolderRail = ({
   return (
     <nav
       aria-label={t('Folders')}
-      className="hidden w-56 shrink-0 flex-col gap-1 pr-4 xl:flex"
+      className="hidden w-56 shrink-0 flex-col gap-1 pr-4 @6xl/page:flex"
     >
       {fixedViews.map((option) => (
         <RailRow
@@ -142,7 +142,7 @@ export const FolderSelect = ({
       : undefined;
 
   return (
-    <div className="flex w-full items-center gap-2 sm:w-auto xl:hidden">
+    <div className="flex w-full items-center gap-2 sm:w-auto @6xl/page:hidden">
       <Select
         value={automationsUtils.folderViewToParam(view) ?? ALL_VALUE}
         onValueChange={(value) =>
@@ -313,7 +313,7 @@ function FolderActionsMenu({
   );
 }
 
-function fixedViewOptions(kind: AutomationsKind) {
+function fixedViewOptions(kind: AutomationsPageKind) {
   return [
     {
       value: 'all',
@@ -336,15 +336,8 @@ function fixedViewOptions(kind: AutomationsKind) {
   ];
 }
 
-function allLabel(kind: AutomationsKind): string {
-  switch (kind) {
-    case 'flow':
-      return t('All flows');
-    case 'table':
-      return t('All tables');
-    case 'agent':
-      return t('All agents');
-  }
+function allLabel(kind: AutomationsPageKind): string {
+  return kind === 'table' ? t('All tables') : t('All automations');
 }
 
 function folderLink(folderId: string): string {
@@ -359,7 +352,7 @@ const ROW_BASE =
 const ALL_VALUE = 'all';
 
 type FolderRailProps = {
-  kind: AutomationsKind;
+  kind: AutomationsPageKind;
   folders: FolderDto[];
   folderCounts: Map<string, number>;
   isLoading: boolean;

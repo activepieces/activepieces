@@ -9,7 +9,7 @@ import { chatApi } from '@/features/chat/lib/chat-api';
 
 import { useChatMemory, useChatMemoryActions } from './use-chat-memory';
 
-function InstructionsEditor({ initial }: { initial: string | null }) {
+export function InstructionsEditor({ initial }: { initial: string | null }) {
   const { invalidate } = useChatMemoryActions();
   const [instructions, setInstructions] = useState(initial ?? '');
   const dirty = instructions !== (initial ?? '');

@@ -40,7 +40,7 @@ const PieceSetNotFoundRedirect = () => {
       description: t('It may have been deleted.'),
     });
   }, []);
-  return <Navigate to="/platform/pieces/piece-sets" replace />;
+  return <Navigate to="/settings/org/apps/sets" replace />;
 };
 
 const PieceSetDetailsPage = () => {
@@ -76,14 +76,14 @@ const PieceSetDetailsPage = () => {
   };
 
   if (!platform.plan.managePiecesEnabled) {
-    return <Navigate to="/platform/pieces/piece-sets" replace />;
+    return <Navigate to="/settings/org/apps/sets" replace />;
   }
 
   if (isNotFound) {
     return <PieceSetNotFoundRedirect />;
   }
 
-  const back = { label: t('App sets'), to: '/platform/pieces/piece-sets' };
+  const back = { label: t('App sets'), to: '/settings/org/apps/sets' };
 
   if (isLoadingError) {
     return (

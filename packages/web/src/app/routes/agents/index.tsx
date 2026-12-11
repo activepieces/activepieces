@@ -1,5 +1,14 @@
-import { AutomationsPage } from '../automations';
+import { Navigate } from 'react-router-dom';
 
-const AgentsPage = () => <AutomationsPage kind="agent" />;
+import { authenticationSession } from '@/lib/authentication-session';
+
+const AgentsPage = () => (
+  <Navigate
+    to={`${authenticationSession.appendProjectRoutePrefix(
+      '/flows',
+    )}?type=agent`}
+    replace
+  />
+);
 
 export { AgentsPage };

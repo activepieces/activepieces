@@ -52,7 +52,7 @@ export function UsageListPage() {
       scope: view.scope,
     });
   if (isNil(dimension)) {
-    return <Navigate to={`/platform/ai/usage${view.search}`} replace />;
+    return <Navigate to={`/settings/org/ai/usage${view.search}`} replace />;
   }
   const itemsUsd = data?.itemsSpendUsd ?? 0;
 
@@ -62,7 +62,10 @@ export function UsageListPage() {
         title={
           <AiCenterTrail
             crumbs={[
-              { label: t('AI usage'), to: `/platform/ai/usage${view.search}` },
+              {
+                label: t('AI usage'),
+                to: `/settings/org/ai/usage${view.search}`,
+              },
             ]}
             current={usageFormat.dimensionLabel({ dimension })}
           />
@@ -320,7 +323,7 @@ function UsageListRow({
   return (
     <li>
       <Link
-        to={`/platform/ai/usage/${item.dimension}/${item.id}${search}`}
+        to={`/settings/org/ai/usage/${item.dimension}/${item.id}${search}`}
         className={cn(
           USAGE_LIST_GRID,
           'group px-5 py-3.5 transition-colors hover:bg-gray-2 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-gray-8/50',

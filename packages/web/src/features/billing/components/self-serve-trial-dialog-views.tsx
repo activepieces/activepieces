@@ -207,9 +207,12 @@ export function TrialStarted({
     ? dayjs().add(SELF_SERVE_TRIAL_DAYS, 'day')
     : dayjs(endsAt);
   const shortcuts = [
-    { label: t('Set up single sign-on'), to: '/platform/sso' },
-    { label: t('Review audit logs'), to: '/platform/audit-log' },
-    { label: t('Connect a secret manager'), to: '/platform/secret-managers' },
+    { label: t('Set up single sign-on'), to: '/settings/org/sign-in' },
+    { label: t('Review audit logs'), to: '/settings/org/audit-log' },
+    {
+      label: t('Connect a secret manager'),
+      to: '/settings/org/secret-managers',
+    },
   ];
   return (
     <DialogFrame

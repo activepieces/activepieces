@@ -80,11 +80,15 @@ export function RunsList({
             </TableHead>
             <TableHead className={cn(HEAD, 'w-[42%]')}>{t('Flow')}</TableHead>
             <TableHead className={cn(HEAD, 'w-32')}>{t('Status')}</TableHead>
-            <TableHead className={HEAD}>{t('Reason')}</TableHead>
+            <TableHead className={cn(HEAD, '@max-3xl/page:hidden')}>
+              {t('Reason')}
+            </TableHead>
             <TableHead className={cn(HEAD, 'w-32 text-right')}>
               {t('Started')}
             </TableHead>
-            <TableHead className={cn(HEAD, 'w-24 text-right')}>
+            <TableHead
+              className={cn(HEAD, 'w-24 text-right @max-4xl/page:hidden')}
+            >
               {t('Duration')}
             </TableHead>
             <TableHead className="w-14">
@@ -194,13 +198,18 @@ function RunRow(props: RowProps) {
       <TableCell className={CELL}>
         <RunStatus status={run.status} />
       </TableCell>
-      <TableCell className={CELL}>
+      <TableCell className={cn(CELL, '@max-3xl/page:hidden')}>
         <Reason {...props} />
       </TableCell>
       <TableCell className={cn(CELL, 'text-right text-gray-11 tabular-nums')}>
         <FormattedDate date={new Date(run.created ?? Date.now())} />
       </TableCell>
-      <TableCell className={cn(CELL, 'text-right text-gray-11 tabular-nums')}>
+      <TableCell
+        className={cn(
+          CELL,
+          'text-right text-gray-11 tabular-nums @max-4xl/page:hidden',
+        )}
+      >
         <Duration run={run} />
       </TableCell>
       <TableCell className="py-0 pr-4 last:pr-4 text-right">

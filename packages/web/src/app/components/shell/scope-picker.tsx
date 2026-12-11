@@ -43,6 +43,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { cn } from '@/lib/utils';
 
 import { recordAccess } from '../global-search/access-history';
 import {
@@ -59,12 +60,41 @@ export function ScopePicker() {
   return <ScopePickerMenu project={project} projects={projects} />;
 }
 
+export function PhoneScope({ onSwitch }: { onSwitch: () => void }) {
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const { data: projects } = projectCollectionUtils.useAll();
+  const describe = useDescribeProject();
+  if (isNil(project)) {
+    return null;
+  }
+  if (projects.length < 2) {
+    return (
+      <div className="flex h-8 min-w-0 items-center gap-2 px-2 text-sm font-medium text-gray-11">
+        <ProjectTile project={project} />
+        <span className="min-w-0 truncate">{describe(project).label}</span>
+      </div>
+    );
+  }
+  return (
+    <ScopePickerMenu
+      project={project}
+      projects={projects}
+      onSwitch={onSwitch}
+      fullWidth
+    />
+  );
+}
+
 function ScopePickerMenu({
   project,
   projects,
+  onSwitch,
+  fullWidth = false,
 }: {
   project: ProjectWithLimits;
   projects: ProjectWithLimits[];
+  onSwitch?: () => void;
+  fullWidth?: boolean;
 }) {
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: currentUser } = userHooks.useCurrentUser();
@@ -81,6 +111,7 @@ function ScopePickerMenu({
   const go = (to: string) => {
     setOpen(false);
     navigate(to);
+    onSwitch?.();
   };
 
   const createSpace = useCreateProject({
@@ -123,17 +154,26 @@ function ScopePickerMenu({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div
+      className={cn(
+        'flex items-center gap-1',
+        fullWidth ? 'w-full min-w-0' : 'shrink-0',
+      )}
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="ghost"
             size="sm"
             data-testid="project-switcher"
-            className="max-w-56 gap-1.5 px-2 font-medium text-gray-11 data-[state=open]:bg-gray-4"
+            aria-label={fullWidth ? t('Switch space') : undefined}
+            className={cn(
+              'gap-1.5 px-2 font-medium text-gray-11 data-[state=open]:bg-gray-4',
+              fullWidth ? 'w-full justify-start' : 'max-w-56',
+            )}
           >
             <ProjectTile project={project} />
-            <span className="min-w-0 truncate">{name}</span>
+            <span className="min-w-0 flex-1 truncate text-left">{name}</span>
             <ChevronDown className="size-3.5 shrink-0" />
           </Button>
         </PopoverTrigger>
@@ -186,9 +226,11 @@ function ScopePickerMenu({
         </PopoverContent>
       </Popover>
       {createSpace.dialog}
-      <span className="text-sm text-gray-9" aria-hidden>
-        /
-      </span>
+      {!fullWidth && (
+        <span className="text-sm text-gray-9" aria-hidden>
+          /
+        </span>
+      )}
     </div>
   );
 }

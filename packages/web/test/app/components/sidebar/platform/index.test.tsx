@@ -89,8 +89,8 @@ describe('platform sidebar', () => {
     expect(itemLabels().map((label) => label?.replace(' locked', ''))).toEqual([
       'General',
       'Billing',
-      'Members',
-      'Projects',
+      'People',
+      'Spaces',
       'Analytics',
       'Apps',
       'Templates',

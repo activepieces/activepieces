@@ -67,6 +67,7 @@ export function ProfilePhotoRow() {
 
   return (
     <AccountRow
+      settingId="profile.photo"
       label={t('Photo')}
       description={t('JPEG, PNG, GIF or WEBP, up to 5 MB.')}
       media={

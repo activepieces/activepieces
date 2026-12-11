@@ -122,7 +122,7 @@ export const SidebarUsageLimits = React.memo(
           )}
           <span className="grow"></span>
           {isPlatformAdmin && !inMenu && (
-            <Link to="/platform/billing" className="shrink-0">
+            <Link to="/settings/org/billing" className="shrink-0">
               <Button variant="link" size="xs">
                 {t('Billing')} <SquareArrowOutUpRight />
               </Button>
