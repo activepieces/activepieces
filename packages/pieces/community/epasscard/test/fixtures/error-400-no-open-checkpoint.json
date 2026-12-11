@@ -1,0 +1,5 @@
+{
+  "status": 400,
+  "code": "NO_OPEN_CHECKPOINT",
+  "message": "No checkpoint is open right now"
+}

@@ -1,0 +1,5 @@
+{
+  "status": 400,
+  "code": "ALREADY_STAMPED",
+  "message": "This checkpoint is already stamped"
+}

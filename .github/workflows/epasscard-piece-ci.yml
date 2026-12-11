@@ -1,0 +1,52 @@
+name: EpassCard piece CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'packages/pieces/community/epasscard/**'
+      - '.github/workflows/epasscard-piece-ci.yml'
+  push:
+    branches:
+      - 'feat/epasscard-**'
+    paths:
+      - 'packages/pieces/community/epasscard/**'
+      - '.github/workflows/epasscard-piece-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: epasscard-piece-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+
+jobs:
+  build-lint-test:
+    if: github.repository == 'epasscard/activepieces'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup nodejs
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build
+        run: npx turbo run build --filter=@epasscard/piece-epasscard
+
+      - name: Lint
+        run: npx turbo run lint --filter=@epasscard/piece-epasscard
+
+      - name: Test
+        run: npx turbo run test --filter=@epasscard/piece-epasscard
