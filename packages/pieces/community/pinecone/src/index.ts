@@ -32,6 +32,12 @@ export const pinecone = createPiece({
     createCustomApiCallAction({
       auth: pineconeAuth,
       baseUrl: () => pineconeClient.baseUrl(),
+      props: {
+        url: {
+          description: `Path on ${pineconeClient.baseUrl()}; vector calls need the index host URL.`,
+          placeholder: '/indexes',
+        },
+      },
       authMapping: async (auth) => ({
         'Api-Key': auth.props.apiKey,
         'X-Pinecone-Api-Version': pineconeClient.apiVersion(),
