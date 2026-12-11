@@ -1,5 +1,6 @@
 {
   "Integrate with Sitespeakai to leverage AI-powered chatbots and enhance user interactions on your website.": "Integrate with Sitespeakai to leverage AI-powered chatbots and enhance user interactions on your website.",
+  "SiteSpeakAI API Key": "SiteSpeakAI API Key",
   "**Enter your SiteSpeakAI API Key.**\n---\n### How to obtain your API key\n1. Sign up / log in at [SiteSpeakAI](https://sitespeak.ai/).\n2. Go to **Dashboard → Settings → API Keys**.\n3. Generate or copy an API key.\n4. Paste it here.\n": "**Enter your SiteSpeakAI API Key.**\n---\n### How to obtain your API key\n1. Sign up / log in at [SiteSpeakAI](https://sitespeak.ai/).\n2. Go to **Dashboard → Settings → API Keys**.\n3. Generate or copy an API key.\n4. Paste it here.\n",
   "Send Query": "Send Query",
   "Create Finetune": "Create Finetune",

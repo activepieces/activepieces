@@ -1,7 +1,7 @@
 {
-  "Start a flow on demand with a button click.": "Start a flow on demand with a button click.",
+  "Start a flow on demand with a button click.": "點擊按鈕即可隨需啟動流程。",
   "Manual Trigger": "Manual Trigger",
-  "Start the flow on demand with the Run Flow button": "Start the flow on demand with the Run Flow button",
+  "Start the flow on demand with the Run Flow button": "使用 Run Flow 按鈕隨需啟動流程",
   "Markdown": "Markdown",
-  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it."
+  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "先發佈流程，然後在畫布上點擊 **Run Flow** 以啟動它。\n\n這個觸發器不會傳遞任何資料，因此後續步驟沒有可從中對應的內容。"
 }

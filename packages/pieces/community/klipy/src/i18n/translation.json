@@ -1,5 +1,6 @@
 {
   "Search and retrieve GIFs, stickers, and video clips from KLIPY's media library.": "Search and retrieve GIFs, stickers, and video clips from KLIPY's media library.",
+  "App Key": "App Key",
   "To get your App Key:\n1. Sign in to your KLIPY account at https://klipy.com\n2. Go to your dashboard and open **API Settings**\n3. Copy your **App Key**\n\nThe App Key is a unique identifier issued by KLIPY for your application.": "To get your App Key:\n1. Sign in to your KLIPY account at https://klipy.com\n2. Go to your dashboard and open **API Settings**\n3. Copy your **App Key**\n\nThe App Key is a unique identifier issued by KLIPY for your application.",
   "Search GIFs": "Search GIFs",
   "Search Stickers": "Search Stickers",

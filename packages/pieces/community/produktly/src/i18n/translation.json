@@ -1,5 +1,6 @@
 {
   "Onboarding, in-app announcements, feedback collection and NPS for SaaS products.": "Onboarding, in-app announcements, feedback collection and NPS for SaaS products.",
+  "API Key": "API Key",
   "**How to get your Produktly API key:**\n\n1. Sign in to your [Produktly dashboard](https://produktly.com).\n2. Open **Settings → [API keys](https://produktly.com/app/settings/private-keys)**.\n3. Click **Generate API Key**, give it a name (e.g. \"Activepieces\") and copy the key.\n4. Paste the key below.\n\n**Important:** Treat the key like a password — anyone with it can read and write your Produktly data. The same key works for both REST and MCP.": "**How to get your Produktly API key:**\n\n1. Sign in to your [Produktly dashboard](https://produktly.com).\n2. Open **Settings → [API keys](https://produktly.com/app/settings/private-keys)**.\n3. Click **Generate API Key**, give it a name (e.g. \"Activepieces\") and copy the key.\n4. Paste the key below.\n\n**Important:** Treat the key like a password — anyone with it can read and write your Produktly data. The same key works for both REST and MCP.",
   "List Changelogs": "List Changelogs",
   "List Changelog Posts": "List Changelog Posts",

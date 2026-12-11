@@ -1,6 +1,6 @@
 {
   "Open-source alternative to Calendly": "Calendly 的开源选项",
-  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.",
+  "To get your API key:\n1. Open [Settings → Developer → API Keys](https://app.cal.com/settings/developer/api-keys) in Cal.com.\n2. Create a new key and choose when it expires.\n3. Copy the key (it starts with `cal_`) and paste it here.": "获取您的 API 密钥：\n1. 在 Cal.com 中打开 [设置 → 开发者 → API 密钥](https://app.cal.com/settings/developer/api-keys)。\n2. 创建一个新密钥并选择其过期时间。\n3. 复制该密钥（它以 `cal_` 开头）并粘贴到此处。",
   "List Event Types": "列出事件类型",
   "Get Event Type": "获取事件类型",
   "Create Event Type": "创建事件类型",
@@ -165,11 +165,11 @@
   "Request": "请求",
   "Data to send": "要发送的数据",
   "Booking Cancelled": "预订已取消",
-  "New Booking": "New Booking",
+  "New Booking": "新预订",
   "Booking Rescheduled": "预订已重新安排",
-  "Triggers when a Cal.com booking is cancelled.": "Triggers when a Cal.com booking is cancelled.",
-  "Triggers when someone books a meeting with you on Cal.com.": "Triggers when someone books a meeting with you on Cal.com.",
-  "Triggers when a Cal.com booking is moved to a new time.": "Triggers when a Cal.com booking is moved to a new time.",
+  "Triggers when a Cal.com booking is cancelled.": "当 Cal.com 预订被取消时触发。",
+  "Triggers when someone books a meeting with you on Cal.com.": "当有人在 Cal.com 上与您预订会议时触发。",
+  "Triggers when a Cal.com booking is moved to a new time.": "当 Cal.com 预订被移至新时间时触发。",
   "Markdown": "Markdown",
   "This webhook is added to your Cal.com account when you publish the flow and removed when you turn it off. It fires for bookings on the account that owns the API key.": "当你发布流程时，此 webhook 会添加到你的 Cal.com 帐户中；当你将其关闭时会将其移除。它会为拥有该 API 密钥的帐户上的预订触发。"
 }
