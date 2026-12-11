@@ -1057,7 +1057,7 @@ describe('SSOPage', () => {
     expect(screen.getByText('Verify your domain to unlock')).toBeDefined();
     expect(
       screen.getByRole('link', { name: 'Manage' }).getAttribute('href'),
-    ).toBe('/platform/sso/saml');
+    ).toBe('/settings/org/sign-in/saml');
     expect(samlSwitch().hasAttribute('disabled')).toBe(true);
   });
 
@@ -1444,7 +1444,7 @@ describe('SamlSetupPage', () => {
 
     expect(
       screen.getByRole('link', { name: 'Set up' }).getAttribute('href'),
-    ).toBe('/platform/sso/saml');
+    ).toBe('/settings/org/sign-in/saml');
   });
 
   it('saves a new SAML connection through the SSO provider API and returns to Authentication', async () => {
@@ -1879,14 +1879,14 @@ async function mount({ settle = true }: { settle?: boolean } = {}) {
 async function mountSetupPage() {
   const client = newQueryClient();
   render(
-    <MemoryRouter initialEntries={['/platform/sso/saml']}>
+    <MemoryRouter initialEntries={['/settings/org/sign-in/saml']}>
       <QueryClientProvider client={client}>
         <Routes>
           <Route
-            path="/platform/sso"
+            path="/settings/org/sign-in"
             element={<div>authentication page</div>}
           />
-          <Route path="/platform/sso/saml" element={<SamlSetupPage />} />
+          <Route path="/settings/org/sign-in/saml" element={<SamlSetupPage />} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,
