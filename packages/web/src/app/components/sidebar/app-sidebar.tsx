@@ -1,10 +1,6 @@
 import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  ChevronsUpDown,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from 'lucide-react';
+import { ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 

@@ -266,10 +266,7 @@ const BuilderPage = () => {
             }ms`,
           }}
         >
-          <div
-            ref={rightSidePanelRef}
-            className="flex h-full w-full flex-col"
-          >
+          <div ref={rightSidePanelRef} className="flex h-full w-full flex-col">
             {rightColumn.shared && <RightColumnTabs />}
             <div
               className={cn(

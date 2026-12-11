@@ -16,6 +16,8 @@ import { useEmbedding } from '@/components/providers/embed-provider';
 import { SocketProvider } from '@/components/providers/socket-provider';
 import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar-shadcn';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import {
   CreditsUsageAlert,
   ManagePlanDialog,
@@ -28,8 +30,6 @@ import {
   useInviteOffer,
 } from '@/features/members';
 import { templatesHooks } from '@/features/templates';
-import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
-import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';

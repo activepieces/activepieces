@@ -83,9 +83,7 @@ function ProjectNav() {
             activeOn={item.activeOn}
             icon={item.icon}
             label={item.label}
-            badge={
-              item.count ? <CountBadge count={item.count} /> : undefined
-            }
+            badge={item.count ? <CountBadge count={item.count} /> : undefined}
           />
         ))}
         {more.length > 0 && <MoreMenu items={more} />}

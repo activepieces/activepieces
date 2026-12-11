@@ -66,7 +66,8 @@ const ROUTES_THAT_HOLD_THE_RAIL_CLOSED = AGENT_ROUTES.flatMap((route) => [
 ]);
 
 const useRail = create<RailState>(() => ({
-  preference: safeStorage.read({ area: 'local', key: PREFERENCE_KEY }) === 'true',
+  preference:
+    safeStorage.read({ area: 'local', key: PREFERENCE_KEY }) === 'true',
   openedOn: null,
 }));
 
