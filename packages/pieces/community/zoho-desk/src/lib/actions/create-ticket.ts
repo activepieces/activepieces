@@ -13,38 +13,47 @@ export const createTicketAction = createAction({
 	description: 'Creates a new ticket.',
 	audience: 'human',
 	aiMetadata: { description: 'Creates a new support ticket in a Zoho Desk organization. Use when an agent needs to log a new issue or request; requires the organization ID, a department ID, a subject, and a description, with optional contact, status, priority, channel, assignee, and custom fields. Not idempotent — each call creates a separate ticket.', idempotent: false },
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Create in', icon: 'inbox', props: ['orgId', 'departmentId'] },
+		{ key: 'ticket', display: 'section', label: 'Ticket', icon: 'text', props: ['subject', 'description'] },
+		{ key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['contactId', 'email', 'phone'] },
+		{ key: 'details', display: 'section', label: 'Details', icon: 'sliders', props: ['status', 'priority', 'channel', 'language', 'dueDate'] },
+		{ key: 'assignment', display: 'section', label: 'Assignment', icon: 'users', props: ['assigneeId', 'entitySkills'] },
+	],
 	props: {
 		orgId: zohoDeskProps.orgId({ required: true }),
 		departmentId: zohoDeskProps.departmentId({ required: true }),
-		contactId: Property.ShortText({
-			displayName: 'Contact ID',
-			required: false,
-			description: 'ID of the contact raising the ticket',
-		}),
 		subject: Property.ShortText({
 			displayName: 'Subject',
 			required: true,
-			description: 'Subject of the ticket',
+			placeholder: 'Order arrived damaged',
 		}),
 		description: Property.LongText({
 			displayName: 'Description',
 			required: true,
-			description: 'Description of the issue in the ticket',
+			placeholder: 'The package arrived with a cracked screen.',
+		}),
+		contactId: Property.ShortText({
+			displayName: 'Contact ID',
+			required: false,
+			description: 'Zoho Desk needs a contact for every ticket. Use Find Contact to get the ID by email.',
 		}),
 		email: Property.ShortText({
 			displayName: 'Email',
 			required: false,
-			description: 'Email address of the contact raising the ticket',
+			placeholder: 'jane@example.com',
+			width: 'half',
 		}),
 		phone: Property.ShortText({
 			displayName: 'Phone',
 			required: false,
-			description: 'Phone number of the contact raising the ticket',
+			placeholder: '+1 555 0100',
+			width: 'half',
 		}),
 		status: Property.StaticDropdown({
 			displayName: 'Status',
 			required: false,
-			description: 'Status of the ticket',
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Open', value: 'Open' },
@@ -58,7 +67,7 @@ export const createTicketAction = createAction({
 		priority: Property.StaticDropdown({
 			displayName: 'Priority',
 			required: false,
-			description: 'Priority of the ticket',
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Low', value: 'Low' },
@@ -69,25 +78,10 @@ export const createTicketAction = createAction({
 			},
 			defaultValue: 'Medium',
 		}),
-		category: Property.ShortText({
-			displayName: 'Category',
-			required: false,
-			description: 'Category of the ticket',
-		}),
-		subCategory: Property.ShortText({
-			displayName: 'Sub Category',
-			required: false,
-			description: 'Sub-category of the ticket',
-		}),
-		dueDate: Property.DateTime({
-			displayName: 'Due Date',
-			required: false,
-			description: 'Due date for the ticket (ISO format)',
-		}),
 		channel: Property.StaticDropdown({
 			displayName: 'Channel',
 			required: false,
-			description: 'Channel through which the ticket is created',
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Email', value: 'Email' },
@@ -99,36 +93,51 @@ export const createTicketAction = createAction({
 			},
 			defaultValue: 'Web',
 		}),
+		language: Property.ShortText({
+			displayName: 'Language',
+			required: false,
+			width: 'half',
+			defaultValue: 'English',
+		}),
+		dueDate: Property.DateTime({
+			displayName: 'Due Date',
+			required: false,
+		}),
 		assigneeId: Property.ShortText({
 			displayName: 'Assignee ID',
 			required: false,
-			description: 'ID of the agent to whom the ticket is assigned',
 		}),
-		productId: Property.ShortText({
-			displayName: 'Product ID',
+		entitySkills: Property.Array({
+			displayName: 'Skills',
 			required: false,
-			description: 'ID of the product to which the ticket belongs',
+			description: 'IDs of the skills the ticket needs.',
+		}),
+		category: Property.ShortText({
+			displayName: 'Category',
+			required: false,
+			advanced: true,
+		}),
+		subCategory: Property.ShortText({
+			displayName: 'Subcategory',
+			required: false,
+			advanced: true,
 		}),
 		classification: Property.ShortText({
 			displayName: 'Classification',
 			required: false,
-			description: 'Classification of the ticket',
+			placeholder: 'Problem',
+			advanced: true,
 		}),
-		language: Property.ShortText({
-			displayName: 'Language',
+		productId: Property.ShortText({
+			displayName: 'Product ID',
 			required: false,
-			description: 'Language of the ticket',
-			defaultValue: 'English',
-		}),
-		entitySkills: Property.Array({
-			displayName: 'Entity Skills',
-			required: false,
-			description: 'Array of skill IDs associated with the ticket',
+			advanced: true,
 		}),
 		customFields: Property.Object({
 			displayName: 'Custom Fields',
 			required: false,
-			description: 'Custom fields in the ticket',
+			description: "Keys are the fields' API names, such as cf_order_id.",
+			advanced: true,
 		}),
 	},
 	async run({ propsValue, auth }) {
