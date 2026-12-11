@@ -1,5 +1,6 @@
 {
   "DocsBot AI allows you to build AI-powered chatbots that pull answers from your existing documentation and content. This integration enables workflows to ask DocsBot questions and update its training sources dynamically.": "DocsBot AI allows you to build AI-powered chatbots that pull answers from your existing documentation and content. This integration enables workflows to ask DocsBot questions and update its training sources dynamically.",
+  "API Key": "API Key",
   "The API key for authenticating with DocsBot.": "The API key for authenticating with DocsBot.",
   "Ask Question": "Ask Question",
   "Create Source": "Create Source",
