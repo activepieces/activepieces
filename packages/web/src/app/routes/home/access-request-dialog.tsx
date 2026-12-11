@@ -106,10 +106,10 @@ export function accessSentence(request: AccessRequest): string {
         params,
       );
     case 'project':
-      return t(
-        '{name} ({email}) will join {resource} and see its flows, tables and runs.',
-        params,
-      );
+      return t('{name} ({email}) will join {resource} as {role}.', {
+        ...params,
+        role: request.role ?? t('Viewer'),
+      });
     case 'connection':
       return t(
         '{name} ({email}) will be able to use {resource} in their flows.',

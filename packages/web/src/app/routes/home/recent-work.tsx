@@ -16,6 +16,7 @@ import {
 } from '@/features/automations/components/automations-table';
 import { usePinnedItems } from '@/features/automations/hooks/use-pinned-items';
 import { ListItem } from '@/features/automations/lib/types';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
@@ -33,6 +34,7 @@ export function RecentWork({
   onRetry: () => Promise<unknown>;
 }) {
   const { pinnedIds, isPinned, togglePin } = usePinnedItems();
+  const isMobile = useIsMobile();
   const [pinnedAtLoad] = useState(pinnedIds);
   const recent = [...items]
     .sort(
@@ -80,6 +82,7 @@ export function RecentWork({
                 >
                   <div className="min-w-0 flex-1">
                     <NameCell
+                      compact={isMobile}
                       item={item}
                       pinned={isPinned(item.id)}
                       onTogglePin={() => togglePin(item.id)}

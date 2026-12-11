@@ -47,7 +47,11 @@ import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
 import { AccessRequestDialog, accessSentence } from './access-request-dialog';
-import { askAssistant, useAssistantAvailable } from './assistant-bridge';
+import {
+  askAssistant,
+  openAssistantChat,
+  useAssistantAvailable,
+} from './assistant-bridge';
 import { AccessRequest, assistantInbox } from './assistant-inbox';
 import { AttentionRow, AttentionRowSkeleton } from './attention-row';
 import { HomeSection, SectionLink } from './home-section';
@@ -113,17 +117,19 @@ export function NeedsAttention({
   const fixWithAssistant = ({
     runId,
     flowName,
-    hasFix,
+    fixChatId,
   }: {
     runId: string;
     flowName: string;
-    hasFix: boolean;
+    fixChatId: string | null;
   }) => {
     openRun(runId);
+    if (fixChatId) {
+      openAssistantChat({ chatId: fixChatId });
+      return;
+    }
     askAssistant({
-      prompt: hasFix
-        ? t('Show me the fix you prepared for {flow}', { flow: flowName })
-        : t('Why did {flow} fail, and how do I fix it?', { flow: flowName }),
+      prompt: t('Why did {flow} fail, and how do I fix it?', { flow: flowName }),
       context: { kind: 'run', id: runId, label: flowName },
     });
   };
@@ -150,7 +156,7 @@ export function NeedsAttention({
             fixWithAssistant({
               runId: item.latest.id,
               flowName,
-              hasFix: !!fix,
+              fixChatId: fix?.chatId ?? null,
             })
           }
         >
@@ -183,7 +189,7 @@ export function NeedsAttention({
             fixWithAssistant({
               runId: fix.runId,
               flowName: fix.flowName,
-              hasFix: true,
+              fixChatId: fix.chatId,
             })
           }
         >
@@ -218,16 +224,7 @@ export function NeedsAttention({
       <Button
         size="xs"
         variant="outline"
-        onClick={() =>
-          askAssistant({
-            prompt: question.question,
-            context: {
-              kind: 'chat',
-              id: question.chatId,
-              label: question.chatTitle,
-            },
-          })
-        }
+        onClick={() => openAssistantChat({ chatId: question.chatId })}
       >
         {t('Answer')}
       </Button>
@@ -470,7 +467,9 @@ function useAttentionAccess() {
   return {
     runs: checkAccess(Permission.READ_RUN),
     connections: checkAccess(Permission.READ_APP_CONNECTION),
-    members: checkAccess(Permission.WRITE_PROJECT_MEMBER),
+    members:
+      platform.plan.projectRolesEnabled &&
+      checkAccess(Permission.WRITE_PROJECT_MEMBER),
     writeFlows: checkAccess(Permission.WRITE_FLOW),
     approvals:
       platform.plan.environmentsEnabled &&

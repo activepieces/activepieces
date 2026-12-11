@@ -30,7 +30,9 @@ export function AttentionRow({
         </TextWithTooltip>
         {meta && (
           <TextWithTooltip tooltipMessage={meta}>
-            <p className="truncate text-xs text-gray-11">{meta}</p>
+            <p className="text-xs text-gray-11 max-sm:line-clamp-2 sm:truncate">
+              {meta}
+            </p>
           </TextWithTooltip>
         )}
       </div>

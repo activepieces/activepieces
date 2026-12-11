@@ -50,11 +50,25 @@ function nextRunAt({
       continue;
     }
     if (fields.minute.has(at.getUTCMinutes())) {
-      return new Date(cursor - offset * 60_000);
+      return toInstant({ wallClock: cursor, timeZone: cron.timeZone });
     }
     cursor += 60_000;
   }
   return null;
+}
+
+function toInstant({
+  wallClock,
+  timeZone,
+}: {
+  wallClock: number;
+  timeZone: string;
+}): Date {
+  const guess =
+    wallClock -
+    offsetMinutes({ timeZone, at: new Date(wallClock) }) * 60_000;
+  const offsetAtGuess = offsetMinutes({ timeZone, at: new Date(guess) });
+  return new Date(wallClock - offsetAtGuess * 60_000);
 }
 
 function cronOf(

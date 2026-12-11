@@ -28,6 +28,7 @@ import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 import {
   useAssistantAvailable,
   useAssistantPanelOpen,
+  useSuppressAssistantToggle,
 } from './assistant-bridge';
 import { useHomeGuard } from './home-guard';
 import { InlinePrompt } from './inline-prompt';
@@ -105,6 +106,7 @@ function HomeContent({ projectId }: { projectId: string }) {
   const isProjectEmpty =
     canReadFlows && flows.isSuccess && flows.data.length === 0;
   const showPrompt = aiOn && canWriteFlows && !panelOpen;
+  useSuppressAssistantToggle({ suppress: showPrompt });
   const recentItems = [
     ...(flows.data ?? []).map(automationsUtils.flowToItem),
     ...(others.data ?? []),
@@ -190,11 +192,7 @@ function HomeContent({ projectId }: { projectId: string }) {
         ) : (
           <>
             {canReadRuns && canReadFlows && (
-              <WhatRan
-                projectId={projectId}
-                flows={flows.data ?? []}
-                flowsLoading={flows.isLoading}
-              />
+              <WhatRan projectId={projectId} />
             )}
             {canReadFlows && (
               <RecentWork
@@ -268,15 +266,17 @@ function Greeting({
         width="band"
         actions={actions || undefined}
       />
-      <p
-        className={cn(
-          'min-h-5 text-sm text-gray-11 tabular-nums',
-          DASHBOARD_CONTENT_PADDING_X,
-          pageWidth.band,
-        )}
-      >
-        {summary}
-      </p>
+      {(summary !== null || (showRunSummary && today.isLoading)) && (
+        <p
+          className={cn(
+            'min-h-5 text-sm text-gray-11 tabular-nums',
+            DASHBOARD_CONTENT_PADDING_X,
+            pageWidth.band,
+          )}
+        >
+          {summary}
+        </p>
+      )}
     </div>
   );
 }

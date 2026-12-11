@@ -114,6 +114,7 @@ export type AccessRequest = {
   resourceType: 'flow' | 'project' | 'connection';
   resourceId: string;
   resourceName: string;
+  role?: string | null;
   message: string | null;
   created: string;
 };

@@ -1,5 +1,6 @@
 import {
   FlowRun,
+  FlowStatus,
   FlowRunStatus,
   isNil,
   PopulatedFlow,
@@ -7,7 +8,7 @@ import {
 } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -15,10 +16,16 @@ import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state'
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
   FAILED_RUN_STATUSES,
   flowRunUtils,
   flowRunsApi,
 } from '@/features/flow-runs';
+import { flowsApi } from '@/features/flows/api/flows-api';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 import { statusColors } from '@/lib/status-colors';
@@ -55,16 +62,24 @@ export function useRunsToday({
   };
 }
 
-export function WhatRan({
-  projectId,
-  flows,
-  flowsLoading,
-}: {
-  projectId: string;
-  flows: PopulatedFlow[];
-  flowsLoading: boolean;
-}) {
+export function WhatRan({ projectId }: { projectId: string }) {
   const today = useRunsToday({ projectId, enabled: true });
+  const enabledFlows = useQuery({
+    queryKey: ['home-enabled-flows', projectId],
+    queryFn: async () => {
+      const page = await flowsApi.list({
+        projectId,
+        status: [FlowStatus.ENABLED],
+        limit: ENABLED_FLOWS_LIMIT,
+        cursor: undefined,
+        summary: true,
+      });
+      return page.data;
+    },
+    staleTime: 60_000,
+  });
+  const flows = enabledFlows.data ?? EMPTY_FLOWS;
+  const flowsLoading = enabledFlows.isLoading;
   const [now] = useState(() => new Date());
   const rows = buildRows({ runs: today.runs, flows, now });
   const shown = rows.slice(0, MAX_ROWS);
@@ -137,15 +152,21 @@ export function WhatRan({
                       label={t('{count} failed', { count: row.failed })}
                     />
                     {showNext && (
-                      <span className="w-40 truncate text-right text-gray-11">
-                        {isNil(row.nextRun)
-                          ? ''
-                          : t('Next {time}', {
-                              time: formatUtils.formatDateWithTime(
-                                row.nextRun,
-                                true,
-                              ),
-                            })}
+                      <span className="w-44 text-right whitespace-nowrap text-gray-11">
+                        {!isNil(row.nextRun) && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span>
+                                {t('Next {time}', {
+                                  time: shortWhen({ at: row.nextRun, now }),
+                                })}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {formatUtils.formatDateTime(row.nextRun)}
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
                       </span>
                     )}
                   </span>
@@ -155,6 +176,24 @@ export function WhatRan({
       )}
     </HomeSection>
   );
+}
+
+function shortWhen({ at, now }: { at: Date; now: Date }): string {
+  const time = new Intl.DateTimeFormat(i18next.language, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(at);
+  const days = dayjs(at).startOf('day').diff(dayjs(now).startOf('day'), 'day');
+  if (days === 0) {
+    return t('Today {time}', { time });
+  }
+  if (days === 1) {
+    return t('Tomorrow {time}', { time });
+  }
+  const day = new Intl.DateTimeFormat(i18next.language, {
+    ...(days < 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }),
+  }).format(at);
+  return `${day} ${time}`;
 }
 
 function RunCount({
@@ -270,6 +309,8 @@ async function listRunsSince({
 }
 
 const EMPTY_RUNS: FlowRun[] = [];
+const EMPTY_FLOWS: PopulatedFlow[] = [];
+const ENABLED_FLOWS_LIMIT = 500;
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 5;
 const MAX_ROWS = 5;
