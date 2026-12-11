@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
@@ -17,28 +18,30 @@ export const newTask = createTrigger({
   name: 'new_task',
   classification: 'READ',
   displayName: 'New Task',
-  description: 'Fires when a new task is created.',
+  description: 'Fires when a new task is created, optionally in one project.',
   aiMetadata: {
     description: 'Fires when a task is created in the workspace, delivering the task; an optional filter narrows it to one project. Needs a webhook created manually in Toggl. Classic only.',
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['workspace_id', 'optional_project_id'],
+    },
+  ],
   props: {
     workspace_id: togglCommon.workspace_id,
-    optional_project_id: togglCommon.optional_project_id,
+    optional_project_id: togglCommon.projectDropdown({
+      required: false,
+      description: 'Only fire for tasks in this project. Empty: any project.',
+    }),
     setupInstructions: Property.MarkDown({
-      value: generateTogglWebhookInstructions(
-        TOGGL_WEBHOOK_EVENTS.TASK_CREATED,
-        'New Task',
-        'Create a test task to ensure events are received',
-        `This trigger will fire when tasks are created and will include:
-- Task ID and details
-- Project association
-- Workspace information
-- Creation timestamp
-- Creator information
-- Task settings (estimated time, active status, etc.)
-
-**Note:** You can filter tasks by project using the optional project filter above.`
-      ),
+      value: generateTogglWebhookInstructions({
+        eventName: TOGGL_WEBHOOK_EVENTS.TASK_CREATED,
+      }),
+      variant: MarkdownVariant.INFO,
     }),
   },
   sampleData: {
@@ -90,14 +93,22 @@ export const newTask = createTrigger({
       ];
     }
 
-    if (context.propsValue.optional_project_id && payload?.project_id) {
-      if (payload.project_id !== context.propsValue.optional_project_id) {
-        return [];
-      }
+    const entity = isEntity(payload?.payload) ? payload.payload : payload;
+    const projectFilter = context.propsValue.optional_project_id;
+
+    if (
+      projectFilter &&
+      String(entity?.project_id ?? '') !== String(projectFilter)
+    ) {
+      return [];
     }
 
     return [payload];
   },
 });
+
+function isEntity(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 const WEBHOOK_TRIGGER_NAME = 'The New Task trigger';

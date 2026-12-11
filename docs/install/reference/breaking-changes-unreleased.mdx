@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
+
+- **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
+- **Find Project** on a Classic connection with **Billable Only** unchecked now returns all projects. Before, it returned only non-billable projects.
+- **Find User** on a Classic connection with **Active Users Only** unchecked now returns all users. Before, the unchecked box was sent to Toggl as `active=false`.
+
+#### What you need to do
+
+- Flows that relied on New Task or New Time Entry firing for every event while a filter was set: clear the project or task filter.
+- Flows that relied on the unchecked box returning only non-billable projects or inactive users: filter the results in a later step.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
