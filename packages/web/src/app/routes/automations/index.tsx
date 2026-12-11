@@ -355,6 +355,7 @@ const AutomationsPageContent = ({
           columns={{
             folder:
               foldersEnabled &&
+              !showSpaceColumn &&
               (view.type === 'all' || view.type === 'favorites'),
             owner: showOwner,
             type: agentsVisible,
