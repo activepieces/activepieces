@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "\n    To obtain your OAuth2 credentials:\n\n    1. Go to Wrike (https://www.wrike.com/)\n    2. Sign in to your account or create one\n    3. Go to Apps & Integrations (https://www.wrike.com/apps/)\n    4. Click \"Create new app\" or use an existing one\n    5. For local development, add `http://localhost:4200/redirect` to the allowed redirect URIs\n    6. For production, add `https://cloud.activepieces.com/redirect` to the allowed redirect URIs\n    7. Copy the Client ID and Client Secret\n    ": "\n    To obtain your OAuth2 credentials:\n\n    1. Go to Wrike (https://www.wrike.com/)\n    2. Sign in to your account or create one\n    3. Go to Apps & Integrations (https://www.wrike.com/apps/)\n    4. Click \"Create new app\" or use an existing one\n    5. For local development, add `http://localhost:4200/redirect` to the allowed redirect URIs\n    6. For production, add `https://cloud.activepieces.com/redirect` to the allowed redirect URIs\n    7. Copy the Client ID and Client Secret\n    ",
   "Create Task": "Create Task",
   "Update Task": "Update Task",
@@ -146,6 +147,12 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "User ID": "User ID",
+  "Field ID": "Field ID",
+  "Value": "Value",
+  "Custom field identifier": "Custom field identifier",
+  "Field value": "Field value",
+  "New field value": "New field value",
   "Request": "Request",
   "Data to send": "Data to send",
   "New Task": "New Task",

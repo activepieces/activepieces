@@ -1,5 +1,6 @@
 {
   "Create personalized journeys across all channels with our customer engagement platform.": "Create personalized journeys across all channels with our customer engagement platform.",
+  "Connection": "Connection",
   "Region": "Region",
   "Site ID": "Site ID",
   "Tracking API Key": "Tracking API Key",
@@ -39,6 +40,8 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "jane@example.com": "jane@example.com",
+  "purchased": "purchased",
   "Key-Value Pairs": "Key-Value Pairs",
   "JSON": "JSON",
   "GET": "GET",
@@ -63,6 +66,7 @@
   "Only events from this campaign. The ID is in the campaign's URL.": "Only events from this campaign. The ID is in the campaign's URL.",
   "Only events from this one campaign message (action).": "Only events from this one campaign message (action).",
   "Only start a run when the recipient's email is at this domain.": "Only start a run when the recipient's email is at this domain.",
+  "example.com": "example.com",
   "Customer — Subscribed": "Customer — Subscribed",
   "Customer — Unsubscribed": "Customer — Unsubscribed",
   "Customer — Preferences Changed": "Customer — Preferences Changed",

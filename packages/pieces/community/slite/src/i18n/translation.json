@@ -1,5 +1,6 @@
 {
   "Slite is a modern knowledge base. Create, search, update, and ask questions about your team docs.": "Slite is a modern knowledge base. Create, search, update, and ask questions about your team docs.",
+  "API Key": "API Key",
   "\n**Authenticate with your Slite API key.**\n\n1. Open your organization menu at the top-left of the Slite app.\n2. Go to **Settings → API**.\n3. Click **Create a new key** and follow the steps.\n4. Copy the key (it is shown only once) and paste it here.\n": "\n**Authenticate with your Slite API key.**\n\n1. Open your organization menu at the top-left of the Slite app.\n2. Go to **Settings → API**.\n3. Click **Create a new key** and follow the steps.\n4. Copy the key (it is shown only once) and paste it here.\n",
   "Ask Question": "Ask Question",
   "Create Doc": "Create Doc",

@@ -1,5 +1,6 @@
 {
   "Web tools for AI agents: search the web, fetch pages as clean markdown, extract structured data with AI, and run deep multi-source research.": "Web tools for AI agents: search the web, fetch pages as clean markdown, extract structured data with AI, and run deep multi-source research.",
+  "API Key": "API Key",
   "\nFollow these steps to obtain your Sofya API Key:\n\n1. Visit [Sofya](https://sofya.co) and create an account (sign up with GitHub for 1,000 free credits per month on most accounts).\n2. Open your [dashboard](https://sofya.co/dashboard).\n3. Copy your API key (it starts with `ay_live_`).\n": "\nFollow these steps to obtain your Sofya API Key:\n\n1. Visit [Sofya](https://sofya.co) and create an account (sign up with GitHub for 1,000 free credits per month on most accounts).\n2. Open your [dashboard](https://sofya.co/dashboard).\n3. Copy your API key (it starts with `ay_live_`).\n",
   "Search the Web": "Search the Web",
   "Fetch URL Content": "Fetch URL Content",

@@ -1,5 +1,6 @@
 {
   "Convert HTML or a URL to PDF, capture screenshots, and generate EU e-invoices (Factur-X / ZUGFeRD).": "Convert HTML or a URL to PDF, capture screenshots, and generate EU e-invoices (Factur-X / ZUGFeRD).",
+  "Connection": "Connection",
   "API Key": "API Key",
   "Sandbox": "Sandbox",
   "Your PolyDoc API key from dashboard.polydoc.tech.": "Your PolyDoc API key from dashboard.polydoc.tech.",
