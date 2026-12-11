@@ -1,6 +1,6 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { SoftrAuth } from '../common/auth';
-import { databaseIdDropdown, tableFields, tableIdDropdown } from '../common/props';
+import { databaseIdHalfDropdown, tableFields, tableIdHalfDropdown } from '../common/props';
 import { softrRecords } from '../common/records';
 import { softrOutputSchemas } from '../output-schemas';
 
@@ -9,7 +9,7 @@ export const createDatabaseRecord = createAction({
 	name: 'createDatabaseRecord',
 	classification: 'WRITE',
 	displayName: 'Create Database Record',
-	description: 'Creates a new record.',
+	description: 'Creates a record in a Softr table.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -17,10 +17,14 @@ export const createDatabaseRecord = createAction({
 		idempotent: false,
 	},
 	props: {
-		databaseId: databaseIdDropdown,
-		tableId: tableIdDropdown,
+		databaseId: databaseIdHalfDropdown,
+		tableId: tableIdHalfDropdown,
 		fields: tableFields,
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'inbox', props: ['databaseId', 'tableId'] },
+		{ key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fields'] },
+	],
 	outputSchema: softrOutputSchemas.record,
 	async run({ auth, propsValue }) {
 		return softrRecords.writeRecord({

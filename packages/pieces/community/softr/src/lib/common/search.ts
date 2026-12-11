@@ -109,7 +109,7 @@ function isBlank(value: unknown): boolean {
 }
 
 const OPERATOR_OPTIONS = [
-	{ label: 'Is (equals)', value: 'IS' },
+	{ label: 'Is', value: 'IS' },
 	{ label: 'Is not', value: 'IS_NOT' },
 	{ label: 'Contains', value: 'CONTAINS' },
 	{ label: 'Does not contain', value: 'DOES_NOT_CONTAIN' },
@@ -121,13 +121,13 @@ const OPERATOR_OPTIONS = [
 	{ label: 'Greater than or equal', value: 'GREATER_THAN_OR_EQUALS' },
 	{ label: 'Less than', value: 'LESS_THAN' },
 	{ label: 'Less than or equal', value: 'LESS_THAN_OR_EQUALS' },
-	{ label: 'Is between (inclusive)', value: 'IS_BETWEEN' },
+	{ label: 'Is between', value: 'IS_BETWEEN' },
 	{ label: 'Is not between', value: 'IS_NOT_BETWEEN' },
-	{ label: 'Is one of (comma-separated)', value: 'IS_ONE_OF' },
-	{ label: 'Is not one of (comma-separated)', value: 'IS_NOT_ONE_OF' },
-	{ label: 'Has any of (comma-separated)', value: 'HAS_ANY_OF' },
-	{ label: 'Has all of (comma-separated)', value: 'HAS_ALL_OF' },
-	{ label: 'Has none of (comma-separated)', value: 'HAS_NONE_OF' },
+	{ label: 'Is one of', value: 'IS_ONE_OF' },
+	{ label: 'Is not one of', value: 'IS_NOT_ONE_OF' },
+	{ label: 'Has any of', value: 'HAS_ANY_OF' },
+	{ label: 'Has all of', value: 'HAS_ALL_OF' },
+	{ label: 'Has none of', value: 'HAS_NONE_OF' },
 	{ label: 'Is empty', value: 'IS_EMPTY' },
 	{ label: 'Is not empty', value: 'IS_NOT_EMPTY' },
 ];
