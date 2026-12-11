@@ -210,6 +210,7 @@
                                  "handbook/engineering/playbooks/building-for-self-hosting",
                                  "handbook/engineering/playbooks/setup-betterstack",
                                  "handbook/engineering/playbooks/releases",
+                                 "handbook/engineering/playbooks/release-feed",
                                  "handbook/engineering/playbooks/canary-deployment",
                                  "handbook/engineering/playbooks/queue-metrics",
                                  "handbook/engineering/playbooks/sandbox-metrics",

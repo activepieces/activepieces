@@ -1,0 +1,62 @@
+name: Publish release feed
+description: >-
+  Runs `bun tools/scripts/release-feed.ts publish` (release-feed-publish.ts) against the Cloudflare R2 bucket that serves https://releases.activepieces.com/.
+  It reads releases.json and releases.json.sig from the bucket root and verifies the pair with the embedded public keys before merging: a missing or mismatched .sig is read again (after 3 mismatched reads it publishes from releases.json on main only and warns with the dropped tags), and an invalid signature stops the run.
+  It merges by tag with the published copy (the repo wins for tags it has, tags only the published copy has are kept), rebuilds releaseNotes and avoid from the release note files on the tip of main, signs the exact bytes with Ed25519, and writes them with a compare-and-swap (a PUT with If-Match on the ETag it read, or If-None-Match '*' when there is no object yet), reading again and retrying on 412 up to 5 times.
+  Once the feed PUT returns 200 it uploads releases.json.sig, then reads the feed back; if another publish replaced it meanwhile, it merges and signs again. It fails before any request when the signing key or an R2 setting is missing.
+  Requests are signed with SigV4 (s3-client.ts, region auto) and the code branches on the HTTP status. Then it fetches https://releases.activepieces.com/releases.json and its .sig once to check they are served.
+  Needs bun and the repo dependencies installed, and a checkout that can fetch origin.
+
+inputs:
+  r2-endpoint:
+    description: RELEASE_FEED_R2_ENDPOINT, the R2 account endpoint (https://<account id>.r2.cloudflarestorage.com)
+    required: true
+  r2-bucket:
+    description: RELEASE_FEED_R2_BUCKET, the bucket behind releases.activepieces.com
+    required: true
+  r2-access-key-id:
+    description: RELEASE_FEED_R2_ACCESS_KEY_ID, an R2 key with Object Read & Write on that bucket only
+    required: true
+  r2-secret-access-key:
+    description: RELEASE_FEED_R2_SECRET_ACCESS_KEY
+    required: true
+  signing-key:
+    description: RELEASE_FEED_SIGNING_KEY, the Ed25519 private key in PEM (PKCS8), from the release-feed environment
+    required: true
+  signing-key-id:
+    description: RELEASE_FEED_SIGNING_KEY_ID, the keyId of the signing key, as embedded in the image
+    required: true
+  expect-tag:
+    description: A tag the served feed must contain after the upload. Empty skips the check.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Merge and upload with a compare-and-swap
+      shell: bash
+      env:
+        RELEASE_FEED_R2_ENDPOINT: ${{ inputs.r2-endpoint }}
+        RELEASE_FEED_R2_BUCKET: ${{ inputs.r2-bucket }}
+        RELEASE_FEED_R2_ACCESS_KEY_ID: ${{ inputs.r2-access-key-id }}
+        RELEASE_FEED_R2_SECRET_ACCESS_KEY: ${{ inputs.r2-secret-access-key }}
+        RELEASE_FEED_SIGNING_KEY: ${{ inputs.signing-key }}
+        RELEASE_FEED_SIGNING_KEY_ID: ${{ inputs.signing-key-id }}
+      run: bun tools/scripts/release-feed.ts publish
+
+    - name: Verify publish
+      shell: bash
+      env:
+        EXPECT_TAG: ${{ inputs.expect-tag }}
+      run: |
+        BASE="https://releases.activepieces.com/releases.json"
+        BUST="run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+        STATUS=$(curl -s -o "$RUNNER_TEMP/releases.served.json" -w "%{http_code}" "$BASE?$BUST" || true)
+        [ "$STATUS" = "200" ] || { echo "Publish verification failed: releases.json returned HTTP $STATUS"; exit 1; }
+        STATUS=$(curl -s -o "$RUNNER_TEMP/releases.served.json.sig" -w "%{http_code}" "$BASE.sig?$BUST" || true)
+        [ "$STATUS" = "200" ] || { echo "Publish verification failed: releases.json.sig returned HTTP $STATUS"; exit 1; }
+        if [ -n "$EXPECT_TAG" ]; then
+          jq -e --arg tag "$EXPECT_TAG" 'any(.[]; .tag == $tag)' "$RUNNER_TEMP/releases.served.json" > /dev/null \
+            || { echo "Publish verification failed: $EXPECT_TAG is not in the served feed"; exit 1; }
+        fi

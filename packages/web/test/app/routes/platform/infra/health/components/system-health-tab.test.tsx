@@ -2,7 +2,11 @@
  * @vitest-environment jsdom
  */
 /* eslint-disable testing-library/no-unnecessary-act */
-import { ApEdition, GetSystemHealthChecksResponse } from '@activepieces/shared';
+import {
+  ApEdition,
+  GetSystemHealthChecksResponse,
+  ReleaseFeedStatus,
+} from '@activepieces/shared';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -66,8 +70,11 @@ describe('SystemHealthTab version row', () => {
   let container: HTMLDivElement | null = null;
   let root: Root | null = null;
 
-  const readTabText = (current: string) => {
-    systemHealthMock.data = buildHealth(current);
+  const readTabText = (
+    current: string,
+    feed: Partial<FeedFields> = { latestVersion: versions.running },
+  ) => {
+    systemHealthMock.data = buildHealth({ current, ...feed });
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -95,6 +102,16 @@ describe('SystemHealthTab version row', () => {
     expect(text).not.toContain(`Current ${versions.staleFlag}`);
   });
 
+  it('shows the full running tag on a hotfix build and still compares the base release', () => {
+    const text = readTabText(versions.running, {
+      latestVersion: versions.running,
+      runningTag: `${versions.running}-hotfix.1`,
+    });
+
+    expect(text).toContain(`Current ${versions.running}-hotfix.1`);
+    expect(text).not.toContain('Needs attention');
+  });
+
   it('passes when the payload release matches the latest release', () => {
     const text = readTabText(versions.running);
 
@@ -106,6 +123,56 @@ describe('SystemHealthTab version row', () => {
 
     expect(text).toContain(`Current ${versions.staleFlag}`);
     expect(text).toContain('Needs attention');
+  });
+
+  it('shows Unknown instead of passing when the release feed is unavailable', () => {
+    const text = readTabText(versions.running, { latestVersion: null });
+
+    expect(text).toContain('Latest Unknown');
+    expect(text.match(/Unknown/g)).toHaveLength(2);
+    expect(text).not.toContain('Needs attention');
+  });
+
+  it('shows Unknown instead of crashing when the latest version is not valid semver', () => {
+    const text = readTabText(versions.running, { latestVersion: '0.094.0' });
+
+    expect(text.match(/Unknown/g)).toHaveLength(1);
+    expect(text).not.toContain('Needs attention');
+  });
+
+  it('shows a hotfix released on the running line', () => {
+    const text = readTabText(versions.running, {
+      latestVersion: versions.running,
+      hotfixOnYourLine: `${versions.running}-hotfix.1`,
+    });
+
+    expect(text).toContain('Hotfix {tag} is available on your line');
+  });
+
+  it('shows Feed signature invalid and needs attention when the feed signature does not verify', () => {
+    const text = readTabText(versions.running, {
+      latestVersion: versions.running,
+      releaseFeedStatus: ReleaseFeedStatus.SIGNATURE_INVALID,
+    });
+
+    expect(text).toContain('Feed signature invalid');
+    expect(text).toContain('Needs attention');
+    expect(text).toContain(`Latest ${versions.running}`);
+  });
+
+  it.each([
+    ReleaseFeedStatus.OK,
+    ReleaseFeedStatus.UNVERIFIED,
+    ReleaseFeedStatus.UNREACHABLE,
+  ])('keeps the Version row unchanged when the feed status is %s', (status) => {
+    const text = readTabText(versions.running, {
+      latestVersion: null,
+      releaseFeedStatus: status,
+    });
+
+    expect(text).not.toContain('Feed signature invalid');
+    expect(text).toContain('Latest Unknown');
+    expect(text).not.toContain('Needs attention');
   });
 
   it('hides the version and release integrity rows on cloud edition', () => {
@@ -129,9 +196,18 @@ describe('SystemHealthTab version row', () => {
   });
 });
 
-function buildHealth(current: string): GetSystemHealthChecksResponse {
+function buildHealth({
+  current,
+  latestVersion = null,
+  hotfixOnYourLine = null,
+  runningTag = current,
+  releaseFeedStatus = ReleaseFeedStatus.OK,
+}: { current: string } & Partial<FeedFields>): GetSystemHealthChecksResponse {
   return {
-    latestVersion: versions.running,
+    latestVersion,
+    hotfixOnYourLine,
+    releaseFeedStatus,
+    runningTag,
     appCpu: true,
     appRam: true,
     disk: true,
@@ -150,3 +226,8 @@ function buildHealth(current: string): GetSystemHealthChecksResponse {
     },
   };
 }
+
+type FeedFields = Pick<
+  GetSystemHealthChecksResponse,
+  'latestVersion' | 'hotfixOnYourLine' | 'runningTag' | 'releaseFeedStatus'
+>;
