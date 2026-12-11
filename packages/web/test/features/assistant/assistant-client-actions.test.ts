@@ -7,6 +7,7 @@ import { assistantClientActions } from '@/features/assistant/assistant-client-ac
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast }));
+vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 let unbind: (() => void) | null = null;
 
@@ -33,7 +34,7 @@ describe('assistant client actions', () => {
     });
     expect(navigate).toHaveBeenCalledWith('/projects/p1/runs');
     expect(toast).toHaveBeenCalledWith(
-      expect.anything(),
+      'Assistant opened {label}',
       expect.objectContaining({ id: 'assistant-nav' }),
     );
   });

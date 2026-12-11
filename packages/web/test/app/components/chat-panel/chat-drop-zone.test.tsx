@@ -27,13 +27,13 @@ vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
   FollowAlongController: () => null,
 }));
 
-vi.mock('@/app/components/chat-panel/chat-chrome', async () => {
+vi.mock('@/app/components/assistant/assistant-panel-view', async () => {
   const { FileUpload } = await import('@/components/prompt-kit/file-upload');
   const { useChatDropZone } = await import(
     '@/features/chat/lib/chat-drop-zone'
   );
   return {
-    ChatChrome: () => {
+    AssistantPanelView: () => {
       const zone = useChatDropZone();
       return (
         <>
