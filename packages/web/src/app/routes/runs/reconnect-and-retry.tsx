@@ -67,13 +67,13 @@ export function ReconnectAndRetry({
             aria-hidden
           />
           <span className="min-w-0 text-gray-12">
-          {t(
-            '{connection} needs reconnecting. {count, plural, =1 {1 failed run here used it.} other {# failed runs here used it.}}',
-            {
-              connection: broken.connection.displayName,
-              count: broken.runs.length,
-            },
-          )}
+            {t(
+              '{connection} needs reconnecting. {count, plural, =1 {1 failed run here used it.} other {# failed runs here used it.}}',
+              {
+                connection: broken.connection.displayName,
+                count: broken.runs.length,
+              },
+            )}
           </span>
         </span>
         <Button

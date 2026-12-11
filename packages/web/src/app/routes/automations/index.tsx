@@ -587,24 +587,26 @@ const AutomationsPageContent = ({
             {selectedCount > 0 && (
               <div className="self-start">
                 <AutomationsSelectionBar
-                kind={kind}
-                selectedCount={selectedCount}
-                canExport={selectedItems.some((item) => item.type !== 'agent')}
-                exportsFlowsOnly={selectedItems.some(
-                  (item) => item.type === 'agent',
-                )}
-                onAskAssistant={assistantAvailable ? askAssistant : undefined}
-                canWrite={canWriteSelection}
-                canMove={canWriteSelection && canWriteFolder}
-                isMoving={mutations.isMoving}
-                isExporting={mutations.isExporting}
-                onMoveClick={() => openMove(selectedItems)}
-                onDeleteClick={() => setIsBulkDeleteOpen(true)}
-                onExportClick={() =>
-                  mutations.bulkExport(selection.selectedItems)
-                }
-                onClearSelection={selection.clearSelection}
-              />
+                  kind={kind}
+                  selectedCount={selectedCount}
+                  canExport={selectedItems.some(
+                    (item) => item.type !== 'agent',
+                  )}
+                  exportsFlowsOnly={selectedItems.some(
+                    (item) => item.type === 'agent',
+                  )}
+                  onAskAssistant={assistantAvailable ? askAssistant : undefined}
+                  canWrite={canWriteSelection}
+                  canMove={canWriteSelection && canWriteFolder}
+                  isMoving={mutations.isMoving}
+                  isExporting={mutations.isExporting}
+                  onMoveClick={() => openMove(selectedItems)}
+                  onDeleteClick={() => setIsBulkDeleteOpen(true)}
+                  onExportClick={() =>
+                    mutations.bulkExport(selection.selectedItems)
+                  }
+                  onClearSelection={selection.clearSelection}
+                />
               </div>
             )}
           </div>
@@ -697,9 +699,12 @@ const AutomationsPageContent = ({
         title={bulkDeleteCopy(selectedItems).title}
         message={
           showSpaceColumn
-            ? `${bulkDeleteCopy(selectedItems).body} ${t('They are in {space}.', {
-                space: spaceNames.get(projectId) ?? '',
-              })}`
+            ? `${bulkDeleteCopy(selectedItems).body} ${t(
+                'They are in {space}.',
+                {
+                  space: spaceNames.get(projectId) ?? '',
+                },
+              )}`
             : bulkDeleteCopy(selectedItems).body
         }
         warning={

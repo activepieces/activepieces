@@ -1,12 +1,6 @@
 import { Template, TemplateType } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  Bot,
-  ChevronRight,
-  LayoutTemplate,
-  Plus,
-  Upload,
-} from 'lucide-react';
+import { Bot, ChevronRight, LayoutTemplate, Plus, Upload } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 

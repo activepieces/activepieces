@@ -18,22 +18,20 @@ export function useAutomationsSelection({
   );
   const selectedItems = useMemo(() => {
     const selectableIds = new Set(selectableItems.map((item) => item.id));
-    return new Map(
-      [...rawSelection].filter(([id]) => selectableIds.has(id)),
-    );
+    return new Map([...rawSelection].filter(([id]) => selectableIds.has(id)));
   }, [rawSelection, selectableItems]);
 
   const toggleItemSelection = useCallback(
     (item: ListItem) => {
       if (!isSelectable(item)) return;
       setSelectedItems((prev) => {
-      const next = new Map(prev);
-      if (next.has(item.id)) {
-        next.delete(item.id);
-      } else {
-        next.set(item.id, item);
-      }
-      return next;
+        const next = new Map(prev);
+        if (next.has(item.id)) {
+          next.delete(item.id);
+        } else {
+          next.set(item.id, item);
+        }
+        return next;
       });
     },
     [isSelectable],
