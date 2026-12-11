@@ -36,6 +36,7 @@ function notesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag: string, i
         title: entry.meta.title,
         impact: entry.meta.impact,
         affects: entry.meta.affects,
+        check: entry.meta.check,
         body: entry.body,
     }))
 }

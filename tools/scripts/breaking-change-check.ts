@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'fs'
 import { basename } from 'path'
 import { BreakingChangeEdition, BreakingChangeEntry, BreakingChangeImpact, BreakingChangeInstallMethod } from '../../packages/core/shared/src/lib/core/breaking-change'
 import { ReleaseFeed } from '../../packages/core/shared/src/lib/core/release-feed'
+import { upgradeCheckValidation } from '../../packages/core/shared/src/lib/core/upgrade-check/upgrade-check-validation'
 import { breakingChangesRender, ENTRIES_DIR, PUBLISHED_DOC, UNRELEASED_DOC } from './breaking-changes-render'
 import { RELEASE_NOTES_DIR, RELEASES_FILE, releaseFeed } from './release-feed'
 
@@ -58,7 +59,14 @@ function missingFields({ meta }: { meta: BreakingChangeEntry }): string[] {
 function readEntry({ file }: { file: string }): CheckedEntry {
     try {
         const entry = breakingChangesRender.parseEntryFile({ fileName: basename(file), text: readFileSync(file, 'utf-8') })
-        return { file, title: entry.meta.title, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: missingFields({ meta: entry.meta }), error: undefined }
+        const checkProblems = entryCheckProblems({ fileName: basename(file), entry: entry.meta })
+        return {
+            file,
+            title: entry.meta.title,
+            isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM,
+            missing: missingFields({ meta: entry.meta }),
+            error: checkProblems.length === 0 ? undefined : checkProblems.join('; '),
+        }
     }
     catch (error) {
         return { file, title: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
@@ -76,6 +84,13 @@ function basePageAt({ baseRef }: { baseRef: string }): string {
 
 function isConvertedFromPage({ title, basePage }: { title: string | undefined, basePage: string }): boolean {
     return title !== undefined && basePage.split('\n').includes(`#### ${title}`)
+}
+
+function entryCheckProblems({ fileName, entry }: { fileName: string, entry: BreakingChangeEntry }): string[] {
+    if (entry.check === undefined) {
+        return []
+    }
+    return upgradeCheckValidation.problems({ check: entry.check }).map((problem) => `${fileName}: ${problem}`)
 }
 
 function releaseFeedViolations({ baseHasFile, head, author }: { baseHasFile: boolean, head: ReleaseFeed, author: string }): string[] {
@@ -227,6 +242,17 @@ function runSelfCheck(): void {
     assert.deepStrictEqual(releaseFeedViolations({ baseHasFile: true, head: [released], author: RELEASE_BOT_LOGIN }), [], 'the release bot writes releases.json')
     assert.doesNotThrow(() => releaseFeed.parseReleaseNoteFile({ fileName: '0.94.0.md', text: '---\nversion: 0.94.0\navoid: Wait for 0.94.1.\n---\nNotes.\n' }), 'a valid release note file parses')
     assert.throws(() => releaseFeed.parseReleaseNoteFile({ fileName: '0.94.1.md', text: '---\nversion: 0.94.0\n---\nNotes.\n' }), 'a release note file must be named after its version')
+    const withCheck = (check: string) => breakingChangesRender.parseEntryFile({ fileName: 'alpha.md', text: `---\nid: alpha\ntitle: "x"\nadded: '2026-12-03'\ncheck: ${check}\n---\nBody.\n` }).meta
+    const envEntry = withCheck('{ schemaVersion: 1, kind: env, name: AP_FLOW_WORKER_CONCURRENCY, op: present }')
+    assert.deepStrictEqual(entryCheckProblems({ fileName: 'alpha.md', entry: envEntry }), [], 'an entry with a valid env check passes')
+    assert.throws(() => withCheck('{ kind: env, name: AP_X, op: present }'), 'a check needs a schemaVersion')
+    assert.throws(() => withCheck('{ schemaVersion: 1, kind: egress, host: example.com }'), 'an unknown kind is rejected')
+    assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: flow, where: [{ op: like, column: status, value: x }], min: 1, subject: { field: flowId, column: id } }'), 'rows takes only eq, in, isNull and notNull')
+    const rowsEntry = withCheck('{ schemaVersion: 1, kind: allOf, checks: [{ kind: rows, entity: app_connection, where: [{ op: eq, column: pieceName, value: "@activepieces/piece-slack" }], min: 1, subject: { field: connectionId, column: id } }] }')
+    assert.deepStrictEqual(entryCheckProblems({ fileName: 'alpha.md', entry: rowsEntry }), [], 'a well-formed rows check passes, even nested')
+    assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: "flow; drop table flow", where: [], min: 1, subject: { field: flowId, column: id } }'), 'a rows entity must be an identifier')
+    const withNote = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: `sha256:${'b'.repeat(64)}`, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [{ meta: { ...envEntry, release: '0.95.0' }, body: 'Body.' }] })
+    assert.deepStrictEqual(withNote.notes[0].check, envEntry.check, 'the check reaches the feed note')
     console.log('breaking-change-check self-check passed')
 }
 

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { UpgradeCheck } from '../upgrade-check/upgrade-check'
 
 export enum BreakingChangeImpact {
     BLOCKS_UPGRADE = 'blocks-upgrade',
@@ -33,6 +34,7 @@ export const BreakingChangeEntry = z.strictObject({
         editions: z.array(z.enum(BreakingChangeEdition)).min(1),
         installMethods: z.array(z.enum(BreakingChangeInstallMethod)).min(1).optional(),
     }).optional(),
+    check: UpgradeCheck.optional(),
 })
 
 export type BreakingChangeEntry = z.infer<typeof BreakingChangeEntry>
