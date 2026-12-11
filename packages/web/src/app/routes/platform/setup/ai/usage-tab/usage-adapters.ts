@@ -249,7 +249,7 @@ function dashboardUrlOf({
   if (item.id === AI_USAGE_CREDITS_KEY_ID) {
     return isNil(edition) || edition === ApEdition.COMMUNITY
       ? undefined
-      : '/platform/billing';
+      : '/settings/org/billing';
   }
   const info = SUPPORTED_AI_PROVIDERS.find(
     (candidate) => candidate.provider === item.provider,

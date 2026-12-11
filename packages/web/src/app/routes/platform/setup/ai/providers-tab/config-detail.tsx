@@ -254,7 +254,7 @@ export function ConfigDetail({
       <AdminPageHeader
         title={
           <AiCenterTrail
-            crumbs={[{ label: t('Providers'), to: '/platform/ai' }]}
+            crumbs={[{ label: t('Providers'), to: '/settings/org/ai' }]}
             current={draft.name}
           />
         }

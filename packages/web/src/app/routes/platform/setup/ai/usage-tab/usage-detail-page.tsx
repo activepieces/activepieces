@@ -60,9 +60,9 @@ export function UsageDetailPage() {
       scope: view.scope,
     });
   if (isNil(dimension)) {
-    return <Navigate to={`/platform/ai/usage${view.search}`} replace />;
+    return <Navigate to={`/settings/org/ai/usage${view.search}`} replace />;
   }
-  const overviewLink = `/platform/ai/usage${view.search}`;
+  const overviewLink = `/settings/org/ai/usage${view.search}`;
 
   return (
     <>
@@ -73,7 +73,7 @@ export function UsageDetailPage() {
               { label: t('AI usage'), to: overviewLink },
               {
                 label: usageFormat.dimensionLabel({ dimension }),
-                to: `/platform/ai/usage/${dimension}${view.search}`,
+                to: `/settings/org/ai/usage/${dimension}${view.search}`,
               },
             ]}
             current={
@@ -133,7 +133,7 @@ function DetailBody({
         })}
         extraAction={
           <Button variant="ghost" size="sm" asChild>
-            <Link to={`/platform/ai/usage/${dimension}${view.search}`}>
+            <Link to={`/settings/org/ai/usage/${dimension}${view.search}`}>
               {t('See all {items}', {
                 items: usageFormat.dimensionLabel({ dimension }).toLowerCase(),
               })}

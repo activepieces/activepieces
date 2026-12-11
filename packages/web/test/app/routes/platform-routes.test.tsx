@@ -46,15 +46,15 @@ vi.mock('@/app/routes/platform/setup/ai', () => ({
 }));
 
 function renderAiCenterRoute() {
-  const route = platformRoutes.find(({ path }) => path === '/platform/ai');
+  const route = platformRoutes.find(({ path }) => path === '/settings/org/ai');
   render(
-    <MemoryRouter initialEntries={['/platform/ai']}>
+    <MemoryRouter initialEntries={['/settings/org/ai']}>
       {route?.element}
     </MemoryRouter>,
   );
 }
 
-describe('/platform/ai route', () => {
+describe('/settings/org/ai route', () => {
   it('leaves the plan lock to the providers tab when the plan lacks aiProvidersEnabled', async () => {
     plan.aiProvidersEnabled = false;
 

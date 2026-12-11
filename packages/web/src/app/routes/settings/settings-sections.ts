@@ -8,6 +8,10 @@ function resolve(value: string | undefined): SettingsSectionId | null {
   );
 }
 
+function toPage(section: SettingsSectionId): string {
+  return section === 'git-sync' ? 'releases' : section;
+}
+
 function hasGeneralSettings({
   isTeam,
   embeddingEnabled,
@@ -24,6 +28,7 @@ const LEGACY_ALIASES: Record<string, SettingsSectionId> = {
   team: 'members',
   pieces: 'apps',
   environment: 'git-sync',
+  releases: 'git-sync',
 };
 
 export const SETTINGS_SECTION_IDS = [
@@ -32,8 +37,9 @@ export const SETTINGS_SECTION_IDS = [
   'alerts',
   'apps',
   'git-sync',
+  'ai-clients',
 ] as const;
 
-export const settingsSections = { resolve, hasGeneralSettings };
+export const settingsSections = { resolve, toPage, hasGeneralSettings };
 
 export type SettingsSectionId = (typeof SETTINGS_SECTION_IDS)[number];

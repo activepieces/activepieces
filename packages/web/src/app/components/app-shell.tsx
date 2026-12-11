@@ -35,6 +35,7 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
+import { useRememberLastPage } from '@/features/settings-nav';
 import { templatesHooks } from '@/features/templates';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
@@ -121,6 +122,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const assistantInBuilderColumn = useAssistantInSharedColumn() && isBuilder;
   useAssistantShortcut(assistantAvailable && !embedded);
   useEffect(() => layoutMove.watchKeyPresses(), []);
+  useRememberLastPage();
 
   if (isPlatform && !isPlatformAdmin) {
     return <Navigate to="/" replace />;
@@ -134,7 +136,17 @@ function AppShell({ handle }: { handle: RouteHandle }) {
     <GlobalSearchProvider>
       <ShellSidebarProvider>
         <div className="flex h-svh w-full overflow-hidden max-md:flex-col">
-          {!isBuilder && <AppSidebar mode={isPlatform ? 'platform' : 'app'} />}
+          {!isBuilder && (
+            <AppSidebar
+              mode={
+                isPlatform
+                  ? 'platform'
+                  : handle.sidebar === 'settings'
+                  ? 'settings'
+                  : 'app'
+              }
+            />
+          )}
           <SidebarInset className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-gray-2">
             <div
               className={cn(

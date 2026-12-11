@@ -51,7 +51,7 @@ export function UsageTopList({
             {subtitle && <p className="text-xs text-gray-11">{subtitle}</p>}
           </div>
           <Button variant="ghost" size="xs" asChild>
-            <Link to={`/platform/ai/usage/${dimension}${search}`}>
+            <Link to={`/settings/org/ai/usage/${dimension}${search}`}>
               {seeAllLabel ?? t('See all')}
               <ChevronRight className="size-3.5" />
             </Link>
@@ -97,7 +97,7 @@ export function UsageTopRow({
   return (
     <li className="flex items-center gap-2">
       <Link
-        to={`/platform/ai/usage/${item.dimension}/${item.id}${search}`}
+        to={`/settings/org/ai/usage/${item.dimension}/${item.id}${search}`}
         className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-md py-1.5 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-gray-8/50"
       >
         <div className="flex min-w-0 items-center gap-2.5">
