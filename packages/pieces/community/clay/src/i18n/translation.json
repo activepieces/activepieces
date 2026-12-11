@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "Search Clay's GTM database, and move table rows in and out of Clay.",
+  "API Key": "API Key",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.",
   "Search Companies": "Search Companies",
   "Search People": "Search People",
@@ -839,6 +840,10 @@
   "HEAD": "HEAD",
   "Request": "Request",
   "Data to send": "Data to send",
+  "Accepted": "Accepted",
+  "Clay Response": "Clay Response",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.",
   "Row Received from Clay": "Row Received from Clay",
   "Triggers when Clay sends a row to this flow.": "Triggers when Clay sends a row to this flow.",
   "Markdown": "Markdown",

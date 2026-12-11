@@ -6,5 +6,6 @@
   "Tag Name": "Tag Name",
   "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.": "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.",
   "Type a word or map a value from an earlier step, like a customer ID.": "Type a word or map a value from an earlier step, like a customer ID.",
+  "escalated": "escalated",
   "Tags": "Tags"
 }

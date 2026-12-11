@@ -1,5 +1,6 @@
 {
   "Notification infrastructure for developers. Manage users, trigger workflows, and track messages.": "Notification infrastructure for developers. Manage users, trigger workflows, and track messages.",
+  "Knock Secret API Key": "Knock Secret API Key",
   "Your Knock secret API key (starts with sk_). Found under Developer > API Keys in the Knock dashboard.": "Your Knock secret API key (starts with sk_). Found under Developer > API Keys in the Knock dashboard.",
   "Trigger Workflow": "Trigger Workflow",
   "Identify User": "Identify User",

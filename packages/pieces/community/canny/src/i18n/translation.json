@@ -1,5 +1,6 @@
 {
   "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.": "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.",
+  "API Key": "API Key",
   "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.": "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.",
   "Create Post": "Create Post",
   "Retrieve Post": "Retrieve Post",

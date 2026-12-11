@@ -1,5 +1,6 @@
 {
   "All-in-one ecommerce marketing platform for email, SMS, and push notification campaigns with powerful automation and segmentation.": "All-in-one ecommerce marketing platform for email, SMS, and push notification campaigns with powerful automation and segmentation.",
+  "API Key": "API Key",
   "\nTo obtain your Omnisend API key:\n1. Log in to your [Omnisend account](https://app.omnisend.com).\n2. Go to **Store settings → Integrations & API → API Keys**.\n3. Click **Create API Key**, give it a name.\n4. Copy the generated key and paste it here.\n": "\nTo obtain your Omnisend API key:\n1. Log in to your [Omnisend account](https://app.omnisend.com).\n2. Go to **Store settings → Integrations & API → API Keys**.\n3. Click **Create API Key**, give it a name.\n4. Copy the generated key and paste it here.\n",
   "Create or Update Contact": "Create or Update Contact",
   "Get Contact": "Get Contact",

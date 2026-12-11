@@ -1,5 +1,6 @@
 {
   "Automate your Buttondown newsletter workflows.": "Automate your Buttondown newsletter workflows.",
+  "API Key": "API Key",
   "Create an API key from https://buttondown.com/keys and paste it here.": "Create an API key from https://buttondown.com/keys and paste it here.",
   "Create Subscriber": "Create Subscriber",
   "List Subscribers": "List Subscribers",
@@ -122,6 +123,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Tag": "Tag",
+  "Attachment ID": "Attachment ID",
   "Request": "Request",
   "Data to send": "Data to send",
   "New Subscriber": "New Subscriber",
