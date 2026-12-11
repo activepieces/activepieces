@@ -135,6 +135,15 @@ const base = createCustomApiCallAction({
   auth: klaviyoAuth,
   baseUrl: () => BASE_URL,
   authMapping: async (auth) => authHeaders(auth),
+  props: {
+    url: {
+      description: `Full Klaviyo API URL, or a path relative to ${BASE_URL}`,
+      placeholder: '/profiles',
+    },
+    headers: {
+      description: `Authorization comes from your connection. Add a revision header to change the API version (default ${CUSTOM_API_CALL_REVISION}).`,
+    },
+  },
 });
 
 export const klaviyoCustomApiCallAction = createAction({
