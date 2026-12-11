@@ -97,6 +97,7 @@ function ActionsOverflow({ children }: { children: ReactNode }) {
         <Ellipsis />
       </Button>
       <div
+        onClick={() => setOpen(false)}
         className={cn(
           'absolute top-full right-0 z-50 mt-1 flex min-w-48 flex-col items-stretch gap-2 rounded-xl border border-gray-6 bg-panel p-2 shadow-over [&>*]:w-full',
           !open && 'hidden',
