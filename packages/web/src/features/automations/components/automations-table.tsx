@@ -125,14 +125,18 @@ export const AutomationsTable = ({
               <TableHead className={FIT_HEAD}>{t('Space')}</TableHead>
             )}
             {columns.folder && (
-              <TableHead className={FIT_HEAD}>{t('Folder')}</TableHead>
+              <TableHead className={cn(FIT_HEAD, '@max-4xl/page:hidden')}>
+                {t('Folder')}
+              </TableHead>
             )}
             {!isTables && columns.owner && (
-              <TableHead className={cn(FIT_HEAD, 'hidden 2xl:table-cell')}>
+              <TableHead className={cn(FIT_HEAD, '@max-5xl/page:hidden')}>
                 {t('Owner')}
               </TableHead>
             )}
-            <TableHead className={cn(FIT_HEAD, 'text-right')}>
+            <TableHead
+              className={cn(FIT_HEAD, 'text-right @max-3xl/page:hidden')}
+            >
               {t('Updated')}
             </TableHead>
             {!isTables && (
@@ -200,7 +204,7 @@ export const AutomationsTable = ({
                       </TableCell>
                     )}
                     {columns.folder && (
-                      <TableCell className="px-2 text-gray-11">
+                      <TableCell className="px-2 text-gray-11 @max-4xl/page:hidden">
                         <TruncatedText
                           text={folderLabel(item)}
                           className="max-w-32"
@@ -208,11 +212,11 @@ export const AutomationsTable = ({
                       </TableCell>
                     )}
                     {item.type !== 'table' && columns.owner && (
-                      <TableCell className="hidden px-2 2xl:table-cell">
+                      <TableCell className="px-2 @max-5xl/page:hidden">
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
                     )}
-                    <TableCell className="px-2 text-right whitespace-nowrap text-gray-11 tabular-nums">
+                    <TableCell className="px-2 text-right whitespace-nowrap text-gray-11 tabular-nums @max-3xl/page:hidden">
                       <FormattedDate
                         date={new Date(item.updated)}
                         className="relative z-10"

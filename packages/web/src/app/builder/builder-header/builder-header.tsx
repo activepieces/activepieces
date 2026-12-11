@@ -30,6 +30,7 @@ import {
 
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
 import { RightSideBarType } from '@/app/builder/types';
+import { AssistantIconToggle } from '@/app/components/shell/assistant-column';
 import { ActiveUsersWidget } from '@/components/custom/active-users-widget';
 import EditableText from '@/components/custom/editable-text';
 import { HomeButton } from '@/components/custom/home-button';
@@ -342,6 +343,7 @@ export const BuilderHeader = ({ lockedBy }: BuilderHeaderProps) => {
               </TooltipContent>
             </Tooltip>
           )}
+          <AssistantIconToggle />
           <HeaderActions
             isRunsPage={isRunsPage}
             versionStatus={versionStatus}

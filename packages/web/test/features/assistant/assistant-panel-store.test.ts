@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
+import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
+import {
+  useAssistantToggleSuppressed,
+  useSuppressAssistantToggle,
+} from '@/features/assistant/use-suppress-assistant-toggle';
 
 describe('useAssistantPanel', () => {
   it('toggles and remembers the open state', () => {
@@ -26,5 +31,44 @@ describe('useAssistantPanel', () => {
     expect(
       JSON.parse(localStorage.getItem('assistant-panel') ?? '{}').width,
     ).toBe(451);
+  });
+
+  it('does not overwrite the saved desktop state from a phone', () => {
+    useAssistantPanel.getState().setOpen(true);
+    useAssistantPanel.getState().setOnPhone(true);
+    expect(useAssistantPanel.getState().open).toBe(false);
+
+    useAssistantPanel.getState().setOpen(true);
+    useAssistantPanel.getState().setOpen(false);
+    expect(useAssistantPanel.getState().open).toBe(false);
+    expect(
+      JSON.parse(localStorage.getItem('assistant-panel') ?? '{}').open,
+    ).toBe(true);
+
+    useAssistantPanel.getState().setOnPhone(false);
+    expect(useAssistantPanel.getState().open).toBe(true);
+  });
+});
+
+describe('useSuppressAssistantToggle', () => {
+  it('hides the toggle while any page asks for it', () => {
+    const { result, rerender } = renderHook(() =>
+      useAssistantToggleSuppressed(),
+    );
+    const { unmount: unmountFirst } = renderHook(() =>
+      useSuppressAssistantToggle(),
+    );
+    const { unmount: unmountSecond } = renderHook(() =>
+      useSuppressAssistantToggle(),
+    );
+    expect(result.current).toBe(true);
+
+    unmountFirst();
+    rerender();
+    expect(result.current).toBe(true);
+
+    unmountSecond();
+    rerender();
+    expect(result.current).toBe(false);
   });
 });

@@ -33,10 +33,13 @@ function save({ open, width }: Saved): void {
 export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
   const update = (patch: Partial<Saved>) => {
     set(patch);
-    save(get());
+    if (!get().onPhone) save(get());
   };
   return {
     ...readSaved(),
+    onPhone: false,
+    setOnPhone: (onPhone) =>
+      set(onPhone ? { onPhone, open: false } : { onPhone, ...readSaved() }),
     setOpen: (open) => {
       if (open !== get().open) update({ open });
     },
@@ -54,6 +57,8 @@ export const assistantPanelUtils = {
 type Saved = { open: boolean; width: number };
 
 export type AssistantPanelState = Saved & {
+  onPhone: boolean;
+  setOnPhone: (onPhone: boolean) => void;
   setOpen: (open: boolean) => void;
   toggle: () => void;
   setWidth: (width: number) => void;

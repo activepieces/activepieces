@@ -16,6 +16,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { FlowCanvas } from '@/app/builder/flow-canvas';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
+import { ShellHeaderContent } from '@/app/components/shell/shell-header-content';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';
@@ -119,6 +120,7 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
 
   return (
     <div className="absolute inset-0 flex w-full flex-col overflow-hidden">
+      <ShellHeaderContent title={t('Templates')} />
       {template.type !== TemplateType.SHARED && (
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-gray-6 px-6 py-3 max-sm:px-4">
           <Button variant="ghost" size="sm" asChild>

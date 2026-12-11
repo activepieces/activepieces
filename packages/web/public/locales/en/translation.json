@@ -5712,5 +5712,6 @@
   "Why did this run fail?": "Why did this run fail?",
   "{space} (this space)": "{space} (this space)",
   "Explain with Assistant": "Explain with Assistant",
-  "{name}'s work": "{name}'s work"
+  "{name}'s work": "{name}'s work",
+  "Switch space": "Switch space"
 }

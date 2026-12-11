@@ -1,22 +1,24 @@
 import { isNil } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Search } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { projectCollectionUtils } from '@/features/projects';
 import { cn } from '@/lib/utils';
 
 import { useGlobalSearch } from '../global-search/global-search-context';
 import { useProjectNavItems } from '../project-layout/project-nav';
 
-export function PhoneTabBar() {
+export function PhoneTabBar({ showAssistant }: { showAssistant: boolean }) {
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   if (isNil(project)) return null;
-  return <PhoneTabs />;
+  return <PhoneTabs showAssistant={showAssistant} />;
 }
 
-function PhoneTabs() {
+function PhoneTabs({ showAssistant }: { showAssistant: boolean }) {
+  const assistantOpen = useAssistantPanel((s) => s.open);
   const { pathname } = useLocation();
   const { setOpen: setSearchOpen } = useGlobalSearch();
   const { hideGlobalSearch } = useEmbedding().embedState;
@@ -52,6 +54,20 @@ function PhoneTabs() {
         >
           <Search className="size-5" aria-hidden />
           {t('Search')}
+        </button>
+      )}
+      {showAssistant && (
+        <button
+          type="button"
+          aria-expanded={assistantOpen}
+          className={cn(
+            TAB_CLASS,
+            assistantOpen ? 'text-gray-12' : 'text-gray-11',
+          )}
+          onClick={() => useAssistantPanel.getState().setOpen(true)}
+        >
+          <Sparkles className="size-5" aria-hidden />
+          {t('Assistant')}
         </button>
       )}
     </nav>
