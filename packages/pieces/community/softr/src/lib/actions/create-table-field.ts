@@ -3,7 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { SoftrAuth } from '../common/auth';
 import { softrClient } from '../common/client';
 import { softrAdmin } from '../common/admin';
-import { databaseIdDropdown, tableIdDropdown } from '../common/props';
+import { databaseIdHalfDropdown, tableIdHalfDropdown } from '../common/props';
 import { SoftrSingleResponse, TableField } from '../common/types';
 import { softrOutputSchemas } from '../output-schemas';
 
@@ -12,7 +12,7 @@ export const createTableField = createAction({
 	name: 'createTableField',
 	classification: 'WRITE',
 	displayName: 'Create Table Field',
-	description: 'Adds a new field (column) to a Softr table.',
+	description: 'Adds a field to a Softr table.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -20,20 +20,26 @@ export const createTableField = createAction({
 		idempotent: false,
 	},
 	props: {
-		databaseId: databaseIdDropdown,
-		tableId: tableIdDropdown,
+		databaseId: databaseIdHalfDropdown,
+		tableId: tableIdHalfDropdown,
 		name: Property.ShortText({
 			displayName: 'Field Name',
+			placeholder: 'Status',
+			width: 'half',
 			required: true,
 		}),
-		type: softrAdmin.fieldTypeDropdown({ required: true }),
+		type: softrAdmin.fieldTypeDropdown({ required: true, width: 'half' }),
 		options: Property.Json({
 			displayName: 'Options',
-			description: 'Type-specific JSON options. LINKED_RECORD, LOOKUP, ROLLUP need them.',
+			description: 'JSON settings; linked record, lookup and rollup need them.',
 			placeholder: '{"choices":[{"label":"Open"},{"label":"Closed"}]}',
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'inbox', props: ['databaseId', 'tableId'] },
+		{ key: 'field', display: 'section', label: 'Field', icon: 'type', props: ['name', 'type', 'options'] },
+	],
 	outputSchema: softrOutputSchemas.field,
 	async run({ auth, propsValue }) {
 		const databaseId = softrAdmin.requireId({ value: propsValue.databaseId, label: 'Database ID' });

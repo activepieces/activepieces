@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
+
+**Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
+
+**Update Table Field** used to send empty options when you only renamed a field, which removed every choice of a select field. A rename now keeps the field's current options.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored unticked value, which now shows as **Unchecked** and still unticks the field. Open each **Update Database Record** step and clear any checkbox you do not mean to change.
+- New steps leave a checkbox untouched unless you pick **Checked** or **Unchecked**.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
