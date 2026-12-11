@@ -30,6 +30,8 @@ import {
 import { ConnectionFixButton } from '@/app/routes/connections/connection-cells';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
+import { assistantActions } from '@/features/assistant/assistant-actions';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { useFailedRunsToday } from '@/features/automations/hooks/use-failed-runs-today';
 import {
   appConnectionsQueries,
@@ -45,8 +47,6 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
-import { assistantActions } from '@/features/assistant/assistant-actions';
-import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 
 import { AccessRequestDialog, accessSentence } from './access-request-dialog';
 import { AccessRequest, assistantInbox } from './assistant-inbox';

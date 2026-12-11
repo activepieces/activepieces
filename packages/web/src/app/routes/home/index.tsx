@@ -8,12 +8,12 @@ import { useNavigate } from 'react-router-dom';
 
 import { pageWidth } from '@/app/components/project-layout/page-width';
 import { ProjectPageHeader } from '@/app/components/project-layout/project-page-header';
+import { Button } from '@/components/ui/button';
+import { useAgentsNavVisible } from '@/features/agents/hooks/agents-hooks';
 import { useAssistantContext } from '@/features/assistant/assistant-context';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { useSuppressAssistantToggle } from '@/features/assistant/use-suppress-assistant-toggle';
-import { Button } from '@/components/ui/button';
-import { useAgentsNavVisible } from '@/features/agents/hooks/agents-hooks';
 import { automationsAgentsApi } from '@/features/automations/api/agents-list';
 import { AutomationsEmptyState } from '@/features/automations/components/automations-empty-state';
 import { useAutomationsMutations } from '@/features/automations/hooks/use-automations-mutations';

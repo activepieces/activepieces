@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 
-import { ChatComposer, ComposerHandle } from '@/features/chat';
 import { assistantActions } from '@/features/assistant/assistant-actions';
+import { ChatComposer, ComposerHandle } from '@/features/chat';
 
 export function InlinePrompt({ ref }: { ref?: React.Ref<ComposerHandle> }) {
   return (
