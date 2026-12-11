@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable jest-dom/prefer-in-document, testing-library/no-manual-cleanup -- @testing-library/jest-dom is not a dependency of packages/web and this setup has no auto cleanup */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

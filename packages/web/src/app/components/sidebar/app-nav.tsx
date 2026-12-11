@@ -1,10 +1,9 @@
 import { isNil, TemplateTelemetryEventType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { MoreHorizontal, Settings, Shield } from 'lucide-react';
+import { MoreHorizontal, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 
-import { useEmbedding } from '@/components/providers/embed-provider';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,7 +19,6 @@ import {
 } from '@/components/ui/sidebar-shadcn';
 import { projectCollectionUtils } from '@/features/projects';
 import { templatesTelemetryApi } from '@/features/templates';
-import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
 
@@ -43,27 +41,18 @@ export function AppNav() {
 
 export function AppFooterNav() {
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
-  const isPlatformAdmin = useIsPlatformAdmin();
-  const { embedState } = useEmbedding();
+  if (isNil(project)) {
+    return null;
+  }
   return (
     <SidebarMenu className="pb-1">
-      {!isNil(project) && (
-        <ApSidebarItem
-          type="link"
-          to={`/projects/${project.id}/settings`}
-          icon={Settings}
-          label={t('Settings')}
-        />
-      )}
-      {isPlatformAdmin && !embedState.isEmbedded && (
-        <ApSidebarItem
-          type="link"
-          to="/platform/projects"
-          activeOn="/platform"
-          icon={Shield}
-          label={t('Admin')}
-        />
-      )}
+      <ApSidebarItem
+        type="link"
+        to="/settings"
+        activeOn="/settings"
+        icon={Settings}
+        label={t('Settings')}
+      />
     </SidebarMenu>
   );
 }

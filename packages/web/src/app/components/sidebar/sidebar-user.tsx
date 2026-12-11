@@ -163,12 +163,12 @@ export function SidebarUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => goTo('/account-settings')}>
+              <DropdownMenuItem onClick={() => goTo('/settings/you/profile')}>
                 <UserCogIcon className="size-4" />
                 {t('Account settings')}
               </DropdownMenuItem>
               {showBilling && (
-                <DropdownMenuItem onClick={() => goTo('/platform/billing')}>
+                <DropdownMenuItem onClick={() => goTo('/settings/org/billing')}>
                   <CreditCard className="size-4" />
                   {t('Billing')}
                 </DropdownMenuItem>

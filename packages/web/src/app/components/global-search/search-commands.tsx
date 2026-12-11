@@ -76,14 +76,14 @@ export function useSearchCommands({
       show:
         project.type === ProjectType.TEAM &&
         checkAccess(Permission.WRITE_INVITATION),
-      run: () => navigate(inProject('/settings/members')),
+      run: () => navigate('/settings/space/members'),
     },
     {
       id: 'open-settings',
       label: t('Open settings'),
       icon: Settings,
       show: true,
-      run: () => navigate(inProject('/settings')),
+      run: () => navigate('/settings'),
     },
   ];
   const needle = query.trim().toLowerCase();
