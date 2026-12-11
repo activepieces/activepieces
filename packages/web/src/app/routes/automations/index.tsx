@@ -579,7 +579,9 @@ const AutomationsPageContent = ({
                   hasActiveFilters={filtersActive}
                   onClearAllFilters={clearAllFilters}
                   leading={
-                    foldersEnabled ? <FolderSelect {...railProps} />
+                    foldersEnabled ? <FolderSelect {...railProps} /> : null
+                  }
+                />
               </div>
             )}
             {selectedCount > 0 && (
