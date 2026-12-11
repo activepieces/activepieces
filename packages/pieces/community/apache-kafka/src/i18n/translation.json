@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "Publish and consume messages on an Apache Kafka cluster.",
+  "Connection": "Connection",
   "Markdown": "Markdown",
   "Bootstrap servers": "Bootstrap servers",
   "Security protocol": "Security protocol",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "Optional text headers, for example source = checkout.",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.",
   "Messages published in order. Each result includes that message key, partition, and offset.": "Messages published in order. Each result includes that message key, partition, and offset.",
+  "Offset": "Offset",
+  "Published Messages": "Published Messages",
   "New message in topic": "New message in topic",
   "New messages in topic": "New messages in topic",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "Maximum messages included in one batch. Whole number from 1 to 500.",
   "New messages only": "New messages only",
-  "Beginning of the topic": "Beginning of the topic"
+  "Beginning of the topic": "Beginning of the topic",
+  "Payload": "Payload",
+  "Timestamp (Unix ms)": "Timestamp (Unix ms)",
+  "Message Count": "Message Count"
 }
