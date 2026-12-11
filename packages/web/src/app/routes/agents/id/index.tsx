@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
+import { ShellHeaderContent } from '@/app/components/shell/shell-header-content';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -232,6 +233,7 @@ const AgentEditorContent = () => {
 
   return (
     <div className="flex h-full w-full flex-col">
+      <ShellHeaderContent title={t('Agents')} />
       <div className="flex h-[60px] shrink-0 items-center gap-3 border-b border-gray-6 px-5">
         <button
           type="button"

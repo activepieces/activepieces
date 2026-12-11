@@ -13,6 +13,9 @@ const shell = vi.hoisted(() => ({ chat: undefined as 'full' | undefined }));
 const dropped = vi.hoisted(() => ({ files: [] as File[] }));
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => false,
+}));
 
 vi.mock('@/lib/shell-handle', () => ({
   useShellHandle: () => ({ shell: 'project', chat: shell.chat }),
@@ -27,13 +30,13 @@ vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
   FollowAlongController: () => null,
 }));
 
-vi.mock('@/app/components/assistant/assistant-panel-view', async () => {
+vi.mock('@/app/components/chat-panel/chat-chrome', async () => {
   const { FileUpload } = await import('@/components/prompt-kit/file-upload');
   const { useChatDropZone } = await import(
     '@/features/chat/lib/chat-drop-zone'
   );
   return {
-    AssistantPanelView: () => {
+    ChatChrome: () => {
       const zone = useChatDropZone();
       return (
         <>

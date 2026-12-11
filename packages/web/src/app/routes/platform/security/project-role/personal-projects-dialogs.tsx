@@ -69,7 +69,7 @@ export function TurnOffPersonalProjectsDialog({
             <>
               {' '}
               <Link
-                to={`/platform/projects?type=${ProjectType.PERSONAL}`}
+                to={`/settings/org/spaces?type=${ProjectType.PERSONAL}`}
                 className="whitespace-nowrap font-medium text-accent-11 hover:underline"
               >
                 {t('manageAllPersonalProjectsInProjects', {

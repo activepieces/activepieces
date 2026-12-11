@@ -1,4 +1,4 @@
-import { Permission } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
@@ -10,12 +10,13 @@ import {
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Check, ChevronsUpDown, Lock, Plus, Settings } from 'lucide-react';
+import { Check, ChevronDown, Lock, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { Button } from '@/components/ui/button';
 import {
   Command,
   CommandEmpty,
@@ -30,12 +31,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  useSidebar,
-} from '@/components/ui/sidebar-shadcn';
 import { useAgentsAvailable } from '@/features/agents';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import {
@@ -56,31 +51,70 @@ import {
   ProjectNavId,
 } from '../project-layout/project-nav';
 
-import { sidebarStyles } from './sidebar-styles';
-
-export function ProjectSwitcher({ project }: { project: ProjectWithLimits }) {
+export function ScopePicker() {
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   const { data: projects } = projectCollectionUtils.useAll();
+  if (isNil(project) || projects.length < 2) {
+    return null;
+  }
+  return <ScopePickerMenu project={project} projects={projects} />;
+}
+
+export function PhoneScope({ onSwitch }: { onSwitch: () => void }) {
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const { data: projects } = projectCollectionUtils.useAll();
+  const describe = useDescribeProject();
+  if (isNil(project)) {
+    return null;
+  }
+  if (projects.length < 2) {
+    return (
+      <div className="flex h-8 min-w-0 items-center gap-2 px-2 text-sm font-medium text-gray-11">
+        <ProjectTile project={project} />
+        <span className="min-w-0 truncate">{describe(project).label}</span>
+      </div>
+    );
+  }
+  return (
+    <ScopePickerMenu
+      project={project}
+      projects={projects}
+      onSwitch={onSwitch}
+      fullWidth
+    />
+  );
+}
+
+function ScopePickerMenu({
+  project,
+  projects,
+  onSwitch,
+  fullWidth = false,
+}: {
+  project: ProjectWithLimits;
+  projects: ProjectWithLimits[];
+  onSwitch?: () => void;
+  fullWidth?: boolean;
+}) {
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: currentUser } = userHooks.useCurrentUser();
-  const { isMobile, setOpenMobile, state } = useSidebar();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const collapsed = state === 'collapsed' && !isMobile;
   const describe = useDescribeProject();
   const landingFor = useLandingFor();
   const name = describe(project).label;
-  const canCreateProject =
+  const canCreateSpace =
     platform.plan.billedTeamProjectsLimit !== 0 &&
     currentUser?.platformRole === PlatformRole.ADMIN;
-  const { mine, others } = groupProjects({ projects, describe });
+  const { mine, spaces, others } = groupProjects({ projects, describe });
 
   const go = (to: string) => {
     setOpen(false);
-    if (isMobile) setOpenMobile(false);
     navigate(to);
+    onSwitch?.();
   };
 
-  const createProject = useCreateProject({
+  const createSpace = useCreateProject({
     projects,
     onCreate: (created) => go(`/projects/${created.id}/flows`),
   });
@@ -120,83 +154,84 @@ export function ProjectSwitcher({ project }: { project: ProjectWithLimits }) {
   };
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <SidebarMenuButton
-              data-testid="project-switcher"
-              tooltip={name}
-              aria-label={collapsed ? name : undefined}
-              className="font-medium data-[state=open]:bg-gray-4"
-            >
-              <ProjectTile project={project} />
-              <span
-                className={cn(
-                  'min-w-0 flex-1 truncate',
-                  sidebarStyles.labelFade,
-                )}
-              >
-                {name}
-              </span>
-              <ChevronsUpDown
-                className={cn('ml-auto text-gray-11', sidebarStyles.labelFade)}
-              />
-            </SidebarMenuButton>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            side={collapsed ? 'right' : 'bottom'}
-            sideOffset={4}
-            className="w-64 rounded-xl p-0"
+    <div
+      className={cn(
+        'flex items-center gap-1',
+        fullWidth ? 'w-full min-w-0' : 'shrink-0',
+      )}
+    >
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="project-switcher"
+            aria-label={fullWidth ? t('Switch space') : undefined}
+            className={cn(
+              'gap-1.5 px-2 font-medium text-gray-11 data-[state=open]:bg-gray-4',
+              fullWidth ? 'w-full justify-start' : 'max-w-56',
+            )}
           >
-            <Command filter={matchKeywords}>
-              {projects.length > SEARCH_THRESHOLD && (
-                <CommandInput placeholder={t('Search projects')} />
+            <ProjectTile project={project} />
+            <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+            <ChevronDown className="size-3.5 shrink-0" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          sideOffset={4}
+          className="w-64 rounded-xl p-0"
+        >
+          <Command filter={matchKeywords}>
+            {projects.length > SEARCH_THRESHOLD && (
+              <CommandInput placeholder={t('Search spaces')} />
+            )}
+            <CommandList className="max-h-80">
+              <CommandEmpty>{t('No spaces found')}</CommandEmpty>
+              <CommandGroup>{mine.map(renderItem)}</CommandGroup>
+              {spaces.length > 0 && (
+                <CommandGroup heading={t('Spaces')}>
+                  {spaces.map(renderItem)}
+                </CommandGroup>
               )}
-              <CommandList className="max-h-80">
-                <CommandEmpty>{t('No projects found')}</CommandEmpty>
-                <CommandGroup>{mine.map(renderItem)}</CommandGroup>
-                {others.length > 0 && (
-                  <CommandGroup heading={t("Members' personal projects")}>
-                    {others.map(renderItem)}
-                  </CommandGroup>
-                )}
-                <CommandSeparator />
-                <CommandGroup>
-                  {canCreateProject && (
+              {others.length > 0 && (
+                <CommandGroup heading={t("Members' work")}>
+                  {others.map(renderItem)}
+                </CommandGroup>
+              )}
+              {canCreateSpace && (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup>
                     <CommandItem
-                      value="create-project"
+                      value="create-space"
                       onSelect={() => {
                         setOpen(false);
-                        createProject.open();
+                        createSpace.open();
                       }}
                       className="h-8 gap-2"
                     >
-                      {createProject.locked ? (
+                      {createSpace.locked ? (
                         <Lock className="size-4" />
                       ) : (
                         <Plus className="size-4" />
                       )}
-                      {t('Create project')}
+                      {t('Create space')}
                     </CommandItem>
-                  )}
-                  <CommandItem
-                    value="project-settings"
-                    onSelect={() => go(`/projects/${project.id}/settings`)}
-                    className="h-8 gap-2"
-                  >
-                    <Settings className="size-4" />
-                    {t('Project settings')}
-                  </CommandItem>
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-        {createProject.dialog}
-      </SidebarMenuItem>
-    </SidebarMenu>
+                  </CommandGroup>
+                </>
+              )}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {createSpace.dialog}
+      {!fullWidth && (
+        <span className="text-sm text-gray-9" aria-hidden>
+          /
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -235,14 +270,12 @@ function useDescribeProject() {
       return { label: project.displayName, keywords: [project.displayName] };
     }
     if (project.ownerId === currentUser?.id) {
-      const label = t('Personal project');
+      const label = t('Your work');
       return { label, keywords: [label], mine: true };
     }
     const owner = owners.get(project.ownerId);
     const ownerName = owner ? personName(owner) : null;
-    const label = ownerName
-      ? t('Personal project · {name}', { name: ownerName })
-      : getProjectName(project);
+    const label = ownerName ?? getProjectName(project);
     return { label, keywords: [label, owner?.email ?? ''] };
   };
 }
@@ -306,7 +339,8 @@ function groupProjects({
     (item) => item.type !== ProjectType.TEAM && !describe(item).mine,
   );
   return {
-    mine: [...own, ...team.sort(byLabel)],
+    mine: own,
+    spaces: team.sort(byLabel),
     others: others.sort(byLabel),
   };
 }

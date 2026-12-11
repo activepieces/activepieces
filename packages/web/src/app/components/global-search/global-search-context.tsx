@@ -19,9 +19,16 @@ import {
   CommandList,
   CommandSeparator,
 } from '@/components/ui/command';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { projectCollectionUtils } from '@/features/projects';
 
 import { recordAccess, type AccessedItemType } from './access-history';
+import {
+  type SearchCommand,
+  searchCommandUtils,
+  useAskAssistantCommand,
+  useSearchCommands,
+} from './search-commands';
 import { SearchResultRow } from './search-result-item';
 import {
   type SearchResultItem,
@@ -70,6 +77,10 @@ function GlobalSearchDialogContent({
   const [debouncedSearch] = useDebounce(search, 250);
 
   const { groups, isLoading } = useGlobalSearchResults(debouncedSearch, open);
+  const commands = useSearchCommands({ query: debouncedSearch, open });
+  const ask = useAskAssistantCommand(search);
+  const assistantAvailable = useAssistantAvailable();
+  const askFirst = ask !== null && searchCommandUtils.isSentence(search);
 
   const handleOpenChange = useCallback(
     (value: boolean) => {
@@ -112,11 +123,24 @@ function GlobalSearchDialogContent({
     [navigateToItem],
   );
 
-  const hasQuery = debouncedSearch.length > 0;
-  const noResults = hasQuery && !isLoading && groups.length === 0;
+  const runCommand = (command: SearchCommand) => {
+    handleOpenChange(false);
+    command.run();
+  };
 
-  const firstItemId =
-    groups.find((g) => !g.isLoading && g.items.length > 0)?.items[0]?.id ?? '';
+  const hasQuery = debouncedSearch.length > 0;
+  const noResults =
+    hasQuery &&
+    !isLoading &&
+    groups.length === 0 &&
+    commands.length === 0 &&
+    ask === null;
+
+  const firstItemId = askFirst
+    ? ask.id
+    : groups.find((g) => !g.isLoading && g.items.length > 0)?.items[0]?.id ??
+      commands[0]?.id ??
+      '';
 
   useEffect(() => {
     setCommandValue(firstItemId);
@@ -134,7 +158,11 @@ function GlobalSearchDialogContent({
     >
       <div className="relative">
         <CommandInput
-          placeholder={t('Search pages, flows, tables…')}
+          placeholder={
+            assistantAvailable
+              ? t('Search or ask the Assistant')
+              : t('Search pages, flows, tables…')
+          }
           value={search}
           onValueChange={setSearch}
           containerClassName="border-b-0"
@@ -164,9 +192,15 @@ function GlobalSearchDialogContent({
           </div>
         )}
 
+        {askFirst && (
+          <CommandGroup>
+            <CommandRow command={ask} onSelect={runCommand} />
+          </CommandGroup>
+        )}
+
         {groups.map((group, idx) => (
           <React.Fragment key={group.type}>
-            {idx > 0 && hasQuery && <CommandSeparator />}
+            {(idx > 0 || askFirst) && hasQuery && <CommandSeparator />}
             <CommandGroup heading={group.heading || undefined}>
               {group.isLoading ? (
                 <SkeletonRows />
@@ -189,6 +223,30 @@ function GlobalSearchDialogContent({
             </CommandGroup>
           </React.Fragment>
         ))}
+
+        {commands.length > 0 && (
+          <>
+            {(groups.length > 0 || askFirst) && <CommandSeparator />}
+            <CommandGroup heading={t('Actions')}>
+              {commands.map((command) => (
+                <CommandRow
+                  key={command.id}
+                  command={command}
+                  onSelect={runCommand}
+                />
+              ))}
+            </CommandGroup>
+          </>
+        )}
+
+        {ask && !askFirst && (
+          <>
+            <CommandSeparator />
+            <CommandGroup>
+              <CommandRow command={ask} onSelect={runCommand} />
+            </CommandGroup>
+          </>
+        )}
       </CommandList>
 
       <div className="flex items-center gap-4 border-t bg-gray-3/50 px-4 py-2.5 text-xs text-gray-11">
@@ -215,6 +273,26 @@ function GlobalSearchDialogContent({
         </span>
       </div>
     </CommandDialog>
+  );
+}
+
+function CommandRow({
+  command,
+  onSelect,
+}: {
+  command: SearchCommand;
+  onSelect: (command: SearchCommand) => void;
+}) {
+  return (
+    <CommandItem
+      value={command.id}
+      onSelect={() => onSelect(command)}
+      className="group flex items-center gap-2 data-[selected=true]:bg-gray-4"
+    >
+      <command.icon className="size-4 shrink-0 text-gray-11" />
+      <span className="min-w-0 flex-1 truncate">{command.label}</span>
+      <CornerDownLeft className="ml-auto size-2 shrink-0 text-gray-11 opacity-0 transition-opacity group-data-[selected=true]:opacity-100" />
+    </CommandItem>
   );
 }
 

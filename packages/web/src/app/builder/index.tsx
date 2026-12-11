@@ -4,6 +4,7 @@ import {
   FlowTriggerType,
   flowStructureUtil,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PanelImperativeHandle } from 'react-resizable-panels';
 import { usePrevious } from 'react-use';
@@ -15,6 +16,10 @@ import {
 import { DataSelector } from '@/app/builder/data-selector';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { RightSideBarType } from '@/app/builder/types';
+import {
+  RightColumnTabs,
+  useSharedRightColumn,
+} from '@/app/components/shell/right-column';
 import { ChatDrawer } from '@/app/routes/chat/chat-drawer';
 import { ResourceLockWidget } from '@/components/custom/resource-lock-widget';
 import { ShowPoweredBy } from '@/components/custom/show-powered-by';
@@ -23,6 +28,7 @@ import {
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable-panel';
+import { AssistantPanel } from '@/features/assistant/assistant-panel';
 import { useOpenBuilder } from '@/features/chat/lib/page-context';
 import { piecesHooks } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -109,6 +115,9 @@ const BuilderPage = () => {
   const rightHandleRef = useRef<PanelImperativeHandle>(null);
   const rightSidePanelRef = useRef<HTMLDivElement>(null);
   const previousRightSidebar = usePrevious(rightSidebar);
+  const rightColumn = useSharedRightColumn(
+    rightSidebar !== RightSideBarType.NONE,
+  );
 
   useLayoutEffect(() => {
     const handle = rightHandleRef.current;
@@ -258,16 +267,33 @@ const BuilderPage = () => {
             }ms`,
           }}
         >
-          <div ref={rightSidePanelRef} className="h-full w-full">
-            <StepSettingsPanel
-              pieceModel={pieceModel}
-              pieceModelLoading={pieceModelLoading}
-              pieceModelNotFound={pieceModelNotFound}
-            />
-            {(rightSidebar === RightSideBarType.RUNS ||
-              rightSidebar === RightSideBarType.VERSIONS) && <HistoryPanel />}
-            {rightSidebar === RightSideBarType.RUN_SUMMARY && (
-              <RunSummaryPanel />
+          <div ref={rightSidePanelRef} className="flex h-full w-full flex-col">
+            {rightColumn.shared && (
+              <RightColumnTabs label={rightColumnLabel(rightSidebar)} />
+            )}
+            <div
+              className={cn(
+                'relative min-h-0 flex-1',
+                rightColumn.shared &&
+                  rightColumn.tab === 'assistant' &&
+                  'hidden',
+              )}
+            >
+              <StepSettingsPanel
+                pieceModel={pieceModel}
+                pieceModelLoading={pieceModelLoading}
+                pieceModelNotFound={pieceModelNotFound}
+              />
+              {(rightSidebar === RightSideBarType.RUNS ||
+                rightSidebar === RightSideBarType.VERSIONS) && <HistoryPanel />}
+              {rightSidebar === RightSideBarType.RUN_SUMMARY && (
+                <RunSummaryPanel />
+              )}
+            </div>
+            {rightColumn.shared && rightColumn.tab === 'assistant' && (
+              <div className="min-h-0 flex-1">
+                <AssistantPanel />
+              </div>
             )}
           </div>
         </ResizablePanel>
@@ -284,4 +310,16 @@ const BuilderPage = () => {
 };
 
 BuilderPage.displayName = 'BuilderPage';
+function rightColumnLabel(type: RightSideBarType): string {
+  switch (type) {
+    case RightSideBarType.RUN_SUMMARY:
+      return t('Run');
+    case RightSideBarType.RUNS:
+    case RightSideBarType.VERSIONS:
+      return t('History');
+    default:
+      return t('Step');
+  }
+}
+
 export { BuilderPage };

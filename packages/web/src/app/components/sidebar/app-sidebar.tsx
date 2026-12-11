@@ -1,14 +1,10 @@
 import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  ChevronsUpDown,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Search,
-} from 'lucide-react';
+import { ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
+import { SettingsSidebar } from '@/app/routes/settings/settings-sidebar';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import {
   ChevronLeftIcon,
@@ -45,32 +41,25 @@ import {
   projectCollectionUtils,
 } from '@/features/projects';
 import { useRailOpenState } from '@/features/workspace/lib/rail-collapsed';
-import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { determineDefaultRoute } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
 
-import { useGlobalSearch } from '../global-search/global-search-context';
+import { PhoneScope } from '../shell/scope-picker';
 
 import { AppFooterNav, AppNav } from './app-nav';
-import { MobileSidebarBar } from './mobile-sidebar-bar';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
 import { SidebarUser } from './sidebar-user';
 
-export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
-  const { embedState } = useEmbedding();
+export function ShellSidebarProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const rail = useRailOpenState();
-  const isPlatform = mode === 'platform';
-  const isHidden =
-    !isPlatform && (embedState.isEmbedded || embedState.hideSideNav);
-
-  if (isHidden) {
-    return null;
-  }
-
   return (
     <SidebarProvider
       open={rail.open}
@@ -80,32 +69,48 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
       className="contents"
       style={SIDEBAR_STYLE}
     >
-      <TooltipProvider delayDuration={300}>
-        <MobileSidebarBar />
-        <Sidebar collapsible="icon" className="border-r-0">
-          {mode === 'app' ? <AppHeader /> : <PlatformHeader />}
-          <SidebarContent
-            className={cn(
-              sidebarStyles.scrollArea,
-              'group-data-[collapsible=icon]:overflow-y-auto',
-              isPlatform && sidebarStyles.fadeBottom,
-            )}
-          >
-            {mode === 'app' ? <AppNav /> : <PlatformNav />}
-          </SidebarContent>
-          <SidebarFooter className="gap-1 overflow-hidden">
-            {mode === 'app' ? <AppFooterExtras /> : <PlatformFooterExtras />}
-            <SidebarUser />
-          </SidebarFooter>
-        </Sidebar>
-      </TooltipProvider>
+      <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
     </SidebarProvider>
+  );
+}
+
+export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
+  const { embedState } = useEmbedding();
+  const { isMobile } = useSidebar();
+  const isPlatform = mode === 'platform';
+  const isHidden =
+    !isPlatform && (embedState.isEmbedded || embedState.hideSideNav);
+
+  if (isHidden) {
+    return null;
+  }
+
+  if (mode === 'settings' && !isMobile) {
+    return <SettingsSidebar />;
+  }
+
+  return (
+    <Sidebar collapsible="icon" className="border-r-0">
+      {isPlatform ? <PlatformHeader /> : <AppHeader />}
+      <SidebarContent
+        className={cn(
+          sidebarStyles.scrollArea,
+          'group-data-[collapsible=icon]:overflow-y-auto',
+          isPlatform && sidebarStyles.fadeBottom,
+        )}
+      >
+        {isPlatform ? <PlatformNav /> : <AppNav />}
+      </SidebarContent>
+      <SidebarFooter className="gap-1 overflow-hidden">
+        {isPlatform ? <PlatformFooterExtras /> : <AppFooterExtras />}
+        <SidebarUser />
+      </SidebarFooter>
+    </Sidebar>
   );
 }
 
 function AppHeader() {
   const branding = flagsHooks.useWebsiteBranding();
-  const { setOpen: setSearchOpen } = useGlobalSearch();
   const { embedState } = useEmbedding();
   const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
@@ -113,10 +118,6 @@ function AppHeader() {
     if (isMobile) {
       setOpenMobile(false);
     }
-  };
-  const openSearch = () => {
-    closeMobileSheet();
-    setSearchOpen(true);
   };
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { platform: currentPlatform } = platformHooks.useCurrentPlatform();
@@ -187,45 +188,28 @@ function AppHeader() {
           {brandButton}
           <HeaderActions>
             <HeaderIconButton
-              label={t('Search')}
-              icon={Search}
-              onClick={openSearch}
-            />
-            <HeaderIconButton
               label={t('Close sidebar')}
               icon={PanelLeftClose}
               onClick={toggleSidebar}
             />
           </HeaderActions>
         </SidebarMenuItem>
+        {isMobile && (
+          <SidebarMenuItem className="pt-1">
+            <PhoneScope onSwitch={closeMobileSheet} />
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
-      <CollapsedOnlyRow>
-        <SidebarMenuButton
-          tooltip={t('Search')}
-          aria-label={t('Search')}
-          className="text-gray-11"
-          onClick={(event) => {
-            event.stopPropagation();
-            openSearch();
-          }}
-        >
-          <Search />
-        </SidebarMenuButton>
-      </CollapsedOnlyRow>
     </SidebarHeader>
   );
 }
 
 function PlatformHeader() {
-  const chatOn = useChatEnabled();
   const { checkAccess } = useAuthorization();
   const { toggleSidebar } = useSidebar();
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
-  const defaultRoute = determineDefaultRoute({
-    checkAccess,
-    chatEnabled: chatOn && isNil(project),
-  });
+  const defaultRoute = determineDefaultRoute({ checkAccess });
   const backLabel = isNil(project)
     ? t('Back to app')
     : t('Back to {project}', { project: getProjectName(project) });
@@ -282,26 +266,9 @@ function HeaderActions({ children }: { children: React.ReactNode }) {
   return (
     <div
       inert={state === 'collapsed' && !isMobile}
-      className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] shrink-0 items-center max-md:static justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
+      className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-2rem)] flex w-8 shrink-0 items-center max-md:static justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
     >
       {children}
-    </div>
-  );
-}
-
-function CollapsedOnlyRow({ children }: { children: React.ReactNode }) {
-  const { state, isMobile } = useSidebar();
-
-  return (
-    <div
-      inert={state === 'expanded' || isMobile}
-      className={sidebarStyles.showWhenCollapsed}
-    >
-      <div className="min-h-0 overflow-hidden">
-        <SidebarMenu className="pt-1">
-          <SidebarMenuItem>{children}</SidebarMenuItem>
-        </SidebarMenu>
-      </div>
     </div>
   );
 }
@@ -374,7 +341,7 @@ function HeaderIconButton({
 }
 
 const BRAND_BUTTON =
-  'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5 max-md:min-w-0 max-md:flex-1 max-md:pr-1.5';
+  'px-1.5 pr-10 font-medium group-data-[collapsible=icon]:pr-1.5 max-md:min-w-0 max-md:flex-1 max-md:pr-1.5';
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;
@@ -384,4 +351,4 @@ const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width-icon': '3rem',
 };
 
-export type AppSidebarMode = 'app' | 'platform';
+export type AppSidebarMode = 'app' | 'platform' | 'settings';

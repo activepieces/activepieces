@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ArrowLeft, History, PanelRightClose, Plus } from 'lucide-react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ChatHistoryList } from '@/app/components/chat-panel/chat-history-list';
@@ -31,6 +31,7 @@ import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { AssistantSuggestions } from '@/features/assistant/assistant-suggestions';
 import { chatConversations } from '@/features/chat/lib/chat-conversations';
 import { chatQueryKeys } from '@/features/chat/lib/chat-query-keys';
+import { useOpenSetting } from '@/features/settings-nav';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
 import { AssistantTaskChip } from './assistant-task-chip';
@@ -45,6 +46,16 @@ export function AssistantPanelView() {
   const [typingId, setTypingId] = useState<string | null>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const openSetting = useOpenSetting();
+  const openSettingRef = useRef(openSetting);
+  openSettingRef.current = openSetting;
+  useEffect(
+    () =>
+      assistantClientActions.registerSettingOpener((id) =>
+        openSettingRef.current(id),
+      ),
+    [],
+  );
   useEffect(
     () =>
       assistantClientActions.bind({

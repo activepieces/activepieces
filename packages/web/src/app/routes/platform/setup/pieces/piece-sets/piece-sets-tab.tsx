@@ -184,7 +184,7 @@ export const PieceSetsTab = () => {
         errorStateEntity={t('app sets')}
         onRetry={refetch}
         onRowClick={(pieceSet) =>
-          navigate(`/platform/pieces/piece-sets/${pieceSet.id}`)
+          navigate(`/settings/org/apps/sets/${pieceSet.id}`)
         }
       />
       {duplicatingSet && (

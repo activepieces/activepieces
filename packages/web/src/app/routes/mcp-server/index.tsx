@@ -28,7 +28,7 @@ export default function McpServerPage() {
 
   return (
     <div className="flex min-h-full w-full flex-col">
-      <ProjectPageHeader title={t('MCP')} width="band" />
+      <ProjectPageHeader title={t('AI clients')} width="band" />
       <Tabs
         value={nav.tab}
         onValueChange={nav.showTab}

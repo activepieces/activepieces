@@ -64,7 +64,7 @@ export function PlatformRolesList() {
       <p className="text-xs text-gray-11">
         {t("Everyone has exactly one. To change someone's, open")}{' '}
         <Link
-          to="/platform/users"
+          to="/settings/org/people"
           className="text-accent-11 underline underline-offset-4"
         >
           {t('Members')} →

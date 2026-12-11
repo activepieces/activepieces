@@ -192,7 +192,7 @@ function readSaved(): SavedChatPanel {
   if (!isObject(prefs)) return { ...DEFAULTS, open };
   return {
     open,
-    mode: prefs.mode === 'left' ? 'left' : 'right',
+    mode: prefs.mode === 'right' ? 'right' : 'left',
     dockWidth:
       typeof prefs.dockWidth === 'number'
         ? chatLayoutUtils.dockWidthFor(prefs.dockWidth)
@@ -324,7 +324,7 @@ const SHEET_STATE = 'chatSheet';
 
 const DEFAULTS: SavedChatPanel = {
   open: false,
-  mode: 'right',
+  mode: 'left',
   dockWidth: chatLayoutUtils.DOCK_DEFAULT_WIDTH,
 };
 

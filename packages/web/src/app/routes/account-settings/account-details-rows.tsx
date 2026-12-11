@@ -43,6 +43,7 @@ export function AccountDetailsRows() {
         </div>
       ) : (
         <AccountRow
+          settingId="profile.name"
           label={t('Name')}
           value={<TruncatedValue value={fullName} />}
           description={
@@ -67,6 +68,7 @@ export function AccountDetailsRows() {
         />
       )}
       <AccountRow
+        settingId="profile.email"
         label={t('Email')}
         value={<TruncatedValue value={user?.email ?? ''} />}
         action={

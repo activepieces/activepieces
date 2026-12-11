@@ -7,7 +7,7 @@ import { safeStorage } from '@/lib/safe-storage';
 const STORAGE_KEY = 'assistant-panel';
 const MIN_WIDTH = 360;
 const MAX_WIDTH = 560;
-const DEFAULTS: Saved = { open: false, width: 400, mode: 'ask' };
+const DEFAULT_WIDTH = 400;
 
 function clampWidth(width: number): number {
   return Math.round(Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, width)));
@@ -15,14 +15,11 @@ function clampWidth(width: number): number {
 
 function readSaved(): Saved {
   const saved = safeStorage.readJson({ area: 'local', key: STORAGE_KEY });
-  const open = useChatPanel.getState().open;
-  if (!isObject(saved)) return { ...DEFAULTS, open };
+  if (!isObject(saved)) return { open: false, width: DEFAULT_WIDTH, mode: 'ask' };
   return {
-    open,
+    open: saved.open === true,
     width:
-      typeof saved.width === 'number'
-        ? clampWidth(saved.width)
-        : DEFAULTS.width,
+      typeof saved.width === 'number' ? clampWidth(saved.width) : DEFAULT_WIDTH,
     mode: saved.mode === 'do' ? 'do' : 'ask',
   };
 }
@@ -38,10 +35,13 @@ function save({ open, width, mode }: Saved): void {
 export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
   const update = (patch: Partial<Saved>) => {
     set(patch);
-    save(get());
+    if (!get().onPhone) save(get());
   };
   return {
     ...readSaved(),
+    onPhone: false,
+    setOnPhone: (onPhone) =>
+      set(onPhone ? { onPhone, open: false } : { onPhone, ...readSaved() }),
     setOpen: (open) => {
       if (open !== get().open) update({ open });
     },
@@ -73,6 +73,8 @@ export type AssistantMode = 'ask' | 'do';
 type Saved = { open: boolean; width: number; mode: AssistantMode };
 
 export type AssistantPanelState = Saved & {
+  onPhone: boolean;
+  setOnPhone: (onPhone: boolean) => void;
   setOpen: (open: boolean) => void;
   toggle: () => void;
   setWidth: (width: number) => void;

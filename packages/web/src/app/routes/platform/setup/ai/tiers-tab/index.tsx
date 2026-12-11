@@ -292,7 +292,7 @@ function NoKeysState() {
         </p>
       </div>
       <Button asChild variant="outline">
-        <Link to="/platform/ai">{t('Go to Providers')}</Link>
+        <Link to="/settings/org/ai">{t('Go to Providers')}</Link>
       </Button>
     </div>
   );

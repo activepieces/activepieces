@@ -64,7 +64,7 @@ export function SelfServeTrialLine({ endsAt }: { endsAt: string }) {
       <TooltipTrigger asChild>
         {isPlatformAdmin ? (
           <Link
-            to="/platform/billing"
+            to="/settings/org/billing"
             className="max-w-full min-w-0 self-start hover:underline"
           >
             {line}
@@ -245,7 +245,7 @@ function TrialIndicator({ endsAt }: { endsAt: string }) {
     <Tooltip>
       <TooltipTrigger asChild>
         <Link
-          to="/platform/billing"
+          to="/settings/org/billing"
           data-slot="enterprise-plan-indicator"
           className={ROW_CLASS}
         >

@@ -1,4 +1,4 @@
 export const ssoPaths = {
-  authentication: '/platform/sso',
-  samlSetup: '/platform/sso/saml',
+  authentication: '/settings/org/sign-in',
+  samlSetup: '/settings/org/sign-in/saml',
 };

@@ -2,7 +2,6 @@ import { isNil } from '@activepieces/core-utils';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 
 import { settingsSections } from '@/app/routes/settings/settings-sections';
-import { authenticationSession } from '@/lib/authentication-session';
 
 export function LegacySettingsLinkRedirect() {
   const { pathname, search } = useLocation();
@@ -15,15 +14,11 @@ function SettingsParamRedirect() {
   if (isNil(requested)) {
     return null;
   }
-  const projectId = authenticationSession.getProjectId();
-  if (isNil(projectId)) {
-    return null;
-  }
   const section = settingsSections.resolve(requested);
   return (
     <Navigate
-      to={`/projects/${projectId}/settings${
-        isNil(section) ? '' : `/${section}`
+      to={`/settings/space/${
+        isNil(section) ? '' : settingsSections.toPage(section)
       }`}
       replace
     />

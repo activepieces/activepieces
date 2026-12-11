@@ -450,12 +450,12 @@ const AutomationsPageContent = ({
       {!canWrite && <ViewOnlyNote className="px-4 pb-2" />}
       <div
         className={cn(
-          'flex min-w-0 xl:pl-4',
-          embedState.isEmbedded && 'xl:pr-4',
+          'flex min-w-0 @6xl/page:pl-4',
+          embedState.isEmbedded && '@6xl/page:pr-4',
         )}
       >
         {foldersEnabled && (
-          <div className="hidden pt-2 xl:block">
+          <div className="hidden pt-2 @6xl/page:block">
             <FolderRail {...railProps} />
           </div>
         )}
@@ -661,7 +661,7 @@ function pageCopy(kind: AutomationsKind) {
   switch (kind) {
     case 'flow':
       return {
-        title: t('Flows'),
+        title: t('Automations'),
         entity: t('flows'),
         noMatches: t('No flows match these filters'),
         starHint: t('Star a flow to keep it here.'),

@@ -2,6 +2,8 @@ import { FlowRun, FlowRunStatus, PopulatedFlow } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
 
+import { settingsCatalog } from '@/features/settings-nav';
+
 import { AssistantPageContext, useAssistantContext } from './assistant-context';
 
 export function useRunsAssistantContext() {
@@ -51,6 +53,17 @@ function runContext(
   };
 }
 
+function settingsContext(pathname: string): AssistantPageContext {
+  const page = settingsCatalog.pageForPath(pathname);
+  return {
+    kind: 'settings',
+    id: page?.id,
+    label: page
+      ? t('Settings · {section}', { section: settingsCatalog.pageLabel(page.id) })
+      : t('Settings'),
+  };
+}
+
 function statusLabel(status: string | undefined): string {
   switch (status) {
     case FlowRunStatus.FAILED:
@@ -70,4 +83,4 @@ function statusLabel(status: string | undefined): string {
   }
 }
 
-export const assistantPageContexts = { runContext };
+export const assistantPageContexts = { runContext, settingsContext };

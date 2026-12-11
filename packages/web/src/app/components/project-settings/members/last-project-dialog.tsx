@@ -38,7 +38,7 @@ export function LastProjectDialog({
               <>
                 {t('Want to deactivate them instead?')}{' '}
                 <Link
-                  to="/platform/users"
+                  to="/settings/org/people"
                   className="font-medium text-accent-11 hover:underline"
                 >
                   {t('Go to Users')}

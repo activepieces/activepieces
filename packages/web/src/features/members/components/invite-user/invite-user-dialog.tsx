@@ -155,7 +155,7 @@ const InviteUserDialogInternal = ({
   });
   const { checkAccess } = useAuthorization();
   const location = useLocation();
-  const isPlatformPage = location.pathname.includes('/platform/');
+  const isPlatformPage = location.pathname.includes('/settings/org/');
   const userHasPermissionToInviteUser = checkAccess(
     Permission.WRITE_INVITATION,
   );

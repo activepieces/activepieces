@@ -47,3 +47,37 @@ describe('legacyPathUtils.resolve', () => {
     );
   });
 });
+
+describe('legacyPathUtils.toSettings', () => {
+  it.each([
+    ['/platform/users/roles', '/settings/org/people/roles'],
+    ['/platform/projects', '/settings/org/spaces'],
+    ['/platform/pieces/piece-sets/abc', '/settings/org/apps/sets/abc'],
+    ['/platform/sso/saml', '/settings/org/sign-in/saml'],
+    ['/platform/workers/groups', '/settings/system/worker-groups'],
+    ['/platform/workers', '/settings/system/workers'],
+    ['/platform/health/queue', '/settings/system/health/queue'],
+    ['/platform/triggers', '/settings/system/health/triggers'],
+    ['/platform/connections/global', '/settings/org/connections'],
+    [
+      '/platform/audit-log/streaming/new',
+      '/settings/org/audit-log/streaming/new',
+    ],
+    ['/platform/ai/usage/flows/f1', '/settings/org/ai/usage/flows/f1'],
+    ['/platform', '/settings/org'],
+    ['/platform/unknown', '/settings/org/unknown'],
+  ])('%s -> %s', (from, to) => {
+    expect(legacyPathUtils.toSettings(from)).toBe(to);
+  });
+
+  it('resolves a retired group folder before mapping it to Settings', () => {
+    expect(
+      legacyPathUtils.toSettings(
+        legacyPathUtils.resolveLegacy('/platform/security/sso'),
+      ),
+    ).toBe('/settings/org/sign-in');
+    expect(
+      legacyPathUtils.toSettings(legacyPathUtils.resolveLegacy('/impact')),
+    ).toBe('/settings/org/analytics');
+  });
+});

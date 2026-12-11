@@ -32,9 +32,9 @@ describe('chat panel saved layout', () => {
     window.sessionStorage.clear();
   });
 
-  it('docks right and closed by default', () => {
+  it('docks left and closed by default', () => {
     const store = loadStore();
-    expect(store.getState().mode).toBe('right');
+    expect(store.getState().mode).toBe('left');
     expect(store.getState().open).toBe(false);
   });
 
