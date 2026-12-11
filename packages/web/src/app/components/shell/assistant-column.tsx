@@ -3,6 +3,7 @@ import { Sparkles } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { Shortcut } from '@/components/custom/shortcut';
+import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -21,6 +22,7 @@ import {
   useAssistantPanel,
 } from '@/features/assistant/assistant-panel-store';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
+import { useAssistantToggleSuppressed } from '@/features/assistant/use-suppress-assistant-toggle';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { cn } from '@/lib/utils';
 
@@ -66,6 +68,7 @@ export function AssistantColumn() {
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.preventDefault();
+          event.currentTarget.focus();
           event.currentTarget.setPointerCapture(event.pointerId);
           setDragWidth(width);
         }}
@@ -85,7 +88,7 @@ export function AssistantColumn() {
       >
         <span
           className={cn(
-            'absolute inset-y-0 left-1 w-0.5 bg-gray-8 transition-opacity duration-(--dur-micro) ease-(--ease-ap-out) group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100',
+            'absolute inset-y-0 left-1 w-0.5 bg-gray-8 transition-opacity group-focus-visible/edge:w-1 group-focus-visible/edge:bg-accent-9 duration-(--dur-micro) ease-(--ease-ap-out) group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100',
             dragWidth === null ? 'opacity-0' : 'opacity-100',
           )}
         />
@@ -98,7 +101,8 @@ export function AssistantSheet() {
   const open = useAssistantPanel((s) => s.open);
   const setOpen = useAssistantPanel((s) => s.setOpen);
   useEffect(() => {
-    useAssistantPanel.getState().setOpen(false);
+    useAssistantPanel.getState().setOnPhone(true);
+    return () => useAssistantPanel.getState().setOnPhone(false);
   }, []);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -119,22 +123,24 @@ export function AssistantSheet() {
 
 export function AssistantToggle() {
   const available = useAssistantAvailable();
+  const suppressed = useAssistantToggleSuppressed();
   const open = useAssistantPanel((s) => s.open);
   const phone = windowSizeHooks.useIsPhone();
-  if (!available || open || phone) return null;
+  if (!available || suppressed || open || phone) return null;
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           variant="outline"
           size="sm"
-          className="shrink-0"
+          className="shrink-0 @max-3xl/header:size-8 @max-3xl/header:px-0"
+          aria-label={t('Assistant')}
           aria-controls={ASSISTANT_COLUMN_ID}
           aria-expanded={false}
           onClick={() => useAssistantPanel.getState().setOpen(true)}
         >
           <Sparkles />
-          {t('Assistant')}
+          <span className="@max-3xl/header:hidden">{t('Assistant')}</span>
         </Button>
       </TooltipTrigger>
       <TooltipContent>
@@ -144,17 +150,31 @@ export function AssistantToggle() {
   );
 }
 
-export function AssistantFab() {
+export function AssistantIconToggle() {
+  const available = useAssistantAvailable();
+  const embedded = useEmbedding().embedState.isEmbedded;
   const open = useAssistantPanel((s) => s.open);
-  if (open) return null;
+  const phone = windowSizeHooks.useIsPhone();
+  if (!available || embedded || phone) return null;
   return (
-    <Button
-      className="fixed right-4 bottom-18 z-30 shadow-over"
-      onClick={() => useAssistantPanel.getState().setOpen(true)}
-    >
-      <Sparkles />
-      {t('Assistant')}
-    </Button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={open ? t('Hide Assistant') : t('Assistant')}
+          aria-pressed={open}
+          className={cn('shrink-0', open && 'bg-gray-4')}
+          onClick={() => useAssistantPanel.getState().toggle()}
+        >
+          <Sparkles />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="flex items-center gap-2">
+        {t('Assistant')}
+        <Shortcut variant="compact" shortcutKey="J" withCtrl />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -164,6 +184,7 @@ export function useAssistantShortcut(enabled: boolean) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'j') return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (shortcutBlocked(event.target)) return;
       event.preventDefault();
       useAssistantPanel.getState().toggle();
     };
@@ -172,4 +193,14 @@ export function useAssistantShortcut(enabled: boolean) {
   }, [enabled]);
 }
 
+function shortcutBlocked(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest(CODE_EDITOR_SELECTOR)) {
+    return true;
+  }
+  return document.querySelector(OPEN_MODAL_SELECTOR) !== null;
+}
+
 const ASSISTANT_COLUMN_ID = 'assistant-column';
+const CODE_EDITOR_SELECTOR = '.monaco-editor, .cm-editor';
+const OPEN_MODAL_SELECTOR =
+  '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';

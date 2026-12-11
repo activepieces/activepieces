@@ -52,7 +52,6 @@ import { GlobalSearchProvider } from './global-search/global-search-context';
 import { LegacySettingsLinkRedirect } from './project-settings/legacy-settings-link';
 import {
   AssistantColumn,
-  AssistantFab,
   AssistantSheet,
   useAssistantShortcut,
 } from './shell/assistant-column';
@@ -169,7 +168,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
               >
                 <div
                   id={pageColumnUtils.ID}
-                  className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden"
+                  className="@container/page relative isolate flex min-w-0 flex-1 flex-col overflow-hidden"
                 >
                   {showHeader && <ShellHeader />}
                   {!isBuilder && <SelfServeTrialEndingAlert />}
@@ -192,12 +191,11 @@ function AppShell({ handle }: { handle: RouteHandle }) {
               </div>
             </div>
           </SidebarInset>
-          {showTabs && <PhoneTabBar />}
+          {showTabs && <PhoneTabBar showAssistant={showAssistant} />}
         </div>
         {showAssistant && phone && (
           <AssistantBoundary>
             <AssistantSheet />
-            {showTabs && <AssistantFab />}
           </AssistantBoundary>
         )}
       </ShellSidebarProvider>

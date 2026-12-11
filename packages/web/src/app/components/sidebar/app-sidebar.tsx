@@ -47,6 +47,8 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { determineDefaultRoute } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
 
+import { PhoneScope } from '../shell/scope-picker';
+
 import { AppFooterNav, AppNav } from './app-nav';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
@@ -192,6 +194,11 @@ function AppHeader() {
             />
           </HeaderActions>
         </SidebarMenuItem>
+        {isMobile && (
+          <SidebarMenuItem className="pt-1">
+            <PhoneScope onSwitch={closeMobileSheet} />
+          </SidebarMenuItem>
+        )}
       </SidebarMenu>
     </SidebarHeader>
   );

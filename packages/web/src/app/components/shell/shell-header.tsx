@@ -1,8 +1,6 @@
 import { t } from 'i18next';
 import { Menu, Search } from 'lucide-react';
-import { ReactNode, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { create } from 'zustand';
+import { useLayoutEffect, useRef } from 'react';
 
 import { Shortcut } from '@/components/custom/shortcut';
 import { useEmbedding } from '@/components/providers/embed-provider';
@@ -13,10 +11,7 @@ import { useGlobalSearch } from '../global-search/global-search-context';
 
 import { AssistantToggle } from './assistant-column';
 import { ScopePicker } from './scope-picker';
-
-const useHeaderSlot = create<{ slot: HTMLElement | null }>(() => ({
-  slot: null,
-}));
+import { useHeaderSlot } from './shell-header-content';
 
 export function ShellHeader() {
   const slotRef = useRef<HTMLDivElement>(null);
@@ -30,7 +25,7 @@ export function ShellHeader() {
   }, []);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-gray-6 px-6 max-md:h-12 max-md:gap-1 max-md:px-2">
+    <header className="@container/header flex h-14 shrink-0 items-center gap-2 border-b border-gray-6 px-6 max-md:h-12 max-md:gap-1 max-md:px-2">
       {isMobile && (
         <Button
           variant="ghost"
@@ -50,46 +45,23 @@ export function ShellHeader() {
         <Button
           variant="outline"
           size="sm"
-          className="w-48 shrink-0 justify-start text-gray-11 max-lg:w-auto"
+          aria-label={t('Search')}
+          className="w-48 shrink-0 justify-start text-gray-11 @max-4xl/header:w-auto"
           onClick={() => setSearchOpen(true)}
         >
           <Search />
-          <span className="flex-1 text-left font-normal max-lg:sr-only">
+          <span className="flex-1 text-left font-normal @max-4xl/header:hidden">
             {t('Search')}
           </span>
           <Shortcut
             variant="compact"
             shortcutKey="K"
             withCtrl
-            className="max-lg:hidden"
+            className="@max-4xl/header:hidden"
           />
         </Button>
       )}
       {!isMobile && <AssistantToggle />}
     </header>
-  );
-}
-
-export function ShellHeaderContent({
-  title,
-  actions,
-}: {
-  title: string;
-  actions?: ReactNode;
-}) {
-  const slot = useHeaderSlot((s) => s.slot);
-  if (!slot) return null;
-  return createPortal(
-    <>
-      <h1 className="min-w-0 truncate text-base font-semibold text-gray-12">
-        {title}
-      </h1>
-      {actions && (
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {actions}
-        </div>
-      )}
-    </>,
-    slot,
   );
 }

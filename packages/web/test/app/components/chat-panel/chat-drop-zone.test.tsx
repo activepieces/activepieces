@@ -13,6 +13,9 @@ const shell = vi.hoisted(() => ({ chat: undefined as 'full' | undefined }));
 const dropped = vi.hoisted(() => ({ files: [] as File[] }));
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('@/features/assistant/use-assistant-available', () => ({
+  useAssistantAvailable: () => false,
+}));
 
 vi.mock('@/lib/shell-handle', () => ({
   useShellHandle: () => ({ shell: 'project', chat: shell.chat }),

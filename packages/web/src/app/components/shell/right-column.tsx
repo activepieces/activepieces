@@ -30,7 +30,7 @@ export function useAssistantInSharedColumn(): boolean {
   return stepPanelOpen && !wide;
 }
 
-export function RightColumnTabs() {
+export function RightColumnTabs({ label }: { label: string }) {
   const tab = useRightColumn((s) => s.tab);
   return (
     <Tabs
@@ -43,7 +43,7 @@ export function RightColumnTabs() {
       className="shrink-0 border-b border-gray-6 px-3 py-2"
     >
       <TabsList>
-        <TabsTrigger value="step">{t('Step')}</TabsTrigger>
+        <TabsTrigger value="step">{label}</TabsTrigger>
         <TabsTrigger value="assistant">{t('Assistant')}</TabsTrigger>
       </TabsList>
     </Tabs>

@@ -253,6 +253,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'pieceName',
       size: 120,
+      meta: { hideBelow: '5xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('App')} />
       ),
@@ -267,6 +268,7 @@ function AppConnectionsPage() {
           {
             accessorKey: 'scope',
             size: 116,
+            meta: { hideBelow: '5xl' },
             header: ({ column }) => (
               <DataTableColumnHeader column={column} title={t('Scope')} />
             ),
@@ -298,6 +300,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'flowIds',
       size: 100,
+      meta: { hideBelow: '3xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Used by')} />
       ),
@@ -309,6 +312,7 @@ function AppConnectionsPage() {
           {
             accessorKey: 'ownerId',
             size: 130,
+            meta: { hideBelow: '6xl' },
             header: ({ column }) => (
               <DataTableColumnHeader column={column} title={t('Owner')} />
             ),
@@ -321,6 +325,7 @@ function AppConnectionsPage() {
     {
       accessorKey: 'updated',
       size: 104,
+      meta: { hideBelow: '4xl' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Updated')} />
       ),

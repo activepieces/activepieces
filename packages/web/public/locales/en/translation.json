@@ -5733,5 +5733,6 @@
   "Connect AI provider keys and choose which spaces can use them.": "Connect AI provider keys and choose which spaces can use them.",
   "Connections in every space. Create one here to share it with several spaces.": "Connections in every space. Create one here to share it with several spaces.",
   "Choose the tools AI clients can use in every space and in the Assistant. They act with the signed-in member’s permissions.": "Choose the tools AI clients can use in every space and in the Assistant. They act with the signed-in member’s permissions.",
-  "Servers set aside for specific spaces or flows. Everything else runs on your shared workers.": "Servers set aside for specific spaces or flows. Everything else runs on your shared workers."
+  "Servers set aside for specific spaces or flows. Everything else runs on your shared workers.": "Servers set aside for specific spaces or flows. Everything else runs on your shared workers.",
+  "Switch space": "Switch space"
 }
