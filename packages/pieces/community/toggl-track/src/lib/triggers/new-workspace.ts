@@ -41,8 +41,7 @@ export const newWorkspace = createTrigger({
   name: 'new_workspace',
   classification: 'READ',
   displayName: 'New or Updated Workspace',
-  description:
-    'Fires when a workspace is created or updated (Toggl only supports workspace updated events).',
+  description: 'Fires when a workspace is created or its settings change.',
   aiMetadata: {
     description:
       'Fires when a workspace is created or modified, delivering the workspace record (API token removed). Polls Toggl. Classic only.',
