@@ -1579,6 +1579,9 @@
       "@activepieces/piece-workday": [
         "packages/pieces/community/workday/src/index.ts"
       ],
+      "@activepieces/piece-workel": [
+        "packages/pieces/community/workel/src/index.ts"
+      ],
       "@activepieces/piece-wrike": [
         "packages/pieces/community/wrike/src/index.ts"
       ],
