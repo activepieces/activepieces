@@ -59,7 +59,9 @@ function settingsContext(pathname: string): AssistantPageContext {
     kind: 'settings',
     id: page?.id,
     label: page
-      ? t('Settings · {section}', { section: settingsCatalog.pageLabel(page.id) })
+      ? t('Settings · {section}', {
+          section: settingsCatalog.pageLabel(page.id),
+        })
       : t('Settings'),
   };
 }

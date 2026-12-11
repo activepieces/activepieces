@@ -15,7 +15,8 @@ function clampWidth(width: number): number {
 
 function readSaved(): Saved {
   const saved = safeStorage.readJson({ area: 'local', key: STORAGE_KEY });
-  if (!isObject(saved)) return { open: false, width: DEFAULT_WIDTH, mode: 'ask' };
+  if (!isObject(saved))
+    return { open: false, width: DEFAULT_WIDTH, mode: 'ask' };
   return {
     open: saved.open === true,
     width:
