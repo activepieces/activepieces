@@ -10,7 +10,7 @@ describe('settingsHighlight.pathFor', () => {
       '/settings/space/general?setting=space.approval',
     );
     expect(settingsHighlight.pathFor('org.ai-tiers')).toBe(
-      '/settings/org/ai?setting=org.ai-tiers',
+      '/settings/org/ai/tiers?setting=org.ai-tiers',
     );
   });
 

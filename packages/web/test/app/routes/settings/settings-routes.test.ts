@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { matchRoutes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
