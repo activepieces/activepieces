@@ -57,7 +57,7 @@ export function DefaultProjectsNote({
 }
 
 const LINK_PLACEHOLDER = '\u0000';
-const ROLES_AND_ACCESS_PATH = '/platform/users/roles';
+const ROLES_AND_ACCESS_PATH = '/settings/org/people/roles';
 
 type DefaultProjectsNoteProps = {
   invitedProjectId?: string;

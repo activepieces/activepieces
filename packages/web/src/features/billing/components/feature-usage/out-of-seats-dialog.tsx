@@ -76,7 +76,7 @@ export const OutOfSeatsDialog = ({
             </Button>
             {info.usage.invitedSeats > 0 && (
               <Button type="button" variant="outline" asChild>
-                <Link to="/platform/users" onClick={() => onOpenChange(false)}>
+                <Link to="/settings/org/people" onClick={() => onOpenChange(false)}>
                   {t('Manage invitations')}
                 </Link>
               </Button>

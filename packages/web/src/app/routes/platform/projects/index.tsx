@@ -289,7 +289,7 @@ export default function ProjectsPage() {
                                   .join(', '),
                               })}{' '}
                               <Link
-                                to="/platform/general"
+                                to="/settings/org/general"
                                 className="whitespace-nowrap font-medium text-accent-11 hover:underline"
                               >
                                 {t('Change default projects')}

@@ -415,7 +415,7 @@ function CapabilityForm({
                 )}
               </p>
               <Button asChild variant="outline" size="sm">
-                <Link to="/platform/ai">{t('Add a provider key')}</Link>
+                <Link to="/settings/org/ai">{t('Add a provider key')}</Link>
               </Button>
             </div>
           )}

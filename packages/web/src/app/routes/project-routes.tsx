@@ -68,10 +68,7 @@ const ConnectionsAndVariablesPage = lazyWithRetry(
     })),
   'connections',
 );
-const ProjectSettingsPage = lazyWithRetry(
-  () => import('./settings').then((m) => ({ default: m.ProjectSettingsPage })),
-  'project-settings',
-);
+
 
 function RunsRoute() {
   return (
@@ -309,22 +306,6 @@ export const projectRoutes = [
       </ApprovalsGuard>
     ),
   }),
-  ...[
-    routesThatRequireProjectId.settings,
-    routesThatRequireProjectId.settingsSection,
-  ].flatMap((path) =>
-    ProjectRouterWrapper({
-      path,
-      handle: shellHandles.project,
-      element: (
-        <PageTitle title="Settings">
-          <SuspenseWrapper>
-            <ProjectSettingsPage />
-          </SuspenseWrapper>
-        </PageTitle>
-      ),
-    }),
-  ),
   {
     path: '/mcp-server/pieces',
     handle: shellHandles.project,

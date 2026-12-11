@@ -11,7 +11,7 @@ import {
 
 import { PageTitle } from '@/app/components/page-title';
 import { authRoutes } from '@/app/routes/auth-routes';
-import { platformRoutes } from '@/app/routes/platform-routes';
+import { settingsRoutes } from '@/app/routes/settings/settings-routes';
 import { projectRoutes } from '@/app/routes/project-routes';
 import { publicRoutes, templateRoutes } from '@/app/routes/public-routes';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
@@ -68,28 +68,6 @@ const agentRoutes = [
   },
 ];
 
-const AccountSettingsPage = lazyWithRetry(
-  () =>
-    import('@/app/routes/account-settings').then((m) => ({
-      default: m.AccountSettingsPage,
-    })),
-  'account-settings',
-);
-
-const accountRoutes = [
-  {
-    path: '/account-settings',
-    handle: shellHandles.project,
-    element: (
-      <PageTitle title="Account settings">
-        <Suspense fallback={<RouteLoadingBar />}>
-          <AccountSettingsPage />
-        </Suspense>
-      </PageTitle>
-    ),
-  },
-];
-
 const CrashTestPage = import.meta.env.DEV
   ? lazy(() =>
       import('../routes/crash-test').then((m) => ({
@@ -115,9 +93,8 @@ const devRoutes =
 const shellRoutes = [
   ...chatRoutes,
   ...agentRoutes,
-  ...accountRoutes,
   ...projectRoutes,
-  ...platformRoutes,
+  ...settingsRoutes,
   ...templateRoutes,
   {
     path: '/projects/:projectId',

@@ -98,7 +98,10 @@ const PlatformConnectionsPage = React.lazy(
 );
 
 const HEALTH_TAB_PATHS = { system: '', runs: 'runs', queue: 'queue' };
-const WORKERS_TAB_PATHS = { health: '', 'worker-groups': 'groups' };
+const WORKERS_TAB_PATHS = {
+  health: 'health/workers',
+  'worker-groups': 'worker-groups',
+};
 const AI_TAB_PATHS = {
   providers: '',
   capabilities: 'capabilities',
@@ -108,57 +111,47 @@ const AI_TAB_PATHS = {
 const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
 
 export const platformRoutes = [
-  {
-    path: '/platform',
-    element: (
-      <PlatformAdminGuard>
-        <PageTitle title="Admin">
-          <Navigate to="/platform/projects" />
-        </PageTitle>
-      </PlatformAdminGuard>
-    ),
-  },
   adminRoute({
-    path: '/platform/projects',
-    title: 'Projects',
+    path: '/settings/org/spaces',
+    title: 'Spaces',
     section: 'projects',
     page: <ProjectsPage />,
   }),
   adminRoute({
-    path: '/platform/users',
-    title: 'Members',
+    path: '/settings/org/people',
+    title: 'People',
     section: 'members',
     page: <UsersPage />,
   }),
   adminRoute({
-    path: '/platform/users/roles',
+    path: '/settings/org/people/roles',
     title: 'Roles',
     section: 'members',
     sample: 'projectRoles',
     page: <ProjectRolePage />,
   }),
   adminRoute({
-    path: '/platform/connections',
+    path: '/settings/org/connections',
     title: 'Connections',
     section: 'connections',
     page: <PlatformConnectionsPage />,
   }),
   adminRoute({
-    path: '/platform/ai',
+    path: '/settings/org/ai',
     title: 'AI providers',
     section: 'ai',
-    legacyTabs: { basePath: '/platform/ai', tabPaths: AI_TAB_PATHS },
+    legacyTabs: { basePath: '/settings/org/ai', tabPaths: AI_TAB_PATHS },
     page: <AIProvidersPage section="providers" />,
   }),
   ...(
     [
       {
-        path: '/platform/ai/capabilities',
+        path: '/settings/org/ai/capabilities',
         title: 'AI capabilities',
         aiSection: 'capabilities',
       },
-      { path: '/platform/ai/tiers', title: 'AI tiers', aiSection: 'tiers' },
-      { path: '/platform/ai/usage', title: 'AI usage', aiSection: 'usage' },
+      { path: '/settings/org/ai/tiers', title: 'AI tiers', aiSection: 'tiers' },
+      { path: '/settings/org/ai/usage', title: 'AI usage', aiSection: 'usage' },
     ] as const
   ).map(({ path, title, aiSection }) =>
     adminRoute({
@@ -166,86 +159,86 @@ export const platformRoutes = [
       title,
       section: 'ai',
       sample: 'aiProviders',
-      legacyTabs: { basePath: '/platform/ai', tabPaths: AI_TAB_PATHS },
+      legacyTabs: { basePath: '/settings/org/ai', tabPaths: AI_TAB_PATHS },
       page: <AIProvidersPage section={aiSection} />,
     }),
   ),
   adminRoute({
-    path: '/platform/ai/usage/:dimension',
+    path: '/settings/org/ai/usage/:dimension',
     title: 'AI usage',
     sample: 'aiProviders',
     page: <AIProvidersPage section="usage-list" />,
   }),
   adminRoute({
-    path: '/platform/ai/usage/:dimension/:id',
+    path: '/settings/org/ai/usage/:dimension/:id',
     title: 'AI usage',
     sample: 'aiProviders',
     page: <AIProvidersPage section="usage-detail" />,
   }),
   adminRoute({
-    path: '/platform/mcp',
+    path: '/settings/org/mcp',
     title: 'MCP tools',
     section: 'mcp',
     page: <PlatformMcpPage section="access" />,
   }),
   {
-    path: '/platform/mcp/tools',
-    element: <Navigate to="/platform/mcp" replace />,
+    path: '/settings/org/mcp/tools',
+    element: <Navigate to="/settings/org/mcp" replace />,
   },
   adminRoute({
-    path: '/platform/mcp/activity',
+    path: '/settings/org/mcp/activity',
     title: 'MCP activity',
     section: 'mcp',
     page: <PlatformMcpPage section="activity" />,
   }),
   adminRoute({
-    path: '/platform/pieces',
+    path: '/settings/org/apps',
     title: 'Apps',
     section: 'apps',
-    legacyTabs: { basePath: '/platform/pieces', tabPaths: PIECES_TAB_PATHS },
+    legacyTabs: { basePath: '/settings/org/apps', tabPaths: PIECES_TAB_PATHS },
     page: <PiecesListPage />,
   }),
   adminRoute({
-    path: '/platform/pieces/piece-sets',
+    path: '/settings/org/apps/sets',
     title: 'App sets',
     section: 'apps',
     sample: 'pieces',
-    legacyTabs: { basePath: '/platform/pieces', tabPaths: PIECES_TAB_PATHS },
+    legacyTabs: { basePath: '/settings/org/apps', tabPaths: PIECES_TAB_PATHS },
     page: <PieceSetsPage />,
   }),
   adminRoute({
-    path: '/platform/pieces/piece-sets/:id',
+    path: '/settings/org/apps/sets/:id',
     title: 'App set',
     sample: 'pieces',
     page: <PieceSetDetailsPage />,
   }),
   adminRoute({
-    path: '/platform/templates',
+    path: '/settings/org/templates',
     title: 'Templates',
     section: 'templates',
     sample: 'templates',
     page: <PlatformTemplatesPage />,
   }),
   adminRoute({
-    path: '/platform/general',
+    path: '/settings/org/general',
     title: 'General',
     section: 'general',
     page: <GeneralPage />,
   }),
   adminRoute({
-    path: '/platform/billing',
+    path: '/settings/org/billing',
     title: 'Billing',
     section: 'billing',
     page: <SettingsBilling />,
   }),
   adminRoute({
-    path: '/platform/analytics',
+    path: '/settings/org/analytics',
     title: 'Analytics',
     section: 'analytics',
     page: <AnalyticsPage />,
   }),
   {
-    path: '/platform/billing/success',
+    path: '/settings/org/billing/success',
     element: (
       <PlatformAdminGuard>
         <PageTitle title="Billing">
@@ -255,7 +248,7 @@ export const platformRoutes = [
     ),
   },
   {
-    path: '/platform/billing/error',
+    path: '/settings/org/billing/error',
     element: (
       <PlatformAdminGuard>
         <PageTitle title="Billing">
@@ -265,36 +258,36 @@ export const platformRoutes = [
     ),
   },
   adminRoute({
-    path: '/platform/api-keys',
+    path: '/settings/org/api-keys',
     title: 'API keys',
     section: 'api-keys',
     sample: 'apiKeys',
     page: <ApiKeysPage />,
   }),
   adminRoute({
-    path: '/platform/secret-managers',
+    path: '/settings/org/secret-managers',
     title: 'Secret managers',
     section: 'secret-managers',
     sample: 'secretManagers',
     page: <SecretManagersPage />,
   }),
   adminRoute({
-    path: '/platform/audit-log',
+    path: '/settings/org/audit-log',
     title: 'Audit log',
     section: 'audit-log',
     sample: 'auditLogs',
     page: <AuditLogsPage />,
   }),
   adminRoute({
-    path: '/platform/audit-log/streaming',
+    path: '/settings/org/audit-log/streaming',
     title: 'Audit log streaming',
     section: 'audit-log',
     sample: 'eventStreaming',
     page: <EventDestinationsPage />,
   }),
   ...[
-    { path: '/platform/audit-log/streaming/new', title: 'New destination' },
-    { path: '/platform/audit-log/streaming/:id', title: 'Edit destination' },
+    { path: '/settings/org/audit-log/streaming/new', title: 'New destination' },
+    { path: '/settings/org/audit-log/streaming/:id', title: 'Edit destination' },
   ].map(({ path, title }) =>
     adminRoute({
       path,
@@ -304,54 +297,54 @@ export const platformRoutes = [
     }),
   ),
   adminRoute({
-    path: '/platform/embedding',
+    path: '/settings/org/embedding',
     title: 'Embedding',
     section: 'embedding',
     sample: 'embedding',
     page: <EmbedPage />,
   }),
   adminRoute({
-    path: '/platform/sso',
+    path: '/settings/org/sign-in',
     title: 'Sign-in',
     section: 'sign-in',
     sample: 'sso',
     page: <SSOPage />,
   }),
   adminRoute({
-    path: '/platform/sso/saml',
+    path: '/settings/org/sign-in/saml',
     title: 'Single sign-on',
     guard: 'sso',
     page: <SamlSetupPage />,
   }),
   {
-    path: '/platform/workers',
+    path: '/settings/system/workers',
     element: (
       <PlatformAdminGuard>
         <LegacyTabRedirect
-          basePath="/platform/workers"
+          basePath="/settings/system"
           tabPaths={WORKERS_TAB_PATHS}
         >
-          <KeepSearchRedirect to="/platform/health/workers" />
+          <KeepSearchRedirect to="/settings/system/health/workers" />
         </LegacyTabRedirect>
       </PlatformAdminGuard>
     ),
   },
   adminRoute({
-    path: '/platform/workers/groups',
+    path: '/settings/system/worker-groups',
     title: 'Worker groups',
     section: 'worker-groups',
     page: <SettingsWorkersPage section="worker-groups" />,
   }),
   ...(
     [
-      { path: '/platform/health', title: 'Health', healthSection: 'system' },
+      { path: '/settings/system/health', title: 'Health', healthSection: 'system' },
       {
-        path: '/platform/health/runs',
+        path: '/settings/system/health/runs',
         title: 'Runs health',
         healthSection: 'runs',
       },
       {
-        path: '/platform/health/queue',
+        path: '/settings/system/health/queue',
         title: 'Queue health',
         healthSection: 'queue',
       },
@@ -361,42 +354,34 @@ export const platformRoutes = [
       path,
       title,
       section: 'health',
-      legacyTabs: { basePath: '/platform/health', tabPaths: HEALTH_TAB_PATHS },
+      legacyTabs: { basePath: '/settings/system/health', tabPaths: HEALTH_TAB_PATHS },
       page: <SettingsHealthPage section={healthSection} />,
     }),
   ),
   adminRoute({
-    path: '/platform/health/workers',
+    path: '/settings/system/health/workers',
     title: 'Workers health',
     section: 'health',
     page: <SettingsWorkersPage section="health" />,
   }),
   adminRoute({
-    path: '/platform/health/triggers',
+    path: '/settings/system/health/triggers',
     title: 'Triggers health',
     section: 'health',
     page: <TriggerHealthPage />,
   }),
-  ...[
-    { path: '/platform/triggers', to: '/platform/health/triggers' },
-    { path: '/platform/usage', to: '/platform/billing' },
-    { path: '/platform/connections/global', to: '/platform/connections' },
-    { path: '/platform/configurations', to: '/platform/general' },
-  ].map(({ path, to }) => ({
-    path,
-    element: (
-      <PlatformAdminGuard>
-        <KeepSearchRedirect to={to} />
-      </PlatformAdminGuard>
-    ),
-  })),
-  ...[
-    '/platform/setup/*',
-    '/platform/security/*',
-    '/platform/infrastructure/*',
-    '/impact',
-  ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
-].map((route) => ({ ...route, handle: shellHandles.platform }));
+];
+
+export const platformLegacyRoutes = [
+  '/platform',
+  '/platform/*',
+  '/impact',
+  '/impact/*',
+].map((path) => ({
+  path,
+  handle: shellHandles.project,
+  element: <LegacyPathRedirect />,
+}));
 
 function adminRoute({
   path,
