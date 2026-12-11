@@ -23,7 +23,7 @@ export function useFixAction(): FixAction {
   return canFix
     ? { label: t('Fix with Assistant'), prompt: t('Fix this run') }
     : {
-        label: t('Ask Assistant why it failed'),
+        label: t('Explain with Assistant'),
         prompt: t('Why did this run fail?'),
       };
 }

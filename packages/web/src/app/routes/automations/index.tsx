@@ -551,7 +551,7 @@ const AutomationsPageContent = ({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="grid px-4 [&>*]:col-start-1 [&>*]:row-start-1">
+          <div className="grid grid-cols-1 px-4 [&>*]:col-start-1 [&>*]:row-start-1">
             {!isProjectEmpty && (
               <div
                 className={cn(selectedCount > 0 && 'invisible')}

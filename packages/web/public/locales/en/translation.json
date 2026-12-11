@@ -5706,10 +5706,10 @@
   "A flow runs steps across your apps when its trigger fires. An agent follows instructions you write.": "A flow runs steps across your apps when its trigger fires. An agent follows instructions you write.",
   "Agents are hidden by the Status and Connection filters": "Agents are hidden by the Status and Connection filters",
   "Agents are hidden by the {filter} filter": "Agents are hidden by the {filter} filter",
-  "Ask Assistant why it failed": "Ask Assistant why it failed",
   "Create an agent": "Create an agent",
   "Export flows": "Export flows",
   "They are in {space}.": "They are in {space}.",
   "Why did this run fail?": "Why did this run fail?",
-  "{space} (this space)": "{space} (this space)"
+  "{space} (this space)": "{space} (this space)",
+  "Explain with Assistant": "Explain with Assistant"
 }
