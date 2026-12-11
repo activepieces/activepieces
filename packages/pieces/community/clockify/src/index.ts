@@ -19,7 +19,7 @@ export const clockify = createPiece({
 	auth: clockifyAuth,
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/clockify.png',
-	authors: ['rimjhimyadav', 'kishanprmr'],
+	authors: ['rimjhimyadav', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		createTaskAction,
 		createTimeEntryAction,
