@@ -28,6 +28,34 @@ const FIELD_TYPES = [
 	'RECORD_ID',
 ];
 
+const FIELD_TYPE_LABELS: Record<string, string> = {
+	SINGLE_LINE_TEXT: 'Single line text',
+	LONG_TEXT: 'Long text',
+	NUMBER: 'Number',
+	CURRENCY: 'Currency',
+	PERCENT: 'Percent',
+	RATING: 'Rating',
+	CHECKBOX: 'Checkbox',
+	DATETIME: 'Date and time',
+	DURATION: 'Duration',
+	EMAIL: 'Email',
+	URL: 'URL',
+	PHONE: 'Phone',
+	SELECT: 'Select',
+	ATTACHMENT: 'Attachment',
+	LINKED_RECORD: 'Linked record',
+	USER: 'User',
+	LOOKUP: 'Lookup',
+	ROLLUP: 'Rollup',
+	FORMULA: 'Formula',
+	CREATED_AT: 'Created at',
+	UPDATED_AT: 'Updated at',
+	CREATED_BY: 'Created by',
+	UPDATED_BY: 'Updated by',
+	AUTONUMBER: 'Autonumber',
+	RECORD_ID: 'Record ID',
+};
+
 function requireId({ value, label }: { value: unknown; label: string }): string {
 	const text = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
 	if (text.length === 0) {
@@ -52,7 +80,8 @@ function parseOptions({ value, label }: { value: unknown; label: string }): Reco
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
 		throw new Error(`${label} must be a JSON object, e.g. {"choices":[{"label":"Open"}]}.`);
 	}
-	return Object.fromEntries(Object.entries(parsed));
+	const options = Object.fromEntries(Object.entries(parsed));
+	return Object.keys(options).length === 0 ? undefined : options;
 }
 
 function safeParse({ text, label }: { text: string; label: string }): unknown {
@@ -90,11 +119,12 @@ function buildNameDescriptionUpdate({ name, description, clearDescription }: Nam
 	return body;
 }
 
-const fieldTypeDropdown = ({ required }: { required: boolean }) =>
+const fieldTypeDropdown = ({ required, width }: { required: boolean; width?: 'half' }) =>
 	Property.StaticDropdown({
 		displayName: 'Field Type',
 		required,
-		options: { options: FIELD_TYPES.map((type) => ({ label: type, value: type })) },
+		width,
+		options: { options: FIELD_TYPES.map((type) => ({ label: FIELD_TYPE_LABELS[type] ?? type, value: type })) },
 	});
 
 type NameDescriptionInput = {
