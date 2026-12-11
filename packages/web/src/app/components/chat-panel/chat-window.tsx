@@ -33,8 +33,10 @@ import { useKeyboardInset } from './use-keyboard-inset';
 import { useSheetSwipe } from './use-sheet-swipe';
 
 const loadChatChrome = () =>
-  import('./chat-chrome').then((m) => ({ default: m.ChatChrome }));
-const ChatChrome = lazyWithRetry(loadChatChrome, 'chat-chrome');
+  import('../assistant/assistant-panel-view').then((m) => ({
+    default: m.AssistantPanelView,
+  }));
+const AssistantChrome = lazyWithRetry(loadChatChrome, 'assistant-panel');
 
 function useCardWidth(): number {
   const railOpen = useRailOpen();
@@ -259,7 +261,7 @@ export function ChatPanel({
           {mounted && (
             <Suspense fallback={null}>
               <ChatDropZoneProvider value={dropZone}>
-                <ChatChrome />
+                <AssistantChrome />
               </ChatDropZoneProvider>
             </Suspense>
           )}

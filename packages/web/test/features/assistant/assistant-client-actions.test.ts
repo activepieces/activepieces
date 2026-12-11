@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { assistantClientActions } from '@/features/assistant/assistant-client-actions';
@@ -22,11 +25,6 @@ afterEach(() => {
 });
 
 describe('assistant client actions', () => {
-  it('recognises its own tools only', () => {
-    expect(assistantClientActions.isClientTool('ap_ui_navigate')).toBe(true);
-    expect(assistantClientActions.isClientTool('ap_list_flows')).toBe(false);
-  });
-
   it('navigates and offers Back', () => {
     const navigate = bindNavigate();
     assistantClientActions.run({

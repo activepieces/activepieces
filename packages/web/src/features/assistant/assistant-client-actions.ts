@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 
 import { assistantHighlight } from './assistant-highlight';
+import { assistantTools } from './assistant-tools';
 
 function bind({
   navigate: nextNavigate,
@@ -190,10 +191,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isClientTool(name: string): boolean {
-  return CLIENT_TOOL_NAMES.has(name);
-}
-
 let navigate: Navigate | null = null;
 let refreshAll: RefreshData | null = null;
 let settingOpener: SettingOpener | null = null;
@@ -201,15 +198,7 @@ const dialogs = new Map<string, (prefill: Record<string, unknown>) => void>();
 
 const NAV_TOAST_ID = 'assistant-nav';
 
-const CLIENT_TOOLS = {
-  navigate: 'ap_ui_navigate',
-  setFilter: 'ap_ui_set_filter',
-  highlight: 'ap_ui_highlight',
-  openSetting: 'ap_ui_open_setting',
-  openDialog: 'ap_ui_open_dialog',
-} as const;
-
-const CLIENT_TOOL_NAMES = new Set<string>(Object.values(CLIENT_TOOLS));
+const { CLIENT_TOOLS } = assistantTools;
 
 export const assistantClientActions = {
   bind,
@@ -218,8 +207,6 @@ export const assistantClientActions = {
   run,
   undo,
   refresh,
-  isClientTool,
-  CLIENT_TOOLS,
 };
 
 type Navigate = (to: string) => void;

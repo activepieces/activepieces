@@ -38,7 +38,7 @@ export function AssistantToolBlock({
   const toolName = chatPartUtils.getToolPartName(part);
   if (!chatPartUtils.isReady(part)) return null;
   const input = isRecord(part.input) ? part.input : {};
-  if (assistantClientActions.isClientTool(toolName)) {
+  if (assistantTools.isClientTool(toolName)) {
     return (
       <ClientActionLine
         toolCallId={chatPartUtils.getToolCallId(part)}
@@ -196,7 +196,7 @@ function ClientActionLine({
     assistantClientActions.run({ toolName, input });
   }, [live, toolCallId, toolName, input]);
   const label = typeof input.label === 'string' ? input.label : '';
-  const { CLIENT_TOOLS } = assistantClientActions;
+  const { CLIENT_TOOLS } = assistantTools;
   const line =
     toolName === CLIENT_TOOLS.setFilter
       ? { icon: Filter, text: t('Filtered {label}', { label }) }

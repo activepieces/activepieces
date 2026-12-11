@@ -51,7 +51,7 @@ function runContext(
   };
 }
 
-function statusLabel(status: string): string {
+function statusLabel(status: string | undefined): string {
   switch (status) {
     case FlowRunStatus.FAILED:
       return t('Failed');
@@ -66,7 +66,7 @@ function statusLabel(status: string): string {
     case FlowRunStatus.QUEUED:
       return t('Queued');
     default:
-      return status.toLowerCase();
+      return (status ?? '').toLowerCase();
   }
 }
 

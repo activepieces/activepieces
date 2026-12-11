@@ -16,9 +16,6 @@ import { useEmbedding } from '@/components/providers/embed-provider';
 import { SocketProvider } from '@/components/providers/socket-provider';
 import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar-shadcn';
-import { AssistantPanel } from '@/features/assistant/assistant-panel';
-import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
-import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import {
   CreditsUsageAlert,
   ManagePlanDialog,
@@ -31,11 +28,13 @@ import {
   useInviteOffer,
 } from '@/features/members';
 import { templatesHooks } from '@/features/templates';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
+import { errorReporting } from '@/lib/error-reporting';
 import { RouteHandle, useShellMatch } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
@@ -46,7 +45,11 @@ import {
 } from './chat-panel/chat-content-column';
 import { ChatNotch } from './chat-panel/chat-notch';
 import { notchClearanceStyle } from './chat-panel/chat-notch-clearance';
-import { useChatSheet, useChatWidth } from './chat-panel/chat-window';
+import {
+  ChatPanel,
+  useChatSheet,
+  useChatWidth,
+} from './chat-panel/chat-window';
 import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { LegacySettingsLinkRedirect } from './project-settings/legacy-settings-link';
@@ -105,10 +108,6 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const embedded = useEmbedding().embedState.isEmbedded;
   const chatOn = useChatOn();
-  const assistantOn = useAssistantAvailable() && !embedded;
-  const assistantOpen = useAssistantPanel((s) => s.open);
-  const assistantWidth = useAssistantPanel((s) => s.width);
-  useAssistantToggleKey(assistantOn);
   const isPlatformAdmin = useIsPlatformAdmin();
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
@@ -167,25 +166,27 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   embedded && isBuilder && 'border-l',
                 )}
               >
-                {assistantOn && assistantOpen && (
-                  <div
-                    className="order-last flex shrink-0 flex-col border-l border-gray-6 max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-auto!"
-                    style={{ width: assistantWidth }}
+                {chatOn && (
+                  <ErrorBoundary
+                    fallbackRender={({ resetErrorBoundary }) => (
+                      <ChatPanelError
+                        onRetry={resetErrorBoundary}
+                        onClose={() => {
+                          useChatPanel.getState().setOpen(false);
+                          resetErrorBoundary();
+                        }}
+                      />
+                    )}
+                    onError={(error, info) =>
+                      errorReporting.report({
+                        error,
+                        componentStack: info.componentStack,
+                        source: 'react-error-boundary',
+                      })
+                    }
                   >
-                    <ErrorBoundary
-                      fallbackRender={({ resetErrorBoundary }) => (
-                        <ChatPanelError
-                          onRetry={resetErrorBoundary}
-                          onClose={() => {
-                            useAssistantPanel.getState().setOpen(false);
-                            resetErrorBoundary();
-                          }}
-                        />
-                      )}
-                    >
-                      <AssistantPanel />
-                    </ErrorBoundary>
-                  </div>
+                    <ChatPanel pageRootRef={shellRef} />
+                  </ErrorBoundary>
                 )}
                 <ChatContentColumn>
                   {!isBuilder && <SelfServeTrialEndingAlert />}
@@ -201,7 +202,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   </div>
                 </ChatContentColumn>
               </div>
-              {assistantOn && !assistantOpen && (
+              {chatOn && (
                 <ChatNotch
                   className={
                     isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
@@ -216,24 +217,6 @@ function AppShell({ handle }: { handle: RouteHandle }) {
       <SelfServeTrialDialog />
     </GlobalSearchProvider>
   );
-}
-
-function useAssistantToggleKey(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'j'
-      ) {
-        event.preventDefault();
-        useAssistantPanel.getState().toggle();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [enabled]);
 }
 
 function usePageScrollReset() {

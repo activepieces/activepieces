@@ -1,7 +1,9 @@
-import { assistantClientActions } from './assistant-client-actions';
-
 function isAssistantTool(name: string): boolean {
-  return CARD_TOOL_NAMES.has(name) || assistantClientActions.isClientTool(name);
+  return CARD_TOOL_NAMES.has(name) || CLIENT_TOOL_NAMES.has(name);
+}
+
+function isClientTool(name: string): boolean {
+  return CLIENT_TOOL_NAMES.has(name);
 }
 
 const CARD_TOOLS = {
@@ -14,6 +16,20 @@ const CARD_TOOLS = {
   story: 'ap_assistant_story',
 } as const;
 
-const CARD_TOOL_NAMES = new Set<string>(Object.values(CARD_TOOLS));
+const CLIENT_TOOLS = {
+  navigate: 'ap_ui_navigate',
+  setFilter: 'ap_ui_set_filter',
+  highlight: 'ap_ui_highlight',
+  openSetting: 'ap_ui_open_setting',
+  openDialog: 'ap_ui_open_dialog',
+} as const;
 
-export const assistantTools = { isAssistantTool, CARD_TOOLS };
+const CARD_TOOL_NAMES = new Set<string>(Object.values(CARD_TOOLS));
+const CLIENT_TOOL_NAMES = new Set<string>(Object.values(CLIENT_TOOLS));
+
+export const assistantTools = {
+  isAssistantTool,
+  isClientTool,
+  CARD_TOOLS,
+  CLIENT_TOOLS,
+};
