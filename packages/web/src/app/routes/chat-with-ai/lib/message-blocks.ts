@@ -5,6 +5,7 @@ import {
   subagentProgressId,
 } from '@activepieces/shared';
 
+import { assistantTools } from '@/features/assistant/assistant-tools';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import {
   AnyToolPart,
@@ -276,6 +277,11 @@ export function buildMessageBlocks({
         continue;
       }
       if (chatPartUtils.HIDDEN_TOOL_NAMES.has(toolName)) {
+        continue;
+      }
+      if (assistantTools.isAssistantTool(toolName)) {
+        endSegment();
+        result.push({ kind: 'assistant-tool', part: p });
         continue;
       }
       if (chatPartUtils.isDisplayTool(toolName)) {
@@ -575,7 +581,12 @@ function groupBuildBlocks(
     const b = blocks[i];
     if (b.kind === 'build-plan' && (b.phase === 'done' || b.phase === 'failed'))
       terminal = true;
-    if (b.kind !== 'text' && b.kind !== 'display-tool') lastActivityIdx = i;
+    if (
+      b.kind !== 'text' &&
+      b.kind !== 'display-tool' &&
+      b.kind !== 'assistant-tool'
+    )
+      lastActivityIdx = i;
   }
 
   const boundary = terminal || !isStreaming ? lastActivityIdx : regionEnd - 1;
@@ -629,6 +640,7 @@ export type MessageBlock =
     }
   | { kind: 'text'; text: string }
   | { kind: 'display-tool'; part: AnyToolPart }
+  | { kind: 'assistant-tool'; part: AnyToolPart }
   | { kind: 'memory-saved'; memory: string }
   | {
       kind: 'batch-progress';

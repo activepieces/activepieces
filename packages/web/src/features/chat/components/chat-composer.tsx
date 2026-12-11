@@ -34,6 +34,7 @@ import {
   PromptInputTextareaProps,
 } from '@/components/prompt-kit/prompt-input';
 import { Button } from '@/components/ui/button';
+import { useAssistantComposerSlots } from '@/features/assistant/assistant-composer-slots';
 import { AdminContextChip } from '@/features/chat/components/admin-context-chip';
 import {
   NoteStrip,
@@ -121,6 +122,7 @@ export function ChatComposer({
     setWasHolding(holdQueued);
     if (!holdQueued && notice === 'heldForCard') setNotice(null);
   }
+  const slots = useAssistantComposerSlots();
   const lastHasInputRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -322,7 +324,7 @@ export function ChatComposer({
   };
 
   const handleSubmit = useCallback(() => {
-    const text = value.trim();
+    const text = slots ? slots.transformOutgoing(value.trim()) : value.trim();
     if (
       isRecording ||
       !isNil(sendBlockedReason) ||
@@ -358,6 +360,7 @@ export function ChatComposer({
     activeQueued,
     chatSession,
     handleValueChange,
+    slots,
   ]);
 
   const handleFilesAdded = useCallback((files: File[]) => {
@@ -452,7 +455,8 @@ export function ChatComposer({
         >
           <ComposerFileRow>
             <AnimatePresence initial={false}>
-              {adminPage && (
+              {slots?.chip}
+              {adminPage && !slots && (
                 <AdminContextChip
                   key="admin-page"
                   pageName={adminPage.name}
@@ -504,7 +508,15 @@ export function ChatComposer({
                 </FileUploadTrigger>
               </PromptInputAction>
               {leftActions}
+              {slots?.toolbar({
+                value,
+                fill: (text) => {
+                  caretToEndRef.current = true;
+                  handleValueChange(text);
+                },
+              })}
               <div className="flex-1" />
+              {slots?.toolbarEnd}
               {isRecording ? (
                 <Button
                   variant="outline"

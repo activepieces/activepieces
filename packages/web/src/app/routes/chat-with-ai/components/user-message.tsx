@@ -9,6 +9,7 @@ import {
   MessageActions,
   MessageContent as PromptKitMessageContent,
 } from '@/components/prompt-kit/message';
+import { assistantContextUtils } from '@/features/assistant/assistant-context';
 import { SentFileChip } from '@/features/chat/components/file-chip';
 import { ChatUIMessage } from '@/features/chat/lib/chat-types';
 import { MOTION } from '@/features/workspace/lib/chat-layout';
@@ -24,6 +25,7 @@ export const UserMessage = memo(function UserMessage({
   isLastMessage?: boolean;
 }) {
   const content = getTextFromParts(message.parts);
+  const segments = assistantContextUtils.parseMentions(content);
   const files = message.parts
     .filter(
       (
@@ -65,9 +67,26 @@ export const UserMessage = memo(function UserMessage({
           <>
             <Message className="flex-row-reverse">
               <div className="bg-gray-3 rounded-xl rounded-br-md px-2.5 py-1 text-sm">
-                <PromptKitMessageContent markdown>
-                  {content}
-                </PromptKitMessageContent>
+                {segments.some((segment) => segment.mention) ? (
+                  <p className="py-1 whitespace-pre-wrap break-words">
+                    {segments.map((segment, index) =>
+                      segment.mention ? (
+                        <span
+                          key={index}
+                          className="rounded-md bg-accent-3 px-1 text-accent-11"
+                        >
+                          {segment.text}
+                        </span>
+                      ) : (
+                        <span key={index}>{segment.text}</span>
+                      ),
+                    )}
+                  </p>
+                ) : (
+                  <PromptKitMessageContent markdown>
+                    {content}
+                  </PromptKitMessageContent>
+                )}
               </div>
             </Message>
             <MessageActions
@@ -80,7 +99,7 @@ export const UserMessage = memo(function UserMessage({
             >
               <MessageAction tooltip={t('Copy')}>
                 <CopyButton
-                  value={content}
+                  value={segments.map((segment) => segment.text).join('')}
                   variant="ghost"
                   size="icon-xs"
                   withoutTooltip

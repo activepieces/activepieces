@@ -20,6 +20,7 @@ import { t } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { assistantContextUtils } from '@/features/assistant/assistant-context';
 import { api } from '@/lib/api';
 import { chatDebug } from '@/lib/chat-debug-logger';
 
@@ -978,6 +979,7 @@ export function useAgentChat({
       }
 
       const runId = apId();
+      const assistantContext = assistantContextUtils.takeOutgoing();
       startStream(convId);
       setActiveRunId(runId);
       updateSendStatus({ type: 'idle' });
@@ -1001,6 +1003,7 @@ export function useAgentChat({
             ? { messageSource: options.messageSource }
             : {}),
           ...(pageContext ? { pageContext } : {}),
+          assistantContext,
         }),
       );
       if (sendError && !isStale()) {

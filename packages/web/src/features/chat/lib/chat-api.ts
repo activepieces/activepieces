@@ -17,6 +17,7 @@ import {
   UpdateAgentMemoryRequest,
 } from '@activepieces/shared';
 
+import { AssistantOutgoingContext } from '@/features/assistant/assistant-context';
 import { api } from '@/lib/api';
 
 async function createConversation({
@@ -89,6 +90,7 @@ async function sendMessage({
   files,
   messageSource,
   pageContext,
+  assistantContext,
 }: {
   conversationId: string;
   content: string;
@@ -96,10 +98,11 @@ async function sendMessage({
   files?: Array<{ name: string; mimeType: string; data: string }>;
   messageSource?: AgentMessageSource;
   pageContext?: AgentPageContext;
+  assistantContext?: AssistantOutgoingContext;
 }): Promise<{ conversationId: string; runId?: string }> {
   return api.post<{ conversationId: string; runId?: string }>(
     `/v1/agents/conversations/${conversationId}/messages`,
-    { content, runId, files, messageSource, pageContext },
+    { content, runId, files, messageSource, pageContext, assistantContext },
   );
 }
 

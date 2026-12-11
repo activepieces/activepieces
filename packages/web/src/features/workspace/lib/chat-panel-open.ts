@@ -146,9 +146,7 @@ function startChatWith({
   files?: File[];
 }): void {
   useChatPanel.getState().newChat(prompt, files);
-  const current = router;
-  if (!current || current.isFullPage()) return;
-  current.navigate({ to: CHAT_ROUTE, replace: false });
+  useChatPanel.getState().setOpen(true);
 }
 
 function showOnFullPage(conversationId: string | null): void {

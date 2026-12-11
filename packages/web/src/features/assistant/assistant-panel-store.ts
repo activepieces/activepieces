@@ -1,6 +1,7 @@
 import { isObject } from '@activepieces/core-utils';
 import { create } from 'zustand';
 
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { safeStorage } from '@/lib/safe-storage';
 
 function clampWidth(width: number): number {
@@ -16,14 +17,15 @@ function readSaved(): Saved {
       typeof saved.width === 'number'
         ? clampWidth(saved.width)
         : DEFAULTS.width,
+    mode: saved.mode === 'do' ? 'do' : 'ask',
   };
 }
 
-function save({ open, width }: Saved): void {
+function save({ open, width, mode }: Saved): void {
   safeStorage.writeJson({
     area: 'local',
     key: STORAGE_KEY,
-    value: { open, width },
+    value: { open, width, mode },
   });
 }
 
@@ -39,7 +41,19 @@ export const useAssistantPanel = create<AssistantPanelState>((set, get) => {
     },
     toggle: () => update({ open: !get().open }),
     setWidth: (width) => update({ width: clampWidth(width) }),
+    setMode: (mode) => update({ mode }),
   };
+});
+
+useAssistantPanel.subscribe((state, previous) => {
+  if (state.open === previous.open) return;
+  if (useChatPanel.getState().open !== state.open) {
+    useChatPanel.setState({ open: state.open });
+  }
+});
+useChatPanel.subscribe((state, previous) => {
+  if (state.open === previous.open) return;
+  useAssistantPanel.getState().setOpen(state.open);
 });
 
 export const assistantPanelUtils = {
@@ -51,12 +65,15 @@ export const assistantPanelUtils = {
 const STORAGE_KEY = 'assistant-panel';
 const MIN_WIDTH = 360;
 const MAX_WIDTH = 560;
-const DEFAULTS: Saved = { open: false, width: 400 };
+const DEFAULTS: Saved = { open: false, width: 400, mode: 'ask' };
 
-type Saved = { open: boolean; width: number };
+export type AssistantMode = 'ask' | 'do';
+
+type Saved = { open: boolean; width: number; mode: AssistantMode };
 
 export type AssistantPanelState = Saved & {
   setOpen: (open: boolean) => void;
   toggle: () => void;
   setWidth: (width: number) => void;
+  setMode: (mode: AssistantMode) => void;
 };

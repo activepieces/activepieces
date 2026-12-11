@@ -16,6 +16,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { AssistantToolBlock } from '@/features/assistant/assistant-tool-block';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
 import {
@@ -469,6 +470,14 @@ function MessageBlocks({
             }
             return null;
           }
+          case 'assistant-tool':
+            return (
+              <AssistantToolBlock
+                key={block.part.toolCallId}
+                part={block.part}
+                isStreaming={isStreaming}
+              />
+            );
           case 'tasks':
             return (
               <SubagentGroup
