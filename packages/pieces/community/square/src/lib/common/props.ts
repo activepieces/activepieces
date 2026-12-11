@@ -42,7 +42,7 @@ function customer({ required, displayName = 'Customer', description }: { require
     displayName,
     description:
       description ??
-      'Pick a customer. Type an email to search all customers, or part of a name to search up to the 10,000 newest (the search stops after 20 seconds). For an older customer, search by email or map the Customer ID.',
+      'Type an email to search all, or part of a name (10,000 newest).',
     required,
     refreshers: [],
     refreshOnSearch: true,
@@ -214,35 +214,36 @@ function limitProp({ max, fallback }: { max: number; fallback: number }) {
 }
 
 function cursorProp() {
-  return Property.ShortText({ displayName: 'Cursor', description: 'Next Cursor from a previous run, to get the next page. Cursors expire after about 5 minutes.', required: false });
+  return Property.ShortText({ displayName: 'Cursor', description: 'Next Cursor from an earlier run, for the next page. Expires in ~5 min.', required: false, advanced: true });
 }
 
 function idempotencyKey() {
   return Property.ShortText({
     displayName: 'Idempotency Key',
-    description: 'Optional, up to 45 characters. Leave empty: a retried step returns the same record, but identical calls in one run (such as a loop with the same input) count as one. Set a unique value, like the loop item, to keep them separate.',
+    description: 'Leave empty. In a loop, set a unique value per item (max 45 chars).',
     required: false,
+    advanced: true,
   });
 }
 
-function customerFields({ forUpdate }: { forUpdate: boolean }) {
-  const keep = forUpdate ? ' Leave empty to keep the current value.' : '';
+function customerFields({ keepHint }: { keepHint: boolean }) {
+  const keep = keepHint ? ' Leave empty to keep the current value.' : '';
   return {
-    given_name: Property.ShortText({ displayName: 'First Name', description: `Given name.${keep}`, required: false }),
-    family_name: Property.ShortText({ displayName: 'Last Name', description: `Family name.${keep}`, required: false }),
-    company_name: Property.ShortText({ displayName: 'Company', required: false, description: forUpdate ? keep.trim() : undefined }),
-    nickname: Property.ShortText({ displayName: 'Nickname', required: false }),
-    email_address: Property.ShortText({ displayName: 'Email', required: false }),
-    phone_number: Property.ShortText({ displayName: 'Phone', description: 'Phone number in international format, for example +14155550123.', required: false }),
-    birthday: Property.ShortText({ displayName: 'Birthday', description: 'YYYY-MM-DD, or 0000-MM-DD when the year is unknown.', required: false }),
+    given_name: Property.ShortText({ displayName: 'First Name', description: keepHint ? `Given name.${keep}` : undefined, required: false, width: 'half' }),
+    family_name: Property.ShortText({ displayName: 'Last Name', description: keepHint ? `Family name.${keep}` : undefined, required: false, width: 'half' }),
+    company_name: Property.ShortText({ displayName: 'Company', required: false, description: keepHint ? keep.trim() : undefined, width: 'half' }),
+    nickname: Property.ShortText({ displayName: 'Nickname', required: false, width: 'half' }),
+    email_address: Property.ShortText({ displayName: 'Email', required: false, width: 'half', placeholder: 'jane@example.com' }),
+    phone_number: Property.ShortText({ displayName: 'Phone', description: 'Phone number in international format, for example +14155550123.', required: false, width: 'half', placeholder: '+14155550123' }),
+    birthday: Property.ShortText({ displayName: 'Birthday', description: 'YYYY-MM-DD, or 0000-MM-DD when the year is unknown.', required: false, width: 'half', placeholder: '1990-05-21' }),
     note: Property.LongText({ displayName: 'Note', required: false }),
-    reference_id: Property.ShortText({ displayName: 'Reference ID', description: 'Your own ID for this customer, for example from your CRM.', required: false }),
+    reference_id: Property.ShortText({ displayName: 'Reference ID', description: 'Your own ID for this customer, for example from your CRM.', required: false, width: 'half' }),
     address_line_1: Property.ShortText({ displayName: 'Address Line 1', required: false }),
     address_line_2: Property.ShortText({ displayName: 'Address Line 2', required: false }),
-    city: Property.ShortText({ displayName: 'City', required: false }),
-    state: Property.ShortText({ displayName: 'State / Region', required: false }),
-    postal_code: Property.ShortText({ displayName: 'Postal Code', required: false }),
-    country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code, for example US.', required: false }),
+    city: Property.ShortText({ displayName: 'City', required: false, width: 'half' }),
+    state: Property.ShortText({ displayName: 'State / Region', required: false, width: 'half' }),
+    postal_code: Property.ShortText({ displayName: 'Postal Code', required: false, width: 'half' }),
+    country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code, for example US.', required: false, width: 'half', placeholder: 'US' }),
   };
 }
 
