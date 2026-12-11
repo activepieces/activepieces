@@ -2,7 +2,7 @@
 
 import { createHmac } from 'crypto';
 import { createMockActionContext, TriggerStrategy } from '@activepieces/pieces-framework';
-import { AuthType, catchWebhook } from '../src/lib/triggers/catch-hook';
+import { AuthType, catchWebhook, REDACTED_CREDENTIAL } from '../src/lib/triggers/catch-hook';
 
 const rawBody = JSON.stringify({ event: 'push' });
 const basic = (password: string) =>
@@ -45,13 +45,44 @@ describe('catchWebhook.run authentication', () => {
     ).resolves.toEqual([payload]);
   });
 
-  test.each(authCases)(
-    'passes the request through when $authType auth matches',
+  test.each(authCases.filter(({ authType }) => authType === AuthType.HMAC))(
+    'passes the request through unchanged when $authType auth matches',
     async ({ authType, authFields, goodHeaders }) => {
       const payload = buildPayload(goodHeaders);
       await expect(runCatchWebhook({ authType, authFields, payload })).resolves.toEqual([payload]);
     }
   );
+
+  test.each([
+    { authType: AuthType.BASIC, credentialHeader: 'authorization' },
+    { authType: AuthType.HEADER, credentialHeader: 'x-secret' },
+  ])(
+    'redacts the verified credential from the output when $authType auth matches',
+    async ({ authType, credentialHeader }) => {
+      const authCase = authCases.find((c) => c.authType === authType)!;
+      const payload = buildPayload({ ...authCase.goodHeaders, 'x-other': 'keep' });
+      const [output] = await runCatchWebhook({
+        authType,
+        authFields: authCase.authFields,
+        payload,
+      });
+      expect(output.headers[credentialHeader]).toBe(REDACTED_CREDENTIAL);
+      expect(output.headers['x-other']).toBe('keep');
+      expect(JSON.stringify(output)).not.toContain(authCase.goodHeaders[credentialHeader]);
+      expect(output.body).toEqual(payload.body);
+      expect(output.rawBody).toBe(payload.rawBody);
+    }
+  );
+
+  test('redacts a Header Auth credential regardless of the configured header name casing', async () => {
+    const payload = buildPayload({ 'x-secret': 'good' });
+    const [output] = await runCatchWebhook({
+      authType: AuthType.HEADER,
+      authFields: { headerName: 'X-Secret', headerValue: 'good' },
+      payload,
+    });
+    expect(output.headers['x-secret']).toBe(REDACTED_CREDENTIAL);
+  });
 
   test.each(authCases)(
     'throws instead of dropping the request when $authType auth fails',

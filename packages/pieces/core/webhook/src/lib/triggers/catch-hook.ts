@@ -246,9 +246,41 @@ export const catchWebhook = createTrigger({
         `Webhook authentication failed: request did not pass the configured ${authenticationType} check`
       );
     }
-    return [context.payload];
+    return [
+      redactVerifiedCredential({
+        authenticationType,
+        authFields: context.propsValue.authFields ?? {},
+        payload: context.payload,
+      }),
+    ];
   },
 });
+
+function redactVerifiedCredential<
+  T extends { headers: Record<string, string> }
+>({
+  authenticationType,
+  authFields,
+  payload,
+}: {
+  authenticationType: AuthType;
+  authFields: DynamicPropsValue;
+  payload: T;
+}): T {
+  let headerToRedact: string | undefined;
+  if (authenticationType === AuthType.BASIC) {
+    headerToRedact = 'authorization';
+  } else if (authenticationType === AuthType.HEADER) {
+    headerToRedact = authFields['headerName']?.toLowerCase();
+  }
+  if (!headerToRedact || !(headerToRedact in payload.headers)) {
+    return payload;
+  }
+  return {
+    ...payload,
+    headers: { ...payload.headers, [headerToRedact]: REDACTED_CREDENTIAL },
+  };
+}
 
 function verifyAuth(
   authenticationType: AuthType,
@@ -377,3 +409,5 @@ export function verifyHmacAuth(
     return false;
   }
 }
+
+export const REDACTED_CREDENTIAL = '[redacted]';

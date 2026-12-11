@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Webhook 0.2.2: Catch Webhook hides the verified Header Auth and Basic Auth credential in its output
+
+When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is now `[redacted]` in the trigger output, run history and sample data. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged.
+
+#### What you need to do
+
+- Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive `[redacted]`: change them to not depend on it. The request has already been authenticated before the flow runs.
+- Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.
