@@ -27,7 +27,7 @@ export const klaviyo = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/klaviyo.png',
   categories: [PieceCategory.MARKETING],
-  authors: ['Sanket6652'],
+  authors: ['Sanket6652', 'Talaljaber'],
   actions: [
     createProfile,
     updateProfile,
