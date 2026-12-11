@@ -14,7 +14,7 @@ export const telnyx = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/telnyx.png',
   categories: [PieceCategory.COMMUNICATION, PieceCategory.DEVELOPER_TOOLS],
   auth: telnyxAuth,
-  authors: ['Harmatta', 'sanket-a11y'],
+  authors: ['Harmatta', 'sanket-a11y', 'Talaljaber'],
   actions: [
     sendSmsAction,
     makeCallAction,
