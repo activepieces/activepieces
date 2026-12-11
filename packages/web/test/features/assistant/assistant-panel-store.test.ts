@@ -72,4 +72,3 @@ describe('useSuppressAssistantToggle', () => {
     expect(result.current).toBe(false);
   });
 });
-
