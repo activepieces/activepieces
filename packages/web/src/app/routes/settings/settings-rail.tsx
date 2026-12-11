@@ -99,6 +99,7 @@ function RailGroup({
               active={item.id === activeId}
               locked={item.locked}
               opensPage={OPENS_PAGE.includes(item.id)}
+              trailing={item.id === 'space-members' ? <MembersCount /> : null}
               testId={`settings-rail-${item.id}`}
             />
           ))}

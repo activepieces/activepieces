@@ -440,8 +440,7 @@ export default function ProjectsPage() {
             accessorKey: 'type',
             options: Object.values(ProjectType).map((type) => {
               return {
-                label:
-                  type === ProjectType.TEAM ? t('Space') : t('Personal'),
+                label: type === ProjectType.TEAM ? t('Space') : t('Personal'),
                 value: type,
               };
             }),

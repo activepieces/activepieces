@@ -34,9 +34,9 @@ describe('settingsCatalog', () => {
   });
 
   it('finds the deepest page for a sub-path', () => {
-    expect(
-      settingsCatalog.pageForPath('/settings/org/apps/sets/abc')?.id,
-    ).toBe('org-apps');
+    expect(settingsCatalog.pageForPath('/settings/org/apps/sets/abc')?.id).toBe(
+      'org-apps',
+    );
     expect(settingsCatalog.pageForPath('/settings/org/ai/tiers')?.id).toBe(
       'org-ai',
     );

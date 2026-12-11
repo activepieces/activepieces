@@ -59,7 +59,10 @@ describe('legacyPathUtils.toSettings', () => {
     ['/platform/health/queue', '/settings/system/health/queue'],
     ['/platform/triggers', '/settings/system/health/triggers'],
     ['/platform/connections/global', '/settings/org/connections'],
-    ['/platform/audit-log/streaming/new', '/settings/org/audit-log/streaming/new'],
+    [
+      '/platform/audit-log/streaming/new',
+      '/settings/org/audit-log/streaming/new',
+    ],
     ['/platform/ai/usage/flows/f1', '/settings/org/ai/usage/flows/f1'],
     ['/platform', '/settings/org'],
     ['/platform/unknown', '/settings/org/unknown'],

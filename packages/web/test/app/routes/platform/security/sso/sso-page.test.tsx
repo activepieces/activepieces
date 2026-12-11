@@ -1886,7 +1886,10 @@ async function mountSetupPage() {
             path="/settings/org/sign-in"
             element={<div>authentication page</div>}
           />
-          <Route path="/settings/org/sign-in/saml" element={<SamlSetupPage />} />
+          <Route
+            path="/settings/org/sign-in/saml"
+            element={<SamlSetupPage />}
+          />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>,

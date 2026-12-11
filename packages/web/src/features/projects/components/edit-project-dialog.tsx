@@ -217,7 +217,9 @@ const EditProjectForm = ({
               render={({ field }) => (
                 <FormItem className="flex items-center justify-between gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="sensitive">{t('Publishing needs approval')}</Label>
+                    <Label htmlFor="sensitive">
+                      {t('Publishing needs approval')}
+                    </Label>
                     <FormDescription>
                       {t(
                         'When enabled, publishing flows in this project requires approval.',

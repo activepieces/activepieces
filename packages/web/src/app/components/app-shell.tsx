@@ -24,7 +24,6 @@ import { Button } from '@/components/ui/button';
 import { SidebarInset } from '@/components/ui/sidebar-shadcn';
 import { useAssistantPanel } from '@/features/assistant/assistant-panel-store';
 import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
-import { useRememberLastPage } from '@/features/settings-nav';
 import {
   CreditsUsageAlert,
   ManagePlanDialog,
@@ -36,6 +35,7 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
+import { useRememberLastPage } from '@/features/settings-nav';
 import { templatesHooks } from '@/features/templates';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';

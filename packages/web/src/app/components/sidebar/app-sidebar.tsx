@@ -4,6 +4,7 @@ import { ChevronsUpDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
+import { SettingsSidebar } from '@/app/routes/settings/settings-sidebar';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import {
   ChevronLeftIcon,
@@ -45,8 +46,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { determineDefaultRoute } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
-
-import { SettingsSidebar } from '@/app/routes/settings/settings-sidebar';
 
 import { AppFooterNav, AppNav } from './app-nav';
 import { PlatformNav } from './platform';
