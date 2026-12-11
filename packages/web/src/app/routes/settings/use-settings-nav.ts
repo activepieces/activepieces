@@ -6,6 +6,7 @@ import { AdminSectionId } from '@/app/components/admin';
 import { useAdminNav } from '@/app/components/admin/admin-sections';
 import { mcpHooks } from '@/app/components/project-settings/mcp-server/utils/mcp-hooks';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { useAssistantAvailable } from '@/features/assistant/use-assistant-available';
 import { projectCollectionUtils } from '@/features/projects';
 import {
   OrgAreaId,
@@ -14,7 +15,6 @@ import {
   SettingsPage,
   SettingsPageId,
 } from '@/features/settings-nav';
-import { useChatEnabled } from '@/features/workspace/lib/use-chat-on';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -30,7 +30,7 @@ export function useSettingsNav(): SettingsNav {
   const { platform } = platformHooks.useCurrentPlatform();
   const platformRole = userHooks.getCurrentUserPlatformRole();
   const isPlatformAdmin = platformRole === PlatformRole.ADMIN;
-  const chatEnabled = useChatEnabled();
+  const chatEnabled = useAssistantAvailable();
   const adminNav = useAdminNav();
   const { reachesMcp } = mcpHooks.useMcpReach({
     enabled: !embedState.isEmbedded,
