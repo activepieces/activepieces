@@ -131,7 +131,9 @@ export const AutomationsTable = ({
                 {t('Owner')}
               </TableHead>
             )}
-            <TableHead className={cn(FIT_HEAD, 'text-right')}>
+            <TableHead
+              className={cn(FIT_HEAD, 'text-right @max-3xl/page:hidden')}
+            >
               {t('Updated')}
             </TableHead>
             {kind === 'flow' && (
@@ -202,7 +204,7 @@ export const AutomationsTable = ({
                         <Owner owner={owners.get(item.data.ownerId ?? '')} />
                       </TableCell>
                     )}
-                    <TableCell className="px-2 text-right whitespace-nowrap text-gray-11 tabular-nums">
+                    <TableCell className="px-2 text-right whitespace-nowrap text-gray-11 tabular-nums @max-3xl/page:hidden">
                       <FormattedDate
                         date={new Date(item.updated)}
                         className="relative z-10"
