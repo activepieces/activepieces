@@ -7,6 +7,7 @@ import {
     releaseVersion,
     UpgradeCheckResult,
     UpgradeCheckStatus,
+    UpgradeFeedFreshness,
     UpgradeFindingLevel,
     UpgradeReport,
     UpgradeReportItem,
@@ -15,7 +16,7 @@ import {
 } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { releaseFeedService } from '../release-feed/release-feed.service'
-import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck } from './built-in-checks'
+import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from './built-in-checks'
 import { upgradeCheckEngine } from './checks/upgrade-check-engine'
 import { installMethod } from './install-method'
 
@@ -23,7 +24,8 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
     async get({ platformId, target }: { platformId: string, target: string }): Promise<UpgradeReport> {
         const feed = await releaseFeedService(log).get()
         const runningTag = apVersionUtil.getRunningTag()
-        const notes = notesBetween({ entries: feed.entries, running: runningTag, target })
+        const entries = entriesBetween({ entries: feed.entries, running: runningTag, target })
+        const notes = notesOf({ entries })
         const items: UpgradeReportItem[] = []
         let checksRun = 0
         for (const note of notes) {
@@ -41,19 +43,30 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             items.push(fromResult({ note, result }))
         }
         for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
-            items.push(...await runBuiltIn({ builtIn, platformId, runningTag, target, log }))
+            items.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: feed.entries.find((entry) => entry.tag === runningTag), target, entries, log } }))
         }
-        return { runningTag, target, installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, items }
+        return { runningTag, target, installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
 })
 
-function notesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReportNote[] {
-    const inRange = entries
+function entriesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReleaseFeedEntry[] {
+    return entries
         .filter((entry) => releaseVersion.compare({ a: entry.tag, b: running }) > 0 && releaseVersion.compare({ a: entry.tag, b: target }) <= 0)
         .filter((entry) => entry.kind !== ReleaseKind.RC || entry.tag === target)
         .sort((a, b) => releaseVersion.compare({ a: a.tag, b: b.tag }))
-    const notes = inRange.flatMap((entry) => entry.notes.map((note) => ({ ...note, release: entry.tag })))
+}
+
+function notesOf({ entries }: { entries: ReleaseFeedEntry[] }): ReportNote[] {
+    const notes = entries.flatMap((entry) => entry.notes.map((note) => ({ ...note, release: entry.tag })))
     return notes.filter((note, index) => notes.findIndex((other) => other.id === note.id) === index)
+}
+
+function freshness({ fetchedAt, now }: { fetchedAt: string | null, now: number }): UpgradeFeedFreshness {
+    if (isNil(fetchedAt)) {
+        return { fetchedAt: null, ageSeconds: null, stale: true }
+    }
+    const ageSeconds = Math.max(0, Math.floor((now - Date.parse(fetchedAt)) / 1000))
+    return { fetchedAt, ageSeconds, stale: ageSeconds > FEED_STALE_AFTER_SECONDS }
 }
 
 function leafCount({ node }: { node: unknown }): number {
@@ -78,15 +91,15 @@ function itemBase({ note }: { note: ReportNote }): Pick<UpgradeReportItem, 'note
     return { noteId: note.id, release: note.release, title: note.title, ...(isNil(note.impact) ? {} : { impact: note.impact }), ...(isNil(note.affects) ? {} : { affects: note.affects }) }
 }
 
-async function runBuiltIn({ builtIn, platformId, runningTag, target, log }: { builtIn: BuiltInUpgradeCheck, platformId: string, runningTag: string, target: string, log: FastifyBaseLogger }): Promise<UpgradeReportItem[]> {
-    const { data, error } = await tryCatch(() => builtIn.run({ platformId, runningTag, target, log }))
+async function runBuiltIn({ builtIn, params }: { builtIn: BuiltInUpgradeCheck, params: BuiltInUpgradeCheckParams }): Promise<UpgradeReportItem[]> {
+    const { data, error } = await tryCatch(() => builtIn.run(params))
     if (error === null) {
         return data
     }
-    log.warn({ error, check: { id: builtIn.id } }, 'Built-in upgrade check failed to run')
+    params.log.warn({ error, check: { id: builtIn.id } }, 'Built-in upgrade check failed to run')
     return [{
         noteId: builtIn.id,
-        release: target,
+        release: params.target,
         title: builtIn.id,
         status: UpgradeReportItemStatus.ERROR,
         findings: [{ noteId: builtIn.id, checkId: builtIn.id, level: UpgradeFindingLevel.ERROR, subject: {}, detail: 'The check failed to run' }],
@@ -94,6 +107,8 @@ async function runBuiltIn({ builtIn, platformId, runningTag, target, log }: { bu
 }
 
 const MAX_CHECKS_PER_REPORT = 200
+
+const FEED_STALE_AFTER_SECONDS = 24 * 60 * 60
 
 const STATUS_OF_RESULT: Record<Exclude<UpgradeCheckStatus, UpgradeCheckStatus.UNSUPPORTED>, UpgradeReportItemStatus> = {
     [UpgradeCheckStatus.PASS]: UpgradeReportItemStatus.PASS,
