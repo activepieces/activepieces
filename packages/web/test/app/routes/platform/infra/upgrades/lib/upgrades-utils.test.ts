@@ -6,6 +6,8 @@ import {
   GetSystemHealthChecksResponse,
   ReleaseFeedStatus,
   ReleaseKind,
+  UpgradeFinding,
+  UpgradeFindingLevel,
   UpgradeInstallMethod,
   UpgradeItemStatus,
   UpgradeReport,
@@ -16,7 +18,9 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  BeforeRowKind,
   FeedProblem,
+  GoingBackKind,
   upgradesUtils,
 } from '@/app/routes/platform/infra/upgrades/lib/upgrades-utils';
 
@@ -56,6 +60,71 @@ describe('upgradesUtils.breakingChangesForReview', () => {
     expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.KUBERNETES }) })).toEqual(['every', 'helm']);
     expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.COMPOSE }) })).toEqual(['compose', 'every']);
     expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.OTHER }) })).toEqual(['compose', 'every', 'helm']);
+  });
+});
+
+describe('upgradesUtils.reportSections', () => {
+  it('puts matched breaking changes and the built-in items in Before you upgrade by impact, unchecked or failed breaking changes in review, and clean checks in not found', () => {
+    const report = buildReport({
+      target: '0.97.0',
+      items: [
+        item({ itemId: 'matched-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ itemId: 'matched-blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ itemId: 'matched-done', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeItemStatus.DONE }),
+        item({ itemId: 'no-check' }),
+        item({ itemId: 'failed', reportStatus: UpgradeReportItemStatus.ERROR }),
+        item({ itemId: 'clean', reportStatus: UpgradeReportItemStatus.PASS }),
+        migrations({ release: '0.97.0', breaking: [] }),
+        migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }),
+        item({ itemId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.PASS }),
+      ],
+    });
+    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    const sections = upgradesUtils.reportSections({ report, breakingChanges });
+
+    expect(sections.before.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? row.items.map((migration) => migration.itemId).join('+') : row.item.itemId))).toEqual([
+      'matched-blocker',
+      'built-in/migrations/0.96.0+built-in/migrations/0.97.0',
+      'matched-behavior',
+      'matched-done',
+      'built-in/statement-timeout',
+    ]);
+    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(3);
+    expect(sections.review.map((breakingChange) => breakingChange.itemId)).toEqual(['failed', 'no-check']);
+    expect(sections.notFound.map((breakingChange) => breakingChange.itemId)).toEqual(['clean']);
+  });
+});
+
+describe('upgradesUtils.subjectSummary', () => {
+  it('counts flows and connections once each, names where an env var is set, and ignores findings that are not matches', () => {
+    const summary = upgradesUtils.subjectSummary({
+      findings: [
+        finding({ subject: { flowId: 'f1', stepName: 'step_1', projectId: 'p1' } }),
+        finding({ subject: { flowId: 'f1', stepName: 'step_2', projectId: 'p1' } }),
+        finding({ subject: { flowId: 'f2', stepName: 'step_1', projectId: 'p1' } }),
+        finding({ subject: { connectionId: 'c1', pieceName: 'slack' } }),
+        finding({ subject: { pieceName: 'gmail' } }),
+        finding({ subject: { envVar: 'AP_X', workerId: 'w1' } }),
+        finding({ subject: { setting: 'statement_timeout' } }),
+        finding({ subject: { envVar: 'AP_Y' }, level: UpgradeFindingLevel.ERROR }),
+      ],
+    });
+
+    expect(summary).toEqual({ flows: 2, connections: 2, envOnApp: false, envOnWorkers: true, settings: ['statement_timeout'], findings: 7 });
+  });
+});
+
+describe('upgradesUtils.goingBack', () => {
+  it('needs the backup for a breaking migration or a jump over several releases, and allows a redeploy otherwise', () => {
+    const several = buildReport({ target: '0.97.0', releases: [release({ tag: '0.97.0' }), release({ tag: '0.96.0' })] });
+    const one = buildReport({ target: '0.96.0', releases: [release({ tag: '0.96.0' })] });
+    const breaking = migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] });
+    const plain = migrations({ release: '0.96.0', breaking: [] });
+
+    expect(upgradesUtils.goingBack({ report: one, migrations: [breaking] })).toEqual({ kind: GoingBackKind.BREAKING, breaking: ['DropOldColumn1700000000000'] });
+    expect(upgradesUtils.goingBack({ report: several, migrations: [plain] }).kind).toBe(GoingBackKind.SEVERAL_RELEASES);
+    expect(upgradesUtils.goingBack({ report: one, migrations: [plain] }).kind).toBe(GoingBackKind.REDEPLOY);
   });
 });
 
@@ -190,12 +259,14 @@ function item({
   impact,
   affects = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE] },
   status,
+  reportStatus = UpgradeReportItemStatus.REVIEW,
 }: {
   itemId: string;
   release?: string;
   impact?: BreakingChangeImpact;
   affects?: UpgradeReportItem['affects'];
   status?: UpgradeItemStatus;
+  reportStatus?: UpgradeReportItemStatus;
 }): UpgradeReportItem {
   return {
     itemId,
@@ -203,7 +274,7 @@ function item({
     title: itemId,
     ...(impact ? { impact } : {}),
     affects,
-    status: UpgradeReportItemStatus.REVIEW,
+    status: reportStatus,
     findings: [],
     ...(status
       ? {
@@ -218,6 +289,22 @@ function item({
         }
       : {}),
   };
+}
+
+function migrations({ release, breaking }: { release: string; breaking: string[] }): UpgradeReportItem {
+  return {
+    itemId: `built-in/migrations/${release}`,
+    release,
+    title: `${release} migrations`,
+    ...(breaking.length > 0 ? { impact: BreakingChangeImpact.FLOWS_MAY_FAIL } : {}),
+    status: breaking.length > 0 ? UpgradeReportItemStatus.AFFECTED : UpgradeReportItemStatus.PASS,
+    migrations: { blocking: 2, background: 1, breaking },
+    findings: [],
+  };
+}
+
+function finding({ subject, level = UpgradeFindingLevel.AFFECTED }: { subject: UpgradeFinding['subject']; level?: UpgradeFindingLevel }): UpgradeFinding {
+  return { itemId: 'breaking-change', checkId: 'check', level, subject, detail: 'detail' };
 }
 
 function release({ tag, kind = ReleaseKind.MINOR }: { tag: string; kind?: ReleaseKind }): UpgradeReportRelease {

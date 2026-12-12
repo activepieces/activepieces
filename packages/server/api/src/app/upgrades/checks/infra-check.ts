@@ -69,7 +69,7 @@ async function settingMatches({ check }: { check: Extract<UpgradeInfraCheck, { p
     if (isNil(row) || !comparisonMatches({ check, value: row.value })) {
         return []
     }
-    return [{ subject: {}, detail: `Postgres setting ${check.setting} is ${row.value}` }]
+    return [{ subject: { setting: check.setting }, detail: `Postgres setting ${check.setting} is ${row.value}` }]
 }
 
 function comparisonMatches({ check, value }: { check: Extract<UpgradeInfraCheck, { probe: 'setting' }>, value: string }): boolean {

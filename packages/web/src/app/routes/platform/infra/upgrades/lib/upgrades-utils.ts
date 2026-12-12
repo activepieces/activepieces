@@ -2,6 +2,7 @@ import {
   BreakingChangeEdition,
   BreakingChangeImpact,
   BreakingChangeInstallMethod,
+  BuiltInUpgradeCheckId,
   GetDiagnosticsResponse,
   GetSystemHealthChecksResponse,
   isNil,
@@ -10,8 +11,11 @@ import {
   releaseVersion,
   unique,
   UpgradeInstallMethod,
+  UpgradeFinding,
+  UpgradeFindingLevel,
   UpgradeReport,
   UpgradeReportItem,
+  UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
 
@@ -34,6 +38,161 @@ function breakingChangesForReview({
         releaseVersion.compare({ a: a.release, b: b.release }) ||
         a.title.localeCompare(b.title),
     );
+}
+
+function reportSections({
+  report,
+  breakingChanges,
+}: {
+  report: UpgradeReport;
+  breakingChanges: UpgradeReportItem[];
+}): ReportSections {
+  const migrations = report.items
+    .filter((item) => item.itemId.startsWith(BuiltInUpgradeCheckId.MIGRATIONS))
+    .sort((a, b) => releaseVersion.compare({ a: a.release, b: b.release }));
+  const statementTimeout = report.items.find(
+    (item) => item.itemId === BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
+  );
+  const before: BeforeRow[] = [
+    ...breakingChanges
+      .filter((breakingChange) => breakingChange.status === UpgradeReportItemStatus.AFFECTED)
+      .map((item) => ({ kind: BeforeRowKind.BREAKING_CHANGE as const, item })),
+    ...(migrations.length > 0
+      ? [{ kind: BeforeRowKind.MIGRATIONS as const, items: migrations }]
+      : []),
+    ...(isNil(statementTimeout)
+      ? []
+      : [
+          {
+            kind: BeforeRowKind.STATEMENT_TIMEOUT as const,
+            item: statementTimeout,
+          },
+        ]),
+  ];
+  return {
+    before: before.sort(
+      (a, b) =>
+        beforeRank({ row: a }) - beforeRank({ row: b }) ||
+        releaseVersion.compare({
+          a: beforeRelease({ row: a }),
+          b: beforeRelease({ row: b }),
+        }),
+    ),
+    review: breakingChanges.filter(
+      (breakingChange) =>
+        breakingChange.status === UpgradeReportItemStatus.REVIEW ||
+        breakingChange.status === UpgradeReportItemStatus.ERROR,
+    ),
+    notFound: breakingChanges.filter(
+      (breakingChange) => breakingChange.status === UpgradeReportItemStatus.PASS,
+    ),
+  };
+}
+
+function beforeRowImpact({
+  row,
+}: {
+  row: BeforeRow;
+}): BreakingChangeImpact | undefined {
+  switch (row.kind) {
+    case BeforeRowKind.BREAKING_CHANGE:
+      return row.item.impact;
+    case BeforeRowKind.MIGRATIONS:
+      return row.items.some(
+        (item) => (item.migrations?.breaking ?? []).length > 0,
+      )
+        ? BreakingChangeImpact.FLOWS_MAY_FAIL
+        : undefined;
+    case BeforeRowKind.STATEMENT_TIMEOUT:
+      return row.item.status === UpgradeReportItemStatus.PASS
+        ? undefined
+        : row.item.impact ?? BreakingChangeImpact.BLOCKS_UPGRADE;
+  }
+}
+
+function isOpenAction({ row }: { row: BeforeRow }): boolean {
+  const handled =
+    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.itemStatus);
+  return !handled && !isNil(beforeRowImpact({ row }));
+}
+
+function beforeRank({ row }: { row: BeforeRow }): number {
+  const passed =
+    row.kind === BeforeRowKind.STATEMENT_TIMEOUT &&
+    row.item.status === UpgradeReportItemStatus.PASS;
+  const handled =
+    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.itemStatus);
+  const group = passed || handled ? 1 : 0;
+  return (
+    group * (IMPACT_ORDER.length + 1) +
+    impactRank({ impact: beforeRowImpact({ row }) })
+  );
+}
+
+function beforeRelease({ row }: { row: BeforeRow }): string {
+  return row.kind === BeforeRowKind.MIGRATIONS
+    ? row.items[0].release
+    : row.item.release;
+}
+
+function subjectSummary({
+  findings,
+}: {
+  findings: UpgradeFinding[];
+}): SubjectSummary {
+  const affected = findings.filter(
+    (finding) => finding.level === UpgradeFindingLevel.AFFECTED,
+  );
+  const countOf = (key: (finding: UpgradeFinding) => string | undefined) =>
+    unique(affected.flatMap((finding) => key(finding) ?? [])).length;
+  const envFindings = affected.filter(
+    (finding) => !isNil(finding.subject.envVar),
+  );
+  return {
+    flows: countOf((finding) => finding.subject.flowId),
+    connections: countOf((finding) =>
+      isNil(finding.subject.connectionId) && isNil(finding.subject.flowId)
+        ? finding.subject.pieceName
+        : finding.subject.connectionId,
+    ),
+    envOnApp: envFindings.some((finding) => isNil(finding.subject.workerId)),
+    envOnWorkers: envFindings.some(
+      (finding) => !isNil(finding.subject.workerId),
+    ),
+    settings: unique(
+      affected.flatMap((finding) => finding.subject.setting ?? []),
+    ),
+    findings: affected.length,
+  };
+}
+
+function goingBack({
+  report,
+  migrations,
+}: {
+  report: UpgradeReport;
+  migrations: UpgradeReportItem[];
+}): GoingBack {
+  const breaking = migrations.flatMap(
+    (item) => item.migrations?.breaking ?? [],
+  );
+  if (breaking.length > 0) {
+    return { kind: GoingBackKind.BREAKING, breaking };
+  }
+  if (releasesInRange({ report }).length > 1) {
+    return { kind: GoingBackKind.SEVERAL_RELEASES, breaking };
+  }
+  return { kind: GoingBackKind.REDEPLOY, breaking };
+}
+
+function flowPath({
+  projectId,
+  flowId,
+}: {
+  projectId: string;
+  flowId: string;
+}): string {
+  return `/projects/${projectId}/flows/${flowId}`;
 }
 
 function affectsInstance({
@@ -145,8 +304,7 @@ function supportText({
   diagnostics: GetDiagnosticsResponse | null;
 }): string {
   const countOf = ({ impact }: { impact?: BreakingChangeImpact }) =>
-    breakingChanges.filter((breakingChange) => breakingChange.impact === impact)
-      .length;
+    breakingChanges.filter((breakingChange) => breakingChange.impact === impact).length;
   const workers = health?.release.workers;
   const mismatched = isNil(workers)
     ? UNKNOWN
@@ -189,11 +347,7 @@ function supportText({
     ],
     [
       'Marked done or not applicable',
-      String(
-        breakingChanges.filter(
-          (breakingChange) => !isNil(breakingChange.itemStatus),
-        ).length,
-      ),
+      String(breakingChanges.filter((breakingChange) => !isNil(breakingChange.itemStatus)).length),
     ],
   ];
   return lines.map(([label, value]) => `${label}: ${value}`).join('\n');
@@ -251,8 +405,51 @@ export enum FeedProblem {
   UNVERIFIED = 'unverified',
 }
 
+export enum BeforeRowKind {
+  BREAKING_CHANGE = 'breaking-change',
+  MIGRATIONS = 'migrations',
+  STATEMENT_TIMEOUT = 'statement-timeout',
+}
+
+export enum GoingBackKind {
+  BREAKING = 'breaking',
+  SEVERAL_RELEASES = 'several-releases',
+  REDEPLOY = 'redeploy',
+}
+
+export type BeforeRow =
+  | { kind: BeforeRowKind.BREAKING_CHANGE; item: UpgradeReportItem }
+  | { kind: BeforeRowKind.MIGRATIONS; items: UpgradeReportItem[] }
+  | { kind: BeforeRowKind.STATEMENT_TIMEOUT; item: UpgradeReportItem };
+
+export type ReportSections = {
+  before: BeforeRow[];
+  review: UpgradeReportItem[];
+  notFound: UpgradeReportItem[];
+};
+
+export type SubjectSummary = {
+  flows: number;
+  connections: number;
+  envOnApp: boolean;
+  envOnWorkers: boolean;
+  settings: string[];
+  findings: number;
+};
+
+export type GoingBack = {
+  kind: GoingBackKind;
+  breaking: string[];
+};
+
 export const upgradesUtils = {
   breakingChangesForReview,
+  reportSections,
+  beforeRowImpact,
+  isOpenAction,
+  subjectSummary,
+  goingBack,
+  flowPath,
   whatYouNeedToDo,
   releasesInRange,
   isUpToDate,
