@@ -1197,6 +1197,9 @@
       "@activepieces/piece-runway": [
         "packages/pieces/community/runway/src/index.ts"
       ],
+      "@activepieces/piece-rush": [
+        "packages/pieces/community/rush/src/index.ts"
+      ],
       "@activepieces/piece-saastic": [
         "packages/pieces/community/saastic/src/index.ts"
       ],
