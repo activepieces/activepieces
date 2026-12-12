@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "最新のアプリケーションのためのNoSQLドキュメントデータベース",
+  "Connection": "接続",
   "Connection String": "接続文字列",
   "Username": "ユーザー名",
   "Password": "Password",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "マスターの大半とPersist",
   "Persist to Majority (Safest)": "過半数に永続化(最安値)",
   "Not Bounded (Fastest)": "固定されていません (最速)",
-  "Request Plus (Consistent)": "Request Plus (Consistent)"
+  "Request Plus (Consistent)": "Request Plus (Consistent)",
+  "Vector Expression": "ベクター式",
+  "Target Vector": "ターゲットベクター",
+  "Similarity Metric": "類似度メトリック",
+  "Max Distance": "最大距離",
+  "Use Precise Distance": "正確な距離を使用",
+  "Field path returning a vector (e.g., data.embedding)": "ベクターを返すフィールドパス（例: data.embedding）",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "比較対象の数値配列（例: [0.1, 0.2, ...]）",
+  "Maximum distance threshold": "最大距離しきい値",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "APPROX_VECTOR_DISTANCE の代わりに VECTOR_DISTANCE を使用する（遅いですが、より正確です）",
+  "Cosine": "コサイン",
+  "Dot Product": "ドット積",
+  "Euclidean (L2)": "ユークリッド（L2）",
+  "Squared Euclidean": "二乗ユークリッド"
 }
