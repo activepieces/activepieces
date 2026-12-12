@@ -1,4 +1,5 @@
 {
+  "Azure Blob Storage Auth": "Authentification Azure Blob Storage",
   "Connection String": "Chaîne de connexion",
   "You can obtain it from 'Security + networking -> Access Keys' menu.": "Vous pouvez l'obtenir à partir du menu 'Sécurité + Réseau -> Clés d'accès' .",
   "Authenticate with Azure Blob Storage using Account Name and Account Key": "Authentifiez-vous avec Azure Blob Storage en utilisant le nom du compte client et la clé de compte",
