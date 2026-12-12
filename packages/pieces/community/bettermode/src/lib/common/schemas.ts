@@ -197,6 +197,65 @@ export const bettermodeSchemas = {
       { key: 'items', label: 'Space Members', labelKey: 'member_name', listItems: spaceMemberFields },
     ],
   },
+  spaceMemberAdded: {
+    fields: [
+      { key: 'space_id', label: 'Space ID' },
+      { key: 'member_id', label: 'Member ID' },
+      { key: 'member_name', label: 'Member Name' },
+      { key: 'member_email', label: 'Member Email', format: 'email' },
+      { key: 'role_name', label: 'Space Role Name' },
+      {
+        key: 'added',
+        label: 'Added',
+        format: 'boolean',
+        description: 'False when Bettermode reports no new membership, as it does for someone already in the space.',
+      },
+    ],
+  },
+  image: {
+    fields: [
+      { key: 'media_id', label: 'Image ID' },
+      { key: 'url', label: 'Image URL', format: 'url' },
+      { key: 'download_url', label: 'Download URL', format: 'url' },
+      { key: 'file_name', label: 'File Name' },
+      { key: 'content_type', label: 'Content Type' },
+      { key: 'size', label: 'Size (Bytes)', format: 'number' },
+      {
+        key: 'html',
+        label: 'Image HTML',
+        format: 'html',
+        description: 'Put this in the content of a post or reply to show the image.',
+      },
+    ],
+  },
+  spaceMemberRemoved: actionResult([
+    { key: 'space_id', label: 'Space ID' },
+    { key: 'member_id', label: 'Member ID' },
+    { key: 'member_name', label: 'Member Name' },
+    { key: 'member_email', label: 'Member Email', format: 'email' },
+  ]),
+  file: {
+    fields: [
+      { key: 'file_id', label: 'File ID', description: 'Give this to the Attachments of a Create Post step.' },
+      { key: 'url', label: 'File URL', format: 'url' },
+      { key: 'download_url', label: 'Download URL', format: 'url' },
+      { key: 'file_name', label: 'File Name' },
+      { key: 'content_type', label: 'Content Type' },
+      { key: 'size', label: 'Size (Bytes)', format: 'number' },
+    ],
+  },
+  invitation: { fields: invitationFields },
+  scheduledPost: {
+    fields: [
+      ...postFields,
+      {
+        key: 'scheduled_for',
+        label: 'Scheduled For',
+        format: 'datetime',
+        description: 'Empty when the post was published at once.',
+      },
+    ],
+  },
   removeFromSpace: actionResult([
     { key: 'space_id', label: 'Space ID' },
     { key: 'member_ids', label: 'Member IDs', description: 'Comma-separated member IDs.' },

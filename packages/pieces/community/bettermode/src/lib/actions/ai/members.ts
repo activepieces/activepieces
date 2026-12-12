@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bettermodeAuth } from '../../auth';
-import { bindTokenStore, bettermodeQuery, readPath } from '../../common/client';
+import { bindTokenStore, bettermodeQuery } from '../../common/client';
 import { bettermodeAiProps } from '../../common/ai-props';
 import { MEMBER_FIELDS, PAGE_INFO } from '../../common/fields';
 import { bettermodeInput } from '../../common/input';
@@ -16,7 +16,7 @@ export const findMemberByEmailAction = createAction({
   classification: 'SEARCH',
   displayName: 'Find Member by Email',
   description: 'Find the member with an exact email address.',
-  audience: 'ai',
+  audience: 'both',
   aiMetadata: {
     description:
       'Looks up the one member whose email equals the given address (case-insensitive exact match, never a partial match). Returns found false when nobody matches. Use before badge, space or member actions that need a Member ID. Needs an admin connection to see emails. Read-only, safe to retry.',
@@ -238,35 +238,13 @@ export const inviteMembersAction = createAction({
     }
     emails.forEach((email) => bettermodeInput.email({ value: email, label: 'Each email' }));
     const spaceIds = bettermodeInput.stringList({ value: propsValue.default_space_ids, label: 'Default Space IDs' });
-    const input: Record<string, unknown> = {
-      invitees: emails.map((email) => ({ email })),
-    };
-    const message = bettermodeInput.optionalText(propsValue.invitation_message);
-    if (message !== undefined) {
-      input['invitationMessage'] = message;
-    }
-    const roleId = bettermodeInput.optionalText(propsValue.role_id);
-    if (roleId !== undefined) {
-      input['roleId'] = roleId;
-    }
-    if (spaceIds.length > 0) {
-      input['defaultSpacesIds'] = spaceIds;
-    }
-    const data = await bettermodeQuery({
+    const items = await bettermodeOps.inviteMembers({
       auth: auth.props,
-      query: `mutation InviteMembers($input: InviteMembersInput!) {
-  inviteMembers(input: $input) {
-    id
-    inviteeEmail
-    inviteeName
-    status
-    expiresAt
-    createdAt
-  }
-}`,
-      variables: { input },
+      invitees: emails.map((email) => ({ email })),
+      message: bettermodeInput.optionalText(propsValue.invitation_message),
+      roleId: bettermodeInput.optionalText(propsValue.role_id),
+      spaceIds,
     });
-    const items = bettermodeMap.records(data['inviteMembers']).map(bettermodeMap.invitation);
     return { items, count: items.length };
   },
 });
@@ -391,28 +369,7 @@ export const sendDirectMessageAction = createAction({
     bindTokenStore({ credentials: auth.props, store });
     const recipientId = bettermodeInput.requireText({ value: propsValue.recipient_id, label: 'Recipient Member ID' });
     const content = bettermodeInput.requireText({ value: propsValue.content, label: 'Message' });
-    const data = await bettermodeQuery({
-      auth: auth.props,
-      query: `mutation SendMessage($input: SendMessageToMemberInput!) {
-  sendMessageToMember(input: $input) {
-    chatId
-    message {
-      _id
-      content
-      sentAt
-    }
-  }
-}`,
-      variables: { input: { recipientId, message: { content } } },
-    });
-    const sent = data['sendMessageToMember'];
-    return {
-      message_id: bettermodeMap.text(readPath({ value: sent, path: ['message', '_id'] })),
-      chat_id: bettermodeMap.text(readPath({ value: sent, path: ['chatId'] })),
-      recipient_id: recipientId,
-      content: bettermodeMap.text(readPath({ value: sent, path: ['message', 'content'] })),
-      sent_at: bettermodeMap.text(readPath({ value: sent, path: ['message', 'sentAt'] })),
-    };
+    return bettermodeOps.sendDirectMessage({ auth: auth.props, recipientId, content });
   },
 });
 

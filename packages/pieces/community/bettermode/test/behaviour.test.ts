@@ -46,9 +46,9 @@ describe('metadata', () => {
 
   it('has the expected audience split', () => {
     const count = (audience: string) => actions.filter((action) => action.audience === audience).length;
-    expect(count('ai')).toBe(39);
-    expect(count('human')).toBe(5);
-    expect(count('both')).toBe(0);
+    expect(count('ai')).toBe(37);
+    expect(count('human')).toBe(10);
+    expect(count('both')).toBe(4);
     expect(triggers.map((trigger) => trigger.name).sort()).toEqual(['new_member', 'new_post', 'new_reply']);
   });
 
@@ -68,7 +68,7 @@ describe('metadata', () => {
 
   it('marks deletes and suspensions as destructive and not idempotent', () => {
     const destructive = actions.filter((action) => action.classification === 'DESTRUCTIVE').map((action) => action.name).sort();
-    expect(destructive).toEqual(['delete_member', 'delete_post', 'remove_member_from_space', 'suspend_member']);
+    expect(destructive).toEqual(['delete_member', 'delete_post', 'remove_member_from_space', 'remove_space_member', 'suspend_member']);
     for (const action of actions.filter((item) => item.classification === 'DESTRUCTIVE')) {
       expect(action.aiMetadata?.idempotent).toBe(false);
     }
@@ -651,12 +651,16 @@ describe('polling triggers', () => {
     expect(businessCalls(calls)[0].variables).toMatchObject({ orderBy: 'createdAt', reverse: true });
   });
 
-  it('new_reply reads the replies of the most recently active posts in one batched query', async () => {
+  it('new_reply reads the replies of the most recently active posts in one query, without field aliases', async () => {
     const calls = stubGraphql({
-      PollActivePosts: { posts: { nodes: [{ id: 'p1', repliesCount: 2 }, { id: 'p2', repliesCount: 0 }, { id: 'p3', repliesCount: 1 }] } },
       PollReplies: {
-        r0: { nodes: [{ id: 'r2', repliedToId: 'p1', createdAt: '2026-10-13T11:30:00.000Z' }, { id: 'r1', repliedToId: 'p1', createdAt: '2026-10-13T09:00:00.000Z' }] },
-        r1: { nodes: [{ id: 'r3', repliedToId: 'p3', createdAt: '2026-10-13T11:00:00.000Z' }] },
+        posts: {
+          nodes: [
+            { replies: { nodes: [{ id: 'r2', repliedToId: 'p1', createdAt: '2026-10-13T11:30:00.000Z' }, { id: 'r1', repliedToId: 'p1', createdAt: '2026-10-13T09:00:00.000Z' }] } },
+            { replies: { nodes: [] } },
+            { replies: { nodes: [{ id: 'r3', repliedToId: 'p3', createdAt: '2026-10-13T11:00:00.000Z' }] } },
+          ],
+        },
       },
     });
     const store = makeStore();
@@ -667,19 +671,18 @@ describe('polling triggers', () => {
       { id: 'r2', replied_to_id: 'p1' },
     ]);
     const sent = businessCalls(calls);
+    expect(sent).toHaveLength(1);
     expect(sent[0].variables).toMatchObject({ orderBy: 'lastActivityAt', reverse: true });
-    expect(sent[1].variables).toEqual({ p0: 'p1', p1: 'p3' });
-    expect(sent[1].query).not.toContain('p1"');
+    expect(sent[0].query).not.toMatch(/\b\w+\s*:\s*replies\(/);
     expect(store.data.get(bettermodePolling.CHECKPOINT_KEY)).toEqual({ lastCreatedAt: '2026-10-13T11:30:00.000Z', idsAtLast: ['r2'] });
   });
 
-  it('new_reply skips the replies query when no active post has replies', async () => {
-    const calls = stubGraphql({ PollActivePosts: { posts: { nodes: [{ id: 'p1', repliesCount: 0 }] } } });
+  it('new_reply returns nothing when no active post has replies', async () => {
+    stubGraphql({ PollReplies: { posts: { nodes: [{ replies: { nodes: [] } }] } } });
     const store = makeStore();
     store.data.set(bettermodePolling.CHECKPOINT_KEY, { lastCreatedAt: '2026-10-13T10:00:00.000Z', idsAtLast: [] });
     const items = await call({ fn: newReplyTrigger.run, ctx: triggerContext({ store }) });
     expect(items).toEqual([]);
-    expect(calls.some((item) => item.operation === 'PollReplies')).toBe(false);
   });
 
   it('run without a checkpoint asks to re-enable', async () => {

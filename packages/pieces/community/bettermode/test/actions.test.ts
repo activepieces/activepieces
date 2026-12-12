@@ -47,10 +47,17 @@ import {
   listSpacesAction,
   removeMemberFromSpaceAction,
 } from '../src/lib/actions/ai/spaces';
+import { addSpaceMemberAction } from '../src/lib/actions/add-space-member';
 import { assignBadgeAction } from '../src/lib/actions/assign-badge';
 import { createDiscussionAction } from '../src/lib/actions/create-discussion';
+import { createPostInSpaceAction } from '../src/lib/actions/create-post';
 import { createQuestionAction } from '../src/lib/actions/create-question';
+import { inviteMemberAction } from '../src/lib/actions/invite-member';
+import { removeSpaceMemberAction } from '../src/lib/actions/remove-space-member';
 import { revokeBadgeAction } from '../src/lib/actions/revoke-badge';
+import { sendMessageToMemberAction } from '../src/lib/actions/send-message-to-member';
+import { uploadFileAction } from '../src/lib/actions/upload-file';
+import { uploadImageAction } from '../src/lib/actions/upload-image';
 import { businessCalls, call, makeContext, MEMBER_TOKEN, pageOf, stubGraphql } from './helpers';
 
 afterEach(() => {
@@ -537,7 +544,7 @@ describe('ai actions send the exact GraphQL request', () => {
 
   it('covers every ai action of the piece', () => {
     const aiNames = Object.values(bettermode.actions())
-      .filter((action) => action.audience === 'ai')
+      .filter((action) => action.audience !== 'human' && !action.name.startsWith('upload_'))
       .map((action) => action.name)
       .sort();
     expect(aiNames).toEqual(CASES.map((item) => item.name).sort());
@@ -693,5 +700,372 @@ describe('human actions', () => {
       call({ fn: revokeBadgeAction.run, ctx: makeContext({ props: { badgeId: 'b1', email: 'ann@example.com' } }) })
     ).rejects.toThrow('No member with email ann@example.com was found');
     expect(businessCalls(calls).some((item) => item.operation === 'RevokeBadge')).toBe(false);
+  });
+
+  it('add_space_member adds the member with the exact email to the space', async () => {
+    const calls = stubGraphql({
+      FindMembers: { members: pageOf([{ ...MEMBER_NODE, id: 'wrong', email: 'joann@example.com' }, MEMBER_NODE]) },
+      AddSpaceMembers: { addSpaceMembers: [{ member: MEMBER_NODE, role: { id: 'r1', name: 'Member' } }] },
+    });
+    const result = await call({
+      fn: addSpaceMemberAction.run,
+      ctx: makeContext({ props: { spaceId: 's1', email: ' Ann@example.com ' } }),
+    });
+    expect(businessCalls(calls).find((item) => item.operation === 'AddSpaceMembers')?.variables).toEqual({
+      spaceId: 's1',
+      input: [{ memberId: 'm1' }],
+    });
+    expect(result).toEqual({
+      space_id: 's1',
+      member_id: 'm1',
+      member_name: 'Ann',
+      member_email: 'ann@example.com',
+      role_name: 'Member',
+      added: true,
+    });
+  });
+
+  it('add_space_member reports added false when Bettermode returns no new membership', async () => {
+    stubGraphql({ FindMembers: { members: pageOf([MEMBER_NODE]) }, AddSpaceMembers: { addSpaceMembers: [] } });
+    const result = await call({
+      fn: addSpaceMemberAction.run,
+      ctx: makeContext({ props: { spaceId: 's1', email: 'ann@example.com' } }),
+    });
+    expect(result).toMatchObject({ member_id: 'm1', role_name: null, added: false });
+  });
+
+  it('add_space_member adds nobody when the email is unknown', async () => {
+    const calls = stubGraphql({ FindMembers: { members: pageOf([]) } });
+    await expect(
+      call({ fn: addSpaceMemberAction.run, ctx: makeContext({ props: { spaceId: 's1', email: 'ann@example.com' } }) })
+    ).rejects.toThrow('No member with email ann@example.com was found');
+    expect(businessCalls(calls).some((item) => item.operation === 'AddSpaceMembers')).toBe(false);
+  });
+});
+
+describe('builder actions that take an email', () => {
+  it('remove_space_member removes the member with the exact email', async () => {
+    const calls = stubGraphql({
+      FindMembers: { members: pageOf([MEMBER_NODE]) },
+      RemoveSpaceMembers: { removeSpaceMembers: [OK] },
+    });
+    const result = await call({
+      fn: removeSpaceMemberAction.run,
+      ctx: makeContext({ props: { spaceId: 's1', email: 'ann@example.com' } }),
+    });
+    expect(businessCalls(calls).find((item) => item.operation === 'RemoveSpaceMembers')?.variables).toEqual({
+      spaceId: 's1',
+      memberIds: ['m1'],
+    });
+    expect(result).toEqual({
+      success: true,
+      status: 'succeeded',
+      space_id: 's1',
+      member_id: 'm1',
+      member_name: 'Ann',
+      member_email: 'ann@example.com',
+    });
+  });
+
+  it('remove_space_member fails when Bettermode does not remove the member', async () => {
+    stubGraphql({ FindMembers: { members: pageOf([MEMBER_NODE]) }, RemoveSpaceMembers: { removeSpaceMembers: [{ status: 'failed' }] } });
+    await expect(
+      call({ fn: removeSpaceMemberAction.run, ctx: makeContext({ props: { spaceId: 's1', email: 'ann@example.com' } }) })
+    ).rejects.toThrow('Bettermode did not remove every member from the space');
+  });
+
+  it('send_message_to_member messages the member with the exact email', async () => {
+    const calls = stubGraphql({
+      FindMembers: { members: pageOf([MEMBER_NODE]) },
+      SendMessage: { sendMessageToMember: { chatId: 'c1', message: { _id: 'msg1', content: 'Welcome!', sentAt: '2026-12-08T00:00:00.000Z' } } },
+    });
+    const result = await call({
+      fn: sendMessageToMemberAction.run,
+      ctx: makeContext({ props: { email: 'ann@example.com', content: ' Welcome! ' } }),
+    });
+    expect(businessCalls(calls).find((item) => item.operation === 'SendMessage')?.variables).toEqual({
+      input: { recipientId: 'm1', message: { content: 'Welcome!' } },
+    });
+    expect(result).toEqual({ message_id: 'msg1', chat_id: 'c1', recipient_id: 'm1', content: 'Welcome!', sent_at: '2026-12-08T00:00:00.000Z' });
+  });
+
+  it('send_message_to_member sends nothing when the email is unknown', async () => {
+    const calls = stubGraphql({ FindMembers: { members: pageOf([]) } });
+    await expect(
+      call({ fn: sendMessageToMemberAction.run, ctx: makeContext({ props: { email: 'ann@example.com', content: 'Hi' } }) })
+    ).rejects.toThrow('No member with email ann@example.com was found');
+    expect(businessCalls(calls).some((item) => item.operation === 'SendMessage')).toBe(false);
+  });
+
+  it('invite_member sends one invitation with the name, message and spaces', async () => {
+    const calls = stubGraphql({
+      InviteMembers: {
+        inviteMembers: [
+          { id: 'inv1', inviteeEmail: 'new@example.com', inviteeName: 'New Person', status: 'notSent', expiresAt: null, createdAt: '2026-12-08T00:00:00.000Z' },
+        ],
+      },
+    });
+    const result = await call({
+      fn: inviteMemberAction.run,
+      ctx: makeContext({ props: { email: 'new@example.com', name: 'New Person', spaceIds: ['s1', 's2'], message: 'Join us' } }),
+    });
+    expect(businessCalls(calls)[0].variables).toEqual({
+      input: { invitees: [{ email: 'new@example.com', name: 'New Person' }], invitationMessage: 'Join us', defaultSpacesIds: ['s1', 's2'] },
+    });
+    expect(result).toEqual({
+      id: 'inv1',
+      invitee_email: 'new@example.com',
+      invitee_name: 'New Person',
+      status: 'notSent',
+      expires_at: null,
+      created_at: '2026-12-08T00:00:00.000Z',
+    });
+  });
+
+  it('invite_member sends only the email when nothing else is set, and fails when no invitation comes back', async () => {
+    const calls = stubGraphql({ InviteMembers: { inviteMembers: [] } });
+    await expect(
+      call({ fn: inviteMemberAction.run, ctx: makeContext({ props: { email: 'new@example.com' } }) })
+    ).rejects.toThrow('Bettermode did not create an invitation for new@example.com');
+    expect(businessCalls(calls)[0].variables).toEqual({ input: { invitees: [{ email: 'new@example.com' }] } });
+  });
+});
+
+describe('create_post_in_space', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  const base = { spaceId: 'space1', postTypeId: 'type1', title: 'Hello', content: '<p>Body</p>' };
+  const signedImage = {
+    createImages: [
+      { fields: '{"key":"k"}', mediaId: 'img1', mediaUrl: 'https://cdn.example.com/k', mediaDownloadUrl: null, signedUrl: 'https://storage.example.com/b' },
+    ],
+  };
+  const fieldsOf = (fields: unknown[]) => ({ postType: { name: 'Article', postFields: { fields } } });
+
+  it('publishes at once with tags and attachments when no time is set', async () => {
+    const calls = stubGraphql({ CreatePost: { createPost: POST_NODE } });
+    const result = await call({
+      fn: createPostInSpaceAction.run,
+      ctx: makeContext({ props: { ...base, tagNames: 'news, intro', attachmentIds: ['f1', 'f2'] } }),
+    });
+    expect(businessCalls(calls).map((item) => item.operation)).toEqual(['CreatePost']);
+    expect(businessCalls(calls)[0].variables).toEqual({
+      spaceId: 'space1',
+      input: {
+        postTypeId: 'type1',
+        mappingFields: [
+          { key: 'title', type: 'text', value: '"Hello"' },
+          { key: 'content', type: 'html', value: '"<p>Body</p>"' },
+        ],
+        tagNames: ['news', 'intro'],
+        locked: false,
+        attachmentIds: ['f1', 'f2'],
+      },
+    });
+    expect(result).toMatchObject({ id: 'post1', scheduled_for: null });
+  });
+
+  it('keeps the post as a draft with its time when Publish At is in the future', async () => {
+    const calls = stubGraphql({ CreateDraftPost: { createDraftPost: { ...POST_NODE, status: 'DRAFT' } } });
+    const result = await call({
+      fn: createPostInSpaceAction.run,
+      ctx: makeContext({ props: { ...base, publishAt: '2099-01-02T03:04:05+01:00' } }),
+    });
+    expect(businessCalls(calls).map((item) => item.operation)).toEqual(['CreateDraftPost']);
+    expect(businessCalls(calls)[0].variables).toMatchObject({
+      spaceId: 'space1',
+      input: { postTypeId: 'type1', publish: false, scheduledFor: '2099-01-02T02:04:05.000Z' },
+    });
+    expect(result).toMatchObject({ status: 'DRAFT', scheduled_for: '2099-01-02T02:04:05.000Z' });
+  });
+
+  it.each([
+    ['2001-01-01T00:00:00Z', 'Publish At must be in the future'],
+    ['next tuesday', 'Publish At is not a date and time'],
+  ])('refuses Publish At %s before creating anything', async (publishAt, message) => {
+    const calls = stubGraphql({});
+    await expect(
+      call({ fn: createPostInSpaceAction.run, ctx: makeContext({ props: { ...base, publishAt } }) })
+    ).rejects.toThrow(message);
+    expect(businessCalls(calls)).toHaveLength(0);
+  });
+
+  it('uploads the cover image and puts it in the image field of the post type', async () => {
+    const calls = stubGraphql({
+      GetPostTypeFields: fieldsOf([
+        { key: 'title', type: 'text', archived: null, typeOptions: { relationType: null } },
+        { key: 'author', type: 'relation', archived: null, typeOptions: { relationType: 'Member' } },
+        { key: 'old_cover', type: 'relation', archived: true, typeOptions: { relationType: 'Media' } },
+        { key: 'cover_image', type: 'relation', archived: null, typeOptions: { relationType: 'Media' } },
+      ]),
+      CreateImages: signedImage,
+      CreatePost: { createPost: POST_NODE },
+    });
+    await call({
+      fn: createPostInSpaceAction.run,
+      ctx: makeContext({ props: { ...base, coverImage: { filename: 'cover.png', data: PNG } } }),
+    });
+    expect(businessCalls(calls).map((item) => item.operation)).toEqual(['GetPostTypeFields', 'CreateImages', 'Upload', 'CreatePost']);
+    expect(businessCalls(calls)[3].variables).toMatchObject({
+      input: {
+        mappingFields: [
+          { key: 'title', type: 'text', value: '"Hello"' },
+          { key: 'content', type: 'html', value: '"<p>Body</p>"' },
+          { key: 'cover_image', type: 'image', value: '"img1"' },
+        ],
+      },
+    });
+  });
+
+  it('uploads nothing when the post type has no image field', async () => {
+    const calls = stubGraphql({
+      GetPostTypeFields: fieldsOf([{ key: 'title', type: 'text', archived: null, typeOptions: { relationType: null } }]),
+    });
+    await expect(
+      call({
+        fn: createPostInSpaceAction.run,
+        ctx: makeContext({ props: { ...base, coverImage: { filename: 'cover.png', data: PNG } } }),
+      })
+    ).rejects.toThrow('The Article post type has no image field');
+    expect(businessCalls(calls).map((item) => item.operation)).toEqual(['GetPostTypeFields']);
+  });
+});
+
+describe('upload_file', () => {
+  const signedFile = {
+    createFiles: [
+      {
+        fields: JSON.stringify({ key: 'files/abc', policy: 'p0licy' }),
+        mediaId: 'file1',
+        mediaUrl: 'https://cdn.example.com/files/abc',
+        mediaDownloadUrl: 'https://cdn.example.com/download/abc',
+        signedUrl: 'https://storage.example.com/bucket',
+      },
+    ],
+  };
+
+  it('registers the file with its extension and type, uploads it, and returns the File ID', async () => {
+    const calls = stubGraphql({ CreateFiles: signedFile });
+    const result = await call({
+      fn: uploadFileAction.run,
+      ctx: makeContext({ props: { file: { filename: 'Report.PDF', data: Buffer.from('%PDF-1.7') } } }),
+    });
+    const [create, upload] = businessCalls(calls);
+    expect(create.variables).toEqual({ input: [{ contentType: 'application/pdf', extension: 'pdf', name: 'Report.PDF', size: 8 }] });
+    expect(upload.variables['parts']).toEqual([
+      ['key', 'files/abc'],
+      ['policy', 'p0licy'],
+      ['Content-Type', 'application/pdf'],
+      ['file', { name: 'Report.PDF', type: 'application/pdf', size: 8 }],
+    ]);
+    expect(result).toEqual({
+      file_id: 'file1',
+      url: 'https://cdn.example.com/files/abc',
+      download_url: 'https://cdn.example.com/download/abc',
+      file_name: 'Report.PDF',
+      content_type: 'application/pdf',
+      size: 8,
+    });
+  });
+
+  it('uses File Name when given, and a general type for an extension it does not know', async () => {
+    const calls = stubGraphql({ CreateFiles: signedFile });
+    await call({
+      fn: uploadFileAction.run,
+      ctx: makeContext({ props: { file: { filename: 'download', data: Buffer.from('data') }, fileName: ' theme.stack ' } }),
+    });
+    expect(businessCalls(calls)[0].variables).toEqual({
+      input: [{ contentType: 'application/octet-stream', extension: 'stack', name: 'theme.stack', size: 4 }],
+    });
+  });
+
+  it.each([
+    ['download', Buffer.from('data'), 'has no extension'],
+    ['empty.pdf', Buffer.alloc(0), 'is empty'],
+  ])('refuses %s before asking Bettermode for anything', async (filename, data, message) => {
+    const calls = stubGraphql({});
+    await expect(call({ fn: uploadFileAction.run, ctx: makeContext({ props: { file: { filename, data } } }) })).rejects.toThrow(message);
+    expect(businessCalls(calls)).toHaveLength(0);
+  });
+});
+
+describe('upload_image', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  const signed = {
+    createImages: [
+      {
+        fields: JSON.stringify({ key: 'media/abc', policy: 'p0licy', 'x-amz-signature': 'sig' }),
+        mediaId: 'img1',
+        mediaUrl: 'https://cdn.example.com/media/abc?a=1&b=2',
+        mediaDownloadUrl: 'https://cdn.example.com/download/abc',
+        signedUrl: 'https://storage.example.com/bucket',
+      },
+    ],
+  };
+
+  it('registers the image, posts the file last, and returns HTML that shows it', async () => {
+    const calls = stubGraphql({ CreateImages: signed });
+    const result = await call({
+      fn: uploadImageAction.run,
+      ctx: makeContext({ props: { image: { filename: 'photo', data: PNG } } }),
+    });
+    const [create, upload] = businessCalls(calls);
+    expect(create.variables).toEqual({ input: [{ contentType: 'image/png', name: 'photo', size: 28 }] });
+    expect(upload.url).toBe('https://storage.example.com/bucket');
+    expect(upload.headers['authorization']).toBeUndefined();
+    expect(upload.variables['parts']).toEqual([
+      ['key', 'media/abc'],
+      ['policy', 'p0licy'],
+      ['x-amz-signature', 'sig'],
+      ['Content-Type', 'image/png'],
+      ['file', { name: 'photo', type: 'image/png', size: 28 }],
+    ]);
+    expect(result).toEqual({
+      media_id: 'img1',
+      url: 'https://cdn.example.com/media/abc?a=1&b=2',
+      download_url: 'https://cdn.example.com/download/abc',
+      file_name: 'photo',
+      content_type: 'image/png',
+      size: 28,
+      html: '<figure data-type="image"><img src="https://cdn.example.com/media/abc?a=1&amp;b=2" data-id="img1"></figure>',
+    });
+  });
+
+  it.each([
+    ['JPG', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]), 'image/jpeg'],
+    ['GIF', Buffer.from('GIF89a..'), 'image/gif'],
+    ['WebP', Buffer.from('RIFF\0\0\0\0WEBPVP8 '), 'image/webp'],
+  ])('reads %s from the file itself, whatever its name', async (_label, data, contentType) => {
+    const calls = stubGraphql({ CreateImages: signed });
+    await call({ fn: uploadImageAction.run, ctx: makeContext({ props: { image: { filename: 'download.bin', data } } }) });
+    expect(businessCalls(calls)[0].variables).toMatchObject({ input: [{ contentType }] });
+  });
+
+  it('refuses a file that is not an image before asking Bettermode for anything', async () => {
+    const calls = stubGraphql({});
+    await expect(
+      call({
+        fn: uploadImageAction.run,
+        ctx: makeContext({ props: { image: { filename: 'notes.png', data: Buffer.from('<html>not an image</html>') } } }),
+      })
+    ).rejects.toThrow('"notes.png" is not a JPG, PNG, GIF or WebP image');
+    expect(businessCalls(calls)).toHaveLength(0);
+  });
+
+  it('says why the storage refused the file', async () => {
+    stubGraphql({
+      CreateImages: signed,
+      Upload: { status: 403, body: '<Error><Code>EntityTooLarge</Code><Message>Your proposed upload exceeds the maximum allowed size</Message></Error>' },
+    });
+    await expect(
+      call({ fn: uploadImageAction.run, ctx: makeContext({ props: { image: { filename: 'big.png', data: PNG } } }) })
+    ).rejects.toThrow("Bettermode's file storage refused the upload (HTTP 403): Your proposed upload exceeds the maximum allowed size");
+  });
+
+  it('does not send the file to an address that is not https', async () => {
+    const calls = stubGraphql({ CreateImages: { createImages: [{ ...signed.createImages[0], signedUrl: 'http://10.0.0.5/bucket' }] } });
+    await expect(
+      call({ fn: uploadImageAction.run, ctx: makeContext({ props: { image: { filename: 'photo.png', data: PNG } } }) })
+    ).rejects.toThrow('not https');
+    expect(businessCalls(calls).some((item) => item.operation === 'Upload')).toBe(false);
   });
 });

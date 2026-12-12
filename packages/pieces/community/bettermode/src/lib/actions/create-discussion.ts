@@ -30,7 +30,7 @@ export const createDiscussionAction = createAction({
     }),
     content: Property.LongText({
       displayName: 'Content',
-      description: 'Plain text or HTML.',
+      description: 'Plain text or HTML. To show an image, add the Image HTML of an Upload Image step.',
       placeholder: '<p>Share the details here.</p>',
       required: true,
     }),

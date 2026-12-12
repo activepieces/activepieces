@@ -326,6 +326,66 @@ export async function bettermodeQuery({
   }
 }
 
+export async function uploadToSignedUrl({
+  signedUrl,
+  fields,
+  contentType,
+  fileName,
+  data,
+}: {
+  signedUrl: string;
+  fields: string;
+  contentType: string;
+  fileName: string;
+  data: Buffer;
+}): Promise<void> {
+  if (!signedUrl.startsWith('https://')) {
+    throw new Error('Bettermode returned an upload address that is not https, so the file was not uploaded.');
+  }
+  const form = new FormData();
+  for (const [key, value] of Object.entries(parseUploadFields(fields))) {
+    form.append(key, String(value));
+  }
+  form.append('Content-Type', contentType);
+  form.append('file', new Blob([new Uint8Array(data)], { type: contentType }), fileName);
+  try {
+    await httpClient.sendRequest({
+      method: HttpMethod.POST,
+      url: signedUrl,
+      body: form,
+      responseType: 'text',
+      timeout: UPLOAD_TIMEOUT_MS,
+      followRedirects: false,
+      redactBodyInErrors: true,
+    });
+  } catch (error) {
+    const httpResponse = readHttpErrorResponse(error);
+    if (httpResponse === undefined) {
+      throw error;
+    }
+    const reason = typeof httpResponse.body === 'string' ? /<Message>([^<]*)<\/Message>/.exec(httpResponse.body)?.[1] : undefined;
+    throw new BettermodeApiError({
+      message: `Bettermode's file storage refused the upload (HTTP ${httpResponse.status})${reason === undefined ? '' : `: ${reason}`}`,
+      status: httpResponse.status,
+      code: null,
+      responseBody: httpResponse.body,
+    });
+  }
+}
+
+function parseUploadFields(fields: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fields);
+  } catch {
+    parsed = null;
+  }
+  if (!isRecord(parsed)) {
+    throw new Error('Bettermode returned upload instructions that could not be read, so the file was not uploaded.');
+  }
+  return parsed;
+}
+
 export function readPath({ value, path }: { value: unknown; path: string[] }): unknown {
   let current: unknown = value;
   for (const key of path) {
@@ -475,6 +535,7 @@ const HOSTNAME_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\
 const MAX_RETRIES = 2;
 const RETRY_DELAYS_MS = [2000, 4000];
 const REQUEST_TIMEOUT_MS = 30000;
+const UPLOAD_TIMEOUT_MS = 120000;
 
 const STATUS_MESSAGES: Record<number, string> = {
   400: 'Bettermode rejected the request as invalid',

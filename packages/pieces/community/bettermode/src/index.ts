@@ -45,10 +45,17 @@ import {
   listSpacesAction,
   removeMemberFromSpaceAction,
 } from './lib/actions/ai/spaces';
+import { addSpaceMemberAction } from './lib/actions/add-space-member';
 import { assignBadgeAction } from './lib/actions/assign-badge';
 import { createDiscussionAction } from './lib/actions/create-discussion';
+import { createPostInSpaceAction } from './lib/actions/create-post';
 import { createQuestionAction } from './lib/actions/create-question';
+import { inviteMemberAction } from './lib/actions/invite-member';
+import { removeSpaceMemberAction } from './lib/actions/remove-space-member';
 import { revokeBadgeAction } from './lib/actions/revoke-badge';
+import { sendMessageToMemberAction } from './lib/actions/send-message-to-member';
+import { uploadFileAction } from './lib/actions/upload-file';
+import { uploadImageAction } from './lib/actions/upload-image';
 import { bettermodeCustomApiCall } from './lib/actions/custom-api-call';
 import { bettermodeAuth } from './lib/auth';
 import { newMemberTrigger } from './lib/triggers/new-member';
@@ -69,6 +76,13 @@ export const bettermode = createPiece({
     createQuestionAction,
     assignBadgeAction,
     revokeBadgeAction,
+    createPostInSpaceAction,
+    addSpaceMemberAction,
+    removeSpaceMemberAction,
+    inviteMemberAction,
+    sendMessageToMemberAction,
+    uploadImageAction,
+    uploadFileAction,
     getCurrentMemberAction,
     getNetworkAction,
     listSpacesAction,

@@ -71,13 +71,16 @@ async function fetchRecentReplies({
   auth: BettermodeCredentials;
   spaceIds: string[];
 }) {
-  const active = await bettermodeQuery({
+  const data = await bettermodeQuery({
     auth,
-    query: `query PollActivePosts($limit: Int!, $spaceIds: [ID!], $orderBy: PostListOrderByEnum, $reverse: Boolean) {
+    query: `query PollReplies($limit: Int!, $spaceIds: [ID!], $orderBy: PostListOrderByEnum, $reverse: Boolean) {
   posts(limit: $limit, spaceIds: $spaceIds, orderBy: $orderBy, reverse: $reverse) {
     nodes {
-      id
-      repliesCount
+      replies(limit: ${REPLIES_PER_POST}, orderBy: createdAt, reverse: true) {
+        nodes {
+${POST_FIELDS}
+        }
+      }
     }
   }
 }`,
@@ -88,34 +91,9 @@ async function fetchRecentReplies({
       reverse: true,
     },
   });
-  const postIds = bettermodeMap
-    .records(readPath({ value: active, path: ['posts', 'nodes'] }))
-    .filter((node) => typeof node['repliesCount'] !== 'number' || node['repliesCount'] > 0)
-    .map((node) => node['id'])
-    .filter((id): id is string => typeof id === 'string');
-  if (postIds.length === 0) {
-    return { items: [], next_cursor: null, has_more: false };
-  }
-  const declarations = postIds.map((_, index) => `$p${index}: ID!`).join(', ');
-  const selections = postIds
-    .map(
-      (_, index) => `  r${index}: replies(postId: $p${index}, limit: ${REPLIES_PER_POST}, orderBy: createdAt, reverse: true) {
-    nodes {
-${POST_FIELDS}
-    }
-  }`
-    )
-    .join('\n');
-  const variables = Object.fromEntries(postIds.map((id, index) => [`p${index}`, id]));
-  const data = await bettermodeQuery({
-    auth,
-    query: `query PollReplies(${declarations}) {
-${selections}
-}`,
-    variables,
-  });
-  const replies = postIds
-    .flatMap((_, index) => bettermodeMap.records(readPath({ value: data, path: [`r${index}`, 'nodes'] })))
+  const replies = bettermodeMap
+    .records(readPath({ value: data, path: ['posts', 'nodes'] }))
+    .flatMap((post) => bettermodeMap.records(readPath({ value: post, path: ['replies', 'nodes'] })))
     .map((node) => bettermodeMap.post(node))
     .sort((left, right) => (Date.parse(right.created_at ?? '') || 0) - (Date.parse(left.created_at ?? '') || 0));
   return { items: replies, next_cursor: null, has_more: false };
