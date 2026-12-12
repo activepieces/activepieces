@@ -1,5 +1,6 @@
 {
   "AI-powered engineering assistant for automating development tasks, code generation, and technical conversations.": "Assistant d'ingénierie propulsé par l'IA pour automatiser les tâches de développement, la génération de code et les conversations techniques.",
+  "API Key": "Clé API",
   "Your Devin API key (used in the Authorization header).": "Votre clé API Devin (utilisée dans l'en-tête Authorization header).",
   "Create Session": "Créer une session",
   "Get Session Details": "Obtenir les détails de la session",
