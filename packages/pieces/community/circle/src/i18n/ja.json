@@ -1,5 +1,6 @@
 {
   "Circle.so is a platform for creating and managing communities.": "CircleCI は、コミュニティを作成および管理するためのプラットフォームです。",
+  "API Token": "APIトークン",
   "In Circle, open **Developers > Tokens**, create an **Admin V2** token and paste it here.": "Circle で **Developers > Tokens** を開き、**Admin V2** トークンを作成してここに貼り付けてください。",
   "Create Post": "投稿を作成",
   "Create Comment": "コメントを作成",
@@ -62,6 +63,9 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "Weekly community update": "毎週のコミュニティ更新",
+  "2026-12-01 09:00": "2026-12-01 09:00",
+  "member@example.com": "member@example.com",
   "Draft": "下書き",
   "Published": "公開済み",
   "Scheduled": "スケジュール済み",
