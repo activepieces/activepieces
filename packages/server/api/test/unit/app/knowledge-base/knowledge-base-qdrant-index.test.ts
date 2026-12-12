@@ -7,11 +7,16 @@ const mockDbQuery = vi.fn()
 const mockEntityQuery = vi.fn()
 const mockPgvectorSearch = vi.fn()
 
-function respond({ method, url, body }: { method: string, url: string, body?: unknown }) {
+const rejectionInterceptors: ((error: unknown) => unknown)[] = []
+
+async function respond({ method, url, body }: { method: string, url: string, body?: unknown }) {
     requests.push({ method, url, body })
     const failure = failures.get(`${method} ${url}`)
     if (failure !== undefined) {
-        return Promise.reject(failure)
+        rejectionInterceptors.forEach((interceptor) => {
+            Promise.resolve(interceptor(failure)).catch(() => undefined)
+        })
+        throw failure
     }
     return Promise.resolve({ data: responses.get(`${method} ${url}`) ?? { result: {} } })
 }
@@ -24,6 +29,9 @@ vi.mock('@activepieces/server-utils', async (importOriginal) => ({
             put: (url: string, body: unknown) => respond({ method: 'PUT', url, body }),
             post: (url: string, body: unknown) => respond({ method: 'POST', url, body }),
             patch: (url: string, body: unknown) => respond({ method: 'PATCH', url, body }),
+            interceptors: { response: { use: (_onFulfilled: unknown, onRejected: (error: unknown) => unknown) => {
+                rejectionInterceptors.push(onRejected)
+            } } },
         }),
     },
 }))
@@ -61,6 +69,15 @@ async function loadIndex() {
     return qdrantKnowledgeBaseIndex
 }
 
+async function loadFilledIndex() {
+    const index = await loadIndex()
+    await index.ensure(silentLog())
+    await vi.waitFor(() => expect(requests.some((request) => request.method === 'GET' && request.url === COLLECTION)).toBe(true))
+    await new Promise((resolve) => setImmediate(resolve))
+    requests.length = 0
+    return index
+}
+
 function requestsTo(suffix: string) {
     return requests.filter((request) => request.url.startsWith(`${COLLECTION}${suffix}`))
 }
@@ -76,6 +93,7 @@ function pointsOf(request: { body?: unknown }): { id: string }[] {
 beforeEach(() => {
     vi.resetModules()
     requests.length = 0
+    rejectionInterceptors.length = 0
     responses.clear()
     failures.clear()
     mockDbQuery.mockReset()
@@ -88,7 +106,7 @@ beforeEach(() => {
 describe('qdrantKnowledgeBaseIndex.search', () => {
     it('limits the query to the project and its files, and to the current model or unstamped chunks', async () => {
         responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [] } })
-        const index = await loadIndex()
+        const index = await loadFilledIndex()
 
         await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1', 'file-2'], queryEmbedding: [0.1, 0.2], limit: 3, embeddedWith: 'key:model' })
 
@@ -115,7 +133,7 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
             { id: 'chunk-a', content: 'A', metadata: {}, chunkIndex: 0 },
             { id: 'chunk-b', content: 'B', metadata: {}, chunkIndex: 1 },
         ])
-        const index = await loadIndex()
+        const index = await loadFilledIndex()
 
         const hits = await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
 
@@ -132,6 +150,19 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
 
         expect(hits.map((hit) => hit.content)).toEqual(['A'])
         expect(requestsTo('/points/query')).toEqual([])
+    })
+
+    it('goes back to pgvector when the collection disappears', async () => {
+        failures.set(`POST ${COLLECTION}/points/query`, Object.assign(new Error('not found'), { isAxiosError: true, response: { status: 404 } }))
+        mockPgvectorSearch.mockResolvedValue([])
+        const index = await loadFilledIndex()
+        const query = { projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 }
+
+        await expect(index.search(query)).rejects.toThrow('not found')
+        await index.search(query)
+
+        expect(requestsTo('/points/query')).toHaveLength(1)
+        expect(mockPgvectorSearch).toHaveBeenCalledTimes(1)
     })
 
     it('does not call Qdrant when no file is asked for', async () => {

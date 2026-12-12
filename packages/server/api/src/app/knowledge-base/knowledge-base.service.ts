@@ -306,6 +306,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
              WHERE kbc."projectId" = ANY($1::varchar[]) AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
             [[...embedderByProject.keys()]],
         )
+        const stampFailures: string[] = []
         for (const { projectId, knowledgeBaseFileId } of unstampedFiles) {
             const embedder = embedderByProject.get(projectId)
             if (isNil(embedder)) {
@@ -321,6 +322,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             }))
             if (!isNil(error)) {
                 log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not stamp the file with its embedding model')
+                stampFailures.push(knowledgeBaseFileId)
             }
         }
         const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
@@ -343,7 +345,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         }
         return {
             reembedded: outcomes.reduce((sum, outcome) => sum + outcome.count, 0),
-            failed: outcomes.filter((outcome) => outcome.failed).length,
+            failed: outcomes.filter((outcome) => outcome.failed).length + stampFailures.length,
         }
     },
 

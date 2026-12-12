@@ -75,6 +75,19 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const stamped = `${key.id}:text-embedding-3-small`
         expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, embeddedWith: stamped })).toBe(1)
     })
+
+    it('copies existing embeddings into a new collection, then answers from it', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.'] })
+        await fetch(`${QDRANT_URL}/collections/${COLLECTION}`, { method: 'DELETE' })
+
+        await knowledgeBaseVectorIndex().ensure(app.log)
+
+        await vi.waitFor(async () => expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2), { timeout: 10_000 })
+        await vi.waitFor(async () => expect(await collectionMetadata()).toEqual({ backfilled: true }), { timeout: 10_000 })
+        const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 1 })
+        expect(results.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+    })
 })
 
 function vectorFor(text: string): number[] {
@@ -108,4 +121,10 @@ async function qdrant({ path, body }: { path: string, body: unknown }): Promise<
         body: JSON.stringify(body),
     })
     return response.json()
+}
+
+async function collectionMetadata(): Promise<unknown> {
+    const response = await fetch(`${QDRANT_URL}/collections/${COLLECTION}`)
+    const body: { result: { config: { metadata?: unknown } } } = await response.json()
+    return body.result.config.metadata
 }

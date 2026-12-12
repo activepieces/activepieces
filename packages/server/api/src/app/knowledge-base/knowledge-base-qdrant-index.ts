@@ -16,14 +16,45 @@ import type { KnowledgeBaseVectorIndex, SyncFileParams, VectorSearchHit } from '
 let httpClient: AxiosInstance | null = null
 let collectionReady: Promise<void> | null = null
 let backfilled = false
+let backfillRun: Promise<void> | null = null
+let lastBackfillStart = 0
+const filesBeingRepaired = new Set<string>()
 
 function qdrant(): AxiosInstance {
-    httpClient ??= safeHttp.createAxios({
-        baseURL: system.getOrThrow(AppSystemProp.QDRANT_URL),
-        timeout: REQUEST_TIMEOUT_MS,
-        headers: apiKeyHeader(system.get(AppSystemProp.QDRANT_API_KEY)),
-    })
+    if (isNil(httpClient)) {
+        httpClient = safeHttp.createAxios({
+            baseURL: system.getOrThrow(AppSystemProp.QDRANT_URL),
+            timeout: REQUEST_TIMEOUT_MS,
+            headers: apiKeyHeader(system.get(AppSystemProp.QDRANT_API_KEY)),
+        })
+        httpClient.interceptors.response.use(undefined, (error: unknown) => {
+            if (isAxiosError(error) && error.response?.status === NOT_FOUND) {
+                forgetCollection()
+            }
+            return Promise.reject(error)
+        })
+    }
     return httpClient
+}
+
+function forgetCollection(): void {
+    collectionReady = null
+    backfilled = false
+    lastBackfillStart = 0
+}
+
+function startBackfill(log: FastifyBaseLogger): void {
+    if (!isNil(backfillRun) || Date.now() - lastBackfillStart < BACKFILL_RETRY_INTERVAL_MS) {
+        return
+    }
+    lastBackfillStart = Date.now()
+    backfillRun = backfill(log)
+        .catch((error: unknown) => {
+            log.warn({ error }, '[qdrantKnowledgeBaseIndex#startBackfill] Could not copy existing knowledge base embeddings into Qdrant yet, so searches use pgvector and the copy is retried')
+        })
+        .finally(() => {
+            backfillRun = null
+        })
 }
 
 function apiKeyHeader(apiKey: string | undefined): Record<string, string> {
@@ -144,21 +175,27 @@ async function syncFile(params: SyncFileParams): Promise<void> {
         return
     }
     const { projectId, knowledgeBaseFileId } = params
-    const log = system.globalLogger()
-    setImmediate(() => {
-        transaction((entityManager: EntityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId })).catch((repairError: unknown) => {
-            log.warn({ error: repairError, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[qdrantKnowledgeBaseIndex#syncFile] Could not bring Qdrant back in line with Postgres after a failed write')
+    if (!filesBeingRepaired.has(knowledgeBaseFileId)) {
+        filesBeingRepaired.add(knowledgeBaseFileId)
+        const log = system.globalLogger()
+        setImmediate(() => {
+            transaction((entityManager: EntityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId }))
+                .catch((repairError: unknown) => {
+                    log.warn({ error: repairError, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[qdrantKnowledgeBaseIndex#syncFile] Could not bring Qdrant back in line with Postgres after a failed write')
+                })
+                .finally(() => {
+                    filesBeingRepaired.delete(knowledgeBaseFileId)
+                })
         })
-    })
+    }
     throw error
 }
 
 export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
     async ensure(log) {
+        forgetCollection()
         await ensureCollection()
-        backfill(log).catch((error: unknown) => {
-            log.error({ error }, '[qdrantKnowledgeBaseIndex#ensure] Could not copy existing knowledge base embeddings into Qdrant, so searches use pgvector until the next restart')
-        })
+        startBackfill(log)
     },
 
     syncFile,
@@ -174,8 +211,8 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         if (knowledgeBaseFileIds.length === 0) {
             return []
         }
-        await ensureCollection()
-        if (!await isBackfilled()) {
+        if (!backfilled) {
+            startBackfill(system.globalLogger())
             return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith })
         }
         const filter = fileFilter({ projectId, knowledgeBaseFileIds })
@@ -207,6 +244,8 @@ const REQUEST_TIMEOUT_MS = 30_000
 const BACKFILL_LOCK_KEY = 'knowledge_base_qdrant_backfill'
 const BACKFILL_LOCK_TIMEOUT_SECONDS = 600
 const CONFLICT = 409
+const NOT_FOUND = 404
+const BACKFILL_RETRY_INTERVAL_MS = 60_000
 
 type QdrantResponse<T> = {
     result: T
