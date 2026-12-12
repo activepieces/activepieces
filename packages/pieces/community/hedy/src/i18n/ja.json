@@ -1,5 +1,6 @@
 {
   "AI-powered meeting intelligence – be the brightest person in the room.": "AIを活用した会議インテリジェンスは、部屋の中で最も明るい人になります。",
+  "Connection": "接続",
   "API Key": "API キー",
   "Region": "地域",
   "Generate an API key from your Hedy dashboard under Settings → API, then paste the key here (it begins with `hedy_live_`).": "Hedy ダッシュボードから API キーを生成するには、設定 → API を選択し、ここにキーを貼り付けます (`hedy_live_`で始まります)。",
