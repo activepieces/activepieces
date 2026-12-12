@@ -44,7 +44,7 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     await piecesPage.installArchive(privatePiece.archive);
     const installed = await privatePiece.trackInstalled();
     expect(installed).toMatchObject({ name: privatePiece.name, version: privatePiece.version, pieceType: 'CUSTOM', packageType: 'ARCHIVE' });
-    await expect(piecesPage.pieceRow(privatePiece.name)).toBeVisible();
+    await expect(piecesPage.pieceRow(privatePiece.displayName)).toBeVisible();
 
     const { webhookUrl } = await privatePiece.seedFlow({ template: privateEcho });
     const value = randomInt(1, 1_000_000);
