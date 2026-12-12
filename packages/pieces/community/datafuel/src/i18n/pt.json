@@ -1,4 +1,5 @@
 {
+  "API Key": "Chave de API",
   "You can obtain API key from [Settings](https://app.datafuel.dev/account/api_key).": "Você pode obter a chave de API de [Settings](https://app.datafuel.dev/account/api_key).",
   "Crawl Website": "Site Rastejante",
   "Get Scrape Result": "Obter resultado do Scrape",
