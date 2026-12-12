@@ -1,5 +1,6 @@
 {
   "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.": "以隐私为中心的网站分析。查询您的网站流量，管理网站和事件，并生成自定义报告。",
+  "API Token": "API Token",
   "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ": "\n要创建 API token：\n1. 前往 [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. 点击 **Create new**\n3. 为你的 token 命名并设置权限（Admin、Read Only，或 site-specific）\n4. 点击 **Save changes**\n5. 复制你的 API token — 离开后你将无法再次获取它\n  ",
   "List Sites": "站点列表",
   "Get Site": "获取站点",
