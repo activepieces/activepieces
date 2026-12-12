@@ -23,7 +23,7 @@ async function decreaseRecordCount({ manager, tableId, count }: DecreaseRecordCo
 }
 
 async function insertRows({ manager, tableId, fieldIds, returnFields, rows }: InsertRowsParams): Promise<DataRow[]> {
-    const inserted = manager.createQueryBuilder()
+    const insertQuery = manager.createQueryBuilder()
         .insert()
         .into(sqlNames.dataTablePath(tableId), [ID_COLUMN, ...fieldIds.map((fieldId) => sqlNames.fieldName(fieldId))])
         .values(rows.map((row) => ({
@@ -32,7 +32,7 @@ async function insertRows({ manager, tableId, fieldIds, returnFields, rows }: In
         })))
         .returning('*')
     return selectRows({ manager, source: INSERTED_ROWS, fields: returnFields })
-        .addCommonTableExpression(inserted, INSERTED_ROWS)
+        .addCommonTableExpression(insertQuery, INSERTED_ROWS)
         .getRawMany<DataRow>()
 }
 
@@ -62,14 +62,14 @@ async function updateRows({ manager, tableId, fields, rows }: UpdateRowsParams):
     const columnAssignments = writtenFields.map((field, index) => `${sqlNames.field(field.id)} = ${setExpressions[index]}`).join(', ')
     const currentColumnValuesTuple = currentColumnValues.join(', ')
     const setExpressionsTuple = setExpressions.join(', ')
-    const changed = `UPDATE ${sqlNames.dataTable(tableId)} AS ${UPDATE_TARGET}
+    const updateSql = `UPDATE ${sqlNames.dataTable(tableId)} AS ${UPDATE_TARGET}
         SET ${columnAssignments}, "updated" = now()
         FROM jsonb_array_elements(CAST(:rows AS jsonb)) AS ${UPDATE_INPUT}(${UPDATE_INPUT_RECORD})
         WHERE ${UPDATE_TARGET}."id" = ${UPDATE_INPUT}.${UPDATE_INPUT_RECORD} ->> 'id'
           AND (${currentColumnValuesTuple}, NULL) IS DISTINCT FROM (${setExpressionsTuple}, NULL)
         RETURNING ${UPDATE_TARGET}.*`
     return selectRows({ manager, source: CHANGED_ROWS, fields })
-        .addCommonTableExpression(changed, CHANGED_ROWS)
+        .addCommonTableExpression(updateSql, CHANGED_ROWS)
         .setParameters({
             rows: JSON.stringify(rows),
             ...Object.fromEntries(writtenFields.map((field, index) => [fieldIdParameterNames[index], field.id])),
@@ -87,13 +87,13 @@ async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): 
 }
 
 async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
-    const deleted = manager.createQueryBuilder()
+    const deleteQuery = manager.createQueryBuilder()
         .delete()
         .from(sqlNames.dataTablePath(tableId))
         .where('"id" = ANY(CAST(:recordIds AS varchar[]))', { recordIds })
         .returning('*')
     const rows = await selectRows({ manager, source: DELETED_ROWS, fields: [] })
-        .addCommonTableExpression(deleted, DELETED_ROWS)
+        .addCommonTableExpression(deleteQuery, DELETED_ROWS)
         .getRawMany<DataRow>()
     return rows.map((row) => row.id)
 }
