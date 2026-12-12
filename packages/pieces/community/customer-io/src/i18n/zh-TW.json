@@ -1,5 +1,6 @@
 {
   "Create personalized journeys across all channels with our customer engagement platform.": "Create personalized journeys across all channels with our customer engagement platform.",
+  "Connection": "连接",
   "Region": "Region",
   "Site ID": "Site ID",
   "Tracking API Key": "追蹤 API 金鑰",
@@ -39,6 +40,8 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最长为流程上限（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "jane@example.com": "jane@example.com",
+  "purchased": "已購買",
   "Key-Value Pairs": "鍵值對",
   "JSON": "JSON",
   "GET": "获取",
@@ -63,6 +66,7 @@
   "Only events from this campaign. The ID is in the campaign's URL.": "僅限此活動中的事件。ID 位於該活動的 URL 中。",
   "Only events from this one campaign message (action).": "僅限此單一活動訊息（動作）的事件。",
   "Only start a run when the recipient's email is at this domain.": "只有當收件者的電子郵件位於此網域時才啟動執行。",
+  "example.com": "example.com",
   "Customer — Subscribed": "Customer — 已訂閱",
   "Customer — Unsubscribed": "Customer — 已取消訂閱",
   "Customer — Preferences Changed": "Customer — 偏好設定已變更",
