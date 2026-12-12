@@ -1,4 +1,5 @@
 {
+  "AgentX API Key": "AgentX APIキー",
   "**Enter your AgentX API Key**\n---\n### How to obtain your API key\n1. Visit [AgentX](https://www.agentx.so/) and log in.\n2. Click on your avatar (bottom-left corner).\n3. Copy your API Key from the popup window.\n4. Paste it here.\n\n": "**Enter your AgentX API Key**\n---\n### How to obtain your API key\n1. Visit [AgentX](https://www.agentx.so/) and log in.\n2. Click on your avatar (bottom-left corner).\n3. Copy your API Key from the popup window.\n4. Paste it here.\n\n",
   "Create Conversation With Single Agent": "単一のエージェントで会話を作成",
   "Send Message to Existing Conversation": "既存の会話にメッセージを送信",
