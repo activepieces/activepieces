@@ -1,4 +1,5 @@
 {
+  "Bolna AI API Key": "Bolna AI API 密钥",
   "\nTo get your API Key:\n\n1. Login to the dashboard at https://platform.bolna.ai\n2. Navigate to Developers tab from the left menu bar after login\n3. Click the button Generate a new API Key to generate a key\n4. Get your API Key\n": "\n获取你的 API Key：\n\n1. 登录到 https://platform.bolna.ai 的仪表板\n2. 登录后，从左侧菜单栏进入 Developers 选项卡\n3. 点击 Generate a new API Key 按钮生成一个密钥\n4. 获取你的 API Key\n",
   "Make Phone Call": "拨打电话",
   "Custom API Call": "自定义 API 呼叫",
