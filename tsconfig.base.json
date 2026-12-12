@@ -1371,6 +1371,9 @@
       "@activepieces/piece-supabase": [
         "packages/pieces/community/supabase/src/index.ts"
       ],
+      "@activepieces/piece-supacrm": [
+        "packages/pieces/community/supacrm/src/index.ts"
+      ],
       "@activepieces/piece-supadata": [
         "packages/pieces/community/supadata/src/index.ts"
       ],
