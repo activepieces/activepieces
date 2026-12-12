@@ -20,6 +20,7 @@ import { useIsomorphicLayoutEffect as useLayoutEffect } from '@/components/custo
 import { useValueAsRef } from '@/components/custom/data-grid/hooks/use-value-as-ref';
 import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 
 interface DataGridProps<TData extends RowData>
   extends ReturnType<typeof useDataGrid<TData>> {
@@ -358,7 +359,12 @@ function DataGridLoadingRow<TData extends RowData>({
         .map((column) => (
           <div
             key={column.id}
-            className="flex shrink-0 items-center border-e border-b bg-gray-1 px-2"
+            className={cn(
+              'flex shrink-0 items-center border-b bg-gray-1 px-2',
+              {
+                'border-e': column.id !== 'select',
+              },
+            )}
             style={{ width: dataGridColumnLayout.getColumnSizeVar(column.id) }}
           >
             <Skeleton className="h-3 w-2/3" />
