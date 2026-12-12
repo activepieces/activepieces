@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "构建和部署 AI驱动的工作流和代理人。",
+  "API Key": "API 密钥",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "您的 API 密钥可以在 AirOps 帐户的 **工作区设置** 部分找到。",
   "Run Workflow": "运行工作流",
   "Run Workflow (Async)": "运行 Workflow (Async)",
