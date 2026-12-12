@@ -30,6 +30,19 @@ vi.mock('../../../../src/app/helper/system/system', () => ({
     system: {
         get: () => undefined,
         getOrThrow: () => 'http://qdrant:6333',
+        globalLogger: () => silentLog(),
+    },
+}))
+
+vi.mock('../../../../src/app/database/redis-connections', () => ({
+    distributedLock: () => ({ runExclusive: ({ fn }: { fn: () => Promise<unknown> }) => fn() }),
+}))
+
+const backgroundWork: Promise<unknown>[] = []
+
+vi.mock('../../../../src/app/helper/promise-handler', () => ({
+    rejectedPromiseHandler: (promise: Promise<unknown>) => {
+        backgroundWork.push(promise)
     },
 }))
 
@@ -49,6 +62,7 @@ function requestsTo(suffix: string) {
 beforeEach(() => {
     vi.resetModules()
     requests.length = 0
+    backgroundWork.length = 0
     responses.clear()
     mockDbQuery.mockReset()
     mockEntityQuery.mockReset()
@@ -139,13 +153,14 @@ describe('qdrantKnowledgeBaseIndex.syncFile', () => {
 })
 
 describe('qdrantKnowledgeBaseIndex.ensure', () => {
-    it('creates a missing collection with tenant indexes and copies every embedded file into it once', async () => {
+    it('creates a missing collection with tenant indexes, then copies every embedded file into it in the background', async () => {
         responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
         responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
         mockDbQuery.mockResolvedValue([])
         const index = await loadIndex()
 
         await index.ensure(silentLog())
+        await Promise.all(backgroundWork)
 
         expect(requestsTo('').map((request) => `${request.method} ${request.url}`)).toEqual([
             `GET ${COLLECTION}/exists`,
@@ -165,6 +180,7 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
         const index = await loadIndex()
 
         await index.ensure(silentLog())
+        await Promise.all(backgroundWork)
 
         expect(mockDbQuery).not.toHaveBeenCalled()
         expect(requests.some((request) => request.method === 'PATCH')).toBe(false)

@@ -395,9 +395,9 @@ through the MCP server. See [Tool Search](/mcp/tool-search) for how it works.
 Agent [knowledge](/agents/knowledge) files are searched with `pgvector` in
 Postgres by default. Set `AP_QDRANT_URL` to search them with
 [Qdrant](https://qdrant.tech) instead. Postgres still stores every chunk and
-`pgvector` is still required. On startup the app creates the
-`activepieces_knowledge_base_chunks` collection and copies existing embeddings
-into it once.
+`pgvector` is still required. Qdrant 1.15 or later is needed. On startup the
+app creates the `activepieces_knowledge_base_chunks` collection and copies
+existing embeddings into it once, in the background.
 
 | Variable | Description | Default |
 |---|---|---|

@@ -2,12 +2,15 @@ import { createHash } from 'node:crypto'
 import { isNil } from '@activepieces/core-utils'
 import { EMBEDDING_DIMENSIONS, safeHttp } from '@activepieces/server-utils'
 import { AxiosInstance } from 'axios'
+import { FastifyBaseLogger } from 'fastify'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
+import { distributedLock } from '../database/redis-connections'
+import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
-import type { KnowledgeBaseVectorIndex, VectorSearchHit } from './knowledge-base-vector-index'
+import type { KnowledgeBaseVectorIndex, SyncFileParams, VectorSearchHit } from './knowledge-base-vector-index'
 
 let httpClient: AxiosInstance | null = null
 let collectionReady = false
@@ -36,6 +39,29 @@ async function ensureCollection(): Promise<void> {
     await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
     await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'knowledgeBaseFileId', field_schema: 'keyword' })
     collectionReady = true
+    const log = system.globalLogger()
+    rejectedPromiseHandler(backfillOnce(log), log)
+}
+
+async function backfillOnce(log: FastifyBaseLogger): Promise<void> {
+    await distributedLock(log).runExclusive({
+        key: BACKFILL_LOCK_KEY,
+        timeoutInSeconds: BACKFILL_LOCK_TIMEOUT_SECONDS,
+        fn: async () => {
+            const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${COLLECTION}`)
+            if (data.result.config.metadata?.backfilled === true) {
+                return
+            }
+            const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
+                'SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE embedding IS NOT NULL',
+            )
+            for (const { projectId, knowledgeBaseFileId } of files) {
+                await transaction((entityManager) => syncFile({ entityManager, projectId, knowledgeBaseFileId }))
+            }
+            await qdrant().patch(`/collections/${COLLECTION}`, { metadata: { backfilled: true } })
+            log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfillOnce] Copied existing knowledge base embeddings into Qdrant')
+        },
+    })
 }
 
 function pointIdOf(chunkId: string): string {
@@ -67,49 +93,39 @@ function parseVector(embedding: string): number[] {
     return parsed
 }
 
+async function syncFile({ entityManager, projectId, knowledgeBaseFileId }: SyncFileParams): Promise<void> {
+    await entityManager.getRepository(KnowledgeBaseFileEntity)
+        .createQueryBuilder('file')
+        .setLock('pessimistic_write')
+        .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
+        .getOne()
+    const chunks: IndexedChunkRow[] = await entityManager.query(
+        `SELECT id, embedding::text AS embedding, "embeddedWith" FROM knowledge_base_chunk
+         WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND embedding IS NOT NULL`,
+        [projectId, knowledgeBaseFileId],
+    )
+    await ensureCollection()
+    const points = chunks.map((chunk) => ({
+        id: pointIdOf(chunk.id),
+        vector: parseVector(chunk.embedding),
+        payload: { projectId, knowledgeBaseFileId, chunkId: chunk.id, embeddedWith: chunk.embeddedWith },
+    }))
+    for (let start = 0; start < points.length; start += UPSERT_BATCH_SIZE) {
+        await qdrant().put(`/collections/${COLLECTION}/points?wait=true`, { points: points.slice(start, start + UPSERT_BATCH_SIZE) })
+    }
+    const filter = fileFilter({ projectId, knowledgeBaseFileIds: [knowledgeBaseFileId] })
+    await qdrant().post(`/collections/${COLLECTION}/points/delete?wait=true`, {
+        filter: { ...filter, must_not: [{ has_id: points.map((point) => point.id) }] },
+    })
+}
+
 export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
-    async ensure(log) {
+    async ensure() {
         collectionReady = false
         await ensureCollection()
-        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${COLLECTION}`)
-        if (data.result.config.metadata?.backfilled === true) {
-            return
-        }
-        const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
-            'SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE embedding IS NOT NULL',
-        )
-        for (const { projectId, knowledgeBaseFileId } of files) {
-            await transaction((entityManager) => this.syncFile({ entityManager, projectId, knowledgeBaseFileId }))
-        }
-        await qdrant().patch(`/collections/${COLLECTION}`, { metadata: { backfilled: true } })
-        log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#ensure] Copied existing knowledge base embeddings into Qdrant')
     },
 
-    async syncFile({ entityManager, projectId, knowledgeBaseFileId }) {
-        await entityManager.getRepository(KnowledgeBaseFileEntity)
-            .createQueryBuilder('file')
-            .setLock('pessimistic_write')
-            .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
-            .getOne()
-        const chunks: IndexedChunkRow[] = await entityManager.query(
-            `SELECT id, embedding::text AS embedding, "embeddedWith" FROM knowledge_base_chunk
-             WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND embedding IS NOT NULL`,
-            [projectId, knowledgeBaseFileId],
-        )
-        await ensureCollection()
-        const points = chunks.map((chunk) => ({
-            id: pointIdOf(chunk.id),
-            vector: parseVector(chunk.embedding),
-            payload: { projectId, knowledgeBaseFileId, chunkId: chunk.id, embeddedWith: chunk.embeddedWith },
-        }))
-        for (let start = 0; start < points.length; start += UPSERT_BATCH_SIZE) {
-            await qdrant().put(`/collections/${COLLECTION}/points?wait=true`, { points: points.slice(start, start + UPSERT_BATCH_SIZE) })
-        }
-        const filter = fileFilter({ projectId, knowledgeBaseFileIds: [knowledgeBaseFileId] })
-        await qdrant().post(`/collections/${COLLECTION}/points/delete?wait=true`, {
-            filter: { ...filter, must_not: [{ has_id: points.map((point) => point.id) }] },
-        })
-    },
+    syncFile,
 
     async deleteFile({ projectId, knowledgeBaseFileId }) {
         await ensureCollection()
@@ -149,6 +165,8 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
 const COLLECTION = 'activepieces_knowledge_base_chunks'
 const UPSERT_BATCH_SIZE = 100
 const REQUEST_TIMEOUT_MS = 30_000
+const BACKFILL_LOCK_KEY = 'knowledge_base_qdrant_backfill'
+const BACKFILL_LOCK_TIMEOUT_SECONDS = 600
 
 type QdrantResponse<T> = {
     result: T

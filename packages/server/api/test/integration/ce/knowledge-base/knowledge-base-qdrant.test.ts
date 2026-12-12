@@ -1,9 +1,11 @@
+import { AIProviderName } from '@activepieces/core-utils'
 import { FileCompression, FileType } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { transaction } from '../../../../src/app/core/db/transaction'
 import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
-import { createMockFile } from '../../../helpers/mocks'
+import { createMockFile, mockAndSaveAIProvider } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -59,6 +61,21 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(0)
     })
 
+    it('stamps the model on Qdrant points when it stamps unstamped chunks in Postgres', async () => {
+        const ctx = await createTestContext(app)
+        await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI, enabledForChat: true })
+        const [key] = await db.findBy<{ id: string }>('ai_provider', { platformId: ctx.platform.id })
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.'] })
+        const [chunk] = await knowledgeBaseService(app.log).listChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })
+        await db.update('knowledge_base_chunk', chunk.id, { embeddedWith: null })
+        await transaction((entityManager) => knowledgeBaseVectorIndex().syncFile({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+
+        await knowledgeBaseService(app.log).reembedStaleChunks({ platformId: ctx.platform.id })
+
+        const stamped = `${key.id}:text-embedding-3-small`
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, embeddedWith: stamped })).toBe(1)
+    })
+
     it('copies existing embeddings into a new collection when it starts', async () => {
         const ctx = await createTestContext(app)
         const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.'] })
@@ -66,7 +83,7 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
 
         await knowledgeBaseVectorIndex().ensure(silentLog())
 
-        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2)
+        await vi.waitFor(async () => expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2), { timeout: 10_000 })
     })
 })
 
@@ -84,12 +101,13 @@ async function fileWithChunks({ ctx, contents }: { ctx: TestContext, contents: s
     return file
 }
 
-function fileFilter({ projectId, knowledgeBaseFileId }: { projectId: string, knowledgeBaseFileId: string }) {
-    return { must: [{ key: 'projectId', match: { value: projectId } }, { key: 'knowledgeBaseFileId', match: { value: knowledgeBaseFileId } }] }
+function fileFilter({ projectId, knowledgeBaseFileId, embeddedWith }: { projectId: string, knowledgeBaseFileId: string, embeddedWith?: string }) {
+    const must = [{ key: 'projectId', match: { value: projectId } }, { key: 'knowledgeBaseFileId', match: { value: knowledgeBaseFileId } }]
+    return { must: embeddedWith === undefined ? must : [...must, { key: 'embeddedWith', match: { value: embeddedWith } }] }
 }
 
-async function pointCount({ projectId, knowledgeBaseFileId }: { projectId: string, knowledgeBaseFileId: string }): Promise<number> {
-    const response = await qdrant({ path: '/points/count', body: { exact: true, filter: fileFilter({ projectId, knowledgeBaseFileId }) } })
+async function pointCount({ projectId, knowledgeBaseFileId, embeddedWith }: { projectId: string, knowledgeBaseFileId: string, embeddedWith?: string }): Promise<number> {
+    const response = await qdrant({ path: '/points/count', body: { exact: true, filter: fileFilter({ projectId, knowledgeBaseFileId, embeddedWith }) } })
     return response.result.count
 }
 

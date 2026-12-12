@@ -5,7 +5,7 @@ import { SharedV3ProviderOptions } from '@ai-sdk/provider'
 import { EmbeddingModel, embedMany } from 'ai'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { FastifyBaseLogger } from 'fastify'
-import { And, In, IsNull, Not } from 'typeorm'
+import { And, EntityManager, In, IsNull, Not } from 'typeorm'
 import { aiProviderService } from '../ai/ai-provider-service'
 import { aiToolConfigService } from '../ai/ai-tool-config-service'
 import { repoFactory } from '../core/db/repo-factory'
@@ -134,6 +134,14 @@ async function extractTextFromFile(fileBuffer: Buffer, fileName: string): Promis
     return fileBuffer.toString('utf-8')
 }
 
+async function lockFileRow({ entityManager, projectId, knowledgeBaseFileId }: { entityManager: EntityManager, projectId: string, knowledgeBaseFileId: string }): Promise<KnowledgeBaseFile | null> {
+    return entityManager.getRepository(KnowledgeBaseFileEntity)
+        .createQueryBuilder('file')
+        .setLock('pessimistic_write')
+        .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
+        .getOne()
+}
+
 export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     async uploadFile(params: UploadFileParams): Promise<KnowledgeBaseFile> {
         const { projectId, data, fileName, displayName, embedder } = params
@@ -253,6 +261,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 }
                 const embeddings = await embedAll({ texts: pending.map((chunk) => chunk.content), embedFn: embedder.embedFn })
                 await transaction(async (entityManager) => {
+                    await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
                     for (let start = 0; start < pending.length; start += INSERT_BATCH_SIZE) {
                         const batch = pending.slice(start, start + INSERT_BATCH_SIZE)
                         await entityManager.query(
@@ -292,12 +301,20 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             return { reembedded: 0, failed: 0 }
         }
         const current = [[...embedderByProject.keys()], [...embedderByProject.values()].map((embedder) => embedder.embeddedWith)]
+        const stampedFiles: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
+            `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
+             WHERE kbc."projectId" = ANY($1::varchar[]) AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
+            [current[0]],
+        )
         await databaseConnection().query(
             `UPDATE knowledge_base_chunk AS kbc SET "embeddedWith" = current."embeddedWith"
              FROM unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith")
              WHERE kbc."projectId" = current."projectId" AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
             current,
         )
+        for (const { projectId, knowledgeBaseFileId } of stampedFiles) {
+            await transaction((entityManager) => knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId }))
+        }
         const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
              JOIN unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith") ON kbc."projectId" = current."projectId"
@@ -437,11 +454,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         const isFullRestore = chunks.every((chunk) => isNil(chunk.id))
 
         await transaction(async (entityManager) => {
-            const owner = await entityManager.getRepository(KnowledgeBaseFileEntity)
-                .createQueryBuilder('file')
-                .setLock('pessimistic_write')
-                .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
-                .getOne()
+            const owner = await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
             if (isNil(owner)) {
                 throw new ActivepiecesError({
                     code: ErrorCode.ENTITY_NOT_FOUND,
