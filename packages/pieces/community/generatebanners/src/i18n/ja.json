@@ -1,5 +1,6 @@
 {
   "Create banners and social media images from templates.": "テンプレートからバナーやソーシャルメディア画像を作成します。",
+  "Connection": "接続",
   "Public API Key": "パブリック API キー",
   "Shown on your GenerateBanners account page.": "GenerateBanners のアカウントページに表示されます。",
   "Secret API Key": "シークレットAPIキー",
@@ -13,5 +14,8 @@
   "Its fields appear below once you pick one.": "選択すると、そのフィールドが下に表示されます。",
   "JPG": "JPG",
   "PNG": "PNG",
-  "PDF": "PDF"
+  "PDF": "PDF",
+  "Smaller image": "小さい画像",
+  "Lossless image": "ロスレス画像",
+  "Document": "ドキュメント"
 }
