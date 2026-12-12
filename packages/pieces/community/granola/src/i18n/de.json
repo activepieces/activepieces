@@ -1,5 +1,6 @@
 {
   "AI-powered meeting notes — automatically captures and summarizes your meetings.": "AI-gestützte Meetingnotizen — erfasst und fasst Ihre Meetings automatisch zusammen.",
+  "API Key": "API-Schlüssel",
   "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.": "Um Ihren API-Schlüssel zu erhalten:\n1. Öffnen Sie die **Granola Desktop-App.\n2. Gehen Sie zu **Einstellungen > API**.\n3. Klicken Sie auf **API-Schlüssel erstellen**.\n4. Kopieren Sie den Schlüssel und fügen Sie ihn hier ein.\n\n**Notiz:** Sie benötigen einen Business- oder Enterprise-Plan, um API-Schlüssel zu verwenden.",
   "List Notes": "Notizen auflisten",
   "Get Note": "Notiz abrufen",
