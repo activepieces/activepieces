@@ -1,5 +1,6 @@
 {
   "AI Meeting Assistant and Notetaker": "AIミーティングアシスタントとNotetaker",
+  "Connection": "接続",
   "API Key": "API キー",
   "Subdomain": "サブドメイン",
   "You can obtain API key by navigating to **User Settings -> Developer Tools**.": "API キーは **User Settings -> Developer Tools** に移動して取得できます。",
