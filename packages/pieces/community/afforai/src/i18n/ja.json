@@ -1,5 +1,6 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "信頼できる研究を生み出すのに役立つ数百の文書からの知識を検索、要約、翻訳するのに役立ちます。",
+  "API Key": "API キー",
   "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "APIキーを取得するには:\n1. Afforaiアカウントにログインします。\n2. 左側パネルで**API**を開きます。\n3. 右上に表示されるAPIキーをコピーします。",
   "Ask Chatbot": "チャットボットに聞く",
   "Ask one of your Afforai chatbots a question and get its answer.": "Afforaiのチャットボットの1つに質問をして、その回答を取得します。",
@@ -11,6 +12,11 @@
   "One row per message, oldest first.": "メッセージごとに1行、古い順。",
   "Search the chatbot's files more thoroughly before answering.": "回答する前に、チャットボットのファイルをより徹底的に検索してください。",
   "Also look for answers on Google, not only in the chatbot's files.": "チャットボットのファイルだけでなく、Googleでも答えを探してください。",
+  "Role": "ロール",
+  "Message": "メッセージ",
+  "User for your messages, Assistant for the chatbot's replies.": "メッセージ用は User、チャットボットの返信用は Assistant。",
+  "User": "ユーザー",
+  "Assistant": "アシスタント",
   "Conversation": "会話",
   "Search Options": "検索オプション"
 }
