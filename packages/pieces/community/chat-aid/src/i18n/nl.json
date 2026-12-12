@@ -1,5 +1,6 @@
 {
   "AI-powered assistant for your knowledge base.": "Assistent op AI-basis voor jouw kennisbasis.",
+  "Chat Aid API Key": "Chat Aid API-sleutel",
   "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n": "\n    Genereer uw API-sleutel in het dashboard: https://app.chataid.com/settings/automations\n",
   "Add Custom Sources": "Aangepaste bronnen toevoegen",
   "Ask Questions": "Stel vragen",
@@ -42,6 +43,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "File": "Bestand",
+  "File to upload": "Bestand om te uploaden",
   "Request": "Aanvraag",
   "Data to send": "Gegevens om te verzenden"
 }
