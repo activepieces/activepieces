@@ -1,5 +1,6 @@
 {
   "Detect AI-generated text with GPTZero API": "Detectar texto generado por AIs con la API GPTZero",
+  "GPTZero API Key": "Clave API de GPTZero",
   "https://app.gptzero.me/app/api to get your API key": "https://app.gptzero.me/app/api para obtener tu clave API",
   "Scan File": "Escanear archivo",
   "Scan Text": "Escanear texto",
