@@ -1,5 +1,6 @@
 {
   "ClearoutPhone is a phone number validation and verification service that helps businesses ensure the accuracy and validity of their phone number data.": "ClearoutPhoneは、企業が自分の電話番号データの正確性と有効性を確保するのに役立つ電話番号の検証と検証サービスです。",
+  "API Key": "API キー",
   "ClearoutPhone API Key\n\n## Generating an API Token\n\nOnce signed up and logged in, click on **Dashboard -> API** tab available on left sidebar and then click on **\"Generate API Token\"**. \n.": "ClearoutPhone API Key\n\n## Generating an API Token\n\nOnce signed up and logged in, click on **Dashboard -> API** tab available on left sidebar and then click on **\"Generate API Token\"**. \n.",
   "Find Phone Number Carrier": "電話番号のキャリアを検索",
   "Find Phone Number Is Mobile": "携帯電話番号を検索",
