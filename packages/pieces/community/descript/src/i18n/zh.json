@@ -1,5 +1,6 @@
 {
   "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.": "AI驱动的视频和播客编辑器。导入媒体，运行 AI 与Underlor 编辑并发布。",
+  "API Token": "API Token",
   "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.": "要创建 API 令牌：\n1. 在 Descript 中打开 **Settings**。\n2. 从侧边栏选择 **API tokens**。\n3. 点击 **Create token**，为其命名，选择一个 Drive，然后点击 **Create token**。\n4. 复制令牌并粘贴到这里 — 你只能查看一次。",
   "Import Media": "导入媒体",
   "Agent Edit (Underlord)": "代理编辑(下角)",
