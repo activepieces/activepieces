@@ -1,6 +1,6 @@
 import { PieceSelectionMode, PieceSet } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight, ChevronsUpDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { ComponentProps, useState } from 'react';
 
 import {
@@ -9,14 +9,9 @@ import {
   SettingsRow,
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import EditableText from '@/components/custom/editable-text';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { pieceSetMutations } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -81,27 +76,7 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
         >
           <ChevronRight className="size-4 text-gray-11" />
         </SettingsRow>
-        {platform.plan.embeddingEnabled && (
-          <SettingsRow
-            title={t('Embed key')}
-            value={
-              pieceSet.key ? (
-                <span className="font-mono">{pieceSet.key}</span>
-              ) : (
-                t('None')
-              )
-            }
-          >
-            {pieceSet.key && (
-              <CopyButton
-                value={pieceSet.key}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('Copy embed key')}
-              />
-            )}
-          </SettingsRow>
-        )}
+        {platform.plan.embeddingEnabled && <EmbedKeyRow pieceSet={pieceSet} />}
       </SettingsPanel>
       <PieceSetProjectsSheet
         pieceSet={pieceSet}
@@ -117,6 +92,50 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
   );
 };
 
+function EmbedKeyRow({ pieceSet }: { pieceSet: PieceSet }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const {
+    mutate: updateSet,
+    isPending,
+    variables,
+  } = pieceSetMutations.useUpdatePieceSet();
+  const key = isPending ? variables.request.key ?? pieceSet.key : pieceSet.key;
+
+  return (
+    <SettingsRow
+      title={t('Embed key')}
+      value={
+        key ? (
+          <div data-testid="piece-set-embed-key">
+            <EditableText
+              className="font-mono hover:cursor-text"
+              value={key}
+              readonly={false}
+              isEditing={isEditing}
+              setIsEditing={setIsEditing}
+              ariaLabel={t('Embed key')}
+              onValueChange={(value) =>
+                updateSet({ id: pieceSet.id, request: { key: value } })
+              }
+            />
+          </div>
+        ) : (
+          t('None')
+        )
+      }
+    >
+      {key && (
+        <CopyButton
+          value={key}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('Copy embed key')}
+        />
+      )}
+    </SettingsRow>
+  );
+}
+
 function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   const { pieces, isLoading } = piecesHooks.usePieces({
     includeHidden: true,
@@ -124,18 +143,19 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     skipProjectFilter: true,
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
-  const mode = pieceSet.config.pieces.mode;
-  const options = modeOptions();
+  const includeNewPieces =
+    pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
 
-  const changeMode = (value: string) => {
-    const nextMode = options.find((option) => option.value === value)?.value;
-    if (!nextMode || nextMode === mode || !pieces) return;
+  const toggleNewPieces = (include: boolean) => {
+    if (!pieces) return;
     updateSet({
       id: pieceSet.id,
       request: {
         pieces: pieceSetInclusionUtils.flipSelectionMode({
           current: pieceSet.config.pieces,
-          mode: nextMode,
+          mode: include
+            ? PieceSelectionMode.INCLUDE_ALL
+            : PieceSelectionMode.EXCLUDE_ALL,
           knownPieceNames: pieces.map((piece) => piece.name),
         }),
       },
@@ -143,44 +163,24 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   };
 
   return (
-    <DropdownMenu>
-      <SettingsRow
-        className={interactiveRowClass}
-        title={
-          <DropdownMenuTrigger asChild disabled={isLoading}>
-            <RowButton
-              {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
-              data-testid="piece-set-include-new-pieces"
-            >
-              {t('Pieces')}
-            </RowButton>
-          </DropdownMenuTrigger>
-        }
-        value={options.find((option) => option.value === mode)?.label}
-      >
-        <ChevronsUpDown className="size-4 text-gray-11" />
-      </SettingsRow>
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup value={mode} onValueChange={changeMode}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <SettingsRow
+      title={t('Pieces')}
+      value={
+        includeNewPieces
+          ? t('New pieces are allowed')
+          : t('New pieces are blocked')
+      }
+    >
+      <Switch
+        {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
+        data-testid="piece-set-include-new-pieces"
+        aria-label={t('Include new pieces')}
+        checked={includeNewPieces}
+        disabled={isLoading}
+        onCheckedChange={toggleNewPieces}
+      />
+    </SettingsRow>
   );
-}
-
-function modeOptions(): { value: PieceSelectionMode; label: string }[] {
-  return [
-    { value: PieceSelectionMode.EXCLUDE_ALL, label: t('Only the ones below') },
-    {
-      value: PieceSelectionMode.INCLUDE_ALL,
-      label: t('All except the ones below'),
-    },
-  ];
 }
 
 const interactiveRowClass =

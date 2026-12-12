@@ -16,6 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { VirtualizedList } from '@/components/ui/virtualized-list';
 import { PieceIcon, piecesHooks } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
@@ -125,56 +126,61 @@ export function AddRequiredActionsStep({
             description={query === '' ? undefined : t('Check the spelling.')}
           />
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col divide-y overflow-y-auto rounded-lg border">
-            {shownPieces.map((piece) => {
-              const isExpanded = expandedPieceNames.includes(piece.name);
-              return (
-                <div key={piece.name} className="flex flex-col">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleExpanded(piece.name)}
-                    className={cn(
-                      'flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-2',
-                      isExpanded && 'bg-gray-2',
+          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border">
+            <VirtualizedList
+              items={shownPieces}
+              estimateSize={50}
+              getItemKey={(index) => shownPieces[index].name}
+              renderItem={(piece, index) => {
+                const isExpanded = expandedPieceNames.includes(piece.name);
+                return (
+                  <div className={cn('flex flex-col', index > 0 && 'border-t')}>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleExpanded(piece.name)}
+                      className={cn(
+                        'flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-2',
+                        isExpanded && 'bg-gray-2',
+                      )}
+                    >
+                      <PieceIcon
+                        size="xs"
+                        border={false}
+                        displayName={piece.displayName}
+                        logoUrl={piece.logoUrl}
+                        showTooltip={false}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                        {piece.displayName}
+                      </span>
+                      <span className="shrink-0 text-xs text-gray-11">
+                        {t('actionsCount', { count: piece.actions })}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronDown className="size-4 shrink-0 text-gray-9" />
+                      ) : (
+                        <ChevronRight className="size-4 shrink-0 text-gray-9" />
+                      )}
+                    </button>
+                    {isExpanded && (
+                      <PieceActionsList
+                        pieceName={piece.name}
+                        actionQuery={pieceNameMatches(piece) ? '' : query}
+                        selectedActionsInSet={
+                          pieceSet.config.selectedActions[piece.name]
+                        }
+                        requiredActionNames={requiredActions[piece.name] ?? []}
+                        pickedActionNames={picked[piece.name] ?? []}
+                        onToggle={(actionName) =>
+                          togglePicked({ pieceName: piece.name, actionName })
+                        }
+                      />
                     )}
-                  >
-                    <PieceIcon
-                      size="xs"
-                      border={false}
-                      displayName={piece.displayName}
-                      logoUrl={piece.logoUrl}
-                      showTooltip={false}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
-                      {piece.displayName}
-                    </span>
-                    <span className="shrink-0 text-xs text-gray-11">
-                      {t('actionsCount', { count: piece.actions })}
-                    </span>
-                    {isExpanded ? (
-                      <ChevronDown className="size-4 shrink-0 text-gray-9" />
-                    ) : (
-                      <ChevronRight className="size-4 shrink-0 text-gray-9" />
-                    )}
-                  </button>
-                  {isExpanded && (
-                    <PieceActionsList
-                      pieceName={piece.name}
-                      actionQuery={pieceNameMatches(piece) ? '' : query}
-                      selectedActionsInSet={
-                        pieceSet.config.selectedActions[piece.name]
-                      }
-                      requiredActionNames={requiredActions[piece.name] ?? []}
-                      pickedActionNames={picked[piece.name] ?? []}
-                      onToggle={(actionName) =>
-                        togglePicked({ pieceName: piece.name, actionName })
-                      }
-                    />
-                  )}
-                </div>
-              );
-            })}
+                  </div>
+                );
+              }}
+            />
           </div>
         )}
       </div>

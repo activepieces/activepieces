@@ -25,6 +25,8 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     await piecesPage.searchPieceSet(APPROVAL.search);
     const saved = await piecesPage.blockPiece(APPROVAL.displayName);
     expect(saved.config.pieces.exceptions).toContain(APPROVAL.name);
+    await expect(piecesPage.blockButton(APPROVAL.displayName)).toBeHidden();
+    await piecesPage.openSetTab('blocked');
     await expect(piecesPage.unblockButton(APPROVAL.displayName)).toBeVisible();
 
     const builder = new ProjectSettingsPage(page);
@@ -73,6 +75,19 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     expect(applied.id).toBe(pieceSet.id);
     expect(await pieceSets.pieceNames({ session: secondProject.session })).toEqual([WEBHOOK.name]);
     expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(HTTP.name);
+  });
+
+  test('edit the embed key of a piece set in place', async ({ page, cleanup }) => {
+    const piecesPage = new PlatformPiecesPage(page);
+    await piecesPage.openPieceSets();
+    const pieceSet = await piecesPage.createPieceSet(e2eApi.uniqueName('piece set'));
+    cleanup.track({ resource: 'piece-sets', id: pieceSet.id });
+
+    await piecesPage.openPieceSet({ id: pieceSet.id });
+    const key = `e2e-set-${randomInt(1, 1_000_000)}`;
+    const saved = await piecesPage.editEmbedKey(key);
+    expect(saved.key).toBe(key);
+    await expect(piecesPage.embedKey()).toHaveText(key);
   });
 
   test('a user who is not a platform admin cannot hide a piece: the server refuses', async ({ request, secondProject, viewer, pieceSets }) => {
