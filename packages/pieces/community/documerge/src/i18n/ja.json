@@ -1,5 +1,6 @@
 {
   "Merge and generate documents with dynamic data": "動的なデータを含むドキュメントをマージして生成します",
+  "API Key": "API キー",
   "Get your API token from your dashboard by clicking API Tokens in the top right corner of your profile.": "ダッシュボードからAPIトークンを取得するには、プロフィールの右上隅にあるAPIトークンをクリックします。",
   "Combine Files": "ファイルを結合する",
   "Convert File to PDF": "ファイルをPDFに変換する",
