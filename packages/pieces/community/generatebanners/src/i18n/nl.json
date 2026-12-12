@@ -1,5 +1,6 @@
 {
   "Create banners and social media images from templates.": "Banners en afbeeldingen voor sociale media maken op basis van sjablonen.",
+  "Connection": "Koppeling",
   "Public API Key": "Publieke API-sleutel",
   "Shown on your GenerateBanners account page.": "Wordt weergegeven op je GenerateBanners-accountpagina.",
   "Secret API Key": "Geheime API Sleutel",
@@ -13,5 +14,8 @@
   "Its fields appear below once you pick one.": "De velden ervan verschijnen hieronder zodra je er een kiest.",
   "JPG": "JPG",
   "PNG": "PNG",
-  "PDF": "PDF-bestand"
+  "PDF": "PDF-bestand",
+  "Smaller image": "Kleinere afbeelding",
+  "Lossless image": "Verliesloze afbeelding",
+  "Document": "Document"
 }
