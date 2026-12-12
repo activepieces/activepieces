@@ -1,9 +1,10 @@
-import { apId, ErrorCode, FieldType } from '@activepieces/shared'
+import { apId, ErrorCode, FieldType, UncategorizedFolderId } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
+import { createMockFolder } from '../../../helpers/mocks'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -109,6 +110,25 @@ describe('Tables v2 schema', () => {
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
         expect(await tableV2FieldService.getAll({ tableId: table.id })).toEqual([])
         expect(await dataTableColumns(table.id)).toContain('id')
+    })
+
+    it('moves a Table into a folder and back out with null or the uncategorized id, and a rename keeps the folder', async () => {
+        const { project } = await createTestContext(app!)
+        const folder = createMockFolder({ projectId: project.id })
+        await databaseConnection().getRepository('folder').save(folder)
+        const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Orders' })
+        const externalId = table.externalId
+
+        const inFolder = await tableV2Service.update({ projectId: project.id, externalId, folderId: folder.id, log: app!.log })
+        const renamed = await tableV2Service.update({ projectId: project.id, externalId, name: 'Orders 2', log: app!.log })
+        const outWithNull = await tableV2Service.update({ projectId: project.id, externalId, folderId: null, log: app!.log })
+        await tableV2Service.update({ projectId: project.id, externalId, folderId: folder.id, log: app!.log })
+        const outWithUncategorizedId = await tableV2Service.update({ projectId: project.id, externalId, folderId: UncategorizedFolderId, log: app!.log })
+
+        expect(inFolder.folderId).toBe(folder.id)
+        expect(renamed.folderId).toBe(folder.id)
+        expect(outWithNull.folderId).toBeNull()
+        expect(outWithUncategorizedId.folderId).toBeNull()
     })
 
     describe('tenant check', () => {

@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch, UncategorizedFolderId } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, ILike, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
@@ -61,12 +61,13 @@ export const tableV2Service = {
         return paginationHelper.createPage(data, nextCursor)
     },
 
-    async update({ projectId, externalId, name, folderId, log }: UpdateParams): Promise<TableV2> {
+    async update({ projectId, externalId, name, folderId: requestFolderId, log }: UpdateParams): Promise<TableV2> {
+        const folderId = requestFolderId === UncategorizedFolderId ? null : requestFolderId
         await assertFolderInProject({ projectId, folderId, log })
         const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
         await tableRepo().update({ id: table.id, projectId }, {
             ...spreadIfDefined('name', name),
-            ...spreadIfDefined('folderId', folderId),
+            folderId,
         })
         return tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
     },
