@@ -1,5 +1,6 @@
 {
   "Easily send email and SMS campaigns and boost your business": "Envoyez facilement des campagnes e-mail et SMS et boostez votre entreprise",
+  "Auth Token": "Jeton d'authentification",
   "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ": "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ",
   "Add or Update Subscriber": "Ajouter ou mettre à jour l'abonné",
   "Create Subscriber List": "Créer une liste d'abonnés",
@@ -34,6 +35,13 @@
   "Keeps the subscriber on the list but stops emails. To delete them, use Remove Subscriber.": "Garde l'abonné dans la liste mais arrête les e-mails. Pour le supprimer, utilisez Supprimer l'abonné.",
   "Deletes the list and everyone on it. This cannot be undone.": "Supprime la liste et toutes les personnes qu'elle contient. Cette action est irréversible.",
   "Deletes the subscriber from this list. To keep them but stop emails, use Unsubscribe Subscriber.": "Supprime l'abonné de cette liste. Pour le conserver tout en arrêtant les e-mails, utilisez Se désabonner l'abonné.",
+  "Monthly newsletter": "Newsletter mensuelle",
+  "news@example.com": "news@example.com",
+  "Acme Inc.": "Acme Inc.",
+  "+34 900 000 000": "+34 900 000 000",
+  "Calle Mayor 1, Madrid": "Calle Mayor 1, Madrid",
+  "jane@example.com": "jane@example.com",
+  "Spring sale (copy)": "Soldes de printemps (copie)",
   "List details": "Détails de la liste",
   "Company details": "Détails de la société"
 }
