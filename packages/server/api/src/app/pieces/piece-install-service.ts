@@ -1,6 +1,7 @@
-import { ActivepiecesError, ErrorCode, isNil, PlatformId, ProjectId } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, PlatformId, ProjectId, tryCatch } from '@activepieces/core-utils'
 import { PieceMetadata, PieceMetadataModel } from '@activepieces/pieces-framework'
-import { AddPieceRequestBody, EngineResponse, EngineResponseStatus, ExecuteExtractPieceMetadata, FileCompression, FileId, FileType, PackageType, PiecePackage, PieceType, WorkerJobType } from '@activepieces/shared'
+import { safeHttp } from '@activepieces/server-utils'
+import { AddPieceRequestBody, EngineResponse, EngineResponseStatus, EXACT_VERSION_REGEX, ExecuteExtractPieceMetadata, FileCompression, FileId, FileType, PackageType, PiecePackage, PieceType, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService } from '../file/file.service'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
@@ -81,14 +82,32 @@ async function savePiecePackage(platformId: string | undefined, params: AddPiece
         }
 
         case PackageType.REGISTRY: {
+            const pieceVersion = params.pieceVersion ?? await resolveLatestNpmVersion(params.pieceName)
             return {
                 ...params,
+                pieceVersion,
                 pieceType: PieceType.CUSTOM,
                 platformId: platformId!,
             }
         }
     }
 }
+
+async function resolveLatestNpmVersion(pieceName: string): Promise<string> {
+    const { data: response, error } = await tryCatch(() =>
+        safeHttp.axios.get<{ version?: unknown }>(`${NPM_REGISTRY_URL}/${pieceName}/latest`, { validateStatus: (status) => status < 500 }),
+    )
+    const version = response?.data?.version
+    if (error !== null || response.status !== 200 || typeof version !== 'string' || !EXACT_VERSION_REGEX.test(version)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: `Could not find the latest version of ${pieceName} on npm. Enter an exact version.` },
+        })
+    }
+    return version
+}
+
+const NPM_REGISTRY_URL = 'https://registry.npmjs.org'
 
 const extractPieceInformation = async (request: ExecuteExtractPieceMetadata, log: FastifyBaseLogger): Promise<PieceMetadata> => {
     const engineResponse = await userInteractionWatcher.submitAndWaitForResponse<EngineResponse<PieceMetadata>>({

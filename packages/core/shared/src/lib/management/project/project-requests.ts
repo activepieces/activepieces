@@ -31,6 +31,7 @@ export const CreatePlatformProjectRequest = z.object({
     globalConnectionExternalIds: z.array(z.string()).optional(),
     alertReceiverEmail: z.email().nullable().optional(),
     sensitive: z.boolean().optional(),
+    pieceSetId: z.string().optional(),
 })
 
 export type CreatePlatformProjectRequest = z.infer<typeof CreatePlatformProjectRequest>

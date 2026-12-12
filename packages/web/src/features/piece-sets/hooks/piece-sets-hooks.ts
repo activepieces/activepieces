@@ -1,8 +1,13 @@
 import { ErrorCode } from '@activepieces/core-utils';
 import {
   CreatePieceSetRequestBody,
+  isNil,
+  PieceSelectionMode,
   PieceSet,
   pieceSetConfigUtil,
+  ProjectWithLimits,
+  ProjectWithLimitsWithPlatform,
+  RequiredActionsMode,
   UpdatePieceSetRequestBody,
 } from '@activepieces/shared';
 import {
@@ -12,6 +17,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useMemo } from 'react';
 import { z } from 'zod';
 
 import { pieceCacheUtils } from '@/features/pieces';
@@ -44,14 +50,38 @@ export const pieceSetQueryOptions = {
   }),
 };
 
+function usePieceSets({ cursor, limit, name }: PieceSetsPageParams = {}) {
+  const { platform } = platformHooks.useCurrentPlatform();
+  return useQuery({
+    queryKey: pieceSetKeys.page({ cursor, limit, name }),
+    queryFn: () => pieceSetsApi.list({ cursor, limit, name }),
+    enabled: platform.plan.managePiecesEnabled,
+  });
+}
+
 export const pieceSetQueries = {
-  usePieceSets: ({ cursor, limit, name }: PieceSetsPageParams = {}) => {
+  usePieceSets,
+  usePlatformProjects: () => {
     const { platform } = platformHooks.useCurrentPlatform();
-    return useQuery({
-      queryKey: pieceSetKeys.page({ cursor, limit, name }),
-      queryFn: () => pieceSetsApi.list({ cursor, limit, name }),
+    const query = useQuery<ProjectWithLimitsWithPlatform[], Error>({
+      queryKey: ['projects-for-platforms'],
+      queryFn: () => api.get<ProjectWithLimitsWithPlatform[]>('/v1/platforms'),
       enabled: platform.plan.managePiecesEnabled,
     });
+    const projects = useMemo<ProjectWithLimits[]>(
+      () =>
+        query.data?.find((entry) => entry.platformId === platform.id)
+          ?.projects ?? [],
+      [query.data, platform.id],
+    );
+    return { ...query, projects };
+  },
+  useDefaultPieceSet: () => {
+    const query = usePieceSets({ limit: 100 });
+    return {
+      ...query,
+      data: query.data?.data.find((pieceSet) => pieceSet.isDefault),
+    };
   },
   usePieceSet: (id: string) => {
     const { platform } = platformHooks.useCurrentPlatform();
@@ -136,6 +166,7 @@ export const pieceSetMutations = {
       mutationFn: ({ id }: PieceSetRef) => pieceSetsApi.delete(id),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
+        queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
         pieceCacheUtils.invalidatePieceCaches(queryClient);
         projectCollectionUtils.refetchProjects();
       },
@@ -189,6 +220,55 @@ export const pieceSetMutations = {
       meta: { errorTitle: t("Couldn't save changes") },
     });
   },
+};
+
+export const pieceSetUtils = {
+  isProjectInSet: ({
+    pieceSet,
+    project,
+  }: {
+    pieceSet: PieceSet;
+    project: ProjectWithLimits;
+  }) => {
+    if (pieceSet.isDefault) {
+      return isNil(project.pieceSetId) || project.pieceSetId === pieceSet.id;
+    }
+    return project.pieceSetId === pieceSet.id;
+  },
+  piecesSummary: (pieceSet: PieceSet): string => {
+    const { mode, exceptions } = pieceSet.config.pieces;
+    const count = exceptions.length;
+    if (mode === PieceSelectionMode.INCLUDE_ALL) {
+      return count === 0
+        ? t('All pieces')
+        : t('All except {count, plural, one {# piece} other {# pieces}}', {
+            count,
+          });
+    }
+    return count === 0
+      ? t('No pieces')
+      : t('Only {count, plural, one {# piece} other {# pieces}}', { count });
+  },
+  requiredActionsCount: (pieceSet: PieceSet): number =>
+    Object.values(pieceSet.config.requiredActions.actions).reduce(
+      (total, actions) => total + actions.length,
+      0,
+    ),
+  requiredActionsSummary: (pieceSet: PieceSet): string | null => {
+    const count = pieceSetUtils.requiredActionsCount(pieceSet);
+    if (count === 0) {
+      return null;
+    }
+    if (
+      count > 1 &&
+      pieceSet.config.requiredActions.mode === RequiredActionsMode.ANY
+    ) {
+      return t('1 of {count} actions', { count });
+    }
+    return t('{count, plural, one {# action} other {# actions}}', { count });
+  },
+  showsDefaultBadge: (pieceSet: Pick<PieceSet, 'isDefault' | 'name'>) =>
+    pieceSet.isDefault && pieceSet.name.trim().toLowerCase() !== 'default',
 };
 
 function applyPendingRequests({
