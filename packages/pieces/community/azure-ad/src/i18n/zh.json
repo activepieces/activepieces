@@ -1,5 +1,6 @@
 {
   "Manage users, groups, and licenses in Microsoft Entra ID (Azure AD) via Microsoft Graph.": "通过 Microsoft Graph管理Microsoft Entra ID (Azure AD) 的用户、组和许可证。",
+  "Connection": "连接",
   "Tenant ID": "租户 ID",
   "Permissions": "权限",
   "Use \"common\" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / \"<name>.onmicrosoft.com\" domain for a single-tenant app registration.": "对于默认的多租户流，请使用\"common\"；对于单租户应用注册，请使用你的目录（租户）ID（GUID）/\"<name>.onmicrosoft.com\" 域。",
