@@ -1,5 +1,6 @@
 {
   "AI-powered assistant for your knowledge base.": "あなたの知識ベースのためのAI搭載アシスタント。",
+  "Chat Aid API Key": "Chat Aid APIキー",
   "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n": "\n    ダッシュボードでAPIキーを生成します: https://app.chataid.com/settings/automations\n",
   "Add Custom Sources": "カスタムソースを追加",
   "Ask Questions": "質問する",
@@ -42,6 +43,8 @@
   "PUT": "PUT",
   "DELETE": "削除",
   "HEAD": "頭",
+  "File": "ファイル",
+  "File to upload": "アップロードするファイル",
   "Request": "リクエスト",
   "Data to send": "送信するデータ"
 }
