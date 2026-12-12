@@ -1,5 +1,6 @@
 {
   "Your certificates, made simple": "Vos certificats, simplifiés",
+  "API Key": "Clé API",
   "API key acquired from your Certopus profile": "Clé API acquise à partir de votre profil Certopus",
   "Create Credential": "Créer un mot de passe",
   "Custom API Call": "Appel API personnalisé",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "En cas d'échec de la requête, renvoyer l'erreur au lieu de faire échouer l'étape.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Secondes d'attente de la réponse. Vide : jusqu'à la limite du flux (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Suivre les redirections 3xx au lieu de les renvoyer comme réponse.",
+  "name@example.com": "name@example.com",
   "GET": "OBTENIR",
   "POST": "POSTER",
   "PATCH": "PATCH",
