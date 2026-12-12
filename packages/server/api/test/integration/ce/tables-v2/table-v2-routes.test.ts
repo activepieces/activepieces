@@ -220,6 +220,18 @@ describe('Tables v2 routes', () => {
             expect(updated.statusCode).toBe(StatusCodes.OK)
             expect(got.json().fields).toEqual({ name: 'cd' })
         })
+
+        it('removes NUL characters from filter values, so the filter finds the stored value', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'ab' } }, { fields: { [name]: 'cd' } }] }, { query })
+
+            const listed = await ctx.post('/v1/tables-v2/orders/records/list', { filters: { operator: 'and', items: [{ fieldExternalId: name, operator: 'eq', value: 'a\u0000b' }] } }, { query })
+
+            expect(listed.statusCode).toBe(StatusCodes.OK)
+            expect(listed.json().data.map((record: { fields: Record<string, unknown> }) => record.fields[name])).toEqual(['ab'])
+        })
     })
 
     describe('Access', () => {
