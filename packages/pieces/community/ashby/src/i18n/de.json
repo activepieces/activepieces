@@ -1,4 +1,5 @@
 {
+  "Connection": "Verbindung",
   "API key": "API-Schlüssel",
   "Custom API Call": "Eigener API-Aufruf",
   "Make a custom API call to a specific endpoint": "Einen benutzerdefinierten API-Aufruf an einen bestimmten Endpunkt machen",
