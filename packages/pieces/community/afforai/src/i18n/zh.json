@@ -1,5 +1,6 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "帮助您搜索、总结和翻译数以百计的文档中的知识，以帮助您进行值得信赖的研究。",
+  "API Key": "API 密钥",
   "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "要获取您的 API 密钥：\n1. 登录到您的 Afforai 账户。\n2. 在左侧面板中打开 **API**。\n3. 复制右上角显示的 API 密钥。",
   "Ask Chatbot": "询问聊天室",
   "Ask one of your Afforai chatbots a question and get its answer.": "向您的某个 Afforai 聊天机器人提问并获取其答案。",
@@ -11,6 +12,11 @@
   "One row per message, oldest first.": "每条消息一行，最旧的在前。",
   "Search the chatbot's files more thoroughly before answering.": "在回答之前，更彻底地搜索聊天机器人的文件。",
   "Also look for answers on Google, not only in the chatbot's files.": "也在 Google 上寻找答案，而不只是聊天机器人的文件中。",
+  "Role": "作用",
+  "Message": "留言",
+  "User for your messages, Assistant for the chatbot's replies.": "将 \"User\" 用于你的消息，将 \"Assistant\" 用于聊天机器人的回复。",
+  "User": "用户",
+  "Assistant": "助理",
   "Conversation": "对话",
   "Search Options": "搜索选项"
 }
