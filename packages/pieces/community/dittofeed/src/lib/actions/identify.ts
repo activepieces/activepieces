@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { dittofeedAuth } from '../..';
+import { dittofeedAuth } from '../auth';
+import { dittofeedClient } from '../common/client';
+import { dittofeedProps } from '../common/props';
 
 export const identifyAction = createAction({
   name: 'identify',
@@ -8,48 +9,36 @@ export const identifyAction = createAction({
   displayName: 'Identify User',
   description: 'Identify a user in Dittofeed.',
   audience: 'both',
-  aiMetadata: { description: 'Sends an identify event to Dittofeed that links a userId to a set of traits (e.g. email, name, attributes), creating or updating that user profile in the customer data platform. Use to register a new user or attach/refresh trait data before tracking activity. Requires a userId; each call posts a new event with a unique messageId, so it is not idempotent.', idempotent: false },
+  classification: 'WRITE',
+  aiMetadata: { description: 'Sends an identify event to Dittofeed that links a userId (or anonymousId for a logged-out visitor) to a set of traits (e.g. email, name, attributes), creating or updating that user profile. Use to register a user or refresh trait data before tracking activity. Provide exactly one of userId or anonymousId. Each call posts a new event with a fresh messageId, so it is not idempotent.', idempotent: false },
   props: {
-    userId: Property.ShortText({
-      displayName: 'User ID',
-      required: true,
-    }),
+    userId: dittofeedProps.userIdProp(),
+    anonymousId: dittofeedProps.anonymousIdProp(),
     traits: Property.Object({
       displayName: 'User Traits',
       required: false,
     }),
+    timestamp: dittofeedProps.timestampProp(),
+  },
+  outputSchema: {
+    fields: [
+      { key: 'success', label: 'Success', format: 'boolean' },
+      { key: 'messageId', label: 'Message ID' },
+      { key: 'userId', label: 'User ID' },
+      { key: 'anonymousId', label: 'Anonymous ID' },
+    ],
   },
   async run(context) {
-    const { userId, traits } = context.propsValue;
-    const { apiKey, baseUrl } = context.auth.props;
-
-    try {
-      const response = await httpClient.sendRequest({
-        method: HttpMethod.POST,
-        url: `${baseUrl}/api/public/apps/identify`,
-        headers: {
-          Authorization: apiKey,
-        },
-        body: {
-          type: 'identify',
-          messageId: `identify-${userId}-${Date.now()}`,
-          userId,
-          traits,
-        },
-      });
-
-      return response.body;
-    } catch (error: any) {
-      if (error.response?.status === 401) {
-        throw new Error('Authentication failed. Please check your API key.');
-      } else if (error.response?.status === 404) {
-        throw new Error(`Dittofeed API endpoint not found. Please check your base URL: ${baseUrl}`);
-      } else if (error.response?.status === 429) {
-        throw new Error('Rate limit exceeded. Please try again later.');
-      } else if (error.response?.status >= 500) {
-        throw new Error(`Dittofeed server error: ${error.response?.body?.message || error.message}`);
-      }
-      throw new Error(`Failed to identify user in Dittofeed: ${error.message || 'Unknown error'}`);
-    }
+    const { traits } = context.propsValue;
+    const identity = dittofeedClient.resolveIdentity(context.propsValue);
+    const timestamp = dittofeedClient.resolveTimestamp(context.propsValue);
+    const messageId = dittofeedClient.messageId();
+    await dittofeedClient.publicRequest({
+      auth: context.auth.props,
+      path: 'identify',
+      operation: 'identify user',
+      body: { type: 'identify', messageId, ...identity, traits: traits ?? undefined, timestamp },
+    });
+    return { success: true, messageId, userId: identity.userId ?? null, anonymousId: identity.anonymousId ?? null };
   },
 });
