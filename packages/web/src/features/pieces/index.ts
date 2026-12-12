@@ -6,6 +6,7 @@ export { PieceIconWithPieceName } from './components/piece-icon-from-name';
 export { PieceIconList } from './components/piece-icon-list';
 export { PiecesSearchInput } from './components/piece-selector-search';
 export { PieceSelectorTabs } from './components/piece-selector-tabs';
+export { PieceSelectorPreview } from './components/piece-selector-preview';
 export {
   piecesHooks,
   piecesMutations,
