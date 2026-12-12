@@ -343,7 +343,6 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
 
     // Tables
     [AppSystemProp.MAX_RECORDS_PER_TABLE]: envValidators.integer({ min: 1 }),
-    [AppSystemProp.TABLES_POSTGRES_POOL_SIZE]: envValidators.integer({ min: 1 }),
     [AppSystemProp.TABLES_QUERY_TIMEOUT_MS]: envValidators.integer({ min: 1 }),
     [AppSystemProp.MAX_FIELDS_PER_TABLE]: envValidators.integer({ min: 1 }),
 
