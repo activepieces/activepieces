@@ -1,5 +1,6 @@
 {
   "Video review and collaboration platform": "動画レビューとコラボレーションのプラットフォーム",
+  "Developer Token": "開発者トークン",
   "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n": "\n開発者トークンを取得するには:\n1. [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) にアクセスしてサインインします。\n2. **Create a Token** をクリックし、説明を入力します。\n3. **Select all scopes** をクリックして、トリガーが webhook を登録できるようにします。\n4. 送信してから、トークンをコピーしてここに貼り付けます。\n",
   "Custom API Call": "カスタムAPI通話",
   "Make a custom API call to a specific endpoint": "特定のエンドポイントへのカスタム API コールを実行します。",
