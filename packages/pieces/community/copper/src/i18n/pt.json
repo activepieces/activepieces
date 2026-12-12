@@ -1,4 +1,5 @@
 {
+  "Connection": "Conexão",
   "Email Address": "Endereço de e-mail",
   "API Key": "Chave de API",
   "Email Address of the Token Owner": "Endereço de e-mail do proprietário do token",
@@ -261,6 +262,10 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
+  "Category (e.g., work, personal)": "Categoria (ex.: trabalho, pessoal)",
+  "Number": "Número",
+  "Category (e.g., mobile, work, personal)": "Categoria (ex.: celular, trabalho, pessoal)",
+  "Tag": "Etiqueta",
   "Request": "Solicitação",
   "Data to send": "Dados a enviar",
   "New Activity": "Nova atividade",
