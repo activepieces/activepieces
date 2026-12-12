@@ -1,10 +1,12 @@
 {
+  "Connection": "连接",
   "Website URL": "Website URL",
   "Username": "用户名",
   "Password": "密码",
   "Your site's address, without a trailing slash.": "您網站的網址，不含結尾斜線。",
   "The Drupal user Activepieces signs in as.": "Drupal 使用者 Activepieces 會以其身分登入。",
   "That user's password.": "該使用者的密碼。",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\n使用 Drupal 使用者帳號透過 JSON:API 連線。\n\n1. 在您的網站上，啟用 **JSON:API** 與 **HTTP Basic Authentication** 模組（兩者皆隨 Drupal core 提供）。\n2. 為 Activepieces 建立一個使用者，並授與您的流程所需的權限。\n3. 在下方輸入您網站的網址，以及該使用者的使用者名稱和密碼。\n\nCall Service 動作與觸發條件也需要 [Drupal Orchestration](https://www.drupal.org/project/orchestration) 模組。\n",
   "Call Service": "Call Service",
   "Create Entity": "Create Entity",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "要回傳的實體上限。0 代表回傳全部。",
   "Find it in the entity's JSON:API URL or a List Entities result.": "可在該實體的 JSON:API URL 或 List Entities 結果中找到。",
   "Empty fields keep their value; switches are always sent, on or off.": "空白欄位會保留其值；切換開關一律會送出，無論開或關。",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "所有的",
   "Published": "已发布",
   "Unpublished": "未發佈",
@@ -64,5 +67,7 @@
   "Poll Name": "輪詢名稱",
   "Webhook Name": "Webhook Name",
   "A unique name; use the same one in your site's ECA poll event.": "唯一名稱；請在您網站的 ECA 輪詢事件中使用相同名稱。",
-  "A unique name; ECA on your site lists it among its webhooks.": "唯一名稱；您網站上的 ECA 會將其列在 webhook 之中。"
+  "A unique name; ECA on your site lists it among its webhooks.": "唯一名稱；您網站上的 ECA 會將其列在 webhook 之中。",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }
