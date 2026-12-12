@@ -1,4 +1,5 @@
 {
+  "Azure Blob Storage Auth": "Azure Blob Storage 認証",
   "Connection String": "接続文字列",
   "You can obtain it from 'Security + networking -> Access Keys' menu.": "「セキュリティ+ネットワーキング->アクセスキー」メニューから取得できます。",
   "Authenticate with Azure Blob Storage using Account Name and Account Key": "アカウント名とアカウントキーを使用して、Azure Blob Storageで認証",
