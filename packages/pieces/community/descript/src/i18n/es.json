@@ -1,5 +1,6 @@
 {
   "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.": "Editor de podcasts y video impulsados por AI. Importe medios, ejecute ediciones de AI con Underlord, y publique.",
+  "API Token": "API Token",
   "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.": "Para crear un token API:\n1. Abre **Ajustes** en Descript.\n2. Selecciona **Tokens API** en la barra lateral.\n3. Haga clic en **Crear token**, dale un nombre, seleccione una unidad y haga clic en **Crear token**.\n4. Copie el token y péguelo aquí — sólo puede verlo una vez.",
   "Import Media": "Importar medios",
   "Agent Edit (Underlord)": "Editar agente (Soberano Superior)",
