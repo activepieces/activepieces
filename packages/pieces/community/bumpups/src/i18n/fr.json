@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Clé API Bumpups",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**Entrez votre clé API Bumpups.**\n---\n### Comment obtenir votre clé API\n1. Inscrivez-vous ou connectez-vous à [bumpups.com](https://bumpups.com).\n2. Allez dans **Paramètres** → **API**.\n3. Activez l'accès à l'API et générez une clé.\n4. Copiez et collez ici.\n",
   "Generate Creator Description": "Générer une description du créateur",
   "Generate Creator Hashtags": "Générer des hashtags Créateur",
