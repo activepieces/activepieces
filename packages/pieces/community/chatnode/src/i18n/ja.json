@@ -1,4 +1,5 @@
 {
+  "API Key": "API キー",
   "To generate an API key, go to Team Settings and navigate to the API Access tab. There, you’ll find the option to generate a new API key.": "API キーを生成するには、[Team Settings] に進み、[API Access] タブに移動します。 そこに、新しいAPIキーを生成するオプションがあります。",
   "Ask Chatbot": "チャットボットに聞く",
   "Custom API Call": "カスタムAPI通話",
