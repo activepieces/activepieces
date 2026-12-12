@@ -1,5 +1,6 @@
 {
   "Build powerful forms and automate your workflow with Deftform.": "Bouw krachtige formulieren en automatiseer uw werkstroom met Deftform.",
+  "API Key": "API Sleutel",
   "To get your Deftform API key:\n1. Log in to your Deftform workspace at https://deftform.com\n2. Go to **Settings > API** (https://deftform.com/settings/api)\n3. Click **Create API Key**\n4. Copy the key and paste it here\n\nNeed help? See https://deftform.com/docs/api": "Om uw Deftform API key te verkrijgen:\n1. Log in op uw Deftform werkruimte op https://deftform.com\n2. Ga naar **Instellingen > API** (https://deftform.\n3. Klik **Maak API Key**\n4. Kopieer de sleutel en plak hem hier\n\nHulp nodig? Zie https://deftform.com/docs/api",
   "Get Workspace Details": "Details Werkruimte ophalen",
   "Get All Forms and Fields": "Verkrijg alle formulieren en velden",

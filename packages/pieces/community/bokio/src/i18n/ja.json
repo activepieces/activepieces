@@ -1,5 +1,6 @@
 {
   "Bokio is an accounting software platform which offers digital bookkeeping, invoicing, and financial management tools to help simplify accounting processes.": "Bokioは、会計プロセスを簡素化するためのデジタル簿記、請求書作成、財務管理ツールを提供する会計ソフトウェアプラットフォームです。",
+  "Bokio API Key": "Bokio APIキー",
   "Company ID": "会社ID",
   "API Key": "API キー",
   "Enter your Bokio Company ID ": "Bokio Company ID を入力してください ",
@@ -125,6 +126,12 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Account Number": "口座番号",
+  "Debit Amount": "借方金額",
+  "Credit Amount": "貸方金額",
+  "Account number for the journal entry item": "仕訳項目の口座番号",
+  "Debit amount for the journal entry item": "仕訳項目の借方金額",
+  "Credit amount for the journal entry item": "仕訳項目の貸方金額",
   "Request": "リクエスト",
   "Data to send": "送信するデータ"
 }

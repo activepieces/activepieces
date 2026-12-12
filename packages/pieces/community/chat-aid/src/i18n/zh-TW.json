@@ -1,5 +1,6 @@
 {
   "AI-powered assistant for your knowledge base.": "AI-powered assistant for your knowledge base.",
+  "Chat Aid API Key": "Chat Aid API 金鑰",
   "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n": "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n",
   "Add Custom Sources": "Add Custom Sources",
   "Ask Questions": "Ask Questions",
@@ -42,6 +43,8 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "File": "文件",
+  "File to upload": "要上傳的檔案",
   "Request": "請求",
   "Data to send": "要傳送的資料"
 }

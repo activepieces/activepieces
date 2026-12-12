@@ -1,4 +1,5 @@
 {
+  "Echowin API Key": "Echowin API 密钥",
   "API Key for Echowin. Get it from [Echowin Settings](https://echo.win/portal/settings/integrations)": "Echowin的 API 密钥。从 [Echowin 设置](https://echo.win/portal/settings/integrations ) 获取它",
   "Create Contact": "创建联系人",
   "Delete Contact": "删除联系人",

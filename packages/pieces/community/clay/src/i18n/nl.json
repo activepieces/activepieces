@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "Doorzoek Clay's GTM-database en verplaats tabelrijen van en naar Clay.",
+  "API Key": "API Sleutel",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "Maak een sleutel aan via [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta) en plak deze hier.",
   "Search Companies": "Search Companies",
   "Search People": "Search People",
@@ -839,6 +840,10 @@
   "HEAD": "HOOFD",
   "Request": "Verzoek",
   "Data to send": "Te verzenden gegevens",
+  "Accepted": "Geaccepteerd",
+  "Clay Response": "Clay-reactie",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "Waar wanneer Clay de rij heeft geaccepteerd. Clay bevestigt alleen ontvangst, en daarna worden de verrijkingskolommen van de tabel uitgevoerd, dus dit betekent niet dat de verrijking is voltooid.",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "Clay's eigen bevestiging, ongewijzigd doorgegeven. De vorm volgt de instelling Verzending van reactie op de webhook-bron: een object zoals {\"success\": true} voor JSON, of de tekst OK voor platte tekst.",
   "Row Received from Clay": "Rij ontvangen van Clay",
   "Triggers when Clay sends a row to this flow.": "Veroorzaakt wanneer Clay een rij naar deze flow verzendt.",
   "Markdown": "Markdown",

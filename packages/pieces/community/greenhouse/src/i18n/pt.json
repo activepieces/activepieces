@@ -1,5 +1,6 @@
 {
   "Recruiting and onboarding software": "Software de recrutamento e integração",
+  "Greenhouse": "Greenhouse",
   "To connect Greenhouse, you need OAuth2 credentials from a registered Greenhouse partner application.\n\n**Steps to get credentials:**\n1. Contact **partner-support@greenhouse.io** to register your integration.\n2. Provide: integration name, required scopes, and your redirect URI.\n3. Greenhouse will issue a **Client ID** and **Client Secret**.\n\n**Required scopes:** `harvest:candidates:list`, `harvest:candidates:create`, `harvest:candidates:update`, `harvest:applications:list`, `harvest:jobs:list`, `harvest:job_p": "To connect Greenhouse, you need OAuth2 credentials from a registered Greenhouse partner application.\n\n**Steps to get credentials:**\n1. Contact **partner-support@greenhouse.io** to register your integration.\n2. Provide: integration name, required scopes, and your redirect URI.\n3. Greenhouse will issue a **Client ID** and **Client Secret**.\n\n**Required scopes:** `harvest:candidates:list`, `harvest:candidates:create`, `harvest:candidates:update`, `harvest:applications:list`, `harvest:jobs:list`, `harvest:job_posts:list`, `harvest:interviews:list`, `harvest:scorecards:list`, `harvest:notes:create`",
   "Create Candidate": "Criar Candidato",
   "Create Candidate Note": "Criar Nota de Candidato",

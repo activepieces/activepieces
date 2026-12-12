@@ -1,5 +1,6 @@
 {
   "Easily send email and SMS campaigns and boost your business": "Envíe fácilmente campañas de correo electrónico y SMS e impulse su negocio",
+  "Auth Token": "Token de autenticación",
   "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ": "\n  Para obtener tu token de identificación, sigue estos pasos:\n  1. Inicia sesión en tu cuenta de Acumbamail.\n  2. Vaya a **https://acumbamail.com/apidoc/**.\n  3. Bajo **identificador de cliente**, puede encontrar el token de auth;\n  ",
   "Add or Update Subscriber": "Añadir o actualizar suscriptor",
   "Create Subscriber List": "Crear lista de suscriptores",
@@ -34,6 +35,13 @@
   "Keeps the subscriber on the list but stops emails. To delete them, use Remove Subscriber.": "Mantiene al suscriptor en la lista pero detiene los correos electrónicos. Para eliminarlo, usa Eliminar suscriptor.",
   "Deletes the list and everyone on it. This cannot be undone.": "Elimina la lista y a todos sus miembros. Esto no se puede deshacer.",
   "Deletes the subscriber from this list. To keep them but stop emails, use Unsubscribe Subscriber.": "Elimina al suscriptor de esta lista. Para mantenerlo pero detener los correos electrónicos, usa Cancelar suscripción del suscriptor.",
+  "Monthly newsletter": "Boletín mensual",
+  "news@example.com": "news@example.com",
+  "Acme Inc.": "Acme Inc.",
+  "+34 900 000 000": "+34 900 000 000",
+  "Calle Mayor 1, Madrid": "Calle Mayor 1, Madrid",
+  "jane@example.com": "jane@example.com",
+  "Spring sale (copy)": "Venta de primavera (copia)",
   "List details": "Detalles de la lista",
   "Company details": "Detalles de la empresa"
 }

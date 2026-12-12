@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "通过HashiCorp 密码库安全地管理机密和敏感数据",
+  "Connection": "连接",
   "Vault URL": "密码库 URL",
   "Authentication Method": "身份验证方法",
   "Vault Token": "密码库",

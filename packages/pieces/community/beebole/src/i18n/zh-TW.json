@@ -1,5 +1,6 @@
 {
   "Time tracking and project management. Create companies, projects, people, and log time entries.": "Time tracking and project management. Create companies, projects, people, and log time entries.",
+  "API Token": "API Token",
   "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api",
   "Create Person": "Create Person",
   "Create Company": "Create Company",
@@ -90,6 +91,10 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "Time Entry ID": "時間項目 ID",
+  "Date": "Date",
+  "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.": "要刪除的工時項目的數字 ID。你可以從「List Time Entries」步驟或該項目建立時的 Beebole API 回應中取得。",
+  "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").": "項目記錄的日期，格式為 YYYY-MM-DD（例如 \"2026-05-21\"）。",
   "Request": "請求",
   "Data to send": "要傳送的資料"
 }
