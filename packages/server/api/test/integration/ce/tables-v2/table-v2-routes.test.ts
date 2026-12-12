@@ -202,6 +202,26 @@ describe('Tables v2 routes', () => {
         })
     })
 
+    describe('NUL characters', () => {
+        it('removes NUL characters from a Table name, a Field name and record values', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+
+            const table = await ctx.post('/v1/tables-v2', { name: 'Ord\u0000ers', externalId: 'orders' }, { query })
+            const field = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Na\u0000me', type: FieldType.TEXT, externalId: 'name' }, { query })
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { name: 'a\u0000b' } }] }, { query })
+            const [record] = inserted.json().records
+            const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { name: 'c\u0000d' } }] }, { query })
+            const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
+
+            expect(table.json().name).toBe('Orders')
+            expect(field.json().name).toBe('Name')
+            expect(record.fields).toEqual({ name: 'ab' })
+            expect(updated.statusCode).toBe(StatusCodes.OK)
+            expect(got.json().fields).toEqual({ name: 'cd' })
+        })
+    })
+
     describe('Access', () => {
         it('gives 404 for a Table of another project, and 403 for a project the user is not in', async () => {
             const owner = await createTestContext(app!)
