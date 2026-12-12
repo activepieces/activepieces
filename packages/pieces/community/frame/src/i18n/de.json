@@ -1,5 +1,6 @@
 {
   "Video review and collaboration platform": "Video-Bearbeitungs- und Kollaborationsplattform",
+  "Developer Token": "Developer-Token",
   "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n": "\nUm Ihr Developer-Token zu erhalten:\n1. Gehen Sie zu [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) und melden Sie sich an.\n2. Klicken Sie auf **Create a Token** und geben Sie ihm eine Beschreibung.\n3. Klicken Sie auf **Select all scopes**, damit die Trigger Webhooks registrieren können.\n4. Senden Sie es ab, kopieren Sie dann das Token und fügen Sie es hier ein.\n",
   "Custom API Call": "Eigener API-Aufruf",
   "Make a custom API call to a specific endpoint": "Einen benutzerdefinierten API-Aufruf an einen bestimmten Endpunkt machen",
