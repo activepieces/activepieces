@@ -1,7 +1,9 @@
 import { PropertyType } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { adjustNumberByIdAction } from '../src/lib/actions/ai/adjust-number-by-id';
+import { createDeckItemByIdAction } from '../src/lib/actions/ai/create-deck-item-by-id';
 import { findObjectsByIdAction } from '../src/lib/actions/ai/find-objects-by-id';
+import { runAutomationByIdAction } from '../src/lib/actions/ai/run-automation-by-id';
 import { updateObjectByIdAction } from '../src/lib/actions/ai/update-object-by-id';
 import { uploadFileByIdAction } from '../src/lib/actions/ai/upload-file-by-id';
 import { deleteObjectAction } from '../src/lib/actions/delete-object';
@@ -11,7 +13,7 @@ import { saveGalleryAction } from '../src/lib/actions/save-gallery';
 import { saveImageAction } from '../src/lib/actions/save-image';
 import { saveTextAction } from '../src/lib/actions/save-text';
 import { saveToggleAction } from '../src/lib/actions/save-toggle';
-import { context, stubFetch } from './helpers';
+import { API_KEY, context, stubFetch } from './helpers';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -178,7 +180,17 @@ describe('generic object actions', () => {
     expect(seen[0].method).toBe('POST');
     expect(seen[0].path).toBe('/api/collections/stats/home/views/increment/2');
     expect(result).toEqual({ collection: 'stats', id: 'home', field: 'views', value: 12 });
-    await expect(adjustNumberByIdAction.run(context({ collection: 'stats', object_id: 'home', field: 'views', direction: 'increment', amount: 0 }))).rejects.toThrow('greater than 0');
+    await expect(adjustNumberByIdAction.run(context({ collection: 'stats', object_id: 'home', field: 'views', direction: 'increment', amount: 0 }))).rejects.toThrow('whole number of 1 or more');
+    await expect(adjustNumberByIdAction.run(context({ collection: 'stats', object_id: 'home', field: 'views', direction: 'increment', amount: 2.5 }))).rejects.toThrow('whole number of 1 or more');
+    expect(seen).toHaveLength(1);
+  });
+
+  test('find_objects_by_id refuses a search combined with filters', async () => {
+    const seen = stubFetch(() => ({ body: { data: [], meta: { pagination: { total: 0 } } } }));
+    await expect(findObjectsByIdAction.run(context({ collection: 'blog', search: 'tutorial', include: 'draft:false' }))).rejects.toThrow('cannot be combined');
+    expect(seen).toHaveLength(0);
+    await findObjectsByIdAction.run(context({ collection: 'blog', include: 'draft:false' }));
+    expect(seen).toHaveLength(1);
   });
 
   test('delete_object refuses a missing object and deletes an existing one', async () => {
@@ -188,5 +200,65 @@ describe('generic object actions', () => {
     expect(result).toEqual({ deleted: true, collection: 'blog', id: 'a' });
     stubFetch(() => ({ status: 404, body: {} }));
     await expect(deleteObjectAction.run(context({ collection: 'blog', object_id: 'a' }))).rejects.toThrow('not found');
+  });
+});
+
+describe('installs in a folder', () => {
+  test('save_image builds the preview URL without repeating the folder', async () => {
+    const auth = { type: 'CUSTOM_AUTH', props: { domain: 'https://example.com/rw_common/plugins/stacks/tcms', apiKey: API_KEY } };
+    const seen = stubFetch(() => ({
+      body: { data: { id: 'hero', image: { name: 'photo.png' } }, meta: { preview: '/rw_common/plugins/stacks/tcms/imageworks/image/hero/image.png?w=600' } },
+    }));
+    const result = await saveImageAction.run({ ...context({ collection: 'image', object_id: 'hero', file }), auth });
+    expect(seen[0].path).toBe('/rw_common/plugins/stacks/tcms/api/collections/image/hero/image');
+    expect(result).toMatchObject({ preview_url: 'https://example.com/rw_common/plugins/stacks/tcms/imageworks/image/hero/image.png?w=600' });
+  });
+});
+
+describe('deck items', () => {
+  test('create_deck_item_by_id posts the item with the given ID', async () => {
+    const seen = stubFetch(() => ({ status: 201, body: { data: { id: 'home', slides: { intro: { id: 'intro', title: 'Hi' } } } } }));
+    const result = await createDeckItemByIdAction.run(context({ collection: 'pages', object_id: 'home', field: 'slides', item_id: ' intro ', fields: '{"title":"Hi"}' }));
+    expect(seen).toHaveLength(1);
+    expect(seen[0].method).toBe('POST');
+    expect(seen[0].path).toBe('/api/collections/pages/home/slides/deck');
+    expect(seen[0].json).toEqual({ title: 'Hi', id: 'intro' });
+    expect(result).toMatchObject({ collection: 'pages', id: 'home', field: 'slides', item_id: 'intro', item: { id: 'intro', title: 'Hi' } });
+  });
+
+  test('create_deck_item_by_id reports the ID Total CMS generated', async () => {
+    const seen = stubFetch((request) =>
+      request.method === 'GET'
+        ? { body: { data: { id: 'home', slides: { item_old: { id: 'item_old' } } } } }
+        : { status: 201, body: { data: { id: 'home', slides: { item_old: { id: 'item_old' }, item_new: { id: 'item_new', title: 'Hi' } } } } },
+    );
+    const result = await createDeckItemByIdAction.run(context({ collection: 'pages', object_id: 'home', field: 'slides', fields: { title: 'Hi' } }));
+    expect(seen.map((request) => request.method)).toEqual(['GET', 'POST']);
+    expect(seen[1].json).toEqual({ title: 'Hi' });
+    expect(result).toMatchObject({ item_id: 'item_new', item: { id: 'item_new', title: 'Hi' } });
+    await expect(createDeckItemByIdAction.run(context({ collection: 'pages', object_id: 'home', field: 'slides', fields: {} }))).rejects.toThrow('empty');
+  });
+});
+
+describe('automations', () => {
+  test('run_automation_by_id posts to the site root and reports a queued run', async () => {
+    const seen = stubFetch(() => ({ status: 202, body: { runId: 'run_1', status: 'queued' } }));
+    const result = await runAutomationByIdAction.run(context({ automation: 'order-sync', payload: '{"order_id":42}' }));
+    expect(seen[0].method).toBe('POST');
+    expect(seen[0].path).toBe('/automations/order-sync');
+    expect(seen[0].headers.get('x-api-key')).toBe(API_KEY);
+    expect(seen[0].json).toEqual({ order_id: 42 });
+    expect(result).toEqual({ automation: 'order-sync', run_id: 'run_1', status: 'queued', queued: true, result: null });
+  });
+
+  test('run_automation_by_id returns a synchronous result and explains failures', async () => {
+    stubFetch(() => ({ body: { runId: 'run_2', status: 'success', return: { received: 42 }, exception: null } }));
+    const result = await runAutomationByIdAction.run(context({ automation: 'order-sync' }));
+    expect(result).toEqual({ automation: 'order-sync', run_id: 'run_2', status: 'success', queued: false, result: { received: 42 } });
+    stubFetch(() => ({ status: 404, body: { error: { message: 'No enabled webhook automation found for this URL.' } } }));
+    await expect(runAutomationByIdAction.run(context({ automation: 'missing' }))).rejects.toThrow('has no webhook to call');
+    stubFetch(() => ({ status: 500, body: { runId: 'run_3', status: 'failed', return: null, exception: 'Order not found' } }));
+    await expect(runAutomationByIdAction.run(context({ automation: 'order-sync' }))).rejects.toThrow('Order not found');
+    await expect(runAutomationByIdAction.run(context({ automation: 'order-sync', payload: '[1]' }))).rejects.toThrow('JSON object');
   });
 });

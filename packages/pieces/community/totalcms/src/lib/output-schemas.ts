@@ -212,6 +212,23 @@ export const totalcmsOutputSchemas = {
       { key: 'value', label: 'New Value', format: 'number' },
     ],
   },
+  deckItem: {
+    fields: [
+      ...genericObjectFields,
+      { key: 'field', label: 'Deck Field' },
+      { key: 'item_id', label: 'Item ID', description: 'The ID of the new item. Empty when Total CMS did not report it.' },
+      { key: 'item', label: 'Item', dynamicKey: true, description: 'The fields of the new item, keyed by field name.' },
+    ],
+  },
+  automationRun: {
+    fields: [
+      { key: 'automation', label: 'Automation ID' },
+      { key: 'run_id', label: 'Run ID' },
+      { key: 'status', label: 'Status', description: 'queued when the automation runs in the background, otherwise its result such as success.' },
+      { key: 'queued', label: 'Queued', format: 'boolean', description: 'True when the automation was queued to run later, so there is no result yet.' },
+      { key: 'result', label: 'Result', description: 'What the automation returned. Empty unless its Webhook trigger is set to Synchronous.' },
+    ],
+  },
   deleted: {
     fields: [
       { key: 'deleted', label: 'Deleted', format: 'boolean' },

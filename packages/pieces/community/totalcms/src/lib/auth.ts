@@ -13,13 +13,14 @@ export const cmsAuth = PieceAuth.CustomAuth({
 1. Sign in to your Total CMS admin.
 2. Go to **Utilities → API Keys** (or open \`/admin/utils/api-keys\`).
 3. Click **Create New API Key**, give it a name, choose the HTTP methods and endpoints Activepieces may use (all endpoints is simplest), and copy the key. It is shown only once.
-4. Paste your site address and the key below.
+4. Paste your site address and the key below. The site address is the address of your Total CMS admin without the \`/admin\` part. For a Stacks install that is \`https://www.example.com/rw_common/plugins/stacks/tcms\`.
 
 API keys need the Pro edition of Total CMS (local development domains such as localhost include it).`,
   props: {
     domain: Property.ShortText({
       displayName: 'Site URL',
-      description: 'The address of your Total CMS site, e.g. https://www.example.com',
+      description:
+        'The address of your Total CMS admin without /admin, e.g. https://www.example.com. Include the folder when Total CMS is installed in one, e.g. https://www.example.com/rw_common/plugins/stacks/tcms for a Stacks install.',
       required: true,
     }),
     apiKey: PieceAuth.SecretText({
@@ -62,16 +63,23 @@ API keys need the Pro edition of Total CMS (local development domains such as lo
       return { valid: true };
     } catch (e) {
       const status = errorStatus(e);
-      if (status === 401 || status === 403) {
+      if (status === 401) {
         return {
           valid: false,
-          error: 'Total CMS rejected the API key. Check the key and that it allows GET requests.',
+          error: `Total CMS did not accept the API key${errorDetail(e)}. Check that it was copied in full and has not been deleted (Utilities > API Keys).`,
+        };
+      }
+      if (status === 403) {
+        return {
+          valid: false,
+          error: `Total CMS knows the API key but refused the request${errorDetail(e)}. Check that the key allows GET on Collections (Utilities > API Keys).`,
         };
       }
       if (status === 404) {
         return {
           valid: false,
-          error: 'No Total CMS 3 API was found at this Site URL. Check the address (Total CMS 1 and 2 are not supported).',
+          error:
+            'No Total CMS 3 API was found at this Site URL. Use the address of your Total CMS admin without /admin, including the folder when Total CMS is installed in one (for Stacks: /rw_common/plugins/stacks/tcms). Total CMS 1 and 2 are not supported.',
         };
       }
       return {
@@ -92,6 +100,17 @@ function errorStatus(error: unknown): number | undefined {
   }
   const status: unknown = Reflect.get(response, 'status');
   return typeof status === 'number' ? status : undefined;
+}
+
+function errorDetail(error: unknown): string {
+  if (error === null || typeof error !== 'object') {
+    return '';
+  }
+  const response: unknown = Reflect.get(error, 'response');
+  const body: unknown = response === null || typeof response !== 'object' ? undefined : Reflect.get(response, 'body');
+  const failure: unknown = body === null || typeof body !== 'object' ? undefined : Reflect.get(body, 'error');
+  const message: unknown = failure === null || typeof failure !== 'object' ? undefined : Reflect.get(failure, 'message');
+  return typeof message === 'string' && message.trim() !== '' ? `: ${message.trim().replace(/\.$/, '')}` : '';
 }
 
 function hasDataList(body: unknown): boolean {
