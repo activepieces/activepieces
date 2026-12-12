@@ -1,4 +1,5 @@
 {
+  "Connection": "Connexion",
   "Email Address": "Adresse e-mail",
   "API Key": "Clé API",
   "Email Address of the Token Owner": "Adresse e-mail du propriétaire du jeton",
@@ -261,6 +262,10 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Category (e.g., work, personal)": "Catégorie (par ex., travail, personnel)",
+  "Number": "Number",
+  "Category (e.g., mobile, work, personal)": "Catégorie (par ex., mobile, travail, personnel)",
+  "Tag": "Étiquette",
   "Request": "Demande",
   "Data to send": "Données à envoyer",
   "New Activity": "Nouvelle activité",
