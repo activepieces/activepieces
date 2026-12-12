@@ -1,5 +1,6 @@
 {
   "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.": "AIを活用したデザインパートナーで、ユーザーは自然言語を介してプレゼンテーション、文書、ソーシャルメディアの投稿、カードなどを生成することができます。",
+  "Connection": "接続",
   "API Key": "API キー",
   "Starts with sk-gamma-. Create one under Settings & Members → API Key.": "sk-gamma-で始まります。Settings & Members → API Key で1つ作成してください。",
   "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n": "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n",
@@ -37,6 +38,9 @@
   "Keys: dimensions, headerFooter. E.g. {\"dimensions\": \"16x9\"}": "キー: dimensions, headerFooter。例: {\"dimensions\": \"16x9\"}",
   "Keys: workspaceAccess, externalAccess, emailOptions.": "キー: workspaceAccess, externalAccess, emailOptions。",
   "The generation ID returned by the Generate Gamma step.": "Generate Gamma ステップが返す generation ID。",
+  "A 10-card pitch deck for a coffee subscription startup": "コーヒー定期購入スタートアップ向けの10枚のカードのピッチデッキ",
+  "Use simple language and one image per card": "シンプルな言葉を使い、カードごとに画像を1枚使ってください",
+  "Don't export": "エクスポートしない",
   "Generate": "生成",
   "Condense": "Condense",
   "Preserve": "保全する",
