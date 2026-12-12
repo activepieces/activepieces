@@ -1,5 +1,6 @@
 {
   "Send digital gift cards and rewards to recipients via email.": "Envoyez des cartes-cadeaux et des récompenses numériques aux destinataires par courriel.",
+  "API Token": "API Token",
   "Get your API token from Account → API keys in your Giftbit dashboard.": "Obtenez votre jeton API depuis le compte → les clés API dans votre tableau de bord Giftbit.",
   "Send Reward": "Envoyer la récompense",
   "Sends a gift card reward by email": "Envoie une récompense de carte-cadeau par e-mail",
@@ -33,5 +34,8 @@
   "Italy": "Italie",
   "Spain": "L'Espagne",
   "Netherlands": "Pays Bas",
-  "Belgium": "Belgique"
+  "Belgium": "Belgique",
+  "Email": "E-mail",
+  "First Name": "Prénom",
+  "Last Name": "Nom de famille"
 }
