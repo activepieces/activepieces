@@ -52,21 +52,23 @@ async function listRows({ manager, tableId, fields, returnFields, filters, sort,
     const condition = isNil(position)
         ? where
         : dataTableFilter.and([where, dataTableCursor.buildCursorCondition({ sort, orderByExpressions, startAfterValues: position.startAfterValues })])
-    const query = selectRows({
-        manager,
-        source: sqlNames.dataTablePath(tableId),
-        fields: returnFields,
-        sortedDropdownFieldIds: sort.filter((key) => key.type === FieldType.STATIC_DROPDOWN).map((key) => key.fieldId),
+    const sortedDropdownFieldIds = sort.filter((key) => key.type === FieldType.STATIC_DROPDOWN).map((key) => key.fieldId)
+    const sortedPageQuery = addDropdownOptionJoins({
+        query: manager.createQueryBuilder().select(`${ROW}.*`).from(sqlNames.dataTablePath(tableId), ROW),
+        fieldIds: sortedDropdownFieldIds,
     })
         .where(condition.sql, condition.parameters)
         .limit(limit)
+    const pageResponseQuery = selectRows({ manager, source: PAGE_ROWS, fields: returnFields, sortedDropdownFieldIds })
+        .addCommonTableExpression(sortedPageQuery, PAGE_ROWS)
     for (const { sql, alias } of orderByExpressions) {
-        query.addSelect(`CAST(${sql} AS text)`, alias)
+        pageResponseQuery.addSelect(`CAST(${sql} AS text)`, alias)
     }
     for (const { sql, order, emptyValues } of orderByExpressions) {
-        query.addOrderBy(sql, order, emptyValues)
+        sortedPageQuery.addOrderBy(sql, order, emptyValues)
+        pageResponseQuery.addOrderBy(sql, order, emptyValues)
     }
-    const rows = await query.getRawMany<DataRow>()
+    const rows = await pageResponseQuery.getRawMany<DataRow>()
     return rows.map((row) => ({ row, cursorStartAfterValues: dataTableCursor.readCursorStartAfterValues({ row, sort }) }))
 }
 
@@ -169,16 +171,19 @@ function selectRows({ manager, source, fields, sortedDropdownFieldIds = [] }: Se
     for (const field of fields) {
         query.addSelect(fieldSelect(field), field.id)
     }
-    for (const fieldId of unique([...returnedDropdownFieldIds, ...sortedDropdownFieldIds])) {
+    return addDropdownOptionJoins({ query, fieldIds: unique([...returnedDropdownFieldIds, ...sortedDropdownFieldIds]) })
+}
+
+function addDropdownOptionJoins({ query, fieldIds }: AddDropdownOptionJoinsParams): SelectQueryBuilder<ObjectLiteral> {
+    return fieldIds.reduce((joinedQuery, fieldId) => {
         const joinFieldParameter = `${sqlNames.optionJoinAliasName(fieldId)}_field`
-        query.leftJoin(
+        return joinedQuery.leftJoin(
             sqlNames.OPTION_TABLE,
             sqlNames.optionJoinAliasName(fieldId),
             `${sqlNames.optionJoinAlias(fieldId)}."id" = ${ROW}.${sqlNames.field(fieldId)} AND ${sqlNames.optionJoinAlias(fieldId)}."fieldId" = :${joinFieldParameter} AND ${sqlNames.optionJoinAlias(fieldId)}."deleted" IS NULL`,
             { [joinFieldParameter]: fieldId },
         )
-    }
-    return query
+    }, query)
 }
 
 function createSqlForColumnInSetClause({ field, fieldIdParameterName }: { field: DataField, fieldIdParameterName: string }): string {
@@ -210,6 +215,7 @@ const UPDATE_TARGET = 'target'
 const UPDATE_INPUT = 'input'
 const UPDATE_INPUT_RECORD = 'record'
 const DELETED_ROWS = 'deleted'
+const PAGE_ROWS = 'page_rows'
 const RECOUNT_LOCK_TIMEOUT = '2s'
 const COUNTER_LOCK_TIMEOUT = '5s'
 const TRUNCATE_LOCK_TIMEOUT = '2s'
@@ -258,6 +264,11 @@ type SelectRowsParams = {
     source: string
     fields: DataField[]
     sortedDropdownFieldIds?: string[]
+}
+
+type AddDropdownOptionJoinsParams = {
+    query: SelectQueryBuilder<ObjectLiteral>
+    fieldIds: string[]
 }
 
 type IncreaseRecordCountParams = DataTableParams & {
