@@ -1,4 +1,5 @@
 {
+  "Connection": "接続",
   "Add Blocked Off Time": "ブロックオフ時間を追加",
   "Create Appointment": "予約を作成",
   "Create Client": "クライアントを作成",
@@ -91,6 +92,12 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "America/New_York": "America/New_York",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "SPRING10": "SPRING10",
   "Scheduled": "スケジュール済み",
   "Canceled": "キャンセルしました",
   "Scheduled and Canceled": "予定済みとキャンセル済み",
