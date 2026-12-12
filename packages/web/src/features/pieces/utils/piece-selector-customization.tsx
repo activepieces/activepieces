@@ -3,6 +3,7 @@ import {
   PieceSelectorConfig,
   PieceSelectorTabConfig,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import {
   ActivityIcon,
   AppWindowIcon,
@@ -131,9 +132,11 @@ const renderIcon = (iconKey: string | undefined): React.ReactNode | null => {
 const buildResolvedTabs = ({
   availableBuiltinTabs,
   config,
+  includeHidden = false,
 }: {
   availableBuiltinTabs: DefaultBuiltinTab[];
   config: PieceSelectorConfig | null | undefined;
+  includeHidden?: boolean;
 }): ResolvedPieceSelectorTab[] => {
   const builtinByKey = new Map<string, DefaultBuiltinTab>(
     availableBuiltinTabs.map((tab) => [tab.value, tab]),
@@ -158,7 +161,7 @@ const buildResolvedTabs = ({
         const builtin = tabConfig.builtinTab
           ? builtinByKey.get(tabConfig.builtinTab)
           : undefined;
-        if (tabConfig.hidden || !builtin) {
+        if ((tabConfig.hidden && !includeHidden) || !builtin) {
           return acc;
         }
         acc.push({
@@ -166,10 +169,12 @@ const buildResolvedTabs = ({
           type: builtin.value,
           name: tabConfig.title ?? builtin.name,
           icon: renderIcon(tabConfig.icon) ?? builtin.icon,
+          hidden: tabConfig.hidden,
+          config: tabConfig,
         });
         return acc;
       }
-      if (tabConfig.hidden) {
+      if (tabConfig.hidden && !includeHidden) {
         return acc;
       }
       acc.push({
@@ -178,6 +183,8 @@ const buildResolvedTabs = ({
         customTabId: tabConfig.id,
         name: tabConfig.title ?? '',
         icon: renderIcon(tabConfig.icon) ?? <PuzzleIcon className="size-5" />,
+        hidden: tabConfig.hidden,
+        config: tabConfig,
       });
       return acc;
     },
@@ -220,6 +227,29 @@ const getBuiltinTabDisplay = (
 ): { defaultLabel: string; defaultIconKey: string } | undefined =>
   builtinTab ? BUILTIN_TAB_DISPLAY[builtinTab] : undefined;
 
+const getTabName = (tab: PieceSelectorTabConfig): string => {
+  const display = getBuiltinTabDisplay(tab.builtinTab);
+  return tab.title || (display ? t(display.defaultLabel) : t('Tab name'));
+};
+
+const getTabPieceNames = ({
+  tab,
+  pinnedPieces,
+}: {
+  tab: PieceSelectorTabConfig;
+  pinnedPieces: string[];
+}): string[] => {
+  if (tab.builtinTab === 'EXPLORE') {
+    return pinnedPieces;
+  }
+  return [
+    ...new Set([
+      ...(tab.pieceNames ?? []),
+      ...(tab.sections ?? []).flatMap((section) => section.pieceNames),
+    ]),
+  ];
+};
+
 const getCustomTab = ({
   config,
   customTabId,
@@ -243,6 +273,8 @@ export const pieceSelectorCustomization = {
   getCustomTab,
   getDefaultTabConfigs,
   getBuiltinTabDisplay,
+  getTabName,
+  getTabPieceNames,
   getRandomIconKey,
   renderIcon,
 };
@@ -261,4 +293,6 @@ export type ResolvedPieceSelectorTab = {
   customTabId?: string;
   name: string;
   icon: React.ReactNode;
+  hidden?: boolean;
+  config?: PieceSelectorTabConfig;
 };
