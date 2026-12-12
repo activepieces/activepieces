@@ -1,5 +1,6 @@
 {
   "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.": "AIを使ったビデオとポッドキャストエディター。メディアをインポートし、下頭と一緒にAI編集を実行し、公開します。",
+  "API Token": "APIトークン",
   "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.": "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.",
   "Import Media": "メディアのインポート",
   "Agent Edit (Underlord)": "エージェントの編集（下位）",
