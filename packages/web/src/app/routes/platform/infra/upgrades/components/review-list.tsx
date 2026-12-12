@@ -1,232 +1,173 @@
 import {
-  BreakingChangeImpact,
-  isNil,
-  MarkdownVariant,
-  UpgradeNoteStatus,
   UpgradeReport,
   UpgradeReportItem,
+  UpgradeReportItemStatus,
+  UpgradeReviewReason,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
+import { useState } from 'react';
 
-import { SettingsPanel } from '@/app/components/admin';
-import { CopyButton } from '@/components/custom/clipboard/copy-button';
-import { ApMarkdown } from '@/components/custom/markdown';
-import { StatusBadge } from '@/components/custom/status-badge';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { adminSurface, SettingsPanel } from '@/app/components/admin';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
-import { upgradesMutations } from '../lib/upgrades-hooks';
-import { upgradesUtils } from '../lib/upgrades-utils';
+import { NoteRow } from './report-row';
 
-export function ReviewList({
+export function NeedsReviewCard({
+  notes,
+  openNoteId,
+  onOpenNoteChange,
+}: NotesProps) {
+  if (notes.length === 0) {
+    return null;
+  }
+  return (
+    <section
+      aria-labelledby="upgrades-needs-review-title"
+      data-testid="upgrades-needs-review"
+      className={cn(adminSurface.card, 'flex flex-col')}
+    >
+      <header className="flex flex-col gap-0.5 border-b px-4 py-4 sm:px-5">
+        <h2
+          id="upgrades-needs-review-title"
+          className="text-sm font-semibold text-gray-12"
+        >
+          {t('Needs your review')}
+        </h2>
+        <p className="text-sm text-gray-11 text-pretty">
+          {t(
+            'No check could tell whether these apply here. Read each one and mark it.',
+          )}
+        </p>
+      </header>
+      <div className={cn('flex flex-col divide-y', adminSurface.divider)}>
+        {notes.map((note) => (
+          <NoteRow
+            key={note.noteId}
+            note={note}
+            reason={reviewReason({ note })}
+            open={openNoteId === note.noteId}
+            onOpenChange={(open) => onOpenNoteChange(open ? note.noteId : null)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function NotFoundSection({
   report,
   notes,
   openNoteId,
   onOpenNoteChange,
-}: ReviewListProps) {
-  const hasNewer = report.target !== report.runningTag;
-  return (
-    <SettingsPanel
-      title={
-        hasNewer
-          ? t('Breaking changes between {running} and {target}', {
-              running: report.runningTag,
-              target: report.target,
-            })
-          : t('Breaking changes')
-      }
-      description={
-        hasNewer
-          ? t(
-              'Every breaking change in these releases, most severe first. Checks that tell which ones apply to this instance come next.',
-            )
-          : undefined
-      }
-      flush
-    >
-      {notes.length === 0 ? (
-        <p
-          data-testid="upgrades-no-notes"
-          className="px-5 py-4 text-sm text-gray-11"
-        >
-          {hasNewer
-            ? t('No breaking changes between your version and {target}', {
-                target: report.target,
-              })
-            : t('Nothing to review until a newer release comes out.')}
-        </p>
-      ) : (
-        notes.map((note) => (
-          <ReviewRow
-            key={note.noteId}
-            note={note}
-            open={openNoteId === note.noteId}
-            onOpenChange={(open) => onOpenNoteChange(open ? note.noteId : null)}
-          />
-        ))
-      )}
-    </SettingsPanel>
-  );
-}
-
-function ReviewRow({
-  note,
-  open,
-  onOpenChange,
-}: {
-  note: UpgradeReportItem;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const steps = upgradesUtils.whatYouNeedToDo({ body: note.body ?? '' });
-  const { mutate: setStatus, isPending } = upgradesMutations.useSetNoteStatus();
+}: NotesProps & { report: UpgradeReport }) {
+  const [open, setOpen] = useState(false);
+  const holdsOpenNote = notes.some((note) => note.noteId === openNoteId);
+  if (notes.length === 0) {
+    return null;
+  }
+  const checked = formatUtils.formatDateToAgo(new Date(report.checkedAt));
   return (
     <Collapsible
-      id={upgradesUtils.noteElementId({ noteId: note.noteId })}
-      data-testid="upgrades-review-row"
-      open={open}
-      onOpenChange={onOpenChange}
-      className={cn(!isNil(note.noteStatus) && 'bg-gray-2')}
+      data-testid="upgrades-not-found"
+      open={open || holdsOpenNote}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next && holdsOpenNote) {
+          onOpenNoteChange(null);
+        }
+      }}
+      className={cn(adminSurface.card, 'flex flex-col')}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-        <CollapsibleTrigger asChild>
-          <button
-            type="button"
-            className="flex min-w-0 flex-1 basis-60 items-center gap-2 text-left"
-          >
-            <ChevronRight
-              aria-hidden
-              className={cn(
-                'size-4 shrink-0 text-gray-11 transition-transform',
-                open && 'rotate-90',
-              )}
-            />
-            <span className="min-w-0 text-sm font-medium text-gray-12">
-              {note.title}
+      <CollapsibleTrigger asChild>
+        <button
+          {...adminControl(AdminControl.UPGRADES_NOT_FOUND_TOGGLE)}
+          type="button"
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left transition-colors hover:bg-gray-2 sm:px-5"
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'size-4 shrink-0 text-gray-11 transition-transform',
+              (open || holdsOpenNote) && 'rotate-90',
+            )}
+          />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-semibold text-gray-12">
+              {t('Checked, not found on this instance ({count})', {
+                count: notes.length,
+              })}
             </span>
-          </button>
-        </CollapsibleTrigger>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-11">{note.release}</span>
-          {note.impact && <ImpactBadge impact={note.impact} />}
-          {note.noteStatus ? (
-            <>
-              <StatusBadge
-                status={note.noteStatus.status}
-                text={NOTE_STATUS_LABEL[note.noteStatus.status]()}
-              />
-              <Button
-                {...adminControl(AdminControl.UPGRADES_NOTE_REOPEN_RUN)}
-                variant="ghost"
-                size="sm"
-                disabled={isPending}
-                onClick={() => setStatus({ noteId: note.noteId, status: null })}
-              >
-                {t('Reopen')}
-              </Button>
-            </>
-          ) : (
-            NOTE_ACTIONS.map(({ status, control, variant }) => (
-              <Button
-                key={status}
-                {...adminControl(control)}
-                variant={variant}
-                size="sm"
-                disabled={isPending}
-                onClick={() => setStatus({ noteId: note.noteId, status })}
-              >
-                {NOTE_STATUS_LABEL[status]()}
-              </Button>
-            ))
-          )}
-        </div>
-      </div>
-      <CollapsibleContent className="flex flex-col gap-2 px-5 pb-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-gray-11">
-            {t('What you need to do')}
-          </p>
-          <CopyButton
-            {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
-            value={steps}
-            variant="ghost"
-            size="sm"
+            <span className="text-xs text-gray-11 text-pretty">
+              {t(
+                'Each check ran and matched nothing here. Open one if you think a check missed something.',
+              )}
+            </span>
+          </span>
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent
+        className={cn('flex flex-col divide-y border-t', adminSurface.divider)}
+      >
+        {notes.map((note) => (
+          <NoteRow
+            key={note.noteId}
+            note={note}
+            reason={t('The check ran {when} and found nothing.', {
+              when: checked,
+            })}
+            checkedClean
+            open={openNoteId === note.noteId}
+            onOpenChange={(next) => onOpenNoteChange(next ? note.noteId : null)}
           />
-        </div>
-        <div className="min-w-0 overflow-x-auto">
-          <ApMarkdown
-            markdown={steps}
-            variant={MarkdownVariant.BORDERLESS}
-            literal
-          />
-        </div>
+        ))}
       </CollapsibleContent>
     </Collapsible>
   );
 }
 
-function ImpactBadge({ impact }: { impact: BreakingChangeImpact }) {
-  const { label, variant } = IMPACT_LOOK[impact];
-  return <Badge variant={variant}>{label()}</Badge>;
+export function NoNewerPanel() {
+  return (
+    <SettingsPanel title={t('Breaking changes')} flush>
+      <p
+        data-testid="upgrades-no-notes"
+        className="px-5 py-4 text-sm text-gray-11"
+      >
+        {t('Nothing to review until a newer release comes out.')}
+      </p>
+    </SettingsPanel>
+  );
 }
 
-const NOTE_STATUS_LABEL: Record<UpgradeNoteStatus, () => string> = {
-  [UpgradeNoteStatus.DONE]: () => t('Done'),
-  [UpgradeNoteStatus.NOT_APPLICABLE]: () => t('Not applicable'),
-};
-
-const NOTE_ACTIONS = [
-  {
-    status: UpgradeNoteStatus.DONE,
-    control: AdminControl.UPGRADES_NOTE_DONE_RUN,
-    variant: 'outline',
-  },
-  {
-    status: UpgradeNoteStatus.NOT_APPLICABLE,
-    control: AdminControl.UPGRADES_NOTE_NOT_APPLICABLE_RUN,
-    variant: 'ghost',
-  },
-] as const;
-
-const IMPACT_LOOK: Record<
-  BreakingChangeImpact,
-  {
-    label: () => string;
-    variant: 'destructive' | 'warning' | 'secondary';
+function reviewReason({ note }: { note: UpgradeReportItem }): string {
+  if (note.status === UpgradeReportItemStatus.ERROR) {
+    return t('The check failed to run here, so review this note yourself.');
   }
-> = {
-  [BreakingChangeImpact.BLOCKS_UPGRADE]: {
-    label: () => t('Blocks upgrade'),
-    variant: 'destructive',
-  },
-  [BreakingChangeImpact.FLOWS_FAIL]: {
-    label: () => t('Flows fail'),
-    variant: 'destructive',
-  },
-  [BreakingChangeImpact.FLOWS_MAY_FAIL]: {
-    label: () => t('Flows may fail'),
-    variant: 'warning',
-  },
-  [BreakingChangeImpact.BEHAVIOR_CHANGES]: {
-    label: () => t('Behavior changes'),
-    variant: 'secondary',
-  },
-  [BreakingChangeImpact.FEATURE_REMOVED]: {
-    label: () => t('Feature removed'),
-    variant: 'secondary',
-  },
-};
+  switch (note.reviewReason) {
+    case UpgradeReviewReason.UNSUPPORTED:
+      return note.runnableFrom
+        ? t('This check needs {version} or later to run here.', {
+            version: note.runnableFrom,
+          })
+        : t('This check needs a newer version of the app to run here.');
+    case UpgradeReviewReason.CHECK_LIMIT:
+      return t(
+        'This report reached its limit of checks, so this one did not run.',
+      );
+    case UpgradeReviewReason.NO_CHECK:
+    case undefined:
+      return t('This note has no check, so review it yourself.');
+  }
+}
 
-type ReviewListProps = {
-  report: UpgradeReport;
+type NotesProps = {
   notes: UpgradeReportItem[];
   openNoteId: string | null;
   onOpenNoteChange: (noteId: string | null) => void;

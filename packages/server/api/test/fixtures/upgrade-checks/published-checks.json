@@ -1,0 +1,16 @@
+[
+  { "id": "example-env-present", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_FLOW_WORKER_CONCURRENCY", "op": "present" } },
+  { "id": "example-env-absent-on-workers", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_EXECUTION_MODE", "op": "absent", "on": "workers" } },
+  { "id": "example-env-in-set", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_EXECUTION_MODE", "op": "in", "values": ["UNSANDBOXED", "SANDBOX_CODE_ONLY"], "on": "app" } },
+  { "id": "example-env-numeric", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_WORKER_CONCURRENCY", "op": "gte", "value": 10, "on": "all" } },
+  { "id": "example-steps-actions", "check": { "schemaVersion": 1, "kind": "steps", "pieceName": "@activepieces/piece-slack", "versionRange": "<0.10.0", "actions": ["send_message"] } },
+  { "id": "example-steps-triggers", "check": { "schemaVersion": 1, "kind": "steps", "pieceName": "@activepieces/piece-gmail", "versionRange": ">=0.5.0 <0.6.0", "triggers": ["new_email"] } },
+  { "id": "example-code", "check": { "schemaVersion": 1, "kind": "code", "pattern": "child_process|process\\.env", "ignoreCase": true, "runtime": "node" } },
+  { "id": "example-connections", "check": { "schemaVersion": 1, "kind": "connections", "pieceName": "@activepieces/piece-google-sheets", "authType": "PLATFORM_OAUTH2" } },
+  { "id": "example-rows", "check": { "schemaVersion": 1, "kind": "rows", "entity": "app_connection", "where": [{ "op": "eq", "column": "pieceName", "value": "@activepieces/piece-slack" }, { "op": "notNull", "column": "externalId" }], "min": 1, "subject": { "field": "connectionId", "column": "id" } } },
+  { "id": "example-rows-flow-json-path", "check": { "schemaVersion": 1, "kind": "rows", "entity": "flow", "where": [{ "op": "eq", "column": "metadata", "path": ["region"], "value": "eu" }], "min": 1, "subject": { "field": "flowId", "column": "id" } } },
+  { "id": "example-infra-version", "check": { "schemaVersion": 1, "kind": "infra", "probe": "version", "component": "postgres", "min": "15" } },
+  { "id": "example-infra-privilege", "check": { "schemaVersion": 1, "kind": "infra", "probe": "privilege", "privilege": "create_index_concurrently" } },
+  { "id": "example-infra-setting", "check": { "schemaVersion": 1, "kind": "infra", "probe": "setting", "setting": "statement_timeout", "op": "gt", "value": 0 } },
+  { "id": "example-composite", "check": { "schemaVersion": 1, "kind": "allOf", "checks": [{ "kind": "env", "name": "AP_EXECUTION_MODE", "op": "in", "values": ["UNSANDBOXED"] }, { "kind": "anyOf", "checks": [{ "kind": "code", "pattern": "require\\(.fs.\\)", "runtime": "node" }, { "kind": "steps", "pieceName": "@activepieces/piece-http", "versionRange": "<0.5.0" }] }] } }
+]

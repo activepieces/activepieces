@@ -6,7 +6,7 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
     let hits = 0;
     let answered = false;
     await use({
-      answer: async ({ report }) => {
+      answer: async ({ report, refreshed }) => {
         answered = true;
         await page.unroute(isReportRequest);
         await page.route(isReportRequest, async (route: Route) => {
@@ -17,7 +17,7 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
         await page.unroute(isRefreshRequest);
         await page.route(isRefreshRequest, async (route: Route) => {
           const body: { target?: string } = route.request().postDataJSON() ?? {};
-          await route.fulfill({ status: 200, json: forTarget({ report, target: body.target ?? report.target }) });
+          await route.fulfill({ status: 200, json: forTarget({ report: refreshed ?? report, target: body.target ?? report.target }) });
         });
       },
       hits: () => hits,
@@ -49,6 +49,41 @@ export function releaseFeedReport({ target = '0.97.0' }: { target?: string } = {
       { tag: '0.97.0', releasedAt: '2026-12-01T00:00:00.000Z', kind: 'minor', releaseNotes: '## E2E highlights\n\nFaster run lists.', notes: [{ id: 'e2e-index-rebuild', title: 'E2E index rebuild needs a privilege' }] },
       { tag: '0.96.1', releasedAt: '2026-11-20T00:00:00.000Z', kind: 'patch', notes: [] },
       { tag: '0.96.0', releasedAt: '2026-11-10T00:00:00.000Z', kind: 'minor', notes: [{ id: 'e2e-env-renamed', title: 'E2E worker variable renamed' }] },
+    ],
+  };
+}
+
+export function checkedReport({ queueVariableSet = true }: { queueVariableSet?: boolean } = {}): FakeReport {
+  const base = releaseFeedReport();
+  const queueNote = note({ noteId: 'e2e-queue-variable', release: '0.96.0', title: 'E2E queue variable is renamed', impact: 'flows-fail' });
+  return {
+    ...base,
+    checkedAt: queueVariableSet ? new Date().toISOString() : new Date(Date.now() - 5 * 60_000).toISOString(),
+    items: [
+      queueVariableSet
+        ? { ...queueNote, status: 'affected', reviewReason: undefined, findings: [finding({ noteId: queueNote.noteId, subject: { envVar: 'AP_E2E_QUEUE_MODE' }, detail: 'AP_E2E_QUEUE_MODE is set on the app' })] }
+        : { ...queueNote, status: 'pass', reviewReason: undefined },
+      {
+        ...note({ noteId: 'e2e-sheets-trigger', release: '0.97.0', title: 'E2E sheets trigger skips bulk rows', impact: 'flows-may-fail' }),
+        status: 'affected',
+        reviewReason: undefined,
+        findings: [
+          finding({ noteId: 'e2e-sheets-trigger', subject: { flowId: E2E_FLOW_ID, projectId: E2E_PROJECT_ID, stepName: 'trigger', pieceName: '@activepieces/piece-google-sheets' }, detail: 'Step "New Row Added" uses @activepieces/piece-google-sheets 0.21.4 in flow "E2E invoices", published version' }),
+          finding({ noteId: 'e2e-sheets-trigger', subject: { connectionId: 'e2e-connection', pieceName: '@activepieces/piece-google-sheets' }, detail: 'Connection "E2E sheets" (OAUTH2)' }),
+        ],
+      },
+      { ...note({ noteId: 'e2e-future-check', release: '0.97.0', title: 'E2E check from a newer release', impact: 'flows-may-fail' }), reviewReason: 'unsupported', runnableFrom: '0.97.0', findings: [finding({ noteId: 'e2e-future-check', subject: {}, detail: 'This version cannot run this check.', level: 'unsupported' })] },
+      { ...note({ noteId: 'e2e-clean-check', release: '0.96.0', title: 'E2E index privilege is missing', impact: 'blocks-upgrade' }), status: 'pass', reviewReason: undefined },
+      note({ noteId: 'e2e-no-check', release: '0.96.0', title: 'E2E note without a check', impact: 'behavior-changes' }),
+      {
+        noteId: 'built-in/migrations/0.97.0',
+        release: '0.97.0',
+        title: '0.97.0 runs 3 blocking migrations at startup and 1 background migration after it',
+        impact: 'flows-may-fail',
+        status: 'affected',
+        migrations: { blocking: 3, background: 1, breaking: ['E2EDropColumn1765000000000'] },
+        findings: [finding({ noteId: 'built-in/migrations/0.97.0', subject: {}, detail: 'Migration E2EDropColumn1765000000000 cannot be rolled back' })],
+      },
     ],
   };
 }
@@ -90,6 +125,10 @@ function note({ noteId, release, title, impact }: { noteId: string; release: str
   };
 }
 
+function finding({ noteId, subject, detail, level = 'affected' }: { noteId: string; subject: Record<string, string>; detail: string; level?: string }): FakeFinding {
+  return { noteId, checkId: 'check', level, subject, detail };
+}
+
 function isReportRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report');
 }
@@ -98,7 +137,24 @@ function isRefreshRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report/refresh');
 }
 
-type FakeReportItem = { noteId: string; release: string; title: string; impact: string; affects: unknown; body: string; status: string; reviewReason: string; findings: unknown[] };
+type FakeFinding = { noteId: string; checkId: string; level: string; subject: Record<string, string>; detail: string };
+
+type FakeReportItem = {
+  noteId: string;
+  release: string;
+  title: string;
+  impact?: string;
+  affects?: unknown;
+  body?: string;
+  status: string;
+  reviewReason?: string;
+  runnableFrom?: string;
+  migrations?: { blocking: number; background: number; breaking: string[] };
+  findings: FakeFinding[];
+};
+
+export const E2E_FLOW_ID = 'e2eUpgradesFlow00000001';
+export const E2E_PROJECT_ID = 'e2eUpgradesProject00001';
 
 export type FakeReport = {
   runningTag: string;
@@ -115,7 +171,7 @@ export type FakeReport = {
 };
 
 type UpgradesReportFake = {
-  answer: (params: { report: FakeReport }) => Promise<void>;
+  answer: (params: { report: FakeReport; refreshed?: FakeReport }) => Promise<void>;
   hits: () => number;
 };
 

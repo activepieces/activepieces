@@ -2,9 +2,11 @@ import { AppConnectionType } from '../../src/lib/automation/app-connection/app-c
 import { BreakingChangeEntry } from '../../src/lib/core/breaking-change'
 import { ReleaseNote } from '../../src/lib/core/release-feed'
 import {
+    UPGRADE_CHECK_SCHEMA_VERSION,
     UpgradeCheck,
     UpgradeCheckConnectionAuthType,
     upgradeCheckValidation,
+    upgradeCheckVersion,
 } from '../../src/lib/core/upgrade-check'
 
 const rows = (fields: Record<string, unknown>) => ({
@@ -109,5 +111,59 @@ describe('upgradeCheckValidation.problems', () => {
             'check.checks.1.checks.0.pattern: "(" is not a valid regular expression',
             'check.checks.1.checks.1.min: "latest" is not a version',
         ])
+    })
+})
+
+describe('upgradeCheckVersion.toCurrent', () => {
+    const env = { kind: 'env', name: 'AP_X', op: 'present' }
+
+    it('returns a check at the current version unchanged', () => {
+        const check = { schemaVersion: UPGRADE_CHECK_SCHEMA_VERSION, ...env }
+        expect(upgradeCheckVersion.toCurrent({ check })).toEqual(check)
+    })
+
+    it.each([
+        ['a newer version', { schemaVersion: UPGRADE_CHECK_SCHEMA_VERSION + 1, ...env }],
+        ['no version', env],
+        ['a version written as a string', { schemaVersion: String(UPGRADE_CHECK_SCHEMA_VERSION), ...env }],
+        ['a version that is not an integer', { schemaVersion: UPGRADE_CHECK_SCHEMA_VERSION - 0.5, ...env }],
+        ['an older version with no translator', { schemaVersion: 0, ...env }],
+        ['a value that is not an object', 'env'],
+    ])('rejects %s', (_name, check) => {
+        expect(upgradeCheckVersion.toCurrent({ check })).toBeNull()
+    })
+
+    it('translates an older check through each translator in order, and sets the version after each step', () => {
+        const seen: unknown[] = []
+        const translators = {
+            0: (check: Record<string, unknown>) => {
+                seen.push(check)
+                return { ...check, kind: 'env', name: check.variable, op: 'present', variable: undefined }
+            },
+            1: (check: Record<string, unknown>) => {
+                seen.push(check)
+                return { ...check, on: 'app' }
+            },
+        }
+
+        const current = upgradeCheckVersion.toCurrent({ check: { schemaVersion: 0, kind: 'env-set', variable: 'AP_X' }, translators, current: 2 })
+
+        expect(seen).toEqual([
+            { schemaVersion: 0, kind: 'env-set', variable: 'AP_X' },
+            { schemaVersion: 1, kind: 'env', name: 'AP_X', op: 'present', variable: undefined },
+        ])
+        expect(current).toEqual({ schemaVersion: 2, kind: 'env', name: 'AP_X', op: 'present', variable: undefined, on: 'app' })
+    })
+
+    it('rejects a check when one step of the chain has no translator', () => {
+        const translators = { 1: (check: Record<string, unknown>) => check }
+        expect(upgradeCheckVersion.toCurrent({ check: { schemaVersion: 0, ...env }, translators, current: 2 })).toBeNull()
+    })
+
+    it('translates a check one version behind to the current shape, and the result parses', () => {
+        const previous = UPGRADE_CHECK_SCHEMA_VERSION - 1
+        const translators = { [previous]: (check: Record<string, unknown>) => ({ schemaVersion: check.schemaVersion, kind: 'env', name: check.variable, op: 'present' }) }
+        const current = upgradeCheckVersion.toCurrent({ check: { schemaVersion: previous, kind: 'env-set', variable: 'AP_X' }, translators })
+        expect(UpgradeCheck.safeParse(current).success).toBe(true)
     })
 })

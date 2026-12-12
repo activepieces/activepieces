@@ -50,7 +50,7 @@ describe('Upgrade check engine', () => {
                 checkId: 'check',
                 impact: BreakingChangeImpact.FLOWS_FAIL,
                 level: UpgradeFindingLevel.AFFECTED,
-                subject: {},
+                subject: { envVar: TEST_ENV },
                 detail: `${TEST_ENV} is set on the app`,
             }])
 
@@ -80,7 +80,7 @@ describe('Upgrade check engine', () => {
             const result = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_WORKER_CONCURRENCY', op: 'gte', value: 10, on: 'workers' } })
 
             expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
-            expect(result.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'shared-high' }])
+            expect(result.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'shared-high', envVar: 'AP_WORKER_CONCURRENCY' }])
         })
 
         it('checks a renamed variable on workers by the names each worker reports, and never passes a worker that reports none', async () => {
@@ -143,6 +143,7 @@ describe('Upgrade check engine', () => {
                 { flowId: draftMovedOn, stepName: 'step_1', pieceName: SLACK },
                 { flowId: both, stepName: 'step_1', pieceName: SLACK },
             ]))
+            expect(result.findings.map((finding) => finding.subject.projectId)).toEqual([projectId, projectId, projectId])
             const merged = result.findings.find((finding) => finding.subject.flowId === both)
             expect(merged?.detail).toContain('published and draft version')
             const published = result.findings.find((finding) => finding.subject.flowId === draftMovedOn)
@@ -468,7 +469,7 @@ function machineInfo({ workerId, concurrency, apEnvNames, reuseSandbox }: { work
 }
 
 function sortedSubjects({ result }: { result: UpgradeCheckResult }): UpgradeCheckResult['findings'][number]['subject'][] {
-    return sortSubjects(result.findings.map((finding) => finding.subject))
+    return sortSubjects(result.findings.map(({ subject: { projectId: _projectId, ...subject } }) => subject))
 }
 
 function sortSubjects<T>(subjects: T[]): T[] {

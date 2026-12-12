@@ -1,29 +1,22 @@
 import {
-  isNil,
   ReleaseKind,
   UpgradeInstallMethod,
   UpgradeReport,
   UpgradeReportItem,
 } from '@activepieces/shared';
-import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import { Box, CircleCheck, CircleHelp, RefreshCw } from 'lucide-react';
+import { Box, CircleCheck, CircleHelp } from 'lucide-react';
 
 import { adminSurface } from '@/app/components/admin';
-import { LoadingSpinner } from '@/components/custom/spinner';
-import { Button } from '@/components/ui/button';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
 } from '@/components/ui/select';
-import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
-import { upgradesMutations } from '../lib/upgrades-hooks';
 import { upgradesUtils } from '../lib/upgrades-utils';
 
 import { CopyForSupportButton } from './copy-for-support-button';
@@ -31,7 +24,6 @@ import { CopyForSupportButton } from './copy-for-support-button';
 export function VersionCard({
   report,
   notes,
-  selectedTarget,
   onTargetChange,
 }: VersionCardProps) {
   const hasNewer = report.target !== report.runningTag;
@@ -65,11 +57,7 @@ export function VersionCard({
           </div>
         )}
       </div>
-      <CardFooter
-        report={report}
-        notes={notes}
-        selectedTarget={selectedTarget}
-      />
+      <CardFooter report={report} notes={notes} />
     </section>
   );
 }
@@ -253,23 +241,14 @@ function TargetPicker({
 function CardFooter({
   report,
   notes,
-  selectedTarget,
 }: {
   report: UpgradeReport;
   notes: UpgradeReportItem[];
-  selectedTarget: string | undefined;
 }) {
-  const {
-    mutate: refresh,
-    isPending,
-    data,
-    error,
-  } = upgradesMutations.useRefreshReport({ target: selectedTarget });
   const installMethod = INSTALL_METHOD_LABEL[report.installMethod];
-  const message = refreshMessage({ tooSoon: data?.tooSoon, error });
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t px-4 py-3 sm:px-6">
-      <div className="flex min-w-0 flex-1 basis-72 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-11">
+      <div className="flex min-w-0 flex-1 basis-48 items-center text-sm text-gray-11">
         {installMethod && (
           <span
             data-testid="upgrades-install-method"
@@ -279,62 +258,10 @@ function CardFooter({
             {installMethod()}
           </span>
         )}
-        <span className="inline-flex flex-wrap items-center gap-x-1">
-          <span data-testid="upgrades-feed-checked">
-            {isNil(report.feedFreshness.fetchedAt)
-              ? t('Release feed never reached')
-              : t('Release feed checked {when}', {
-                  when: formatUtils.formatDateToAgo(
-                    new Date(report.feedFreshness.fetchedAt),
-                  ),
-                })}
-          </span>
-          <Button
-            {...adminControl(AdminControl.UPGRADES_REPORT_REFRESH_RUN)}
-            data-testid="upgrades-refresh"
-            variant="ghost"
-            size="xs"
-            disabled={isPending}
-            onClick={() => refresh({ previous: report })}
-          >
-            {isPending ? (
-              <LoadingSpinner className="size-3.5 stroke-gray-12" />
-            ) : (
-              <RefreshCw aria-hidden />
-            )}
-            {t('Refresh')}
-          </Button>
-          {message && (
-            <span
-              role="status"
-              data-testid="upgrades-refresh-message"
-              className="text-xs"
-            >
-              {message}
-            </span>
-          )}
-        </span>
       </div>
       <CopyForSupportButton report={report} notes={notes} />
     </div>
   );
-}
-
-function refreshMessage({
-  tooSoon,
-  error,
-}: {
-  tooSoon: boolean | undefined;
-  error: Error | null;
-}): string | null {
-  if (
-    tooSoon ||
-    (api.isError(error) &&
-      error.response?.status === HttpStatusCode.TooManyRequests)
-  ) {
-    return t('Checked less than a minute ago');
-  }
-  return isNil(error) ? null : t('Could not check again. Try in a minute.');
 }
 
 const INSTALL_METHOD_LABEL: Record<
@@ -351,7 +278,6 @@ const INSTALL_METHOD_LABEL: Record<
 type VersionCardProps = {
   report: UpgradeReport;
   notes: UpgradeReportItem[];
-  selectedTarget: string | undefined;
   onTargetChange: (target: string) => void;
 };
 

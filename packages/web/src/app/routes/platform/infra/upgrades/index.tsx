@@ -22,8 +22,13 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
 
+import { BeforeCard } from './components/before-card';
 import { ReleaseNotesSheet } from './components/release-notes-sheet';
-import { ReviewList } from './components/review-list';
+import {
+  NeedsReviewCard,
+  NoNewerPanel,
+  NotFoundSection,
+} from './components/review-list';
 import { VersionCard } from './components/version-card';
 import { upgradesQueries } from './lib/upgrades-hooks';
 import { FeedProblem, upgradesUtils } from './lib/upgrades-utils';
@@ -51,6 +56,9 @@ export default function UpgradesPage() {
         edition: BreakingChangeEdition.EE,
       })
     : [];
+  const sections = report
+    ? upgradesUtils.reportSections({ report, notes })
+    : null;
 
   const selectNote = (noteId: string) => {
     setNotesOpen(false);
@@ -98,15 +106,32 @@ export default function UpgradesPage() {
           <VersionCard
             report={report}
             notes={notes}
-            selectedTarget={target}
             onTargetChange={setTarget}
           />
-          <ReviewList
-            report={report}
-            notes={notes}
-            openNoteId={openNoteId}
-            onOpenNoteChange={setOpenNoteId}
-          />
+          {report.target === report.runningTag || !sections ? (
+            <NoNewerPanel />
+          ) : (
+            <>
+              <BeforeCard
+                report={report}
+                rows={sections.before}
+                selectedTarget={target}
+                openRowId={openNoteId}
+                onOpenRowChange={setOpenNoteId}
+              />
+              <NeedsReviewCard
+                notes={sections.review}
+                openNoteId={openNoteId}
+                onOpenNoteChange={setOpenNoteId}
+              />
+              <NotFoundSection
+                report={report}
+                notes={sections.notFound}
+                openNoteId={openNoteId}
+                onOpenNoteChange={setOpenNoteId}
+              />
+            </>
+          )}
           <ReleaseNotesSheet
             report={report}
             notes={notes}

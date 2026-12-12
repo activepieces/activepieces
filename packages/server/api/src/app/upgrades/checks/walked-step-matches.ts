@@ -14,6 +14,7 @@ function merge({ matches }: { matches: WalkedStepMatch[] }): UpgradeCheckMatch[]
             subject: {
                 flowId: first.walked.flowId,
                 stepName: first.stepName,
+                ...(first.walked.projectId === null ? {} : { projectId: first.walked.projectId }),
                 ...(first.pieceName === undefined ? {} : { pieceName: first.pieceName }),
             },
             detail: `${first.description} in flow "${first.walked.version.displayName}", ${states.join(' and ')} version`,
