@@ -1,5 +1,6 @@
 {
   "Your certificates, made simple": "Uw certificaten, eenvoudig gemaakt",
+  "API Key": "API Sleutel",
   "API key acquired from your Certopus profile": "API-sleutel verkregen vanuit je Certopus profiel",
   "Create Credential": "Creeër referenties",
   "Custom API Call": "Custom API Call",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "Bij een mislukt verzoek de fout als uitvoer geven in plaats van de stap te laten mislukken.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconden wachten op een antwoord. Leeg: tot de flowlimiet (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "3xx-omleidingen volgen in plaats van ze als antwoord terug te geven.",
+  "name@example.com": "name@example.com",
   "GET": "KRIJG",
   "POST": "POSTE",
   "PATCH": "BEKIJK",
