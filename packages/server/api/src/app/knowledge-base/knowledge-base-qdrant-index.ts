@@ -1,19 +1,21 @@
 import { createHash } from 'node:crypto'
-import { isNil } from '@activepieces/core-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
 import { EMBEDDING_DIMENSIONS, safeHttp } from '@activepieces/server-utils'
-import { AxiosInstance } from 'axios'
+import { AxiosInstance, isAxiosError } from 'axios'
 import { FastifyBaseLogger } from 'fastify'
+import { EntityManager } from 'typeorm'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
 import { distributedLock } from '../database/redis-connections'
-import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
+import { pgvectorKnowledgeBaseIndex } from './knowledge-base-pgvector-index'
 import type { KnowledgeBaseVectorIndex, SyncFileParams, VectorSearchHit } from './knowledge-base-vector-index'
 
 let httpClient: AxiosInstance | null = null
-let collectionReady = false
+let collectionReady: Promise<void> | null = null
+let backfilled = false
 
 function qdrant(): AxiosInstance {
     httpClient ??= safeHttp.createAxios({
@@ -28,38 +30,55 @@ function apiKeyHeader(apiKey: string | undefined): Record<string, string> {
     return isNil(apiKey) ? {} : { 'api-key': apiKey }
 }
 
-async function ensureCollection(): Promise<void> {
-    if (collectionReady) {
-        return
-    }
+function ensureCollection(): Promise<void> {
+    collectionReady ??= prepareCollection().catch((error: unknown) => {
+        collectionReady = null
+        throw error
+    })
+    return collectionReady
+}
+
+async function prepareCollection(): Promise<void> {
     const { data } = await qdrant().get<QdrantResponse<{ exists: boolean }>>(`/collections/${COLLECTION}/exists`)
     if (!data.result.exists) {
-        await qdrant().put(`/collections/${COLLECTION}`, { vectors: { size: EMBEDDING_DIMENSIONS, distance: 'Cosine' } })
+        const { error } = await tryCatch(() => qdrant().put(`/collections/${COLLECTION}`, { vectors: { size: EMBEDDING_DIMENSIONS, distance: 'Cosine' } }))
+        if (!isNil(error) && !(isAxiosError(error) && error.response?.status === CONFLICT)) {
+            throw error
+        }
     }
     await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
     await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'knowledgeBaseFileId', field_schema: 'keyword' })
-    collectionReady = true
-    const log = system.globalLogger()
-    rejectedPromiseHandler(backfillOnce(log), log)
 }
 
-async function backfillOnce(log: FastifyBaseLogger): Promise<void> {
+async function isBackfilled(): Promise<boolean> {
+    if (!backfilled) {
+        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${COLLECTION}`)
+        backfilled = data.result.config.metadata?.backfilled === true
+    }
+    return backfilled
+}
+
+async function backfill(log: FastifyBaseLogger): Promise<void> {
+    await ensureCollection()
+    if (await isBackfilled()) {
+        return
+    }
     await distributedLock(log).runExclusive({
         key: BACKFILL_LOCK_KEY,
         timeoutInSeconds: BACKFILL_LOCK_TIMEOUT_SECONDS,
         fn: async () => {
-            const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${COLLECTION}`)
-            if (data.result.config.metadata?.backfilled === true) {
+            if (await isBackfilled()) {
                 return
             }
             const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
                 'SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE embedding IS NOT NULL',
             )
             for (const { projectId, knowledgeBaseFileId } of files) {
-                await transaction((entityManager) => syncFile({ entityManager, projectId, knowledgeBaseFileId }))
+                await transaction((entityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId }))
             }
             await qdrant().patch(`/collections/${COLLECTION}`, { metadata: { backfilled: true } })
-            log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfillOnce] Copied existing knowledge base embeddings into Qdrant')
+            backfilled = true
+            log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfill] Copied existing knowledge base embeddings into Qdrant')
         },
     })
 }
@@ -93,7 +112,7 @@ function parseVector(embedding: string): number[] {
     return parsed
 }
 
-async function syncFile({ entityManager, projectId, knowledgeBaseFileId }: SyncFileParams): Promise<void> {
+async function pushFile({ entityManager, projectId, knowledgeBaseFileId }: SyncFileParams): Promise<void> {
     await entityManager.getRepository(KnowledgeBaseFileEntity)
         .createQueryBuilder('file')
         .setLock('pessimistic_write')
@@ -119,10 +138,27 @@ async function syncFile({ entityManager, projectId, knowledgeBaseFileId }: SyncF
     })
 }
 
+async function syncFile(params: SyncFileParams): Promise<void> {
+    const { error } = await tryCatch(() => pushFile(params))
+    if (isNil(error)) {
+        return
+    }
+    const { projectId, knowledgeBaseFileId } = params
+    const log = system.globalLogger()
+    setImmediate(() => {
+        transaction((entityManager: EntityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId })).catch((repairError: unknown) => {
+            log.warn({ error: repairError, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[qdrantKnowledgeBaseIndex#syncFile] Could not bring Qdrant back in line with Postgres after a failed write')
+        })
+    })
+    throw error
+}
+
 export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
-    async ensure() {
-        collectionReady = false
+    async ensure(log) {
         await ensureCollection()
+        backfill(log).catch((error: unknown) => {
+            log.error({ error }, '[qdrantKnowledgeBaseIndex#ensure] Could not copy existing knowledge base embeddings into Qdrant, so searches use pgvector until the next restart')
+        })
     },
 
     syncFile,
@@ -139,6 +175,9 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
             return []
         }
         await ensureCollection()
+        if (!await isBackfilled()) {
+            return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith })
+        }
         const filter = fileFilter({ projectId, knowledgeBaseFileIds })
         const { data } = await qdrant().post<QdrantResponse<{ points: QdrantScoredPoint[] }>>(`/collections/${COLLECTION}/points/query`, {
             query: queryEmbedding,
@@ -167,6 +206,7 @@ const UPSERT_BATCH_SIZE = 100
 const REQUEST_TIMEOUT_MS = 30_000
 const BACKFILL_LOCK_KEY = 'knowledge_base_qdrant_backfill'
 const BACKFILL_LOCK_TIMEOUT_SECONDS = 600
+const CONFLICT = 409
 
 type QdrantResponse<T> = {
     result: T

@@ -301,19 +301,27 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             return { reembedded: 0, failed: 0 }
         }
         const current = [[...embedderByProject.keys()], [...embedderByProject.values()].map((embedder) => embedder.embeddedWith)]
-        const stampedFiles: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
+        const unstampedFiles: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
              WHERE kbc."projectId" = ANY($1::varchar[]) AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
-            [current[0]],
+            [[...embedderByProject.keys()]],
         )
-        await databaseConnection().query(
-            `UPDATE knowledge_base_chunk AS kbc SET "embeddedWith" = current."embeddedWith"
-             FROM unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith")
-             WHERE kbc."projectId" = current."projectId" AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
-            current,
-        )
-        for (const { projectId, knowledgeBaseFileId } of stampedFiles) {
-            await transaction((entityManager) => knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId }))
+        for (const { projectId, knowledgeBaseFileId } of unstampedFiles) {
+            const embedder = embedderByProject.get(projectId)
+            if (isNil(embedder)) {
+                continue
+            }
+            const { error } = await tryCatch(() => transaction(async (entityManager) => {
+                await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
+                await entityManager.query(
+                    'UPDATE knowledge_base_chunk SET "embeddedWith" = $3 WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND "embeddedWith" IS NULL AND embedding IS NOT NULL',
+                    [projectId, knowledgeBaseFileId, embedder.embeddedWith],
+                )
+                await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
+            }))
+            if (!isNil(error)) {
+                log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not stamp the file with its embedding model')
+            }
         }
         const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc

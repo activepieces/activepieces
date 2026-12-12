@@ -1,6 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { FileCompression, FileType } from '@activepieces/shared'
-import { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { FastifyInstance } from 'fastify'
 import { transaction } from '../../../../src/app/core/db/transaction'
 import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
@@ -75,16 +75,6 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const stamped = `${key.id}:text-embedding-3-small`
         expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, embeddedWith: stamped })).toBe(1)
     })
-
-    it('copies existing embeddings into a new collection when it starts', async () => {
-        const ctx = await createTestContext(app)
-        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.'] })
-        await fetch(`${QDRANT_URL}/collections/${COLLECTION}`, { method: 'DELETE' })
-
-        await knowledgeBaseVectorIndex().ensure(silentLog())
-
-        await vi.waitFor(async () => expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2), { timeout: 10_000 })
-    })
 })
 
 function vectorFor(text: string): number[] {
@@ -118,8 +108,4 @@ async function qdrant({ path, body }: { path: string, body: unknown }): Promise<
         body: JSON.stringify(body),
     })
     return response.json()
-}
-
-function silentLog(): FastifyBaseLogger {
-    return app.log.child({}, { level: 'silent' })
 }

@@ -2,11 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const requests: { method: string, url: string, body?: unknown }[] = []
 const responses = new Map<string, unknown>()
+const failures = new Map<string, unknown>()
 const mockDbQuery = vi.fn()
 const mockEntityQuery = vi.fn()
+const mockPgvectorSearch = vi.fn()
 
 function respond({ method, url, body }: { method: string, url: string, body?: unknown }) {
     requests.push({ method, url, body })
+    const failure = failures.get(`${method} ${url}`)
+    if (failure !== undefined) {
+        return Promise.reject(failure)
+    }
     return Promise.resolve({ data: responses.get(`${method} ${url}`) ?? { result: {} } })
 }
 
@@ -26,6 +32,10 @@ vi.mock('../../../../src/app/database/database-connection', () => ({
     databaseConnection: () => ({ query: mockDbQuery }),
 }))
 
+vi.mock('../../../../src/app/core/db/transaction', () => ({
+    transaction: (run: (manager: typeof entityManager) => Promise<unknown>) => run(entityManager),
+}))
+
 vi.mock('../../../../src/app/helper/system/system', () => ({
     system: {
         get: () => undefined,
@@ -38,12 +48,8 @@ vi.mock('../../../../src/app/database/redis-connections', () => ({
     distributedLock: () => ({ runExclusive: ({ fn }: { fn: () => Promise<unknown> }) => fn() }),
 }))
 
-const backgroundWork: Promise<unknown>[] = []
-
-vi.mock('../../../../src/app/helper/promise-handler', () => ({
-    rejectedPromiseHandler: (promise: Promise<unknown>) => {
-        backgroundWork.push(promise)
-    },
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-pgvector-index', () => ({
+    pgvectorKnowledgeBaseIndex: { search: mockPgvectorSearch },
 }))
 
 const COLLECTION = '/collections/activepieces_knowledge_base_chunks'
@@ -59,14 +65,24 @@ function requestsTo(suffix: string) {
     return requests.filter((request) => request.url.startsWith(`${COLLECTION}${suffix}`))
 }
 
+function pointsOf(request: { body?: unknown }): { id: string }[] {
+    const body = request.body
+    if (typeof body !== 'object' || body === null || !('points' in body) || !Array.isArray(body.points)) {
+        return []
+    }
+    return body.points
+}
+
 beforeEach(() => {
     vi.resetModules()
     requests.length = 0
-    backgroundWork.length = 0
     responses.clear()
+    failures.clear()
     mockDbQuery.mockReset()
     mockEntityQuery.mockReset()
+    mockPgvectorSearch.mockReset()
     responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
+    responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
 })
 
 describe('qdrantKnowledgeBaseIndex.search', () => {
@@ -107,6 +123,17 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
         expect(mockDbQuery.mock.calls[0][1]).toEqual(['project-1', ['chunk-b', 'chunk-gone', 'chunk-a']])
     })
 
+    it('searches pgvector until the collection holds every existing embedding', async () => {
+        responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
+        mockPgvectorSearch.mockResolvedValue([{ id: 'chunk-a', content: 'A', metadata: {}, chunkIndex: 0, similarity: 0.5 }])
+        const index = await loadIndex()
+
+        const hits = await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
+
+        expect(hits.map((hit) => hit.content)).toEqual(['A'])
+        expect(requestsTo('/points/query')).toEqual([])
+    })
+
     it('does not call Qdrant when no file is asked for', async () => {
         const index = await loadIndex()
 
@@ -127,7 +154,7 @@ describe('qdrantKnowledgeBaseIndex.syncFile', () => {
 
         const [upsert] = requestsTo('/points?wait=true')
         const [deletion] = requestsTo('/points/delete')
-        const pointIds = (upsert.body as { points: { id: string }[] }).points.map((point) => point.id)
+        const pointIds = pointsOf(upsert).map((point) => point.id)
         expect(upsert.body).toMatchObject({ points: [
             { vector: [1, 0], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-a', embeddedWith: 'key:model' } },
             { vector: [0, 1], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-b', embeddedWith: null } },
@@ -147,8 +174,19 @@ describe('qdrantKnowledgeBaseIndex.syncFile', () => {
         await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
         await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
 
-        const [first, second] = requestsTo('/points?wait=true').map((request) => (request.body as { points: { id: string }[] }).points[0].id)
+        const [first, second] = requestsTo('/points?wait=true').map((request) => pointsOf(request)[0].id)
         expect(first).toBe(second)
+    })
+
+    it('fails the write when Qdrant fails, then copies the file again from Postgres', async () => {
+        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
+        failures.set(`POST ${COLLECTION}/points/delete?wait=true`, new Error('qdrant is down'))
+        const index = await loadIndex()
+
+        await expect(index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })).rejects.toThrow('qdrant is down')
+        failures.clear()
+
+        await vi.waitFor(() => expect(requestsTo('/points/delete')).toHaveLength(2))
     })
 })
 
@@ -156,31 +194,43 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
     it('creates a missing collection with tenant indexes, then copies every embedded file into it in the background', async () => {
         responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
         responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
-        mockDbQuery.mockResolvedValue([])
+        mockDbQuery.mockResolvedValue([{ projectId: 'project-1', knowledgeBaseFileId: 'file-1' }])
+        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
         const index = await loadIndex()
 
         await index.ensure(silentLog())
-        await Promise.all(backgroundWork)
 
+        await vi.waitFor(() => expect(requestsTo('').at(-1)?.method).toBe('PATCH'))
         expect(requestsTo('').map((request) => `${request.method} ${request.url}`)).toEqual([
             `GET ${COLLECTION}/exists`,
             `PUT ${COLLECTION}`,
             `PUT ${COLLECTION}/index?wait=true`,
             `PUT ${COLLECTION}/index?wait=true`,
             `GET ${COLLECTION}`,
+            `GET ${COLLECTION}`,
+            `PUT ${COLLECTION}/points?wait=true`,
+            `POST ${COLLECTION}/points/delete?wait=true`,
             `PATCH ${COLLECTION}`,
         ])
         expect(requests[1].body).toEqual({ vectors: { size: 768, distance: 'Cosine' } })
         expect(requests[2].body).toEqual({ field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
-        expect(requests[5].body).toEqual({ metadata: { backfilled: true } })
+        expect(requests.at(-1)?.body).toEqual({ metadata: { backfilled: true } })
+    })
+
+    it('treats a collection another server created first as ready', async () => {
+        responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
+        failures.set(`PUT ${COLLECTION}`, Object.assign(new Error('already exists'), { isAxiosError: true, response: { status: 409 } }))
+        const index = await loadIndex()
+
+        await expect(index.ensure(silentLog())).resolves.toBeUndefined()
+        expect(requestsTo('/index')).toHaveLength(2)
     })
 
     it('skips the copy when the collection was already filled', async () => {
-        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
         const index = await loadIndex()
 
         await index.ensure(silentLog())
-        await Promise.all(backgroundWork)
+        await vi.waitFor(() => expect(requestsTo('').some((request) => request.method === 'GET' && request.url === COLLECTION)).toBe(true))
 
         expect(mockDbQuery).not.toHaveBeenCalled()
         expect(requests.some((request) => request.method === 'PATCH')).toBe(false)

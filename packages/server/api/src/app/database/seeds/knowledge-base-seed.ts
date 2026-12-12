@@ -13,7 +13,7 @@ export const knowledgeBaseSeed: DataSeed = {
         }
         const { error } = await tryCatch(() => knowledgeBaseVectorIndex().ensure(log))
         if (error) {
-            log.error({ error }, '[knowledgeBaseSeed] Could not prepare the knowledge base vector index, so knowledge base searches will fail until it is reachable')
+            log.error({ error }, '[knowledgeBaseSeed] Could not reach Qdrant at AP_QDRANT_URL, so knowledge base uploads fail until it is reachable. A private Qdrant host must be listed in AP_SSRF_ALLOW_LIST')
         }
     },
 }
