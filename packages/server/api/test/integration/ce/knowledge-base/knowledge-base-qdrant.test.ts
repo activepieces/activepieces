@@ -2,6 +2,7 @@ import { AIProviderName } from '@activepieces/core-utils'
 import { FileCompression, FileType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { transaction } from '../../../../src/app/core/db/transaction'
+import { pgvectorKnowledgeBaseIndex } from '../../../../src/app/knowledge-base/knowledge-base-pgvector-index'
 import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
@@ -13,10 +14,15 @@ const QDRANT_URL = process.env.AP_QDRANT_URL
 const COLLECTION = 'activepieces_knowledge_base_chunks'
 
 let app: FastifyInstance
+const pgvectorSearch = vi.spyOn(pgvectorKnowledgeBaseIndex, 'search')
 
 describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
     beforeAll(async () => {
         app = await setupTestEnvironment()
+    })
+
+    beforeEach(async () => {
+        await untilQdrantAnswers()
     })
 
     afterAll(async () => {
@@ -30,6 +36,7 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 1 })
 
         expect(results.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+        expect(pgvectorSearch).not.toHaveBeenCalled()
         expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2)
     })
 
@@ -41,6 +48,7 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const results = await knowledgeBaseService(app.log).search({ projectId: outsider.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 5 })
 
         expect(results).toEqual([])
+        expect(pgvectorSearch).not.toHaveBeenCalled()
     })
 
     it('drops the points of chunks a full restore removed', async () => {
@@ -85,10 +93,21 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
 
         await vi.waitFor(async () => expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2), { timeout: 10_000 })
         await vi.waitFor(async () => expect(await collectionMetadata()).toEqual({ backfilled: true }), { timeout: 10_000 })
+        await untilQdrantAnswers()
         const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 1 })
         expect(results.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+        expect(pgvectorSearch).not.toHaveBeenCalled()
     })
 })
+
+async function untilQdrantAnswers(): Promise<void> {
+    await vi.waitFor(async () => {
+        pgvectorSearch.mockClear()
+        await knowledgeBaseService(app.log).search({ projectId: 'probe', knowledgeBaseFileIds: ['probe'], queryEmbedding: vectorFor(''), limit: 1 })
+        expect(pgvectorSearch).not.toHaveBeenCalled()
+    }, { timeout: 10_000 })
+    pgvectorSearch.mockClear()
+}
 
 function vectorFor(text: string): number[] {
     const topic = text.includes('invoice') ? 0 : text.includes('parking') ? 1 : 2
