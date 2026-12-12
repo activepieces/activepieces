@@ -49,6 +49,9 @@ Variables marked ❗ are required for a self-hosted production deployment.
   <Card title="Tool search" icon="magnifying-glass" href="#tool-search">
     Semantic action discovery for AI agents.
   </Card>
+  <Card title="Knowledge base" icon="book" href="#knowledge-base">
+    Optional Qdrant vector index for agent knowledge.
+  </Card>
 </CardGroup>
 
 <Note>
@@ -384,3 +387,19 @@ through the MCP server. See [Tool Search](/mcp/tool-search) for how it works.
 |---|---|---|
 | `AP_TOOL_SEARCH_ENABLED` | Registers the `ap_search_actions` and `ap_search_triggers` MCP tools. Read live, so flipping it takes effect without a restart. | `false` |
 | `AP_OPENAI_API_KEY` | OpenAI API key that funds tool-search embeddings (indexing and queries). When unset, the platform's OpenAI [AI provider](/admin-guide/guides/setup-ai-providers) is used instead; with neither, tool search serves keyword matches rather than semantic ones. | `None` |
+
+---
+
+### Knowledge base
+
+Agent [knowledge](/agents/knowledge) files are searched with `pgvector` in
+Postgres by default. Set `AP_QDRANT_URL` to search them with
+[Qdrant](https://qdrant.tech) instead. Postgres still stores every chunk and
+`pgvector` is still required. On startup the app creates the
+`activepieces_knowledge_base_chunks` collection and copies existing embeddings
+into it once.
+
+| Variable | Description | Default |
+|---|---|---|
+| `AP_QDRANT_URL` | Base URL of the Qdrant HTTP API, e.g. `http://qdrant:6333`. Requests go through the SSRF filter, so add a private Qdrant host's IP or CIDR to `AP_SSRF_ALLOW_LIST`. | `None` |
+| `AP_QDRANT_API_KEY` | API key sent to Qdrant in the `api-key` header. Leave unset when Qdrant has no key. | `None` |

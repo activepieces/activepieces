@@ -15,6 +15,7 @@ import { distributedLock } from '../database/redis-connections'
 import { fileService } from '../file/file.service'
 import { KnowledgeBaseChunkEntity } from './knowledge-base-chunk.entity'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
+import { knowledgeBaseVectorIndex } from './knowledge-base-vector-index'
 
 const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
 const kbChunkRepo = repoFactory(KnowledgeBaseChunkEntity)
@@ -167,6 +168,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             for (let start = 0; start < rows.length; start += INSERT_BATCH_SIZE) {
                 await entityManager.getRepository(KnowledgeBaseChunkEntity).insert(rows.slice(start, start + INSERT_BATCH_SIZE))
             }
+            await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId: file.id })
             return file
         }))
         if (error) {
@@ -262,6 +264,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                             [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map(toVector)],
                         )
                     }
+                    await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
                 })
                 return pending.length
             },
@@ -320,31 +323,11 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     },
 
     async search(params: SearchParams): Promise<SearchResult[]> {
-        const { projectId, knowledgeBaseFileIds, queryEmbedding, limit, similarityThreshold, embeddedWith } = params
-        const embeddingStr = toVector(queryEmbedding)
-
-        const results = await databaseConnection().query(
-            `SELECT kbc.id, kbc.content, kbc.metadata, kbc."chunkIndex",
-                    kbc.embedding <=> $1::vector AS distance
-             FROM knowledge_base_chunk kbc
-             WHERE kbc."projectId" = $2
-               AND kbc."knowledgeBaseFileId" = ANY($3)
-               AND kbc.embedding IS NOT NULL
-               AND ($5::varchar IS NULL OR kbc."embeddedWith" = $5 OR kbc."embeddedWith" IS NULL)
-             ORDER BY distance
-             LIMIT $4`,
-            [embeddingStr, projectId, knowledgeBaseFileIds, limit, embeddedWith ?? null],
-        )
-
-        return results
-            .map((row: SearchRow) => ({
-                id: row.id,
-                content: row.content,
-                metadata: row.metadata,
-                chunkIndex: row.chunkIndex,
-                score: Math.max(0, 1 - row.distance),
-            }))
-            .filter((row: SearchResult) => similarityThreshold === undefined || row.score >= similarityThreshold)
+        const { similarityThreshold, ...query } = params
+        const hits = await knowledgeBaseVectorIndex().search(query)
+        return hits
+            .map(({ similarity, ...hit }) => ({ ...hit, score: Math.max(0, similarity) }))
+            .filter((row) => similarityThreshold === undefined || row.score >= similarityThreshold)
     },
 
     async listFiles({ projectId, platformId }: { projectId: string, platformId: string }): Promise<KnowledgeBaseFileListItem[]> {
@@ -380,6 +363,10 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             projectId: params.projectId,
             fileId: kbFile.fileId,
         })
+        const { error } = await tryCatch(() => knowledgeBaseVectorIndex().deleteFile({ projectId: params.projectId, knowledgeBaseFileId: params.id }))
+        if (!isNil(error)) {
+            log.warn({ error, project: { id: params.projectId }, knowledgeBaseFile: { id: params.id } }, '[knowledgeBaseService#deleteFile] Could not remove the file from the vector index')
+        }
     },
 
     async getFileOrThrow(params: { projectId: string, id: string }): Promise<KnowledgeBaseFile> {
@@ -524,17 +511,17 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 await repo.insert(inserts.slice(start, start + INSERT_BATCH_SIZE))
             }
 
-            if (!isFullRestore) {
-                return
+            if (isFullRestore) {
+                const submittedIndexes = [...writeByIndex.keys()]
+                const cleanup = repo.createQueryBuilder()
+                    .delete()
+                    .where('"projectId" = :projectId AND "knowledgeBaseFileId" = :knowledgeBaseFileId', { projectId, knowledgeBaseFileId })
+                if (submittedIndexes.length > 0) {
+                    cleanup.andWhere('"chunkIndex" NOT IN (:...submittedIndexes)', { submittedIndexes })
+                }
+                await cleanup.execute()
             }
-            const submittedIndexes = [...writeByIndex.keys()]
-            const cleanup = repo.createQueryBuilder()
-                .delete()
-                .where('"projectId" = :projectId AND "knowledgeBaseFileId" = :knowledgeBaseFileId', { projectId, knowledgeBaseFileId })
-            if (submittedIndexes.length > 0) {
-                cleanup.andWhere('"chunkIndex" NOT IN (:...submittedIndexes)', { submittedIndexes })
-            }
-            await cleanup.execute()
+            await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
         })
     },
 
@@ -605,14 +592,6 @@ type SearchParams = {
     limit: number
     similarityThreshold?: number
     embeddedWith?: string
-}
-
-type SearchRow = {
-    id: string
-    content: string
-    metadata: Record<string, unknown>
-    chunkIndex: number
-    distance: number
 }
 
 type SearchResult = {

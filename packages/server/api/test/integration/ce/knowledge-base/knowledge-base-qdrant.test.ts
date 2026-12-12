@@ -1,0 +1,107 @@
+import { FileCompression, FileType } from '@activepieces/shared'
+import { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
+import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
+import { db } from '../../../helpers/db'
+import { createMockFile } from '../../../helpers/mocks'
+import { createTestContext, TestContext } from '../../../helpers/test-context'
+import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
+
+const QDRANT_URL = process.env.AP_QDRANT_URL
+const COLLECTION = 'activepieces_knowledge_base_chunks'
+
+let app: FastifyInstance
+
+describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
+    beforeAll(async () => {
+        app = await setupTestEnvironment()
+    })
+
+    afterAll(async () => {
+        await teardownTestEnvironment()
+    })
+
+    it('answers a search from Qdrant with the chunk text stored in Postgres', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.'] })
+
+        const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 1 })
+
+        expect(results.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2)
+    })
+
+    it('never returns another project\'s chunks, even when asked for its file', async () => {
+        const owner = await createTestContext(app)
+        const outsider = await createTestContext(app)
+        const file = await fileWithChunks({ ctx: owner, contents: ['Every invoice is due in thirty days.'] })
+
+        const results = await knowledgeBaseService(app.log).search({ projectId: outsider.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 5 })
+
+        expect(results).toEqual([])
+    })
+
+    it('drops the points of chunks a full restore removed', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.', 'Parking is free.'] })
+
+        await knowledgeBaseService(app.log).storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: [{ content: 'Parking is free.', chunkIndex: 0, embedding: vectorFor('parking') }] })
+
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(1)
+    })
+
+    it('removes a deleted file from Qdrant', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.'] })
+
+        await knowledgeBaseService(app.log).deleteFile({ projectId: ctx.project.id, id: file.id })
+
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(0)
+    })
+
+    it('copies existing embeddings into a new collection when it starts', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.'] })
+        await fetch(`${QDRANT_URL}/collections/${COLLECTION}`, { method: 'DELETE' })
+
+        await knowledgeBaseVectorIndex().ensure(silentLog())
+
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2)
+    })
+})
+
+function vectorFor(text: string): number[] {
+    const topic = text.includes('invoice') ? 0 : text.includes('parking') ? 1 : 2
+    return Array.from({ length: 768 }, (_, i) => (i === topic ? 1 : 0.01))
+}
+
+async function fileWithChunks({ ctx, contents }: { ctx: TestContext, contents: string[] }): Promise<{ id: string }> {
+    const service = knowledgeBaseService(app.log)
+    const storedFile = createMockFile({ projectId: ctx.project.id, platformId: ctx.platform.id, data: Buffer.from('x'), type: FileType.KNOWLEDGE_BASE, compression: FileCompression.NONE, fileName: 'handbook.txt' })
+    await db.save('file', storedFile)
+    const file = await service.createFile({ projectId: ctx.project.id, fileId: storedFile.id, displayName: 'Handbook' })
+    await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: contents.map((content, chunkIndex) => ({ content, chunkIndex, embedding: vectorFor(content) })) })
+    return file
+}
+
+function fileFilter({ projectId, knowledgeBaseFileId }: { projectId: string, knowledgeBaseFileId: string }) {
+    return { must: [{ key: 'projectId', match: { value: projectId } }, { key: 'knowledgeBaseFileId', match: { value: knowledgeBaseFileId } }] }
+}
+
+async function pointCount({ projectId, knowledgeBaseFileId }: { projectId: string, knowledgeBaseFileId: string }): Promise<number> {
+    const response = await qdrant({ path: '/points/count', body: { exact: true, filter: fileFilter({ projectId, knowledgeBaseFileId }) } })
+    return response.result.count
+}
+
+async function qdrant({ path, body }: { path: string, body: unknown }): Promise<{ result: { count: number } }> {
+    const response = await fetch(`${QDRANT_URL}/collections/${COLLECTION}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+    })
+    return response.json()
+}
+
+function silentLog(): FastifyBaseLogger {
+    return app.log.child({}, { level: 'silent' })
+}

@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const requests: { method: string, url: string, body?: unknown }[] = []
+const responses = new Map<string, unknown>()
+const mockDbQuery = vi.fn()
+const mockEntityQuery = vi.fn()
+
+function respond({ method, url, body }: { method: string, url: string, body?: unknown }) {
+    requests.push({ method, url, body })
+    return Promise.resolve({ data: responses.get(`${method} ${url}`) ?? { result: {} } })
+}
+
+vi.mock('@activepieces/server-utils', async (importOriginal) => ({
+    ...await importOriginal<typeof import('@activepieces/server-utils')>(),
+    safeHttp: {
+        createAxios: () => ({
+            get: (url: string) => respond({ method: 'GET', url }),
+            put: (url: string, body: unknown) => respond({ method: 'PUT', url, body }),
+            post: (url: string, body: unknown) => respond({ method: 'POST', url, body }),
+            patch: (url: string, body: unknown) => respond({ method: 'PATCH', url, body }),
+        }),
+    },
+}))
+
+vi.mock('../../../../src/app/database/database-connection', () => ({
+    databaseConnection: () => ({ query: mockDbQuery }),
+}))
+
+vi.mock('../../../../src/app/helper/system/system', () => ({
+    system: {
+        get: () => undefined,
+        getOrThrow: () => 'http://qdrant:6333',
+    },
+}))
+
+const COLLECTION = '/collections/activepieces_knowledge_base_chunks'
+const lockBuilder = { setLock: () => lockBuilder, where: () => lockBuilder, getOne: async () => ({ id: 'file-1' }) }
+const entityManager = { query: mockEntityQuery, getRepository: () => ({ createQueryBuilder: () => lockBuilder }) }
+
+async function loadIndex() {
+    const { qdrantKnowledgeBaseIndex } = await import('../../../../src/app/knowledge-base/knowledge-base-qdrant-index')
+    return qdrantKnowledgeBaseIndex
+}
+
+function requestsTo(suffix: string) {
+    return requests.filter((request) => request.url.startsWith(`${COLLECTION}${suffix}`))
+}
+
+beforeEach(() => {
+    vi.resetModules()
+    requests.length = 0
+    responses.clear()
+    mockDbQuery.mockReset()
+    mockEntityQuery.mockReset()
+    responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
+})
+
+describe('qdrantKnowledgeBaseIndex.search', () => {
+    it('limits the query to the project and its files, and to the current model or unstamped chunks', async () => {
+        responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [] } })
+        const index = await loadIndex()
+
+        await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1', 'file-2'], queryEmbedding: [0.1, 0.2], limit: 3, embeddedWith: 'key:model' })
+
+        const [query] = requestsTo('/points/query')
+        expect(query.body).toEqual({
+            query: [0.1, 0.2],
+            limit: 3,
+            with_payload: ['chunkId'],
+            filter: { must: [
+                { key: 'projectId', match: { value: 'project-1' } },
+                { key: 'knowledgeBaseFileId', match: { any: ['file-1', 'file-2'] } },
+                { should: [{ key: 'embeddedWith', match: { value: 'key:model' } }, { is_null: { key: 'embeddedWith' } }] },
+            ] },
+        })
+    })
+
+    it('keeps Qdrant\'s ranking and reads the text from Postgres in the same project, dropping chunks Postgres no longer has', async () => {
+        responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [
+            { id: 'a', score: 0.9, payload: { chunkId: 'chunk-b' } },
+            { id: 'b', score: 0.8, payload: { chunkId: 'chunk-gone' } },
+            { id: 'c', score: 0.7, payload: { chunkId: 'chunk-a' } },
+        ] } })
+        mockDbQuery.mockResolvedValue([
+            { id: 'chunk-a', content: 'A', metadata: {}, chunkIndex: 0 },
+            { id: 'chunk-b', content: 'B', metadata: {}, chunkIndex: 1 },
+        ])
+        const index = await loadIndex()
+
+        const hits = await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
+
+        expect(hits.map((hit) => [hit.content, hit.similarity])).toEqual([['B', 0.9], ['A', 0.7]])
+        expect(mockDbQuery.mock.calls[0][1]).toEqual(['project-1', ['chunk-b', 'chunk-gone', 'chunk-a']])
+    })
+
+    it('does not call Qdrant when no file is asked for', async () => {
+        const index = await loadIndex()
+
+        expect(await index.search({ projectId: 'project-1', knowledgeBaseFileIds: [], queryEmbedding: [0.1], limit: 5 })).toEqual([])
+        expect(requests).toEqual([])
+    })
+})
+
+describe('qdrantKnowledgeBaseIndex.syncFile', () => {
+    it('upserts every embedded chunk, then deletes the file\'s other points', async () => {
+        mockEntityQuery.mockResolvedValue([
+            { id: 'chunk-a', embedding: '[1,0]', embeddedWith: 'key:model' },
+            { id: 'chunk-b', embedding: '[0,1]', embeddedWith: null },
+        ])
+        const index = await loadIndex()
+
+        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+
+        const [upsert] = requestsTo('/points?wait=true')
+        const [deletion] = requestsTo('/points/delete')
+        const pointIds = (upsert.body as { points: { id: string }[] }).points.map((point) => point.id)
+        expect(upsert.body).toMatchObject({ points: [
+            { vector: [1, 0], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-a', embeddedWith: 'key:model' } },
+            { vector: [0, 1], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-b', embeddedWith: null } },
+        ] })
+        expect(pointIds.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))).toBe(true)
+        expect(deletion.body).toEqual({ filter: {
+            must: [{ key: 'projectId', match: { value: 'project-1' } }, { key: 'knowledgeBaseFileId', match: { any: ['file-1'] } }],
+            must_not: [{ has_id: pointIds }],
+        } })
+        expect(requests.indexOf(upsert)).toBeLessThan(requests.indexOf(deletion))
+    })
+
+    it('gives a chunk the same point id every time', async () => {
+        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
+        const index = await loadIndex()
+
+        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+
+        const [first, second] = requestsTo('/points?wait=true').map((request) => (request.body as { points: { id: string }[] }).points[0].id)
+        expect(first).toBe(second)
+    })
+})
+
+describe('qdrantKnowledgeBaseIndex.ensure', () => {
+    it('creates a missing collection with tenant indexes and copies every embedded file into it once', async () => {
+        responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
+        responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
+        mockDbQuery.mockResolvedValue([])
+        const index = await loadIndex()
+
+        await index.ensure(silentLog())
+
+        expect(requestsTo('').map((request) => `${request.method} ${request.url}`)).toEqual([
+            `GET ${COLLECTION}/exists`,
+            `PUT ${COLLECTION}`,
+            `PUT ${COLLECTION}/index?wait=true`,
+            `PUT ${COLLECTION}/index?wait=true`,
+            `GET ${COLLECTION}`,
+            `PATCH ${COLLECTION}`,
+        ])
+        expect(requests[1].body).toEqual({ vectors: { size: 768, distance: 'Cosine' } })
+        expect(requests[2].body).toEqual({ field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
+        expect(requests[5].body).toEqual({ metadata: { backfilled: true } })
+    })
+
+    it('skips the copy when the collection was already filled', async () => {
+        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
+        const index = await loadIndex()
+
+        await index.ensure(silentLog())
+
+        expect(mockDbQuery).not.toHaveBeenCalled()
+        expect(requests.some((request) => request.method === 'PATCH')).toBe(false)
+    })
+})
+
+function silentLog() {
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log }
+    return log as never
+}
