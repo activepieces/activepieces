@@ -1,5 +1,6 @@
 {
   "AI-powered assistant for your knowledge base.": "Assistante à l'IA pour votre base de connaissances.",
+  "Chat Aid API Key": "Clé API Chat Aid",
   "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n": "\n    Generate your API key in the dashboard: https://app.chataid.com/settings/automations\n",
   "Add Custom Sources": "Ajouter des sources personnalisées",
   "Ask Questions": "Poser des questions",
@@ -42,6 +43,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "File": "Fichier",
+  "File to upload": "Fichier à téléverser",
   "Request": "Demande",
   "Data to send": "Données à envoyer"
 }
