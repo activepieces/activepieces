@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "Email Address": "电子邮件地址",
   "API Key": "API 密钥",
   "Email Address of the Token Owner": "令牌所有者的电子邮件地址",
@@ -261,6 +262,10 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "Category (e.g., work, personal)": "类别（例如，工作、个人）",
+  "Number": "号码",
+  "Category (e.g., mobile, work, personal)": "类别（例如，手机、工作、个人）",
+  "Tag": "标签",
   "Request": "请求",
   "Data to send": "要发送的数据",
   "New Activity": "新活动",
