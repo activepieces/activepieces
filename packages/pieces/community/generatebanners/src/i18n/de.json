@@ -1,5 +1,6 @@
 {
   "Create banners and social media images from templates.": "Erstelle Banner und Social-Media-Bilder aus Vorlagen.",
+  "Connection": "Verbindung",
   "Public API Key": "Öffentlicher API-Schlüssel",
   "Shown on your GenerateBanners account page.": "Wird auf deiner GenerateBanners-Kontoseite angezeigt.",
   "Secret API Key": "Geheimer API-Schlüssel",
@@ -13,5 +14,8 @@
   "Its fields appear below once you pick one.": "Seine Felder werden unten angezeigt, sobald du eines auswählst.",
   "JPG": "JPG",
   "PNG": "PNG",
-  "PDF": "PDF"
+  "PDF": "PDF",
+  "Smaller image": "Kleineres Bild",
+  "Lossless image": "Verlustfreies Bild",
+  "Document": "Document"
 }
