@@ -1,5 +1,6 @@
 {
   "Detect risky wallet behavior": "危険なウォレットの動作を検出する",
+  "API Key": "API キー",
   "Enter your ChainAware API key.": "ChainAware API キーを入力します。",
   "Audit Wallet Address": "ウォレットアドレスを監査する",
   "Credit Score": "クレジットスコア",
