@@ -645,6 +645,9 @@
       "@activepieces/piece-graphql": [
         "packages/pieces/core/graphql/src/index.ts"
       ],
+      "@activepieces/piece-gravitec": [
+        "packages/pieces/community/gravitec/src/index.ts"
+      ],
       "@activepieces/piece-gravityforms": [
         "packages/pieces/community/gravityforms/src/index.ts"
       ],
