@@ -1,10 +1,12 @@
 {
+  "Connection": "Koppeling",
   "Website URL": "Website URL",
   "Username": "Gebruikersnaam",
   "Password": "Wachtwoord",
   "Your site's address, without a trailing slash.": "Het adres van uw site, zonder afsluitende slash.",
   "The Drupal user Activepieces signs in as.": "De Drupal-gebruiker waarmee Activepieces zich aanmeldt.",
   "That user's password.": "Het wachtwoord van die gebruiker.",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\nVerbind met een Drupal-gebruikersaccount via JSON:API.\n\n1. Schakel op je site de modules **JSON:API** en **HTTP Basic Authentication** in (beide worden meegeleverd met Drupal core).\n2. Maak een gebruiker voor Activepieces aan en geef die de rechten die je flows nodig hebben.\n3. Vul hieronder het adres van je site en de gebruikersnaam en het wachtwoord van die gebruiker in.\n\nDe Call Service-actie en de triggers hebben ook de module [Drupal Orchestration](https://www.drupal.org/project/orchestration) nodig.\n",
   "Call Service": "Oproep service",
   "Create Entity": "Entiteit aanmaken",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "Maximaal aantal terug te geven entiteiten. 0 geeft ze allemaal terug.",
   "Find it in the entity's JSON:API URL or a List Entities result.": "Vind het in de JSON:API-URL van de entiteit of in een resultaat van List Entities.",
   "Empty fields keep their value; switches are always sent, on or off.": "Lege velden behouden hun waarde; schakelaars worden altijd verzonden, aan of uit.",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "Allemaal",
   "Published": "Gepubliceerd",
   "Unpublished": "Niet gepubliceerd",
@@ -64,5 +67,7 @@
   "Poll Name": "Peilnaam",
   "Webhook Name": "Webhook Naam",
   "A unique name; use the same one in your site's ECA poll event.": "Een unieke naam; gebruik dezelfde naam in het ECA-pollgebeurtenis van uw site.",
-  "A unique name; ECA on your site lists it among its webhooks.": "Een unieke naam; ECA op uw site vermeldt het tussen zijn webhooks."
+  "A unique name; ECA on your site lists it among its webhooks.": "Een unieke naam; ECA op uw site vermeldt het tussen zijn webhooks.",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }
