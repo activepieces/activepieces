@@ -53,6 +53,9 @@ vi.mock('@/features/billing', () => ({
   SelfServeTrialDialog: () => null,
   SelfServeTrialEndingAlert: () => null,
 }));
+vi.mock('@/features/platform-admin', () => ({
+  UpgradeBanner: () => null,
+}));
 vi.mock('@/features/templates', () => ({
   templatesHooks: {
     useTemplate: () => ({ data: undefined, isPending: false }),
