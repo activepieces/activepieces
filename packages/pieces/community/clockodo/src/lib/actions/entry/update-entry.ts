@@ -39,7 +39,7 @@ export default createAction({
     }),
     text: Property.LongText({
       displayName: 'Description',
-      description: 'Optional description of the work.',
+      description: 'New description of the work. Leave empty to keep the current one.',
       placeholder: 'e.g. Sprint planning',
       required: false,
     }),
@@ -58,7 +58,9 @@ export default createAction({
       time_until: reformatDateTime(propsValue.time_until),
     });
     if (Object.keys(request).length === 0) {
-      return client.getEntry(id);
+      throw new Error(
+        'Nothing to update: every field is empty. Set at least one field; a mapped value that resolved to empty, or a date not in ISO 8601 (for example 2026-03-31T09:00:00Z), counts as empty.'
+      );
     }
     return client.updateEntry({ id, request });
   },

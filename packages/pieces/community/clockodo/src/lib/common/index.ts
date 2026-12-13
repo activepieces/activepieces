@@ -256,11 +256,12 @@ export async function keepStoredCheckpoint({
   if (isNil(legacy)) {
     return false;
   }
-  await store.delete(LEGACY_POLLING_KEY);
   if (isRepublish !== true || typeof legacy !== 'number' || !Number.isSafeInteger(legacy)) {
+    await store.delete(LEGACY_POLLING_KEY);
     return false;
   }
   await store.put(storeKey, legacy);
+  await store.delete(LEGACY_POLLING_KEY);
   return true;
 }
 

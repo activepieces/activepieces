@@ -242,11 +242,9 @@ describe('human action requests', () => {
     ).rejects.toThrow(/after Start Time/);
   });
 
-  it('update entry with no fields returns the current entry without a PUT', async () => {
-    sendRequest.mockResolvedValue(ok({ entry: { id: 1, text: 'old' } }));
-    await expect(runAction({ action: updateEntry, propsValue: { entry_id: 1 } })).resolves.toEqual({ id: 1, text: 'old' });
-    expect(sendRequest).toHaveBeenCalledTimes(1);
-    expect(lastRequest()).toMatchObject({ method: HttpMethod.GET, url: BASE + '/v2/entries/1' });
+  it('update entry with no fields fails clearly and sends nothing', async () => {
+    await expect(runAction({ action: updateEntry, propsValue: { entry_id: 1 } })).rejects.toThrow(/Nothing to update: every field is empty/);
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 
   it('update entry keeps an empty description so Clockodo clears it', async () => {
