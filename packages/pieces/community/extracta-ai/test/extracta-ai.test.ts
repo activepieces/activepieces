@@ -156,6 +156,56 @@ describe('webhook signature', () => {
     now.mockRestore();
   });
 
+  it('keeps both batches marked when two deliveries are handled at the same time', async () => {
+    const store = memoryStore();
+    const batchB = [{ ...result[0], batchId: 'batch-other', fileId: 'file-other' }];
+    const headersA = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
+    const headersB = { 'x-webhook-signature': sign({ secret: webhookSecret, result: batchB }) };
+    await Promise.all([
+      extractaWebhook.handleEvent({ store, webhookSecret, headers: headersA, body, event }),
+      extractaWebhook.handleEvent({ store, webhookSecret, headers: headersB, body: { event, result: batchB }, event }),
+    ]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: headersA, body, event })).toEqual([]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: headersB, body: { event, result: batchB }, event })).toEqual([]);
+  });
+
+  it('dedupes a single-object result and an entry without a file ID', async () => {
+    const store = memoryStore();
+    const single = result[0];
+    const singleHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: single }) };
+    const first = await extractaWebhook.handleEvent({ store, webhookSecret, headers: singleHeaders, body: { event, result: single }, event });
+    expect(first).toEqual(withKeys([single]));
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: singleHeaders, body: { event, result: single }, event })).toEqual([]);
+    const noId = [{ extractionId: 'e1', status: 'failed', error: 'bad file' }];
+    const noIdHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: noId }) };
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: noIdHeaders, body: { event, result: noId }, event })).toHaveLength(1);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: noIdHeaders, body: { event, result: noId }, event })).toEqual([]);
+  });
+
+  it('indexes the last 2000 marks and still skips every repeated file', async () => {
+    const store = memoryStore();
+    const many = Array.from({ length: 2001 }, (_, index) => ({ ...result[0], fileId: `f-${index}` }));
+    const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result: many }) };
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body: { event, result: many }, event })).toHaveLength(2001);
+    const seen = await store.get<unknown[]>('extracta_seen_deliveries');
+    expect(seen).toHaveLength(2000);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body: { event, result: many }, event })).toEqual([]);
+  });
+
+  it('deletes marks once they are older than 15 minutes', async () => {
+    const store = memoryStore();
+    const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
+    const now = vi.spyOn(Date, 'now').mockReturnValue(5_000_000);
+    await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event });
+    const other = [{ ...result[0], fileId: 'file-later' }];
+    now.mockReturnValue(5_000_000 + 15 * 60 * 1000);
+    await extractaWebhook.handleEvent({ store, webhookSecret, headers: { 'x-webhook-signature': sign({ secret: webhookSecret, result: other }) }, body: { event, result: other }, event });
+    now.mockRestore();
+    const index = await store.get<{ key: string }[]>('extracta_seen_deliveries');
+    expect(index?.map((entry) => entry.key)).toEqual([withKeys(other)[0]['_dedupe_key']]);
+    expect(store.size()).toBe(2);
+  });
+
   it('does not mark an unsigned delivery, so the signed one still runs', async () => {
     const store = memoryStore();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -393,7 +443,7 @@ describe('Custom API Call URL guard', () => {
   });
 });
 
-function memoryStore(): Store {
+function memoryStore(): Store & { size(): number } {
   const data = new Map<string, unknown>();
   return {
     put: async <T>(key: string, value: T): Promise<T> => {
@@ -409,6 +459,7 @@ function memoryStore(): Store {
     delete: async (key: string): Promise<void> => {
       data.delete(key);
     },
+    size: (): number => data.size,
   };
 }
 

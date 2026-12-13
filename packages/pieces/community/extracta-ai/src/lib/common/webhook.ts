@@ -25,37 +25,45 @@ async function handleEvent({ webhookSecret, headers, body, event, store }: Handl
     console.warn('Extracta.ai delivery ignored: the signature does not match the Webhook Secret Key.');
     return [];
   }
-  const result = body['result'];
-  if (!Array.isArray(result)) {
-    return [result];
-  }
+  const result = Array.isArray(body['result']) ? body['result'] : [body['result']];
   const now = Date.now();
-  const stored = await store.get<unknown>(SEEN_STORE_KEY);
-  const seen = (Array.isArray(stored) ? stored : []).filter(isSeenEntry).filter((entry) => now - entry.at < SEEN_WINDOW_MS);
-  const seenKeys = new Set(seen.map((entry) => entry.key));
-  const fresh = result.filter((entry) => {
-    const key = deliveryKey({ entry, event });
-    return key === undefined || !seenKeys.has(key);
-  });
+  const fresh = [];
+  for (const entry of result) {
+    const markedAt = await store.get<unknown>(markKey(deliveryKey({ entry, event })));
+    if (typeof markedAt !== 'number' || now - markedAt >= SEEN_WINDOW_MS) {
+      fresh.push(entry);
+    }
+  }
   if (fresh.length === 0) {
     return [];
   }
-  const marked = fresh.map((entry) => deliveryKey({ entry, event })).filter((key): key is string => key !== undefined);
-  const next = [...seen, ...marked.map((key) => ({ key, at: now }))].slice(-SEEN_MAX_ENTRIES);
-  await store.put(SEEN_STORE_KEY, next);
-  return fresh.map((entry) => {
-    const key = deliveryKey({ entry, event });
-    return key !== undefined && extractaHelpers.isRecord(entry) ? { ...entry, [DEDUPE_KEY_PROPERTY]: key } : entry;
-  });
+  const keys = fresh.map((entry) => deliveryKey({ entry, event }));
+  for (const key of keys) {
+    await store.put(markKey(key), now);
+  }
+  await pruneMarks({ store, now, added: keys });
+  return fresh.map((entry) => (extractaHelpers.isRecord(entry) ? { ...entry, [DEDUPE_KEY_PROPERTY]: deliveryKey({ entry, event }) } : entry));
 }
 
-function deliveryKey({ entry, event }: { entry: unknown; event: string }): string | undefined {
-  if (!extractaHelpers.isRecord(entry)) {
-    return undefined;
+async function pruneMarks({ store, now, added }: { store: Store; now: number; added: string[] }): Promise<void> {
+  const stored = await store.get<unknown>(SEEN_STORE_KEY);
+  const index = (Array.isArray(stored) ? stored : []).filter(isSeenEntry);
+  const expired = index.filter((entry) => now - entry.at >= SEEN_WINDOW_MS || added.includes(entry.key));
+  for (const entry of expired.filter((item) => !added.includes(item.key))) {
+    await store.delete(markKey(entry.key));
   }
-  const fileId = extractaHelpers.readText(entry['fileId']);
-  if (fileId === undefined) {
-    return undefined;
+  const live = index.filter((entry) => !expired.includes(entry));
+  await store.put(SEEN_STORE_KEY, [...live, ...added.map((key) => ({ key, at: now }))].slice(-SEEN_MAX_ENTRIES));
+}
+
+function markKey(key: string): string {
+  return `extracta_seen_${crypto.createHash('sha256').update(key).digest('hex').slice(0, 40)}`;
+}
+
+function deliveryKey({ entry, event }: { entry: unknown; event: string }): string {
+  const fileId = extractaHelpers.isRecord(entry) ? extractaHelpers.readText(entry['fileId']) : undefined;
+  if (!extractaHelpers.isRecord(entry) || fileId === undefined) {
+    return `${event}:entry:${crypto.createHash('sha256').update(JSON.stringify(entry) ?? '').digest('hex')}`;
   }
   const part = (name: string) => extractaHelpers.readText(entry[name]) ?? '';
   return [event, part('extractionId'), part('batchId'), fileId, part('status')].join(':');
@@ -120,7 +128,7 @@ export { webhookResultSchema };
 
 const SEEN_STORE_KEY = 'extracta_seen_deliveries';
 const SEEN_WINDOW_MS = 15 * 60 * 1000;
-const SEEN_MAX_ENTRIES = 500;
+const SEEN_MAX_ENTRIES = 2000;
 
 type HandleEventParams = {
   store: Store;
