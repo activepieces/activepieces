@@ -99,7 +99,7 @@ export const newSite = createTrigger({
     const after = await fetchAfter({ token: auth.secret_text, cursorIds: cursor });
     if (after === null) {
       const sites = await fetchSites({ token: auth.secret_text });
-      const fresh = lastCreated === null ? [] : sites.filter((site) => typeof site.created_at === 'string' && site.created_at >= lastCreated);
+      const fresh = lastCreated === null ? [] : sites.filter((site) => typeof site.created_at === 'string' && site.created_at >= lastCreated && !cursor.includes(site.id));
       await store.put(CURSOR_KEY, lastIds(sites));
       await store.put(LAST_CREATED_KEY, newestCreatedAt({ sites, previous: lastCreated }));
       return fresh;

@@ -263,16 +263,16 @@ function parseTimezone(value: unknown): string | undefined {
   if (zone === '') {
     return undefined;
   }
-  let canonical: string;
+  const invalid = new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
+  if (/^[+-]\d/.test(zone) || /^(UTC|GMT)\s*[+-]/i.test(zone)) {
+    throw invalid;
+  }
   try {
-    canonical = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).resolvedOptions().timeZone;
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
   } catch {
-    throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
+    throw invalid;
   }
-  if (!canonical.includes('/') && canonical !== 'UTC') {
-    throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
-  }
-  return canonical;
+  return zone;
 }
 
 function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {
@@ -345,7 +345,7 @@ function parseFilters(value: unknown): string | undefined {
       throw new Error('Filters must be a JSON array such as [{"property": "pathname", "operator": "is", "value": "/blog"}].');
     }
   }
-  if (isRecord(parsed) && Object.keys(parsed).length === 0) {
+  if (parsed === null || (isRecord(parsed) && Object.keys(parsed).length === 0)) {
     return undefined;
   }
   if (!Array.isArray(parsed)) {
@@ -377,7 +377,7 @@ function parseLimit({ value, max, label }: { value: unknown; max: number; label:
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
-  const limit = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : Number.NaN;
+  const limit = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d+(\.0+)?\s*$/.test(value) ? Number(value) : Number.NaN;
   if (!Number.isInteger(limit) || limit < 1 || limit > max) {
     throw new Error(`${label} must be a whole number between 1 and ${max}.`);
   }
