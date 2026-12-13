@@ -5,7 +5,12 @@ import { t } from 'i18next';
 import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Trans } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -33,7 +38,6 @@ import {
 import { PlatformAdminProjectAlertSubscriptionBulkActions } from '@/features/projects/components/platform-admin-project-alert-subscription-bulk-actions';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
 import { projectsTableColumns } from './columns';
@@ -42,6 +46,7 @@ import { projectDeleteUtils } from './project-delete-utils';
 export default function ProjectsPage() {
   const { platform } = platformHooks.useCurrentPlatform();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { project: currentProject } =
     projectCollectionUtils.useCurrentProject();
@@ -180,7 +185,10 @@ export default function ProjectsPage() {
         return (
           <Tooltip>
             <TooltipTrigger>
-              <div className={isDisabled ? 'cursor-not-allowed' : ''}>
+              <div
+                className={isDisabled ? 'cursor-not-allowed' : ''}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <Checkbox
                   checked={isChecked}
                   disabled={isDisabled}
@@ -438,11 +446,13 @@ export default function ProjectsPage() {
           'Start by creating projects to manage your automation teams',
         )}
         emptyStateIcon={<Package />}
-        onRowClick={async (project) => {
-          await projectCollectionUtils.setCurrentProject(project.id);
-          navigate(
-            authenticationSession.appendProjectRoutePrefix('/automations'),
-          );
+        onRowClick={(project, newWindow) => {
+          const path = `/platform/projects/${project.id}`;
+          if (newWindow) {
+            window.open(path, '_blank', 'noopener');
+            return;
+          }
+          navigate(path, { state: { projectsSearch: location.search } });
         }}
         filters={[
           {

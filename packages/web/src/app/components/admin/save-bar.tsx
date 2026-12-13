@@ -42,7 +42,7 @@ export function SaveBar({
       <div
         className={cn(
           'flex w-full flex-wrap items-center justify-end gap-2 px-4 py-3 md:px-6',
-          width === 'content' && adminLayout.contentWidth,
+          width === 'content' ? adminLayout.contentWidth : 'md:pl-16',
         )}
       >
         <div className="flex min-w-0 flex-1 items-center">
