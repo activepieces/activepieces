@@ -17,7 +17,7 @@ import { migrateAgentPieceV2 } from './migrate-v2-agent-piece'
 import { migrateV20GoogleModelPrefix } from './migrate-v20-google-model-prefix'
 import { migrateV21StepOutputNesting } from './migrate-v21-step-output-nesting'
 import { migrateV22AgentStepToThinClient } from './migrate-v22-agent-step-to-thin-client'
-import { migrateV23UpgradePieceVersions } from './migrate-v23-upgrade-piece-versions'
+import { migrateV23UpgradePieceVersions, previewV23UpgradePieceVersions } from './migrate-v23-upgrade-piece-versions'
 import { migrateV24OpenaiPieceVersion } from './migrate-v24-openai-piece-version'
 import { migrateV25HttpPieceVersion } from './migrate-v25-http-piece-version'
 import { migrateV26AiPieceCostBilling } from './migrate-v26-ai-piece-cost-billing'
@@ -72,14 +72,24 @@ const migrations: Migration[] = [
     migrateV27OracleDatabasePieceVersion,
 ] as const
 
+const previewMigrations: Migration[] = migrations.map((migration) => migration === migrateV23UpgradePieceVersions ? previewV23UpgradePieceVersions : migration)
+
+async function applyChain({ chain, flowVersion, context }: { chain: Migration[], flowVersion: FlowVersion, context?: MigrationContext }): Promise<FlowVersion> {
+    let migrated = flowVersion
+    for (const migration of chain) {
+        if (migrated.schemaVersion === migration.targetSchemaVersion) {
+            migrated = await migration.migrate(migrated, context)
+        }
+    }
+    return migrated
+}
+
 export const flowMigrations = {
     apply: async (flowVersion: FlowVersion, context?: MigrationContext): Promise<FlowVersion> => {
-        for (const migration of migrations) {
-            if (flowVersion.schemaVersion === migration.targetSchemaVersion) {
-                flowVersion = await migration.migrate(flowVersion, context)
-            }
-        }
-        return flowVersion
+        return applyChain({ chain: migrations, flowVersion, context })
+    },
+    preview: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
+        return applyChain({ chain: previewMigrations, flowVersion })
     },
 }
 

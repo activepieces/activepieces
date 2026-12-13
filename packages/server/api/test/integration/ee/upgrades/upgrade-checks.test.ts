@@ -15,6 +15,7 @@ import {
 import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { pieceUpgradeRegister } from '../../../../src/app/flows/flow-version/piece-upgrade-register'
 import { upgradeCheckEngine } from '../../../../src/app/upgrades/checks/upgrade-check-engine'
 import { workerMachineCache } from '../../../../src/app/workers/machine/machine-cache'
 import { createMockConnection, createMockFlow, createMockFlowVersion, createMockOAuthApp, mockAndSaveBasicSetup } from '../../../helpers/mocks'
@@ -80,6 +81,40 @@ describe('Upgrade check engine', () => {
 
             expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
             expect(result.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'shared-high' }])
+        })
+
+        it('checks a renamed variable on workers by the names each worker reports, and never passes a worker that reports none', async () => {
+            const { platformId } = await setupPlatform()
+            await workerMachineCache().upsert({ id: 'still-old-name', information: machineInfo({ workerId: 'still-old-name', concurrency: '5', apEnvNames: ['AP_FLOW_WORKER_CONCURRENCY', 'AP_FRONTEND_URL'] }), type: 'SHARED' })
+            await workerMachineCache().upsert({ id: 'renamed', information: machineInfo({ workerId: 'renamed', concurrency: '5', apEnvNames: ['AP_WORKER_CONCURRENCY'] }), type: 'SHARED' })
+            const present = { schemaVersion: 1, kind: 'env', name: 'AP_FLOW_WORKER_CONCURRENCY', op: 'present', on: 'workers' }
+
+            const result = await evaluate({ platformId, check: present })
+
+            expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
+            expect(result.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'still-old-name' }, UpgradeFindingLevel.AFFECTED]])
+
+            const absent = await evaluate({ platformId, check: { ...present, name: 'AP_WORKER_CONCURRENCY', op: 'absent' } })
+            expect(absent.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'still-old-name' }])
+
+            await workerMachineCache().upsert({ id: 'older-worker', information: machineInfo({ workerId: 'older-worker', concurrency: '5' }), type: 'SHARED' })
+            await workerMachineCache().delete(['still-old-name'])
+            const withOlderWorker = await evaluate({ platformId, check: present })
+            expect(withOlderWorker.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+            expect(withOlderWorker.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'older-worker' }, UpgradeFindingLevel.UNSUPPORTED]])
+        })
+
+        it('compares values on workers only for the props they report, and REUSE_SANDBOX only when it is set', async () => {
+            const { platformId } = await setupPlatform()
+            await workerMachineCache().upsert({ id: 'reuse-default', information: machineInfo({ workerId: 'reuse-default', concurrency: '5', apEnvNames: [], reuseSandbox: 'false' }), type: 'SHARED' })
+            await workerMachineCache().upsert({ id: 'reuse-set', information: machineInfo({ workerId: 'reuse-set', concurrency: '5', apEnvNames: ['AP_REUSE_SANDBOX'], reuseSandbox: 'false' }), type: 'SHARED' })
+
+            const reuse = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_REUSE_SANDBOX', op: 'in', values: ['false'], on: 'workers' } })
+            expect(reuse.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'reuse-set' }])
+
+            const unreported = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_FRONTEND_URL', op: 'in', values: ['x'], on: 'workers' } })
+            expect(unreported.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
+            expect(sortSubjects(unreported.findings.map((finding) => finding.subject))).toEqual([{ workerId: 'reuse-default' }, { workerId: 'reuse-set' }])
         })
     })
 
@@ -161,6 +196,29 @@ describe('Upgrade check engine', () => {
             const result = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0' } })
 
             expect(sortedSubjects({ result })).toEqual([{ flowId: flow.id, stepName: 'step_2', pieceName: SLACK }])
+        })
+
+        it('matches a step at the version the running flow migrations move it to, without saving the migrated version', async () => {
+            const { platformId, projectId } = await setupPlatform()
+            vi.spyOn(pieceUpgradeRegister, 'lookup').mockImplementation(async ({ pieceName, pieceVersion }) =>
+                pieceName === SLACK && pieceVersion === '0.9.0' ? { target: '0.10.1' } : undefined)
+            const flow = createMockFlow({ projectId, status: FlowStatus.DISABLED })
+            await databaseConnection().getRepository('flow').save(flow)
+            const stored = {
+                ...createMockFlowVersion({ flowId: flow.id, state: FlowVersionState.DRAFT, trigger: pieceTrigger({ triggerName: 'new_message', version: '0.9.0', next: pieceAction({ name: 'step_1', actionName: 'send_message', version: '0.9.0' }) }) }),
+                schemaVersion: '23',
+            }
+            await databaseConnection().getRepository('flow_version').save(stored)
+
+            const before = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0' } })
+            const after = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '0.10.1', actions: ['send_message'] } })
+            vi.restoreAllMocks()
+
+            expect(before.status).toBe(UpgradeCheckStatus.PASS)
+            expect(sortedSubjects({ result: after })).toEqual([{ flowId: flow.id, stepName: 'step_1', pieceName: SLACK }])
+            const saved = await databaseConnection().getRepository('flow_version').findOneByOrFail({ id: stored.id })
+            expect(saved.schemaVersion).toBe('23')
+            expect(saved.trigger.nextAction.settings.pieceVersion).toBe('0.9.0')
         })
 
         it('pages through more flows than one batch', async () => {
@@ -394,8 +452,9 @@ function codeAction({ name, code, useDeno }: { name: string, code: string, useDe
     }
 }
 
-function machineInfo({ workerId, concurrency }: { workerId: string, concurrency: string }): MachineInformation {
+function machineInfo({ workerId, concurrency, apEnvNames, reuseSandbox }: { workerId: string, concurrency: string, apEnvNames?: string[], reuseSandbox?: string }): MachineInformation {
     return {
+        ...(apEnvNames === undefined ? {} : { apEnvNames }),
         workerId,
         cpuUsagePercentage: 0,
         ramUsagePercentage: 0,
@@ -403,7 +462,7 @@ function machineInfo({ workerId, concurrency }: { workerId: string, concurrency:
         totalCpuCores: 1,
         ip: '127.0.0.1',
         diskInfo: { total: 100, free: 50, used: 50, percentage: 50 },
-        workerProps: { WORKER_CONCURRENCY: concurrency },
+        workerProps: { WORKER_CONCURRENCY: concurrency, ...(reuseSandbox === undefined ? {} : { REUSE_SANDBOX: reuseSandbox }) },
         sandboxes: [],
     }
 }

@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { UpgradeCheckEnvTarget, UpgradeEnvCheck } from '@activepieces/shared'
+import { MachineInformation, UpgradeCheckEnvTarget, UpgradeEnvCheck, WorkerProps } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { machineService } from '../../workers/machine/machine-service'
 import { UpgradeCheckMatch } from './upgrade-check-types'
@@ -19,21 +19,40 @@ function appMatches({ check }: { check: UpgradeEnvCheck }): UpgradeCheckMatch[] 
 }
 
 async function workerMatches({ check, platformId, log }: { check: UpgradeEnvCheck, platformId: string, log: FastifyBaseLogger }): Promise<UpgradeCheckMatch[]> {
-    if (check.op === 'absent') {
-        return []
-    }
-    const prop = check.name.slice(ENV_PREFIX.length)
     const workers = await machineService(log).list(platformId)
-    return workers
-        .filter((worker) => {
-            const props: Record<string, string | undefined> = { ...worker.information.workerProps }
-            const value = props[prop]
-            return !isNil(value) && matches({ check, value })
-        })
-        .map((worker) => ({
-            subject: { workerId: worker.id },
-            detail: `${check.name} ${describe({ check })} on worker ${worker.id}`,
-        }))
+    return workers.flatMap((worker): UpgradeCheckMatch[] => {
+        const reading = readWorker({ check, information: worker.information })
+        if (reading.kind === 'unsupported') {
+            return [{ subject: { workerId: worker.id }, detail: `Worker ${worker.id} ${reading.reason}`, unsupported: true }]
+        }
+        if (!matches({ check, value: reading.value })) {
+            return []
+        }
+        return [{ subject: { workerId: worker.id }, detail: `${check.name} ${describe({ check })} on worker ${worker.id}` }]
+    })
+}
+
+function readWorker({ check, information }: { check: UpgradeEnvCheck, information: MachineInformation }): WorkerReading {
+    const names = information.apEnvNames
+    if (check.op === 'present' || check.op === 'absent') {
+        if (isNil(names)) {
+            return { kind: 'unsupported', reason: 'does not report which environment variables are set. Upgrade it to check this.' }
+        }
+        return { kind: 'value', value: names.includes(check.name) ? SET_MARKER : undefined }
+    }
+    const prop = REPORTED_PROPS.find((reported) => `${ENV_PREFIX}${reported}` === check.name)
+    if (isNil(prop)) {
+        return { kind: 'unsupported', reason: `does not report the value of ${check.name}, so it can only be checked for being set or not set.` }
+    }
+    if (prop === 'REUSE_SANDBOX') {
+        if (isNil(names)) {
+            return { kind: 'unsupported', reason: `does not report whether ${check.name} is set. Upgrade it to check this.` }
+        }
+        if (!names.includes(check.name)) {
+            return { kind: 'value', value: undefined }
+        }
+    }
+    return { kind: 'value', value: information.workerProps[prop] }
 }
 
 function matches({ check, value }: { check: UpgradeEnvCheck, value: string | undefined }): boolean {
@@ -95,5 +114,11 @@ function describe({ check }: { check: UpgradeEnvCheck }): string {
 }
 
 const ENV_PREFIX = 'AP_'
+const SET_MARKER = 'set'
+const REPORTED_PROPS: ReportedProp[] = ['EXECUTION_MODE', 'WORKER_CONCURRENCY', 'SANDBOX_MEMORY_LIMIT', 'REUSE_SANDBOX']
 
 export const envCheck = { evaluate }
+
+type ReportedProp = Exclude<keyof WorkerProps, 'version'>
+
+type WorkerReading = { kind: 'value', value: string | undefined } | { kind: 'unsupported', reason: string }

@@ -45,6 +45,7 @@ let inFlightJobs = 0
 let cachedSandboxInfo: SandboxInformation[] = []
 let sandboxInfoInterval: NodeJS.Timeout | null = null
 const SANDBOX_INFO_REFRESH_MS = 15_000
+const AP_ENV_PREFIX = 'AP_'
 const SERVER_PING_TIMEOUT_MS = 5_000
 const MACHINE_INFO_TIMEOUT_MS = 15_000
 const SETTINGS_ACK_TIMEOUT_MS = 15_000
@@ -518,6 +519,13 @@ function getWorkerProps(): WorkerProps {
     }
 }
 
+function setApEnvNames(): string[] {
+    return Object.entries(process.env)
+        .filter(([name, value]) => name.startsWith(AP_ENV_PREFIX) && !isNil(value) && value.length > 0)
+        .map(([name]) => name)
+        .sort()
+}
+
 async function buildMachineInfo(): Promise<WorkerMachineHealthcheckRequest> {
     return withTimeout({
         promise: collectMachineInfo(),
@@ -536,6 +544,7 @@ async function collectMachineInfo(): Promise<WorkerMachineHealthcheckRequest> {
         cpuUsagePercentage: systemUsage.getCpuUsage(),
         diskInfo,
         workerProps: getWorkerProps(),
+        apEnvNames: setApEnvNames(),
         ramUsagePercentage: memInfo.ramUsage,
         totalAvailableRamInBytes: memInfo.totalRamInBytes,
         totalCpuCores: cpuCores,
