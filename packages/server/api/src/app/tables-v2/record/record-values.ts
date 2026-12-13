@@ -61,7 +61,7 @@ function findMissingOptions({ fields, options, softDeletedOptionCountByFieldId, 
             const fieldOptions = options.filter((option) => option.fieldId === field.id)
             const known = new Set(fieldOptions.map((option) => tableV2Values.optionNameKey(option.value)))
             const newOptionByName = records.reduce((found, record, recordIndex) => {
-                const value = record[field.externalId]
+                const value = tableV2Values.castScalarToText(record[field.externalId])
                 const text = typeof value === 'string' ? value.trim() : ''
                 const key = tableV2Values.optionNameKey(text)
                 if (text.length === 0 || known.has(key) || found.has(key)) {

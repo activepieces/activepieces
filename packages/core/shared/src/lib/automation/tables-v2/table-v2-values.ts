@@ -18,7 +18,7 @@ function parseCellValueForDatabase({ type, options, value, typecast }: ParseCell
         case FieldType.DATETIME:
             return toDate({ value, typecast, dateOnly: false })
         case FieldType.STATIC_DROPDOWN:
-            return toOptionId({ value, options })
+            return toOptionId({ value: typecast ? castScalarToText(value) : value, options })
     }
 }
 
@@ -97,7 +97,7 @@ function toUtcCalendarDate(date: Date): string {
 }
 
 function toOptionId({ value, options }: { value: unknown, options: FieldOptionRef[] }): FieldValueResult {
-    if (value === '') {
+    if (typeof value === 'string' && value.trim() === '') {
         return { data: null, error: null }
     }
     const option = typeof value === 'string' ? findOptionByName({ options, name: value }) : undefined
@@ -108,6 +108,10 @@ function findOptionByName<T extends { value: string }>({ options, name }: { opti
     const text = name.trim()
     const key = optionNameKey(text)
     return options.find((candidate) => candidate.value === text) ?? options.find((candidate) => optionNameKey(candidate.value) === key)
+}
+
+function castScalarToText(value: unknown): unknown {
+    return typeof value === 'number' || typeof value === 'boolean' ? String(value) : value
 }
 
 function optionNameKey(name: string): string {
@@ -146,6 +150,7 @@ const REFERENCE_DATE = new Date(0)
 export const tableV2Values = {
     parseCellValueForDatabase,
     optionNameKey,
+    castScalarToText,
 }
 
 export const TABLE_V2_VALUE_LIMITS = {
