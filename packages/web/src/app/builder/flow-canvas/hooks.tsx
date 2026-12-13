@@ -504,7 +504,11 @@ export const useFocusOnStep = () => {
     if (!PANELS_THE_USER_OPENED.includes(state.rightSidebar)) {
       state.selectStepByName(stepName, { fromAutoFocus: true });
     }
-    revealStep({ stepName, animate: true });
+    revealStep({
+      stepName,
+      animate: true,
+      zoomOutToFit: state.run?.status !== FlowRunStatus.RUNNING,
+    });
   }, 500);
 
   useEffect(() => {
@@ -517,7 +521,15 @@ const useRevealStep = () => {
   const flowStore = useStoreApi();
   const builderStore = useBuilderStore();
   return useCallback(
-    ({ stepName, animate }: { stepName: string; animate: boolean }) =>
+    ({
+      stepName,
+      animate,
+      zoomOutToFit = false,
+    }: {
+      stepName: string;
+      animate: boolean;
+      zoomOutToFit?: boolean;
+    }) =>
       afterLayoutSettles(() => {
         const node = getNode(stepName);
         if (!node) {
@@ -546,7 +558,7 @@ const useRevealStep = () => {
                 ]
               : [];
           });
-        const { width, height } = flowStore.getState();
+        const { width, height, domNode } = flowStore.getState();
         const viewport = getViewport();
         const next = revealViewport({
           step: {
@@ -560,7 +572,8 @@ const useRevealStep = () => {
             ...loopCards.map((card) => card.left),
           ),
           viewport,
-          view: { width, height },
+          view: { left: stepsPanelInset(domNode), width, height },
+          zoomOutToFit,
         });
         if (next) {
           setViewport(next, {
@@ -602,41 +615,65 @@ function revealViewport({
   cardsLeft,
   viewport,
   view,
+  zoomOutToFit,
 }: {
   step: { left: number; top: number; width: number; height: number };
   cardsLeft: number;
   viewport: Viewport;
-  view: { width: number; height: number };
+  view: { left: number; width: number; height: number };
+  zoomOutToFit: boolean;
 }): Viewport | null {
-  const { zoom } = viewport;
-  const stepLeft = step.left * zoom + viewport.x;
+  const viewWidth = view.width - view.left;
+  const zoom = zoomOutToFit
+    ? Math.max(
+        MIN_ZOOM_TO_FIT,
+        Math.min(
+          viewport.zoom,
+          (viewWidth - 2 * SIDE_MARGIN) / (step.left + step.width - cardsLeft),
+        ),
+      )
+    : viewport.zoom;
+  const x = viewport.x + step.left * (viewport.zoom - zoom);
+  const y = viewport.y + step.top * (viewport.zoom - zoom);
+  const stepLeft = step.left * zoom + x - view.left;
   const stepWidth = step.width * zoom;
-  const contentLeft = cardsLeft * zoom + viewport.x;
+  const contentLeft = cardsLeft * zoom + x - view.left;
   const contentWidth = stepLeft + stepWidth - contentLeft;
-  const fitsWithCards = contentWidth <= view.width - 2 * SIDE_MARGIN;
+  const fitsWithCards = contentWidth <= viewWidth - 2 * SIDE_MARGIN;
   const deltaX = fitsWithCards
     ? distanceIntoView({
         start: contentLeft,
         size: contentWidth,
-        viewSize: view.width,
+        viewSize: viewWidth,
         margin: SIDE_MARGIN,
       })
     : distanceIntoView({
         start: stepLeft,
         size: stepWidth,
-        viewSize: view.width,
+        viewSize: viewWidth,
         margin: SIDE_MARGIN,
       });
   const deltaY = distanceIntoView({
-    start: step.top * zoom + viewport.y,
+    start: step.top * zoom + y,
     size: step.height * zoom,
     viewSize: view.height,
     margin: VERTICAL_MARGIN,
   });
-  if (deltaX === 0 && deltaY === 0) {
+  if (deltaX === 0 && deltaY === 0 && zoom === viewport.zoom) {
     return null;
   }
-  return { x: viewport.x + deltaX, y: viewport.y + deltaY, zoom };
+  return { x: x + deltaX, y: y + deltaY, zoom };
+}
+
+function stepsPanelInset(pane: HTMLDivElement | null): number {
+  const panel = document.querySelector('[data-run-steps-panel]');
+  if (!pane || !panel) {
+    return 0;
+  }
+  return Math.max(
+    0,
+    panel.getBoundingClientRect().right - pane.getBoundingClientRect().left,
+  );
 }
 
 function afterLayoutSettles(callback: () => void) {
@@ -665,6 +702,7 @@ function distanceIntoView({
 }
 
 const SIDE_MARGIN = 32;
+const MIN_ZOOM_TO_FIT = 0.6;
 const VERTICAL_MARGIN = 100;
 
 export const useResizeCanvas = (

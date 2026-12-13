@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 
 import { EditFlowOrViewDraftButton } from '../../builder-header/flow-status/view-draft-or-edit-flow-button';
 import { useBuilderStateContext } from '../../builder-hooks';
+import { RunStepsPanel } from '../../run-details/run-steps-panel';
 import { flowCanvasHooks } from '../hooks';
 
 import LargeWidgetWrapper from './large-widget-wrapper';
@@ -114,6 +115,7 @@ const RunInfoWidget = () => {
         { '@container': failedIterations > 0 },
       )}
       key={run.id + run.status}
+      footer={<RunStepsPanel />}
     >
       <div
         className={cn('flex items-center justify-between w-full flex-wrap', {

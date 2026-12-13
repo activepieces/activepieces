@@ -110,6 +110,7 @@ export const loopIterationUtils = {
   CARD,
   cardSpan,
   countItems,
+  getIterationStatus,
   getStatuses,
   groupIntoDots,
   NOT_RUN,

@@ -106,7 +106,11 @@ const useFitToView = ({
     handleFitToView({ isInitialRenderCall: true });
 
     if (selectedStep) {
-      revealStep({ stepName: selectedStep, animate: false });
+      revealStep({
+        stepName: selectedStep,
+        animate: false,
+        zoomOutToFit: true,
+      });
     }
   }, [hasCanvasBeenInitialised]);
 
