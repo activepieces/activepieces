@@ -218,7 +218,7 @@ describe('thinking from before the tool list changed', () => {
         const toolsPerStep = model.doStreamCalls.map((call) => (call.tools ?? []).map((t) => t.name).join())
         expect(toolsPerStep[1]).not.toBe(toolsPerStep[0])
         const secondPrompt = JSON.stringify(model.doStreamCalls[1]?.prompt)
-        expect(secondPrompt).toContain('load-1')
+        expect(secondPrompt).toContain('call-1')
         expect(secondPrompt).not.toContain('"type":"reasoning"')
         expect(secondPrompt).not.toContain('sig-before-load')
     })
@@ -241,6 +241,30 @@ describe('thinking from before the tool list changed', () => {
         })
 
         expect(JSON.stringify(model.doStreamCalls[1]?.prompt)).toContain('sig-before-load')
+    })
+    it('keeps thinking from a step that ran with the current tool list', async () => {
+        const model = thinkingToolSteps([
+            { signature: 'sig-before-load', toolName: 'ap_load_skill', input: '{"skills":["flow_building"]}' },
+            { signature: 'sig-after-load', toolName: 'ap_list_flows', input: '{}' },
+        ])
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'build it' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: { build_flow: 'BUILD GUIDE' } },
+        })
+
+        const thirdPrompt = JSON.stringify(model.doStreamCalls[2]?.prompt)
+        expect(thirdPrompt).toContain('sig-after-load')
+        expect(thirdPrompt).not.toContain('sig-before-load')
     })
 })
 
@@ -340,18 +364,23 @@ function thinksThenLoadsSkill(): MockLanguageModelV3 {
 }
 
 function thinksThenCalls({ toolName, input }: { toolName: string, input: string }): MockLanguageModelV3 {
+    return thinkingToolSteps([{ signature: 'sig-before-load', toolName, input }])
+}
+
+function thinkingToolSteps(toolSteps: Array<{ signature: string, toolName: string, input: string }>): MockLanguageModelV3 {
     let calls = 0
     return new MockLanguageModelV3({
         doStream: async () => {
+            const step = toolSteps[calls]
             calls++
             return {
-                stream: convertArrayToReadableStream(calls === 1
+                stream: convertArrayToReadableStream(step
                     ? [
                         { type: 'stream-start' as const, warnings: [] },
-                        { type: 'reasoning-start' as const, id: 'think-1' },
-                        { type: 'reasoning-delta' as const, id: 'think-1', delta: 'I need the flow tools.' },
-                        { type: 'reasoning-end' as const, id: 'think-1', providerMetadata: { anthropic: { signature: 'sig-before-load' } } },
-                        { type: 'tool-call' as const, toolCallId: 'load-1', toolName, input },
+                        { type: 'reasoning-start' as const, id: `think-${calls}` },
+                        { type: 'reasoning-delta' as const, id: `think-${calls}`, delta: 'I need the flow tools.' },
+                        { type: 'reasoning-end' as const, id: `think-${calls}`, providerMetadata: { anthropic: { signature: step.signature } } },
+                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: step.toolName, input: step.input },
                         { type: 'finish' as const, finishReason: 'tool-calls' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } },
                     ]
                     : [
