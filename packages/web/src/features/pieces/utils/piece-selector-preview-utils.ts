@@ -11,19 +11,15 @@ import { pieceSearchUtils } from './piece-search-utils';
 import { pieceSelectorCustomization } from './piece-selector-customization';
 import { stepUtils } from './step-utils';
 
-const pieceToStep = (
-  piece: PieceMetadataModelSummary,
-): StepMetadataWithSuggestions => ({
-  ...stepUtils.mapPieceToMetadata({ piece, type: 'action' }),
-  suggestedActions: piece.suggestedActions,
-  suggestedTriggers: piece.suggestedTriggers,
-});
-
 const buildStepsMetadata = (
   pieces: PieceMetadataModelSummary[],
 ): StepMetadataWithSuggestions[] => [
   ...stepUtils.coreActionsMetadata(),
-  ...pieces.filter((piece) => piece.actions > 0).map(pieceToStep),
+  ...pieces
+    .filter((piece) => piece.actions > 0)
+    .map((piece) =>
+      stepUtils.mapPieceToMetadataWithSuggestions({ piece, type: 'action' }),
+    ),
 ];
 
 const buildGroups = ({
@@ -68,5 +64,4 @@ const nonEmpty = (groups: CategorizedStepMetadataWithSuggestions[]) =>
 export const pieceSelectorPreviewUtils = {
   buildStepsMetadata,
   buildGroups,
-  pieceToStep,
 };
