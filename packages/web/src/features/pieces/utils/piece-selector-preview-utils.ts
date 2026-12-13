@@ -1,6 +1,5 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import { ApEnvironment, PieceSelectorConfig } from '@activepieces/shared';
-import { t } from 'i18next';
 
 import { PieceSelectorTabType } from '../stores/piece-selector-tabs-provider';
 import {
@@ -11,15 +10,6 @@ import {
 import { pieceSearchUtils } from './piece-search-utils';
 import { pieceSelectorCustomization } from './piece-selector-customization';
 import { stepUtils } from './step-utils';
-
-const APPROVAL_PIECE_NAMES = [
-  '@activepieces/piece-slack',
-  '@activepieces/piece-discord',
-  '@activepieces/piece-microsoft-teams',
-  '@activepieces/piece-microsoft-outlook',
-  '@activepieces/piece-gmail',
-  '@activepieces/piece-telegram-bot',
-];
 
 const pieceToStep = (
   piece: PieceMetadataModelSummary,
@@ -55,14 +45,6 @@ const buildGroups = ({
 }): CategorizedStepMetadataWithSuggestions[] => {
   const query = searchQuery.trim().toLowerCase();
   const searching = query.length > 0;
-  if (!searching && tabType === PieceSelectorTabType.APPROVALS) {
-    return nonEmpty([
-      {
-        title: t('Approvals'),
-        metadata: pieceSearchUtils.getPinnedPieces(steps, APPROVAL_PIECE_NAMES),
-      },
-    ]);
-  }
   return nonEmpty(
     pieceSearchUtils.getTabCategories({
       pieces: searching

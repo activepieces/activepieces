@@ -1,3 +1,4 @@
+import { ActionBase } from '@activepieces/pieces-framework';
 import {
   AI_PIECE_NAME,
   ApEnvironment,
@@ -116,7 +117,45 @@ describe('pieceSearchUtils.getTabCategories', () => {
     ]);
   });
 
-  it('approvals has no categories', () => {
+  it('approvals lists the approval pieces in a fixed order with only their approval actions', () => {
+    const slack = {
+      ...SLACK,
+      suggestedActions: [
+        action('send_message_to_a_channel'),
+        action('request_approval_message'),
+      ],
+    };
+    const gmail = {
+      ...GMAIL,
+      suggestedActions: [action('request_approval_in_mail')],
+    };
+    const categories = group({
+      tab: PieceSelectorTabType.APPROVALS,
+      pieces: [gmail, slack, OPENAI],
+    });
+    expect(
+      categories.map((category) => ({
+        title: category.title,
+        metadata: category.metadata.map((step) => ({
+          displayName: step.displayName,
+          actions:
+            'suggestedActions' in step
+              ? (step.suggestedActions ?? []).map(({ name }) => name)
+              : [],
+        })),
+      })),
+    ).toEqual([
+      {
+        title: 'Approvals',
+        metadata: [
+          { displayName: 'Slack', actions: ['request_approval_message'] },
+          { displayName: 'Gmail', actions: ['request_approval_in_mail'] },
+        ],
+      },
+    ]);
+  });
+
+  it('approvals has no categories when no approval piece has an approval action', () => {
     expect(group({ tab: PieceSelectorTabType.APPROVALS })).toEqual([]);
   });
 
@@ -183,6 +222,16 @@ function group({
     type,
     environment,
   });
+}
+
+function action(name: string): ActionBase {
+  return {
+    name,
+    displayName: name,
+    description: '',
+    props: {},
+    requireAuth: true,
+  };
 }
 
 function names(categories: CategorizedStepMetadataWithSuggestions[]) {

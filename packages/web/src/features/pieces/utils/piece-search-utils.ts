@@ -171,6 +171,39 @@ const HIGHLIGHTED_PIECES_NAMES_FOR_TRIGGERS = [
   '@activepieces/piece-tables',
 ];
 
+const APPROVAL_PIECES = [
+  {
+    pieceName: '@activepieces/piece-slack',
+    actionNames: [
+      'request_approval_message',
+      'request_approval_direct_message',
+    ],
+  },
+  {
+    pieceName: '@activepieces/piece-discord',
+    actionNames: ['request_approval_message'],
+  },
+  {
+    pieceName: '@activepieces/piece-microsoft-teams',
+    actionNames: [
+      'request_approval_direct_message',
+      'request_approval_in_channel',
+    ],
+  },
+  {
+    pieceName: '@activepieces/piece-microsoft-outlook',
+    actionNames: ['request_approval_in_mail'],
+  },
+  {
+    pieceName: '@activepieces/piece-gmail',
+    actionNames: ['request_approval_in_mail'],
+  },
+  {
+    pieceName: '@activepieces/piece-telegram-bot',
+    actionNames: ['request_approval_message'],
+  },
+];
+
 const HIGHLIGHTED_PIECES_NAMES_FOR_ACTIONS = [
   AI_PIECE_NAME,
   '@activepieces/piece-http',
@@ -215,7 +248,7 @@ const getTabCategories = ({
     case PieceSelectorTabType.AI_AND_AGENTS:
       return getAiAndAgentsPieces(pieces);
     case PieceSelectorTabType.APPROVALS:
-      return [];
+      return getApprovalCategories(pieces);
     case PieceSelectorTabType.CUSTOM:
       return getCustomTabCategories({ pieces, customTab });
     case PieceSelectorTabType.APPS:
@@ -272,6 +305,29 @@ function getExploreCategories({
       metadata: [...getPinnedPieces(pieces, pinnedPieceNames), ...highlights],
     },
   ];
+}
+
+function getApprovalCategories(
+  pieces: StepMetadataWithSuggestions[],
+): CategorizedStepMetadataWithSuggestions[] {
+  const approvalPieces = APPROVAL_PIECES.flatMap(
+    ({ pieceName, actionNames }): PieceStepMetadataWithSuggestions[] => {
+      const piece = filterResultByPieceType(pieces).find(
+        (candidate) =>
+          candidate.type === FlowActionType.PIECE &&
+          candidate.pieceName === pieceName,
+      );
+      const suggestedActions = (piece?.suggestedActions ?? []).filter(
+        (action) => actionNames.includes(action.name),
+      );
+      return piece && suggestedActions.length > 0
+        ? [{ ...piece, suggestedActions }]
+        : [];
+    },
+  );
+  return approvalPieces.length > 0
+    ? [{ title: t('Approvals'), metadata: approvalPieces }]
+    : [];
 }
 
 function getAppsCategories({
