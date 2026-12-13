@@ -1,3 +1,4 @@
+import { Permission } from '@activepieces/core-utils';
 import { UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
   allItemsToolbar,
   useAllItemsPins,
   useAllItemsView,
+  useWritableProjects,
 } from '@/features/all-items';
 import { tableHooks } from '@/features/tables';
 
@@ -42,6 +44,10 @@ export function AllTablesPage() {
     projects,
     nameOf,
     projectIdOf,
+  });
+  const writableProjects = useWritableProjects({
+    projects: view.projectOptions,
+    permission: Permission.WRITE_TABLE,
   });
   const createTable = tableHooks.useCreateTable(UncategorizedFolderId);
 
@@ -91,21 +97,23 @@ export function AllTablesPage() {
         </>
       }
       action={
-        <ProjectPickerButton
-          projects={view.projectOptions}
-          pending={createTable.isPending}
-          onCreate={(projectId) =>
-            createTable.mutate(
-              { name: t('New table'), projectId },
-              { onError: () => toast.error(t('Failed to create table')) },
-            )
-          }
-          size="sm"
-          className="px-3.5 text-gray-11"
-          icon={<Plus size={15} />}
-          label={t('New table')}
-          testId="all-items-new-table"
-        />
+        writableProjects.length === 0 ? null : (
+          <ProjectPickerButton
+            projects={writableProjects}
+            pending={createTable.isPending}
+            onCreate={(projectId) =>
+              createTable.mutate(
+                { name: t('New table'), projectId },
+                { onError: () => toast.error(t('Failed to create table')) },
+              )
+            }
+            size="sm"
+            className="px-3.5 text-gray-11"
+            icon={<Plus size={15} />}
+            label={t('New table')}
+            testId="all-items-new-table"
+          />
+        )
       }
     >
       {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (

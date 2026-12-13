@@ -1,3 +1,4 @@
+import { Permission } from '@activepieces/core-utils';
 import { FlowStatus, UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
@@ -25,6 +26,7 @@ import {
   allItemsToolbar,
   useAllItemsPins,
   useAllItemsView,
+  useWritableProjects,
 } from '@/features/all-items';
 import { flowHooks } from '@/features/flows';
 
@@ -42,6 +44,10 @@ export function AllFlowsPage() {
     projects,
     nameOf,
     projectIdOf,
+  });
+  const writableProjects = useWritableProjects({
+    projects: view.projectOptions,
+    permission: Permission.WRITE_FLOW,
   });
   const [tab, setTab] = useState<FlowsTab>('all');
   const { mutate: createFlow, isPending } = flowHooks.useStartFromScratch(
@@ -117,16 +123,18 @@ export function AllFlowsPage() {
         </>
       }
       action={
-        <ProjectPickerButton
-          projects={view.projectOptions}
-          pending={isPending}
-          onCreate={(projectId) => createFlow({ projectId })}
-          size="sm"
-          className="px-3.5 text-gray-11"
-          icon={<Plus size={15} />}
-          label={t('New workflow')}
-          testId="all-items-new-flow"
-        />
+        writableProjects.length === 0 ? null : (
+          <ProjectPickerButton
+            projects={writableProjects}
+            pending={isPending}
+            onCreate={(projectId) => createFlow({ projectId })}
+            size="sm"
+            className="px-3.5 text-gray-11"
+            icon={<Plus size={15} />}
+            label={t('New workflow')}
+            testId="all-items-new-flow"
+          />
+        )
       }
     >
       {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
