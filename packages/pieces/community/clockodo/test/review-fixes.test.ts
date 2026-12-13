@@ -277,6 +277,15 @@ describe('polling', () => {
     expect(() => clockodoRequests.parseTeamStatus(value)).toThrow('Team Status must be keep or remove');
   });
 
+  it.each([
+    ['Yes', true],
+    [true, true],
+    [' NO ', false],
+    [false, false],
+  ])('a mapped status %s is read as %s', async (status, expected) => {
+    expect(clockodoRequests.checkboxOrStatus({ checkbox: undefined, status, field: 'Active Status' })).toBe(expected);
+  });
+
   it('new entry reads 1000 entries per page and explains a window that is too large', async () => {
     const { store } = memoryStore();
     sendRequest.mockResolvedValue(ok({ entries: [{ id: 1 }], paging: { count_pages: 500 } }));
