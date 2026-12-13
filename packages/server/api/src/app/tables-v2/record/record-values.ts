@@ -12,10 +12,19 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
         return validateAndCastWithOptions({ fields, options, records, typecast })
     }
     const softDeletedOptionCountByFieldId = await tableV2FieldService.countSoftDeletedOptionsByFieldId({ manager, fieldIds: dropdownFieldIds })
-    const missing = findMissingOptions({ fields, options, softDeletedOptionCountByFieldId, records })
-    if (missing.length === 0) {
+    const missingBeforeLock = findMissingOptions({ fields, options, softDeletedOptionCountByFieldId, records })
+    if (missingBeforeLock.length === 0) {
         return validateAndCastWithOptions({ fields, options, records, typecast })
     }
+    const fieldsToAddOptionsTo = missingBeforeLock.map(({ field }) => field)
+    const fieldIdsToAddOptionsTo = fieldsToAddOptionsTo.map((field) => field.id)
+    await tableV2FieldService.lockFields({ manager, fieldIds: fieldIdsToAddOptionsTo })
+    const missing = findMissingOptions({
+        fields: fieldsToAddOptionsTo,
+        options: await tableV2FieldService.listOptions({ manager, fieldIds: fieldIdsToAddOptionsTo }),
+        softDeletedOptionCountByFieldId: await tableV2FieldService.countSoftDeletedOptionsByFieldId({ manager, fieldIds: fieldIdsToAddOptionsTo }),
+        records,
+    })
     for (const missingOptions of missing) {
         assertNewOptionsNotTooLong(missingOptions)
         assertOptionsCountDoesNotExceedLimit(missingOptions)
