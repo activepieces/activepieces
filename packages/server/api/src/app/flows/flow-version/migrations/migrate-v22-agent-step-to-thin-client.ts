@@ -1,7 +1,7 @@
 import { isNil } from '@activepieces/core-utils'
 import { AgentPieceProps, FlowActionType, flowStructureUtil, FlowVersion } from '@activepieces/shared'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 export const migrateV22AgentStepToThinClient: Migration = {
     targetSchemaVersion: '22',

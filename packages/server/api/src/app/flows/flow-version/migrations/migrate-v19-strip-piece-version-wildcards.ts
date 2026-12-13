@@ -4,8 +4,8 @@ import { system } from '../../../helper/system/system'
 import { pieceMetadataService } from '../../../pieces/metadata/piece-metadata-service'
 import { projectService } from '../../../project/project-service'
 import { flowService } from '../../flow/flow.service'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 export const migrateV19StripPieceVersionWildcards: Migration = {
     targetSchemaVersion: '19',

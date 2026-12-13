@@ -1,8 +1,8 @@
 import { AIProviderName, isNil } from '@activepieces/core-utils'
 import { ApEdition, FlowAction, FlowActionType, flowStructureUtil, FlowVersion, PieceAction } from '@activepieces/shared'
 import { system } from '../../../helper/system/system'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 
 export const migrateV9AiPieces: Migration = {
