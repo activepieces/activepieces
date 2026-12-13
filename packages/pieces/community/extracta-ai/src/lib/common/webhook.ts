@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { OutputSchema } from '@activepieces/pieces-framework';
+import { OutputSchema, Store } from '@activepieces/pieces-framework';
 import { extractaHelpers } from './client';
 
 function readSignature(headers: Record<string, string>): string | undefined {
@@ -17,7 +17,7 @@ function verifySignature({ webhookSecret, signature, result }: { webhookSecret: 
   return expected.length === received.length && crypto.timingSafeEqual(expected, received);
 }
 
-function handleEvent({ webhookSecret, headers, body, event }: HandleEventParams): unknown[] {
+async function handleEvent({ webhookSecret, headers, body, event, store }: HandleEventParams): Promise<unknown[]> {
   if (!extractaHelpers.isRecord(body) || body['event'] !== event || body['result'] === undefined) {
     return [];
   }
@@ -25,7 +25,41 @@ function handleEvent({ webhookSecret, headers, body, event }: HandleEventParams)
     console.warn('Extracta.ai delivery ignored: the signature does not match the Webhook Secret Key.');
     return [];
   }
-  return [body['result']];
+  const result = body['result'];
+  if (!Array.isArray(result)) {
+    return [result];
+  }
+  const now = Date.now();
+  const stored = await store.get<unknown>(SEEN_STORE_KEY);
+  const seen = (Array.isArray(stored) ? stored : []).filter(isSeenEntry).filter((entry) => now - entry.at < SEEN_WINDOW_MS);
+  const seenKeys = new Set(seen.map((entry) => entry.key));
+  const fresh = result.filter((entry) => {
+    const key = deliveryKey({ entry, event });
+    return key === undefined || !seenKeys.has(key);
+  });
+  if (fresh.length === 0) {
+    return [];
+  }
+  const marked = fresh.map((entry) => deliveryKey({ entry, event })).filter((key): key is string => key !== undefined);
+  const next = [...seen, ...marked.map((key) => ({ key, at: now }))].slice(-SEEN_MAX_ENTRIES);
+  await store.put(SEEN_STORE_KEY, next);
+  return [fresh];
+}
+
+function deliveryKey({ entry, event }: { entry: unknown; event: string }): string | undefined {
+  if (!extractaHelpers.isRecord(entry)) {
+    return undefined;
+  }
+  const fileId = extractaHelpers.readText(entry['fileId']);
+  if (fileId === undefined) {
+    return undefined;
+  }
+  const part = (name: string) => extractaHelpers.readText(entry[name]) ?? '';
+  return [event, part('extractionId'), part('batchId'), fileId, part('status')].join(':');
+}
+
+function isSeenEntry(value: unknown): value is { key: string; at: number } {
+  return extractaHelpers.isRecord(value) && typeof value['key'] === 'string' && typeof value['at'] === 'number';
 }
 
 const WEBHOOK_INSTRUCTIONS = (event: string) => `
@@ -81,7 +115,12 @@ export const extractaWebhook = { readSignature, verifySignature, handleEvent, in
 
 export { webhookResultSchema };
 
+const SEEN_STORE_KEY = 'extracta_seen_deliveries';
+const SEEN_WINDOW_MS = 15 * 60 * 1000;
+const SEEN_MAX_ENTRIES = 500;
+
 type HandleEventParams = {
+  store: Store;
   webhookSecret: string | undefined;
   headers: Record<string, string>;
   body: unknown;

@@ -41,6 +41,7 @@ export const newDocumentProcessed = createTrigger({
   },
   async run(context) {
     return extractaWebhook.handleEvent({
+      store: context.store,
       webhookSecret: context.propsValue.webhookSecret,
       headers: context.payload.headers,
       body: context.payload.body,
