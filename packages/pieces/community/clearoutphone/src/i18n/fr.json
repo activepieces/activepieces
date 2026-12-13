@@ -1,5 +1,6 @@
 {
   "ClearoutPhone is a phone number validation and verification service that helps businesses ensure the accuracy and validity of their phone number data.": "ClearoutPhone est un service de validation et de vérification de numéros de téléphone qui aide les entreprises à assurer l'exactitude et la validité des données de leurs numéros de téléphone.",
+  "API Key": "Clé API",
   "ClearoutPhone API Key\n\n## Generating an API Token\n\nOnce signed up and logged in, click on **Dashboard -> API** tab available on left sidebar and then click on **\"Generate API Token\"**. \n.": "ClearoutPhone API Key\n\n## Generating an API Token\n\nOnce signed up and logged in, click on **Dashboard -> API** tab available on left sidebar and then click on **\"Generate API Token\"**. \n.",
   "Find Phone Number Carrier": "Trouver l'opérateur de numéro de téléphone",
   "Find Phone Number Is Mobile": "Trouver le numéro de téléphone est mobile",

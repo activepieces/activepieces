@@ -1,5 +1,6 @@
 {
   "Business phone system for calls, texts and contacts.": "通話、テキスト、連絡先のためのビジネス電話システム。",
+  "Connection": "接続",
   "Create Contact": "連絡先を作成",
   "Set Do Not Disturb": "マナーモードを設定",
   "Find Call Record": "通話レコードを検索",
@@ -48,6 +49,14 @@
   "Public links to images or files to send with the text.": "テキストと一緒に送信する画像またはファイルへの公開リンクです。",
   "The ID from a New Call Record trigger.": "New Call Record トリガーの ID です。",
   "Leave Disposition and Reason empty to keep their current values.": "現在の値を保持するには、Disposition と Reason を空欄のままにしてください。",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "Acme Inc": "Acme Inc",
+  "8c0spnvbfr8gltgqfseo": "8c0spnvbfr8gltgqfseo",
+  "+15551234567": "+15551234567",
+  "Resolved": "解決済み",
+  "Callback requested": "折り返しのリクエスト",
   "Owner": "担当者",
   "Contact": "取引先責任者",
   "Phones & Tags": "電話とタグ",
@@ -82,5 +91,8 @@
   "Answered": "回答済み",
   "Both": "両方とも",
   "Incoming": "Incoming",
-  "Outgoing": "Outgoing"
+  "Outgoing": "Outgoing",
+  "Texts you receive": "受信したテキスト",
+  "Texts you send": "送信したテキスト",
+  "Sent and received": "送信済みと受信済み"
 }

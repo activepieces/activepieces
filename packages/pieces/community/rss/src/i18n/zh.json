@@ -12,14 +12,14 @@
   "Keyword": "Keyword",
   "RSS Feed URLs": "RSS Feed URL",
   "Website URL": "网站 URL",
-  "Link to the feed itself, not the site homepage; Atom works too.": "Link to the feed itself, not the site homepage; Atom works too.",
+  "Link to the feed itself, not the site homepage; Atom works too.": "链接到 feed 本身，不是网站首页；Atom 也适用。",
   "Maximum number of items to return, newest first (1–100). Defaults to 20.": "要返回的最大条目数，按最新优先（1–100）。默认为 20。",
   "Only return items published after this date and time. Items without a publish date are left out.": "仅返回在此日期和时间之后发布的条目。没有发布日期的条目将被排除。",
   "Only return items whose title, summary or content contains this text (case-insensitive).": "仅返回标题、摘要或内容包含此文本的条目（不区分大小写）。",
-  "One feed address per row; a feed that fails to load is skipped.": "One feed address per row; a feed that fails to load is skipped.",
+  "One feed address per row; a feed that fails to load is skipped.": "每行一个 feed 地址；无法加载的 feed 将被跳过。",
   "A page on the site, such as its homepage or a blog post.": "站点上的一个页面，例如主页或博客文章。",
-  "New Item in Feed": "New Item in Feed",
+  "New Item in Feed": "Feed 中的新项目",
   "New Items in Multiple Feeds": "多种源中的新项目",
-  "Runs when a new item is published in an RSS feed.": "Runs when a new item is published in an RSS feed.",
-  "Runs when a new item is published in any of the feeds you list.": "Runs when a new item is published in any of the feeds you list."
+  "Runs when a new item is published in an RSS feed.": "当 RSS feed 中发布新项目时运行。",
+  "Runs when a new item is published in any of the feeds you list.": "当你列出的任一 feed 中发布新项目时运行。"
 }

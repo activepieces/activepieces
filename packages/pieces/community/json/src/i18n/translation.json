@@ -24,10 +24,16 @@
   "A list of objects, usually the list output of an earlier step.": "A list of objects, usually the list output of an earlier step.",
   "Used for unlisted fields. Last found means later objects win.": "Used for unlisted fields. Last found means later objects win.",
   "Use a different strategy for specific fields.": "Use a different strategy for specific fields.",
+  "{\"name\": \"Jane\", \"age\": 30}": "{\"name\": \"Jane\", \"age\": 30}",
+  "$[status=\"active\"].name": "$[status=\"active\"].name",
   "First found": "First found",
   "Last found": "Last found",
   "Most frequent": "Most frequent",
   "Minimum": "Minimum",
   "Maximum": "Maximum",
-  "Concatenate into array": "Concatenate into array"
+  "Concatenate into array": "Concatenate into array",
+  "Field Name": "Field Name",
+  "Strategy": "Strategy",
+  "Must match the key exactly, case included.": "Must match the key exactly, case included.",
+  "total": "total"
 }
