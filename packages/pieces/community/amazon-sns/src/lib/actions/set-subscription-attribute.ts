@@ -29,11 +29,8 @@ function normalizeAttributeValue({ attribute, value }: { attribute: string; valu
     }
     return value;
   }
-  if (attribute === 'FilterPolicy' && value === '{}') {
-    return '';
-  }
-  if (attribute === 'FilterPolicy' && value === '') {
-    throw new Error('FilterPolicy needs a JSON object. Send {} to remove the filter policy.');
+  if (attribute === 'FilterPolicy' && (value === '' || value === '{}')) {
+    return '{}';
   }
   validateJsonText({ label: attribute, value });
   return value;
@@ -48,12 +45,13 @@ export const setSubscriptionAttributeAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Sets one attribute of a confirmed SNS subscription without resubscribing. Needs a confirmed subscription ARN: pending subscriptions have none, unless Subscribe to Topic returned one. FilterPolicy and DeliveryPolicy/RedrivePolicy take JSON objects (send {} as FilterPolicy to remove filtering); FilterPolicyScope takes MessageAttributes or MessageBody; RawMessageDelivery takes true or false. Idempotent: setting the same value again leaves the subscription unchanged.',
+      'Sets one attribute of an SNS subscription without resubscribing. Needs a subscription ARN: pick one or map the ARN of a confirmed subscription (List Subscriptions returns null for pending or deleted ones); the ARN Subscribe to Topic returned also works. FilterPolicy and DeliveryPolicy/RedrivePolicy take JSON objects (send {} or an empty value as FilterPolicy to remove the filter policy); FilterPolicyScope takes MessageAttributes or MessageBody; RawMessageDelivery takes true or false. Idempotent: setting the same value again leaves the subscription unchanged.',
     idempotent: true,
   },
   props: {
     subscription_arn: subscriptionDropdown({
-      description: 'The subscription to change. The list shows confirmed subscriptions only; for a pending one, enter the ARN returned by Subscribe to Topic.',
+      description:
+        'The subscription to change. The list shows confirmed subscriptions only; you can also map the ARN returned by Subscribe to Topic. List Subscriptions returns null for pending or deleted subscriptions.',
     }),
     attribute: Property.StaticDropdown<string, true>({
       displayName: 'Attribute',
@@ -66,7 +64,7 @@ export const setSubscriptionAttributeAction = createAction({
     value: Property.LongText({
       displayName: 'Value',
       description:
-        'JSON for FilterPolicy, RedrivePolicy and DeliveryPolicy (send {} as FilterPolicy to remove filtering); "MessageAttributes" or "MessageBody" for FilterPolicyScope; "true" or "false" for RawMessageDelivery.',
+        'JSON for FilterPolicy, RedrivePolicy and DeliveryPolicy (send {} or an empty value as FilterPolicy to remove the filter policy); "MessageAttributes" or "MessageBody" for FilterPolicyScope; "true" or "false" for RawMessageDelivery.',
       required: true,
     }),
   },

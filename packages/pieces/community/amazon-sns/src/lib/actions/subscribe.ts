@@ -128,7 +128,7 @@ export const subscribeAction = createAction({
         key: 'pending_confirmation_error',
         label: 'Pending Confirmation Error',
         description:
-          'Why the confirmation status could not be read, e.g. the IAM user lacks sns:GetSubscriptionAttributes. The subscription itself was created. Null when the status was read.',
+          'Why the confirmation status could not be read, e.g. the IAM user lacks sns:GetSubscriptionAttributes, or Amazon SNS did not return the PendingConfirmation attribute. The subscription itself was created. Null when the status was read.',
       },
       { key: 'topic_arn', label: 'Topic ARN' },
       { key: 'protocol', label: 'Protocol' },
@@ -172,7 +172,11 @@ export const subscribeAction = createAction({
           new sdk.GetSubscriptionAttributesCommand({ SubscriptionArn: subscriptionArn })
         );
         const pending = details.Attributes?.['PendingConfirmation'];
-        pendingConfirmation = isNil(pending) ? null : pending === 'true';
+        if (isNil(pending)) {
+          pendingConfirmationError = 'Amazon SNS did not return the PendingConfirmation attribute.';
+        } else {
+          pendingConfirmation = pending === 'true';
+        }
       } catch (error) {
         pendingConfirmation = null;
         pendingConfirmationError = mapSnsError({

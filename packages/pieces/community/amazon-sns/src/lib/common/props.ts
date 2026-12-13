@@ -8,6 +8,7 @@ import {
   SNS_SEARCH_SCAN_BUDGET,
   topicNameFromArn,
 } from './client';
+import { isSnsThrottle } from './errors';
 
 function matchesSearch({
   search,
@@ -81,12 +82,28 @@ function dropdownPlaceholder({
   scanned: number;
 }): string | undefined {
   if (scanStopped) {
-    return `Searched the first ${scanned} ${noun}; refine the search or enter an ARN in custom mode`;
+    return `Searched the first ${scanned} ${noun}; type more of the name to narrow the search, or enter an ARN in custom mode`;
   }
   if (optionCount === 0) {
     return searchEmptyPlaceholder({ search, noun: emptyNoun });
   }
-  return truncated ? `Showing the first ${SNS_LIST_CAP} ${noun}; enter an ARN in custom mode for others` : undefined;
+  if (!truncated) {
+    return undefined;
+  }
+  return hasSearch({ search })
+    ? `Showing the first ${SNS_LIST_CAP} matches; type more of the name to narrow the list`
+    : `Showing the first ${SNS_LIST_CAP} ${noun}; enter an ARN in custom mode for others`;
+}
+
+function dropdownError({ error, fallback }: { error: unknown; fallback: string }) {
+  if (isSnsThrottle({ error })) {
+    return { disabled: false, options: [], placeholder: THROTTLED_PLACEHOLDER };
+  }
+  return {
+    disabled: true,
+    options: [],
+    placeholder: error instanceof Error ? error.message : fallback,
+  };
 }
 
 function topicDropdown<R extends boolean>({
@@ -149,11 +166,7 @@ function topicDropdown<R extends boolean>({
           }),
         };
       } catch (e) {
-        return {
-          disabled: true,
-          options: [],
-          placeholder: e instanceof Error ? e.message : 'Could not load topics',
-        };
+        return dropdownError({ error: e, fallback: 'Could not load topics' });
       }
     },
   });
@@ -177,12 +190,14 @@ function subscriptionDropdown({ description }: { description: string }) {
       }
       try {
         const { client, sdk } = await createSnsClient({ auth: auth.props });
+        const searching = hasSearch({ search: searchValue });
         const { items, truncated, scanStopped, scanned } = await collectPages({
           operation: 'list subscriptions',
           noun: 'subscriptions',
           cap: SNS_LIST_CAP,
           onCap: 'truncate',
-          scanBudget: hasSearch({ search: searchValue }) ? SNS_SEARCH_SCAN_BUDGET : undefined,
+          capCounts: searching ? 'items' : 'scanned',
+          scanBudget: searching ? SNS_SEARCH_SCAN_BUDGET : undefined,
           fetchPage: async (nextToken) => {
             const page = await client.send(
               new sdk.ListSubscriptionsCommand({ NextToken: nextToken })
@@ -218,15 +233,13 @@ function subscriptionDropdown({ description }: { description: string }) {
           }),
         };
       } catch (e) {
-        return {
-          disabled: true,
-          options: [],
-          placeholder: e instanceof Error ? e.message : 'Could not load subscriptions',
-        };
+        return dropdownError({ error: e, fallback: 'Could not load subscriptions' });
       }
     },
   });
 }
+
+const THROTTLED_PLACEHOLDER = 'Amazon SNS is limiting requests. Pause typing, then search again.';
 
 const yesNoOptions = {
   options: [

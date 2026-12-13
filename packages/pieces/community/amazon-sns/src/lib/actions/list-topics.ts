@@ -44,7 +44,8 @@ export const listTopicsAction = createAction({
       noun: 'topics',
       cap: SNS_LIST_CAP,
       onCap: 'throw',
-      capAdvice: 'clean up unused topics, or pick the topic you need with the search in the Topic dropdown of the next step',
+      capMessage:
+        'This account has more than 1000 topics in this region. Use the topic ARN directly (for example in Get Topic or Send Message) or delete unused topics.',
       fetchPage: async (nextToken) => {
         const page = await client.send(new sdk.ListTopicsCommand({ NextToken: nextToken }));
         const arns: string[] = [];

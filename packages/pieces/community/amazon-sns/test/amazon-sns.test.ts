@@ -384,7 +384,7 @@ describe('bug-hunt fixes', () => {
       credentials: { accessKeyId: 'AKIA', secretAccessKey: 'secret' },
       region: 'us-east-1',
       endpoint: undefined,
-      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
+      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000, throwOnRequestTimeout: true },
     });
   });
 });
@@ -416,7 +416,7 @@ describe('endpoint and timeout', () => {
     const { createSnsClient } = await import('../src/lib/common/client');
     await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' } });
     expect(createdClients[createdClients.length - 1]).toMatchObject({
-      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
+      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000, throwOnRequestTimeout: true },
     });
   });
 });

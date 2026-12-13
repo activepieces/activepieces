@@ -53,7 +53,7 @@ import {
 import { assertConfirmedArn, unsubscribeAction } from '../src/lib/actions/unsubscribe';
 import { buildMessageAttributes, sendMessageAction, validateSubject } from '../src/lib/actions/send-message';
 import { validateSmsMessage } from '../src/lib/actions/send-sms';
-import { collectPages, requireSubscriptionArn, SNS_SEARCH_SCAN_BUDGET } from '../src/lib/common/client';
+import { collectPages, normalizeEndpoint, requireSubscriptionArn, SNS_SEARCH_SCAN_BUDGET } from '../src/lib/common/client';
 import { mapSnsError } from '../src/lib/common/errors';
 import { matchesSearch, parseYesNo, subscriptionDropdown, topicDropdown } from '../src/lib/common/props';
 import { amazonSnsAuth } from '../src/lib/auth';
@@ -246,12 +246,13 @@ describe('list subscriptions run', () => {
 });
 
 describe('list topics cap', () => {
-  it('gives list-topics advice without a topic filter', async () => {
+  it('gives agent-usable advice without dropdown hints', async () => {
     snsMock.responses.push({ Topics: Array.from({ length: 1000 }, () => ({ TopicArn: TOPIC })), NextToken: 'more' });
-    const error = await listTopicsAction.run(runContext({ propsValue: {} })).catch((e: unknown) => e);
-    expect(String(error)).toContain('clean up unused topics');
-    expect(String(error)).toContain('Topic dropdown');
-    expect(String(error)).not.toContain('narrow');
+    await expect(listTopicsAction.run(runContext({ propsValue: {} }))).rejects.toThrow(
+      new Error(
+        'This account has more than 1000 topics in this region. Use the topic ARN directly (for example in Get Topic or Send Message) or delete unused topics.'
+      )
+    );
   });
 
   it('says it fails above 1000 instead of up to 1000', () => {
@@ -343,32 +344,46 @@ describe('set subscription attribute run', () => {
     });
   });
 
-  it('sends an empty FilterPolicy for {} to remove filtering', async () => {
-    await setSubscriptionAttributeAction.run(
-      runContext({ propsValue: { subscription_arn: SUB, attribute: 'FilterPolicy', value: ' {} ' } })
+  it.each([' {} ', '', '   '])('sends {} as FilterPolicy to remove the filter policy for %j', async (value) => {
+    const output = await setSubscriptionAttributeAction.run(
+      runContext({ propsValue: { subscription_arn: SUB, attribute: 'FilterPolicy', value } })
     );
+    expect(output).toEqual({ subscription_arn: SUB, attribute: 'FilterPolicy', value: '{}' });
     expect(sentAt({ index: 0 })).toBeInstanceOf(SetSubscriptionAttributesCommand);
     expect(sentAt({ index: 0 })).toMatchObject({
-      input: { SubscriptionArn: SUB, AttributeName: 'FilterPolicy', AttributeValue: '' },
+      input: { SubscriptionArn: SUB, AttributeName: 'FilterPolicy', AttributeValue: '{}' },
     });
+  });
+
+  it('removes the filter policy for a mapped null value', async () => {
+    await setSubscriptionAttributeAction.run(
+      runContext({ propsValue: { subscription_arn: SUB, attribute: 'FilterPolicy', value: null } })
+    );
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { AttributeValue: '{}' } });
   });
 
   it('keeps validating other values', () => {
     expect(normalizeAttributeValue({ attribute: 'FilterPolicy', value: '{"a":["b"]}' })).toBe('{"a":["b"]}');
     expect(normalizeAttributeValue({ attribute: 'DeliveryPolicy', value: '{}' })).toBe('{}');
-    expect(() => normalizeAttributeValue({ attribute: 'FilterPolicy', value: '' })).toThrow('Send {}');
+    expect(normalizeAttributeValue({ attribute: 'FilterPolicy', value: '' })).toBe('{}');
     expect(() => normalizeAttributeValue({ attribute: 'FilterPolicy', value: '[1]' })).toThrow('JSON object');
   });
 
-  it('documents {} as the way to remove filtering', () => {
-    expect(setSubscriptionAttributeAction.aiMetadata?.description).toContain('send {} as FilterPolicy to remove filtering');
-    expect(setSubscriptionAttributeAction.props.value.description).toContain('send {} as FilterPolicy to remove filtering');
+  it('documents {} or an empty value as the way to remove the filter policy', () => {
+    const text = 'send {} or an empty value as FilterPolicy to remove the filter policy';
+    expect(setSubscriptionAttributeAction.aiMetadata?.description).toContain(text);
+    expect(setSubscriptionAttributeAction.props.value.description).toContain(text);
   });
 
-  it('asks for a confirmed subscription ARN in aiMetadata', () => {
+  it('matches the empty-ARN error in its help and aiMetadata', () => {
     const description = setSubscriptionAttributeAction.aiMetadata?.description ?? '';
-    expect(description).not.toContain('pending or confirmed');
-    expect(description).toContain('confirmed subscription ARN');
+    const help = setSubscriptionAttributeAction.props.subscription_arn.description ?? '';
+    for (const text of [description, help]) {
+      expect(text).toContain('List Subscriptions returns null for pending or deleted');
+      expect(text).not.toContain('for a pending one');
+      expect(text).not.toContain('cannot be changed');
+    }
+    expect(description).toContain('map the ARN of a confirmed subscription');
   });
 
   it.each([null, undefined, '', '  '])('rejects an empty subscription ARN (%s)', async (value) => {
@@ -376,7 +391,9 @@ describe('set subscription attribute run', () => {
       setSubscriptionAttributeAction.run(
         runContext({ propsValue: { subscription_arn: value, attribute: 'RawMessageDelivery', value: 'true' } })
       )
-    ).rejects.toThrow('Subscription ARN is empty. Pending or deleted subscriptions have no ARN');
+    ).rejects.toThrow(
+      'Subscription ARN is empty. Pick a subscription or map the ARN of a confirmed subscription (List Subscriptions returns null for pending or deleted ones).'
+    );
     expect(snsMock.sent).toHaveLength(0);
   });
 });
@@ -398,7 +415,7 @@ describe('unsubscribe run', () => {
 
   it.each([null, undefined, ''])('rejects an empty subscription ARN (%s)', async (value) => {
     await expect(unsubscribeAction.run(runContext({ propsValue: { subscription_arn: value } }))).rejects.toThrow(
-      'Subscription ARN is empty. Pending or deleted subscriptions have no ARN (List Subscriptions returns null for them), so they cannot be changed.'
+      'Subscription ARN is empty. Pick a subscription or map the ARN of a confirmed subscription (List Subscriptions returns null for pending or deleted ones).'
     );
     expect(snsMock.sent).toHaveLength(0);
   });
@@ -615,7 +632,7 @@ describe('dropdown search scan budget', () => {
     };
   }
 
-  it('stops a search for a subscription on page 1061 of 1100 at the page budget without throwing', async () => {
+  it('stops a search for a subscription on page 1061 of 1100 at the 20-page budget without throwing', async () => {
     const counter = { calls: 0 };
     const result = await collectPages({
       operation: 'list subscriptions',
@@ -625,8 +642,9 @@ describe('dropdown search scan budget', () => {
       scanBudget: SNS_SEARCH_SCAN_BUDGET,
       fetchPage: fetchPageFor({ search: 'ops@acme.com', counter }),
     });
-    expect(counter.calls).toBe(100);
-    expect(result).toEqual({ items: [], truncated: false, scanStopped: true, scanned: 10000 });
+    expect(SNS_SEARCH_SCAN_BUDGET).toEqual({ maxPages: 20, maxMs: 25000 });
+    expect(counter.calls).toBe(20);
+    expect(result).toEqual({ items: [], truncated: false, scanStopped: true, scanned: 2000 });
   });
 
   it('stops a search when the time budget runs out', async () => {
@@ -677,7 +695,7 @@ describe('dropdown search scan budget', () => {
   });
 
   it('shows the searched placeholder in the subscription dropdown instead of an error', async () => {
-    for (let page = 0; page < 101; page++) {
+    for (let page = 0; page < 21; page++) {
       snsMock.responses.push(subscriptionPage({ page }));
     }
     const subscription = subscriptionDropdown({ description: 'd' });
@@ -685,13 +703,14 @@ describe('dropdown search scan budget', () => {
     expect(result).toEqual({
       disabled: false,
       options: [],
-      placeholder: 'Searched the first 10000 subscriptions; refine the search or enter an ARN in custom mode',
+      placeholder:
+        'Searched the first 2000 subscriptions; type more of the name to narrow the search, or enter an ARN in custom mode',
     });
-    expect(snsMock.sent).toHaveLength(100);
+    expect(snsMock.sent).toHaveLength(20);
   });
 
   it('shows the searched placeholder in the topic dropdown instead of an error', async () => {
-    for (let page = 0; page < 101; page++) {
+    for (let page = 0; page < 21; page++) {
       snsMock.responses.push({
         Topics: Array.from({ length: 100 }, (_, i) => ({ TopicArn: `arn:aws:sns:us-east-1:1:t${page}-${i}` })),
         NextToken: `p${page}`,
@@ -702,9 +721,9 @@ describe('dropdown search scan budget', () => {
     expect(result).toEqual({
       disabled: false,
       options: [],
-      placeholder: 'Searched the first 10000 topics; refine the search or enter an ARN in custom mode',
+      placeholder: 'Searched the first 2000 topics; type more of the name to narrow the search, or enter an ARN in custom mode',
     });
-    expect(snsMock.sent).toHaveLength(100);
+    expect(snsMock.sent).toHaveLength(20);
   });
 });
 
@@ -785,5 +804,130 @@ describe('send message help text', () => {
     expect(
       mapSnsError({ operation: 'publish', write: true, error: awsError({ name: 'NotFound', message: 'x' }) }).message
     ).toContain('in the connection region');
+  });
+});
+
+describe('round-2 review fixes', () => {
+  function topicPage({ page, next }: { page: number; next: boolean }) {
+    return {
+      Topics: Array.from({ length: 100 }, (_, i) => ({ TopicArn: `arn:aws:sns:us-east-1:1:t${page}-${i}` })),
+      NextToken: next ? `p${page}` : undefined,
+    };
+  }
+
+  it.each([
+    awsError({ name: 'ThrottledException', message: 'Rate exceeded' }),
+    awsError({ name: 'Throttling', message: 'Rate exceeded' }),
+    Object.assign(new Error('Rate exceeded'), { Code: 'Throttling' }),
+  ])('keeps the topic dropdown enabled when SNS throttles a search (%s)', async (error) => {
+    snsMock.responses.push(topicPage({ page: 0, next: true }), error, error, error);
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result).toEqual({
+      disabled: false,
+      options: [],
+      placeholder: 'Amazon SNS is limiting requests. Pause typing, then search again.',
+    });
+  });
+
+  it('keeps the subscription dropdown enabled when SNS throttles', async () => {
+    snsMock.responses.push(awsError({ name: 'ThrottledException', message: 'Rate exceeded' }));
+    const subscription = subscriptionDropdown({ description: 'd' });
+    const result = await subscription.options({ auth }, dropdownContext({ searchValue: 'ops' }));
+    expect(result).toEqual({
+      disabled: false,
+      options: [],
+      placeholder: 'Amazon SNS is limiting requests. Pause typing, then search again.',
+    });
+  });
+
+  it('still disables the dropdown for other errors', async () => {
+    snsMock.responses.push(awsError({ name: 'InvalidClientTokenId', message: 'bad key' }));
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result.disabled).toBe(true);
+    expect(result.placeholder).toContain('Amazon SNS list topics failed');
+  });
+
+  it('stops the unsearched subscription dropdown after 10 pages of mostly pending subscriptions', async () => {
+    for (let page = 0; page < 30; page++) {
+      snsMock.responses.push({
+        Subscriptions: Array.from({ length: 100 }, (_, i) => ({
+          SubscriptionArn: i === 0 ? `arn:aws:sns:us-east-1:1:t:${page}` : 'PendingConfirmation',
+          TopicArn: 'arn:aws:sns:us-east-1:1:t',
+          Protocol: 'email',
+          Endpoint: `u${page}-${i}@acme.com`,
+        })),
+        NextToken: `p${page}`,
+      });
+    }
+    const subscription = subscriptionDropdown({ description: 'd' });
+    const result = await subscription.options({ auth }, dropdownContext({}));
+    expect(snsMock.sent).toHaveLength(10);
+    expect(result.disabled).toBe(false);
+    expect(result.options).toHaveLength(10);
+    expect(result.placeholder).toBe('Showing the first 1000 subscriptions; enter an ARN in custom mode for others');
+  });
+
+  it('tells a search with more than 1000 matches to narrow the search', async () => {
+    for (let page = 0; page < 12; page++) {
+      snsMock.responses.push(topicPage({ page, next: page < 11 }));
+    }
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 't' }));
+    expect(result.options).toHaveLength(1000);
+    expect(result.disabled).toBe(false);
+    expect(result.placeholder).toBe('Showing the first 1000 matches; type more of the name to narrow the list');
+  });
+
+  it('returns the narrow-the-search note as the only message for a scan-stopped search with no matches', async () => {
+    for (let page = 0; page < 21; page++) {
+      snsMock.responses.push(topicPage({ page, next: true }));
+    }
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result.disabled).toBe(false);
+    expect(result.options).toEqual([]);
+    expect(result.placeholder).toContain('type more of the name to narrow the search');
+  });
+
+  it('reports a missing PendingConfirmation attribute on subscribe', async () => {
+    snsMock.responses.push({ SubscriptionArn: SUB }, { Attributes: {} });
+    const output = await subscribeAction.run(
+      runContext({ propsValue: { topic_arn: TOPIC, protocol: 'email', endpoint: 'a@b.c' } })
+    );
+    expect(output).toMatchObject({
+      pending_confirmation: null,
+      pending_confirmation_error: 'Amazon SNS did not return the PendingConfirmation attribute.',
+    });
+    const field = (subscribeAction.outputSchema?.fields ?? []).find((f) => f.key === 'pending_confirmation_error');
+    expect(field?.description).toContain('did not return the PendingConfirmation attribute');
+  });
+
+  it.each([
+    ['localhost:4566', 'http://localhost:4566'],
+    ['LOCALHOST', 'http://LOCALHOST'],
+    ['127.0.0.1:5000/', 'http://127.0.0.1:5000/'],
+    ['127.10.20.30', 'http://127.10.20.30'],
+    ['0.0.0.0:4566', 'http://0.0.0.0:4566'],
+    ['[::1]:4566', 'http://[::1]:4566'],
+    ['::1', 'http://[::1]'],
+    ['sns.us-east-1.amazonaws.com', 'https://sns.us-east-1.amazonaws.com'],
+    ['localhost.example.com', 'https://localhost.example.com'],
+    ['127.example.com', 'https://127.example.com'],
+    ['https://localhost:4566', 'https://localhost:4566'],
+  ])('adds the right scheme to %s', (value, expected) => {
+    expect(normalizeEndpoint({ value })).toBe(expected);
+  });
+
+  it('counts subject characters, not UTF-16 units', () => {
+    expect(() => validateSubject({ subject: '\u{1F600}'.repeat(99) })).not.toThrow();
+    expect(() => validateSubject({ subject: '\u{1F600}'.repeat(100) })).toThrow('but it has 100.');
+  });
+
+  it('counts SMS characters, not UTF-16 units', () => {
+    const message = '\u{1F600}'.repeat(1600);
+    expect(validateSmsMessage({ message })).toBe(message);
+    expect(() => validateSmsMessage({ message: '\u{1F600}'.repeat(1601) })).toThrow('Message is 1601 characters');
   });
 });

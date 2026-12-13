@@ -47,20 +47,41 @@ function mapSnsError({
   error: unknown;
 }): Error {
   if (!(error instanceof Error)) {
-    return new Error(`Amazon SNS ${operation} failed: ${String(error)}`);
+    return new Error(`Amazon SNS ${operation} failed: ${String(error)}`, { cause: error });
   }
   const name = readStringField({ source: error, key: 'name' }) ?? 'Error';
   const code = readStringField({ source: error, key: 'Code' });
   const hint = hintFor({ key: name }) ?? hintFor({ key: code });
   const detail = error.message === '' ? name : error.message;
   if (hint) {
-    return new Error(`Amazon SNS ${operation} failed: ${hint} (${name}: ${detail})`);
+    return new Error(`Amazon SNS ${operation} failed: ${hint} (${name}: ${detail})`, { cause: error });
   }
   if (name === 'TimeoutError' || name === 'AbortError') {
     const advice = write ? 'A write may still have been applied.' : 'Try again.';
-    return new Error(`Amazon SNS ${operation} failed: the request timed out (${detail}). ${advice}`);
+    return new Error(`Amazon SNS ${operation} failed: the request timed out (${detail}). ${advice}`, {
+      cause: error,
+    });
   }
-  return new Error(`Amazon SNS ${operation} failed: ${name}: ${detail}`);
+  return new Error(`Amazon SNS ${operation} failed: ${name}: ${detail}`, { cause: error });
 }
 
-export { mapSnsError };
+function isThrottleCode({ source }: { source: object }): boolean {
+  const name = readStringField({ source, key: 'name' });
+  const code = readStringField({ source, key: 'Code' });
+  return THROTTLE_CODES.some((throttle) => throttle === name || throttle === code);
+}
+
+function isSnsThrottle({ error }: { error: unknown }): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  if (isThrottleCode({ source: error })) {
+    return true;
+  }
+  const cause: unknown = error.cause;
+  return typeof cause === 'object' && cause !== null && isThrottleCode({ source: cause });
+}
+
+const THROTTLE_CODES = ['ThrottledException', 'Throttling'];
+
+export { mapSnsError, isSnsThrottle };

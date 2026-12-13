@@ -2,12 +2,37 @@ import { isNil } from '@activepieces/pieces-framework';
 import type * as SnsSdk from '@aws-sdk/client-sns';
 import { mapSnsError } from './errors';
 
+function isLocalHost({ value }: { value: string }): boolean {
+  const authority = value.split('/')[0].toLowerCase();
+  const host = authority.startsWith('[')
+    ? authority.slice(1, authority.indexOf(']'))
+    : authority === '::1'
+      ? authority
+      : authority.split(':')[0];
+  return (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '0.0.0.0' ||
+    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+  );
+}
+
+function addScheme({ value }: { value: string }): string {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    return value;
+  }
+  if (!isLocalHost({ value })) {
+    return `https://${value}`;
+  }
+  return value === '::1' ? 'http://[::1]' : `http://${value}`;
+}
+
 function normalizeEndpoint({ value }: { value: string | undefined }): string | undefined {
   const trimmed = isNil(value) ? '' : value.trim();
   if (trimmed === '') {
     return undefined;
   }
-  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const withScheme = addScheme({ value: trimmed });
   try {
     new URL(withScheme);
   } catch {
@@ -33,6 +58,7 @@ async function createSnsClient({
     requestHandler: {
       requestTimeout: SNS_REQUEST_TIMEOUT_MS,
       connectionTimeout: SNS_CONNECTION_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
     },
   });
   return { client, sdk };
@@ -65,6 +91,8 @@ async function collectPages<T>({
   cap,
   onCap,
   capAdvice,
+  capMessage,
+  capCounts = 'items',
   scanBudget,
 }: {
   operation: string;
@@ -73,6 +101,8 @@ async function collectPages<T>({
   cap: number;
   onCap: 'throw' | 'truncate';
   capAdvice?: string;
+  capMessage?: string;
+  capCounts?: 'items' | 'scanned';
   scanBudget?: SnsScanBudget;
 }): Promise<SnsCollected<T>> {
   const items: T[] = [];
@@ -102,10 +132,12 @@ async function collectPages<T>({
       items.push(item);
     }
     nextToken = page.nextToken;
-    if (items.length >= cap && hasMore({ nextToken })) {
+    const counted = capCounts === 'scanned' ? scanned : items.length;
+    if (counted >= cap && hasMore({ nextToken })) {
       if (onCap === 'throw') {
         throw new Error(
-          `Amazon SNS ${operation} found more than ${cap} ${noun}. This action returns at most ${cap}; ${capAdvice ?? `clean up unused ${noun}`}.`
+          capMessage ??
+            `Amazon SNS ${operation} found more than ${cap} ${noun}. This action returns at most ${cap}; ${capAdvice ?? `clean up unused ${noun}`}.`
         );
       }
       return { items: items.slice(0, cap), truncated: true, scanStopped: false, scanned };
@@ -128,7 +160,7 @@ function requireSubscriptionArn({ value }: { value: string | null | undefined })
   const trimmed = isNil(value) ? '' : String(value).trim();
   if (trimmed === '') {
     throw new Error(
-      'Subscription ARN is empty. Pending or deleted subscriptions have no ARN (List Subscriptions returns null for them), so they cannot be changed.'
+      'Subscription ARN is empty. Pick a subscription or map the ARN of a confirmed subscription (List Subscriptions returns null for pending or deleted ones).'
     );
   }
   return trimmed;
@@ -150,7 +182,7 @@ const SNS_EXTRA_PAGES = 50;
 
 const SNS_REQUEST_TIMEOUT_MS = 30000;
 
-const SNS_SEARCH_SCAN_BUDGET = { maxPages: 100, maxMs: 25000 };
+const SNS_SEARCH_SCAN_BUDGET = { maxPages: 20, maxMs: 25000 };
 
 const SNS_CONNECTION_TIMEOUT_MS = 10000;
 

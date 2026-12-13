@@ -71,9 +71,10 @@ function validateSubject({ subject }: { subject: string | undefined }): void {
   if (isNil(subject)) {
     return;
   }
-  if (subject.length > SUBJECT_MAX_LENGTH) {
+  const characters = [...subject].length;
+  if (characters > SUBJECT_MAX_LENGTH) {
     throw new Error(
-      `Subject must be less than 100 characters (at most ${SUBJECT_MAX_LENGTH}), but it has ${subject.length}.`
+      `Subject must be less than 100 characters (at most ${SUBJECT_MAX_LENGTH}), but it has ${characters}.`
     );
   }
   if (/[\r\n]/.test(subject)) {

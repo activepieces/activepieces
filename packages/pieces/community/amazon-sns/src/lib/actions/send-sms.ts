@@ -13,9 +13,10 @@ function normalizePhoneNumber({ value }: { value: string }): string {
 }
 
 function validateSmsMessage({ message }: { message: string }): string {
-  if (message.length > SMS_MAX_LENGTH) {
+  const characters = [...message].length;
+  if (characters > SMS_MAX_LENGTH) {
     throw new Error(
-      `Message is ${message.length} characters; Amazon SNS accepts at most ${SMS_MAX_LENGTH} characters per SMS publish. Shorten it or split it into several Send SMS steps.`
+      `Message is ${characters} characters; Amazon SNS accepts at most ${SMS_MAX_LENGTH} characters per SMS publish. Shorten it or split it into several Send SMS steps.`
     );
   }
   return message;
