@@ -82,6 +82,12 @@ export const deepgramPiece = createPiece({
     createCustomApiCallAction({
       auth: deepgramAuth,
       baseUrl: () => BASE_URL,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${BASE_URL}`,
+          placeholder: '/projects',
+        },
+      },
       authMapping: async (auth) => deepgramClient.authHeader(auth.secret_text),
     }),
   ],
