@@ -72,6 +72,14 @@ export class UpgradesPage extends BasePage {
     return this.page.getByTestId('upgrades-migrations-row');
   }
 
+  pieceMigrationsRow(): Locator {
+    return this.page.getByTestId('upgrades-piece-migrations-row');
+  }
+
+  pieceMove(piece: string): Locator {
+    return this.pieceMigrationsRow().getByTestId('upgrades-piece-move').filter({ hasText: piece });
+  }
+
   async expandRow(row: Locator, title: string): Promise<void> {
     await row.getByRole('button', { name: title }).click();
     await expect(row.getByRole('button', { name: title })).toHaveAttribute('aria-expanded', 'true');

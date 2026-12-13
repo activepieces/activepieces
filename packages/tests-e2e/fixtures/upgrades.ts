@@ -102,6 +102,58 @@ export function checkedReport({ queueVariableSet = true }: { queueVariableSet?: 
   };
 }
 
+export function pieceMigrationsReport(): FakeReport {
+  const base = releaseFeedReport();
+  return {
+    ...base,
+    items: [
+      ...base.items,
+      {
+        noteId: 'built-in/piece-migrations',
+        release: '0.97.0',
+        title: 'Piece migrations: 3 steps move to newer piece versions',
+        impact: 'blocks-upgrade',
+        status: 'affected',
+        pieceMoves: {
+          stepCount: 3,
+          flowCount: 2,
+          groups: [
+            {
+              piece: '@activepieces/piece-jira-cloud',
+              pieceDisplayName: 'Jira Cloud',
+              from: '1.1.0',
+              to: '1.2.0',
+              release: '0.97.0',
+              targetInCatalogue: false,
+              stepCount: 1,
+              flowCount: 1,
+              steps: [{ flowId: E2E_SECOND_FLOW_ID, flowName: 'E2E tickets', projectId: E2E_PROJECT_ID, stepName: 'step_1', stepDisplayName: 'Create issue', states: ['draft'] }],
+            },
+            {
+              piece: '@activepieces/piece-google-sheets',
+              pieceDisplayName: 'Google Sheets',
+              from: '0.21.4',
+              to: '0.21.5',
+              release: '0.96.0',
+              targetInCatalogue: true,
+              stepCount: 2,
+              flowCount: 1,
+              steps: [
+                { flowId: E2E_FLOW_ID, flowName: 'E2E invoices', projectId: E2E_PROJECT_ID, stepName: 'step_1', stepDisplayName: 'Add row', states: ['published', 'draft'] },
+                { flowId: E2E_FLOW_ID, flowName: 'E2E invoices', projectId: E2E_PROJECT_ID, stepName: 'trigger', stepDisplayName: 'New Row Added', states: ['published'] },
+              ],
+            },
+          ],
+        },
+        findings: [
+          finding({ noteId: 'built-in/piece-migrations', subject: { pieceName: '@activepieces/piece-jira-cloud' }, detail: '1 step in 1 flow move from Jira Cloud 1.1.0 to 1.2.0, which is not in this instance\'s piece catalogue, so run piece sync before upgrading' }),
+          finding({ noteId: 'built-in/piece-migrations', subject: { pieceName: '@activepieces/piece-google-sheets' }, detail: '2 steps in 1 flow move from Google Sheets 0.21.4 to 0.21.5' }),
+        ],
+      },
+    ],
+  };
+}
+
 export function upToDateReport({ stale }: { stale: boolean }): FakeReport {
   const fetchedAt = stale ? '2026-01-02T03:04:05.000Z' : new Date().toISOString();
   return {
@@ -183,10 +235,28 @@ type FakeReportItem = {
   migrations?: { blocking: number; background: number; breaking: string[] };
   backupSuggested?: boolean;
   noteStatus?: FakeNoteStatus;
+  pieceMoves?: FakePieceMoves;
   findings: FakeFinding[];
 };
 
+type FakePieceMoves = {
+  stepCount: number;
+  flowCount: number;
+  groups: {
+    piece: string;
+    pieceDisplayName?: string;
+    from: string;
+    to: string;
+    release: string;
+    targetInCatalogue: boolean;
+    stepCount: number;
+    flowCount: number;
+    steps: { flowId: string; flowName: string; projectId?: string; stepName: string; stepDisplayName: string; states: string[] }[];
+  }[];
+};
+
 export const E2E_FLOW_ID = 'e2eUpgradesFlow00000001';
+export const E2E_SECOND_FLOW_ID = 'e2eUpgradesFlow00000002';
 export const E2E_PROJECT_ID = 'e2eUpgradesProject00001';
 
 export type FakeReport = {
