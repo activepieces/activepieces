@@ -263,12 +263,16 @@ function parseTimezone(value: unknown): string | undefined {
   if (zone === '') {
     return undefined;
   }
+  let canonical: string;
   try {
-    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+    canonical = new Intl.DateTimeFormat('en-CA', { timeZone: zone }).resolvedOptions().timeZone;
   } catch {
     throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
   }
-  return zone;
+  if (!canonical.includes('/') && canonical !== 'UTC') {
+    throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
+  }
+  return canonical;
 }
 
 function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {
@@ -333,9 +337,6 @@ function parseFilters(value: unknown): string | undefined {
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
-  if (isRecord(value) && Object.keys(value).length === 0) {
-    return undefined;
-  }
   let parsed: unknown = value;
   if (typeof value === 'string') {
     try {
@@ -343,6 +344,9 @@ function parseFilters(value: unknown): string | undefined {
     } catch {
       throw new Error('Filters must be a JSON array such as [{"property": "pathname", "operator": "is", "value": "/blog"}].');
     }
+  }
+  if (isRecord(parsed) && Object.keys(parsed).length === 0) {
+    return undefined;
   }
   if (!Array.isArray(parsed)) {
     throw new Error('Filters must be an array of objects with property, operator and value.');
@@ -373,7 +377,7 @@ function parseLimit({ value, max, label }: { value: unknown; max: number; label:
   if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
-  const limit = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
+  const limit = typeof value === 'number' ? value : typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : Number.NaN;
   if (!Number.isInteger(limit) || limit < 1 || limit > max) {
     throw new Error(`${label} must be a whole number between 1 and ${max}.`);
   }

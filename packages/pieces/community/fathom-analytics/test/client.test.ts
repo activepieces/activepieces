@@ -144,6 +144,10 @@ describe('fathomInput', () => {
     expect(fathomInput.parseFilters({})).toBeUndefined();
     expect(fathomInput.parseTimezone(' Europe/London ')).toBe('Europe/London');
     expect(() => fathomInput.parseTimezone('Mars/Base')).toThrow(/not a valid time zone/);
+    expect(() => fathomInput.parseTimezone('+05:00')).toThrow(/not a valid time zone/);
+    expect(fathomInput.parseTimezone('europe/london')).toBe('Europe/London');
+    expect(fathomInput.parseFilters('{}')).toBeUndefined();
+    expect(() => fathomInput.parseLimit({ value: '0x10', max: 1000, label: 'Limit' })).toThrow(/whole number/);
     expect(fathomInput.parseFilters('   ')).toBeUndefined();
     expect(fathomInput.parseLimit({ value: '  ', max: 1000, label: 'Limit' })).toBeUndefined();
     expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'equals', value: '/' }])).toThrow(/invalid "operator"/);

@@ -85,6 +85,18 @@ describe('new_site trigger', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ has_more: false, data: [] }), { status: 200 }));
     await expect(newSite.run(context)).resolves.toEqual([]);
   });
+  it('does not re-fire sites already emitted when the cursor falls back to creation time', async () => {
+    const data = new Map();
+    const context = makeContext({ propsValue: {}, data });
+    reply({ body: { has_more: false, data: [{ id: 'A', created_at: '2026-01-01 10:00:00' }] } });
+    await newSite.onEnable(context);
+    reply({ body: { has_more: false, data: [{ id: 'B', created_at: '2026-01-02 10:00:00' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'B', created_at: '2026-01-02 10:00:00' }]);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Not found' }), { status: 404 }));
+    reply({ body: { has_more: false, data: [{ id: 'C', created_at: '2026-01-03 10:00:00' }] } });
+    await expect(newSite.run(context)).resolves.toEqual([{ id: 'C', created_at: '2026-01-03 10:00:00' }]);
+  });
   it('keeps its checkpoint across a republish (onDisable then onEnable)', async () => {
     const data = new Map();
     const context = makeContext({ propsValue: {}, data });
