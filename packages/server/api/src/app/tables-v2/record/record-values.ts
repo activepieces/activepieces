@@ -19,7 +19,7 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
     for (const missingOptions of missing) {
         assertNewOptionsNotTooLong(missingOptions)
         assertOptionsCountDoesNotExceedLimit(missingOptions)
-        await tableV2FieldService.addOptions({ manager, fieldId: missingOptions.field.id, values: missingOptions.values.map(({ value }) => value) })
+        await tableV2FieldService.addOptions({ manager, fieldId: missingOptions.field.id, values: missingOptions.newOptions.map(({ value }) => value) })
     }
     const allOptions = await tableV2FieldService.listOptions({ manager, fieldIds: dropdownFieldIds })
     return validateAndCastWithOptions({ fields, options: allOptions, records, typecast })
@@ -60,32 +60,34 @@ function findMissingOptions({ fields, options, softDeletedOptionCountByFieldId, 
         .map((field) => {
             const fieldOptions = options.filter((option) => option.fieldId === field.id)
             const known = new Set(fieldOptions.map((option) => tableV2Values.optionNameKey(option.value)))
-            const firstByName = records.reduce((found, record, recordIndex) => {
+            const newOptionByName = records.reduce((found, record, recordIndex) => {
                 const value = record[field.externalId]
                 const text = typeof value === 'string' ? value.trim() : ''
                 const key = tableV2Values.optionNameKey(text)
                 if (text.length === 0 || known.has(key) || found.has(key)) {
                     return found
                 }
-                return found.set(key, { value: text, recordIndex })
-            }, new Map<string, { value: string, recordIndex: number }>())
-            return { field, existingCount: fieldOptions.length + (softDeletedOptionCountByFieldId.get(field.id) ?? 0), values: [...firstByName.values()] }
+                return found.set(key, { value: text, firstRecordIndex: recordIndex })
+            }, new Map<string, NewOption>())
+            return { field, existingCount: fieldOptions.length + (softDeletedOptionCountByFieldId.get(field.id) ?? 0), newOptions: [...newOptionByName.values()] }
         })
-        .filter((missing) => missing.values.length > 0)
+        .filter((missing) => missing.newOptions.length > 0)
 }
 
-function assertNewOptionsNotTooLong({ field, values }: MissingOptions): void {
-    const tooLong = values.find(({ value }) => !isLengthWithinLimit({ value, limit: TABLE_V2_OPTION_LIMITS.maxLength }))
+function assertNewOptionsNotTooLong({ field, newOptions }: MissingOptions): void {
+    const tooLong = newOptions.find(({ value }) => !isLengthWithinLimit({ value, limit: TABLE_V2_OPTION_LIMITS.maxLength }))
     if (!isNil(tooLong)) {
-        throw valueError({ field, value: tooLong.value, reason: TableV2ValueErrorReason.OPTION_TOO_LONG, recordIndex: tooLong.recordIndex })
+        throw valueError({ field, value: tooLong.value, reason: TableV2ValueErrorReason.OPTION_TOO_LONG, recordIndex: tooLong.firstRecordIndex })
     }
 }
 
-function assertOptionsCountDoesNotExceedLimit({ field, existingCount, values }: MissingOptions): void {
-    const firstOverLimit = values[TABLE_V2_OPTION_LIMITS.maxPerField - existingCount]
-    if (!isNil(firstOverLimit)) {
-        throw valueError({ field, value: firstOverLimit.value, reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: firstOverLimit.recordIndex })
+function assertOptionsCountDoesNotExceedLimit({ field, existingCount, newOptions }: MissingOptions): void {
+    const newOptionsThatFit = Math.max(0, TABLE_V2_OPTION_LIMITS.maxPerField - existingCount)
+    const [firstOverLimit] = newOptions.slice(newOptionsThatFit)
+    if (isNil(firstOverLimit)) {
+        return
     }
+    throw valueError({ field, value: firstOverLimit.value, reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: firstOverLimit.firstRecordIndex })
 }
 
 function valueErrorMessage(reason: TableV2ValueErrorReason): string {
@@ -137,7 +139,12 @@ type FindMissingOptionsParams = Omit<ValidateAndCastWithOptionsParams, 'typecast
 type MissingOptions = {
     field: TableV2Field
     existingCount: number
-    values: { value: string, recordIndex: number }[]
+    newOptions: NewOption[]
+}
+
+type NewOption = {
+    value: string
+    firstRecordIndex: number
 }
 
 type ValueErrorParams = {

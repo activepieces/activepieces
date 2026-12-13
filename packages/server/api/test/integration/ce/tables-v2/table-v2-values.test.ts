@@ -277,6 +277,21 @@ describe('Tables v2 values', () => {
             expect(saved).toHaveLength(999)
         })
 
+        it('refuses a new option when the Field already has more than 1,000 options', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const options = Array.from({ length: 1000 }, (_, index) => `Option ${index}`)
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options })
+            await databaseConnection().query(
+                'INSERT INTO "table_v2_field_option" ("id", "fieldId", "value", "position", "deleted") VALUES ($1, $2, $3, $4, now())',
+                [apId(), status.id, 'Deleted', 1000],
+            )
+            const records = [{ [status.externalId]: 'New A' }]
+
+            await expect(transaction((manager) => recordValues.validateAndCast({ manager, fields: [status], records, typecast: true })))
+                .rejects.toMatchObject(errorParams({ reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: 0, value: 'New A' }))
+        })
+
         it('refuses to run outside a transaction', async () => {
             await expect(recordValues.validateAndCast({ manager: databaseConnection().manager, fields: [], records: [], typecast: true }))
                 .rejects.toThrow('must run inside the write transaction')
