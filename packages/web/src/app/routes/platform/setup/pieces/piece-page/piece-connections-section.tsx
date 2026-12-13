@@ -78,13 +78,7 @@ export function PieceConnectionsSection({
               key={connection.id}
               title={<span className="truncate">{connection.displayName}</span>}
               meta={connectionMeta({ connection, platformProjectCount })}
-              onClick={() =>
-                navigate(
-                  `/platform/connections?connectionId=${encodeURIComponent(
-                    connection.id,
-                  )}`,
-                )
-              }
+              onClick={() => navigate(connectionLink(connection))}
               action={
                 connection.status === AppConnectionStatus.ERROR && (
                   <Button
@@ -182,6 +176,17 @@ async function fetchTopConnections(pieceName: string) {
     ),
   ].slice(0, 2);
   return { connections: merged, hasMore: latest.next !== null };
+}
+
+function connectionLink(connection: PlatformAppConnectionsListItem) {
+  const params = new URLSearchParams({
+    pieceName: connection.pieceName,
+    connectionId: connection.id,
+  });
+  if (connection.status === AppConnectionStatus.ERROR) {
+    params.set('status', AppConnectionStatus.ERROR);
+  }
+  return `/platform/connections?${params.toString()}`;
 }
 
 function connectionMeta({
