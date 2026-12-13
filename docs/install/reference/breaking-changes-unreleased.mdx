@@ -10,7 +10,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
 
-**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except that field definitions are now checked before the request: an Object or Array of Objects field with an empty properties list, duplicate keys, nesting deeper than 5 levels or properties that are not a list, and a page number that is not a whole number, now fail with an error that names the field, instead of being sent to Extracta.ai.
+**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except that field definitions are now checked before the request: an Object or Array of Objects field with an empty properties list, duplicate keys inside nested properties, nesting deeper than 5 levels or properties that are not a list, and a Page From or Page To that is not a whole number or a Page From below 1, now fail with an error that names the field, instead of being sent to Extracta.ai.
 
 #### What you need to do
 
