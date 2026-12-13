@@ -1,5 +1,6 @@
 import { TableV2FieldResponse } from '@activepieces/shared';
 import { t } from 'i18next';
+import { useState } from 'react';
 
 import {
   Command,
@@ -17,19 +18,28 @@ export function TableV2FieldPicker({
   placeholder,
   onPick,
 }: TableV2FieldPickerProps) {
+  const [search, setSearch] = useState('');
+  const searchKey = search.trim().toLocaleLowerCase();
+  const matchingFields = fields.filter((field) =>
+    field.name.toLocaleLowerCase().includes(searchKey),
+  );
   return (
-    <Command>
-      <CommandInput placeholder={placeholder} autoFocus />
+    <Command shouldFilter={false}>
+      <CommandInput
+        placeholder={placeholder}
+        value={search}
+        onValueChange={setSearch}
+        autoFocus
+      />
       <CommandList className="max-h-none">
         <ScrollArea viewPortClassName="max-h-64">
           <CommandEmpty>{t('No results')}</CommandEmpty>
-          {fields.map((field) => {
+          {matchingFields.map((field) => {
             const FieldIcon = tableV2FieldType.findFieldTypeIcon(field.type);
             return (
               <CommandItem
                 key={field.externalId}
                 value={field.externalId}
-                keywords={[field.name]}
                 onSelect={() => onPick(field)}
               >
                 <FieldIcon className="text-gray-11" />
