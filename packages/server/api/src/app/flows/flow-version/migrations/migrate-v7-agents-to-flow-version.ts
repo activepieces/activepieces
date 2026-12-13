@@ -2,9 +2,11 @@ import { isNil } from '@activepieces/core-utils'
 import { AgentPieceProps, FlowActionType, flowStructureUtil, FlowVersion, PopulatedFlow } from '@activepieces/shared'
 import { databaseConnection } from '../../../database/database-connection'
 import { Migration } from '.'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 
 export const moveAgentsToFlowVerion: Migration = {
     targetSchemaVersion: '7',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const db = databaseConnection()
 

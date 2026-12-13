@@ -3,6 +3,7 @@ import { Migration } from '.'
 
 export const migrateV27OracleDatabasePieceVersion: Migration = {
     targetSchemaVersion: '27',
+    movesPieces: [{ piece: '@activepieces/piece-oracle-database', from: '0.1.11 || 0.1.12', to: '0.1.15' }],
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE && step.type !== FlowTriggerType.PIECE) {

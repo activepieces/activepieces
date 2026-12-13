@@ -3,6 +3,7 @@ import { Migration } from '.'
 
 export const migrateV24OpenaiPieceVersion: Migration = {
     targetSchemaVersion: '24',
+    movesPieces: [{ piece: '@activepieces/piece-openai', from: '0.10.0', to: '0.10.1' }],
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE || step.settings.pieceName !== OPENAI_PIECE_NAME || step.settings.pieceVersion !== BROKEN_PIECE_VERSION) {

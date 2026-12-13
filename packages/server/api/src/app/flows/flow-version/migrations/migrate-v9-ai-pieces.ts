@@ -2,10 +2,12 @@ import { AIProviderName, isNil } from '@activepieces/core-utils'
 import { ApEdition, FlowAction, FlowActionType, flowStructureUtil, FlowVersion, PieceAction } from '@activepieces/shared'
 import { system } from '../../../helper/system/system'
 import { Migration } from '.'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 
 
 export const migrateV9AiPieces: Migration = {
     targetSchemaVersion: '9',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE) {
