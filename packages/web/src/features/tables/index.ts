@@ -1,5 +1,3 @@
-export { fieldsApi } from './api/fields-api';
-export { recordsApi } from './api/records-api';
 export { tablesApi } from './api/tables-api';
 export { ApTableActionsMenu } from './components/ap-table-actions-menu';
 export { ApTableFooter } from './components/ap-table-footer';

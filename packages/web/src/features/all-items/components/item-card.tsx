@@ -143,7 +143,7 @@ function ItemCardSkeleton({ kind }: { kind: 'flow' | 'table' }) {
           ))}
         </div>
       ) : (
-        <Skeleton className="h-[92px] rounded-lg" />
+        <Skeleton className="h-[38px] rounded-lg" />
       )}
       <div className="mt-auto flex items-center gap-2">
         {kind === 'flow' && <Skeleton className="h-5 w-12 rounded-full" />}
