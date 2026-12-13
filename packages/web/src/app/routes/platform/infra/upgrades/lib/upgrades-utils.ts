@@ -18,6 +18,9 @@ import {
   UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
+import { t } from 'i18next';
+
+import { formatUtils } from '@/lib/format-utils';
 
 function notesForReview({
   report,
@@ -113,7 +116,8 @@ function beforeRowImpact({
 function isOpenAction({ row }: { row: BeforeRow }): boolean {
   const handled =
     row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.noteStatus);
-  return !handled && !isNil(beforeRowImpact({ row }));
+  const impact = beforeRowImpact({ row });
+  return !handled && !isNil(impact) && ACTION_IMPACTS.includes(impact);
 }
 
 function beforeRank({ row }: { row: BeforeRow }): number {
@@ -258,11 +262,34 @@ function releasesInRange({
 }: {
   report: UpgradeReport;
 }): UpgradeReportRelease[] {
+  const runningLine = minorLine({ tag: report.runningTag });
   return report.releases.filter(
     (release) =>
       releaseVersion.compare({ a: release.tag, b: report.target }) <= 0 &&
-      (release.kind !== ReleaseKind.RC || release.tag === report.target),
+      (release.tag === report.target ||
+        (release.kind !== ReleaseKind.RC &&
+          !(
+            release.kind === ReleaseKind.HOTFIX &&
+            minorLine({ tag: release.tag }) === runningLine
+          ))),
   );
+}
+
+function minorLine({ tag }: { tag: string }): string {
+  return tag.split('-')[0].split('.').slice(0, 2).join('.');
+}
+
+function checkedAgo({
+  checkedAt,
+  now = new Date(),
+}: {
+  checkedAt: string;
+  now?: Date;
+}): string {
+  const checked = new Date(checkedAt);
+  return now.getTime() - checked.getTime() < JUST_NOW_MS
+    ? t('just now')
+    : formatUtils.formatDateToAgo(checked);
 }
 
 function isUpToDate({ report }: { report: UpgradeReport }): boolean {
@@ -370,6 +397,7 @@ function githubReleaseUrl({ tag }: { tag: string }): string {
 }
 
 const BUILT_IN_PREFIX = 'built-in/';
+const JUST_NOW_MS = 60_000;
 const UNKNOWN = 'unknown';
 const WHAT_TO_DO_HEADING = /^#{1,6}\s+What you need to do\s*$/i;
 const CODE_FENCE = /^\s*(```|~~~)/;
@@ -382,6 +410,12 @@ const IMPACT_ORDER: BreakingChangeImpact[] = [
   BreakingChangeImpact.FLOWS_MAY_FAIL,
   BreakingChangeImpact.BEHAVIOR_CHANGES,
   BreakingChangeImpact.FEATURE_REMOVED,
+];
+
+const ACTION_IMPACTS: BreakingChangeImpact[] = [
+  BreakingChangeImpact.BLOCKS_UPGRADE,
+  BreakingChangeImpact.FLOWS_FAIL,
+  BreakingChangeImpact.FLOWS_MAY_FAIL,
 ];
 
 const NOTE_METHODS_OF_INSTALL: Record<
@@ -452,6 +486,7 @@ export const upgradesUtils = {
   flowPath,
   whatYouNeedToDo,
   releasesInRange,
+  checkedAgo,
   isUpToDate,
   feedProblem,
   supportText,

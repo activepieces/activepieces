@@ -4272,6 +4272,7 @@
   "Covers {count} releases, {from} to {to}.": "Covers {count} releases, {from} to {to}.",
   "Covers {target}.": "Covers {target}.",
   "Checked {when}.": "Checked {when}.",
+  "just now": "just now",
   "No check found anything to change on this instance.": "No check found anything to change on this instance.",
   "Re-check": "Re-check",
   "Database changes: {startup, plural, =1 {# migration} other {# migrations}} at startup, {background} in the background": "Database changes: {startup, plural, =1 {# migration} other {# migrations}} at startup, {background} in the background",

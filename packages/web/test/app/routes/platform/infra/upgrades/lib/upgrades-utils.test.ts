@@ -15,7 +15,7 @@ import {
   UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   BeforeRowKind,
@@ -23,6 +23,12 @@ import {
   GoingBackKind,
   upgradesUtils,
 } from '@/app/routes/platform/infra/upgrades/lib/upgrades-utils';
+
+import { icuI18n } from '../../../../../../i18n/icu-i18n';
+
+beforeAll(async () => {
+  await icuI18n.init();
+});
 
 describe('upgradesUtils.notesForReview', () => {
   it('keeps notes for this edition, drops built-in check items and orders by impact, then release', () => {
@@ -96,6 +102,39 @@ describe('upgradesUtils.reportSections', () => {
   });
 });
 
+describe('upgradesUtils.isOpenAction', () => {
+  it('counts only open notes that block the upgrade or make flows fail, never behavior changes, removed features or handled notes', () => {
+    const report = buildReport({
+      items: [
+        item({ noteId: 'blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'may-fail', impact: BreakingChangeImpact.FLOWS_MAY_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'done', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeNoteStatus.DONE }),
+        item({ noteId: 'not-applicable', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeNoteStatus.NOT_APPLICABLE }),
+      ],
+    });
+    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    const open = upgradesUtils.reportSections({ report, notes }).before.filter((row) => upgradesUtils.isOpenAction({ row }));
+
+    expect(open.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? '' : row.item.noteId))).toEqual(['blocker', 'fails', 'may-fail']);
+  });
+
+  it('counts nothing when only behavior changes and removed features matched', () => {
+    const report = buildReport({
+      items: [
+        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ noteId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+      ],
+    });
+    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    expect(upgradesUtils.reportSections({ report, notes }).before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
+  });
+});
+
 describe('upgradesUtils.subjectSummary', () => {
   it('counts flows and connections once each, names where an env var is set, and ignores findings that are not matches', () => {
     const summary = upgradesUtils.subjectSummary({
@@ -153,6 +192,28 @@ describe('upgradesUtils.releasesInRange', () => {
 
     expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0' }) }).map((r) => r.tag)).toEqual(['0.96.0', '0.95.1']);
     expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0-rc.1' }) }).map((r) => r.tag)).toEqual(['0.96.0-rc.1', '0.95.1']);
+  });
+
+  it('skips hotfixes on the running version line, unless one is the target', () => {
+    const releases = [
+      release({ tag: '0.95.0' }),
+      release({ tag: '0.94.1', kind: ReleaseKind.PATCH }),
+      release({ tag: '0.94.0' }),
+      release({ tag: '0.93.0-hotfix.1', kind: ReleaseKind.HOTFIX }),
+    ];
+
+    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.95.0' }) }).map((r) => r.tag)).toEqual(['0.95.0', '0.94.1', '0.94.0']);
+    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.93.0-hotfix.1' }) }).map((r) => r.tag)).toEqual(['0.93.0-hotfix.1']);
+  });
+});
+
+describe('upgradesUtils.checkedAgo', () => {
+  it('says just now under a minute, then the relative time', () => {
+    const now = new Date('2026-12-08T09:00:30.000Z');
+
+    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now })).toBe('just now');
+    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now })).toBe('just now');
+    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:00.000Z', now: new Date('2026-12-08T09:00:00.000Z') })).toBe('1m ago');
   });
 });
 
@@ -220,6 +281,7 @@ function ids({ report }: { report: UpgradeReport }): string[] {
 }
 
 function buildReport({
+  runningTag = RUNNING,
   items = [],
   releases = [],
   target = RUNNING,
@@ -229,6 +291,7 @@ function buildReport({
   stale = false,
   digest = DIGEST,
 }: {
+  runningTag?: string;
   items?: UpgradeReportItem[];
   releases?: UpgradeReportRelease[];
   target?: string;
@@ -239,7 +302,7 @@ function buildReport({
   digest?: string | null;
 }): UpgradeReport {
   return {
-    runningTag: RUNNING,
+    runningTag,
     runningImageDigest: digest,
     latestTag: '0.96.0',
     hotfixTag: null,

@@ -15,8 +15,9 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
+
+import { upgradesUtils } from '../lib/upgrades-utils';
 
 import { NoteRow } from './report-row';
 
@@ -73,7 +74,7 @@ export function NotFoundSection({
   if (notes.length === 0) {
     return null;
   }
-  const checked = formatUtils.formatDateToAgo(new Date(report.checkedAt));
+  const checked = upgradesUtils.checkedAgo({ checkedAt: report.checkedAt });
   return (
     <Collapsible
       data-testid="upgrades-not-found"
