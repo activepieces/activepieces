@@ -1,7 +1,12 @@
-import { PieceSelectionMode, PieceSet } from '@activepieces/shared';
+import {
+  isPieceVisible,
+  PieceSelectionMode,
+  PieceSet,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
 import { ComponentProps, useState } from 'react';
+import { toast } from 'sonner';
 
 import {
   AdminSection,
@@ -10,8 +15,14 @@ import {
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import EditableText from '@/components/custom/editable-text';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Switch } from '@/components/ui/switch';
 import { pieceSetMutations } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -143,43 +154,129 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     skipProjectFilter: true,
   });
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
-  const includeNewPieces =
-    pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
+  const mode = pieceSet.config.pieces.mode;
+  const allowedCount = (pieces ?? []).filter((piece) =>
+    isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+  ).length;
+  const blockedCount = (pieces?.length ?? 0) - allowedCount;
 
-  const toggleNewPieces = (include: boolean) => {
+  const setMode = (newMode: PieceSelectionMode) => {
     if (!pieces) return;
-    updateSet({
-      id: pieceSet.id,
-      request: {
-        pieces: pieceSetInclusionUtils.flipSelectionMode({
-          current: pieceSet.config.pieces,
-          mode: include
-            ? PieceSelectionMode.INCLUDE_ALL
-            : PieceSelectionMode.EXCLUDE_ALL,
-          knownPieceNames: pieces.map((piece) => piece.name),
-        }),
+    updateSet(
+      {
+        id: pieceSet.id,
+        request: {
+          pieces: pieceSetInclusionUtils.flipSelectionMode({
+            current: pieceSet.config.pieces,
+            mode: newMode,
+            knownPieceNames: pieces.map((piece) => piece.name),
+          }),
+        },
       },
-    });
+      {
+        onSuccess: () =>
+          toast.success(
+            t(
+              'Current pieces keep their access. Only pieces added later change.',
+            ),
+          ),
+      },
+    );
   };
+
+  const options = [
+    {
+      value: PieceSelectionMode.INCLUDE_ALL,
+      label: t('Allow all, block some'),
+      description: t('Pieces added later show up automatically.'),
+    },
+    {
+      value: PieceSelectionMode.EXCLUDE_ALL,
+      label: t('Block all, allow some'),
+      description: t('Pieces added later stay hidden until you allow them.'),
+    },
+  ];
 
   return (
     <SettingsRow
       title={t('Pieces')}
       value={
-        includeNewPieces
-          ? t('New pieces are allowed')
-          : t('New pieces are blocked')
+        isLoading ? (
+          <Skeleton className="h-4 w-40" />
+        ) : (
+          <PiecesModeSummary
+            mode={mode}
+            allowedCount={allowedCount}
+            blockedCount={blockedCount}
+          />
+        )
       }
     >
-      <Switch
-        {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
-        data-testid="piece-set-include-new-pieces"
-        aria-label={t('Include new pieces')}
-        checked={includeNewPieces}
+      <Select
+        value={mode}
+        onValueChange={(value) =>
+          setMode(
+            value === PieceSelectionMode.INCLUDE_ALL
+              ? PieceSelectionMode.INCLUDE_ALL
+              : PieceSelectionMode.EXCLUDE_ALL,
+          )
+        }
         disabled={isLoading}
-        onCheckedChange={toggleNewPieces}
-      />
+      >
+        <SelectTrigger
+          {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
+          data-testid="piece-set-include-new-pieces"
+          aria-label={t('Pieces')}
+          className="w-auto"
+        >
+          <SelectValue>
+            {options.find((option) => option.value === mode)?.label}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end" className="max-w-80">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              <div className="flex flex-col gap-0.5">
+                <span>{option.label}</span>
+                <span className="text-xs text-gray-11">
+                  {option.description}
+                </span>
+              </div>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </SettingsRow>
+  );
+}
+
+function PiecesModeSummary({
+  mode,
+  allowedCount,
+  blockedCount,
+}: {
+  mode: PieceSelectionMode;
+  allowedCount: number;
+  blockedCount: number;
+}) {
+  if (mode === PieceSelectionMode.INCLUDE_ALL) {
+    return blockedCount === 0
+      ? t('All pieces')
+      : t('All pieces except {count} blocked', { count: blockedCount });
+  }
+  if (allowedCount === 0) {
+    return (
+      <span className="flex flex-col">
+        <span>{t('No pieces allowed')}</span>
+        <span className="text-xs text-gray-11">
+          {t('Builders in these projects see no pieces.')}
+        </span>
+      </span>
+    );
+  }
+  return t(
+    '{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}',
+    { count: allowedCount },
   );
 }
 
