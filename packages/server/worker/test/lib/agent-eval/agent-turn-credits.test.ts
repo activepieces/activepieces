@@ -76,6 +76,27 @@ describe('a turn with many steps', () => {
         expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })
     })
 
+    it('asks a flow-step agent to report once more when it answers without reporting, so its output fields are not left empty', async () => {
+        const capture = vi.fn()
+        const model = searchUntilToldToAnswer({ searches: 1 })
+
+        await runTurn({ search: async () => SEARCH_RESULT, creditsLeft: async () => 100, stepCeiling: null, model, drainsStream: true, completion: capture, phase: 'build' })
+
+        const reportCall = model.doStreamCalls.at(-1)
+        expect(model.doStreamCalls).toHaveLength(3)
+        expect(reportCall?.tools?.map((t) => t.name)).toEqual(['updateTaskStatus'])
+        expect(JSON.stringify(reportCall?.prompt)).toContain('Call updateTaskStatus now')
+        expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })
+    })
+
+    it('does not ask for a report when the agent has no output fields to report', async () => {
+        const model = searchUntilToldToAnswer({ searches: 1 })
+
+        await runTurn({ search: async () => SEARCH_RESULT, creditsLeft: async () => 100, stepCeiling: null, model, drainsStream: true, phase: 'build' })
+
+        expect(model.doStreamCalls).toHaveLength(2)
+    })
+
     it('lets chat finish a long job, since credits, time and context already bound the turn', async () => {
         const search = vi.fn(async () => SEARCH_RESULT)
 

@@ -74,6 +74,9 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     const drainStream = sinks?.drainStream ?? ((result: ReturnType<typeof streamText>) => result.consumeStream())
     const onProgress = sinks?.onProgress ?? (() => {})
     const baseStopCondition = stopWhen ?? isLoopFinished()
+    const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
+    let reportRequested = false
+    const reportAttemptDone: StopCondition<ToolSet> = ({ steps }) => reportRequested && steps.length >= 1
     let creditsExhausted = false
     let paidToolsAffordable = true
     let earlierAttemptToolCalls: ChatToolCall[] = priorToolCalls ?? []
@@ -101,6 +104,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         ...(isNil(stepCeiling) ? [] : [isStepCount(stepCeiling)]),
         creditsRanOut,
         tokenBudgetSpent,
+        reportAttemptDone,
     ]
     const reroutedCallIds = new Set<string>()
     const rawToolOutputs = new Map<string, unknown>()
@@ -183,8 +187,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             // read-only lookups that should run as one parallel burst. Once a build-only tool
             // flips the phase to 'build', thinking comes back on for planning depth.
             const isLastAllowedStep = !isNil(stepCeiling) && steps.length >= stepCeiling - 1
-            const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
-            const forcesCompletion = isLastAllowedStep && reportsStructuredOutput
+            const forcesCompletion = (isLastAllowedStep || reportRequested) && reportsStructuredOutput
             const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep && !forcesCompletion ? 'none' : undefined
             const disableThinking = isFirstStep || phaseState.phase === 'discovery' || forcesCompletion
             const stepModel = isFirstStep && !isNil(fast) ? fast : current()
@@ -198,7 +201,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const toolList = [...activeTools].sort().join()
             toolListPerStep[steps.length] = toolList
             const stepMessages = boundedContext.messages ?? withoutThinkingSignedForOtherTools({ baseMessages: attemptMessages, steps, toolListPerStep, toolList, provider: stepModel.provider })
-            const stepContext = isLastAllowedStep
+            const stepContext = isLastAllowedStep || forcesCompletion
                 ? { messages: [...(stepMessages ?? currentMessages), forcesCompletion ? FINAL_COMPLETION_STEP_MESSAGE : FINAL_STEP_MESSAGE] }
                 : spreadIfDefined('messages', stepMessages)
             lastStepUsedFast = usesFastModel
@@ -364,6 +367,16 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
 
         const endedWithReply = stepEndsWithReply({ text: finalStep.text, toolCallCount: finalStep.toolCalls.length })
         const decision = decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations })
+
+        const reported = toolCalls.some((call) => call.toolName === TASK_COMPLETION_TOOL_NAME)
+        const owesReport = decision === 'finish' && finishReason !== 'length' && reportsStructuredOutput && !reportRequested && !reported && !abortSignal.aborted
+        if (owesReport) {
+            reportRequested = true
+            log.warn({ finishReason }, 'Agent finished without reporting its output fields — asking it to report')
+            accumulatedResponseMessages.push(...stepMessages)
+            llmMessages = [...llmMessages, ...stepMessages]
+            continue
+        }
 
         if (decision === 'finish') {
             accumulatedResponseMessages.push(...stepMessages)
