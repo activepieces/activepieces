@@ -1,5 +1,6 @@
 {
   "Create personalized journeys across all channels with our customer engagement platform.": "Maak gepersonaliseerde ritten over alle kanalen met ons klantengagement platform.",
+  "Connection": "Koppeling",
   "Region": "Regio",
   "Site ID": "Site ID",
   "Tracking API Key": "Tracking API-sleutel",
@@ -39,6 +40,8 @@
   "On a failed request, output the error instead of failing the step.": "Bij een mislukt verzoek de fout als uitvoer geven in plaats van de stap te laten mislukken.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconden wachten op een antwoord. Leeg: tot de flowlimiet (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "3xx-omleidingen volgen in plaats van ze als antwoord terug te geven.",
+  "jane@example.com": "jane@example.com",
+  "purchased": "gekocht",
   "Key-Value Pairs": "Key-Value Paren",
   "JSON": "JSON",
   "GET": "KRIJG",
@@ -63,6 +66,7 @@
   "Only events from this campaign. The ID is in the campaign's URL.": "Alleen gebeurtenissen uit deze campagne. De ID staat in de URL van de campagne.",
   "Only events from this one campaign message (action).": "Alleen gebeurtenissen uit dit ene campagnenbericht (actie).",
   "Only start a run when the recipient's email is at this domain.": "Start alleen een run wanneer het e-mailadres van de ontvanger zich op dit domein bevindt.",
+  "example.com": "example.com",
   "Customer — Subscribed": "Klant — Geabonneerd",
   "Customer — Unsubscribed": "Klant — Uitgeschreven",
   "Customer — Preferences Changed": "Klant — Voorkeuren gewijzigd",

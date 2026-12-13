@@ -1,5 +1,6 @@
 {
   "Automate your complete HR hiring and onboarding workflow. Manage applicants, job openings, interview scheduling, and track progress through hiring stages with real-time webhooks.": "Automatiza tu flujo de trabajo completo de contratación de recursos humanos y de incorporación. Gestiona los solicitantes, aperturas de empleo, programación de entrevistas y seguimiento del progreso a través de las etapas de contratación con webhooks en tiempo real.",
+  "Connection": "Conexión",
   "API Key": "Clave API",
   "Base URL": "URL base",
   "Enter your Fountain API key from Profile > Manage API Keys or Settings > Integrations & API Keys": "Introduzca su clave API fuente desde el perfil > Administrar claves API o ajustes > Integraciones y claves API",

@@ -1,5 +1,6 @@
 {
   "Ethereum Name Service (ENS) is a decentralized naming system on the Ethereum blockchain.": "Ethereum Name Service (ENS) is a decentralized naming system on the Ethereum blockchain.",
+  "API Key": "API Key",
   "*Get your api Key: https://thegraph.com/studio/apikeys": "*Get your api Key: https://thegraph.com/studio/apikeys",
   "List ENS Domains": "List ENS Domains",
   "List the ENS domains for a given address.": "List the ENS domains for a given address.",

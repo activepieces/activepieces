@@ -1,10 +1,10 @@
 {
-  "Look up a connection's credentials while the flow runs": "Look up a connection's credentials while the flow runs",
+  "Look up a connection's credentials while the flow runs": "フローの実行中に接続の認証情報を参照する",
   "Read Connection": "接続を読む",
-  "Get a connection's credentials by its external ID": "Get a connection's credentials by its external ID",
+  "Get a connection's credentials by its external ID": "外部IDから接続の認証情報を取得する",
   "Markdown": "Markdown",
   "Connection External ID": "接続外部ID",
-  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n",
-  "Hover the app icon on the Connections page to copy it.": "Hover the app icon on the Connections page to copy it.",
+  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nフローが使用する接続を実行中にしか把握できない場合、たとえば webhook からの場合にこのステップを使用します。\n\nこのステップはその接続の認証情報を返します。後続のステップで使用するには、そのステップの接続フィールドで **Dynamic value** をオンにして、このステップの出力を挿入します。\n",
+  "Hover the app icon on the Connections page to copy it.": "コピーするには、Connections ページでアプリアイコンにカーソルを合わせてください。",
   "Connections": "Connections"
 }

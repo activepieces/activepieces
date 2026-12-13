@@ -1,4 +1,4 @@
-import { AdminChangeSummary } from '@activepieces/core-utils'
+import { AdminChangeSummary, isNil } from '@activepieces/core-utils'
 import { AgentAbortReason } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { distributedStore } from '../../database/redis-connections'
@@ -158,6 +158,11 @@ async function getPendingGates({ conversationId }: { conversationId: string }): 
     return Object.values(await readPendingGates({ conversationId }))
 }
 
+async function getActiveGate({ conversationId, activeRunId }: { conversationId: string, activeRunId: string | null }): Promise<PendingGate | null> {
+    const gates = await getPendingGates({ conversationId })
+    return gates.find((gate) => isNil(gate.runId) || isNil(activeRunId) || gate.runId === activeRunId) ?? null
+}
+
 async function conversationIdForGate({ gateId }: { gateId: string }): Promise<string | null> {
     return distributedStore.get<string>(`${PENDING_GATE_PREFIX}gate:${gateId}`)
 }
@@ -180,6 +185,7 @@ export const agentApprovalGate = {
     getSelectedConnection,
     storePendingGate,
     getPendingGates,
+    getActiveGate,
     conversationIdForGate,
     clearPendingGate,
 }

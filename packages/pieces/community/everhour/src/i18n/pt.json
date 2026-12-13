@@ -1,5 +1,6 @@
 {
   "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.": "Software de rastreamento de tempo que se integra nas ferramentas de gerenciamento de projetos para rastrear horários faturáveis, definir orçamentos e monitorar gastos.",
+  "API Key": "Chave de API",
   "You can find your API key by going to **Settings -> API** in Everhour.": "Você pode encontrar a sua chave de API indo para **Configurações -> API** no Everhora.",
   "Create Task": "Criar tarefa",
   "Start Timer": "Iniciar Temporizador",
@@ -18,8 +19,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The ID of the project to create the task in.": "O ID do projeto para criar a tarefa.",
   "The name of the task.": "O nome da tarefa.",

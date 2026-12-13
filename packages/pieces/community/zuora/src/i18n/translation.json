@@ -1,5 +1,6 @@
 {
   "Cloud-based subscription management platform that enables businesses to launch and monetize subscription services.": "Cloud-based subscription management platform that enables businesses to launch and monetize subscription services.",
+  "Connection": "Connection",
   "Client ID": "Client ID",
   "Client Secret": "Client Secret",
   "Environment": "Environment",
@@ -36,5 +37,13 @@
   "Provide YYYY-MM-DD format.": "Provide YYYY-MM-DD format.",
   "i.e. StealthCo Premium": "i.e. StealthCo Premium",
   "Draft": "Draft",
-  "Posted": "Posted"
+  "Posted": "Posted",
+  "Product Rate Plan Charge ID": "Product Rate Plan Charge ID",
+  "Amount": "Amount",
+  "Description": "Description",
+  "Purchase Order Number": "Purchase Order Number",
+  "Quantity": "Quantity",
+  "Service Start Date": "Service Start Date",
+  "Service End Date": "Service End Date",
+  "The ID of the product rate plan charge that the invoice item is created from.You can use `Find Product Rate Plan` action to search associate rate plan charge.": "The ID of the product rate plan charge that the invoice item is created from.You can use `Find Product Rate Plan` action to search associate rate plan charge."
 }

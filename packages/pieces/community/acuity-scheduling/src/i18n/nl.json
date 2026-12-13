@@ -1,4 +1,5 @@
 {
+  "Connection": "Koppeling",
   "Add Blocked Off Time": "Geblokkeerde Tijd toevoegen",
   "Create Appointment": "Nieuwe afspraak",
   "Create Client": "Client aanmaken",
@@ -91,6 +92,12 @@
   "On a failed request, output the error instead of failing the step.": "Bij een mislukt verzoek de fout als uitvoer geven in plaats van de stap te laten mislukken.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconden wachten op een antwoord. Leeg: tot de flowlimiet (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "3xx-omleidingen volgen in plaats van ze als antwoord terug te geven.",
+  "America/New_York": "America/New_York",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "SPRING10": "SPRING10",
   "Scheduled": "Gepland",
   "Canceled": "Geannuleerd",
   "Scheduled and Canceled": "Gepland en geannuleerd",

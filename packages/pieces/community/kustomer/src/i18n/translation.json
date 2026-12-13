@@ -1,5 +1,6 @@
 {
   "Create and manage Kustomer customers, conversations, and custom objects.": "Create and manage Kustomer customers, conversations, and custom objects.",
+  "API Token": "API Token",
   "Authenticate using a Kustomer API token.\n\nPaste a private Kustomer API token with access to customers, conversations, and KObjects.": "Authenticate using a Kustomer API token.\n\nPaste a private Kustomer API token with access to customers, conversations, and KObjects.",
   "Create Customer": "Create Customer",
   "Create Conversation": "Create Conversation",

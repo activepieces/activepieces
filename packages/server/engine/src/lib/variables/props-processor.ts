@@ -153,6 +153,10 @@ const validateProperty = (property: PieceProperty, value: unknown, originalValue
         return []
     }
 
+    if (property.type === PropertyType.OBJECT && !isNil(originalValue) && isNil(value) && !(typeof originalValue === 'string' && originalValue.trim() === '')) {
+        return [`Expected object, received: ${typeof originalValue === 'string' ? originalValue : JSON.stringify(originalValue)}`]
+    }
+
     if (!property.required && isNil(value)) {
         return []
     }
