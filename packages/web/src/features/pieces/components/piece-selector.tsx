@@ -10,7 +10,6 @@ import {
   SuggestionType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { CheckCircle2Icon, LayoutGridIcon, PuzzleIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -25,6 +24,7 @@ import { PieceSelectorTabType } from '../stores/piece-selector-tabs-provider';
 import { StepMetadataWithSuggestions } from '../types';
 import { pieceSelectorCustomization } from '../utils/piece-selector-customization';
 import { pieceSelectorPreviewUtils } from '../utils/piece-selector-preview-utils';
+import { stepUtils } from '../utils/step-utils';
 
 import { PieceIcon } from './piece-icon';
 import {
@@ -60,7 +60,10 @@ export const PieceSelector = ({
   });
 
   const tabs = pieceSelectorCustomization.buildResolvedTabs({
-    availableBuiltinTabs: getBuiltinTabs(),
+    availableBuiltinTabs: pieceSelectorCustomization.getBuiltinTabs({
+      includeAiAndAgents: true,
+      includeApprovals: true,
+    }),
     config,
     includeHidden: !!edit,
   });
@@ -77,7 +80,10 @@ export const PieceSelector = ({
       new Map(
         (allPieces ?? []).map((piece) => [
           piece.name,
-          pieceSelectorPreviewUtils.pieceToStep(piece),
+          stepUtils.mapPieceToMetadataWithSuggestions({
+            piece,
+            type: 'action',
+          }),
         ]),
       ),
     [allPieces],
@@ -241,7 +247,7 @@ const StepDetails = ({
           </span>
           {isPiece && pieceModel && (
             <span className="text-xs text-gray-11">
-              {t('{count, plural, =1 {1 action} other {# actions}}', {
+              {t('pieceActionCount', {
                 count: actions.length,
               })}
             </span>
@@ -291,36 +297,6 @@ const SelectorSkeleton = () => (
 
 function stepKey(step: StepMetadataWithSuggestions): string {
   return 'pieceName' in step ? step.pieceName : step.type;
-}
-
-function getBuiltinTabs() {
-  return [
-    {
-      value: PieceSelectorTabType.EXPLORE,
-      name: t('Explore'),
-      icon: <LayoutGridIcon className="size-5" />,
-    },
-    {
-      value: PieceSelectorTabType.AI_AND_AGENTS,
-      name: t('AI & Agents'),
-      icon: pieceSelectorCustomization.renderIcon('Sparkles'),
-    },
-    {
-      value: PieceSelectorTabType.APPS,
-      name: t('Apps'),
-      icon: <PuzzleIcon className="size-5" />,
-    },
-    {
-      value: PieceSelectorTabType.UTILITY,
-      name: t('Utility'),
-      icon: pieceSelectorCustomization.renderIcon('Wrench'),
-    },
-    {
-      value: PieceSelectorTabType.APPROVALS,
-      name: t('Approvals'),
-      icon: <CheckCircle2Icon className="size-5" />,
-    },
-  ];
 }
 
 type PieceSelectorProps = {

@@ -203,6 +203,31 @@ const buildResolvedTabs = ({
   return [...resolved, ...appendedBuiltins];
 };
 
+const getBuiltinTabs = ({
+  includeAiAndAgents,
+  includeApprovals,
+}: {
+  includeAiAndAgents: boolean;
+  includeApprovals: boolean;
+}): DefaultBuiltinTab[] =>
+  [
+    PieceSelectorTabType.EXPLORE,
+    PieceSelectorTabType.AI_AND_AGENTS,
+    PieceSelectorTabType.APPS,
+    PieceSelectorTabType.UTILITY,
+    PieceSelectorTabType.APPROVALS,
+  ]
+    .filter(
+      (tab) =>
+        (includeAiAndAgents || tab !== PieceSelectorTabType.AI_AND_AGENTS) &&
+        (includeApprovals || tab !== PieceSelectorTabType.APPROVALS),
+    )
+    .map((tab) => ({
+      value: tab,
+      name: t(BUILTIN_TAB_DISPLAY[tab].defaultLabel),
+      icon: renderIcon(BUILTIN_TAB_DISPLAY[tab].defaultIconKey),
+    }));
+
 const BUILTIN_TAB_DISPLAY: Record<
   string,
   { defaultLabel: string; defaultIconKey: string }
@@ -273,6 +298,7 @@ export const pieceSelectorCustomization = {
   getCustomTab,
   getDefaultTabConfigs,
   getBuiltinTabDisplay,
+  getBuiltinTabs,
   getTabName,
   getTabPieceNames,
   getRandomIconKey,

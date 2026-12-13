@@ -28,6 +28,7 @@ import {
   PrimitiveStepMetadata,
   StepMetadata,
   StepMetadataWithActionOrTriggerOrAgentDisplayName,
+  StepMetadataWithSuggestions,
 } from '../types';
 
 export const stepUtils = {
@@ -133,6 +134,19 @@ export const stepUtils = {
       categories: piece.categories ?? [],
       packageType: piece.packageType,
       auth: piece.auth,
+    };
+  },
+  mapPieceToMetadataWithSuggestions({
+    piece,
+    type,
+  }: {
+    piece: PieceMetadataModelSummary;
+    type: 'action' | 'trigger';
+  }): StepMetadataWithSuggestions {
+    return {
+      ...stepUtils.mapPieceToMetadata({ piece, type }),
+      suggestedActions: piece.suggestedActions,
+      suggestedTriggers: piece.suggestedTriggers,
     };
   },
   getAgentRunId(output: StepOutput | StepRunResponse | undefined | null) {
