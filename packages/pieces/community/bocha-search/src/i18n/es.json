@@ -1,5 +1,6 @@
 {
   "Web search API for AI agents, providing real-time web pages, images, and news.": "API de búsqueda web para agentes de IA, que proporciona páginas web, imágenes y noticias en tiempo real.",
+  "API Key": "Clave API",
   "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n": "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n",
   "Web Search": "Búsqueda web",
   "Custom API Call": "Llamada API personalizada",
@@ -17,8 +18,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Follow redirects",
   "The search query.": "La consulta de búsqueda.",
   "Filter results by time range. Defaults to no limit.": "Filtrar resultados por rango de tiempo. Por defecto sin límite.",

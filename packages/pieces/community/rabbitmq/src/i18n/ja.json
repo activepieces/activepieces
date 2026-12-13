@@ -11,7 +11,7 @@
   "Virtual host name. Leave empty for the default \"/\".": "仮想ホスト名。デフォルトの \"/\" を使う場合は空欄のままにしてください。",
   "Connect with TLS. Most hosted brokers require this.": "TLS で接続します。ホスト型ブローカーの多くではこれが必要です。",
   "Optional. Base URL of the RabbitMQ Management plugin (for example http://localhost:15672). Uses the same username and password.": "省略可能。RabbitMQ Management プラグインのベース URL（例: http://localhost:15672）。同じユーザー名とパスワードを使用します。",
-  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.",
+  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "AMQP 経由で RabbitMQ ブローカーに接続します。AI エージェントがキュー、交換機、およびバインディングを一覧表示できるように、Management API URL を追加してください。",
   "Send Message to Exchange": "sendMessageToExchange",
   "Send Message to Queue": "sendMessageToQueue",
   "Publish to Queue": "キューに公開",

@@ -1,4 +1,5 @@
 {
+  "API Key": "API 密钥",
   "You can obtain API key from [Account Settings](https://comfy.icu/account).": "您可以从[账户设置](https://comfy.icu/account)获取 API 密钥。",
   "Get Run Output": "获取运行输出",
   "Get Run Status": "获取运行状态",

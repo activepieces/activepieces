@@ -1,10 +1,12 @@
 {
+  "Connection": "Conexão",
   "Website URL": "URL do site",
   "Username": "Usuário:",
   "Password": "Senha",
   "Your site's address, without a trailing slash.": "O endereço do seu site, sem uma barra no final.",
   "The Drupal user Activepieces signs in as.": "O usuário do Drupal como o Activepieces entra.",
   "That user's password.": "A senha desse usuário.",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\nConecte-se com uma conta de usuário do Drupal via JSON:API.\n\n1. No seu site, habilite os módulos **JSON:API** e **HTTP Basic Authentication** (ambos vêm com o núcleo do Drupal).\n2. Crie um usuário para o Activepieces e conceda a ele as permissões de que seus fluxos precisam.\n3. Insira abaixo o endereço do seu site e o nome de usuário e a senha desse usuário.\n\nA ação Call Service e os gatilhos também precisam do módulo [Drupal Orchestration](https://www.drupal.org/project/orchestration).\n",
   "Call Service": "Serviço de chamada",
   "Create Entity": "Criar entidade",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "Máximo de entidades a retornar. 0 retorna todas.",
   "Find it in the entity's JSON:API URL or a List Entities result.": "Encontre isso na URL JSON:API da entidade ou em um resultado de List Entities.",
   "Empty fields keep their value; switches are always sent, on or off.": "Campos vazios mantêm seu valor; switches são sempre enviados, ligados ou desligados.",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "TODOS",
   "Published": "Publicado",
   "Unpublished": "Não publicado",
@@ -64,5 +67,7 @@
   "Poll Name": "Nome da pesquisa",
   "Webhook Name": "Nome Webhook",
   "A unique name; use the same one in your site's ECA poll event.": "Um nome único; use o mesmo na ocorrência de poll ECA do seu site.",
-  "A unique name; ECA on your site lists it among its webhooks.": "Um nome único; o ECA no seu site o lista entre seus webhooks."
+  "A unique name; ECA on your site lists it among its webhooks.": "Um nome único; o ECA no seu site o lista entre seus webhooks.",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }
