@@ -222,7 +222,7 @@ jobs:
     needs: add-release
     if: ${{ !cancelled() && needs.add-release.outputs.release == 'true' }}
     concurrency:
-      group: release-notes-sync
+      group: release-notes-sync-${{ github.event.release.tag_name || inputs.tag }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     environment: release-feed
@@ -259,8 +259,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun tools/scripts/release-feed.ts release-body --tag "$TAG"
 
-      - name: Notify Discord on failure
-        if: failure()
+      - name: Notify Discord on failure or cancel
+        if: failure() || cancelled()
         env:
           WEBHOOK: ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

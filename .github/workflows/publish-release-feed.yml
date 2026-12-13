@@ -7,6 +7,8 @@ on:
     paths:
       - releases.json
       - docs/install/reference/releases/**
+  schedule:
+    - cron: '0 6 * * *'
   workflow_dispatch:
     inputs:
       sync-all-release-bodies:
@@ -24,7 +26,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'activepieces/activepieces'
+    if: github.repository == 'activepieces/activepieces' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     environment: release-feed
     steps:
@@ -66,13 +68,14 @@ jobs:
 
   release-bodies:
     needs: publish
-    if: ${{ !cancelled() && github.repository == 'activepieces/activepieces' && (github.event_name == 'push' || inputs.sync-all-release-bodies) }}
+    if: ${{ !cancelled() && github.repository == 'activepieces/activepieces' && (github.event_name != 'workflow_dispatch' || inputs.sync-all-release-bodies) }}
     concurrency:
       group: release-notes-sync
       cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: release-feed
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Checkout
@@ -100,21 +103,23 @@ jobs:
       - name: Put the written release notes at the top of the GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            bun tools/scripts/release-feed.ts release-body --changed-from "$BEFORE" --changed-to "$AFTER"
-          else
-            bun tools/scripts/release-feed.ts release-body --all
-          fi
+        run: bun tools/scripts/release-feed.ts release-body --all
 
-      - name: Notify Discord on failure
-        if: failure()
+      - name: Notify Discord on failure or cancel
+        if: failure() || cancelled()
         env:
+          GH_TOKEN: ${{ github.token }}
           WEBHOOK: ${{ secrets.DISCORD_ON_CALL_WEBHOOK }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CANCELLED: ${{ cancelled() }}
         run: |
+          if [ "$CANCELLED" = "true" ]; then
+            LATEST="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow publish-release-feed.yml --branch main --limit 1 --json databaseId --jq '.[0].databaseId' || true)"
+            if [ -n "$LATEST" ] && [ "$LATEST" != "$GITHUB_RUN_ID" ]; then
+              echo "Cancelled by a newer run ($LATEST), which syncs every release body from the tip of main."
+              exit 0
+            fi
+          fi
           jq -n --arg url "$RUN_URL" \
-            '{content: "⚠️ **Publish Release Feed: GitHub Release bodies not updated** ⚠️\n\n**Action URL:** \($url)\n\nThe release feed is not affected. Some written release notes are not at the top of their GitHub Release; the log names them. Rerun this job, or run the workflow with sync-all-release-bodies."}' \
+            '{content: "⚠️ **Publish Release Feed: GitHub Release bodies not updated** ⚠️\n\n**Action URL:** \($url)\n\nThe release feed is not affected. Some written release notes are not at the top of their GitHub Release; the log names them. Rerun this job, or wait for the daily sync at 06:00 UTC."}' \
             | curl --fail --silent --show-error -H "Content-Type: application/json" -X POST -d @- "$WEBHOOK"

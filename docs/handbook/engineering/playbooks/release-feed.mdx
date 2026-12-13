@@ -51,7 +51,7 @@ The feed republishes on merge, and within the hour instances stop offering that 
 
 Same file, body below the front-matter. It can be added or edited after the release is out; the feed republishes on merge.
 
-The same text also appears at the top of the GitHub Release, above release-drafter's PR list, between `<!-- written-notes:start -->` and `<!-- written-notes:end -->`. It is put there when the release is published and updated whenever the file changes on `main`; deleting the file removes it. Edit the file, not the release page: the next sync overwrites anything between the markers. To backfill every release, run **Actions → Publish Release Feed → Run workflow** on `main` with **sync-all-release-bodies** ticked.
+The same text also appears at the top of the GitHub Release, above release-drafter's PR list, between `<!-- written-notes:start -->` and `<!-- written-notes:end -->`. It is put there when the release is published, and every push to `main` that touches the release notes and a daily run at 06:00 UTC sync every release again (unchanged bodies are left alone); deleting the file removes it. Edit the file, not the release page: the next sync overwrites anything between the markers. To backfill every release, run **Actions → Publish Release Feed → Run workflow** on `main` with **sync-all-release-bodies** ticked.
 
 ### System Health shows "Feed signature invalid"
 
