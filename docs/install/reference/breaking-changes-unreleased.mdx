@@ -8,6 +8,24 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
+
+**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except that field definitions and page numbers are now checked before the request, the same way Create Extraction checks them. A definition Extracta.ai cannot use now fails with an error that names the field, instead of being sent. For example: an Object or Array of Objects field whose properties are an empty list, a nested property without a key, duplicate nested keys, nesting deeper than 5 levels, or a Page From below 1.
+
+#### What you need to do
+
+If an AI agent or MCP setup called Extract File Data as a tool, switch it to Create Extraction and Upload File. If an Extract File Data step has an Object or Array of Objects field whose properties are an empty list, add its properties or remove the field.
+
+#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret and start one run per file
+
+Both triggers now have a required **Webhook Secret Key** field and check the signature of every delivery against it. Before, they accepted deliveries with no signature, and checked signed ones against the API key instead of the webhook secret.
+
+Each file in a delivery now starts its own run, and the run's output is that file (`extractionId`, `fileId`, `status`, `result`, …) instead of the delivery's list of files. A repeated delivery of the same file within 15 minutes is skipped.
+
+#### What you need to do
+
+Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries. In later steps, change fields mapped from the trigger's list (for example `trigger[0].fileId`) to the file's own fields (`trigger.fileId`).
+
 #### Fathom Analytics 0.2.0: Get Aggregation is builder only, Create Event sets the event currency, and some saved inputs now fail
 
 - **Get Aggregation** is now available only in the flow builder. AI agents and MCP clients use the new **Get Pageview Stats** and **Get Event Stats** actions instead.

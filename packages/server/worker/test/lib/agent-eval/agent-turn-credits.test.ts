@@ -60,7 +60,7 @@ describe('a turn with many steps', () => {
         expect(turn.uiParts.at(-1)?.type).toBe(PersistedAgentPartType.TEXT)
     })
 
-    it('makes a flow-step agent report its structured output on the last step, so the flow still gets a result', async () => {
+    it('makes a flow-step agent report its structured output on the last step without forcing the tool, which Sonnet and Opus 5.5 reject', async () => {
         const capture = vi.fn()
         const model = searchUntilToldToAnswer({ searches: 10 })
 
@@ -68,7 +68,9 @@ describe('a turn with many steps', () => {
 
         const thinkingPerCall = model.doStreamCalls.map((call) => JSON.stringify(call.providerOptions).includes('"enabled"'))
         const lastCall = model.doStreamCalls.at(-1)
-        expect(lastCall?.toolChoice).toEqual({ type: 'tool', toolName: 'updateTaskStatus' })
+        expect(lastCall?.toolChoice?.type).not.toBe('tool')
+        expect(lastCall?.tools?.map((t) => t.name)).toEqual(['updateTaskStatus'])
+        expect(JSON.stringify(lastCall?.prompt)).toContain('Call updateTaskStatus now')
         expect(thinkingPerCall.slice(1, -1).every(Boolean)).toBe(true)
         expect(thinkingPerCall.at(-1)).toBe(false)
         expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })
@@ -150,14 +152,15 @@ function alwaysSearchingModel({ usage = USAGE }: { usage?: typeof USAGE } = {}):
 function searchUntilToldToAnswer({ searches }: { searches: number }): MockLanguageModelV3 {
     let calls = 0
     return new MockLanguageModelV3({
-        doStream: async ({ toolChoice }) => {
+        doStream: async ({ toolChoice, tools }) => {
             calls++
             const answers = toolChoice?.type === 'none' || calls > searches
-            if (toolChoice?.type === 'tool') {
+            const onlyTool = tools?.length === 1 ? tools[0] : undefined
+            if (!isNil(onlyTool) && onlyTool.name !== 'ap_web_search') {
                 return {
                     stream: convertArrayToReadableStream([
                         { type: 'stream-start' as const, warnings: [] },
-                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: toolChoice.toolName, input: '{"output":{"summary":"partial"}}' },
+                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: onlyTool.name, input: '{"output":{"summary":"partial"}}' },
                         { type: 'finish' as const, finishReason: 'tool-calls' as const, usage: USAGE },
                     ]),
                 }

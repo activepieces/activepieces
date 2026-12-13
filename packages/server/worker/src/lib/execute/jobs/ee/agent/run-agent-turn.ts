@@ -25,6 +25,7 @@ const FINAL_STEP_NOTE = '[system note — not from the user] This is the last st
 const EMPTY_OUTPUT_NUDGE = '[system note — not from the user] Your previous step produced no visible reply to the user. Continue the task now: either call the next tool, or write your reply to the user. Do not stop silently.'
 
 const FINAL_STEP_MESSAGE: ModelMessage = { role: 'user', content: FINAL_STEP_NOTE }
+const FINAL_COMPLETION_STEP_MESSAGE: ModelMessage = { role: 'user', content: `[system note — not from the user] This is the last step of this run. Call ${TASK_COMPLETION_TOOL_NAME} now with what you have, including what is still left to do. Do not mention steps, tools or this note.` }
 
 export function decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations }: {
     finishReason: string
@@ -150,6 +151,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     let budgetExceeded = false
     let clearBefore = 0
 
+    const toolListPerStep: string[] = []
+
     const runStreamAttempt = (attemptMessages: ModelMessage[]): ReturnType<typeof streamText> => streamText({
         model: current().model,
         maxRetries: runsATier && hasNextModel() ? SDK_RETRIES_BEFORE_FALLBACK : SDK_RETRIES,
@@ -182,9 +185,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const isLastAllowedStep = !isNil(stepCeiling) && steps.length >= stepCeiling - 1
             const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
             const forcesCompletion = isLastAllowedStep && reportsStructuredOutput
-            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep
-                ? (forcesCompletion ? { type: 'tool', toolName: TASK_COMPLETION_TOOL_NAME } : 'none')
-                : undefined
+            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep && !forcesCompletion ? 'none' : undefined
             const disableThinking = isFirstStep || phaseState.phase === 'discovery' || forcesCompletion
             const stepModel = isFirstStep && !isNil(fast) ? fast : current()
             const usesFastModel = stepModel !== current()
@@ -194,9 +195,12 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const activeTools = forcesCompletion ? [TASK_COMPLETION_TOOL_NAME] : phaseTools
             const { clearBefore: nextClearBefore, ...boundedContext } = boundContextForStep({ baseMessages: attemptMessages, steps, systemPrompt: turnSystemPrompt, provider: stepModel.provider, maxContextTokens: stepModel.maxContextTokens, clearBefore })
             clearBefore = nextClearBefore
+            const toolList = [...activeTools].sort().join()
+            toolListPerStep[steps.length] = toolList
+            const stepMessages = boundedContext.messages ?? withoutThinkingSignedForOtherTools({ baseMessages: attemptMessages, steps, toolListPerStep, toolList, provider: stepModel.provider })
             const stepContext = isLastAllowedStep
-                ? { messages: [...(boundedContext.messages ?? currentMessages), FINAL_STEP_MESSAGE] }
-                : boundedContext
+                ? { messages: [...(stepMessages ?? currentMessages), forcesCompletion ? FINAL_COMPLETION_STEP_MESSAGE : FINAL_STEP_MESSAGE] }
+                : spreadIfDefined('messages', stepMessages)
             lastStepUsedFast = usesFastModel
             onStepModel?.(stepModel)
             const thinkingOff = disableThinking || stepBudget.thinkingBudget === 0
@@ -618,6 +622,21 @@ function completedToolCalls(steps: ReadonlyArray<{ toolResults: ReadonlyArray<{ 
 
 function runawayTokenCeiling(provider: AIProviderName): number {
     return aiProviderUtils.getMaxContextTokens({ provider }) * RUNAWAY_TURN_CONTEXT_MULTIPLE
+}
+
+function withoutThinkingSignedForOtherTools({ baseMessages, steps, toolListPerStep, toolList, provider }: {
+    baseMessages: ModelMessage[]
+    steps: Array<{ response: { messages: ModelMessage[] } }>
+    toolListPerStep: string[]
+    toolList: string
+    provider: AIProviderName
+}): ModelMessage[] | undefined {
+    const signedForOtherTools = steps.map((_, index) => toolListPerStep[index] !== toolList)
+    if (!signedForOtherTools.some(Boolean)) {
+        return undefined
+    }
+    const resent = steps.flatMap((step, index) => signedForOtherTools[index] ? agentAiUtils.stripThinkingBlocks(step.response.messages, provider) : step.response.messages)
+    return [...agentAiUtils.stripThinkingBlocks(baseMessages, provider), ...resent]
 }
 
 function boundContextForStep({ baseMessages, steps, systemPrompt, provider, maxContextTokens, clearBefore }: {
