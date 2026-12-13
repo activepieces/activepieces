@@ -246,6 +246,21 @@ describe('polling', () => {
     expect(data.get(key)).toBe(50);
   });
 
+  it.each([
+    ['new entry', newEntry, 'clockodo_new_entry_last_id', { entries: [{ id: 41 }, { id: 50 }], paging: { count_pages: 1 } }],
+    ['new absence', newAbsence, 'clockodo_new_absence_last_id', { data: [{ id: 41 }, { id: 50 }] }],
+  ])('%s takes over the checkpoint of the previous version on upgrade, so items waiting at the upgrade still fire', async (_label, trigger, key, body) => {
+    const { store, data } = memoryStore();
+    data.set('lastItem', 40);
+    sendRequest.mockResolvedValue(ok(body));
+    await call({ hook: trigger.onEnable, context: triggerContext({ store, isRepublish: true }) });
+    expect(data.get(key)).toBe(40);
+    expect(data.has('lastItem')).toBe(false);
+    expect(sendRequest).not.toHaveBeenCalled();
+    const fired = await call({ hook: trigger.run, context: triggerContext({ store }) });
+    expect(fired).toEqual([expect.objectContaining({ id: 41 }), expect.objectContaining({ id: 50 })]);
+  });
+
   it('new entry reads 1000 entries per page and explains a window that is too large', async () => {
     const { store } = memoryStore();
     sendRequest.mockResolvedValue(ok({ entries: [{ id: 1 }], paging: { count_pages: 500 } }));

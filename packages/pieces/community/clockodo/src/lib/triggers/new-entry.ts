@@ -1,5 +1,5 @@
-import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
-import { makeClient, newestFirst, pollNewById } from '../common';
+import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoRequests } from '../common/requests';
 import { clockodoOutputSchemas } from '../common/output-schemas';
@@ -63,7 +63,7 @@ export default createTrigger({
     users_name: 'Jane Doe',
   },
   onEnable: async (context) => {
-    if (context.isRepublish && !isNil(await context.store.get<number>(STORE_KEY))) {
+    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish })) {
       return;
     }
     const items = await fetchWindow(makeClient(context.auth.props));

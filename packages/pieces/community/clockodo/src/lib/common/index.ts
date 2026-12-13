@@ -237,6 +237,30 @@ export function deletedResult(id: number): { success: true; id: number } {
   return { success: true, id };
 }
 
+const LEGACY_POLLING_KEY = 'lastItem';
+
+export async function keepStoredCheckpoint({
+  store,
+  storeKey,
+  isRepublish,
+}: {
+  store: Store;
+  storeKey: string;
+  isRepublish: boolean | undefined;
+}): Promise<boolean> {
+  const stored = await store.get<number>(storeKey);
+  if (!isNil(stored)) {
+    return isRepublish === true;
+  }
+  const legacy = await store.get<unknown>(LEGACY_POLLING_KEY);
+  if (typeof legacy !== 'number' || !Number.isSafeInteger(legacy)) {
+    return false;
+  }
+  await store.put(storeKey, legacy);
+  await store.delete(LEGACY_POLLING_KEY);
+  return true;
+}
+
 export async function pollNewById<T extends { id: number }>({
   store,
   storeKey,

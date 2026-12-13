@@ -1,5 +1,5 @@
-import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
-import { currentYear, makeClient, newestFirst, pollNewById } from '../common';
+import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { currentYear, makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoOutputSchemas } from '../common/output-schemas';
 import { Absence } from '../common/models/absence';
@@ -50,7 +50,7 @@ export default createTrigger({
     approved_by: null,
   },
   onEnable: async (context) => {
-    if (context.isRepublish && !isNil(await context.store.get<number>(STORE_KEY))) {
+    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish })) {
       return;
     }
     const items = await fetchAbsences(makeClient(context.auth.props));
