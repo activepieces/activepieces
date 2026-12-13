@@ -13,7 +13,8 @@ import { projectLimitsService } from '../../ee/projects/project-plan/project-pla
 import { gitRepoService } from '../../ee/projects/project-release/git-sync/git-sync.service'
 import { networkUtils } from '../../helper/network-utils'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
-import { CROSS_PROJECT_MAX_PAGE_SIZE, projectAccess } from '../../project/project-access'
+import { crossProjectPage } from '../../project/cross-project-page'
+import { projectAccess } from '../../project/project-access'
 import { userService } from '../../user/user-service'
 import { migrateFlowVersionTemplate } from '../flow-version/migrations'
 import { editorSession } from './editor-session'
@@ -110,13 +111,12 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
         if (projectIds.length === 0) {
             return paginationHelper.createPage([], null)
         }
-        const requestedLimit = request.query.limit ?? DEFAULT_PAGE_SIZE
         const page = await flowService(request.log).list({
             projectIds,
             folderId: request.query.folderId,
             folderIds: request.query.folderIds,
             cursorRequest: request.query.cursor ?? null,
-            limit: isCrossProject ? Math.min(requestedLimit, CROSS_PROJECT_MAX_PAGE_SIZE) : requestedLimit,
+            limit: isCrossProject ? crossProjectPage.size(request.query.limit) : request.query.limit ?? DEFAULT_PAGE_SIZE,
             status: request.query.status,
             name: request.query.name,
             versionState: request.query.versionState,

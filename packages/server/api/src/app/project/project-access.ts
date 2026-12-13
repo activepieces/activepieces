@@ -41,8 +41,6 @@ function isVisibleToUser({ project, userId }: { project: Project, userId: string
     return project.type !== ProjectType.PERSONAL || project.ownerId === userId
 }
 
-export const CROSS_PROJECT_MAX_PAGE_SIZE = 1000
-
 type ProjectAccess = {
     listReadable(params: ListReadableParams): Promise<Project[]>
     listReadableIds(params: ListReadableParams): Promise<string[]>

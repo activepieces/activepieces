@@ -8,7 +8,8 @@ import { securityAccess } from '../../core/security/authorization/fastify-securi
 import { gitRepoService } from '../../ee/projects/project-release/git-sync/git-sync.service'
 import { editorSession } from '../../flows/flow/editor-session'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
-import { CROSS_PROJECT_MAX_PAGE_SIZE, projectAccess } from '../../project/project-access'
+import { crossProjectPage } from '../../project/cross-project-page'
+import { projectAccess } from '../../project/project-access'
 import { userService } from '../../user/user-service'
 import { recordSideEffects } from '../record/record-side-effects'
 import { recordService } from '../record/record.service'
@@ -44,11 +45,10 @@ export const tablesController: FastifyPluginAsyncZod = async (fastify) => {
         if (projectIds.length === 0) {
             return paginationHelper.createPage([], null)
         }
-        const requestedLimit = request.query.limit ?? DEFAULT_PAGE_SIZE
         return tableService.list({
             projectIds,
             cursor: request.query.cursor,
-            limit: isCrossProject ? Math.min(requestedLimit, CROSS_PROJECT_MAX_PAGE_SIZE) : requestedLimit,
+            limit: isCrossProject ? crossProjectPage.size(request.query.limit) : request.query.limit ?? DEFAULT_PAGE_SIZE,
             name: request.query.name,
             externalIds: request.query.externalIds,
             folderId: request.query.folderId,
