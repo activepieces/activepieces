@@ -180,6 +180,10 @@ export const PieceSelector = ({
                   key={stepKey(selectedStep)}
                   step={selectedStep}
                   pieceSetConfig={previewPieceSet?.config ?? null}
+                  onlySuggestedActions={
+                    !searching &&
+                    activeTab?.type === PieceSelectorTabType.APPROVALS
+                  }
                 />
               )}
             </div>
@@ -193,9 +197,11 @@ export const PieceSelector = ({
 const StepDetails = ({
   step,
   pieceSetConfig,
+  onlySuggestedActions,
 }: {
   step: StepMetadataWithSuggestions;
   pieceSetConfig: PieceSetConfig | null;
+  onlySuggestedActions: boolean;
 }) => {
   const isPiece =
     step.type === FlowActionType.PIECE || step.type === FlowTriggerType.PIECE;
@@ -205,11 +211,17 @@ const StepDetails = ({
     enabled: isPiece,
   });
   const actions = pieceModel
-    ? Object.values(pieceModel.actions).filter((action) =>
-        isComponentVisible({
-          selected: pieceSetConfig?.selectedActions[pieceName],
-          name: action.name,
-        }),
+    ? Object.values(pieceModel.actions).filter(
+        (action) =>
+          isComponentVisible({
+            selected: pieceSetConfig?.selectedActions[pieceName],
+            name: action.name,
+          }) &&
+          (!onlySuggestedActions ||
+            ('suggestedActions' in step
+              ? step.suggestedActions ?? []
+              : []
+            ).some(({ name }) => name === action.name)),
       )
     : [];
 

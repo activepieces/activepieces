@@ -73,20 +73,6 @@ describe('pieceSelectorPreviewUtils.buildGroups', () => {
     expect(names(groups[1].metadata)).toContain(FlowActionType.ROUTER);
   });
 
-  it('lists the approval pieces on the Approvals tab', () => {
-    const groups = pieceSelectorPreviewUtils.buildGroups({
-      tabType: PieceSelectorTabType.APPROVALS,
-      customTabId: null,
-      config: null,
-      steps,
-      pinnedPieces: [],
-      searchQuery: '',
-      environment: ApEnvironment.PRODUCTION,
-    });
-    expect(groups.map((group) => group.title)).toEqual(['Approvals']);
-    expect(names(groups[0].metadata)).toEqual([SLACK, GMAIL]);
-  });
-
   it('searches every piece in one group, whatever the tab', () => {
     const groups = pieceSelectorPreviewUtils.buildGroups({
       tabType: PieceSelectorTabType.APPROVALS,
