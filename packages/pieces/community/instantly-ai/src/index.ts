@@ -1,4 +1,4 @@
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 
 import { createCampaignAction } from './lib/actions/create-campaign';
@@ -12,15 +12,11 @@ import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { BASE_URL } from './lib/common/client';
 import { instantlyAiAuth } from './lib/auth';
 
-const markdownDescription = `
-You can obtain an API key from **Settings->Integrations->API Keys**.
-`;
-
 export const instantlyAi = createPiece({
   displayName: 'Instantly.ai',
   description: 'Powerful cold email outreach and lead engagement platform.',
   auth: instantlyAiAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/instantly-ai.png',
   categories: [PieceCategory.MARKETING, PieceCategory.SALES_AND_CRM],
   authors: [],
@@ -33,6 +29,12 @@ export const instantlyAi = createPiece({
     createCustomApiCallAction({
       auth:instantlyAiAuth,
       baseUrl:()=>BASE_URL,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${BASE_URL}`,
+          placeholder: '/campaigns',
+        },
+      },
       authMapping: async (auth) => ({
 				Authorization: `Bearer ${auth.secret_text}`,
 			}),
