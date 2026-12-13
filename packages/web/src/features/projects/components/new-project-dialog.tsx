@@ -129,7 +129,9 @@ const NewProjectForm = ({
   );
   const defaultPieceSet = pieceSets.find((pieceSet) => pieceSet.isDefault);
   const showPieceSet =
-    platform.plan.managePiecesEnabled && pieceSets.length >= 2;
+    platform.plan.managePiecesEnabled &&
+    platformRole === PlatformRole.ADMIN &&
+    pieceSets.length >= 2;
   const [pieceSetId, setPieceSetId] = useState<string | undefined>(undefined);
   const selectedPieceSetId = pieceSetId ?? defaultPieceSet?.id;
   const preselectedConnectionExternalIds = globalConnections
