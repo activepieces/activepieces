@@ -1,5 +1,6 @@
 import { FieldType, isNil } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
+import { TableV2Entity } from '../table/table-v2.entity'
 import { tableV2Service } from '../table/table-v2.service'
 import { dataTableDdl } from './data-table-ddl'
 import { sqlNames } from './sql-names'
@@ -56,6 +57,7 @@ async function updateRows({ manager, tableId, fields, rows }: UpdateRowsParams):
     if (writtenFields.length === 0) {
         return []
     }
+    await lockRowsInIdOrder({ manager, tableId, recordIds: rows.map((row) => row.id), lock: RowLock.NO_KEY_UPDATE })
     const fieldIdParameterNames = writtenFields.map((_, index) => `f${index}`)
     const setExpressions = writtenFields.map((field, index) => createSqlForColumnInSetClause({ field, fieldIdParameterName: fieldIdParameterNames[index] }))
     const currentColumnValues = writtenFields.map((field) => `${UPDATE_TARGET}.${sqlNames.field(field.id)}`)
@@ -89,6 +91,7 @@ async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): 
 async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
     await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
     await lockRecordCount({ manager, tableId })
+    await lockRowsInIdOrder({ manager, tableId, recordIds, lock: RowLock.UPDATE })
     const deleteQuery = manager.createQueryBuilder()
         .delete()
         .from(sqlNames.dataTablePath(tableId))
@@ -115,6 +118,20 @@ async function recountRecords({ manager, tableId }: DataTableParams): Promise<Re
 
 async function setLockTimeout({ manager, timeout }: { manager: EntityManager, timeout: string }): Promise<void> {
     await manager.query(`SET LOCAL lock_timeout = '${timeout}'`)
+}
+
+async function lockRowsInIdOrder({ manager, tableId, recordIds, lock }: LockRowsInIdOrderParams): Promise<void> {
+    await manager.query(`SELECT "id" FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY(CAST($1 AS varchar[])) ORDER BY "id" ${lock}`, [recordIds])
+}
+
+async function lockRecordCount({ manager, tableId }: DataTableParams): Promise<number | null> {
+    const counter = await manager.createQueryBuilder()
+        .select('counter.recordCount', 'recordCount')
+        .from(TableV2Entity, 'counter')
+        .where('counter.id = :tableId', { tableId })
+        .setLock('pessimistic_write')
+        .getRawOne<{ recordCount: number }>()
+    return counter?.recordCount ?? null
 }
 
 async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
@@ -255,4 +272,14 @@ type DeleteRowsParams = DataTableParams & {
 type RecountResult = {
     before: number
     after: number
+}
+
+type LockRowsInIdOrderParams = DataTableParams & {
+    recordIds: string[]
+    lock: RowLock
+}
+
+enum RowLock {
+    UPDATE = 'FOR UPDATE',
+    NO_KEY_UPDATE = 'FOR NO KEY UPDATE',
 }

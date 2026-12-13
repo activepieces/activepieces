@@ -167,11 +167,10 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const [ann, bob] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
 
-        const unknownRecord = updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: 'missing', fields: { [fields.name]: 'x' } }] })
-        const badValue = updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: bob.id, fields: { [fields.amount]: 'N/A' } }] })
-
-        await expect(unknownRecord).rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND, params: { entityId: 'missing' } } })
-        await expect(badValue).rejects.toMatchObject({ error: { code: ErrorCode.TABLES_VALIDATION, params: { recordIndex: 1 } } })
+        await expect(updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: 'missing', fields: { [fields.name]: 'x' } }] }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND, params: { entityId: 'missing' } } })
+        await expect(updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }, { id: bob.id, fields: { [fields.amount]: 'N/A' } }] }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_VALIDATION, params: { recordIndex: 1 } } })
         const listed = await tableV2RecordService.list({ projectId: project.id, tableExternalId })
         expect(listed.data.map((record) => record.fields[fields.name])).toEqual(['Ann', 'Bob'])
     })
