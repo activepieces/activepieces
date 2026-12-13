@@ -1,5 +1,6 @@
 {
   "AV1 video encoding and transcoding via slashed.cloud.": "AV1 video encoding and transcoding via slashed.cloud.",
+  "API Token": "API Token",
   "Your Bearer Token from the slashed.cloud dashboard. Go to your service settings to find or generate it.": "Your Bearer Token from the slashed.cloud dashboard. Go to your service settings to find or generate it.",
   "Encode a Video": "Encode a Video",
   "Custom API Call": "Custom API Call",

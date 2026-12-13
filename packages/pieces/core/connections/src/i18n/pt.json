@@ -1,10 +1,10 @@
 {
-  "Look up a connection's credentials while the flow runs": "Look up a connection's credentials while the flow runs",
+  "Look up a connection's credentials while the flow runs": "Procure as credenciais de uma conexão enquanto o fluxo é executado",
   "Read Connection": "Ler a conexão",
-  "Get a connection's credentials by its external ID": "Get a connection's credentials by its external ID",
+  "Get a connection's credentials by its external ID": "Obtenha as credenciais de uma conexão pelo seu ID externo",
   "Markdown": "Markdown",
   "Connection External ID": "ID Externo da Conexão",
-  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n",
-  "Hover the app icon on the Connections page to copy it.": "Hover the app icon on the Connections page to copy it.",
+  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nUse esta etapa quando o fluxo só descobre qual conexão usar enquanto é executado, por exemplo, a partir de um webhook.\n\nEla retorna as credenciais dessa conexão. Para usá-las em uma etapa posterior, ative **Valor dinâmico** no campo de conexão dessa etapa e insira a saída desta etapa.\n",
+  "Hover the app icon on the Connections page to copy it.": "Passe o mouse sobre o ícone do app na página Conexões para copiá-lo.",
   "Connections": "Conexões"
 }

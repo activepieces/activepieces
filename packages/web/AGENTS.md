@@ -58,6 +58,12 @@ You are working in the Activepieces web application (`packages/web`).
 - **Every interactive element has a role and an accessible name.** Use a real `<button>` / `<a>` (the Shadcn `Button`), never a clickable `div`. Link each `FormLabel` to its input through `FormControl`. Give an icon-only button an `aria-label` with a translation key.
 - **A `data-testid` does not replace either.** E2E specs select by test id first (see "Writing a spec" in `packages/tests-e2e/README.md`), but screen readers and `getByRole` still need the role and the name. When you add a test id to an element, check that it has both.
 
+## E2E specs
+
+- **Before you change the text, `aria-label`, role or `data-testid` of an element, grep `packages/tests-e2e` for the old value**, and update the page object or spec in the same PR. A prop that replaces a default counts too: `buttonText` on `ConfirmationDeleteDialog` replaces its default "Remove". #17785 changed that button to "Reset", and the SearXNG spec failed on the Cloud gate.
+- **Add the `ready-for-e2e` label to a PR that changes a screen a page object in `packages/tests-e2e/pages` covers.** The matrix runs on its own only when the PR touches `packages/tests-e2e`, so a web-only PR otherwise merges with no E2E check.
+- **A red matrix is not "only flakes" until "did not run" is 0.** A failure in the parallel project skips every `@platform-state` spec. See the gotchas on `brain/knowledge/engineering/e2e-tests-and-monitors.md`.
+
 ## React Hook Form
 
 - **Zod error messages must use `formErrors`** — For standard validation messages (e.g. required fields) use the `formErrors` constant from `@activepieces/shared`. For custom messages, add the key to `packages/web/public/locales/en/translation.json` first, then use the key string. `FormMessage` automatically calls `t()` on every error message, so the string must be a valid translation key.

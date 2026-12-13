@@ -1,5 +1,6 @@
 {
   "CustomGPT allows you to create and deploy custom AI chatbots tailored to your specific needs.": "CustomGPT 允许您创建和部署适合您具体需要的自定义 AI 聊天机器人。",
+  "API Key": "API 密钥",
   "\nTo get your CustomGPT API Key:\n\n1. Log in to [CustomGPT](https://app.customgpt.ai/login)\n2. Click the circle in the top right corner of the page and select **My Profile**\n3. Select the **API** tab\n4. Click the **Create API Key** button at the bottom of the page\n5. Copy your API key and paste it below\n\nFor more details, visit the [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication).\n": "\n要获取你的 CustomGPT API Key：\n\n1. 登录 [CustomGPT](https://app.customgpt.ai/login)\n2. 点击页面右上角的圆圈并选择 **My Profile**\n3. 选择 **API** 选项卡\n4. 点击页面底部的 **Create API Key** 按钮\n5. 复制你的 API key 并粘贴到下方\n\n更多详情，请访问 [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication)。\n",
   "Create Agent": "创建代理",
   "Create Conversation": "创建对话",

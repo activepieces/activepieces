@@ -199,6 +199,7 @@
                                  "handbook/engineering/onboarding/on-call",
                                  "handbook/engineering/onboarding/downtime-incident",
                                  "handbook/engineering/onboarding/stack",
+                                 "handbook/engineering/onboarding/ticket-to-release",
                                  "handbook/engineering/onboarding/release-cycle"
                               ]
                            },
@@ -437,6 +438,7 @@
                           "admin-guide/security/audit-logs/flow-approval-withdrawn",
                           "admin-guide/security/audit-logs/connection-upserted",
                           "admin-guide/security/audit-logs/connection-deleted",
+                          "admin-guide/security/audit-logs/connection-failed",
                           "admin-guide/security/audit-logs/flow-run-started",
                           "admin-guide/security/audit-logs/flow-run-finished",
                           "admin-guide/security/audit-logs/flow-run-resumed",
@@ -511,6 +513,7 @@
                           "admin-guide/security/audit-logs/flow-approval-withdrawn",
                           "admin-guide/security/audit-logs/connection-upserted",
                           "admin-guide/security/audit-logs/connection-deleted",
+                          "admin-guide/security/audit-logs/connection-failed",
                           "admin-guide/security/audit-logs/flow-run-started",
                           "admin-guide/security/audit-logs/flow-run-finished",
                           "admin-guide/security/audit-logs/flow-run-resumed",

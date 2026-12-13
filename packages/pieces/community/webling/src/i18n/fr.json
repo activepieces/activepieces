@@ -10,5 +10,5 @@
   "New or Updated Event": "Nouvel événement ou mise à jour",
   "On Changed Data": "Sur les données modifiées",
   "Triggers when an event is added or updated.": "Se déclenche lorsqu'un événement est ajouté ou mis à jour.",
-  "Triggers when anything was added, updated or deleted since last request.": "Déclenche quand quelque chose a été ajouté, mis à jour ou supprimé depuis la dernière requête."
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "Déclenché lorsque des enregistrements ont été ajoutés, mis à jour ou supprimés, ou que les définitions de champs ou les paramètres ont changé depuis la dernière vérification. Les vérifications sans changement ne déclenchent rien."
 }
