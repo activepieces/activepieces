@@ -8,6 +8,25 @@ export class McpServerPage extends BasePage {
     await this.page.goto(`${this.url}/tools`);
   }
 
+  async visitToolsAndReadPiecesAudience(): Promise<string | null> {
+    const piecesRequest = this.page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/v1/pieces' && url.searchParams.get('suggestionType') === 'ACTION';
+    });
+    await this.visitTools();
+    return new URL((await piecesRequest).url()).searchParams.get('audience');
+  }
+
+  async searchPiecesAndReadAudience(query: string): Promise<string | null> {
+    const searchRequest = this.page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/v1/pieces' && url.searchParams.get('searchQuery') === query;
+    });
+    await this.page.getByRole('tab', { name: /^Pieces/ }).click();
+    await this.page.getByPlaceholder('Search pieces and actions...').fill(query);
+    return new URL((await searchRequest).url()).searchParams.get('audience');
+  }
+
   async visitConnections(): Promise<void> {
     await this.page.goto(`${this.url}/connections`);
   }

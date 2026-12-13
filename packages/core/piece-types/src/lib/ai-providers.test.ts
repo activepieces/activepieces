@@ -1,6 +1,6 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { describe, expect, it } from 'vitest'
-import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
+import { ACTIVEPIECES_CHAT_TIERS, AI_PROVIDER_CAPABILITIES, AIProviderModelType, aiProviderUtils, ALLOWED_CHAT_MODELS_BY_PROVIDER } from './ai-providers'
 
 describe('AI_PROVIDER_CAPABILITIES', () => {
     it('has an entry for every provider', () => {
@@ -28,12 +28,26 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
         ].sort())
     })
 
-    it('marks embedding support iff the provider lists embedding models, the first being the default', () => {
-        for (const provider of Object.values(AIProviderName)) {
-            const caps = AI_PROVIDER_CAPABILITIES[provider]
-            expect(caps.supportsEmbedding).toBe(caps.embeddingModels.length > 0)
-            expect(caps.defaultEmbeddingModel).toBe(caps.embeddingModels[0])
-        }
+    it('supports embeddings for providers with built-in embedding models or typed models', () => {
+        const embedding = Object.values(AIProviderName).filter((provider) => AI_PROVIDER_CAPABILITIES[provider].supportsEmbedding)
+        expect(embedding.sort()).toEqual([
+            AIProviderName.ACTIVEPIECES,
+            AIProviderName.AZURE,
+            AIProviderName.CLOUDFLARE_GATEWAY,
+            AIProviderName.CUSTOM,
+            AIProviderName.GOOGLE,
+            AIProviderName.LITELLM,
+            AIProviderName.OPENAI,
+            AIProviderName.OPENROUTER,
+        ].sort())
+    })
+})
+
+describe('embeddingModelIds', () => {
+    it('offers only the Cloudflare models the gateway can embed with', () => {
+        const models = ['openai/text-embedding-3-small', 'workers-ai/@cf/baai/bge-base-en-v1.5', 'google-ai-studio/gemini-embedding-001']
+            .map((modelId) => ({ modelId, modelName: modelId, modelType: AIProviderModelType.EMBEDDING }))
+        expect(aiProviderUtils.embeddingModelIds({ provider: AIProviderName.CLOUDFLARE_GATEWAY, config: { accountId: 'a', gatewayId: 'g', models } })).toEqual(['openai/text-embedding-3-small'])
     })
 })
 

@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Saleor API URL": "Saleor API URL",
   "Saleor token": "Saleor token",
   "Your Saleor GraphQL API endpoint": "Your Saleor GraphQL API endpoint",

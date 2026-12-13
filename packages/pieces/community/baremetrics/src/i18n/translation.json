@@ -1,5 +1,9 @@
 {
   "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.": "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.",
+  "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.": "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.",
+  "API key found in Baremetrics Settings area": "API key found in Baremetrics Settings area",
+  "Connection": "Connection",
+  "API Key": "API Key",
   "Create Customer": "Create Customer",
   "Create Plan": "Create Plan",
   "Create Subscription": "Create Subscription",
@@ -57,5 +61,9 @@
   "Unix timestamp of when this customer was created": "Unix timestamp of when this customer was created",
   "Day": "Day",
   "Month": "Month",
-  "Year": "Year"
+  "Year": "Year",
+  "Addon ID": "Addon ID",
+  "Your unique ID for this addon": "Your unique ID for this addon",
+  "Addon amount (in cents)": "Addon amount (in cents)",
+  "Addon quantity": "Addon quantity"
 }

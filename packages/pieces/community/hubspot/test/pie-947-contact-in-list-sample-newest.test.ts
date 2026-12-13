@@ -52,13 +52,13 @@ beforeEach(() => {
 })
 
 describe('PIE-947 HubSpot New Contact in List - test (sample data)', () => {
-    it('returns the most recently added list members as sample events, oldest to newest so the builder shows the newest', async () => {
+    it('returns the most recently added list members as sample events, newest first', async () => {
         portal.newestFirst = false
-        expect(await sampleIds()).toEqual(['111', '112', '113', '114', '115'])
+        expect(await sampleIds()).toEqual(['115', '114', '113', '112', '111'])
     })
 
     it('returns the newest members when HubSpot answers newest first (live behaviour without a cursor)', async () => {
         portal.newestFirst = true
-        expect(await sampleIds()).toEqual(['111', '112', '113', '114', '115'])
+        expect(await sampleIds()).toEqual(['115', '114', '113', '112', '111'])
     })
 })

@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Realm Hostname": "Realm Hostname",
   "User Token": "User Token",
   "Enter your Quickbase Realm Hostname (e.g., yourrealm.quickbase.com)": "Enter your Quickbase Realm Hostname (e.g., yourrealm.quickbase.com)",

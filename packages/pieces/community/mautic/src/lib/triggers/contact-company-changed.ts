@@ -16,14 +16,15 @@ export const contactCompanyChangedTrigger = createTrigger({
 	name: 'mautic_lead_company_change_trigger',
 	outputSchema: mauticLeadCompanyChangeTriggerOutputSchema,
 	classification: 'READ',
-	displayName: 'Contact Company Subscription Change',
-	description: 'Triggers when a commpany is added or removed to/from contact.',
+	displayName: 'Contact Company Changed',
+	description: 'Triggers when a contact is added to or removed from a company.',
 	aiMetadata: {
 		description:
 			"Fires when a contact's company association changes in Mautic — that is, when the contact is added to or removed from a company. Use to react to a contact's organization membership changing.",
 	},
 	props: {
-		name: mauticProps.webhookName({ required: true }),
+		info: mauticProps.webhookInfo(),
+		name: mauticProps.webhookName({ required: true, placeholder: 'Mautic company changes' }),
 		description: mauticProps.webhookDescription({ required: true }),
 	},
 	sampleData: mauticUtils.contactSampleData({ eventType: EVENT_TYPE }),

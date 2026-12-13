@@ -1,0 +1,65 @@
+import { BuildPlanEvent } from '@activepieces/shared';
+import { t } from 'i18next';
+
+import { cardMeta } from '../components/chat-ui/card-meta';
+
+import { rowsAreFlows } from './rows-are-flows';
+import { stepFlowId } from './step-flow-id';
+
+export function buildMeta({
+  build,
+  interrupted,
+}: {
+  build: BuildPlanEvent;
+  interrupted: boolean;
+}): string {
+  const flows = rowsAreFlows({ build });
+  const flowRows = build.steps.filter((s) => !!s.flowId || !!s.flowName);
+  const rows = flows && flowRows.length > 0 ? flowRows : build.steps;
+  const total = rows.length;
+  if (total === 0) return flows ? t('New flows') : t('New flow');
+
+  if (build.phase === 'done') {
+    const builtFlows = build.steps.filter((step) => !!stepFlowId({ step }));
+    const failed = builtFlows.filter((s) => s.status === 'failed').length;
+    return flows
+      ? cardMeta.join([
+          t('{count, plural, =1 {1 new flow} other {# new flows}}', {
+            count: builtFlows.length,
+          }),
+          failed > 0 && t('{count} failed', { count: failed }),
+        ]) ?? ''
+      : t('New flow · {count, plural, =1 {1 step} other {# steps}}', {
+          count: total,
+        });
+  }
+
+  const stopped = build.phase === 'failed' || interrupted;
+  if (stopped) {
+    const stopIndex = rows.findIndex((s) =>
+      build.phase === 'failed' ? s.status === 'failed' : s.status !== 'done',
+    );
+    if (stopIndex === -1) {
+      return flows ? t('New flows · stopped') : t('New flow · stopped');
+    }
+    return flows
+      ? t('Stopped at flow {current} of {total}', {
+          current: stopIndex + 1,
+          total,
+        })
+      : t('Stopped at step {current} of {total}', {
+          current: stopIndex + 1,
+          total,
+        });
+  }
+
+  if (build.phase === 'testing') {
+    return flows ? t('New flows · testing') : t('New flow · testing');
+  }
+
+  const activeIndex = rows.findIndex((s) => s.status !== 'done');
+  const current = activeIndex === -1 ? total : activeIndex + 1;
+  return flows
+    ? t('New flows · flow {current} of {total}', { current, total })
+    : t('New flow · step {current} of {total}', { current, total });
+}

@@ -74,18 +74,16 @@ export async function attioPaginatedApiCall<T extends HttpMessageBody>({
 	let hasMoreItems = true;
 
 	do {
-		const qs = {
-			...(query || {}),
-			limit,
-			offset,
-		};
+		const isPost = method === HttpMethod.POST;
+		const qs = isPost ? { ...(query || {}) } : { ...(query || {}), limit, offset };
+		const pageBody = isPost ? { ...(body ?? {}), limit, offset } : body;
 
 		const response = await attioApiCall<{ data: T[] }>({
 			accessToken,
 			method,
 			resourceUri,
 			query: qs,
-			body,
+			body: pageBody,
 		});
 
 		if (!response?.data || response.data.length === 0) {

@@ -3,6 +3,7 @@ import {
   FlowAction,
   FlowActionType,
   FlowTriggerType,
+  PieceAudienceFilter,
   SuggestionType,
   FlowTrigger,
 } from '@activepieces/shared';
@@ -52,7 +53,12 @@ export const stepsHooks = {
       }),
     });
   },
-  useAllStepsMetadata: ({ searchQuery, type, enabled }: UseMetadataProps) => {
+  useAllStepsMetadata: ({
+    searchQuery,
+    type,
+    enabled,
+    audience,
+  }: UseMetadataProps) => {
     const { i18n } = useTranslation();
     const projectId = authenticationSession.getProjectId() ?? undefined;
     const { data: aiProviders } = aiProviderQueries.useProjectAiProviders();
@@ -65,6 +71,7 @@ export const stepsHooks = {
         projectId,
         i18n.language,
         aiRouterEnabled,
+        audience,
       ],
       queryFn: async () => {
         const pieces = await piecesApi.list({
@@ -73,6 +80,7 @@ export const stepsHooks = {
           suggestionType:
             type === 'action' ? SuggestionType.ACTION : SuggestionType.TRIGGER,
           locale: i18n.language as LocalesEnum,
+          audience,
         });
 
         const filteredPiecesBySuggestionType = pieces.filter(
@@ -155,6 +163,7 @@ type UseMetadataProps = {
   searchQuery: string;
   enabled?: boolean;
   type: 'action' | 'trigger';
+  audience?: PieceAudienceFilter;
 };
 
 const getQueryKeyForStepMetadata = (

@@ -5,6 +5,7 @@ import { AIProviderName } from './permission'
 export enum AIProviderModelType {
     IMAGE = 'image',
     TEXT = 'text',
+    EMBEDDING = 'embedding',
 }
 
 export const BaseAIProviderAuthConfig = z.object({

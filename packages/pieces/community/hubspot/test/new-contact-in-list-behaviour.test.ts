@@ -140,10 +140,10 @@ describe.each([
         expect(portal.pageCalls).toBeLessThanOrEqual(3)
     })
 
-    it('test() returns the most recently added members, oldest to newest', async () => {
+    it('test() returns the most recently added members, newest first', async () => {
         Array.from({ length: 700 }, (_, index) => join({ id: `m-${index}`, at: tick(1000) }))
         const sample = ids(await trigger.test(ctx({ store: memoryStore() })))
-        expect(sample).toEqual(['m-695', 'm-696', 'm-697', 'm-698', 'm-699'])
+        expect(sample).toEqual(['m-699', 'm-698', 'm-697', 'm-696', 'm-695'])
     })
 })
 

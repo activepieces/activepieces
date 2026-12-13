@@ -35,8 +35,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Name of the conversation": "Nombre de la conversación",
   "Description of the conversation": "Descripción de la conversación",
@@ -69,8 +69,8 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Solicitud de consulta",
+  "Data to send": "Datos a enviar",
   "New Conversation": "Nueva conversación",
   "Triggers when a new conversation is created": "Dispara cuando se crea una nueva conversación"
 }

@@ -2,9 +2,9 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { unsubscribe } from '../api';
+import { sendyApi } from '../api';
 import { buildListDropdown } from '../props';
-import { sendyAuth, SendyAuthType } from '../auth';
+import { sendyAuth } from '../auth';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -13,22 +13,23 @@ export const unsubscribeAction = createAction({
   classification: 'DESTRUCTIVE',
   auth: sendyAuth,
   displayName: 'Unsubscribe',
-  description: 'Unsubscribe a subscriber from a list',
+  description: 'Unsubscribe someone from a list.',
   audience: 'both',
-  aiMetadata: { description: 'Marks a subscriber, identified by email, as unsubscribed from a single Sendy list while keeping the record (unlike Delete Subscriber, which removes it). Use to opt a contact out of one list; for several lists use Unsubscribe Multiple Lists. Requires the list and a valid email; unsubscribing an already-unsubscribed contact has no further effect, so repeating the call is idempotent.', idempotent: true },
+  aiMetadata: { description: 'Marks a subscriber, identified by email, as unsubscribed from a single Sendy list. Use to opt a contact out of one list; use Delete Subscriber to remove them from the list instead; for several lists use Unsubscribe from Multiple Lists. Requires the list and a valid email.', idempotent: true },
   props: {
     list: Property.Dropdown({
       auth: sendyAuth,
       displayName: 'List',
-      description: 'Select the list to unsubscribe from',
+      description: 'The list to unsubscribe them from.',
       required: true,
       refreshers: ['auth'],
       options: async ({ auth }) =>
-        await buildListDropdown(auth as SendyAuthType),
+        await buildListDropdown(auth),
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: "The user's email",
+      description: "The subscriber's email address.",
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },
@@ -37,9 +38,12 @@ export const unsubscribeAction = createAction({
       email: z.string().check(z.email()),
     });
 
-    return await unsubscribe(context.auth, {
-      list: context.propsValue.list,
-      email: context.propsValue.email,
+    return await sendyApi.unsubscribe({
+      auth: context.auth,
+      data: {
+        list: context.propsValue.list,
+        email: context.propsValue.email,
+      },
     });
   },
 });

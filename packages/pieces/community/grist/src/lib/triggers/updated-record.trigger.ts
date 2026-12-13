@@ -1,5 +1,10 @@
 import { gristAuth } from '../..';
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import {
+  createTrigger,
+  MarkdownVariant,
+  Property,
+  TriggerStrategy,
+} from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
 import { GristAPIClient } from '../common/helpers';
 import { GristWebhookPayload } from '../common/types';
@@ -11,14 +16,35 @@ export const gristUpdatedRecordTrigger = createTrigger({
   outputSchema: gristNewRecordOutputSchema,
   classification: 'READ',
   displayName: 'Updated Record',
-  description: 'Triggers when a record is updated in the table.',
+  description: 'Fires when a record in a table is changed.',
   aiMetadata: {
     description: 'Fires when an existing record is updated in the configured Grist document and table, via a Grist webhook on the update event. Each fired event represents a row whose values changed; an optional readiness column can gate when a row is considered ready.',
   },
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'location',
+      props: ['workspace_id', 'document_id', 'table_id'],
+    },
+    {
+      key: 'readiness',
+      display: 'section',
+      label: 'Readiness',
+      icon: 'sliders',
+      props: ['readiness_info', 'readiness_column'],
+    },
+  ],
   props: {
     workspace_id: commonProps.workspace_id,
     document_id: commonProps.document_id,
     table_id: commonProps.table_id,
+    readiness_info: Property.MarkDown({
+      value:
+        'Optional: pick a toggle column and the trigger fires only once it is turned on for a record. [How to add a readiness column](https://support.getgrist.com/integrators/#readiness-column)',
+      variant: MarkdownVariant.INFO,
+    }),
     readiness_column: commonProps.readiness_column,
   },
   type: TriggerStrategy.WEBHOOK,

@@ -1,5 +1,6 @@
 {
   "Katana is a cloud-based manufacturing ERP software for inventory, production, and order management.": "Katana is a cloud-based manufacturing ERP software for inventory, production, and order management.",
+  "API Key": "API Key",
   "\nTo generate your API key:\n\n1. Log in to your Katana account\n2. Go to **Settings > API**\n3. Select **Add new API key**\n4. Copy and paste the key here\n": "\nTo generate your API key:\n\n1. Log in to your Katana account\n2. Go to **Settings > API**\n3. Select **Add new API key**\n4. Copy and paste the key here\n",
   "Create Customer": "Create Customer",
   "Create Sales Order": "Create Sales Order",
@@ -100,6 +101,16 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Address Type": "Address Type",
+  "Set as Default": "Set as Default",
+  "Address Line 1": "Address Line 1",
+  "Address Line 2": "Address Line 2",
+  "City": "City",
+  "State": "State",
+  "Zip/Postal Code": "Zip/Postal Code",
+  "Country": "Country",
+  "Billing": "Billing",
+  "Shipping": "Shipping",
   "Request": "Request",
   "Data to send": "Data to send"
 }

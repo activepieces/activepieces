@@ -2,15 +2,16 @@ import { isNil, Permission, SeekPage } from '@activepieces/core-utils';
 import {
   INVITATION_EXPIRY_SECONDS,
   InvitationType,
+  PlatformUserListItem,
+  PlatformUserListStatus,
   UpdateUserRequestBody,
   User,
   UserInvitation,
   UserStatus,
   UserWithMetaInformation,
 } from '@activepieces/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { toast } from 'sonner';
 
 import { platformUserApi } from '@/api/platform-user-api';
 import { userInvitationApi } from '@/features/members/api/user-invitation';
@@ -35,6 +36,34 @@ export const platformUserHooks = {
         });
         return results;
       },
+      enabled: canListUsers,
+    });
+  },
+  useUsersWithInvitationsPage: ({
+    statuses,
+    cursor,
+    limit,
+  }: {
+    statuses: PlatformUserListStatus[];
+    cursor: string | undefined;
+    limit: number;
+  }) => {
+    const canListUsers = useCanListUsers();
+    return useQuery<SeekPage<PlatformUserListItem>, Error>({
+      queryKey: [
+        ...platformUserKeys.users,
+        'with-invitations',
+        statuses,
+        cursor,
+        limit,
+      ],
+      queryFn: () =>
+        platformUserApi.listWithInvitations({
+          cursor,
+          limit,
+          status: statuses.length > 0 ? statuses : undefined,
+        }),
+      placeholderData: keepPreviousData,
       enabled: canListUsers,
     });
   },
@@ -93,24 +122,29 @@ export const platformUserMutations = {
   useDeleteUser: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationKey: ['delete-user'],
-      mutationFn: async (userId: string) => {
-        await platformUserApi.delete(userId);
+      mutationFn: async ({ id }: UserRef) => {
+        await platformUserApi.delete(id);
       },
-      onSuccess: () => {
-        onSuccess();
-        toast.success(t('User deleted successfully'), { duration: 3000 });
+      onSuccess,
+      meta: {
+        inlineError: true,
+        success: ({ email }: UserRef) => ({ verb: 'deleted', name: email }),
       },
     });
   },
   useDeleteInvitation: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationKey: ['delete-invitation'],
-      mutationFn: async (invitationId: string) => {
-        await userInvitationApi.delete(invitationId);
+      mutationFn: async ({ id }: UserRef) => {
+        await userInvitationApi.delete(id);
       },
-      onSuccess: () => {
-        onSuccess();
-        toast.success(t('Invitation deleted successfully'), { duration: 3000 });
+      onSuccess,
+      meta: {
+        inlineError: true,
+        success: ({ email }: UserRef) => ({
+          verb: 'revoked',
+          name: t('Invitation for {email}', { email }),
+        }),
       },
     });
   },
@@ -122,20 +156,17 @@ export const platformUserMutations = {
     onError?: (error: Error) => void;
   }) => {
     return useMutation({
-      mutationFn: async (data: { userId: string; status: UserStatus }) => {
-        await platformUserApi.update(data.userId, { status: data.status });
-        return data;
+      mutationFn: async ({ id, status }: UserRef & { status: UserStatus }) => {
+        await platformUserApi.update(id, { status });
       },
-      onSuccess: (data) => {
-        onSuccess();
-        toast.success(
-          data.status === UserStatus.ACTIVE
-            ? t('User activated successfully')
-            : t('User deactivated successfully'),
-          { duration: 3000 },
-        );
-      },
+      onSuccess,
       onError,
+      meta: {
+        success: ({ email, status }: UserRef & { status: UserStatus }) => ({
+          verb: status === UserStatus.ACTIVE ? 'activated' : 'deactivated',
+          name: email,
+        }),
+      },
     });
   },
   useUpdateUser: ({
@@ -182,6 +213,8 @@ async function fetchAllPages<T>({
 }
 
 const PAGE_SIZE = 2000;
+
+type UserRef = { id: string; email: string };
 
 type FetchAllPagesParams<T> = {
   fetchPage: (cursor: string | undefined) => Promise<SeekPage<T>>;

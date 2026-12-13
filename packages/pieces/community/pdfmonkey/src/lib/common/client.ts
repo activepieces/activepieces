@@ -209,4 +209,4 @@ async function readCapped({ body, deadline }: { body: unknown; deadline: number 
   }
 }
 
-export const pdfmonkeyClient = { request, download, segment, isRecord, SYNC_TIMEOUT_MS };
+export const pdfmonkeyClient = { request, download, segment, isRecord, apiKeyOf, verifiedTls, SYNC_TIMEOUT_MS };
