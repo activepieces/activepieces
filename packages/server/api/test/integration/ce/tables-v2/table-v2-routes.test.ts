@@ -281,6 +281,24 @@ describe('Tables v2 routes', () => {
             expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record })
         })
 
+        it('keeps starting flows in later batches when one webhook call fails', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook')
+                .mockRejectedValueOnce(new Error('queue unavailable'))
+                .mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
+
+            const records = Array.from({ length: 51 }, (_, index) => ({ fields: { [name]: `Customer ${index}` } }))
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records }, { query })
+
+            expect(inserted.statusCode).toBe(StatusCodes.CREATED)
+            expect(handleWebhook).toHaveBeenCalledTimes(51)
+        })
+
         it('refuses a flow of another project, and deletes a webhook', async () => {
             const ctx = await createTestContext(app!)
             const other = await createTestContext(app!)
