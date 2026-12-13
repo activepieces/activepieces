@@ -20,7 +20,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -96,9 +95,6 @@ function AddGlobalConnectionBody({
       <>
         <DialogHeader className="mb-0 px-5">
           <DialogTitle>{t('Add a global connection')}</DialogTitle>
-          <DialogDescription>
-            {t('Projects you pick never see the password.')}
-          </DialogDescription>
         </DialogHeader>
         <div className="px-6 py-2">
           {isNil(piece) ? (

@@ -4793,7 +4793,6 @@
   "<b>{name}</b> reset": "<b>{name}</b> reset",
   "Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared.": "Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared.",
   "Add a global connection": "Add a global connection",
-  "Projects you pick never see the password.": "Projects you pick never see the password.",
   "Available to": "Available to",
   "Add a project": "Add a project",
   "Some projects": "Some projects",
