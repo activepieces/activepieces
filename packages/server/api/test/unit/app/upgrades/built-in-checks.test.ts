@@ -9,26 +9,27 @@ describe('built-in upgrade checks', () => {
         expect(Object.values(BuiltInUpgradeCheckId)).toEqual(['built-in/migrations', 'built-in/statement-timeout'])
     })
 
-    it('reports each release with migrations once, keeping the latest hotfix, and names breaking migrations', async () => {
+    it('reports each release on the upgrade path with the migrations its tag adds, and names breaking ones', async () => {
         const entries = [
             entry({ tag: '0.80.0', migrations: { blocking: 3, background: 1, breaking: [] } }),
             entry({ tag: '0.81.0', migrations: { blocking: 0, background: 0, breaking: [] } }),
             entry({ tag: '0.82.0', migrations: { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] } }),
-            entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] } }),
+            entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: [] } }),
         ]
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.79.0', runningEntry: undefined, target: '0.82.0-hotfix.1', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.release, item.status, item.impact])).toEqual([
-            ['built-in/migrations/0.80.0', '0.80.0', UpgradeReportItemStatus.PASS, undefined],
-            ['built-in/migrations/0.82.0-hotfix.1', '0.82.0-hotfix.1', UpgradeReportItemStatus.AFFECTED, BreakingChangeImpact.FLOWS_MAY_FAIL],
+        expect(items.map((item) => [item.noteId, item.release, item.status, item.impact, item.migrations])).toEqual([
+            ['built-in/migrations/0.80.0', '0.80.0', UpgradeReportItemStatus.PASS, undefined, { blocking: 3, background: 1, breaking: [] }],
+            ['built-in/migrations/0.82.0', '0.82.0', UpgradeReportItemStatus.AFFECTED, BreakingChangeImpact.FLOWS_MAY_FAIL, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
+            ['built-in/migrations/0.82.0-hotfix.1', '0.82.0-hotfix.1', UpgradeReportItemStatus.PASS, undefined, { blocking: 1, background: 0, breaking: [] }],
         ])
-        expect(items[0]).toMatchObject({ title: '0.80.0 runs 3 blocking migrations at startup and 1 background migration after it', migrations: { blocking: 3, background: 1, breaking: [] }, findings: [] })
-        expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0-hotfix.1', checkId: 'built-in/migrations', impact: BreakingChangeImpact.FLOWS_MAY_FAIL })])
+        expect(items[0]).toMatchObject({ title: '0.80.0 runs 3 blocking migrations at startup and 1 background migration after it', findings: [] })
+        expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0', checkId: 'built-in/migrations', impact: BreakingChangeImpact.FLOWS_MAY_FAIL })])
         expect(items[1].findings[0].detail).toContain('DropLegacyColumn1790000000000 cannot be rolled back, so going back to 0.79.0')
     })
 
-    it('skips the running release, whose migrations already ran, even when a newer hotfix of it is in range', async () => {
+    it('leaves out hotfixes of another line, whose migrations the next release already counts', async () => {
         const entries = [
             entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] } }),
             entry({ tag: '0.83.0', migrations: { blocking: 2, background: 0, breaking: [] } }),
@@ -36,20 +37,20 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0', runningEntry: undefined, target: '0.83.0', entries, log: LOG })
 
-        expect(items.map((item) => item.noteId)).toEqual(['built-in/migrations/0.83.0'])
+        expect(items.map((item) => [item.noteId, item.migrations])).toEqual([['built-in/migrations/0.83.0', { blocking: 2, background: 0, breaking: [] }]])
     })
 
-    it('reports only the migrations a hotfix adds over the running release', async () => {
-        const running = entry({ tag: '0.82.0', migrations: { blocking: 1, background: 0, breaking: [] } })
+    it('adds up the hotfixes after the running tag on the target line', async () => {
+        const running = entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: [] } })
         const entries = [
-            entry({ tag: '0.82.0-hotfix.1', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 0, breaking: [] } }),
-            entry({ tag: '0.82.0-hotfix.2', kind: ReleaseKind.HOTFIX, migrations: { blocking: 2, background: 1, breaking: ['DropLegacyColumn1790000000000'] } }),
+            entry({ tag: '0.82.0-hotfix.2', kind: ReleaseKind.HOTFIX, migrations: { blocking: 0, background: 0, breaking: [] } }),
+            entry({ tag: '0.82.0-hotfix.3', kind: ReleaseKind.HOTFIX, migrations: { blocking: 1, background: 1, breaking: ['DropLegacyColumn1790000000000'] } }),
         ]
 
-        const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0', runningEntry: running, target: '0.82.0-hotfix.2', entries, log: LOG })
+        const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0-hotfix.1', runningEntry: running, target: '0.82.0-hotfix.3', entries, log: LOG })
 
         expect(items.map((item) => [item.noteId, item.migrations])).toEqual([
-            ['built-in/migrations/0.82.0-hotfix.2', { blocking: 1, background: 1, breaking: ['DropLegacyColumn1790000000000'] }],
+            ['built-in/migrations/0.82.0-hotfix.3', { blocking: 1, background: 1, breaking: ['DropLegacyColumn1790000000000'] }],
         ])
     })
 
@@ -66,16 +67,20 @@ describe('built-in upgrade checks', () => {
         ])
     })
 
-    it('reports every migration of the release when the running release candidate is not in the feed', async () => {
+    it('counts every migration of the release and says so when the running release candidate is not in the feed', async () => {
         const entries = [
             entry({ tag: '0.95.0', migrations: { blocking: 3, background: 0, breaking: [] } }),
+            entry({ tag: '0.96.0', migrations: { blocking: 1, background: 0, breaking: [] } }),
         ]
 
-        const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.95.0-rc.1', runningEntry: undefined, target: '0.95.0', entries, log: LOG })
+        const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.95.0-rc.1', runningEntry: undefined, target: '0.96.0', entries, log: LOG })
 
         expect(items.map((item) => [item.noteId, item.migrations])).toEqual([
             ['built-in/migrations/0.95.0', { blocking: 3, background: 0, breaking: [] }],
+            ['built-in/migrations/0.96.0', { blocking: 1, background: 0, breaking: [] }],
         ])
+        expect(items[0].title).toBe('0.95.0 runs 3 blocking migrations at startup and 0 background migrations after it, counting all of them because 0.95.0-rc.1 is not in the release feed, so some may already have run')
+        expect(items[1].title).toBe('0.96.0 runs 1 blocking migration at startup and 0 background migrations after it')
     })
 })
 

@@ -1,12 +1,12 @@
-import { isNil } from '@activepieces/core-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
 import { BreakingChangeImpact, BuiltInUpgradeCheckId, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
-import { DataSource } from 'typeorm'
+import { DataSource, QueryRunner } from 'typeorm'
 import { databaseConnection, migrationDatabaseConnection } from '../../database/database-connection'
-import { BuiltInUpgradeCheck, BuiltInUpgradeCheckParams } from '../built-in-checks'
+import { BuiltInUpgradeCheckParams } from '../built-in-checks'
 import { migrationsCheck } from './migrations-check'
 
 async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
-    const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag, runningEntry })
+    const releases = migrationsCheck.releasesWithMigrations({ entries, runningTag, runningEntry, target })
     const blocking = releases.reduce((total, entry) => total + entry.migrations.blocking, 0)
     const background = releases.reduce((total, entry) => total + entry.migrations.background, 0)
     if (blocking + background === 0) {
@@ -52,22 +52,43 @@ async function migrationConnections({ blocking, background }: { blocking: number
 }
 
 async function effectiveTimeout({ ds }: { ds: DataSource }): Promise<Timeout> {
-    const current: CurrentRow[] = await ds.query('SELECT setting AS "value", source AS "source" FROM pg_settings WHERE name = $1', ['statement_timeout'])
-    const stored: StoredRow[] = await ds.query(`SELECT CASE WHEN s.setrole = 0 THEN 'on the database' WHEN s.setdatabase = 0 THEN 'on the role' ELSE 'on the role in this database' END AS "where",
-        substring(o.cfg from '^statement_timeout=(.*)$') AS "value"
-        FROM pg_db_role_setting s CROSS JOIN LATERAL unnest(s.setconfig) AS o(cfg)
-        WHERE o.cfg LIKE 'statement_timeout=%'
-        AND s.setrole IN (0, (SELECT oid FROM pg_roles WHERE rolname = current_user))
-        AND s.setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
-        ORDER BY (s.setrole <> 0)::int * 2 + (s.setdatabase <> 0)::int DESC
-        LIMIT 1`)
-    const session = current[0]
-    const winner = stored[0]
-    if (!isNil(winner) && (isNil(session) || !CONNECTION_SOURCES.includes(session.source))) {
-        return { where: winner.where, raw: winner.value, ms: toMs({ raw: winner.value }) }
+    const queryRunner = ds.createQueryRunner()
+    try {
+        const current: SettingRow[] = await queryRunner.query('SELECT setting AS "value", source AS "source" FROM pg_settings WHERE name = $1', [STATEMENT_TIMEOUT])
+        const stored: StoredRow[] = await queryRunner.query(`SELECT CASE WHEN s.setrole = 0 THEN 'on the database' WHEN s.setdatabase = 0 THEN 'on the role' ELSE 'on the role in this database' END AS "where",
+            substring(o.cfg from '^statement_timeout=(.*)$') AS "value"
+            FROM pg_db_role_setting s CROSS JOIN LATERAL unnest(s.setconfig) AS o(cfg)
+            WHERE o.cfg LIKE 'statement_timeout=%'
+            AND s.setrole IN (0, (SELECT oid FROM pg_roles WHERE rolname = current_user))
+            AND s.setdatabase IN (0, (SELECT oid FROM pg_database WHERE datname = current_database()))
+            ORDER BY (s.setrole <> 0)::int * 2 + (s.setdatabase <> 0)::int DESC
+            LIMIT 1`)
+        const server = await serverTimeout({ queryRunner })
+        return pickTimeout({ session: current[0], stored: stored[0], server })
     }
-    if (isNil(session)) {
-        return { where: '', raw: '0', ms: 0 }
+    finally {
+        await queryRunner.release()
+    }
+}
+
+async function serverTimeout({ queryRunner }: { queryRunner: QueryRunner }): Promise<StoredRow> {
+    const { data: fromFile } = await tryCatch<StoredRow[]>(() => queryRunner.query('SELECT setting AS "value" FROM pg_file_settings WHERE name = $1 AND applied ORDER BY seqno DESC LIMIT 1', [STATEMENT_TIMEOUT]))
+    if (!isNil(fromFile) && !isNil(fromFile[0])) {
+        return { where: 'in the Postgres configuration', value: fromFile[0].value }
+    }
+    const boot: StoredRow[] = await queryRunner.query('SELECT boot_val AS "value" FROM pg_settings WHERE name = $1', [STATEMENT_TIMEOUT])
+    return { where: 'on the Postgres server', value: boot[0]?.value ?? '0' }
+}
+
+function pickTimeout({ session, stored, server }: { session: SettingRow | undefined, stored: StoredRow | undefined, server: StoredRow }): Timeout {
+    if (!isNil(session) && CONNECTION_SOURCES.includes(session.source)) {
+        return { where: SOURCE_PLACES[session.source], raw: session.value, ms: toMs({ raw: session.value }) }
+    }
+    if (!isNil(stored)) {
+        return { where: stored.where, raw: stored.value, ms: toMs({ raw: stored.value }) }
+    }
+    if (isNil(session) || ROLE_SOURCES.includes(session.source)) {
+        return { where: server.where, raw: server.value, ms: toMs({ raw: server.value }) }
     }
     return { where: SOURCE_PLACES[session.source] ?? 'on the Postgres server', raw: session.value, ms: toMs({ raw: session.value }) }
 }
@@ -96,7 +117,11 @@ function display({ timeout }: { timeout: Timeout }): string {
 
 const APP_CONNECTION = 'the app\'s database connection'
 
+const STATEMENT_TIMEOUT = 'statement_timeout'
+
 const CONNECTION_SOURCES = ['client', 'session']
+
+const ROLE_SOURCES = ['database', 'user', 'database user']
 
 const SOURCE_PLACES: Record<string, string> = {
     'client': 'in the connection settings',
@@ -108,7 +133,7 @@ const UNIT_MS: Record<string, number> = { ms: 1, s: 1000, min: 60_000, h: 3_600_
 
 const DISPLAY_UNITS: [string, number][] = [['h', 3_600_000], ['min', 60_000], ['s', 1000]]
 
-export const statementTimeoutCheck = { id: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT, run } satisfies BuiltInUpgradeCheck
+export const statementTimeoutCheck = { id: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT, run, pickTimeout }
 
 type MigrationConnection = {
     ds: DataSource
@@ -123,7 +148,7 @@ type Timeout = {
     ms: number | null
 }
 
-type CurrentRow = {
+type SettingRow = {
     value: string
     source: string
 }

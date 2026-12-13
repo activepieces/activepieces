@@ -1,23 +1,38 @@
 import { isNil } from '@activepieces/core-utils'
-import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, releaseVersion, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
+import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, ReleaseKind, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
 import { BuiltInUpgradeCheckParams } from '../built-in-checks'
 
-async function run({ runningTag, runningEntry, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
-    return releasesWithMigrations({ entries, runningTag, runningEntry }).map((entry) => itemFor({ entry, runningTag }))
+async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
+    const countedInFull = isNil(runningEntry) && isReleaseCandidate({ tag: runningTag })
+    return releasesWithMigrations({ entries, runningTag, runningEntry, target }).map((entry) => itemFor({
+        entry,
+        runningTag,
+        countedInFull: countedInFull && baseVersion({ tag: entry.tag }) === baseVersion({ tag: runningTag }),
+    }))
 }
 
-function releasesWithMigrations({ entries, runningTag, runningEntry }: { entries: ReleaseFeedEntry[], runningTag: string, runningEntry: ReleaseFeedEntry | undefined }): ReleaseFeedEntry[] {
-    const running = baseVersion({ tag: runningTag })
-    const latestPerVersion = new Map(entries.map((entry) => [baseVersion({ tag: entry.tag }), entry]))
-    return [...latestPerVersion.values()]
-        .map((entry) => baseVersion({ tag: entry.tag }) === running ? notYetRun({ entry, runningTag, runningEntry }) : entry)
+function releasesWithMigrations({ entries, runningTag, runningEntry, target }: { entries: ReleaseFeedEntry[], runningTag: string, runningEntry: ReleaseFeedEntry | undefined, target: string }): ReleaseFeedEntry[] {
+    return entries
+        .filter((entry) => isOnPath({ entry, target }))
+        .map((entry) => notYetRun({ entry, runningTag, runningEntry }))
         .filter((entry) => entry.migrations.blocking + entry.migrations.background > 0)
 }
 
+function isOnPath({ entry, target }: { entry: ReleaseFeedEntry, target: string }): boolean {
+    switch (entry.kind) {
+        case ReleaseKind.HOTFIX:
+            return baseVersion({ tag: entry.tag }) === baseVersion({ tag: target })
+        case ReleaseKind.RC:
+            return entry.tag === target
+        case ReleaseKind.MINOR:
+        case ReleaseKind.PATCH:
+            return true
+    }
+}
+
 function notYetRun({ entry, runningTag, runningEntry }: { entry: ReleaseFeedEntry, runningTag: string, runningEntry: ReleaseFeedEntry | undefined }): ReleaseFeedEntry {
-    if (isNil(runningEntry)) {
-        const isPrerelease = releaseVersion.compare({ a: runningTag, b: baseVersion({ tag: runningTag }) }) < 0
-        return isPrerelease ? entry : { ...entry, migrations: { blocking: 0, background: 0, breaking: [] } }
+    if (isNil(runningEntry) || !isReleaseCandidate({ tag: runningTag }) || entry.kind === ReleaseKind.HOTFIX || baseVersion({ tag: entry.tag }) !== baseVersion({ tag: runningTag })) {
+        return entry
     }
     const ran = runningEntry.migrations
     return {
@@ -30,12 +45,13 @@ function notYetRun({ entry, runningTag, runningEntry }: { entry: ReleaseFeedEntr
     }
 }
 
-function itemFor({ entry, runningTag }: { entry: ReleaseFeedEntry, runningTag: string }): UpgradeReportItem {
+function itemFor({ entry, runningTag, countedInFull }: { entry: ReleaseFeedEntry, runningTag: string, countedInFull: boolean }): UpgradeReportItem {
     const { blocking, background, breaking } = entry.migrations
+    const caveat = countedInFull ? `, counting all of them because ${runningTag} is not in the release feed, so some may already have run` : ''
     const base = {
         noteId: `${BuiltInUpgradeCheckId.MIGRATIONS}/${entry.tag}`,
         release: entry.tag,
-        title: `${entry.tag} runs ${plural({ count: blocking, noun: 'blocking migration' })} at startup and ${plural({ count: background, noun: 'background migration' })} after it`,
+        title: `${entry.tag} runs ${plural({ count: blocking, noun: 'blocking migration' })} at startup and ${plural({ count: background, noun: 'background migration' })} after it${caveat}`,
         migrations: entry.migrations,
     }
     if (breaking.length === 0) {
@@ -58,6 +74,10 @@ function itemFor({ entry, runningTag }: { entry: ReleaseFeedEntry, runningTag: s
 
 function baseVersion({ tag }: { tag: string }): string {
     return tag.split('-')[0]
+}
+
+function isReleaseCandidate({ tag }: { tag: string }): boolean {
+    return /-rc\.\d+$/.test(tag)
 }
 
 function plural({ count, noun }: { count: number, noun: string }): string {
