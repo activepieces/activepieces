@@ -275,6 +275,8 @@ function PillPanel<T>({
         : 'none';
     element.style.transform = `translateY(${row.offsetTop}px)`;
     element.style.opacity = '1';
+    if (highlighted.endsWith(':show-all'))
+      row.scrollIntoView({ block: 'nearest' });
   }, [highlighted, reduced, visibleGroups]);
 
   return (

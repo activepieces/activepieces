@@ -134,4 +134,21 @@ describe('ModelPillPicker with many models', () => {
     });
     expect(modelRows()).toBe(30);
   });
+
+  it('scrolls the Show all row into view when it is highlighted', () => {
+    renderPicker({ count: 100, selected: 0 });
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = function track() {
+      scrolled.push(this);
+    };
+    act(() => {
+      document
+        .querySelector('[cmdk-root]')
+        ?.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'End', bubbles: true }),
+        );
+    });
+    expect(showAllRow()?.getAttribute('data-selected')).toBe('true');
+    expect(scrolled).toContain(showAllRow());
+  });
 });
