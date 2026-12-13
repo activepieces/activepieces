@@ -183,6 +183,7 @@ function AppHeader() {
           <HeaderActions>
             <HeaderIconButton
               label={t('Search')}
+              tooltip={searchTooltip()}
               icon={Search}
               onClick={openSearch}
             />
@@ -195,17 +196,7 @@ function AppHeader() {
         </SidebarMenuItem>
       </SidebarMenu>
       <CollapsedOnlyRow>
-        <SidebarMenuButton
-          tooltip={t('Search')}
-          aria-label={t('Search')}
-          className="text-gray-11"
-          onClick={(event) => {
-            event.stopPropagation();
-            openSearch();
-          }}
-        >
-          <Search />
-        </SidebarMenuButton>
+        <SearchRailButton onClick={openSearch} />
       </CollapsedOnlyRow>
     </SidebarHeader>
   );
@@ -214,7 +205,16 @@ function AppHeader() {
 function PlatformHeader() {
   const chatOn = useChatEnabled();
   const { checkAccess } = useAuthorization();
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile, setOpenMobile } = useSidebar();
+  const { setOpen: setSearchOpen } = useGlobalSearch();
+  const { embedState } = useEmbedding();
+  const showSearch = !embedState.hideGlobalSearch;
+  const openSearch = () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    setSearchOpen(true);
+  };
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
   const defaultRoute = determineDefaultRoute({
     checkAccess,
@@ -222,7 +222,7 @@ function PlatformHeader() {
   });
 
   return (
-    <SidebarHeader>
+    <SidebarHeader className="gap-0">
       <SidebarMenu>
         <SidebarMenuItem className="flex items-center gap-1">
           <SidebarMenuButton
@@ -241,7 +241,15 @@ function PlatformHeader() {
               </span>
             </Link>
           </SidebarMenuButton>
-          <div className="shrink-0 group-data-[collapsible=icon]:hidden">
+          <div className="flex shrink-0 items-center gap-0.5 group-data-[collapsible=icon]:hidden">
+            {showSearch && (
+              <HeaderIconButton
+                label={t('Search')}
+                tooltip={searchTooltip()}
+                icon={Search}
+                onClick={openSearch}
+              />
+            )}
             <HeaderIconButton
               label={t('Close sidebar')}
               icon={PanelLeftClose}
@@ -261,7 +269,37 @@ function PlatformHeader() {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
+      {showSearch && (
+        <CollapsedOnlyRow>
+          <SearchRailButton onClick={openSearch} />
+        </CollapsedOnlyRow>
+      )}
     </SidebarHeader>
+  );
+}
+
+function SearchRailButton({ onClick }: { onClick: () => void }) {
+  return (
+    <SidebarMenuButton
+      tooltip={{ children: searchTooltip() }}
+      aria-label={t('Search')}
+      className="text-gray-11"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      <Search />
+    </SidebarMenuButton>
+  );
+}
+
+function searchTooltip() {
+  return (
+    <>
+      {t('Search')}
+      <span className="ml-2 opacity-60">{SEARCH_SHORTCUT}</span>
+    </>
   );
 }
 
@@ -330,10 +368,12 @@ function PlatformFooterExtras() {
 
 function HeaderIconButton({
   label,
+  tooltip,
   icon: Icon,
   onClick,
 }: {
   label: string;
+  tooltip?: React.ReactNode;
   icon: ComponentType<{ className?: string }>;
   onClick: () => void;
 }) {
@@ -357,13 +397,18 @@ function HeaderIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipContent side="right">{tooltip ?? label}</TooltipContent>
     </Tooltip>
   );
 }
 
 const BRAND_BUTTON =
   'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
+
+const SEARCH_SHORTCUT =
+  typeof navigator !== 'undefined' && /(Mac)/i.test(navigator.userAgent)
+    ? '⌘K'
+    : 'Ctrl K';
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;
