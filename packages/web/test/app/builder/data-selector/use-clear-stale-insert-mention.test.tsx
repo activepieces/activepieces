@@ -4,13 +4,15 @@ import { useRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const setInsertMentionHandler = vi.fn();
+const setFunctionInsertTarget = vi.fn();
 
 vi.mock('@/app/builder/builder-hooks', () => ({
   useBuilderStateContext: (
     selector: (state: {
       setInsertMentionHandler: typeof setInsertMentionHandler;
+      setFunctionInsertTarget: typeof setFunctionInsertTarget;
     }) => unknown,
-  ) => selector({ setInsertMentionHandler }),
+  ) => selector({ setInsertMentionHandler, setFunctionInsertTarget }),
 }));
 
 import { useClearStaleInsertMention } from '@/app/builder/data-selector/use-clear-stale-insert-mention';
@@ -36,6 +38,7 @@ function Harness() {
 
 function renderHarness() {
   setInsertMentionHandler.mockClear();
+  setFunctionInsertTarget.mockClear();
   render(<Harness />);
   return {
     focus: (testId: string) => screen.getByTestId(testId).focus(),
@@ -49,6 +52,14 @@ describe('useClearStaleInsertMention', () => {
     focus('silent-field');
 
     expect(setInsertMentionHandler).toHaveBeenLastCalledWith(null);
+  });
+
+  it('clears the function target when focus moves to a field that registers none', () => {
+    const { focus } = renderHarness();
+    focus('registering-field');
+    focus('silent-field');
+
+    expect(setFunctionInsertTarget).toHaveBeenLastCalledWith(null);
   });
 
   it('keeps the handler a field registers on its own focus', () => {

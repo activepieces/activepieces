@@ -39,28 +39,35 @@ export function FunctionSearchPopover({
     () => functionCatalog.search({ query, category: 'all' }),
     [query],
   );
-  const navigation = useFunctionListNavigation({ groups });
+  const navigation = useFunctionListNavigation({
+    groups,
+    startActive: query.trim() !== '',
+  });
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      navigation.move(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      navigation.move(-1);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (navigation.activeFunction) onSelect(navigation.activeFunction);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    }
+  };
+  const handleKeyDownRef = useRef(handleKeyDown);
+  handleKeyDownRef.current = handleKeyDown;
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        navigation.move(1);
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        navigation.move(-1);
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (navigation.activeFunction) onSelect(navigation.activeFunction);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
+    const handler = (e: KeyboardEvent) => handleKeyDownRef.current(e);
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [navigation, onSelect, onClose]);
+  }, []);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {

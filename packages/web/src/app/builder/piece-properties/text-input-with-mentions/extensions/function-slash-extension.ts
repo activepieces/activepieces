@@ -70,6 +70,14 @@ export function insertFunctionAtPos({
   editor.commands.setTextSelection(startPos + 2);
 }
 
+export function insertFunctionAtCursor({
+  editor,
+  fn,
+}: InsertFunctionAtCursorParams) {
+  const cursor = editor.state.selection.to;
+  insertFunctionAtPos({ editor, fn, from: cursor, to: cursor });
+}
+
 function isSlashAtWordStart({
   doc,
   slashPos,
@@ -175,6 +183,11 @@ export type InsertFunctionAtPosParams = {
   fn: ApFunction;
   from: number;
   to: number;
+};
+
+export type InsertFunctionAtCursorParams = {
+  editor: Editor;
+  fn: ApFunction;
 };
 
 type IsSlashAtWordStartParams = {

@@ -11,6 +11,9 @@ export function useClearStaleInsertMention({
   const setInsertMentionHandler = useBuilderStateContext(
     (state) => state.setInsertMentionHandler,
   );
+  const setFunctionInsertTarget = useBuilderStateContext(
+    (state) => state.setFunctionInsertTarget,
+  );
 
   useEffect(() => {
     const clearWhenFocusLeavesDataSelector = (event: FocusEvent) => {
@@ -21,6 +24,7 @@ export function useClearStaleInsertMention({
         dataSelectorRef.current.contains(focusedElement);
       if (!isInsideDataSelector) {
         setInsertMentionHandler(null);
+        setFunctionInsertTarget(null);
       }
     };
     document.addEventListener('focus', clearWhenFocusLeavesDataSelector, true);
@@ -31,5 +35,5 @@ export function useClearStaleInsertMention({
         true,
       );
     };
-  }, [dataSelectorRef, setInsertMentionHandler]);
+  }, [dataSelectorRef, setInsertMentionHandler, setFunctionInsertTarget]);
 }

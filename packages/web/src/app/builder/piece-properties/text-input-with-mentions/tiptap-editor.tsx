@@ -38,6 +38,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
 import { useBuilderStateContext } from '../../builder-hooks';
+import { FunctionInsertTarget } from '../../state/step-form-state';
 
 import {
   ActiveFunctionInfo,
@@ -59,6 +60,7 @@ import { getFormulaBackspaceTransaction } from './extensions/formula-backspace';
 import {
   FunctionSlashExtension,
   SlashCommandState,
+  insertFunctionAtCursor,
   insertFunctionAtPos,
   setSlashCommandHandler,
 } from './extensions/function-slash-extension';
@@ -262,6 +264,9 @@ export const TiptapEditor = ({
   const setFunctionInsertTarget = useBuilderStateContext(
     (state) => state.setFunctionInsertTarget,
   );
+  const releaseFunctionInsertTarget = useBuilderStateContext(
+    (state) => state.releaseFunctionInsertTarget,
+  );
 
   const projectId = authenticationSession.getProjectId();
   const { data: variablesPage } = variablesQueries.useVariables({
@@ -322,16 +327,16 @@ export const TiptapEditor = ({
     editorRef.current?.chain().focus().insertContent(mentionNode).run();
   };
 
-  const insertFunction = (fn: ApFunction) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const { from, to } = editor.state.selection;
-    insertFunctionAtPos({ editor, fn, from, to });
-  };
-
-  const focusEditor = () => {
-    editorRef.current?.commands.focus();
-  };
+  const functionInsertTargetRef = useRef<FunctionInsertTarget>({
+    insertFunction: (fn) => {
+      if (editorRef.current) {
+        insertFunctionAtCursor({ editor: editorRef.current, fn });
+      }
+    },
+    focus: () => {
+      editorRef.current?.commands.focus();
+    },
+  });
 
   const editor = useEditor({
     editable: !disabled,
@@ -547,7 +552,7 @@ export const TiptapEditor = ({
     onFocus: ({ editor: e }) => {
       setIsFocused(true);
       setInsertMentionHandler(insertMention);
-      setFunctionInsertTarget({ insertFunction, focus: focusEditor });
+      setFunctionInsertTarget(functionInsertTargetRef.current);
       if (hasFunctionsRef.current) {
         const text = textMentionUtils.convertTiptapJsonToText(e.getJSON());
         updatePreview(text);
@@ -572,6 +577,11 @@ export const TiptapEditor = ({
       setSlashCommandHandler({ editor, handler: null });
     };
   }, [editor]);
+
+  useEffect(() => {
+    const target = functionInsertTargetRef.current;
+    return () => releaseFunctionInsertTarget(target);
+  }, [releaseFunctionInsertTarget]);
 
   const updatePreview = useCallback(
     (expression: string) => {

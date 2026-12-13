@@ -1,6 +1,6 @@
 import { AP_FUNCTIONS, ApFunction } from '@activepieces/core-formula';
 import { t } from 'i18next';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -17,9 +17,9 @@ export function FunctionList({
   className,
   groupLabelClassName,
   rowClassName,
-  showActive = true,
 }: FunctionListProps) {
-  const { listRef, activeIndex, cardAnchor, activeFunction } = navigation;
+  const { listRef, listId, activeIndex, cardAnchor, activeFunction } =
+    navigation;
   const groupOffsets = groups.reduce<number[]>(
     (offsets, group, i) => [
       ...offsets,
@@ -30,7 +30,7 @@ export function FunctionList({
 
   return (
     <>
-      <div ref={listRef} role="listbox" className={className}>
+      <div ref={listRef} id={listId} role="listbox" className={className}>
         {groups.map((group, groupIdx) => (
           <div key={group.category} role="group">
             <div
@@ -48,11 +48,12 @@ export function FunctionList({
                 <div
                   key={fn.name}
                   data-idx={idx}
+                  id={optionId({ listId, index: idx })}
                   role="option"
                   aria-selected={isActive}
                   className={cn(
-                    'flex items-center gap-2 py-2 cursor-pointer',
-                    isActive && showActive && 'bg-gray-4',
+                    'flex items-center gap-2 py-2 cursor-pointer scroll-mt-8',
+                    isActive && 'bg-gray-4',
                     rowClassName,
                   )}
                   onMouseEnter={(e) =>
@@ -102,21 +103,24 @@ export function FunctionList({
 
 export function useFunctionListNavigation({
   groups,
-}: {
-  groups: FunctionGroup[];
-}) {
+  startActive,
+}: UseFunctionListNavigationParams) {
   const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+  const startIndex = startActive ? 0 : NO_ACTIVE_INDEX;
   const functions = useMemo(
     () => groups.flatMap((group) => group.functions),
     [groups],
   );
   const [state, setState] = useState<NavigationState>({
     groups,
-    index: 0,
+    index: startIndex,
     anchor: null,
   });
   const current: NavigationState =
-    state.groups === groups ? state : { groups, index: 0, anchor: null };
+    state.groups === groups
+      ? state
+      : { groups, index: startIndex, anchor: null };
 
   const activate = ({ index, anchor }: ActivateParams) => {
     setState({ groups, index, anchor });
@@ -141,10 +145,19 @@ export function useFunctionListNavigation({
     setState({ ...current, anchor: null });
   };
 
+  const activeFunction =
+    current.index === NO_ACTIVE_INDEX
+      ? null
+      : functions.at(current.index) ?? null;
+
   return {
     listRef,
+    listId,
     activeIndex: current.index,
-    activeFunction: functions.at(current.index) ?? null,
+    activeOptionId: activeFunction
+      ? optionId({ listId, index: current.index })
+      : undefined,
+    activeFunction,
     cardAnchor: current.anchor,
     activate,
     move,
@@ -169,10 +182,20 @@ function search({ query, category }: SearchParams): FunctionGroup[] {
         )
       : [];
   const matches = [...nameMatches, ...descriptionMatches];
-  return FUNCTION_CATEGORIES.map((groupCategory) => ({
-    category: groupCategory,
-    functions: matches.filter((fn) => fn.category === groupCategory),
-  })).filter((group) => group.functions.length > 0);
+  return categories()
+    .map((groupCategory) => ({
+      category: groupCategory,
+      functions: matches.filter((fn) => fn.category === groupCategory),
+    }))
+    .filter((group) => group.functions.length > 0);
+}
+
+function categories(): FunctionCategory[] {
+  return [...new Set(AP_FUNCTIONS.map((fn) => fn.category))];
+}
+
+function optionId({ listId, index }: { listId: string; index: number }) {
+  return `${listId}-option-${index}`;
 }
 
 function categoryLabel(category: FunctionCategory): string {
@@ -198,6 +221,13 @@ const CATEGORY_COLORS: Record<FunctionCategory, string> = {
   logic: 'bg-swatch-6-surface text-swatch-6-ink border-swatch-6-line',
 };
 
+const NO_ACTIVE_INDEX = -1;
+
+type UseFunctionListNavigationParams = {
+  groups: FunctionGroup[];
+  startActive: boolean;
+};
+
 type NavigationState = {
   groups: FunctionGroup[];
   index: number;
@@ -221,18 +251,9 @@ type FunctionListProps = {
   className?: string;
   groupLabelClassName?: string;
   rowClassName?: string;
-  showActive?: boolean;
 };
 
-export const FUNCTION_CATEGORIES: FunctionCategory[] = [
-  'text',
-  'number',
-  'date',
-  'list',
-  'logic',
-];
-
-export const functionCatalog = { search, categoryLabel };
+export const functionCatalog = { search, categories, categoryLabel };
 
 export type FunctionCategory = ApFunction['category'];
 

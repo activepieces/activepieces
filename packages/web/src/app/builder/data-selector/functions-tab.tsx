@@ -1,10 +1,8 @@
 import { ApFunction } from '@activepieces/core-formula';
 import { t } from 'i18next';
-import { SearchXIcon } from 'lucide-react';
 import { KeyboardEvent, useMemo, useState } from 'react';
 
 import {
-  FUNCTION_CATEGORIES,
   FunctionCategory,
   FunctionList,
   functionCatalog,
@@ -16,19 +14,23 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { useBuilderStateContext } from '../builder-hooks';
 
+import { NoSearchResults } from './no-search-results';
+
 const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
   const functionInsertTarget = useBuilderStateContext(
     (state) => state.functionInsertTarget,
   );
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   const groups = useMemo(
     () => functionCatalog.search({ query: search, category }),
     [search, category],
   );
-  const navigation = useFunctionListNavigation({ groups });
+  const navigation = useFunctionListNavigation({
+    groups,
+    startActive: search.trim() !== '',
+  });
 
   const insert = (fn: ApFunction) => {
     functionInsertTarget?.insertFunction(fn);
@@ -60,8 +62,10 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
           value={search}
           placeholder={t('Search functions')}
           onKeyDown={handleKeyDown}
-          onFocus={() => setIsSearchFocused(true)}
-          onBlur={() => setIsSearchFocused(false)}
+          role="combobox"
+          aria-expanded={true}
+          aria-controls={navigation.listId}
+          aria-activedescendant={navigation.activeOptionId}
         />
       </div>
       <div className="px-5">
@@ -82,13 +86,7 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
       </div>
       <ScrollArea className="flex-1 w-full">
         {groups.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 mt-5 flex-col">
-            <SearchXIcon className="w-[35px] h-[35px]" />
-            <div className="text-center font-semibold">
-              {t('No matching functions')}
-            </div>
-            <div className="text-center">{t('Try adjusting your search')}</div>
-          </div>
+          <NoSearchResults title={t('No matching functions')} />
         ) : (
           <FunctionList
             groups={groups}
@@ -96,8 +94,7 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
             onSelect={insert}
             className="pb-2"
             groupLabelClassName="px-5 bg-gray-1"
-            rowClassName="mx-2 px-3 rounded-md hover:bg-gray-4"
-            showActive={isSearchFocused}
+            rowClassName="mx-2 px-3 rounded-md"
           />
         )}
       </ScrollArea>
@@ -109,7 +106,10 @@ function toCategoryFilter(value: string): CategoryFilter {
   return CATEGORY_FILTERS.find((filter) => filter === value) ?? 'all';
 }
 
-const CATEGORY_FILTERS: CategoryFilter[] = ['all', ...FUNCTION_CATEGORIES];
+const CATEGORY_FILTERS: CategoryFilter[] = [
+  'all',
+  ...functionCatalog.categories(),
+];
 
 type CategoryFilter = FunctionCategory | 'all';
 

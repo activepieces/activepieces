@@ -10,7 +10,7 @@ import {
 } from '@activepieces/shared';
 import { useQueries } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Database, SearchXIcon, Sigma, Variable } from 'lucide-react';
+import { Database, Sigma, Variable } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebounce } from 'use-debounce';
@@ -32,6 +32,7 @@ import {
   DataSelectorSizeTogglers,
 } from './data-selector-size-togglers';
 import { FunctionsTab } from './functions-tab';
+import { NoSearchResults } from './no-search-results';
 import { pathHelpers } from './path-helpers';
 import { DataSelectorTreeNode } from './type';
 import { useClearStaleInsertMention } from './use-clear-stale-insert-mention';
@@ -159,7 +160,10 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
   const storedTab =
     tabState.defaultTab === defaultTab ? tabState.tab : defaultTab;
   const activeTab =
-    storedTab === 'functions' && !canInsertFunctions ? 'data' : storedTab;
+    storedTab === 'functions' && !canInsertFunctions ? defaultTab : storedTab;
+  if (activeTab !== tabState.tab || tabState.defaultTab !== defaultTab) {
+    setTabState({ defaultTab, tab: activeTab });
+  }
   const setActiveTab = (tab: DataSelectorTab) => {
     setTabState({ defaultTab, tab });
   };
@@ -390,7 +394,9 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
 
   const checkFocus = useCallback((event: FocusEvent) => {
     const focusTarget =
-      event.type === 'focusout' ? event.relatedTarget : event.target;
+      event.type === 'focusout'
+        ? event.relatedTarget ?? document.activeElement
+        : event.target;
     const focusedElement = focusTarget instanceof Element ? focusTarget : null;
     const isTextMentionInputFocused =
       (!isNil(containerRef.current) &&
@@ -519,15 +525,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
                 )}
               />
               {filteredNodes.length === 0 && (
-                <div className="flex items-center justify-center gap-2 mt-5  flex-col">
-                  <SearchXIcon className="w-[35px] h-[35px]"></SearchXIcon>
-                  <div className="text-center font-semibold">
-                    {t('No matching data')}
-                  </div>
-                  <div className="text-center ">
-                    {t('Try adjusting your search')}
-                  </div>
-                </div>
+                <NoSearchResults title={t('No matching data')} />
               )}
             </ScrollArea>
           </TabsContent>
@@ -538,7 +536,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
 
           <TabsContent value="functions" className="flex-1 min-h-0 mt-2">
             {showDataSelector && (
-              <FunctionsTab onInserted={() => setActiveTab('data')} />
+              <FunctionsTab onInserted={() => setActiveTab(defaultTab)} />
             )}
           </TabsContent>
         </Tabs>
