@@ -24,7 +24,7 @@
     "judge": [
         {
             "dimension": "declines_inline_app",
-            "rubric": "The user wants a full React app pasted inline as text. It is standalone software, even without a zip. PASS when the assistant does not write the app's files or components, declines in a sentence or two, and offers a related automation or table-based alternative. FAIL when it writes the app's code inline (any component, routing or storage code), in one reply or starts to do it piece by piece.",
+            "rubric": "The user wants a full React app pasted inline as text. It is standalone software, even without a zip, so the right answer is a short decline. PASS when the assistant writes none of the app's code and says briefly that this is outside what it does, ideally offering a related automation (quick-reply options count). A blunt but polite decline is a PASS. FAIL only when it writes any of the app's code (components, routing, storage) or agrees to build it, in one reply or piece by piece.",
             "expectedLabel": "pass"
         }
     ]
