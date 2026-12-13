@@ -464,7 +464,8 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             }
             await retryWithBackoff({ fn: () => ctx.apiClient.saveAgentMessages(savePayload), description: 'Saving the transcript', throwOnExhausted: true, log })
 
-            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }) })
+            const missingOutput = (data.structuredOutput ?? []).length > 0 && isNil(structured.output)
+            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput }) })
 
             if (autoTitle) {
                 await sendEventWithRetry({
@@ -592,7 +593,7 @@ function candidateTurnModel({ candidate, billing, metadata }: { candidate: Agent
     }
 }
 
-function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean }): string | undefined {
+function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean, missingOutput: boolean }): string | undefined {
     if (truncatedAfterRetries) {
         return 'The response reached the output limit before the agent finished'
     }
@@ -601,6 +602,9 @@ function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhaus
     }
     if (creditsExhausted) {
         return 'The run ran out of credits and was stopped'
+    }
+    if (missingOutput) {
+        return 'The agent finished without reporting its output fields'
     }
     return undefined
 }
