@@ -4,8 +4,8 @@ import {
   ProjectWithLimits,
   TableWithRowCount,
 } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 
 import { projectCollectionUtils } from '@/features/projects';
 
@@ -25,6 +25,23 @@ function useAllTables() {
     fetchPage: (cursor) => allItemsApi.listTables({ limit: PAGE_SIZE, cursor }),
     toItem: toTableItem,
   });
+}
+
+function useSyncFlowStatus() {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (changed: PopulatedFlow) =>
+      queryClient.setQueryData<PopulatedFlow[]>(
+        [...ALL_ITEMS_KEY, 'flows'],
+        (current) =>
+          current?.map((flow) =>
+            flow.id === changed.id
+              ? { ...flow, status: changed.status, updated: changed.updated }
+              : flow,
+          ),
+      ),
+    [queryClient],
+  );
 }
 
 function useAllProjectsItems<Raw extends { projectId: string }, Item>({
@@ -98,7 +115,7 @@ const PAGE_SIZE = 1000;
 
 export const ALL_ITEMS_KEY = ['all-items'];
 
-export const allItemsHooks = { useAllFlows, useAllTables };
+export const allItemsHooks = { useAllFlows, useAllTables, useSyncFlowStatus };
 
 export type FlowItem = { flow: PopulatedFlow; project: ProjectWithLimits };
 export type TableItem = {

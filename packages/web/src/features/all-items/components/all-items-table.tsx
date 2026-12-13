@@ -9,6 +9,7 @@ import { PieceIconList, piecesHooks } from '@/features/pieces';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
+import { allItemsHooks } from '../hooks/use-all-items';
 import { AllItemsEntry, allItemsEntries } from '../lib/all-items-entries';
 import { flowStepUtils } from '../lib/flow-steps';
 import { projectLook } from '../lib/project-look';
@@ -23,16 +24,18 @@ export function AllItemsTable({
   return (
     <div
       data-testid="all-items-table"
-      className="overflow-hidden rounded-xl border border-gray-6"
+      className="overflow-x-auto rounded-xl border border-gray-6"
     >
-      <HeaderRow />
-      {entries.map((entry) => (
-        <AllItemsRow
-          key={allItemsEntries.key(entry)}
-          entry={entry}
-          onOpen={() => onOpen(entry)}
-        />
-      ))}
+      <div className={TABLE_MIN_WIDTH}>
+        <HeaderRow />
+        {entries.map((entry) => (
+          <AllItemsRow
+            key={allItemsEntries.key(entry)}
+            entry={entry}
+            onOpen={() => onOpen(entry)}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -42,12 +45,14 @@ export function AllItemsTableSkeleton({ kind }: { kind: AllItemsKind }) {
     <div
       data-testid="all-items-loading"
       aria-busy
-      className="overflow-hidden rounded-xl border border-gray-6"
+      className="overflow-x-auto rounded-xl border border-gray-6"
     >
-      <HeaderRow />
-      {SKELETON_NAME_WIDTHS.map((nameWidth, index) => (
-        <SkeletonRow key={index} kind={kind} nameWidth={nameWidth} />
-      ))}
+      <div className={TABLE_MIN_WIDTH}>
+        <HeaderRow />
+        {SKELETON_NAME_WIDTHS.map((nameWidth, index) => (
+          <SkeletonRow key={index} kind={kind} nameWidth={nameWidth} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -189,8 +194,14 @@ function EntryDetails({ entry }: { entry: AllItemsEntry }) {
 }
 
 function EntryStatus({ entry }: { entry: AllItemsEntry }) {
+  const syncFlowStatus = allItemsHooks.useSyncFlowStatus();
   if (entry.kind === 'flow') {
-    return <FlowStatusToggle flow={entry.item.flow} />;
+    return (
+      <FlowStatusToggle
+        flow={entry.item.flow}
+        onStatusChanged={syncFlowStatus}
+      />
+    );
   }
   return <span className="text-xs text-gray-10">—</span>;
 }
@@ -233,6 +244,7 @@ function ItemIcon({ entry }: { entry: AllItemsEntry }) {
 
 const ROW =
   'grid grid-cols-[minmax(0,1fr)_140px_170px_150px_84px] items-center gap-3 px-4';
+const TABLE_MIN_WIDTH = 'min-w-[840px]';
 
 const SKELETON_NAME_WIDTHS = [
   'w-44',

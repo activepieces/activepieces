@@ -20,6 +20,7 @@ render, not a config.
 `ap-sidebar-item` is the item primitive. The platform nav uses it, and so does `AppNav` for its link entries (Chat, MCP, Agents, Workflows, Tables, Explore); the project list is drawn separately.
 
 ## Gotchas
+- **`RoutePermissionGuard` checks your role in the current project only.** It reads `authenticationSession.getProjectId()`, so on a page that spans projects (`/all/flows`, `/all/tables`) it sends a member to /404 when their current project's role lacks the permission, even if other projects grant it. Cross-project pages skip it and rely on the server, which returns only what the member can read (ENG-1661).
 - **Embeds never show the sidebar, so per-entry embed checks inside it are dead code.** `AppSidebar` returns nothing when `embedState.isEmbedded` or `hideSideNav`. An embed also runs on `memoryRouter` (`ApRouter`), so people cannot type a URL; the only way onto a page is the host calling the SDK's `navigate({ route })`, which accepts any route. Pages are hidden from embeds with the host's feature flags (`hideTables` → `HideTablesGuard`, `hideFolders`, `hideDuplicateFlow`, `hideExportAndImportFlow`), not with a guard per page; `/agents`, `/chat`, `/templates` and `/all/*` have none.
 
 - **`workspace-shell/` does not exist, and anything still referring to it is stale.** PR #14330 reverted

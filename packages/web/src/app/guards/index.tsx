@@ -90,13 +90,11 @@ const allItemsRoutes = [
     path: ALL_FLOWS_ROUTE,
     handle: shellHandles.project,
     element: (
-      <RoutePermissionGuard requiredPermissions={[Permission.READ_FLOW]}>
-        <PageTitle title="Workflows">
-          <Suspense fallback={<RouteLoadingBar />}>
-            <AllFlowsPage />
-          </Suspense>
-        </PageTitle>
-      </RoutePermissionGuard>
+      <PageTitle title="Workflows">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <AllFlowsPage />
+        </Suspense>
+      </PageTitle>
     ),
   },
   {
@@ -104,13 +102,11 @@ const allItemsRoutes = [
     handle: shellHandles.project,
     element: (
       <HideTablesGuard>
-        <RoutePermissionGuard requiredPermissions={[Permission.READ_TABLE]}>
-          <PageTitle title="Tables">
-            <Suspense fallback={<RouteLoadingBar />}>
-              <AllTablesPage />
-            </Suspense>
-          </PageTitle>
-        </RoutePermissionGuard>
+        <PageTitle title="Tables">
+          <Suspense fallback={<RouteLoadingBar />}>
+            <AllTablesPage />
+          </Suspense>
+        </PageTitle>
       </HideTablesGuard>
     ),
   },
