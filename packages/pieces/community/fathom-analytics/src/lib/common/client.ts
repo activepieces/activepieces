@@ -258,6 +258,19 @@ async function siteTimezone({ token, siteId }: { token: string; siteId: string }
   return site.timezone || 'UTC';
 }
 
+function parseTimezone(value: unknown): string | undefined {
+  const zone = typeof value === 'string' ? value.trim() : '';
+  if (zone === '') {
+    return undefined;
+  }
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone });
+  } catch {
+    throw new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
+  }
+  return zone;
+}
+
 function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {
   const instant = new Date(value.replace(' ', 'T'));
   if (Number.isNaN(instant.getTime())) {
@@ -317,7 +330,10 @@ function parseFieldGrouping(value: unknown): string | undefined {
 }
 
 function parseFilters(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
+    return undefined;
+  }
+  if (isRecord(value) && Object.keys(value).length === 0) {
     return undefined;
   }
   let parsed: unknown = value;
@@ -354,7 +370,7 @@ function parseFilters(value: unknown): string | undefined {
 }
 
 function parseLimit({ value, max, label }: { value: unknown; max: number; label: string }): string | undefined {
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === null || (typeof value === 'string' && value.trim() === '')) {
     return undefined;
   }
   const limit = typeof value === 'number' || typeof value === 'string' ? Number(value) : Number.NaN;
@@ -418,7 +434,7 @@ async function aggregate({ token, entity, siteId, eventName, aggregates, dateGro
     field_grouping: parseFieldGrouping(fieldGrouping),
     date_from: normaliseDateTime({ value: dateFrom, label: 'Date From', endOfDay: false }),
     date_to: normaliseDateTime({ value: dateTo, label: 'Date To', endOfDay: true }),
-    timezone: timezone?.trim() || undefined,
+    timezone: parseTimezone(timezone),
     sort_by: sortBy || undefined,
     limit: parseLimit({ value: limit, max: AGGREGATION_MAX_LIMIT, label: 'Limit' }),
     filters: parseFilters(filters),
@@ -449,6 +465,7 @@ const fathomInput = {
   parseFieldGrouping,
   parseFilters,
   parseLimit,
+  parseTimezone,
   requireText,
   toStringList,
   validateSharing,

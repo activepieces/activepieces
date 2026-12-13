@@ -5,6 +5,7 @@ import { fathomSchemas } from '../common/schemas';
 
 const CURSOR_KEY = 'fathom_new_site_cursor_ids';
 const DISABLED_KEY = 'fathom_new_site_disabled';
+const LAST_CREATED_KEY = 'fathom_new_site_last_created_at';
 const CURSOR_DEPTH = 20;
 
 async function fetchSites({ token, startAfter }: { token: string; startAfter?: string }): Promise<FathomSite[]> {
@@ -35,6 +36,10 @@ async function fetchAfter({ token, cursorIds }: { token: string; cursorIds: stri
     }
   }
   return null;
+}
+
+function newestCreatedAt({ sites, previous }: { sites: FathomSite[]; previous: string | null }): string | null {
+  return sites.reduce<string | null>((newest, site) => (site.created_at && (newest === null || site.created_at > newest) ? site.created_at : newest), previous);
 }
 
 function lastIds(sites: FathomSite[]): string[] {
@@ -71,6 +76,7 @@ export const newSite = createTrigger({
     }
     const sites = await fetchSites({ token: auth.secret_text });
     await store.put(CURSOR_KEY, lastIds(sites));
+    await store.put(LAST_CREATED_KEY, newestCreatedAt({ sites, previous: null }));
   },
   async onDisable({ store, isRepublish }) {
     if (!isRepublish) {
@@ -83,21 +89,27 @@ export const newSite = createTrigger({
   },
   async run({ auth, store }) {
     const cursor = await store.get<string[]>(CURSOR_KEY);
+    const lastCreated = (await store.get<string>(LAST_CREATED_KEY)) ?? null;
     if (!Array.isArray(cursor)) {
       const sites = await fetchSites({ token: auth.secret_text });
       await store.put(CURSOR_KEY, lastIds(sites));
+      await store.put(LAST_CREATED_KEY, newestCreatedAt({ sites, previous: lastCreated }));
       return [];
     }
     const after = await fetchAfter({ token: auth.secret_text, cursorIds: cursor });
     if (after === null) {
+      // Every remembered site was deleted: fall back to creation time so sites added since the last poll still fire.
       const sites = await fetchSites({ token: auth.secret_text });
+      const fresh = lastCreated === null ? [] : sites.filter((site) => typeof site.created_at === 'string' && site.created_at > lastCreated);
       await store.put(CURSOR_KEY, lastIds(sites));
-      return [];
+      await store.put(LAST_CREATED_KEY, newestCreatedAt({ sites, previous: lastCreated }));
+      return fresh;
     }
     const known = new Set(cursor);
     const fresh = after.filter((site) => !known.has(site.id));
     if (fresh.length > 0) {
       await store.put(CURSOR_KEY, [...cursor, ...fresh.map((site) => site.id)].slice(-CURSOR_DEPTH));
+      await store.put(LAST_CREATED_KEY, newestCreatedAt({ sites: fresh, previous: lastCreated }));
     }
     return fresh;
   },

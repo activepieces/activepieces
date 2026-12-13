@@ -238,10 +238,19 @@ describe('actions', () => {
   it('get_pageview_stats fails when an empty Limit would cut rows, and honours a set Limit', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => ({ visits: '1', date: String(i) }));
     reply({ body: full });
+    reply({ body: [{ visits: '1', date: '1500' }] });
     await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['visits'], date_grouping: 'day' } })).rejects.toThrow(/maximum of 1000 rows/);
     reply({ body: full.slice(0, 10) });
     await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['visits'], date_grouping: 'day', limit: 10 } })).resolves.toHaveLength(10);
-    expect(sent({ index: 1 }).url.searchParams.get('limit')).toBe('10');
+    expect(sent({ index: 2 }).url.searchParams.get('limit')).toBe('10');
+  });
+
+  it('get_pageview_stats returns a complete 1000-row report when the last row is the newest date', async () => {
+    const full = Array.from({ length: 1000 }, (_, i) => ({ visits: '1', date: String(i) }));
+    reply({ body: full });
+    reply({ body: [{ visits: '1', date: '999' }] });
+    await expect(run({ action: getPageviewStats, propsValue: { site_id: 'S', date_from: '2022-01-01', date_to: '2025-01-01', metrics: ['visits'], date_grouping: 'day' } })).resolves.toHaveLength(1000);
+    expect(sent({ index: 1 }).url.searchParams.get('sort_by')).toBe('timestamp:desc');
   });
 
   it('get_event_stats queries one event', async () => {

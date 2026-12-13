@@ -78,7 +78,7 @@ export const getPageviewStats = createAction({
       limit: limit ?? PAGEVIEW_ROW_LIMIT,
       filters: pathname ? [{ property: 'pathname', operator: 'is', value: pathname }] : undefined,
     });
-    if (limit === undefined && rows.length >= PAGEVIEW_ROW_LIMIT) {
+    if (limit === undefined && rows.length >= PAGEVIEW_ROW_LIMIT && !(await reachesRangeEnd({ rows, token: auth.secret_text, propsValue }))) {
       throw new Error(
         `Fathom returned the maximum of ${PAGEVIEW_ROW_LIMIT} rows, so some rows may be missing. Use a shorter date range, a coarser Group By Date, or set Limit to accept the first rows only.`,
       );
@@ -87,4 +87,42 @@ export const getPageviewStats = createAction({
   },
 });
 
+async function reachesRangeEnd({ rows, token, propsValue }: { rows: unknown[]; token: string; propsValue: PageviewStatsProps }): Promise<boolean> {
+  const lastDate = dateOf(rows[rows.length - 1]);
+  if (lastDate === undefined || !propsValue.date_grouping || propsValue.group_by) {
+    return false;
+  }
+  const newest = await fathomClient.aggregate({
+    token,
+    entity: 'pageview',
+    siteId: propsValue.site_id,
+    aggregates: propsValue.metrics,
+    dateGrouping: propsValue.date_grouping,
+    dateFrom: propsValue.date_from,
+    dateTo: propsValue.date_to,
+    sortBy: 'timestamp:desc',
+    limit: 1,
+    filters: propsValue.pathname?.trim() ? [{ property: 'pathname', operator: 'is', value: propsValue.pathname.trim() }] : undefined,
+  });
+  return dateOf(newest[0]) === lastDate;
+}
+
+function dateOf(row: unknown): string | undefined {
+  if (typeof row !== 'object' || row === null || !('date' in row)) {
+    return undefined;
+  }
+  const value = row.date;
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
 const PAGEVIEW_ROW_LIMIT = 1000;
+
+type PageviewStatsProps = {
+  site_id: string;
+  metrics: string[];
+  group_by?: string;
+  date_grouping?: string;
+  date_from?: string;
+  date_to?: string;
+  pathname?: string;
+};

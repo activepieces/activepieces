@@ -38,6 +38,9 @@ export const listMilestones = createAction({
     }),
   },
   async run({ auth, propsValue }) {
+    if (propsValue.starting_after?.trim() && propsValue.ending_before?.trim()) {
+      throw new Error('Fill in either Starting After or Ending Before, not both.');
+    }
     return fathomClient.request<FathomList<FathomMilestone>>({
       token: auth.secret_text,
       method: HttpMethod.GET,

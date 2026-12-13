@@ -141,6 +141,11 @@ describe('fathomInput', () => {
     expect(fathomInput.parseFilters([{ property: 'pathname', operator: 'is', value: '/blog' }])).toBe('[{"property":"pathname","operator":"is","value":"/blog"}]');
     expect(fathomInput.parseFilters('[{"property":"utm_source","operator":"is not","value":5}]')).toBe('[{"property":"utm_source","operator":"is not","value":"5"}]');
     expect(() => fathomInput.parseFilters({ property: 'pathname' })).toThrow(/must be an array/);
+    expect(fathomInput.parseFilters({})).toBeUndefined();
+    expect(fathomInput.parseTimezone(' Europe/London ')).toBe('Europe/London');
+    expect(() => fathomInput.parseTimezone('Mars/Base')).toThrow(/not a valid time zone/);
+    expect(fathomInput.parseFilters('   ')).toBeUndefined();
+    expect(fathomInput.parseLimit({ value: '  ', max: 1000, label: 'Limit' })).toBeUndefined();
     expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'equals', value: '/' }])).toThrow(/invalid "operator"/);
     expect(() => fathomInput.parseFilters([{ property: 'pathname', operator: 'is' }])).toThrow(/needs a "value"/);
     expect(() => fathomInput.parseFilters('not json')).toThrow(/JSON array/);

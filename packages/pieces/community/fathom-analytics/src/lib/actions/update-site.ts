@@ -70,7 +70,8 @@ export const updateSite = createAction({
     }
     if (propsValue.sharing) body['sharing'] = propsValue.sharing;
     if (propsValue.share_password) body['share_password'] = propsValue.share_password;
-    if (propsValue.timezone?.trim()) body['timezone'] = propsValue.timezone.trim();
+    const timezone = fathomInput.parseTimezone(propsValue.timezone);
+    if (timezone) body['timezone'] = timezone;
     if (Object.keys(body).length === 0) {
       throw new Error('Fill in at least one field to change: Name, Sharing, Share Password or Timezone.');
     }
