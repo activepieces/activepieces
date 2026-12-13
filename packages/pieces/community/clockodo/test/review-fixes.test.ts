@@ -249,7 +249,6 @@ describe('polling', () => {
 
   it.each([
     ['new entry', newEntry, 'clockodo_new_entry_last_id', { entries: [{ id: 41 }, { id: 50 }], paging: { count_pages: 1 } }],
-    ['new absence', newAbsence, 'clockodo_new_absence_last_id', { data: [{ id: 41 }, { id: 50 }] }],
   ])('%s takes over the checkpoint of the previous version on upgrade, so items waiting at the upgrade still fire', async (_label, trigger, key, body) => {
     const { store, data } = memoryStore();
     data.set('lastItem', 40);
@@ -287,6 +286,15 @@ describe('polling', () => {
     ['False', false],
   ])('a mapped status %s is read as %s', async (status, expected) => {
     expect(clockodoRequests.checkboxOrStatus({ checkbox: undefined, status, field: 'Active Status' })).toBe(expected);
+  });
+
+  it('new absence starts fresh on upgrade, since the old trigger called a route Clockodo removed', async () => {
+    const { store, data } = memoryStore();
+    data.set('lastItem', 40);
+    sendRequest.mockResolvedValue(ok({ data: [{ id: 41 }, { id: 50 }] }));
+    await call({ hook: newAbsence.onEnable, context: triggerContext({ store, isRepublish: true }) });
+    expect(data.get('clockodo_new_absence_last_id')).toBe(50);
+    expect(data.has('lastItem')).toBe(false);
   });
 
   it('new entry reads 1000 entries per page and explains a window that is too large', async () => {

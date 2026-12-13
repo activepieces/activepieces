@@ -243,10 +243,12 @@ export async function keepStoredCheckpoint({
   store,
   storeKey,
   isRepublish,
+  adoptLegacy,
 }: {
   store: Store;
   storeKey: string;
   isRepublish: boolean | undefined;
+  adoptLegacy: boolean;
 }): Promise<boolean> {
   const stored = await store.get<number>(storeKey);
   if (!isNil(stored)) {
@@ -256,7 +258,7 @@ export async function keepStoredCheckpoint({
   if (isNil(legacy)) {
     return false;
   }
-  if (isRepublish !== true || typeof legacy !== 'number' || !Number.isSafeInteger(legacy)) {
+  if (!adoptLegacy || isRepublish !== true || typeof legacy !== 'number' || !Number.isSafeInteger(legacy)) {
     await store.delete(LEGACY_POLLING_KEY);
     return false;
   }

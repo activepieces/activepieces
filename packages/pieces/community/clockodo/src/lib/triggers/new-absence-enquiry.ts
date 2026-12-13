@@ -50,7 +50,7 @@ export default createTrigger({
     approved_by: null,
   },
   onEnable: async (context) => {
-    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish })) {
+    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish, adoptLegacy: false })) {
       return;
     }
     const items = await fetchAbsences(makeClient(context.auth.props));

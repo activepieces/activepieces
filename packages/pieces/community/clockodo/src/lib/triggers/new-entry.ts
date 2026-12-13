@@ -59,7 +59,7 @@ export default createTrigger({
     hourly_rate: 85,
   },
   onEnable: async (context) => {
-    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish })) {
+    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish, adoptLegacy: true })) {
       return;
     }
     const items = await fetchWindow(makeClient(context.auth.props));
