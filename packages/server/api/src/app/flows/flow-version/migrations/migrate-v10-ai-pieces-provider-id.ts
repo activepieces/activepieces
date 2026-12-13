@@ -3,8 +3,8 @@ import {
     flowStructureUtil,
     FlowVersion,
 } from '@activepieces/shared'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 
 export const migrateV10AiPiecesProviderId: Migration = {

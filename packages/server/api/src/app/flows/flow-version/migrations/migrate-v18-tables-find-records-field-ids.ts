@@ -8,8 +8,8 @@ import {
 import { In } from 'typeorm'
 import { repoFactory } from '../../../core/db/repo-factory'
 import { FieldEntity } from '../../../tables/field/field.entity'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 const fieldRepo = repoFactory<Field>(FieldEntity)
 

@@ -1,7 +1,7 @@
 import { flowStructureUtil, FlowVersion } from '@activepieces/shared'
 import { flowMigrationUtil } from './flow-migration-util'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 export const migrateAgentPieceV4: Migration = {
     targetSchemaVersion: '4',

@@ -1,7 +1,7 @@
 import { FlowActionType, flowStructureUtil, FlowVersion, PropertyExecutionType } from '@activepieces/shared'
 import semver from 'semver'
-import { Migration } from '.'
 import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
+import { Migration } from '.'
 
 const HTTP_PIECE_NAME = '@activepieces/piece-http'
 const WEBHOOK_PIECE_NAME = '@activepieces/piece-webhook'
