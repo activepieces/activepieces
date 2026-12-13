@@ -52,6 +52,10 @@ const TryUpgradeCheckRequest = z.object({
     check: z.unknown(),
 })
 
+const TryUpgradeCheckUnavailable = z.object({
+    message: z.string(),
+})
+
 const GetUpgradeReportRouteConfig = {
     config: {
         security: securityAccess.platformAdminOnly([PrincipalType.USER]),
@@ -106,6 +110,7 @@ const TryUpgradeCheckRouteConfig = {
         body: TryUpgradeCheckRequest,
         response: {
             200: UpgradeCheckResult,
+            404: TryUpgradeCheckUnavailable,
         },
     },
 }
