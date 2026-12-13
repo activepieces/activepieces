@@ -148,7 +148,7 @@ export const subscribeAction = createAction({
       rawMessageDelivery: context.propsValue.raw_message_delivery ?? undefined,
       subscriptionRoleArn: context.propsValue.subscription_role_arn?.trim(),
     });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     const response = await callSns({
       operation: 'subscribe',
       write: true,

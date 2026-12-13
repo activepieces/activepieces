@@ -30,7 +30,7 @@ export const deleteTopicAction = createAction({
   },
   async run(context) {
     const topicArn = requireTopicArn({ value: context.propsValue.topic_arn });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     await callSns({
       operation: 'delete topic',
       write: true,

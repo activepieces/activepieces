@@ -497,6 +497,17 @@ describe('retry policy per call', () => {
       name: 'send sms',
       run: () => sendSmsAction.run(runContext({ propsValue: { phone_number: '+14155550123', message: 'hi', sms_type: 'Transactional' } })),
     },
+  ])('$name builds a client with a single attempt', async ({ run }) => {
+    createdClients.length = 0;
+    await run();
+    expect(createdClients).toHaveLength(1);
+    expect(lastClientConfig()).toMatchObject({ maxAttempts: 1 });
+  });
+
+  it.each([
+    { name: 'list topics', run: () => listTopicsAction.run(runContext({ propsValue: {} })) },
+    { name: 'list subscriptions', run: () => listSubscriptionsAction.run(runContext({ propsValue: {} })) },
+    { name: 'get topic', run: () => getTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN } })) },
     {
       name: 'subscribe',
       run: () => subscribeAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN, protocol: 'email', endpoint: 'a@b.c' } })),
@@ -511,17 +522,6 @@ describe('retry policy per call', () => {
           runContext({ propsValue: { subscription_arn: SUB_ARN, attribute: 'RawMessageDelivery', value: 'true' } })
         ),
     },
-  ])('$name builds a client with a single attempt', async ({ run }) => {
-    createdClients.length = 0;
-    await run();
-    expect(createdClients).toHaveLength(1);
-    expect(lastClientConfig()).toMatchObject({ maxAttempts: 1 });
-  });
-
-  it.each([
-    { name: 'list topics', run: () => listTopicsAction.run(runContext({ propsValue: {} })) },
-    { name: 'list subscriptions', run: () => listSubscriptionsAction.run(runContext({ propsValue: {} })) },
-    { name: 'get topic', run: () => getTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN } })) },
   ])('$name keeps the SDK retries', async ({ run }) => {
     createdClients.length = 0;
     await run();

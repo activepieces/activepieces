@@ -51,7 +51,7 @@ export const unsubscribeAction = createAction({
   async run(context) {
     const subscriptionArn = requireSubscriptionArn({ value: context.propsValue.subscription_arn });
     assertConfirmedArn({ arn: subscriptionArn });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     try {
       await client.send(new sdk.UnsubscribeCommand({ SubscriptionArn: subscriptionArn }));
     } catch (error) {

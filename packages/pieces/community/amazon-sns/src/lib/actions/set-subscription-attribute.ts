@@ -79,7 +79,7 @@ export const setSubscriptionAttributeAction = createAction({
     const subscriptionArn = requireSubscriptionArn({ value: context.propsValue.subscription_arn });
     const attribute = context.propsValue.attribute;
     const value = normalizeAttributeValue({ attribute, value: (context.propsValue.value ?? '').trim() });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     await callSns({
       operation: 'set subscription attribute',
       write: true,
