@@ -24,6 +24,10 @@ export const pieceUpgradeService = (log: FastifyBaseLogger) => ({
         }
         return { migrated: true, flowVersion: newFlowVersion }
     },
+    async previewFlowVersion({ flowVersion }: PreviewFlowVersionParams): Promise<FlowVersion> {
+        const { newFlowVersion } = await resolveFlowVersionUpgrades({ flowVersion, log })
+        return newFlowVersion
+    },
 })
 
 const auditEventRepo = repoFactory(AuditEventEntity)
@@ -411,6 +415,10 @@ type MigrateFlowVersionParams = {
     flowVersion: FlowVersion
     projectId?: string
     platformId?: string
+}
+
+type PreviewFlowVersionParams = {
+    flowVersion: FlowVersion
 }
 
 type FlowVersionMigrationResult = {

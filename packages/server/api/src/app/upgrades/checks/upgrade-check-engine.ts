@@ -59,9 +59,10 @@ async function evaluateNode({ raw, checkId, context }: { raw: unknown, checkId: 
     if (matches.length === 0) {
         return { status: UpgradeCheckStatus.PASS, findings: [] }
     }
+    const affected = matches.some((match) => match.unsupported !== true)
     return {
-        status: UpgradeCheckStatus.AFFECTED,
-        findings: matches.map((match) => finding({ checkId, context, level: UpgradeFindingLevel.AFFECTED, subject: match.subject, detail: match.detail })),
+        status: affected ? UpgradeCheckStatus.AFFECTED : UpgradeCheckStatus.UNSUPPORTED,
+        findings: matches.map((match) => finding({ checkId, context, level: match.unsupported === true ? UpgradeFindingLevel.UNSUPPORTED : UpgradeFindingLevel.AFFECTED, subject: match.subject, detail: match.detail })),
     }
 }
 

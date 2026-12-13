@@ -78,6 +78,7 @@ export const MachineInformation = z.object({
     }),
     workerId: z.string(),
     workerProps: WorkerProps,
+    apEnvNames: z.array(z.string()).optional(),
     ramUsagePercentage: z.number(),
     totalAvailableRamInBytes: z.number(),
     totalCpuCores: z.number(),

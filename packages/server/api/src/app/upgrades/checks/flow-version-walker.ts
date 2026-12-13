@@ -1,9 +1,11 @@
-import { isNil } from '@activepieces/core-utils'
-import { FlowOperationStatus, FlowVersion } from '@activepieces/shared'
+import { isNil, tryCatch } from '@activepieces/core-utils'
+import { FlowOperationStatus, FlowVersion, LATEST_FLOW_SCHEMA_VERSION } from '@activepieces/shared'
 import { SelectQueryBuilder } from 'typeorm'
 import { flowRepo } from '../../flows/flow/flow.repo'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
+import { flowMigrations } from '../../flows/flow-version/migrations'
 import { migrateBranchToRouter } from '../../flows/flow-version/migrations/migrate-v0-branch-to-router'
+import { system } from '../../helper/system/system'
 
 async function* walk({ platformId }: { platformId: string }): AsyncGenerator<WalkedFlowVersion[]> {
     let cursor: string | null = null
@@ -47,7 +49,7 @@ async function versionsOf({ platformId, flows }: { platformId: string, flows: Fl
         ? []
         : await platformVersions({ platformId }).andWhere('fv.id IN (:...publishedIds)', { publishedIds }).getMany()
     const publishedVersionIds = new Set(flows.flatMap((flow) => flow.publishedVersionId === null ? [] : [flow.publishedVersionId]))
-    const versions = await Promise.all([...published, ...latest].map((version) => withRouterBranches({ version })))
+    const versions = await Promise.all([...published, ...latest].map((version) => asLoaded({ version })))
     return versions.map((version) => ({
         flowId: version.flowId,
         version,
@@ -55,7 +57,15 @@ async function versionsOf({ platformId, flows }: { platformId: string, flows: Fl
     }))
 }
 
-async function withRouterBranches({ version }: { version: FlowVersion }): Promise<FlowVersion> {
+async function asLoaded({ version }: { version: FlowVersion }): Promise<FlowVersion> {
+    if (version.schemaVersion === LATEST_FLOW_SCHEMA_VERSION) {
+        return version
+    }
+    const { data: migrated, error } = await tryCatch(() => flowMigrations.preview(version))
+    if (error === null) {
+        return migrated
+    }
+    system.globalLogger().warn({ error, flowVersion: { id: version.id, schemaVersion: version.schemaVersion } }, 'Upgrade checks read a flow version without its flow migrations, because they failed')
     return isNil(version.schemaVersion) ? migrateBranchToRouter.migrate(version) : version
 }
 
