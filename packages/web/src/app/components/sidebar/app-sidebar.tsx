@@ -102,13 +102,9 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
 function AppHeader() {
   const branding = flagsHooks.useWebsiteBranding();
   const { embedState } = useEmbedding();
-  const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
+  const { state, isMobile, toggleSidebar } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
-  const closeMobileSheet = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
+  const closeMobileSheet = useCloseMobileSheet();
   const openSearch = useOpenSearch();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { platform: currentPlatform } = platformHooks.useCurrentPlatform();
@@ -204,13 +200,16 @@ function PlatformHeader() {
   });
 
   return (
-    <SidebarHeader className="gap-0">
+    <SidebarHeader className="gap-0 overflow-hidden">
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
-            className="pr-18 group-data-[collapsible=icon]:pr-2"
+            className={cn(
+              openSearch ? 'pr-18' : 'pr-10',
+              'group-data-[collapsible=icon]:pr-2',
+            )}
           >
             <Link
               to={defaultRoute}
@@ -265,19 +264,27 @@ function SearchRailButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+function useCloseMobileSheet() {
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  return () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  };
+}
+
 function useOpenSearch() {
   const { setOpen } = useGlobalSearch();
   const { embedState } = useEmbedding();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
 
   if (embedState.hideGlobalSearch) {
     return null;
   }
 
   return () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
+    closeMobileSheet();
     setOpen(true);
   };
 }
@@ -298,7 +305,7 @@ function tooltipWithShortcut({
           variant="compact"
           shortcutKey={shortcutKey}
           withCtrl
-          className="whitespace-nowrap"
+          className="whitespace-nowrap text-gray-1/65"
         />
       </>
     ),
@@ -316,20 +323,14 @@ function HeaderActions({ openSearch }: { openSearch: (() => void) | null }) {
       {openSearch && (
         <HeaderIconButton
           label={t('Search')}
-          tooltip={tooltipWithShortcut({
-            label: t('Search'),
-            shortcutKey: 'K',
-          })}
+          shortcutKey="K"
           icon={Search}
           onClick={openSearch}
         />
       )}
       <HeaderIconButton
         label={t('Close sidebar')}
-        tooltip={tooltipWithShortcut({
-          label: t('Close sidebar'),
-          shortcutKey: 'B',
-        })}
+        shortcutKey="B"
         icon={PanelLeftClose}
         onClick={toggleSidebar}
       />
@@ -389,12 +390,12 @@ function PlatformFooterExtras() {
 
 function HeaderIconButton({
   label,
-  tooltip,
+  shortcutKey,
   icon: Icon,
   onClick,
 }: {
   label: string;
-  tooltip: React.ComponentProps<typeof TooltipContent>;
+  shortcutKey: string;
   icon: ComponentType<{ className?: string }>;
   onClick: () => void;
 }) {
@@ -418,7 +419,10 @@ function HeaderIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right" {...tooltip} />
+      <TooltipContent
+        side="right"
+        {...tooltipWithShortcut({ label, shortcutKey })}
+      />
     </Tooltip>
   );
 }
