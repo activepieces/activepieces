@@ -255,10 +255,14 @@ function PieceOAuthEditor({
         form.setError('clientSecret', { message: formErrors.required });
         return;
       }
+      if (!values.replaceSecret) {
+        onClose();
+        return;
+      }
       upsert({
         pieceName: piece.name,
         clientId: values.clientId.trim(),
-        clientSecret: values.replaceSecret ? values.clientSecret : undefined,
+        clientSecret: values.clientSecret,
       });
       return;
     }
