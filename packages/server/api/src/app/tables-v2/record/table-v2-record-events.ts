@@ -17,7 +17,7 @@ async function dispatch({ tableId, event, records, log }: SendParams): Promise<v
     const webhooks = await tableV2WebhookService.listForEvent({ tableId, event })
     const dispatches = records.flatMap((record) => webhooks.map((webhook) => ({ record, flowId: webhook.flowId })))
     for (const batch of chunk(dispatches, MAX_CONCURRENT_DISPATCHES)) {
-        await Promise.all(batch.map(({ record, flowId }) => webhookService.handleWebhook({
+        const results = await Promise.allSettled(batch.map(({ record, flowId }) => webhookService.handleWebhook({
             async: true,
             flowId,
             flowVersionToRun: WebhookFlowVersionToRun.LOCKED_FALL_BACK_TO_LATEST,
@@ -27,6 +27,11 @@ async function dispatch({ tableId, event, records, log }: SendParams): Promise<v
             logger: log,
             failParentOnFailure: true,
         })))
+        results.forEach((result, index) => {
+            if (result.status === 'rejected') {
+                log.error({ error: result.reason, table: { id: tableId }, flow: { id: batch[index].flowId }, event }, 'Tables v2 record event was not sent')
+            }
+        })
     }
 }
 
