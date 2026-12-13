@@ -1,5 +1,5 @@
 import { SeekPage } from '@activepieces/core-utils'
-import { ApId, CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, isNil, ListTableV2RecordsRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
+import { ApId, CountTableV2RecordsRequest, CountTableV2RecordsResponse, DeleteTableV2RecordsRequest, DeleteTableV2RecordsResponse, formErrors, InsertTableV2RecordsRequest, InsertTableV2RecordsResponse, isNil, ListTableV2RecordsRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, TABLE_V2_RECORD_LIMITS, TableV2ProjectQuery, TableV2Record, UpdateTableV2RecordsRequest, UpdateTableV2RecordsResponse } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -124,7 +124,7 @@ const UpdateRequest = {
 const InsertBody = InsertTableV2RecordsRequest.extend({
     records: z.array(InsertTableV2RecordsRequest.shape.records.element.extend({
         id: z.optional(ApId).meta({ 'x-internal': true }),
-    })),
+    })).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred),
 })
 
 const InsertRequest = {
