@@ -32,7 +32,17 @@ export const getExtraction = createAction({
           { key: 'type', label: 'Type' },
           { key: 'example', label: 'Example' },
           { key: 'items', label: 'Items', dynamicKey: true },
-          { key: 'properties', label: 'Properties', dynamicKey: true },
+          {
+            key: 'properties',
+            label: 'Properties',
+            labelKey: 'key',
+            listItems: [
+              { key: 'key', label: 'Key' },
+              { key: 'description', label: 'Description' },
+              { key: 'type', label: 'Type' },
+              { key: 'example', label: 'Example' },
+            ],
+          },
         ],
       },
       {
@@ -61,7 +71,7 @@ export const getExtraction = createAction({
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,
       path: '/viewExtraction',
-      body: { extractionId: context.propsValue.extractionId },
+      body: { extractionId: extractaHelpers.readText(context.propsValue.extractionId) ?? context.propsValue.extractionId },
       operation: 'view extraction',
     });
     const record = extractaHelpers.isRecord(response) ? response : {};

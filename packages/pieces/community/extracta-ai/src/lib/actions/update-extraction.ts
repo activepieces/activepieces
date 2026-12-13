@@ -66,6 +66,6 @@ export const updateExtraction = createAction({
       allowRangeOnly: true,
     });
     const extractionDetails = extractaHelpers.buildUpdateDetails({ name, description, language, fields, options });
-    return extractaApi.updateExtraction({ apiKey: context.auth.secret_text, extractionId, extractionDetails });
+    return extractaApi.updateExtraction({ apiKey: context.auth.secret_text, extractionId: extractaHelpers.readText(extractionId) ?? extractionId, extractionDetails });
   },
 });

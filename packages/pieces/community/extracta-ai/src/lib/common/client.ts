@@ -106,8 +106,8 @@ function sniffExtension(base64: string): string | undefined {
   if (starts([0xff, 0xd8, 0xff])) return 'jpg';
   if (starts([0x49, 0x49, 0x2a, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2a])) return 'tiff';
   if (starts([0x42, 0x4d])) return 'bmp';
-  if (starts([0xd0, 0xcf, 0x11, 0xe0])) return 'doc';
-  if (starts([0x50, 0x4b, 0x03, 0x04])) return 'docx';
+  if (starts([0xd0, 0xcf, 0x11, 0xe0]) && Buffer.from(base64, 'base64').includes(Buffer.from('WordDocument', 'utf16le'))) return 'doc';
+  if (starts([0x50, 0x4b, 0x03, 0x04]) && Buffer.from(base64, 'base64').includes('word/')) return 'docx';
   return undefined;
 }
 
@@ -116,7 +116,7 @@ function resolveFileType(file: UploadFileInput): { extension: string; mimeType: 
   if (named && Object.hasOwn(MIME_TYPES, named)) {
     return { extension: named, mimeType: MIME_TYPES[named], filename: file.filename };
   }
-  const sniffed = named === undefined ? sniffExtension(file.base64) : undefined;
+  const sniffed = sniffExtension(file.base64);
   if (!sniffed) {
     throw new Error(
       `Extracta.ai does not support the file "${file.filename}". Supported types: ${SUPPORTED_FILE_TYPES.join(', ')}.`

@@ -62,8 +62,36 @@ describe('file type', () => {
   });
 
   it('still refuses an unsupported extension and lists tif as supported', () => {
-    expect(() => extractaHelpers.mimeTypeFor({ filename: 'file.bin', base64: PDF_BASE64 })).toThrow(/tiff, tif, bmp/);
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'file.bin', base64: Buffer.from('hello').toString('base64') })).toThrow(/tiff, tif, bmp/);
     expect(extractaHelpers.mimeTypeFor({ filename: 'scan.tif', base64: PDF_BASE64 })).toBe('image/tiff');
+  });
+
+  it('reads the content when the extension is not a known type', () => {
+    expect(extractaHelpers.mimeTypeFor({ filename: 'invoice.v2', base64: PDF_BASE64 })).toBe('application/pdf');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'scan', extension: 'bin', base64: PDF_BASE64 })).toBe('application/pdf');
+  });
+
+  it('labels a ZIP as Word only when it holds a Word document', () => {
+    const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('xl/workbook.xml')]).toString('base64');
+    const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('word/document.xml')]).toString('base64');
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'book', base64: zip })).toThrow('does not support');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'letter', base64: docx })).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  });
+
+  it('recognises every supported signature', () => {
+    const file = (bytes: number[], tail = '') => Buffer.concat([Buffer.from(bytes), Buffer.from(tail, 'utf16le')]).toString('base64');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x89, 0x50, 0x4e, 0x47]) })).toBe('image/png');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xff, 0xd8, 0xff, 0xe0]) })).toBe('image/jpeg');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x49, 0x49, 0x2a, 0x00]) })).toBe('image/tiff');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x4d, 0x4d, 0x00, 0x2a]) })).toBe('image/tiff');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x42, 0x4d, 0x00, 0x00]) })).toBe('image/bmp');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xd0, 0xcf, 0x11, 0xe0], 'WordDocument') })).toBe('application/msword');
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xd0, 0xcf, 0x11, 0xe0], 'Workbook') })).toThrow('does not support');
+  });
+
+  it('adds the detected extension to the uploaded file name', () => {
+    const sent = sentText(extractaHelpers.buildUploadForm({ file: { filename: 'scan.', base64: PDF_BASE64 }, extractionId: 'e1' }));
+    expect(sent).toContain('filename="scan.pdf"');
   });
 
   it('refuses a nameless file whose content is not a supported type', () => {
