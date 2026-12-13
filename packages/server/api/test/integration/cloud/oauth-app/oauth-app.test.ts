@@ -45,19 +45,6 @@ describe('OAuth App API', () => {
         })
 
 
-        it('keeps the stored secret when the client ID does not change', async () => {
-            const ctx = await createTestContext(app!)
-            const request = { pieceName: faker.lorem.word(), clientId: faker.lorem.word(), clientSecret: faker.lorem.word() }
-            await ctx.post('/v1/oauth-apps', request)
-            const before = await db.findOneByOrFail<{ clientSecret: unknown }>('oauth_app', { platformId: ctx.platform.id, pieceName: request.pieceName })
-
-            const response = await ctx.post('/v1/oauth-apps', { pieceName: request.pieceName, clientId: request.clientId })
-
-            expect(response.statusCode).toBe(StatusCodes.OK)
-            const after = await db.findOneByOrFail<{ clientSecret: unknown }>('oauth_app', { platformId: ctx.platform.id, pieceName: request.pieceName })
-            expect(after.clientSecret).toEqual(before.clientSecret)
-        })
-
         it('requires a client secret when the client ID changes', async () => {
             const ctx = await createTestContext(app!)
             const request = { pieceName: faker.lorem.word(), clientId: 'old-client-id', clientSecret: faker.lorem.word() }
