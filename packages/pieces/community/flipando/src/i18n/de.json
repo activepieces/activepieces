@@ -1,5 +1,6 @@
 {
   "Autonomous AI Agents Revolutionizing Compliance with Smart, Adaptive Workflows.": "Autonome KI Agents Revolutionizing Compliance mit intelligenten, adaptiven Workflows.",
+  "API Key": "API-Schlüssel",
   "Flipando API Key": "Flipando API-Schlüssel",
   "Get All Apps": "Alle Apps erhalten",
   "Run App": "App ausführen",
@@ -23,8 +24,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "ID of the application to be completed.": "ID der zu beendenden Bewerbung.",
   "JSON string of key-value pairs for application input variables.": "JSON-String mit Schlüsselwert-Paaren für Anwendungs-Eingabevariablen.",

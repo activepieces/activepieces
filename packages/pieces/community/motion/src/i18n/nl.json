@@ -35,8 +35,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Duration in minutes.": "Duur in minuten.",
   "The names of the labels to be added to the task.": "De namen van de labels die aan de taak moeten worden toegevoegd.",
@@ -58,8 +58,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Verzoek",
+  "Data to send": "Gegevens om te verzenden",
   "Task Created": "Taak aangemaakt",
   "Triggers when a new task is created.": "Triggert wanneer een nieuwe taak is aangemaakt."
 }

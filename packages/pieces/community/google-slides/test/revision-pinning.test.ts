@@ -141,7 +141,7 @@ const writesAfterRead: { name: string; call: () => Promise<unknown> }[] = [
     call: () =>
       run({
         action: insertImage,
-        propsValue: { presentation_id: PID, slide_number: 2, slide_object_id: undefined, image_url: 'https://example.com/a.png', x: undefined, y: undefined, width: undefined, height: undefined },
+        propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 2, slide_object_id: undefined, image_url: 'https://example.com/a.png', geometry_info: undefined, x: undefined, y: undefined, width: undefined, height: undefined },
       }),
   },
   {
@@ -158,19 +158,19 @@ const writesAfterRead: { name: string; call: () => Promise<unknown> }[] = [
   },
   {
     name: 'duplicate_slide',
-    call: () => run({ action: duplicateSlide, propsValue: { presentation_id: PID, slide_number: 1, slide_object_id: undefined, position: undefined } }),
+    call: () => run({ action: duplicateSlide, propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 1, slide_object_id: undefined, position: undefined } }),
   },
   {
     name: 'move_slide',
-    call: () => run({ action: moveSlide, propsValue: { presentation_id: PID, slide_number: 1, slide_object_id: undefined, position: 2 } }),
+    call: () => run({ action: moveSlide, propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 1, slide_object_id: undefined, position: 2 } }),
   },
   {
     name: 'delete_slide',
-    call: () => run({ action: deleteSlide, propsValue: { presentation_id: PID, slide_number: 2, slide_object_id: undefined } }),
+    call: () => run({ action: deleteSlide, propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 2, slide_object_id: undefined, delete_warning: undefined } }),
   },
   {
     name: 'set_speaker_notes',
-    call: () => run({ action: setSpeakerNotes, propsValue: { presentation_id: PID, slide_number: 1, slide_object_id: undefined, notes: 'New', clear_notes: undefined } }),
+    call: () => run({ action: setSpeakerNotes, propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 1, slide_object_id: undefined, notes_info: undefined, notes: 'New', clear_notes: undefined } }),
   },
   {
     name: 'refresh_sheets_charts',
@@ -194,7 +194,7 @@ describe('writes that follow a read pin the revision they read', () => {
   it('skips the read and the pin when the slide is chosen by object ID', async () => {
     await run({
       action: insertImage,
-      propsValue: { presentation_id: PID, slide_number: undefined, slide_object_id: 's2', image_url: 'https://example.com/a.png', x: undefined, y: undefined, width: undefined, height: undefined },
+      propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: undefined, slide_object_id: 's2', image_url: 'https://example.com/a.png', geometry_info: undefined, x: undefined, y: undefined, width: undefined, height: undefined },
     });
     expect(getCount).toBe(0);
     expect(posts).toHaveLength(1);
@@ -204,7 +204,7 @@ describe('writes that follow a read pin the revision they read', () => {
   it('places content on the slide that was read by number', async () => {
     await run({
       action: insertImage,
-      propsValue: { presentation_id: PID, slide_number: 2, slide_object_id: undefined, image_url: 'https://example.com/a.png', x: undefined, y: undefined, width: undefined, height: undefined },
+      propsValue: { presentation_id: PID, slide_selector_info: undefined, slide_number: 2, slide_object_id: undefined, image_url: 'https://example.com/a.png', geometry_info: undefined, x: undefined, y: undefined, width: undefined, height: undefined },
     });
     expect(posts[0]).toMatchObject({
       requests: [{ createImage: { elementProperties: { pageObjectId: 's2' } } }],

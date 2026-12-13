@@ -10,13 +10,16 @@ export const addContactToCommunity = createAction({
   name: 'add_contact_to_community',
   classification: 'WRITE',
   displayName: 'Add Contact to Community',
-  description: 'Give a contact membership of a community',
+  description: 'Make a contact a member of a community',
   audience: 'both',
   aiMetadata: {
     description:
       'Requests membership of a Systeme.io community for a contact. Systeme.io queues the request (HTTP 202), so the membership may take a moment to appear in the community member list. Use to grant community access after a purchase or signup. Not idempotent: repeat behaviour is undocumented.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'membership', display: 'section', label: 'Membership', icon: 'users', props: ['community_id', 'contact_id'] },
+  ],
   props: {
     community_id: communityDropdown,
     contact_id: contactPicker({ required: true }),

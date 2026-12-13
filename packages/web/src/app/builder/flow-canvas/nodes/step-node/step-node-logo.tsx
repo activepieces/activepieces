@@ -1,3 +1,5 @@
+import React from 'react';
+
 import { useBuilderStateContext } from '@/app/builder/builder-hooks';
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { cn } from '@/lib/utils';
@@ -6,10 +8,12 @@ const StepNodeLogo = ({
   isSkipped,
   logoUrl,
   displayName,
+  children,
 }: {
   isSkipped: boolean;
   logoUrl: string;
   displayName: string;
+  children?: React.ReactNode;
 }) => {
   const canvasOrientation = useBuilderStateContext(
     (state) => state.canvasOrientation,
@@ -17,9 +21,12 @@ const StepNodeLogo = ({
   const isHorizontal = canvasOrientation === 'horizontal';
   return (
     <div
-      className={cn('flex items-center justify-center rounded-md shrink-0', {
-        'opacity-80': isSkipped,
-      })}
+      className={cn(
+        'relative flex items-center justify-center rounded-md shrink-0',
+        {
+          'opacity-80': isSkipped,
+        },
+      )}
     >
       <LogoPlate
         src={logoUrl}
@@ -31,6 +38,7 @@ const StepNodeLogo = ({
         border
         tint
       />
+      {children}
     </div>
   );
 };

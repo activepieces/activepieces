@@ -1,5 +1,6 @@
 {
   "AI-powered meeting notes — automatically captures and summarizes your meetings.": "由我主持的会议笔记——自动记录和总结你的会议。",
+  "API Key": "API 密钥",
   "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.": "要获取你的 API 密钥：\n1. 打开 **Granola 桌面应用**。\n2. 转到 **设置 > API**。\n3. 点击 **Create API Key**。\n4. 复制密钥并粘贴到此处。\n\n**注意：** 你需要 Business 或 Enterprise 套餐才能使用 API 密钥。",
   "List Notes": "列表备注",
   "Get Note": "获取笔记",
@@ -19,8 +20,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Only return notes created after this date. Leave empty to return all notes.": "只有在此日期之后创建的退货备注。留空则返回所有备注。",
   "Only return notes created before this date. Leave empty for no upper limit.": "只有在此日期之前创建的退货记。留空为无上限。",

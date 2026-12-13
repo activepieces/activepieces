@@ -1,6 +1,6 @@
 import { ActivepiecesError, apId, Cursor, ErrorCode, FlowId, FlowVersionId, isNil, Metadata, PlatformId, ProjectId, SeekPage, tryCatch, UserId } from '@activepieces/core-utils'
 import { apDayjs, apDayjsDuration } from '@activepieces/server-utils'
-import { CreateFlowRequest, Flow, FlowCreator, FlowOperationRequest, FlowOperationStatus, FlowOperationType, flowPieceUtil, FlowStatus, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, FlowVersionState, PopulatedFlow, requiredActionsUtil, SharedTemplate, TelemetryEventName, TemplateStatus, TemplateType, TriggerSource, UncategorizedFolderId, UserWithMetaInformation } from '@activepieces/shared'
+import { CreateFlowRequest, Flow, FlowCreator, FlowOperationRequest, FlowOperationStatus, FlowOperationType, flowPieceUtil, FlowStatus, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, FlowVersionState, PopulatedFlow, requiredActionsUtil, ResourceChangeOp, SharedTemplate, TelemetryEventName, TemplateStatus, TemplateType, TriggerSource, UncategorizedFolderId, UserWithMetaInformation } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In, IsNull, Not } from 'typeorm'
@@ -31,14 +31,6 @@ import { flowRepo } from './flow.repo'
 
 
 const notDeleting = { operationStatus: Not(FlowOperationStatus.DELETING) }
-
-const nonDraftOperationTypes: FlowOperationType[] = [
-    FlowOperationType.CHANGE_STATUS,
-    FlowOperationType.CHANGE_FOLDER,
-    FlowOperationType.UPDATE_METADATA,
-    FlowOperationType.UPDATE_MINUTES_SAVED,
-    FlowOperationType.UPDATE_OWNER,
-]
 
 export const flowService = (log: FastifyBaseLogger) => ({
     async create({ projectId, request, externalId, ownerId, templateId, createdBy, ip, emitEvents = true }: CreateParams): Promise<PopulatedFlow> {
@@ -96,6 +88,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
                 flow: createdFlow,
             })
         }
+        await flowSideEffects(log).onDraftWritten({ flowId: savedFlow.id, projectId, editorSessionId: null, op: ResourceChangeOp.CREATE })
         return createdFlow
     },
 
@@ -436,9 +429,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
             }
         }
 
-        if (isDraftWrite(operation.type)) {
-            await flowSideEffects(log).onDraftWritten({ flowId: id, projectId, editorSessionId })
-        }
+        await flowSideEffects(log).onDraftWritten({ flowId: id, projectId, editorSessionId })
 
         const updatedFlow = await this.getOnePopulatedOrThrow({
             id,
@@ -500,17 +491,6 @@ export const flowService = (log: FastifyBaseLogger) => ({
         const isRepublish = flowPublishUtils.isRepublish(republishParams)
         const isTriggerUnchanged = flowPublishUtils.isTriggerUnchanged(republishParams)
 
-        if (flowToUpdate.status === FlowStatus.ENABLED && !isNil(flowToUpdate.publishedVersionId)) {
-            await triggerSourceService(log).disable({
-                flowId: flowToUpdate.id,
-                projectId: flowToUpdate.projectId,
-                simulate: false,
-                ignoreError: true,
-                isRepublish,
-                isTriggerUnchanged,
-            })
-        }
-
         const publishedFlow = await transaction(async (entityManager) => {
             await flowPublishHooks.get(log).assertReferencesResolve({
                 projectId,
@@ -538,6 +518,17 @@ export const flowService = (log: FastifyBaseLogger) => ({
                 version: lockedFlowVersion,
             }
         })
+        if (flowToUpdate.status === FlowStatus.ENABLED && !isNil(flowToUpdate.publishedVersionId)) {
+            await triggerSourceService(log).disable({
+                flowId: flowToUpdate.id,
+                projectId: flowToUpdate.projectId,
+                simulate: false,
+                ignoreError: true,
+                isRepublish,
+                isTriggerUnchanged,
+            })
+        }
+
         const { websocketService } = await import('../../core/websockets.service')
         websocketService.notifyWorkers().flowPublished({ flowId: publishedFlow.id, flowVersionId: publishedFlow.version.id, projectId: publishedFlow.projectId })
         rejectedPromiseHandler(telemetry(log).trackProject({
@@ -586,6 +577,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
         await flowExecutionCache(log).invalidate(id)
         await this.addDeleteFlowJob(flow)
         log.info({ flow: { id }, project: { id: projectId } }, 'Flow deletion requested')
+        await flowSideEffects(log).onDraftWritten({ flowId: id, projectId, editorSessionId: null, op: ResourceChangeOp.DELETE })
         if (!isNil(deletedFlow)) {
             flowSideEffects(log).onDeleted({
                 platformId: await projectService(log).getPlatformId(projectId),
@@ -758,10 +750,6 @@ export const flowService = (log: FastifyBaseLogger) => ({
 })
 
 
-function isDraftWrite(type: FlowOperationType): boolean {
-    return !nonDraftOperationTypes.includes(type)
-}
-
 async function assertRequiredActionsPresent({ projectId, platformId, flowVersion, log }: AssertRequiredActionsParams): Promise<void> {
     const result = await flowPublishHooks.get(log).findMissingRequiredActions({ projectId, platformId, flowVersion })
     if (isNil(result)) {
@@ -885,7 +873,15 @@ async function publish({ id, projectId, platformId, userId, requestedStatus, ski
         flowVersionToPublish,
         requestedStatus,
     })
-    await changeStatus({ id, projectId, newStatus: requestedStatus, isRepublish, isTriggerUnchanged }, log)
+    await changeStatusOrRestore({
+        id,
+        projectId,
+        newStatus: requestedStatus,
+        isRepublish,
+        isTriggerUnchanged,
+        previousFlow: flow,
+        versionIdToUnlock: flowVersionToPublish.state === FlowVersionState.DRAFT ? flowVersionToPublish.id : undefined,
+    }, log)
 }
 
 async function replaceConnectionForDraftAndPublishedVersions({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, applyToPublishedVersion, log }: ReplaceConnectionForDraftAndPublishedVersionsParams): Promise<ReplaceConnectionResult> {
@@ -964,6 +960,42 @@ async function withStatusLock<T>({ id, log, fn }: WithStatusLockParams<T>): Prom
         timeoutInSeconds: triggerTimeout * 2 + 30,
         fn,
     })
+}
+
+async function changeStatusOrRestore({ previousFlow, versionIdToUnlock, ...params }: ChangeStatusOrRestoreParams, log: FastifyBaseLogger): Promise<void> {
+    const { error } = await tryCatch(() => changeStatus(params, log))
+    if (isNil(error)) {
+        return
+    }
+    const { error: restoreError } = await tryCatch(() => restorePreviousPublishedVersion({ previousFlow, versionIdToUnlock, isRepublish: params.isRepublish, isTriggerUnchanged: params.isTriggerUnchanged, log }))
+    if (!isNil(restoreError)) {
+        log.error({ flow: { id: previousFlow.id }, error: restoreError }, '[flowService#changeStatusOrRestore] Could not restore the previous published version after a failed publish')
+    }
+    throw error
+}
+
+async function restorePreviousPublishedVersion({ previousFlow, versionIdToUnlock, isRepublish, isTriggerUnchanged, log }: RestorePreviousPublishedVersionParams): Promise<void> {
+    await triggerSourceService(log).disable({
+        flowId: previousFlow.id,
+        projectId: previousFlow.projectId,
+        simulate: false,
+        ignoreError: true,
+        isRepublish,
+        isTriggerUnchanged,
+    })
+    await transaction(async (entityManager) => {
+        await flowRepo(entityManager).update({ id: previousFlow.id, projectId: previousFlow.projectId }, {
+            publishedVersionId: previousFlow.publishedVersionId,
+            status: FlowStatus.DISABLED,
+        })
+        if (!isNil(versionIdToUnlock)) {
+            await flowVersionRepo(entityManager).update({ id: versionIdToUnlock, flowId: previousFlow.id }, { state: FlowVersionState.DRAFT })
+        }
+    })
+    await flowExecutionCache(log).invalidate(previousFlow.id)
+    if (previousFlow.status === FlowStatus.ENABLED && !isNil(previousFlow.publishedVersionId)) {
+        await changeStatus({ id: previousFlow.id, projectId: previousFlow.projectId, newStatus: FlowStatus.ENABLED, isRepublish, isTriggerUnchanged }, log)
+    }
 }
 
 async function changeStatus(params: ChangeStatusParams, log: FastifyBaseLogger): Promise<void> {
@@ -1201,6 +1233,19 @@ type ChangeStatusParams = {
     newStatus: FlowStatus
     isRepublish?: boolean
     isTriggerUnchanged?: boolean
+}
+
+type ChangeStatusOrRestoreParams = ChangeStatusParams & {
+    previousFlow: Flow
+    versionIdToUnlock?: FlowVersionId
+}
+
+type RestorePreviousPublishedVersionParams = {
+    previousFlow: Flow
+    versionIdToUnlock?: FlowVersionId
+    isRepublish?: boolean
+    isTriggerUnchanged?: boolean
+    log: FastifyBaseLogger
 }
 
 type WithStatusLockParams<T> = {

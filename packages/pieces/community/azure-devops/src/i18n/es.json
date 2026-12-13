@@ -1,5 +1,6 @@
 {
   "Track work, code, and ship software with Azure Boards, Repos, and Pipelines.": "Rastrear software de trabajo, código y envío con Azure Boards, Repos, y Pipelines.",
+  "Connection": "Conexión",
   "Organization URL": "URL de la organización",
   "Personal Access Token": "Token de acceso personal",
   "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)": "La URL de tu organización Azure DevOps (por ejemplo, https://dev.azure.com/mycompany)",
@@ -34,8 +35,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Select the Azure DevOps project": "Seleccione el proyecto Azure DevOps",
   "Select the type of work item (e.g. Bug, Task, User Story)": "Seleccione el tipo de elemento de trabajo (ej. Bug, Tarea, User Story)",
