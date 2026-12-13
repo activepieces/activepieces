@@ -27,7 +27,7 @@ Each deploy adds a Linear release to the tickets it ships: **Staging**, **Cloud*
 ### 1. Every PR names its ticket
 
 - Write `Fixes ENG-123` on the last PR of a ticket, and `Refs ENG-123` on an earlier one. `Fixes` closes the ticket at merge.
-- The `Linear ticket check` workflow fails a PR that is not a draft and names no ticket, or names one that does not exist or is canceled.
+- The `Linear ticket check` workflow fails a PR that names no ticket, or names one that does not exist or is canceled. The check also runs on a draft PR.
 - Make tickets from the **Feature** or **Bug** template. Both have `Problem`, `Acceptance criteria` and `Decisions`.
 - AI agents follow the same rules as people.
 
@@ -43,7 +43,7 @@ Each criterion ends with ``E2E: `<test title>` `` or `no-e2e: <reason>`:
 
 - An E2E test is a Playwright browser test that clicks through the real app. See [E2E Tests](/handbook/engineering/playbooks/e2e-tests).
 - A ticket with any `no-e2e` criterion carries the `no-e2e` label, so the gaps are visible.
-- The criteria are the contract for done. The Cloud gate runs the tests, so a green gate means each criterion in the cut passed. There is no separate sign-off.
+- The criteria are the contract for done. A green gate means the E2E suite passed. The gate skips quarantined tests. A `no-e2e` criterion has no test, so the gate does not prove it.
 
 ### 3. Every project gets a Co-Owner
 
@@ -111,7 +111,7 @@ A PR with the `ready-for-e2e` label runs the same matrix before the merge.
 
 `release-self-hosted.yml` takes the newest image the Cloud gate deployed 7 or more days ago, which no rollback replaced. It runs the smoke test and the CE and EE matrix on it, and the release captain approves. The same image, with the same digest, goes to Docker Hub and GHCR. There is no separate self-hosted build.
 
-- A merged change reaches self-hosted in 7 to 14 days. This is slow on purpose: most of our users self-host, and the Cloud traffic is the test.
+- A merged change normally reaches self-hosted 8 to 21 days after the merge. A failed check, a pause or a rollback adds more time. This is slow on purpose. Most of our users self-host, so each change runs on Cloud for 7 days first.
 - After the release, a sync PR moves `main` to the next minor version. Merge it soon, or the next release fails.
 
 ### Hotfix: the same road, faster
