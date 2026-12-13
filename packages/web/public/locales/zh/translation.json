@@ -1434,6 +1434,7 @@
   "Sends when the reply ends": "在回复结束时发送",
   "Cancel queued message": "取消排队消息",
   "One message is already waiting. Cancel it to change it.": "已经有一条消息在等待了。请取消它后再修改。",
+  "Avoid pasting API keys in chat.": "",
   "Moved back because the AI is waiting for your answer.": "由于 AI 正在等待你的回答，已移回。",
   "Stop listening to send": "停止监听以发送",
   "Listening...": "正在监听...",

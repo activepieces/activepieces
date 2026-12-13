@@ -1434,6 +1434,7 @@
   "Sends when the reply ends": "Se envía cuando termina la respuesta",
   "Cancel queued message": "Cancelar mensaje en cola",
   "One message is already waiting. Cancel it to change it.": "Ya hay un mensaje en espera. Cancélelo para cambiarlo.",
+  "Avoid pasting API keys in chat.": "",
   "Moved back because the AI is waiting for your answer.": "Se movió atrás porque la IA está esperando tu respuesta.",
   "Stop listening to send": "Dejar de escuchar para enviar",
   "Listening...": "Escuchando...",

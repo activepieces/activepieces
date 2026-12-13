@@ -1434,6 +1434,7 @@
   "Sends when the reply ends": "返信が終わると送信します",
   "Cancel queued message": "キューに入ったメッセージをキャンセル",
   "One message is already waiting. Cancel it to change it.": "すでにメッセージが 1 件待機中です。変更するにはキャンセルしてください。",
+  "Avoid pasting API keys in chat.": "",
   "Moved back because the AI is waiting for your answer.": "AI があなたの回答を待っているため、前に戻されました。",
   "Stop listening to send": "送信するまで待機を停止",
   "Listening...": "聴いています...",
