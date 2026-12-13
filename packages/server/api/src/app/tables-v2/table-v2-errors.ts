@@ -23,7 +23,7 @@ function toRecordsError(error: unknown): unknown {
             return conflict('This Table is busy with another change. Try again in a few seconds.')
         case QUERY_CANCELED:
             return new ActivepiecesError({
-                code: ErrorCode.TABLES_LIMIT_EXCEEDED,
+                code: ErrorCode.TABLES_QUERY_TIMEOUT,
                 params: { message: 'This request took longer than the Tables time limit. Ask for fewer records, or try again.' },
             })
         default:
