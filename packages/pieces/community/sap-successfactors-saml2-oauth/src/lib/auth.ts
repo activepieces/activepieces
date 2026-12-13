@@ -8,7 +8,7 @@ import { SuccessFactorsAuthProps } from './common/types';
 async function generateSuccessFactorsToken(
   auth: SuccessFactorsAuthProps,
 ): Promise<{ access_token: string; expires_in: number }> {
-  return requestToken({ auth, timeoutMs: TOKEN_TIMEOUT_MS });
+  return requestToken({ auth, timeoutMs: AUTH_REQUEST_TIMEOUT_MS });
 }
 
 async function requestToken({
@@ -33,7 +33,10 @@ async function requestToken({
     fieldName: 'Company ID',
   });
   const privateKey = successFactorsKeys.parsePrivateKey(auth.private_key ?? '');
-  const certificate = successFactorsKeys.normalizeCertificate(auth.certificate);
+  const certificate = successFactorsKeys.normalizeCertificateForKey({
+    value: auth.certificate,
+    privateKey,
+  });
 
   const assertion = samlAssertion.createSignedAssertion({
     tokenUrl,
@@ -93,31 +96,38 @@ async function validateConnection(
   auth: SuccessFactorsAuthProps,
 ): Promise<{ valid: true } | { valid: false; error: string }> {
   try {
-    const token = await requestToken({ auth, timeoutMs: VALIDATE_REQUEST_TIMEOUT_MS });
+    const token = await requestToken({ auth, timeoutMs: AUTH_REQUEST_TIMEOUT_MS });
     await successFactorsHttp.apiCall({
       apiServerUrl: auth.api_server_url,
       accessToken: token.access_token,
       method: HttpMethod.GET,
       path: '/oauth/validate',
-      timeoutMs: VALIDATE_REQUEST_TIMEOUT_MS,
+      timeoutMs: AUTH_REQUEST_TIMEOUT_MS,
     });
     return { valid: true };
   } catch (error) {
-    const status = successFactorsHttp.readErrorStatus(error);
-    const message = error instanceof Error ? error.message : String(error);
-    if (status === 400 || status === 401 || status === 403) {
+    if (
+      error instanceof successFactorsHttp.SuccessFactorsApiError &&
+      REJECTED_CONNECTION_STATUSES.has(error.status)
+    ) {
       return {
         valid: false,
-        error: `${message} Check the company ID, API key, user ID, and that the private key matches the X.509 certificate registered for the OAuth client.`,
+        error: successFactorsHttp.formatHttpFailure({
+          hint: REJECTED_CONNECTION_HINT,
+          status: error.status,
+          vendorMessage: error.vendorMessage,
+        }),
       };
     }
-    return { valid: false, error: message };
+    return { valid: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
 const SAML_BEARER_GRANT = 'urn:ietf:params:oauth:grant-type:saml2-bearer';
-const TOKEN_TIMEOUT_MS = 60_000;
-const VALIDATE_REQUEST_TIMEOUT_MS = 25_000;
+const AUTH_REQUEST_TIMEOUT_MS = 25_000;
+const REJECTED_CONNECTION_STATUSES = new Set([400, 401, 403]);
+const REJECTED_CONNECTION_HINT =
+  'SAP SuccessFactors rejected the connection. Check the company ID, API key, user ID, and that the private key matches the X.509 certificate registered for the OAuth client.';
 
 export const successFactorsAuth = PieceAuth.CustomAuth({
   displayName: 'SAP SuccessFactors (OAuth 2.0 SAML Bearer)',
@@ -184,5 +194,5 @@ export const successFactorsAuth = PieceAuth.CustomAuth({
 export const successFactorsAuthHelpers = {
   generateSuccessFactorsToken,
   validateConnection,
-  VALIDATE_REQUEST_TIMEOUT_MS,
+  AUTH_REQUEST_TIMEOUT_MS,
 };

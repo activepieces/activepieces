@@ -136,6 +136,25 @@ describe('successFactorsKeys.normalizeCertificate', () => {
     }
   });
 
+  it('matches the certificate to the private key', () => {
+    const privateKey = successFactorsKeys.parsePrivateKey(keys.privateKeyPkcs8Pem);
+    const own = testHelpers.createSelfSignedCertificatePem(keys.privateKeyPkcs8Pem);
+    const other = testHelpers.createSelfSignedCertificatePem(testHelpers.createRsaKeyPair().privateKeyPkcs8Pem);
+    expect(successFactorsKeys.normalizeCertificateForKey({ value: own, privateKey })).toBe(
+      own.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, ''),
+    );
+    expect(successFactorsKeys.normalizeCertificateForKey({ value: undefined, privateKey })).toBeUndefined();
+    expect(() => successFactorsKeys.normalizeCertificateForKey({ value: other, privateKey })).toThrow(
+      'X.509 Certificate does not belong to the Private Key',
+    );
+  });
+
+  it('says the decoded "key###suffix" export looks like a private key', () => {
+    expect(() => successFactorsKeys.normalizeCertificate(`${keys.privateKeyDerBase64}###ACME`)).toThrow(
+      'looks like a private key',
+    );
+  });
+
   it('refuses random Base64 that is not a certificate', () => {
     const random = Buffer.from('this is not an X.509 certificate at all').toString('base64');
     expect(() => successFactorsKeys.normalizeCertificate(random)).toThrow('not a valid X.509 certificate');

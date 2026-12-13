@@ -37,12 +37,15 @@ describe('successFactorsHttp.normalizeApiServerUrl', () => {
     expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow(/API Server URL/);
   });
 
-  it.each(['api4.successfactors.com:443', 'api4.successfactors.com:443/odata/v2'])(
-    'asks for https://<host> when a scheme-less host has a port: %s',
-    (value) => {
-      expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow('missing https://');
-    },
-  );
+  it.each([
+    'api4.successfactors.com:443',
+    'api4.successfactors.com:443/odata/v2',
+    'api4.successfactors.com:8443',
+  ])('asks for https://<host> without the port in one message when a scheme-less host has a port: %s', (value) => {
+    expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow(
+      'API Server URL must not include a port. Enter it as https://<host> without the port, for example https://api4.successfactors.com.',
+    );
+  });
 });
 
 describe('successFactorsHttp.assertCustomApiUrl', () => {
@@ -108,6 +111,75 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
     expect(error.message).toBe('SAP SuccessFactors did not answer within 30 seconds. Try again later.');
   });
 
+  it.each([
+    [1000, '1 second'],
+    [1499, '1 second'],
+    [400, '400 milliseconds'],
+    [1, '1 millisecond'],
+    [1600, '2 seconds'],
+  ])('words a %i ms timeout as %s', (timeoutMs, duration) => {
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new DOMException('This operation was aborted', 'AbortError'),
+      timeoutMs,
+    });
+    expect(error.message).toBe(`SAP SuccessFactors did not answer within ${duration}. Try again later.`);
+  });
+
+  it.each([
+    ['ConnectTimeoutError', 'UND_ERR_CONNECT_TIMEOUT'],
+    ['HeadersTimeoutError', 'UND_ERR_HEADERS_TIMEOUT'],
+    ['BodyTimeoutError', 'UND_ERR_BODY_TIMEOUT'],
+  ])('maps the undici %s to the timeout message', (name, code) => {
+    const byName = Object.assign(new Error('Timeout Error'), { name });
+    const byCode = Object.assign(new Error('Timeout Error'), { code });
+    for (const cause of [byName, byCode]) {
+      const error = successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause }), timeoutMs: 0 });
+      expect(error.message).toBe('SAP SuccessFactors did not answer in time. Try again later.');
+    }
+    const timed = successFactorsHttp.toSuccessFactorsError({
+      error: new TypeError('fetch failed', { cause: byName }),
+      timeoutMs: 15_000,
+    });
+    expect(timed.message).toBe('SAP SuccessFactors did not answer within 15 seconds. Try again later.');
+  });
+
+  it('names the network cause of any other fetch failure, and nothing else', () => {
+    const cause = Object.assign(new Error('getaddrinfo ENOTFOUND api44.successfactors.com'), { code: 'ENOTFOUND' });
+    const error = successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause }) });
+    expect(error.message).toBe('Could not reach SAP SuccessFactors: getaddrinfo ENOTFOUND api44.successfactors.com');
+  });
+
+  it('names a TLS failure and falls back to the cause code or a plain message', () => {
+    const tls = Object.assign(new Error('certificate has expired'), { code: 'CERT_HAS_EXPIRED' });
+    expect(successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause: tls }) }).message).toBe(
+      'Could not reach SAP SuccessFactors: certificate has expired',
+    );
+    const codeOnly = Object.assign(new Error(''), { code: 'ECONNRESET' });
+    expect(successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause: codeOnly }) }).message).toBe(
+      'Could not reach SAP SuccessFactors: ECONNRESET',
+    );
+    expect(successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed') }).message).toBe(
+      'Could not reach SAP SuccessFactors.',
+    );
+  });
+
+  it('strips HTML and XML markup from a vendor body and collapses whitespace', () => {
+    const html = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', {
+        status: 502,
+        responseBody: '<!DOCTYPE html><html><head><style>p { color: red; }</style><title>Bad Gateway</title></head>\n<body>\n  <h1>502</h1>  <p>Upstream   down</p></body></html>',
+      }),
+    });
+    expect(html.message).toBe('SAP SuccessFactors request failed. (HTTP 502) SuccessFactors says: Bad Gateway 502 Upstream down');
+    const xml = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', {
+        status: 400,
+        responseBody: '<?xml version="1.0"?><error><code>COE_PROPERTY_NOT_FOUND</code><message lang="en">Invalid property</message></error>',
+      }),
+    });
+    expect(xml.message).toBe('SAP SuccessFactors rejected the request. (HTTP 400) SuccessFactors says: COE_PROPERTY_NOT_FOUND Invalid property');
+  });
+
   it('gives a 401 advice that also fits a connection being created', () => {
     const error = successFactorsHttp.toSuccessFactorsError({
       error: new HttpError('[redacted]', { status: 401, responseBody: 'Invalid SAML assertion' }),
@@ -127,6 +199,10 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
 });
 
 describe('successFactorsHttp.apiCall', () => {
+  it('does not export the internal request timeout', () => {
+    expect(successFactorsHttp).not.toHaveProperty('REQUEST_TIMEOUT_MS');
+  });
+
   it('tells the user to reconnect when the connection has no access token', async () => {
     const send = vi.spyOn(httpClient, 'sendRequest');
     await expect(

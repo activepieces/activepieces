@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { createPublicKey, generateKeyPairSync, sign } from 'node:crypto';
 import { DOMParser } from '@xmldom/xmldom';
 import { SignedXml } from 'xml-crypto';
 
@@ -10,6 +10,61 @@ function createRsaKeyPair() {
     privateKeyDerBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
     publicKeyPem: publicKey.export({ format: 'pem', type: 'spki' }).toString(),
   };
+}
+
+function derElement({ tag, content }: { tag: number; content: Buffer }): Buffer {
+  const length = content.length;
+  if (length < 0x80) {
+    return Buffer.concat([Buffer.from([tag, length]), content]);
+  }
+  const lengthBytes: number[] = [];
+  for (let remaining = length; remaining > 0; remaining = Math.floor(remaining / 256)) {
+    lengthBytes.unshift(remaining % 256);
+  }
+  return Buffer.concat([Buffer.from([tag, 0x80 | lengthBytes.length, ...lengthBytes]), content]);
+}
+
+function derSequence(parts: Buffer[]): Buffer {
+  return derElement({ tag: 0x30, content: Buffer.concat(parts) });
+}
+
+function createSelfSignedCertificatePem(privateKeyPem: string): string {
+  const algorithm = derSequence([
+    Buffer.from([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]),
+    Buffer.from([0x05, 0x00]),
+  ]);
+  const name = derElement({
+    tag: 0x31,
+    content: derSequence([
+      Buffer.from([0x06, 0x03, 0x55, 0x04, 0x03]),
+      derElement({ tag: 0x0c, content: Buffer.from('activepieces-test') }),
+    ]),
+  });
+  const issuer = derSequence([name]);
+  const validity = derSequence([
+    derElement({ tag: 0x17, content: Buffer.from('260101000000Z') }),
+    derElement({ tag: 0x18, content: Buffer.from('21261231235959Z') }),
+  ]);
+  const spki = createPublicKey(privateKeyPem).export({ format: 'der', type: 'spki' });
+  const tbs = derSequence([
+    derElement({ tag: 0x02, content: Buffer.from([0x01]) }),
+    algorithm,
+    issuer,
+    validity,
+    issuer,
+    spki,
+  ]);
+  const signature = sign('sha256', tbs, privateKeyPem);
+  const certificate = derSequence([
+    tbs,
+    algorithm,
+    derElement({ tag: 0x03, content: Buffer.concat([Buffer.from([0x00]), signature]) }),
+  ]);
+  return [
+    '-----BEGIN CERTIFICATE-----',
+    ...(certificate.toString('base64').match(/.{1,64}/g) ?? []),
+    '-----END CERTIFICATE-----',
+  ].join('\n');
 }
 
 function decodeAssertion(assertion: string): string {
@@ -53,6 +108,7 @@ const DSIG_NS = 'http://www.w3.org/2000/09/xmldsig#';
 
 export const testHelpers = {
   createRsaKeyPair,
+  createSelfSignedCertificatePem,
   decodeAssertion,
   verifyAssertionSignature,
   parseXml,

@@ -33,7 +33,7 @@ function resolveUrl({ value, apiServerUrl }: { value: unknown; apiServerUrl: str
   }
   const path = url.startsWith('/') ? url : `/${url}`;
   const odataPath = successFactorsHttp.ODATA_V2_PATH;
-  const relative = /^\/odata\/v2(?=[/?#(]|$)/i.test(path)
+  const relative = /^\/odata\/v2(?=[/?#(]|$)/.test(path)
     ? path.slice(odataPath.length)
     : path;
   return `${apiServerUrl}${odataPath}${relative}`;
@@ -70,7 +70,7 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unkno
     return typeof data === 'string' ? data : undefined;
   }
   if (bodyType === 'json') {
-    return data ?? undefined;
+    return isJsonPrimitive(data) ? JSON.stringify(data) : data ?? undefined;
   }
   if (bodyType === 'form_data' && Array.isArray(data)) {
     const form = new FormData();
@@ -94,6 +94,17 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unkno
     return form;
   }
   return undefined;
+}
+
+function isJsonPrimitive(value: unknown): value is string | number | boolean {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+}
+
+function jsonContentTypeOf({ body, bodyType }: { body: unknown; bodyType: unknown }): Record<string, string> {
+  if (bodyType !== 'json' || typeof body !== 'object' || body === null) {
+    return {};
+  }
+  return isJsonPrimitive(Reflect.get(body, 'data')) ? { 'Content-Type': 'application/json' } : {};
 }
 
 function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
@@ -175,6 +186,7 @@ export const successFactorsCustomApiCall = createAction({
       url,
       headers: {
         Accept: 'application/json',
+        ...jsonContentTypeOf({ body: propsValue.body, bodyType: propsValue.body_type }),
         ...stringRecord(propsValue.headers),
         Authorization: `Bearer ${accessToken}`,
       },
@@ -204,7 +216,13 @@ export const successFactorsCustomApiCall = createAction({
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
       if (propsValue.failsafe) {
-        return toFailsafeOutput({ error, requestBody: '[redacted]' });
+        return toFailsafeOutput({
+          error:
+            successFactorsHttp.readErrorStatus(error) === undefined
+              ? successFactorsHttp.toSuccessFactorsError({ error, timeoutMs: request.timeout })
+              : error,
+          requestBody: '[redacted]',
+        });
       }
       throw successFactorsHttp.toSuccessFactorsError({ error, timeoutMs: request.timeout });
     }

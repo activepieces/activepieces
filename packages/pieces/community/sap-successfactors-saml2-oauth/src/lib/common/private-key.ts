@@ -28,6 +28,44 @@ function parsePrivateKey(value: string): KeyObject {
 }
 
 function normalizeCertificate(value: string | undefined): string | undefined {
+  return parseCertificate(value)?.raw.toString('base64');
+}
+
+function normalizeCertificateForKey({
+  value,
+  privateKey,
+}: {
+  value: string | undefined;
+  privateKey: KeyObject;
+}): string | undefined {
+  const certificate = parseCertificate(value);
+
+  if (certificate === undefined) {
+    return undefined;
+  }
+
+  if (!certificateMatchesKey({ certificate, privateKey })) {
+    throw new Error(CERTIFICATE_KEY_MISMATCH_MESSAGE);
+  }
+
+  return certificate.raw.toString('base64');
+}
+
+function certificateMatchesKey({
+  certificate,
+  privateKey,
+}: {
+  certificate: X509Certificate;
+  privateKey: KeyObject;
+}): boolean {
+  try {
+    return certificate.checkPrivateKey(privateKey);
+  } catch {
+    return false;
+  }
+}
+
+function parseCertificate(value: string | undefined): X509Certificate | undefined {
   const input = unescapeLineBreaks(value ?? '');
 
   if (!input) {
@@ -41,6 +79,10 @@ function normalizeCertificate(value: string | undefined): string | undefined {
   const pemBlock = PEM_CERTIFICATE_BLOCK.exec(input);
   const body = (pemBlock ? pemBlock[1] : input).replace(/\s+/g, '');
 
+  if (isDecodedKeyExport(body)) {
+    throw new Error(PRIVATE_KEY_IN_CERTIFICATE_MESSAGE);
+  }
+
   if (!BASE64.test(body)) {
     throw new Error(INVALID_CERTIFICATE_MESSAGE);
   }
@@ -53,7 +95,16 @@ function normalizeCertificate(value: string | undefined): string | undefined {
     );
   }
 
-  return certificate.raw.toString('base64');
+  return certificate;
+}
+
+function isDecodedKeyExport(body: string): boolean {
+  const separator = body.indexOf('###');
+  if (separator <= 0) {
+    return false;
+  }
+  const key = body.slice(0, separator);
+  return BASE64.test(key) && looksLikePrivateKey(key);
 }
 
 function unescapeLineBreaks(value: string): string {
@@ -163,7 +214,11 @@ const INVALID_CERTIFICATE_MESSAGE =
 const PRIVATE_KEY_IN_CERTIFICATE_MESSAGE =
   'X.509 Certificate looks like a private key. Put the private key only in the Private Key field, and paste the certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----) here, or leave this field empty.';
 
+const CERTIFICATE_KEY_MISMATCH_MESSAGE =
+  'X.509 Certificate does not belong to the Private Key. Paste the certificate registered for the OAuth client that was issued for this private key, or leave the field empty.';
+
 export const successFactorsKeys = {
   parsePrivateKey,
   normalizeCertificate,
+  normalizeCertificateForKey,
 };

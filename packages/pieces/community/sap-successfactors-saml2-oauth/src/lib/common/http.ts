@@ -16,7 +16,7 @@ function normalizeApiServerUrl(value: string | undefined): string {
 
   if (SCHEMELESS_HOST_WITH_PORT.test(trimmed)) {
     throw new Error(
-      'API Server URL is missing https://. Enter it as https://<host>, for example https://api4.successfactors.com.',
+      'API Server URL must not include a port. Enter it as https://<host> without the port, for example https://api4.successfactors.com.',
     );
   }
 
@@ -232,10 +232,10 @@ function toSuccessFactorsError({
   timeoutMs?: number;
 }): Error {
   if (isTimeoutError(error)) {
-    const seconds = timeoutMs && timeoutMs > 0 ? Math.round(timeoutMs / 1000) : undefined;
+    const duration = describeDuration(timeoutMs);
     return new Error(
-      seconds
-        ? `SAP SuccessFactors did not answer within ${seconds} seconds. Try again later.`
+      duration
+        ? `SAP SuccessFactors did not answer within ${duration}. Try again later.`
         : 'SAP SuccessFactors did not answer in time. Try again later.',
     );
   }
@@ -243,18 +243,74 @@ function toSuccessFactorsError({
   const failure = readHttpFailure(error);
 
   if (failure === null) {
+    const networkCause = readNetworkFailureCause(error);
+    if (networkCause !== null) {
+      return new Error(
+        networkCause
+          ? `Could not reach SAP SuccessFactors: ${networkCause}`
+          : 'Could not reach SAP SuccessFactors.',
+      );
+    }
     return error instanceof Error ? error : new Error(String(error));
   }
 
   const vendorMessage = readVendorMessage(failure.responseBody);
   const hint = STATUS_HINTS[failure.status] ?? 'SAP SuccessFactors request failed.';
-  const message = `${hint} (HTTP ${failure.status})${vendorMessage ? ` SuccessFactors says: ${vendorMessage}` : ''}`;
 
   return new SuccessFactorsApiError({
-    message,
+    message: formatHttpFailure({ hint, status: failure.status, vendorMessage }),
     status: failure.status,
     responseBody: failure.responseBody,
+    vendorMessage,
   });
+}
+
+function formatHttpFailure({
+  hint,
+  status,
+  vendorMessage,
+}: {
+  hint: string;
+  status: number;
+  vendorMessage: string | undefined;
+}): string {
+  return `${hint} (HTTP ${status})${vendorMessage ? ` SuccessFactors says: ${vendorMessage}` : ''}`;
+}
+
+function describeDuration(timeoutMs: number | undefined): string | undefined {
+  if (!timeoutMs || timeoutMs <= 0) {
+    return undefined;
+  }
+  if (timeoutMs < 1000) {
+    const milliseconds = Math.max(1, Math.round(timeoutMs));
+    return milliseconds === 1 ? '1 millisecond' : `${milliseconds} milliseconds`;
+  }
+  const seconds = Math.round(timeoutMs / 1000);
+  return seconds === 1 ? '1 second' : `${seconds} seconds`;
+}
+
+function readCause(error: unknown): object | null {
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
+  const cause: unknown = Reflect.get(error, 'cause');
+  return typeof cause === 'object' && cause !== null ? cause : null;
+}
+
+function readNetworkFailureCause(error: unknown): string | null {
+  if (!(error instanceof TypeError) || error.message !== 'fetch failed') {
+    return null;
+  }
+  const cause = readCause(error);
+  if (cause === null) {
+    return '';
+  }
+  const message: unknown = Reflect.get(cause, 'message');
+  if (typeof message === 'string' && message.trim()) {
+    return truncate(message.trim()) ?? '';
+  }
+  const code: unknown = Reflect.get(cause, 'code');
+  return typeof code === 'string' ? code : '';
 }
 
 function isTimeoutError(error: unknown): boolean {
@@ -265,12 +321,19 @@ function isTimeoutError(error: unknown): boolean {
   if (name === 'AbortError' || name === 'TimeoutError') {
     return true;
   }
-  const cause: unknown = Reflect.get(error, 'cause');
-  if (typeof cause !== 'object' || cause === null) {
+  const cause = readCause(error);
+  if (cause === null) {
     return false;
   }
   const causeName: unknown = Reflect.get(cause, 'name');
-  return causeName === 'AbortError' || causeName === 'TimeoutError';
+  const causeCode: unknown = Reflect.get(cause, 'code');
+  return (
+    causeName === 'AbortError' ||
+    causeName === 'TimeoutError' ||
+    (error instanceof TypeError &&
+      ((typeof causeName === 'string' && UNDICI_TIMEOUT_NAMES.has(causeName)) ||
+        (typeof causeCode === 'string' && UNDICI_TIMEOUT_CODES.has(causeCode))))
+  );
 }
 
 function readHttpFailure(
@@ -303,7 +366,7 @@ function readErrorStatus(error: unknown): number | undefined {
 
 function readVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string') {
-    return truncate(body.trim());
+    return truncate(MARKUP_START.test(body) ? stripMarkup(body) : body.trim());
   }
   if (typeof body !== 'object' || body === null) {
     return undefined;
@@ -334,6 +397,15 @@ function readVendorMessage(body: unknown): string | undefined {
   return undefined;
 }
 
+function stripMarkup(value: string): string {
+  return value
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function truncate(value: string): string | undefined {
   if (!value) {
     return undefined;
@@ -347,20 +419,24 @@ function truncate(value: string): string | undefined {
 class SuccessFactorsApiError extends Error {
   public readonly status: number;
   public readonly responseBody: unknown;
+  public readonly vendorMessage: string | undefined;
 
   constructor({
     message,
     status,
     responseBody,
+    vendorMessage,
   }: {
     message: string;
     status: number;
     responseBody: unknown;
+    vendorMessage: string | undefined;
   }) {
     super(message);
     this.name = 'SuccessFactorsApiError';
     this.status = status;
     this.responseBody = responseBody;
+    this.vendorMessage = vendorMessage;
   }
 }
 
@@ -371,6 +447,13 @@ const ALLOWED_PATHS = new Set(['', ODATA_V2_PATH]);
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_VENDOR_MESSAGE_LENGTH = 500;
 const SCHEMELESS_HOST_WITH_PORT = /^[^/:?#\s]+\.[^/:?#\s]+:\d+(?:[/?#]|$)/;
+const MARKUP_START = /^\s*</;
+const UNDICI_TIMEOUT_NAMES = new Set(['ConnectTimeoutError', 'HeadersTimeoutError', 'BodyTimeoutError']);
+const UNDICI_TIMEOUT_CODES = new Set([
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+]);
 
 const SUCCESSFACTORS_API_DOMAINS = [
   'successfactors.com',
@@ -400,6 +483,7 @@ export const successFactorsHttp = {
   apiCall,
   toSuccessFactorsError,
   readErrorStatus,
+  formatHttpFailure,
+  SuccessFactorsApiError,
   ODATA_V2_PATH,
-  REQUEST_TIMEOUT_MS,
 };

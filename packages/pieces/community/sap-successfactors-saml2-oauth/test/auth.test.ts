@@ -109,10 +109,11 @@ describe('generateSuccessFactorsToken', () => {
     await expect(successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH)).rejects.toThrow(message);
   });
 
-  it('keeps the 60-second timeout for token refresh', async () => {
+  it('bounds the token refresh request well under the 60-second refresh job limit', async () => {
     const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(tokenResponse({ access_token: 'token-1', expires_in: 60 }));
     await successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH);
-    expect(send.mock.calls[0][0].timeout).toBe(60_000);
+    expect(send.mock.calls[0][0].timeout).toBe(successFactorsAuthHelpers.AUTH_REQUEST_TIMEOUT_MS);
+    expect(successFactorsAuthHelpers.AUTH_REQUEST_TIMEOUT_MS).toBe(25_000);
   });
 
   it('refuses a private key pasted into the certificate field before any request', async () => {
@@ -124,18 +125,34 @@ describe('generateSuccessFactorsToken', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('embeds a real certificate in the assertion', async () => {
+  it('embeds the certificate of the private key in the assertion', async () => {
     const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(tokenResponse({ access_token: 'token-1', expires_in: 60 }));
-    await successFactorsAuthHelpers.generateSuccessFactorsToken({ ...AUTH, certificate: testHelpers.TEST_CERTIFICATE_PEM });
+    const certificatePem = testHelpers.createSelfSignedCertificatePem(keys.privateKeyPkcs8Pem);
+    await successFactorsAuthHelpers.generateSuccessFactorsToken({ ...AUTH, certificate: certificatePem });
     const xml = testHelpers.decodeAssertion(readForm(send.mock.calls[0][0].body).get('assertion') ?? '');
-    const body = testHelpers.TEST_CERTIFICATE_PEM.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+    const body = certificatePem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
     expect(xml).toContain(`<ds:X509Certificate>${body}</ds:X509Certificate>`);
+  });
+
+  it.each([
+    ['an RSA certificate of another key', () => testHelpers.createSelfSignedCertificatePem(testHelpers.createRsaKeyPair().privateKeyPkcs8Pem)],
+    ['an EC certificate', () => testHelpers.TEST_CERTIFICATE_PEM],
+  ])('refuses %s before any request, without echoing values', async (_label, certificate) => {
+    const send = vi.spyOn(httpClient, 'sendRequest');
+    const certificatePem = certificate();
+    const error = await successFactorsAuthHelpers
+      .generateSuccessFactorsToken({ ...AUTH, certificate: certificatePem })
+      .catch((e: unknown) => e);
+    expect(String(error)).toContain('X.509 Certificate does not belong to the Private Key');
+    expect(String(error)).not.toContain(certificatePem.split('\n')[1]);
+    expect(String(error)).not.toContain(keys.privateKeyDerBase64.slice(20, 60));
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('maps a token timeout to a clear message', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
     await expect(successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH)).rejects.toThrow(
-      'SAP SuccessFactors did not answer within 60 seconds',
+      'SAP SuccessFactors did not answer within 25 seconds',
     );
   });
 
@@ -175,8 +192,19 @@ describe('successFactorsAuth.validate', () => {
       new HttpError('[redacted]', { status: 401, responseBody: 'Unable to verify the signature of the SAML assertion.' }),
     );
     const result = await successFactorsAuthHelpers.validateConnection(AUTH);
-    expect(result.valid).toBe(false);
-    expect(result).toMatchObject({ error: expect.stringContaining('private key matches the X.509 certificate') });
+    expect(result).toEqual({
+      valid: false,
+      error:
+        'SAP SuccessFactors rejected the connection. Check the company ID, API key, user ID, and that the private key matches the X.509 certificate registered for the OAuth client. (HTTP 401) SuccessFactors says: Unable to verify the signature of the SAML assertion.',
+    });
+  });
+
+  it('gives one advice on 401, without the saved-connection reconnect hint', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError('[redacted]', { status: 401, responseBody: {} }));
+    const result = await successFactorsAuthHelpers.validateConnection(AUTH);
+    const error = 'error' in result ? result.error : '';
+    expect(error.match(/Check /g)).toHaveLength(1);
+    expect(error).not.toContain('reconnect');
   });
 
   it('keeps both validate requests under the 60-second validation limit', async () => {
@@ -187,8 +215,8 @@ describe('successFactorsAuth.validate', () => {
     await successFactorsAuthHelpers.validateConnection(AUTH);
     const timeouts = send.mock.calls.map(([request]) => request.timeout ?? 0);
     expect(timeouts).toEqual([
-      successFactorsAuthHelpers.VALIDATE_REQUEST_TIMEOUT_MS,
-      successFactorsAuthHelpers.VALIDATE_REQUEST_TIMEOUT_MS,
+      successFactorsAuthHelpers.AUTH_REQUEST_TIMEOUT_MS,
+      successFactorsAuthHelpers.AUTH_REQUEST_TIMEOUT_MS,
     ]);
     expect(timeouts.reduce((sum, timeout) => sum + timeout, 0)).toBeLessThan(60_000);
     expect(timeouts.every((timeout) => timeout > 0)).toBe(true);

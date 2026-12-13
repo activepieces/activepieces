@@ -115,10 +115,25 @@ describe('Custom API Call request building', () => {
     expect(send.mock.calls[0][0].body).toEqual([1, 2]);
   });
 
-  it.each(['abc', 42, false])('sends a JSON primitive body %j as given', async (data) => {
+  it.each([
+    ['abc', '"abc"'],
+    [42, '42'],
+    [0, '0'],
+    [false, 'false'],
+  ])('sends the JSON primitive body %j as JSON with an application/json Content-Type', async (data, wire) => {
     const send = mockSend();
     await runWith({ propsValue: { method: HttpMethod.POST, body_type: 'json', body: { data } } });
-    expect(send.mock.calls[0][0].body).toBe(data);
+    const [request] = send.mock.calls[0];
+    expect(request.body).toBe(wire);
+    expect(request.headers?.['Content-Type']).toBe('application/json');
+  });
+
+  it('keeps object JSON bodies as objects without forcing a Content-Type', async () => {
+    const send = mockSend();
+    await runWith({ propsValue: { method: HttpMethod.POST, body_type: 'json', body: { data: { a: 1 } } } });
+    const [request] = send.mock.calls[0];
+    expect(request.body).toEqual({ a: 1 });
+    expect(request.headers?.['Content-Type']).toBeUndefined();
   });
 
   it('sends a raw body', async () => {
@@ -203,6 +218,14 @@ describe('Custom API Call request building', () => {
     });
   });
 
+  it('returns the piece timeout message as output when Return Error as Output is on', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
+    await expect(runWith({ propsValue: { failsafe: true, timeout: 15 } })).resolves.toEqual({
+      response: { status: 0, body: 'SAP SuccessFactors did not answer within 15 seconds. Try again later.' },
+      request: { body: '[redacted]' },
+    });
+  });
+
   it('declares the failsafe output shape in the output schema', () => {
     const keys = (successFactorsCustomApiCall.outputSchema?.fields ?? []).map((field) => ({
       key: field.key,
@@ -233,6 +256,15 @@ describe('Custom API Call request building', () => {
     const send = mockSend();
     await runCustomApiCall({ url: "/odata/v2/User('admin')" });
     expect(send.mock.calls[0][0].url).toBe("https://api4.successfactors.com/odata/v2/User('admin')");
+  });
+
+  it('strips only the lowercase /odata/v2 prefix, like the absolute URL check', async () => {
+    const send = mockSend();
+    await runCustomApiCall({ url: '/OData/v2/User' });
+    expect(send.mock.calls[0][0].url).toBe('https://api4.successfactors.com/odata/v2/OData/v2/User');
+    await expect(runCustomApiCall({ url: 'https://api4.successfactors.com/OData/v2/User' })).rejects.toThrow(
+      'Custom API Call URL must start with',
+    );
   });
 
   it('refuses a relative path that hides .. behind a tab', async () => {
