@@ -2,7 +2,7 @@ import { BuiltInUpgradeCheckId, ReleaseFeedEntry, UpgradeReportItem } from '@act
 import { FastifyBaseLogger } from 'fastify'
 import { DataSource } from 'typeorm'
 import { migrationsCheck } from './built-in/migrations-check'
-import { pieceMigrationsCheck, PieceStep } from './built-in/piece-migrations-check'
+import { pieceMigrationsCheck, PieceStepScan } from './built-in/piece-migrations-check'
 import { statementTimeoutCheck } from './built-in/statement-timeout-check'
 
 export const BUILT_IN_UPGRADE_CHECKS: BuiltInUpgradeCheck[] = [migrationsCheck, statementTimeoutCheck, pieceMigrationsCheck]
@@ -15,7 +15,7 @@ export type BuiltInUpgradeCheckParams = {
     entries: ReleaseFeedEntry[]
     log: FastifyBaseLogger
     statementTimeouts?: Map<DataSource, Promise<StatementTimeout>>
-    pieceSteps?: Map<string, Promise<PieceStep[]>>
+    pieceSteps?: PieceStepScan
 }
 
 export type BuiltInUpgradeCheck = {

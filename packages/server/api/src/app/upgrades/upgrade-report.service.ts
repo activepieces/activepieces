@@ -21,7 +21,7 @@ import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { DataSource } from 'typeorm'
 import { releaseFeedService } from '../release-feed/release-feed.service'
-import { PieceStep } from './built-in/piece-migrations-check'
+import { pieceMigrationsCheck } from './built-in/piece-migrations-check'
 import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams, StatementTimeout } from './built-in-checks'
 import { upgradeCheckEngine } from './checks/upgrade-check-engine'
 import { installMethod } from './install-method'
@@ -106,7 +106,7 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
         items.push(item)
     }
     const statementTimeouts = new Map<DataSource, Promise<StatementTimeout>>()
-    const pieceSteps = new Map<string, Promise<PieceStep[]>>()
+    const pieceSteps = pieceMigrationsCheck.scanOnce({ platformId, entries: newer })
     const builtIns: UpgradeCheckRunResults['builtIns'] = []
     for (const { tag: target } of newer) {
         const targetItems: UpgradeReportItem[] = []

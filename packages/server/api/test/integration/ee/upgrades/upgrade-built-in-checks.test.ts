@@ -20,7 +20,9 @@ import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { pieceUpgradeRegister } from '../../../../src/app/flows/flow-version/piece-upgrade-register'
 import { statementTimeoutCheck } from '../../../../src/app/upgrades/built-in/statement-timeout-check'
+import { flowVersionWalker } from '../../../../src/app/upgrades/checks/flow-version-walker'
 import { createMockFlow, createMockFlowVersion, createMockPieceMetadata } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -214,6 +216,65 @@ describe('Built-in upgrade checks', () => {
 
         expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })).toBeUndefined()
         expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(2) }) })).toMatchObject({ status: UpgradeReportItemStatus.PASS, pieceMoves: { stepCount: 0, flowCount: 0, groups: [] }, findings: [] })
+    })
+
+    it('counts a step once when its published and draft versions start from different versions', async () => {
+        const ctx = await createTestContext(app!)
+        await databaseConnection().getRepository('piece_metadata').save(createMockPieceMetadata({ name: DRIVE, version: '0.7.10', displayName: 'Google Drive' }))
+        const flowId = await saveFlow({
+            projectId: ctx.project.id,
+            name: 'Invoices',
+            published: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.8' }) }),
+            draft: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }),
+        })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '>=0.7.0 <0.7.10', to: '0.7.10' }] })]
+
+        const item = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+
+        expect(item?.title).toBe('Piece migrations: 1 step moves to a newer piece version')
+        expect(item?.pieceMoves).toMatchObject({ stepCount: 1, flowCount: 1 })
+        expect(item?.pieceMoves?.groups.map((group) => [group.from, group.to, group.stepCount, group.steps.map((step) => [step.flowId, step.stepName, step.states])])).toEqual([
+            ['0.7.8', '0.7.10', 1, [[flowId, 'step_1', ['published', 'draft']]]],
+        ])
+    })
+
+    it('reads each step at the version the running release\'s own flow migrations move it to', async () => {
+        const ctx = await createTestContext(app!)
+        vi.spyOn(pieceUpgradeRegister, 'lookup').mockImplementation(async ({ pieceName, pieceVersion }) =>
+            pieceName === DRIVE && pieceVersion === '0.7.5' ? { target: '0.7.9' } : undefined)
+        await databaseConnection().getRepository('piece_metadata').save(createMockPieceMetadata({ name: DRIVE, version: '0.7.10', displayName: 'Google Drive' }))
+        const flow = createMockFlow({ projectId: ctx.project.id, status: FlowStatus.DISABLED })
+        await databaseConnection().getRepository('flow').save(flow)
+        await databaseConnection().getRepository('flow_version').save({
+            ...createMockFlowVersion({ flowId: flow.id, displayName: 'Invoices', state: FlowVersionState.DRAFT, trigger: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.5' }) }) }),
+            schemaVersion: '23',
+        })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
+
+        const item = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+        vi.restoreAllMocks()
+
+        expect(item?.pieceMoves?.groups.map((group) => [group.from, group.to, group.stepCount])).toEqual([['0.7.9', '0.7.10', 1]])
+    })
+
+    it('scans the flow versions once for every target in a report', async () => {
+        const ctx = await createTestContext(app!)
+        await saveFlow({ projectId: ctx.project.id, name: 'Invoices', draft: pieceTrigger({ piece: JIRA, version: '1.1.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }) })
+        feed.entries = [
+            entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] }),
+            entry({ tag: tagAt(2), pieceMigrations: [{ piece: JIRA, from: '1.1.0', to: '1.2.0' }] }),
+        ]
+        const walk = vi.spyOn(flowVersionWalker, 'walk')
+
+        const first = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+        const response = await ctx.get('/v1/upgrades/report', { target: tagAt(2) })
+        const second = pieceMigrationsItem({ report: UpgradeReport.parse(response?.json()) })
+        const walks = walk.mock.calls.length
+        vi.restoreAllMocks()
+
+        expect(walks).toBe(1)
+        expect(first?.pieceMoves?.groups.map((group) => group.piece)).toEqual([DRIVE])
+        expect(second?.pieceMoves?.groups.map((group) => group.piece).sort()).toEqual([DRIVE, JIRA].sort())
     })
 
     it('marks the feed stale when the last good fetch is older than 24 h, with its age and state', async () => {
