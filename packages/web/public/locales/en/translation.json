@@ -4365,5 +4365,6 @@
   "{version} is not in this instance’s piece catalogue, so these steps fail to load after the upgrade. Run piece sync before upgrading.": "{version} is not in this instance’s piece catalogue, so these steps fail to load after the upgrade. Run piece sync before upgrading.",
   "Step": "Step",
   "Published and draft": "Published and draft",
-  "Showing {shown} of {count} steps.": "Showing {shown} of {count} steps."
+  "Showing {shown} of {count} steps.": "Showing {shown} of {count} steps.",
+  "{version} is available. See what it changes for this instance.": "{version} is available. See what it changes for this instance."
 }

@@ -5,6 +5,7 @@ import { BaseColumnSchemaPart } from '../database/database-common'
 export type UserSchema = User & {
     projects: Project[]
     identity: UserIdentity
+    releaseBannerDismissedFor?: string | null
 }
 
 export const UserEntity = new EntitySchema<UserSchema>({
@@ -32,6 +33,10 @@ export const UserEntity = new EntitySchema<UserSchema>({
         },
         lastActiveDate: {
             type: 'timestamp with time zone',
+            nullable: true,
+        },
+        releaseBannerDismissedFor: {
+            type: String,
             nullable: true,
         },
     },

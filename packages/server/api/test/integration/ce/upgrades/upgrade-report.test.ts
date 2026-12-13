@@ -22,5 +22,7 @@ describe('Upgrade report API', () => {
         expect(response?.statusCode).toBe(StatusCodes.NOT_FOUND)
         expect((await ctx.post('/v1/upgrades/report/refresh', { target: '99.0.0' }))?.statusCode).toBe(StatusCodes.NOT_FOUND)
         expect((await ctx.post('/v1/upgrades/notes/any/status', { status: null }))?.statusCode).toBe(StatusCodes.NOT_FOUND)
+        expect((await ctx.get('/v1/upgrades/banner'))?.statusCode).toBe(StatusCodes.NOT_FOUND)
+        expect((await ctx.post('/v1/upgrades/banner/dismiss', { tag: '99.0.0' }))?.statusCode).toBe(StatusCodes.NOT_FOUND)
     })
 })
