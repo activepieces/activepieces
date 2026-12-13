@@ -53,17 +53,34 @@ async function mapInBatches<I, O>({
 	deadline?: PollDeadline;
 	read: (batch: I[]) => Promise<O>;
 }): Promise<{ results: O[]; processed: number }> {
-	const groups = chunk(items, batchSize * concurrency);
-	let results: O[] = [];
-	let processed = 0;
-	for (let index = 0; index < groups.length; index++) {
-		if (index > 0 && deadline?.reached()) {
-			break;
+	const batches = chunk(items, batchSize);
+	const responses: O[] = [];
+	let started = 0;
+	let failed = false;
+	const worker = async (): Promise<void> => {
+		while (started < batches.length && !failed) {
+			if (started > 0 && deadline?.reached()) {
+				return;
+			}
+			const index = started;
+			started += 1;
+			try {
+				responses[index] = await read(batches[index]);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
 		}
-		const responses = await Promise.all(chunk(groups[index], batchSize).map((batch) => read(batch)));
-		results = [...results, ...responses];
-		processed += groups[index].length;
+	};
+	const outcomes = await Promise.allSettled(
+		Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()),
+	);
+	const rejection = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+	if (rejection) {
+		throw rejection.reason;
 	}
+	const results = responses.slice(0, started);
+	const processed = batches.slice(0, started).reduce((total, batch) => total + batch.length, 0);
 	return { results, processed };
 }
 
@@ -382,12 +399,7 @@ function advanceTie({
 	return { time: last.time, ...(isNil(previous?.afterId) ? {} : { afterId: previous.afterId }), ids };
 }
 
-function sampleOldestToNewest<T>({ items }: { items: T[] }): T[] {
-	return [...items].reverse();
-}
-
 export const hubspotPolling = {
-	sampleOldestToNewest,
 	compareIds,
 	tieFilter,
 	advanceTie,

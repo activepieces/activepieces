@@ -1,5 +1,6 @@
 {
   "AI-powered visual recognition": "AIを搭載した視覚認識",
+  "PAT Key": "PATキー",
   "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n": "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n",
   "Ask LLM": "LLMに聞く",
   "Ask IGM": "IGMに聞く",
@@ -35,8 +36,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "The model which will generate the response. If the model is not listed, get the model id from the clarifai website. Example : 'GPT-4' you can get the model id from here [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)": "レスポンスを生成するモデル。モデルが表示されていない場合は、Clarfaiのウェブサイトからモデル ID を取得します。 例 : 'GPT-4' ここからモデル ID を取得できます [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clearfai.com/openai/chat-completion/models/GPT-4)",
   "The prompt to send to the model.": "モデルに送信するプロンプト。",

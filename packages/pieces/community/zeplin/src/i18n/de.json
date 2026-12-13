@@ -29,7 +29,7 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
   "Timeout": "Timeout",
   "Follow redirects": "Weiterleitungen folgen",
   "Select the Zeplin project": "Wählen Sie das Zeplin Projekt",

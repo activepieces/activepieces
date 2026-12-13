@@ -1,4 +1,4 @@
-import { AppConnectionType, Store } from '@activepieces/pieces-framework';
+import { AppConnectionType, Store, TriggerStrategy } from '@activepieces/pieces-framework';
 import { createMockActionContext, createMockPollingTriggerContext } from '../../../../framework/src/lib/test';
 import { HubspotAuthValue } from '../../src/lib/auth';
 
@@ -78,6 +78,17 @@ function requestUrl({ input }: { input: string | URL | Request }): URL {
 	return new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url);
 }
 
+function isPollingTrigger<T extends { type: TriggerStrategy }>(trigger: T): trigger is Extract<T, { type: TriggerStrategy.POLLING }> {
+	return trigger.type === TriggerStrategy.POLLING;
+}
+
+function pollingTrigger<T extends { type: TriggerStrategy }>({ trigger }: { trigger: T }): Extract<T, { type: TriggerStrategy.POLLING }> {
+	if (!isPollingTrigger(trigger)) {
+		throw new Error('expected a polling trigger');
+	}
+	return trigger;
+}
+
 const testAuth: HubspotAuthValue = {
 	type: AppConnectionType.OAUTH2,
 	access_token: 'token',
@@ -104,6 +115,7 @@ export const hubspotTestKit = {
 	ids,
 	jsonResponse,
 	requestUrl,
+	pollingTrigger,
 	testAuth,
 };
 

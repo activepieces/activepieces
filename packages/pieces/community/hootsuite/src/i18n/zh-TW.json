@@ -45,6 +45,6 @@
   "Data to send": "要傳送的資料",
   "New Scheduled Post": "New Scheduled Post",
   "New Published Post": "New Published Post",
-  "Triggers when a new post is scheduled in Hootsuite.": "Triggers when a new post is scheduled in Hootsuite.",
+  "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.": "在 Hootsuite 中每當新排程的貼文建立時觸發一次。排程時間超過 4 週的貼文，會在距離發送時間 4 週內時觸發一次。",
   "Triggers when a post is published (sent) in Hootsuite.": "Triggers when a post is published (sent) in Hootsuite."
 }

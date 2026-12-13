@@ -1,4 +1,5 @@
 {
+  "AiAnswer API Access Token": "AiAnswer API アクセストークン",
   "\n      To obtain your AiAnswer API access token, follow these steps below:\n      1. Log in to your AiAnswer account at https://app.aianswer.us .\n      2. Navigate to Settings < API Key.\n      3. Click on Copy icon to copy your existing Key or click on New API Key to create a new one.\n      4. Copy the API Key and paste it below in \"AiAnswer API Key\".\n    ": "\n      To obtain your AiAnswer API access token, follow these steps below:\n      1. Log in to your AiAnswer account at https://app.aianswer.us .\n      2. Navigate to Settings < API Key.\n      3. Click on Copy icon to copy your existing Key or click on New API Key to create a new one.\n      4. Copy the API Key and paste it below in \"AiAnswer API Key\".\n    ",
   "Gmail get list of Agents": "Gmail のエージェント一覧",
   "Create Phone Call": "電話番号を作成",
@@ -26,8 +27,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Enter the phone number, along with country code, in format (e.g., +919876543210)": "電話番号と国コードを入力してください（例：+919876543210）",
   "Optional details with key-value pairs (e.g., customer_id, priority)": "キーと値のペアを持つオプションの詳細 (例: customer_id, priority)",

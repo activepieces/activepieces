@@ -2,13 +2,12 @@ import { t } from 'i18next';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 
 import { Button } from '@/components/ui/button';
+import { noteStripMotion } from '@/features/chat/components/note-strip';
 import {
   followAlong,
   useFollowAlong,
 } from '@/features/chat/lib/follow/follow-along';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-
-import { chatNote } from './follow-finished-note';
 
 export function FollowOfferRow() {
   const offer = useFollowAlong((s) => s.offer);
@@ -22,7 +21,7 @@ export function FollowOfferRow() {
           key="follow-offer"
           role="status"
           className="flex flex-col items-start gap-2 text-sm text-gray-11 @chat-sm/chat:flex-row @chat-sm/chat:items-center"
-          {...chatNote.motion(reduced)}
+          {...noteStripMotion(reduced)}
         >
           <span className="min-w-0 @chat-sm/chat:flex-1">
             {t('The AI is editing {name}.', { name: offer.resource.name })}

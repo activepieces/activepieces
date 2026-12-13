@@ -1,4 +1,4 @@
-import { SeekPage } from '@activepieces/core-utils';
+import { AdminChangeSummary, SeekPage } from '@activepieces/core-utils';
 import {
   AgentMessageSource,
   AgentPageContext,
@@ -147,7 +147,11 @@ async function getPickerConnections({
 }: {
   conversationId: string;
   pieceName: string;
-}): Promise<{ connections: ConnectionOption[]; reconnectOnly: boolean }> {
+}): Promise<{
+  connections: ConnectionOption[];
+  reconnectOnly: boolean;
+  projectId?: string;
+}> {
   return api.get(`/v1/agents/conversations/${conversationId}/connections`, {
     pieceName,
   });
@@ -222,4 +226,5 @@ export type PendingGate = {
   displayName: string;
   toolInput: Record<string, unknown>;
   taskTitle?: string;
+  adminChange?: AdminChangeSummary;
 };

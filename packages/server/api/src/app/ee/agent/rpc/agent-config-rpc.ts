@@ -1,12 +1,12 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
-import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole } from '@activepieces/shared'
+import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
 import { agentChatModel } from '.././agent-chat-model'
 import { agentCompaction } from '.././agent-compaction'
-import { buildAttachmentNote, buildUserContentWithFiles, dropImagesForTextOnlyModels, persistAgentAttachments } from '.././agent-file-utils'
+import { buildAttachmentNote, buildUserContentWithFiles, dropImagesForTextOnlyModels, persistAgentAttachments, sanitizeFileName } from '.././agent-file-utils'
 import { agentHelpers } from '.././agent-helpers'
 import { agentModelTier, agentTierCandidates, AgentTierRun } from '.././agent-model-tier'
 import { agentMcp } from '.././mcp/agent-mcp'
@@ -216,6 +216,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             emailAvailable: !forTask && emailEnabled,
             agentsAvailable: !forTask && agentsAvailable,
             tasksAvailable: !forTask && tasksAvailable,
+            platformAdminAvailable: !forTask && runUser?.platformRole === PlatformRole.ADMIN,
             tasks: conversationTasks,
             userEmail: runUserEmail,
             userIdentity,
@@ -243,8 +244,9 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const history = resumedHistory ?? conversation
         const previousMessages = history.messages as ModelMessage[]
         const onboardingNote = agentSurfaceNotes.onboardingNote({ source: conversation.source, ...spreadIfDefined('messageSource', input.messageSource) })
-        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext, userId, log })
-        if (!isNil(pageNote)) {
+        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.adminPageContext, userId, log })
+        const pageNoteReadsData = !isNil(pageNote) && !isNil(input.pageContext)
+        if (pageNoteReadsData) {
             await markTurnAsHavingRead({ conversationId, ...spreadIfDefined('runId', input.runId) })
         }
         const pageNoteIsNew = !isNil(pageNote) && !agentPageContextNote.isLatestIn({ note: pageNote, messages: previousMessages })
@@ -261,13 +263,27 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             : [...tierRun.candidates, ...(fastModelSeesMessages && !isNil(tierRun.fast) ? [tierRun.fast] : [])].map((candidate) => ({ provider: candidate.config.provider, modelId: candidate.modelId }))
         const catalog = await modelCatalog.load()
         const llmHistory = dropImagesForTextOnlyModels({
-            messages: agentAiUtils.collapseStaleToolOutputs({ messages: allMessages }),
+            messages: allMessages,
             models: modelsSeeingMessages.map((model) => catalog.lookup(model)),
         })
 
         const previousUiMessages = (history.uiMessages ?? []) as PersistedAgentMessage[]
+        const attachedAt = new Date().toISOString()
+        const attachmentParts = (files ?? []).map((file, index) => {
+            const ref = attachmentRefs[index]
+            return {
+                type: PersistedAgentPartType.FILE as const,
+                toolCallId: '',
+                fileId: ref?.fileId ?? '',
+                url: ref?.url ?? '',
+                mediaType: file.mimeType,
+                fileName: ref?.name ?? sanitizeFileName(file.name),
+                byteSize: ref?.byteSize ?? Math.floor(file.data.length * 3 / 4),
+                timestamp: attachedAt,
+            }
+        })
         const uiMessagesWithUser: PersistedAgentMessage[] = isNil(resumedHistory)
-            ? [...previousUiMessages, { role: PersistedAgentRole.USER, parts: [{ type: PersistedAgentPartType.TEXT, text: userMessage }] }]
+            ? [...previousUiMessages, { role: PersistedAgentRole.USER, parts: [{ type: PersistedAgentPartType.TEXT, text: userMessage }, ...attachmentParts] }]
             : previousUiMessages
         await agentHelpers.conversationRepo().update(conversationId, {
             messages: allMessages,
@@ -369,7 +385,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             messages: messagesForLlm,
             allMessages,
             previousUiMessages: uiMessagesWithUser,
-            ...spreadIfDefined('readsData', isNil(pageNote) ? undefined : true),
+            ...spreadIfDefined('readsData', pageNoteReadsData ? true : undefined),
             tier: { id: tier.id, thinkingBudget: tier.thinkingBudget, modelId: tier.modelId },
             mcpCredentials: scopedMcpCredentials.mcpServerUrl && scopedMcpCredentials.mcpToken
                 ? { mcpServerUrl: scopedMcpCredentials.mcpServerUrl, mcpToken: scopedMcpCredentials.mcpToken }

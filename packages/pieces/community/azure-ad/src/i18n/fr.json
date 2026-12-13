@@ -1,5 +1,6 @@
 {
   "Manage users, groups, and licenses in Microsoft Entra ID (Azure AD) via Microsoft Graph.": "Gérez les utilisateurs, les groupes et les licences de Microsoft Entra ID (Azure AD) via Microsoft Graph.",
+  "Connection": "Connexion",
   "Tenant ID": "Tenant ID",
   "Permissions": "Permissions",
   "Use \"common\" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / \"<name>.onmicrosoft.com\" domain for a single-tenant app registration.": "Use \"common\" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / \"<name>.onmicrosoft.com\" domain for a single-tenant app registration.",
@@ -75,8 +76,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Select the group. Groups are loaded from your Microsoft Entra ID directory.": "Sélectionnez le groupe. Les groupes sont chargés à partir de votre répertoire Microsoft Entra ID.",
   "Select the user or group to add as a member.": "Sélectionnez l'utilisateur ou le groupe à ajouter en tant que membre.",

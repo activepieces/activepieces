@@ -3,7 +3,7 @@ import { jiraCloudAuth } from '../../auth';
 import { getUsersDropdown, issueIdOrKeyProp } from '../common/props';
 import { isNil } from '@activepieces/pieces-framework';
 import { jiraApiCall } from '../common';
-import { HttpError, HttpMethod } from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 
 import { legacyAddWatcherOutputSchema } from '../output-schemas';
 export const addWatcherToIssueAction = createAction({
@@ -53,17 +53,13 @@ export const addWatcherToIssueAction = createAction({
 			throw new Error('User ID is required');
 		}
 
-		try {
-			const response = await jiraApiCall({
-				auth: context.auth,
-				method: HttpMethod.POST,
-				resourceUri: `/issue/${issueId}/watchers`,
-				body: `"${userId}"`,
-			});
+		await jiraApiCall({
+			auth: context.auth,
+			method: HttpMethod.POST,
+			resourceUri: `/issue/${issueId}/watchers`,
+			body: `"${userId}"`,
+		});
 
-			return { success: true };
-		} catch (e) {
-			return { success: false, error: (e as HttpError).message };
-		}
+		return { success: true };
 	},
 });

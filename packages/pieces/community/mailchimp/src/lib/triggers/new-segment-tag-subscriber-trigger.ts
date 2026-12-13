@@ -1,3 +1,4 @@
+import { mailchimpOutputSchemas } from '../common/output-schemas';
 import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-framework';
 import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { mailchimpCommon } from '../common';
@@ -128,19 +129,37 @@ export const mailChimpNewSegmentTagSubscriberTrigger = createTrigger({
     description: 'Fires when a subscriber in the selected audience (list) joins a segment or is given a tag; an optional segment ID or tag name narrows it to a specific segment/tag, otherwise it monitors all of them. The event carries the subscriber email and segment/tag details.',
   },
   type: TriggerStrategy.WEBHOOK,
+  propertyGroups: [
+    {
+      key: 'watch',
+      display: 'section',
+      label: 'What to Watch',
+      icon: 'filter',
+      props: ['list_id', 'segment_id', 'tag_name'],
+    },
+  ],
   props: {
     list_id: mailchimpCommon.mailChimpListIdDropdown,
     segment_id: Property.ShortText({
-      displayName: 'Segment ID (Optional)',
-      description: 'The specific segment ID to monitor. Leave empty to monitor all segments.',
+      displayName: 'Segment ID',
+      description: "Empty watches every segment; the ID is in the segment's URL.",
+      placeholder: '12345',
       required: false,
+      width: 'half',
     }),
     tag_name: Property.ShortText({
-      displayName: 'Tag Name (Optional)',
-      description: 'The specific tag name to monitor. Leave empty to monitor all tags.',
+      displayName: 'Tag Name',
+      description: 'Empty watches every tag.',
+      placeholder: 'Customers',
       required: false,
+      width: 'half',
     }),
   },
+  handshakeConfiguration: mailchimpCommon.handshakeConfiguration,
+  async onHandshake(context) {
+    return mailchimpCommon.respondToHandshake({ payload: context.payload });
+  },
+  outputSchema: mailchimpOutputSchemas['triggerSegmentTag'],
   sampleData: {
     type: 'segment_tag',
     fired_at: '2024-01-15T10:30:00Z',
@@ -200,7 +219,7 @@ export const mailChimpNewSegmentTagSubscriberTrigger = createTrigger({
         server,
         listId: context.propsValue.list_id as string,
         token: accessToken,
-        webhookUrl: context.webhookUrl!,
+        webhookUrl: mailchimpCommon.withHandshakeMarker(context.webhookUrl),
         events: { 
           profile: true,
         },

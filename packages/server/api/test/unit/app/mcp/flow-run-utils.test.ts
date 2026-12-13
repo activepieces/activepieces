@@ -42,6 +42,19 @@ describe('piece action run result', () => {
         expect(result.structuredContent?.errorSummary).toBe('The step failed without an error message.')
     })
 
+    it('hands chat the whole output uncut, after the summary, for the chat to bound', () => {
+        const rows = Array.from({ length: 2_000 }, (_, index) => ({ id: index, body: 'b'.repeat(100) }))
+        const result = formatPieceActionRunResult({
+            outcome: { ...failedRun, status: FlowRunStatus.SUCCEEDED, output: { rows }, errorMessage: null },
+            runId: failedRun.id,
+            displayName: 'List Rows',
+            fullOutput: true,
+        })
+
+        expect(result.content[0].text).toBe('✅ List Rows completed (run run-1).')
+        expect(JSON.parse(result.content[1].text)).toEqual({ rows })
+    })
+
     it('leaves a successful run unflagged', () => {
         const result = formatPieceActionRunResult({
             outcome: { ...failedRun, status: FlowRunStatus.SUCCEEDED, errorMessage: null, output: { ok: true } },

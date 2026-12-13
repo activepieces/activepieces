@@ -1,5 +1,6 @@
 {
   "Integrate with Contextual AI to automate document processing and AI workflows": "ドキュメント処理とAIワークフローを自動化するためのコンテキストAIとの統合",
+  "Connection": "接続",
   "API Key": "API キー",
   "Base URL": "ベースURL",
   "Your Contextual AI API key": "コンテキストの AI API キー",
@@ -85,6 +86,8 @@
   "Standard (complex documents)": "標準 (複合ドキュメント)",
   "Concise": "Concise",
   "Detailed (beta)": "詳細（ベータ版）",
+  "Email": "Eメールアドレス",
+  "Email address of the user to invite": "招待するユーザーのメールアドレス",
   "New Agent": "新しいエージェント",
   "Triggers when a new Contextual AI agent is created": "新しいコンテキストの AI エージェントが作成されたときにトリガーします"
 }
