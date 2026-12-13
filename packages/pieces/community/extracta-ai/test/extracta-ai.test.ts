@@ -2,7 +2,6 @@ import crypto from 'crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { extractaApi, extractaHelpers } from '../src/lib/common/client';
-import { Store } from '@activepieces/pieces-framework';
 import { extractaWebhook } from '../src/lib/common/webhook';
 
 function sign({ secret, result }: { secret: string; result: unknown }): string {
@@ -127,78 +126,45 @@ describe('webhook signature', () => {
   const webhookSecret = 'whsec-test';
   const event = 'extraction.processed';
 
-  it('accepts a delivery signed with the webhook secret over the result list', async () => {
+  it('accepts a delivery signed with the webhook secret over the result list', () => {
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual([result]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers, body, event })).toEqual([result]);
   });
 
-  it('starts no run for a delivery repeated within 15 minutes, and runs only the new files of a mixed one', async () => {
-    const store = memoryStore();
-    const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([]);
-    const newFile = { ...result[0], fileId: 'file-new', fileName: 'new.pdf' };
-    const mixed = [result[0], newFile];
-    const mixedHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: mixed }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: mixedHeaders, body: { event, result: mixed }, event })).toEqual([[newFile]]);
-  });
-
-  it('runs a file again once it changes status or after 15 minutes', async () => {
-    const store = memoryStore();
-    const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
-    const failed = [{ ...result[0], status: 'failed' }];
-    const failedHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: failed }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: failedHeaders, body: { event, result: failed }, event })).toEqual([failed]);
-    now.mockReturnValue(1_000_000 + 15 * 60 * 1000);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
-    now.mockRestore();
-  });
-
-  it('does not mark an unsigned delivery, so the signed one still runs', async () => {
-    const store = memoryStore();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: {}, body, event })).toEqual([]);
-    warn.mockRestore();
-    const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
-  });
-
-  it('reads the header case-insensitively', async () => {
+  it('reads the header case-insensitively', () => {
     const headers = { 'X-Webhook-Signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual([result]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers, body, event })).toEqual([result]);
   });
 
-  it('rejects missing, forged and wrong-secret signatures and logs once without secrets', async () => {
+  it('rejects missing, forged and wrong-secret signatures and logs once without secrets', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: {}, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: {}, body, event })).toEqual([]);
     const forged = { 'x-webhook-signature': 'HQZZqMSbQAlbaYmRmgRuSgQz5NU8vhbKvvE0DUR8Mbc=' };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: forged, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: forged, body, event })).toEqual([]);
     const wrongSecret = { 'x-webhook-signature': sign({ secret: 'other-secret', result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: wrongSecret, body, event })).toEqual([]);
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: { 'x-webhook-signature': 'short' }, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: wrongSecret, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: { 'x-webhook-signature': 'short' }, body, event })).toEqual([]);
     expect(warn).toHaveBeenCalledWith('Extracta.ai delivery ignored: the signature does not match the Webhook Secret Key.');
     expect(JSON.stringify(warn.mock.calls)).not.toContain(webhookSecret);
     warn.mockRestore();
   });
 
-  it('rejects other signing variants', async () => {
+  it('rejects other signing variants', () => {
     const hex = { 'x-webhook-signature': crypto.createHmac('sha256', webhookSecret).update(JSON.stringify(result)).digest('hex') };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: hex, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: hex, body, event })).toEqual([]);
     const wholeBody = { 'x-webhook-signature': crypto.createHmac('sha256', webhookSecret).update(JSON.stringify(body)).digest('base64') };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers: wholeBody, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers: wholeBody, body, event })).toEqual([]);
   });
 
-  it('rejects every delivery when no secret is set', async () => {
+  it('rejects every delivery when no secret is set', () => {
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret: undefined, headers, body, event })).toEqual([]);
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret: '  ', headers, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret: undefined, headers, body, event })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret: '  ', headers, body, event })).toEqual([]);
   });
 
-  it('ignores other events', async () => {
+  it('ignores other events', () => {
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event: 'extraction.failed' })).toEqual([]);
+    expect(extractaWebhook.handleEvent({ webhookSecret, headers, body, event: 'extraction.failed' })).toEqual([]);
   });
 });
 
@@ -392,22 +358,3 @@ describe('Custom API Call URL guard', () => {
     expect(() => extractaApi.assertApiUrl({ url: 'https://api.extracta.ai.evil.com/x' })).toThrow('only sends the API key');
   });
 });
-
-function memoryStore(): Store {
-  const data = new Map<string, unknown>();
-  return {
-    put: async <T>(key: string, value: T): Promise<T> => {
-      data.set(key, structuredClone(value));
-      return value;
-    },
-    get: async <T>(key: string): Promise<T | null> => {
-      if (!data.has(key)) {
-        return null;
-      }
-      return Reflect.get(Object.fromEntries(data), key);
-    },
-    delete: async (key: string): Promise<void> => {
-      data.delete(key);
-    },
-  };
-}
