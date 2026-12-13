@@ -40,7 +40,6 @@ export const createNewUser = createAction({
   async run(context) {
     const siteUrl = parseDirectoryURL(context.auth.props.site_url);
 
-    // Compile the request
     const CREATE_NEW_USER_URL = siteUrl + '/v2/user/create';
     const headers = {
       accept: 'application/json',
@@ -54,7 +53,6 @@ export const createNewUser = createAction({
       ...context.propsValue.meta,
     };
 
-    // send the request
     const request = await httpClient.sendRequest<string[]>({
       method: HttpMethod.POST,
       url: CREATE_NEW_USER_URL,
@@ -62,7 +60,6 @@ export const createNewUser = createAction({
       body: body,
     });
 
-    // return the request
     return request;
   },
 });
