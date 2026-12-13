@@ -221,6 +221,9 @@ describe('send sms', () => {
   it('validates sender ids', () => {
     expect(validateSenderId({ value: 'ACME1' })).toBe('ACME1');
     expect(() => validateSenderId({ value: '12345' })).toThrow('Sender ID');
+    expect(validateSenderId({ value: 'MY-SHOP' })).toBe('MY-SHOP');
+    expect(() => validateSenderId({ value: 'AB' })).toThrow('3-11');
+    expect(() => validateSenderId({ value: 'ACME SHOP' })).toThrow('Sender ID');
   });
 });
 

@@ -23,9 +23,9 @@ function validateSmsMessage({ message }: { message: string }): string {
 }
 
 function validateSenderId({ value }: { value: string }): string {
-  if (!/^[A-Za-z0-9]{1,11}$/.test(value) || !/[A-Za-z]/.test(value)) {
+  if (!/^[A-Za-z0-9-]{3,11}$/.test(value) || !/[A-Za-z]/.test(value)) {
     throw new Error(
-      'Sender ID must be 1-11 letters or digits and contain at least one letter.'
+      'Sender ID must be 3-11 letters, digits or hyphens and contain at least one letter.'
     );
   }
   return value;
@@ -69,7 +69,7 @@ export const sendSmsAction = createAction({
     sender_id: Property.ShortText({
       displayName: 'Sender ID',
       description:
-        'Optional alphanumeric sender name (1-11 characters). Only supported in some countries; ignored or rejected elsewhere.',
+        'Optional sender name: 3-11 letters, digits or hyphens, with at least one letter. Only supported in some countries; ignored or rejected elsewhere.',
       required: false,
     }),
   },

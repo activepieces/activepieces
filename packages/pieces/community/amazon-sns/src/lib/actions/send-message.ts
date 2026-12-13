@@ -112,7 +112,7 @@ export const sendMessageAction = createAction({
   name: 'send-message',
   classification: 'WRITE',
   displayName: 'Send Message',
-  description: 'Publishes a message to an Amazon SNS topic, delivered to every subscriber of that topic.',
+  description: 'Publishes a message to an Amazon SNS topic. Every subscriber receives it unless its filter policy excludes it.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -127,7 +127,7 @@ export const sendMessageAction = createAction({
     }),
     message: Property.LongText({
       displayName: 'Message',
-      description: 'The message body (up to 256 KB).',
+      description: 'The message body. By default a message can be at most 256 KiB, counting the body and the message attributes.',
       required: true,
     }),
     subject: Property.ShortText({
@@ -138,7 +138,7 @@ export const sendMessageAction = createAction({
     message_group_id: Property.ShortText({
       displayName: 'Message Group ID',
       description:
-        'FIFO topics only (required there). Messages with the same group ID are delivered in order.',
+        'Required for FIFO topics, where messages with the same group ID are delivered in order. Optional on standard topics, where it is passed on to Amazon SQS standard subscriptions only.',
       required: false,
     }),
     message_deduplication_id: Property.ShortText({
