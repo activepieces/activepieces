@@ -28,6 +28,7 @@ export const projectMemberController: FastifyPluginAsyncZod = async (
             cursorRequest: request.query.cursor ?? null,
             limit: request.query.limit ?? DEFAULT_LIMIT_SIZE,
             projectRoleId: request.query.projectRoleId ?? undefined,
+            search: request.query.search,
             includeLastProject: request.principal.type === PrincipalType.USER,
         })
     })

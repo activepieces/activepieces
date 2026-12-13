@@ -223,6 +223,62 @@ describe('Project Member API', () => {
                 forbiddenRoles: [],
             })
         })
+
+        describe('Search project members', () => {
+            it.each([
+                ['first name', 'amel'],
+                ['full name', 'Amelia Chen'],
+                ['email', 'CHEN@NORTH'],
+            ])('finds members of this project only, by %s', async (_label, search) => {
+                const { mockApiKey, mockProject, mockPlatform } = await createBasicEnvironment()
+                const viewerRole = await db.findOneByOrFail<ProjectRole>('project_role', { name: DefaultProjectRole.VIEWER })
+                const otherProject = createMockProject({ platformId: mockPlatform.id, ownerId: mockProject.ownerId })
+                await db.save('project', otherProject)
+                const people = [
+                    { firstName: 'Amelia', lastName: 'Chen', email: `amelia.chen@northwind-${mockProject.id}.co`, projectId: mockProject.id },
+                    { firstName: 'Bruno', lastName: 'Stone', email: `bruno@northwind-${mockProject.id}.co`, projectId: mockProject.id },
+                    { firstName: 'Amelia', lastName: 'Chen', email: `amelia.chen@northwind-${otherProject.id}.co`, projectId: otherProject.id },
+                ]
+                const memberIds = await Promise.all(people.map(async ({ projectId, ...identity }) => {
+                    const { mockUser } = await mockBasicUser({
+                        userIdentity: identity,
+                        user: { platformId: mockPlatform.id, platformRole: PlatformRole.MEMBER },
+                    })
+                    const member = createMockProjectMember({ projectId, userId: mockUser.id, projectRoleId: viewerRole.id, platformId: mockPlatform.id })
+                    await db.save('project_member', member)
+                    return member.id
+                }))
+
+                const response = await app?.inject({
+                    method: 'GET',
+                    url: '/api/v1/project-members',
+                    query: { projectId: mockProject.id, search },
+                    headers: { authorization: `Bearer ${mockApiKey.value}` },
+                })
+
+                expect(response?.statusCode).toBe(StatusCodes.OK)
+                expect(response?.json().data.map((member: { id: string }) => member.id)).toEqual([memberIds[0]])
+            })
+
+            it('treats % and _ as plain text', async () => {
+                const { mockApiKey, mockProject, mockPlatform } = await createBasicEnvironment()
+                const viewerRole = await db.findOneByOrFail<ProjectRole>('project_role', { name: DefaultProjectRole.VIEWER })
+                const { mockUser } = await mockBasicUser({
+                    userIdentity: { firstName: 'Ana', lastName: 'Lee' },
+                    user: { platformId: mockPlatform.id, platformRole: PlatformRole.MEMBER },
+                })
+                await db.save('project_member', createMockProjectMember({ projectId: mockProject.id, userId: mockUser.id, projectRoleId: viewerRole.id, platformId: mockPlatform.id }))
+
+                const response = await app?.inject({
+                    method: 'GET',
+                    url: '/api/v1/project-members',
+                    query: { projectId: mockProject.id, search: 'A_a' },
+                    headers: { authorization: `Bearer ${mockApiKey.value}` },
+                })
+
+                expect(response?.json().data).toEqual([])
+            })
+        })
     })
 
     describe('Delete project member Endpoint', () => {
