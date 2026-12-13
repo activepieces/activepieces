@@ -109,6 +109,36 @@ describe('generateSuccessFactorsToken', () => {
     await expect(successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH)).rejects.toThrow(message);
   });
 
+  it('keeps the 60-second timeout for token refresh', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(tokenResponse({ access_token: 'token-1', expires_in: 60 }));
+    await successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH);
+    expect(send.mock.calls[0][0].timeout).toBe(60_000);
+  });
+
+  it('refuses a private key pasted into the certificate field before any request', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest');
+    const error = await successFactorsAuthHelpers
+      .generateSuccessFactorsToken({ ...AUTH, certificate: keys.privateKeyDerBase64 })
+      .catch((e: unknown) => e);
+    expect(String(error)).toContain('looks like a private key');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('embeds a real certificate in the assertion', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(tokenResponse({ access_token: 'token-1', expires_in: 60 }));
+    await successFactorsAuthHelpers.generateSuccessFactorsToken({ ...AUTH, certificate: testHelpers.TEST_CERTIFICATE_PEM });
+    const xml = testHelpers.decodeAssertion(readForm(send.mock.calls[0][0].body).get('assertion') ?? '');
+    const body = testHelpers.TEST_CERTIFICATE_PEM.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+    expect(xml).toContain(`<ds:X509Certificate>${body}</ds:X509Certificate>`);
+  });
+
+  it('maps a token timeout to a clear message', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
+    await expect(successFactorsAuthHelpers.generateSuccessFactorsToken(AUTH)).rejects.toThrow(
+      'SAP SuccessFactors did not answer within 60 seconds',
+    );
+  });
+
   it('surfaces the SuccessFactors error without the request body', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError('[redacted]', {
@@ -147,6 +177,27 @@ describe('successFactorsAuth.validate', () => {
     const result = await successFactorsAuthHelpers.validateConnection(AUTH);
     expect(result.valid).toBe(false);
     expect(result).toMatchObject({ error: expect.stringContaining('private key matches the X.509 certificate') });
+  });
+
+  it('keeps both validate requests under the 60-second validation limit', async () => {
+    const send = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(tokenResponse({ access_token: 'token-1', expires_in: 86399 }))
+      .mockResolvedValueOnce(tokenResponse({}));
+    await successFactorsAuthHelpers.validateConnection(AUTH);
+    const timeouts = send.mock.calls.map(([request]) => request.timeout ?? 0);
+    expect(timeouts).toEqual([
+      successFactorsAuthHelpers.VALIDATE_REQUEST_TIMEOUT_MS,
+      successFactorsAuthHelpers.VALIDATE_REQUEST_TIMEOUT_MS,
+    ]);
+    expect(timeouts.reduce((sum, timeout) => sum + timeout, 0)).toBeLessThan(60_000);
+    expect(timeouts.every((timeout) => timeout > 0)).toBe(true);
+  });
+
+  it('reports a validate timeout with the piece message', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
+    const result = await successFactorsAuthHelpers.validateConnection(AUTH);
+    expect(result).toEqual({ valid: false, error: expect.stringContaining('did not answer within 25 seconds') });
   });
 
   it('returns valid: false with the local error for a bad key', async () => {

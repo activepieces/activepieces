@@ -14,6 +14,12 @@ function normalizeApiServerUrl(value: string | undefined): string {
     throw new Error('API Server URL is required.');
   }
 
+  if (SCHEMELESS_HOST_WITH_PORT.test(trimmed)) {
+    throw new Error(
+      'API Server URL is missing https://. Enter it as https://<host>, for example https://api4.successfactors.com.',
+    );
+  }
+
   const withScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
@@ -135,7 +141,7 @@ function assertCustomApiUrl({
 }
 
 function assertNoTraversal(path: string): void {
-  const pathOnly = path.split(/[?#]/, 1)[0];
+  const pathOnly = path.replace(/[\t\r\n]/g, '').split(/[?#]/, 1)[0];
 
   let decodedPath: string;
   try {
@@ -171,15 +177,17 @@ async function apiCall<T extends HttpMessageBody>({
   method,
   path,
   queryParams,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }: {
   apiServerUrl: string;
   accessToken: string;
   method: HttpMethod;
   path: string;
   queryParams?: QueryParams;
+  timeoutMs?: number;
 }): Promise<HttpResponse<T>> {
   const baseUrl = normalizeApiServerUrl(apiServerUrl);
-  const token = requireNonEmpty({ value: accessToken, fieldName: 'Access token' });
+  const token = requireAccessToken(accessToken);
 
   try {
     return await httpClient.sendRequest<T>(
@@ -195,16 +203,43 @@ async function apiCall<T extends HttpMessageBody>({
           Accept: 'application/json',
         },
         followRedirects: false,
-        timeout: REQUEST_TIMEOUT_MS,
+        timeout: timeoutMs,
       },
       { dispatcher: await verifiedTlsDispatcher() },
     );
   } catch (error) {
-    throw toSuccessFactorsError(error);
+    throw toSuccessFactorsError({ error, timeoutMs });
   }
 }
 
-function toSuccessFactorsError(error: unknown): Error {
+function requireAccessToken(value: string | undefined): string {
+  const trimmed = value?.trim() ?? '';
+
+  if (!trimmed) {
+    throw new Error(
+      'The SAP SuccessFactors connection has no access token. Reconnect the SAP SuccessFactors connection and try again.',
+    );
+  }
+
+  return trimmed;
+}
+
+function toSuccessFactorsError({
+  error,
+  timeoutMs,
+}: {
+  error: unknown;
+  timeoutMs?: number;
+}): Error {
+  if (isTimeoutError(error)) {
+    const seconds = timeoutMs && timeoutMs > 0 ? Math.round(timeoutMs / 1000) : undefined;
+    return new Error(
+      seconds
+        ? `SAP SuccessFactors did not answer within ${seconds} seconds. Try again later.`
+        : 'SAP SuccessFactors did not answer in time. Try again later.',
+    );
+  }
+
   const failure = readHttpFailure(error);
 
   if (failure === null) {
@@ -220,6 +255,22 @@ function toSuccessFactorsError(error: unknown): Error {
     status: failure.status,
     responseBody: failure.responseBody,
   });
+}
+
+function isTimeoutError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+  const name: unknown = Reflect.get(error, 'name');
+  if (name === 'AbortError' || name === 'TimeoutError') {
+    return true;
+  }
+  const cause: unknown = Reflect.get(error, 'cause');
+  if (typeof cause !== 'object' || cause === null) {
+    return false;
+  }
+  const causeName: unknown = Reflect.get(cause, 'name');
+  return causeName === 'AbortError' || causeName === 'TimeoutError';
 }
 
 function readHttpFailure(
@@ -287,8 +338,9 @@ function truncate(value: string): string | undefined {
   if (!value) {
     return undefined;
   }
-  return value.length > MAX_VENDOR_MESSAGE_LENGTH
-    ? `${value.slice(0, MAX_VENDOR_MESSAGE_LENGTH)}...`
+  const codePoints = Array.from(value);
+  return codePoints.length > MAX_VENDOR_MESSAGE_LENGTH
+    ? `${codePoints.slice(0, MAX_VENDOR_MESSAGE_LENGTH).join('')}...`
     : value;
 }
 
@@ -318,6 +370,7 @@ const ODATA_V2_PATH = '/odata/v2';
 const ALLOWED_PATHS = new Set(['', ODATA_V2_PATH]);
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_VENDOR_MESSAGE_LENGTH = 500;
+const SCHEMELESS_HOST_WITH_PORT = /^[^/:?#\s]+\.[^/:?#\s]+:\d+(?:[/?#]|$)/;
 
 const SUCCESSFACTORS_API_DOMAINS = [
   'successfactors.com',
@@ -339,6 +392,7 @@ const STATUS_HINTS: Record<number, string> = {
 export const successFactorsHttp = {
   normalizeApiServerUrl,
   requireNonEmpty,
+  requireAccessToken,
   encodeODataKey,
   assertCustomApiUrl,
   readCustomApiUrl,
@@ -347,4 +401,5 @@ export const successFactorsHttp = {
   toSuccessFactorsError,
   readErrorStatus,
   ODATA_V2_PATH,
+  REQUEST_TIMEOUT_MS,
 };

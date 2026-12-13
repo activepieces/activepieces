@@ -8,6 +8,16 @@ import { SuccessFactorsAuthProps } from './common/types';
 async function generateSuccessFactorsToken(
   auth: SuccessFactorsAuthProps,
 ): Promise<{ access_token: string; expires_in: number }> {
+  return requestToken({ auth, timeoutMs: TOKEN_TIMEOUT_MS });
+}
+
+async function requestToken({
+  auth,
+  timeoutMs,
+}: {
+  auth: SuccessFactorsAuthProps;
+  timeoutMs: number;
+}): Promise<{ access_token: string; expires_in: number }> {
   const apiServerUrl = successFactorsHttp.normalizeApiServerUrl(auth.api_server_url);
   const tokenUrl = `${apiServerUrl}/oauth/token`;
   const clientId = successFactorsHttp.requireNonEmpty({
@@ -50,13 +60,13 @@ async function generateSuccessFactorsToken(
         }).toString(),
         followRedirects: false,
         redactBodyInErrors: true,
-        timeout: TOKEN_TIMEOUT_MS,
+        timeout: timeoutMs,
       },
       { dispatcher: await successFactorsHttp.verifiedTlsDispatcher() },
     );
     return parseTokenResponse(response.body);
   } catch (error) {
-    throw successFactorsHttp.toSuccessFactorsError(error);
+    throw successFactorsHttp.toSuccessFactorsError({ error, timeoutMs });
   }
 }
 
@@ -83,12 +93,13 @@ async function validateConnection(
   auth: SuccessFactorsAuthProps,
 ): Promise<{ valid: true } | { valid: false; error: string }> {
   try {
-    const token = await generateSuccessFactorsToken(auth);
+    const token = await requestToken({ auth, timeoutMs: VALIDATE_REQUEST_TIMEOUT_MS });
     await successFactorsHttp.apiCall({
       apiServerUrl: auth.api_server_url,
       accessToken: token.access_token,
       method: HttpMethod.GET,
       path: '/oauth/validate',
+      timeoutMs: VALIDATE_REQUEST_TIMEOUT_MS,
     });
     return { valid: true };
   } catch (error) {
@@ -106,6 +117,7 @@ async function validateConnection(
 
 const SAML_BEARER_GRANT = 'urn:ietf:params:oauth:grant-type:saml2-bearer';
 const TOKEN_TIMEOUT_MS = 60_000;
+const VALIDATE_REQUEST_TIMEOUT_MS = 25_000;
 
 export const successFactorsAuth = PieceAuth.CustomAuth({
   displayName: 'SAP SuccessFactors (OAuth 2.0 SAML Bearer)',
@@ -172,4 +184,5 @@ export const successFactorsAuth = PieceAuth.CustomAuth({
 export const successFactorsAuthHelpers = {
   generateSuccessFactorsToken,
   validateConnection,
+  VALIDATE_REQUEST_TIMEOUT_MS,
 };

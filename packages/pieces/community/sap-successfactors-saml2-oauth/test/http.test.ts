@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { successFactorsHttp } from '../src/lib/common/http';
 
 const API = 'https://api4.successfactors.com';
@@ -35,6 +36,13 @@ describe('successFactorsHttp.normalizeApiServerUrl', () => {
   ])('rejects %s', (value) => {
     expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow(/API Server URL/);
   });
+
+  it.each(['api4.successfactors.com:443', 'api4.successfactors.com:443/odata/v2'])(
+    'asks for https://<host> when a scheme-less host has a port: %s',
+    (value) => {
+      expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow('missing https://');
+    },
+  );
 });
 
 describe('successFactorsHttp.assertCustomApiUrl', () => {
@@ -63,6 +71,9 @@ describe('successFactorsHttp.assertCustomApiUrl', () => {
     '../oauth/token',
     '/%2e%2e/oauth/token',
     '/foo/%2E%2E/oauth/token',
+    '/.\t./.\t./oauth/validate',
+    '/.\n./oauth/token',
+    '/.\r./oauth/token',
     '',
     undefined,
   ])('rejects %s', (value) => {
@@ -81,5 +92,45 @@ describe('successFactorsHttp.encodeODataKey', () => {
 
   it('rejects an empty user ID', () => {
     expect(() => successFactorsHttp.encodeODataKey('   ')).toThrow('User ID is required.');
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('successFactorsHttp.toSuccessFactorsError', () => {
+  it('maps a timeout abort to a clear message with the seconds', () => {
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new DOMException('This operation was aborted', 'AbortError'),
+      timeoutMs: 30_000,
+    });
+    expect(error.message).toBe('SAP SuccessFactors did not answer within 30 seconds. Try again later.');
+  });
+
+  it('truncates a long vendor message by code points without a lone surrogate', () => {
+    const body = `${'a'.repeat(499)}${'\u{1F600}'.repeat(5)}`;
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', { status: 400, responseBody: body }),
+    });
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(error.message)).toBe(false);
+    expect(error.message).toContain(`${'a'.repeat(499)}\u{1F600}...`);
+  });
+});
+
+describe('successFactorsHttp.apiCall', () => {
+  it('tells the user to reconnect when the connection has no access token', async () => {
+    const send = vi.spyOn(httpClient, 'sendRequest');
+    await expect(
+      successFactorsHttp.apiCall({ apiServerUrl: API, accessToken: '', method: HttpMethod.GET, path: '/oauth/validate' }),
+    ).rejects.toThrow('Reconnect the SAP SuccessFactors connection');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('maps its own timeout to the SuccessFactors timeout message', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
+    await expect(
+      successFactorsHttp.apiCall({ apiServerUrl: API, accessToken: 't', method: HttpMethod.GET, path: '/x' }),
+    ).rejects.toThrow('SAP SuccessFactors did not answer within 60 seconds');
   });
 });

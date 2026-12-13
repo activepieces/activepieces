@@ -13,9 +13,13 @@ const base = createCustomApiCallAction({
 });
 
 function methodOf(value: unknown): HttpMethod {
-  const method = Object.values(HttpMethod).find((option) => option === value);
-  if (!method) {
+  const normalized = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (!normalized) {
     throw new Error('Method is required.');
+  }
+  const method = Object.values(HttpMethod).find((option) => option === normalized);
+  if (!method) {
+    throw new Error(`Method must be one of ${Object.values(HttpMethod).join(', ')}.`);
   }
   return method;
 }
@@ -27,7 +31,12 @@ function resolveUrl({ value, apiServerUrl }: { value: unknown; apiServerUrl: str
   if (/^https?:\/\//i.test(url)) {
     return url;
   }
-  return `${apiServerUrl}${successFactorsHttp.ODATA_V2_PATH}${url.startsWith('/') ? url : `/${url}`}`;
+  const path = url.startsWith('/') ? url : `/${url}`;
+  const odataPath = successFactorsHttp.ODATA_V2_PATH;
+  const relative = /^\/odata\/v2(?=[/?#(]|$)/i.test(path)
+    ? path.slice(odataPath.length)
+    : path;
+  return `${apiServerUrl}${odataPath}${relative}`;
 }
 
 function extensionOf(contentType: unknown): string {
@@ -49,7 +58,7 @@ function stringRecord(value: unknown): Record<string, string> {
   );
 }
 
-function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
+function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unknown {
   if (!bodyType) {
     return legacyBodyOf({ body });
   }
@@ -61,10 +70,7 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
     return typeof data === 'string' ? data : undefined;
   }
   if (bodyType === 'json') {
-    if (Array.isArray(data)) {
-      return data;
-    }
-    return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : undefined;
+    return data ?? undefined;
   }
   if (bodyType === 'form_data' && Array.isArray(data)) {
     const form = new FormData();
@@ -75,9 +81,9 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
       if (typeof name !== 'string') {
         continue;
       }
-      if (Reflect.get(field, 'fieldType') === 'file' && typeof file === 'object' && file !== null) {
-        const fileData: unknown = Reflect.get(file, 'data');
-        const filename: unknown = Reflect.get(file, 'filename');
+      if (Reflect.get(field, 'fieldType') === 'file') {
+        const fileData: unknown = typeof file === 'object' && file !== null ? Reflect.get(file, 'data') : undefined;
+        const filename: unknown = typeof file === 'object' && file !== null ? Reflect.get(file, 'filename') : undefined;
         if (Buffer.isBuffer(fileData)) {
           form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
         }
@@ -96,6 +102,8 @@ function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unkn
   }
   return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
 }
+
+const { followRedirects: _followRedirects, ...PROPS } = base.props;
 
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'application/json': 'json',
@@ -134,6 +142,21 @@ export const successFactorsCustomApiCall = createAction({
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
       { key: 'body', label: 'Body' },
+      {
+        key: 'response',
+        label: 'Failed Response',
+        description: "Only set when 'Return Error as Output' is on and the request failed.",
+        children: [
+          { key: 'status', label: 'Status Code', format: 'number' },
+          { key: 'body', label: 'Body' },
+        ],
+      },
+      {
+        key: 'request',
+        label: 'Failed Request',
+        description: "Only set when 'Return Error as Output' is on and the request failed. The request body is redacted.",
+        children: [{ key: 'body', label: 'Body' }],
+      },
     ],
   },
   aiMetadata: {
@@ -141,15 +164,12 @@ export const successFactorsCustomApiCall = createAction({
       'Sends any request to the SAP SuccessFactors OData V2 API (<api server>/odata/v2) with the connection access token, for endpoints the other actions do not cover. Returns the status code and the response body (response headers are in the step output too). Can change data depending on the method and endpoint.',
     idempotent: false,
   },
-  props: base.props,
+  props: PROPS,
   propertyGroups: base.propertyGroups,
   async run({ auth, propsValue, files }) {
     const apiServerUrl = successFactorsHttp.normalizeApiServerUrl(auth.props.api_server_url);
     const url = resolveUrl({ value: propsValue.url, apiServerUrl });
-    const accessToken = successFactorsHttp.requireNonEmpty({
-      value: auth.access_token,
-      fieldName: 'Access token',
-    });
+    const accessToken = successFactorsHttp.requireAccessToken(auth.access_token);
     const request = {
       method: methodOf(propsValue.method),
       url,
@@ -186,7 +206,7 @@ export const successFactorsCustomApiCall = createAction({
       if (propsValue.failsafe) {
         return toFailsafeOutput({ error, requestBody: '[redacted]' });
       }
-      throw error;
+      throw successFactorsHttp.toSuccessFactorsError({ error, timeoutMs: request.timeout });
     }
   },
 });

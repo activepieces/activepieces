@@ -34,6 +34,20 @@ function parseXml(xml: string) {
   return new DOMParser().parseFromString(xml, 'text/xml');
 }
 
+const TEST_CERTIFICATE_PEM = [
+  '-----BEGIN CERTIFICATE-----',
+  'MIIBjzCCATWgAwIBAgIUbVY4l8Mf+QVw9hAkIfM7CyG8iF0wCgYIKoZIzj0EAwIw',
+  'HDEaMBgGA1UEAwwRYWN0aXZlcGllY2VzLXRlc3QwIBcNMjYxMjEzMTQzOTE3WhgP',
+  'MjEyNjExMTkxNDM5MTdaMBwxGjAYBgNVBAMMEWFjdGl2ZXBpZWNlcy10ZXN0MFkw',
+  'EwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN0xOlIl8jy29xEtsOU+PyClntr5YWmeU',
+  'W4LGJtaE7LZREn2jrNqzzXW6w5eV7FDgI04mY3xkqIRuBWtIw7or86NTMFEwHQYD',
+  'VR0OBBYEFLPHWoa55qDZAZYpfodFXnB9dlv2MB8GA1UdIwQYMBaAFLPHWoa55qDZ',
+  'AZYpfodFXnB9dlv2MA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIh',
+  'AL3jgA4Q831PXib8n2Z8YqlT/PK4AdbdX512DUf836t5AiA91ULbhzwxl6ofUURH',
+  'OqqLgG50UEBnmsvUvGUJJyPkfQ==',
+  '-----END CERTIFICATE-----'
+].join('\n');
+
 const SAML_NS = 'urn:oasis:names:tc:SAML:2.0:assertion';
 const DSIG_NS = 'http://www.w3.org/2000/09/xmldsig#';
 
@@ -42,6 +56,7 @@ export const testHelpers = {
   decodeAssertion,
   verifyAssertionSignature,
   parseXml,
+  TEST_CERTIFICATE_PEM,
   SAML_NS,
   DSIG_NS,
 };

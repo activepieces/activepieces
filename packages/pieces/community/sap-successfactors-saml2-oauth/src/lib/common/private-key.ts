@@ -1,13 +1,13 @@
-import { createPrivateKey, KeyObject } from 'node:crypto';
+import { createPrivateKey, KeyObject, X509Certificate } from 'node:crypto';
 
 function parsePrivateKey(value: string): KeyObject {
-  const input = value.trim().replace(/\\n/g, '\n');
+  const input = unescapeLineBreaks(value);
 
   if (!input) {
     throw new Error('Private Key is required.');
   }
 
-  if (input.includes('ENCRYPTED PRIVATE KEY')) {
+  if (input.includes('ENCRYPTED PRIVATE KEY') || ENCRYPTED_PEM_HEADER.test(input)) {
     throw new Error(
       'Private Key is encrypted with a passphrase. Paste an unencrypted PKCS#8 private key.',
     );
@@ -28,23 +28,52 @@ function parsePrivateKey(value: string): KeyObject {
 }
 
 function normalizeCertificate(value: string | undefined): string | undefined {
-  const input = value?.trim().replace(/\\n/g, '\n') ?? '';
+  const input = unescapeLineBreaks(value ?? '');
 
   if (!input) {
     return undefined;
   }
 
+  if (input.includes('PRIVATE KEY')) {
+    throw new Error(PRIVATE_KEY_IN_CERTIFICATE_MESSAGE);
+  }
+
   const pemBlock = PEM_CERTIFICATE_BLOCK.exec(input);
-  const body = (pemBlock ? pemBlock[1] : unwrapSuccessFactorsExport(input))
-    .replace(/\s+/g, '');
+  const body = (pemBlock ? pemBlock[1] : input).replace(/\s+/g, '');
 
   if (!BASE64.test(body)) {
+    throw new Error(INVALID_CERTIFICATE_MESSAGE);
+  }
+
+  const certificate = readCertificate(Buffer.from(body, 'base64'));
+
+  if (certificate === null) {
     throw new Error(
-      'X.509 Certificate must be the Base64 certificate text, with or without the BEGIN/END CERTIFICATE lines.',
+      looksLikePrivateKey(body) ? PRIVATE_KEY_IN_CERTIFICATE_MESSAGE : INVALID_CERTIFICATE_MESSAGE,
     );
   }
 
-  return body;
+  return certificate.raw.toString('base64');
+}
+
+function unescapeLineBreaks(value: string): string {
+  return value.trim().replace(/\\r\\n|\\n|\\r/g, '\n');
+}
+
+function readCertificate(der: Buffer): X509Certificate | null {
+  try {
+    return new X509Certificate(der);
+  } catch {
+    return null;
+  }
+}
+
+function looksLikePrivateKey(base64: string): boolean {
+  if (loadDerKey(base64) !== null) {
+    return true;
+  }
+  const exported = unwrapSuccessFactorsExport(base64);
+  return exported !== null && loadDerKey(exported) !== null;
 }
 
 function loadPemKey({ label, body }: { label: string; body: string }): KeyObject {
@@ -68,38 +97,48 @@ function loadPemKey({ label, body }: { label: string; body: string }): KeyObject
 }
 
 function loadBareKey(input: string): KeyObject {
-  const base64 = unwrapSuccessFactorsExport(input).replace(/\s+/g, '');
+  const base64 = input.replace(/\s+/g, '');
 
   if (!BASE64.test(base64)) {
     throw new Error(INVALID_KEY_MESSAGE);
   }
 
-  try {
-    return createPrivateKey({
-      key: Buffer.from(base64, 'base64'),
-      format: 'der',
-      type: 'pkcs8',
-    });
-  } catch {
-    throw new Error(INVALID_KEY_MESSAGE);
+  const whole = loadDerKey(base64);
+  if (whole !== null) {
+    return whole;
   }
+
+  const exported = unwrapSuccessFactorsExport(base64);
+  const unwrapped = exported === null ? null : loadDerKey(exported);
+  if (unwrapped !== null) {
+    return unwrapped;
+  }
+
+  throw new Error(INVALID_KEY_MESSAGE);
 }
 
-function unwrapSuccessFactorsExport(input: string): string {
-  const compact = input.replace(/\s+/g, '');
-
-  if (!BASE64.test(compact)) {
-    return input;
+function loadDerKey(base64: string): KeyObject | null {
+  const der = Buffer.from(base64, 'base64');
+  for (const type of DER_KEY_TYPES) {
+    try {
+      return createPrivateKey({ key: der, format: 'der', type });
+    } catch {
+      continue;
+    }
   }
+  return null;
+}
 
-  const decoded = Buffer.from(compact, 'base64').toString('utf8');
+function unwrapSuccessFactorsExport(base64: string): string | null {
+  const decoded = Buffer.from(base64, 'base64').toString('utf8');
   const separator = decoded.indexOf('###');
 
   if (separator <= 0) {
-    return input;
+    return null;
   }
 
-  return decoded.slice(0, separator);
+  const key = decoded.slice(0, separator).replace(/\s+/g, '');
+  return BASE64.test(key) ? key : null;
 }
 
 const PEM_PRIVATE_KEY_BLOCK =
@@ -108,10 +147,20 @@ const PEM_PRIVATE_KEY_BLOCK =
 const PEM_CERTIFICATE_BLOCK =
   /-----BEGIN CERTIFICATE-----([\s\S]*?)-----END CERTIFICATE-----/;
 
+const ENCRYPTED_PEM_HEADER = /Proc-Type:\s*4\s*,\s*ENCRYPTED/i;
+
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+const DER_KEY_TYPES = ['pkcs8', 'pkcs1'] as const;
 
 const INVALID_KEY_MESSAGE =
   'Private Key is not a valid RSA private key. Paste the PEM key (-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----) or the Base64 private key that SAP SuccessFactors generated for the OAuth client.';
+
+const INVALID_CERTIFICATE_MESSAGE =
+  'X.509 Certificate is not a valid X.509 certificate. Paste the certificate registered for the OAuth client (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----) or its Base64 body, or leave the field empty.';
+
+const PRIVATE_KEY_IN_CERTIFICATE_MESSAGE =
+  'X.509 Certificate looks like a private key. Put the private key only in the Private Key field, and paste the certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----) here, or leave this field empty.';
 
 export const successFactorsKeys = {
   parsePrivateKey,
