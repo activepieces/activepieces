@@ -22,6 +22,7 @@ import { z } from 'zod';
 
 import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
+import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { api } from '@/lib/api';
 import { runEach } from '@/lib/run-each';
@@ -53,10 +54,11 @@ export const pieceSetQueryOptions = {
 
 function usePieceSets({ cursor, limit, name }: PieceSetsPageParams = {}) {
   const { platform } = platformHooks.useCurrentPlatform();
+  const isPlatformAdmin = useIsPlatformAdmin();
   return useQuery({
     queryKey: pieceSetKeys.page({ cursor, limit, name }),
     queryFn: () => pieceSetsApi.list({ cursor, limit, name }),
-    enabled: platform.plan.managePiecesEnabled,
+    enabled: platform.plan.managePiecesEnabled && isPlatformAdmin,
   });
 }
 
@@ -79,18 +81,20 @@ export const pieceSetQueries = {
   },
   useDefaultPieceSet: () => {
     const { platform } = platformHooks.useCurrentPlatform();
+    const isPlatformAdmin = useIsPlatformAdmin();
     return useQuery({
       queryKey: pieceSetKeys.default,
       queryFn: () => pieceSetsApi.getDefault(),
-      enabled: platform.plan.managePiecesEnabled,
+      enabled: platform.plan.managePiecesEnabled && isPlatformAdmin,
     });
   },
   usePieceSet: (id: string) => {
     const { platform } = platformHooks.useCurrentPlatform();
+    const isPlatformAdmin = useIsPlatformAdmin();
     const query = useQuery({
       queryKey: pieceSetKeys.one(id),
       queryFn: () => pieceSetsApi.get(id),
-      enabled: platform.plan.managePiecesEnabled && !!id,
+      enabled: platform.plan.managePiecesEnabled && isPlatformAdmin && !!id,
       retry: (failureCount, error) =>
         !api.isApError(error, ErrorCode.ENTITY_NOT_FOUND) && failureCount < 3,
     });
