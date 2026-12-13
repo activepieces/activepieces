@@ -16,7 +16,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 - A pageview report in Get Aggregation with no site ID now fails before the request with "Site ID (for Pageviews) is required." instead of Fathom's 400.
 - **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the report's timezone (the site's, or the Timezone field when it is set), and a date alone in Date To means the end of that day.
 - **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. It needs a **Currency** (pick "None" for no value), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
-- **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint.
+- **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint, and fails before the request when both **Starting After** and **Ending Before** are filled. **List Sites** and **List Milestones** fail the same way.
 - The **Event ID** field in Get Aggregation is now **Event Name**, because Fathom filters event reports by name. A step that still holds an event ID gets no rows for that event.
 
 #### What you need to do
