@@ -97,7 +97,8 @@ function loadPemKey({ label, body }: { label: string; body: string }): KeyObject
 }
 
 function loadBareKey(input: string): KeyObject {
-  const base64 = input.replace(/\s+/g, '');
+  const separator = input.indexOf('###');
+  const base64 = (separator > 0 ? input.slice(0, separator) : input).replace(/\s+/g, '');
 
   if (!BASE64.test(base64)) {
     throw new Error(INVALID_KEY_MESSAGE);

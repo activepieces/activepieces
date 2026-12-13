@@ -108,6 +108,14 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
     expect(error.message).toBe('SAP SuccessFactors did not answer within 30 seconds. Try again later.');
   });
 
+  it('gives a 401 advice that also fits a connection being created', () => {
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', { status: 401, responseBody: 'Invalid SAML assertion' }),
+    });
+    expect(error.message).toContain('Check the connection fields; for a saved connection, reconnect it.');
+    expect(error.message).not.toContain('Reconnect the SAP SuccessFactors connection.');
+  });
+
   it('truncates a long vendor message by code points without a lone surrogate', () => {
     const body = `${'a'.repeat(499)}${'\u{1F600}'.repeat(5)}`;
     const error = successFactorsHttp.toSuccessFactorsError({

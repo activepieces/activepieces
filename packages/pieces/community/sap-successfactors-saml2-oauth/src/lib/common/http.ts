@@ -383,7 +383,7 @@ const SUCCESSFACTORS_API_DOMAINS = [
 
 const STATUS_HINTS: Record<number, string> = {
   400: 'SAP SuccessFactors rejected the request.',
-  401: 'SAP SuccessFactors rejected the credentials. Reconnect the SAP SuccessFactors connection.',
+  401: 'SAP SuccessFactors rejected the credentials. Check the connection fields; for a saved connection, reconnect it.',
   403: 'The SuccessFactors API user lacks the permission for this request.',
   404: 'SAP SuccessFactors could not find the requested resource.',
   429: 'SAP SuccessFactors rate limit reached. Wait and try again.',

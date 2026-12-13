@@ -33,6 +33,10 @@ describe('successFactorsKeys.parsePrivateKey', () => {
     expect(successFactorsKeys.parsePrivateKey(exported).asymmetricKeyType).toBe('rsa');
   });
 
+  it('loads the decoded "key###suffix" export with the suffix still on', () => {
+    expect(successFactorsKeys.parsePrivateKey(`${keys.privateKeyDerBase64}###ACME`).asymmetricKeyType).toBe('rsa');
+  });
+
   it('loads a PEM key with escaped \\r\\n sequences', () => {
     const escaped = keys.privateKeyPkcs8Pem.replace(/\n/g, '\\r\\n');
     expect(successFactorsKeys.parsePrivateKey(escaped).asymmetricKeyType).toBe('rsa');
