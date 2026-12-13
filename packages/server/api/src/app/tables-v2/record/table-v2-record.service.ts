@@ -2,6 +2,8 @@ import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPag
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
+import { system } from '../../helper/system/system'
+import { AppSystemProp } from '../../helper/system/system-props'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { ClearRowsOutcome, DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
 import { TablesAccess, tablesV2TransactionsHelper } from '../store/tables-v2-transactions-helper'
@@ -47,6 +49,10 @@ function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fi
 function pickReturnedFields({ fieldExternalIds, fields }: { fieldExternalIds: string[] | undefined, fields: TableV2Field[] }): TableV2Field[] {
     if (isNil(fieldExternalIds)) {
         return fields
+    }
+    const maxFields = system.getNumberOrThrow(AppSystemProp.MAX_FIELDS_PER_TABLE)
+    if (fieldExternalIds.length > maxFields) {
+        throw tableV2Errors.invalidListRequest(`Send at most ${maxFields} Field ids in fieldExternalIds.`)
     }
     const requestedFieldIdsToBeInResponse = new Set(fieldExternalIds.map((externalId) => getFieldByExternalIdOrThrow({ fields, externalId }).id))
     return fields.filter((field) => requestedFieldIdsToBeInResponse.has(field.id))
