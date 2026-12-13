@@ -149,11 +149,12 @@ pulumi config set imageName ghcr.io/activepieces/activepieces:0.95.0
 pulumi up
 ```
 
-**Your own task definitions.** Register a new revision with the new image, then point each service at it. Replace `activepieces`, `my-cluster` and the service names with yours:
+**Your own task definitions.** Register a new revision with the new image, then point each service at it. Replace `activepieces` (the task definition family and the container name), `my-cluster` and the service names with yours. Only the container with that name gets the new image, so sidecars such as a log router keep theirs:
 
 ```bash
 aws ecs describe-task-definition --task-definition activepieces --query taskDefinition \
-  | jq '.containerDefinitions |= map(.image = "ghcr.io/activepieces/activepieces:0.95.0")
+  | jq --arg name activepieces --arg image ghcr.io/activepieces/activepieces:0.95.0 \
+      '.containerDefinitions |= map(if .name == $name then .image = $image else . end)
         | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
   > task-definition.json
 aws ecs register-task-definition --cli-input-json file://task-definition.json
@@ -175,7 +176,8 @@ A worker only takes jobs from an app on the **same release**. The app checks the
 So while the app and workers run different releases:
 
 - New runs wait in the queue. They are not lost, and they start as soon as a worker on the same release connects.
-- Runs already on a worker finish first. A stopping worker waits for its running flows, up to `AP_FLOW_TIMEOUT_SECONDS` plus 105 seconds.
+- A worker that is stopped while its app is still up finishes its running flows first, for up to `AP_FLOW_TIMEOUT_SECONDS` plus 105 seconds.
+- A worker that loses its app (for example when the app restarts) stops the flows it was running. The app puts them back in the queue, and they start again from the first step on a matching worker.
 - Webhooks that wait for a flow's response can time out, because no worker picks the flow up.
 
 System Health shows this on the **Release Integrity** row: how many workers run another release, and which. Keep the gap short by upgrading the workers right after the app.
@@ -199,10 +201,10 @@ Call it as a platform admin, with an API key or your session in the browser. `pe
 
 Before you go back, check whether the upgrade ran a migration marked `breaking`. The Upgrades page tells you under **Before you upgrade**, and the release notes list them.
 
-- **No breaking migration:** redeploy the previous tag with the same steps as above.
-- **A breaking migration ran:** that change cannot be undone by redeploying. Restore the backup you took, then deploy the previous tag.
+- **No breaking migration:** every database change can be undone. Run the rollback command with the new image to undo them, then deploy the previous tag with the same steps as above.
+- **A breaking migration ran:** that change cannot be undone. Restore the backup you took, then deploy the previous tag.
 
-To undo the database changes of a release with the rollback command, and for the restore commands, see [Rollback](/install/configure-operate/rollback).
+The rollback command, the restore commands and the order to run them in are on [Rollback](/install/configure-operate/rollback).
 
 ## Read the Upgrades page
 
