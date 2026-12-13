@@ -281,8 +281,8 @@ describe('Tables v2 values', () => {
 
         it('adds a number or a boolean as a new Dropdown option, and adds nothing for blank text', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
-            const priority = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Priority', type: FieldType.STATIC_DROPDOWN, options: ['High'] })
+            const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Tickets' })
+            const priority = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Priority', type: FieldType.STATIC_DROPDOWN, settings: { options: ['High'] } } })
             const records = [{ [priority.externalId]: 5 }, { [priority.externalId]: true }, { [priority.externalId]: '   ' }]
 
             const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [priority], records, typecast: true }))
@@ -323,7 +323,7 @@ describe('Tables v2 values', () => {
             const { project } = await createTestContext(app!)
             const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
             const options = Array.from({ length: 1000 }, (_, index) => `Option ${index}`)
-            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options })
+            const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options } } })
             await databaseConnection().query(
                 'INSERT INTO "table_v2_field_option" ("id", "fieldId", "value", "position", "deleted") VALUES ($1, $2, $3, $4, now())',
                 [apId(), status.id, 'Deleted', 1000],

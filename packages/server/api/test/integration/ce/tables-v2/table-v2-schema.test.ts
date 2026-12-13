@@ -109,7 +109,7 @@ describe('Tables v2 schema', () => {
         const { project } = await createTestContext(app!)
         const folder = createMockFolder({ projectId: project.id })
         await databaseConnection().getRepository('folder').save(folder)
-        const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Orders' })
+        const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Orders' })
         const externalId = table.externalId
 
         const inFolder = await tableV2Service.update({ projectId: project.id, externalId, folderId: folder.id, log: app!.log })
