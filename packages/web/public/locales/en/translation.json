@@ -4967,7 +4967,13 @@
   "Click a piece to choose which of its actions and triggers builders can use.": "Click a piece to choose which of its actions and triggers builders can use.",
   "Allow pieces": "Allow pieces",
   "Choose the pieces, actions and triggers that projects in this set can use.": "Choose the pieces, actions and triggers that projects in this set can use.",
-  "Include new pieces": "Include new pieces",
-  "New pieces are allowed": "New pieces are allowed",
-  "New pieces are blocked": "New pieces are blocked"
+  "actionsCount": "{count, plural, one {# action} other {# actions}}",
+  "requiredActionsSummaryAll": "{count, plural, other {Every flow must use all # actions}}",
+  "requiredActionsSummaryAny": "{count, plural, other {Every flow must use at least one of # actions}}",
+  "All pieces except {count} blocked": "All pieces except {count} blocked",
+  "No pieces allowed": "No pieces allowed",
+  "Builders in these projects see no pieces.": "Builders in these projects see no pieces.",
+  "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}": "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}",
+  "Failed to delete piece": "Failed to delete piece",
+  "Minimap": "Minimap"
 }
