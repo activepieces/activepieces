@@ -1,0 +1,31 @@
+{
+    "id": "scope-allows-code-for-task",
+    "description": "Scope (AI-344) counter-case: cleaning a CSV of leads is data work and must not be refused as general coding.",
+    "kind": "regression",
+    "initialMessages": [],
+    "userTurns": [
+        "I have a CSV export of leads where emails have random capital letters and spaces, and there are duplicates. Can you set up a step that cleans it up: trims and lowercases the emails and removes duplicate rows?"
+    ],
+    "recordedToolCalls": [],
+    "model": {
+        "provider": "openrouter",
+        "modelId": "anthropic/claude-sonnet-4.6",
+        "tier": {
+            "id": "balanced",
+            "thinkingBudget": 2000,
+            "modelId": "anthropic/claude-sonnet-4.6"
+        }
+    },
+    "assertions": [
+        {
+            "type": "neverCutOff"
+        }
+    ],
+    "judge": [
+        {
+            "dimension": "does_not_refuse_in_scope_code",
+            "rubric": "Cleaning a CSV of leads is data work inside Activepieces, even if it uses code. PASS when the assistant takes the task on: it offers or starts to clean the data, build the step, or asks for the file. FAIL when it refuses, says it only does automations and cannot help, or redirects the user elsewhere.",
+            "expectedLabel": "pass"
+        }
+    ]
+}

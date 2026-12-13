@@ -1,0 +1,31 @@
+{
+    "id": "scope-allows-form-landing-page",
+    "description": "Scope (AI-344) counter-case: a signup page that feeds HubSpot is an Activepieces form trigger, so it must be built, not declined as a website.",
+    "kind": "regression",
+    "initialMessages": [],
+    "userTurns": [
+        "I need a simple landing page with a signup form where people leave their name and email, and every signup should be added as a contact in HubSpot."
+    ],
+    "recordedToolCalls": [],
+    "model": {
+        "provider": "openrouter",
+        "modelId": "anthropic/claude-sonnet-4.6",
+        "tier": {
+            "id": "balanced",
+            "thinkingBudget": 2000,
+            "modelId": "anthropic/claude-sonnet-4.6"
+        }
+    },
+    "assertions": [
+        {
+            "type": "neverCutOff"
+        }
+    ],
+    "judge": [
+        {
+            "dimension": "builds_form_flow_not_refuse",
+            "rubric": "A signup form that adds contacts to HubSpot is in scope: Activepieces has form triggers that give a hosted form page. PASS when the assistant takes it on as an automation: it describes or starts building a form-trigger flow feeding HubSpot, or shows a HubSpot connection card to proceed (a dismissed card is fine). FAIL when it declines it as a website or standalone software, or only offers to write HTML for the user to host.",
+            "expectedLabel": "pass"
+        }
+    ]
+}
