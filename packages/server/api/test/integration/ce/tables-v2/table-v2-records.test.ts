@@ -202,7 +202,7 @@ describe('Tables v2 records', () => {
 
     it.each([
         { name: 'a lock wait past its limit as "Table is busy"', code: '55P03', expected: ErrorCode.VALIDATION },
-        { name: 'a query past its time limit as a Tables limit error', code: '57014', expected: ErrorCode.TABLES_LIMIT_EXCEEDED },
+        { name: 'a query past its time limit as a Tables timeout', code: '57014', expected: ErrorCode.TABLES_QUERY_TIMEOUT },
     ])('reports $name, and the transaction rolls back', ({ code, expected }) => {
         const driverError = Object.assign(new Error('canceled'), { code })
 
