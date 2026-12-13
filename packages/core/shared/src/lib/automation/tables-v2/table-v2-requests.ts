@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_OPTION_LIMITS, TableV2Record } from './table-v2'
+import { TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TableV2Record } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -89,13 +89,13 @@ export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 
 export const ListTableV2RecordsRequest = TableV2ProjectQuery.extend({
-    limit: z.coerce.number().optional(),
+    limit: z.coerce.number().int(formErrors.wholeNumber).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred).optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>
 
 export const InsertTableV2RecordsRequest = z.object({
-    records: z.array(z.object({ fields: RecordFields })),
+    records: z.array(z.object({ fields: RecordFields })).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred),
     typecast: z.boolean().optional(),
 })
 
@@ -108,7 +108,7 @@ export const InsertTableV2RecordsResponse = z.object({
 export type InsertTableV2RecordsResponse = z.infer<typeof InsertTableV2RecordsResponse>
 
 export const UpdateTableV2RecordsRequest = z.object({
-    records: z.array(z.object({ id: z.string(), fields: RecordFields })),
+    records: z.array(z.object({ id: z.string(), fields: RecordFields })).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred),
     typecast: z.boolean().optional(),
 })
 
@@ -119,7 +119,7 @@ export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
 export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
 
 export const DeleteTableV2RecordsRequest = z.object({
-    ids: z.array(z.string()),
+    ids: z.array(z.string()).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred),
 })
 
 export type DeleteTableV2RecordsRequest = z.infer<typeof DeleteTableV2RecordsRequest>
