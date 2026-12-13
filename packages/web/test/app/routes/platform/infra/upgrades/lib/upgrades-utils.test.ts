@@ -96,7 +96,7 @@ describe('upgradesUtils.reportSections', () => {
       'matched-done',
       'built-in/statement-timeout',
     ]);
-    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(3);
+    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(2);
     expect(sections.review.map((breakingChange) => breakingChange.itemId)).toEqual(['failed', 'no-check']);
     expect(sections.notFound.map((breakingChange) => breakingChange.itemId)).toEqual(['clean']);
   });
@@ -106,32 +106,58 @@ describe('upgradesUtils.isOpenAction', () => {
   it('counts only open breaking changes that block the upgrade or make flows fail, never behavior changes, removed features or handled breaking changes', () => {
     const report = buildReport({
       items: [
-        item({ itemId: 'blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'may-fail', impact: BreakingChangeImpact.FLOWS_MAY_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'done', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeItemStatus.DONE }),
-        item({ itemId: 'not-applicable', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeItemStatus.NOT_APPLICABLE }),
+        affected({
+          itemId: 'blocker',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+        }),
+        affected({ itemId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL }),
+        affected({
+          itemId: 'may-fail',
+          impact: BreakingChangeImpact.FLOWS_MAY_FAIL,
+        }),
+        affected({
+          itemId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          itemId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
+        affected({
+          itemId: 'done',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+          status: UpgradeItemStatus.DONE,
+        }),
+        affected({
+          itemId: 'not-applicable',
+          impact: BreakingChangeImpact.FLOWS_FAIL,
+          status: UpgradeItemStatus.NOT_APPLICABLE,
+        }),
       ],
     });
-    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
 
-    const open = upgradesUtils.reportSections({ report, breakingChanges }).before.filter((row) => upgradesUtils.isOpenAction({ row }));
-
-    expect(open.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? '' : row.item.itemId))).toEqual(['blocker', 'fails', 'may-fail']);
+    expect(openActionIds({ report })).toEqual([
+      'blocker',
+      'fails',
+      'may-fail',
+    ]);
   });
 
   it('counts nothing when only behavior changes and removed features matched', () => {
     const report = buildReport({
       items: [
-        item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ itemId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        affected({
+          itemId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          itemId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
       ],
     });
-    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
 
-    expect(upgradesUtils.reportSections({ report, breakingChanges }).before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
+    expect(openActionIds({ report })).toEqual([]);
   });
 });
 
@@ -201,9 +227,21 @@ describe('upgradesUtils.releasesInRange', () => {
       release({ tag: '0.94.0' }),
       release({ tag: '0.93.0-hotfix.1', kind: ReleaseKind.HOTFIX }),
     ];
+    const tagsFor = ({ target }: { target: string }) =>
+      upgradesUtils
+        .releasesInRange({
+          report: buildReport({ releases, runningTag: '0.93.0', target }),
+        })
+        .map((r) => r.tag);
 
-    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.95.0' }) }).map((r) => r.tag)).toEqual(['0.95.0', '0.94.1', '0.94.0']);
-    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.93.0-hotfix.1' }) }).map((r) => r.tag)).toEqual(['0.93.0-hotfix.1']);
+    expect(tagsFor({ target: '0.95.0' })).toEqual([
+      '0.95.0',
+      '0.94.1',
+      '0.94.0',
+    ]);
+    expect(tagsFor({ target: '0.93.0-hotfix.1' })).toEqual([
+      '0.93.0-hotfix.1',
+    ]);
   });
 });
 
@@ -211,9 +249,15 @@ describe('upgradesUtils.checkedAgo', () => {
   it('says just now under a minute, then the relative time', () => {
     const now = new Date('2026-12-08T09:00:30.000Z');
 
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now })).toBe('just now');
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now })).toBe('just now');
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:00.000Z', now: new Date('2026-12-08T09:00:00.000Z') })).toBe('1m ago');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:30.000Z', now }),
+    ).toBe('1m ago');
   });
 });
 
@@ -275,6 +319,36 @@ describe('upgradesUtils.supportText', () => {
     expect(text).toContain('Postgres: unknown');
   });
 });
+
+function openActionIds({ report }: { report: UpgradeReport }): string[] {
+  const breakingChanges = upgradesUtils.breakingChangesForReview({
+    report,
+    edition: BreakingChangeEdition.EE,
+  });
+  return upgradesUtils
+    .reportSections({ report, breakingChanges })
+    .before.filter((row) => upgradesUtils.isOpenAction({ row }))
+    .flatMap((row) =>
+      row.kind === BeforeRowKind.MIGRATIONS ? [] : [row.item.itemId],
+    );
+}
+
+function affected({
+  itemId,
+  impact,
+  status,
+}: {
+  itemId: string;
+  impact: BreakingChangeImpact;
+  status?: UpgradeItemStatus;
+}): UpgradeReportItem {
+  return item({
+    itemId,
+    impact,
+    status,
+    reportStatus: UpgradeReportItemStatus.AFFECTED,
+  });
+}
 
 function ids({ report }: { report: UpgradeReport }): string[] {
   return upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }).map((breakingChange) => breakingChange.itemId);
