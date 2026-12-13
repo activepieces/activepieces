@@ -20,6 +20,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { DownloadIcon } from '@/components/icons/download';
 import { PlusIcon } from '@/components/icons/plus';
@@ -60,8 +61,11 @@ type AutomationsFiltersProps = {
   userHasPermissionToWriteFlow: boolean;
   userHasPermissionToWriteTable: boolean;
   userHasPermissionToWriteFolder: boolean;
+  userHasPermissionToWriteAgent: boolean;
+  agentsVisible: boolean;
   onCreateFlow: () => void;
   onCreateTable: () => void;
+  onCreateAgent: () => void;
   onCreateFolder: () => void;
   onImportFlow: () => void;
   onImportTable: () => void;
@@ -69,6 +73,7 @@ type AutomationsFiltersProps = {
   hasActiveFilters: boolean;
   isCreatingFlow?: boolean;
   isCreatingTable?: boolean;
+  isCreatingAgent?: boolean;
 };
 
 export const AutomationsFilters = ({
@@ -91,8 +96,11 @@ export const AutomationsFilters = ({
   userHasPermissionToWriteFlow,
   userHasPermissionToWriteTable,
   userHasPermissionToWriteFolder,
+  userHasPermissionToWriteAgent,
+  agentsVisible,
   onCreateFlow,
   onCreateTable,
+  onCreateAgent,
   onCreateFolder,
   onImportFlow,
   onImportTable,
@@ -100,6 +108,7 @@ export const AutomationsFilters = ({
   hasActiveFilters,
   isCreatingFlow = false,
   isCreatingTable = false,
+  isCreatingAgent = false,
 }: AutomationsFiltersProps) => {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
@@ -109,6 +118,7 @@ export const AutomationsFilters = ({
   const typeOptions = [
     { value: 'flow', label: t('Flows') },
     ...(embedState.hideTables ? [] : [{ value: 'table', label: t('Tables') }]),
+    ...(agentsVisible ? [{ value: 'agent', label: t('Agents') }] : []),
   ];
 
   const statusOptions = Object.values(FlowStatus).map((status) => ({
@@ -129,46 +139,43 @@ export const AutomationsFilters = ({
       value: connection.externalId,
       label: connection.displayName,
       icon: pieceIcon ? (
-        <img src={pieceIcon} alt="" className="h-4 w-4 object-contain" />
+        <LogoPlate src={pieceIcon} alt="" className="size-4 rounded-md p-px" />
       ) : undefined,
     };
   });
 
   return (
     <>
-      <div
-        className={cn('overflow-x-auto mt-4 mb-4', DASHBOARD_CONTENT_PADDING_X)}
-      >
-        <div className="flex items-center justify-between gap-4 min-w-max">
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder={
-                  embedState.hideTables
-                    ? t('Search flows...')
-                    : t('Search flows and tables...')
-                }
-                value={searchTerm}
-                onChange={(e) => {
-                  onSearchChange(e.target.value);
+      <div className={cn('@container mt-4 mb-4', DASHBOARD_CONTENT_PADDING_X)}>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-11" />
+            <Input
+              data-testid="automations-search-input"
+              placeholder={searchPlaceholder({
+                hideTables: embedState.hideTables,
+                agentsVisible,
+              })}
+              value={searchTerm}
+              onChange={(e) => {
+                onSearchChange(e.target.value);
+                onFilterChange?.();
+              }}
+              className="min-w-[300px] max-w-xs pl-8 pr-8 focus-visible:ring-0 focus-visible:ring-offset-0"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => {
+                  onSearchChange('');
                   onFilterChange?.();
                 }}
-                className="min-w-[300px] max-w-xs pl-8 pr-8 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-              {searchTerm && (
-                <button
-                  onClick={() => {
-                    onSearchChange('');
-                    onFilterChange?.();
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center h-5 w-5 rounded-full bg-muted hover:bg-muted-foreground/20 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
+                className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center justify-center h-5 w-5 rounded-full bg-gray-3 hover:bg-gray-4 text-gray-11 hover:text-gray-12 transition-colors"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+          <div className="order-last flex min-w-0 basis-full flex-wrap items-center gap-2 @min-[1040px]:order-none @min-[1040px]:basis-auto">
             <MultiSelectFilter
               label={t('Type')}
               icon={<Filter className="h-4 w-4" />}
@@ -234,8 +241,7 @@ export const AutomationsFilters = ({
             {hasActiveFilters && (
               <Button
                 variant="link"
-                size="sm"
-                className="h-9 text-sm gap-1 text-muted-foreground hover:text-foreground"
+                className="gap-1 text-gray-11 hover:text-gray-12"
                 onClick={() => {
                   onClearAllFilters();
                   onFilterChange?.();
@@ -247,7 +253,7 @@ export const AutomationsFilters = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             {!embedState.hideExportAndImportFlow && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -255,8 +261,6 @@ export const AutomationsFilters = ({
                     icon={DownloadIcon}
                     iconSize={16}
                     variant="outline"
-                    size="sm"
-                    className="h-9"
                   >
                     {t('Import')}
                   </AnimatedIconButton>
@@ -300,8 +304,11 @@ export const AutomationsFilters = ({
               userHasPermissionToWriteFolder={userHasPermissionToWriteFolder}
               isCreatingFlow={isCreatingFlow}
               isCreatingTable={isCreatingTable}
+              isCreatingAgent={isCreatingAgent}
+              userHasPermissionToWriteAgent={userHasPermissionToWriteAgent}
               onCreateFlow={onCreateFlow}
               onCreateTable={onCreateTable}
+              onCreateAgent={agentsVisible ? onCreateAgent : undefined}
               onCreateFolder={onCreateFolder}
               onImportFlow={onImportFlow}
               onImportTable={onImportTable}
@@ -313,12 +320,7 @@ export const AutomationsFilters = ({
                 }
               }}
             >
-              <AnimatedIconButton
-                icon={PlusIcon}
-                iconSize={16}
-                size="sm"
-                className="h-9"
-              >
+              <AnimatedIconButton icon={PlusIcon} iconSize={16}>
                 {t('Create New')}
               </AnimatedIconButton>
             </CreateNewMenu>
@@ -332,3 +334,18 @@ export const AutomationsFilters = ({
     </>
   );
 };
+
+function searchPlaceholder({
+  hideTables,
+  agentsVisible,
+}: {
+  hideTables: boolean;
+  agentsVisible: boolean;
+}): string {
+  if (hideTables) {
+    return t('Search flows...');
+  }
+  return agentsVisible
+    ? t('Search flows, tables and agents...')
+    : t('Search flows and tables...');
+}

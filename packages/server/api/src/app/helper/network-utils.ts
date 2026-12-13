@@ -63,7 +63,7 @@ const extractClientRealIp = (request: FastifyRequest, clientIpHeader: string | u
     if (isNil(clientIpHeader)) {
         return request.ip
     }
-    return request.headers[clientIpHeader] as string
+    return request.headers[clientIpHeader.toLowerCase()] as string
 }
 
 const clientIp = (request: FastifyRequest): string => {
@@ -111,6 +111,8 @@ export const networkUtils = {
     getPublicIp,
     getRequestHost,
     getRequestBaseUrl,
+    cleanLeadingSlash,
+    cleanTrailingSlash,
     combineUrl(url: string, path: string) {
         const cleanedUrl = cleanTrailingSlash(url)
         const cleanedPath = cleanLeadingSlash(path)

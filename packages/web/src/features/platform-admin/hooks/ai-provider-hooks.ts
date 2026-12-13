@@ -6,8 +6,14 @@ import {
   CreateAIProviderRequest,
   UpdateAIProviderRequest,
 } from '@activepieces/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { AxiosError } from 'axios';
+import { t } from 'i18next';
 
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -29,8 +35,15 @@ export const aiProviderQueries = {
       queryKey: aiProviderKeys.configs,
       queryFn: () => aiProviderApi.listConfigs(),
     }),
-  useProjectAiProviders: (forProjectId?: string) => {
-    const projectId = forProjectId ?? authenticationSession.getProjectId();
+  useConfigModels: (configId: string | undefined) =>
+    useQuery({
+      queryKey: aiProviderKeys.configModels(configId),
+      queryFn: () =>
+        isNil(configId) ? [] : aiProviderApi.listModelsForConfig(configId),
+      enabled: !isNil(configId),
+    }),
+  useProjectAiProviders: () => {
+    const projectId = authenticationSession.getProjectId();
     return useQuery({
       queryKey: aiProviderKeys.forProject(projectId),
       queryFn: () =>
@@ -38,38 +51,64 @@ export const aiProviderQueries = {
       enabled: !isNil(projectId),
     });
   },
-  useChatProvider: (forProjectId?: string) => {
-    const { data: providers, ...rest } =
-      aiProviderQueries.useProjectAiProviders(forProjectId);
-    return { ...rest, data: providers?.find((p) => p.enabledForChat) };
-  },
 };
 
 export const aiProviderMutations = {
   useRecheckAiProvider: ({
     onSuccess,
+    onError,
   }: {
     onSuccess: (result: { status: AiProviderKeyStatus }) => void;
+    onError: (
+      error: AxiosError<{ message?: string; params?: { message: string } }>,
+    ) => void;
   }) => {
     return useMutation({
       mutationFn: (providerId: string) => aiProviderApi.recheck(providerId),
       onSuccess,
+      onError,
+    });
+  },
+  useRefreshAiProviderModels: ({
+    onSuccess,
+    onError,
+  }: {
+    onSuccess: () => void;
+    onError: (
+      error: AxiosError<{ message?: string; params?: { message: string } }>,
+    ) => void;
+  }) => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: (providerId: string) =>
+        aiProviderApi.refreshModels(providerId),
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({
+          queryKey: aiProviderKeys.configModels(),
+        });
+        onSuccess();
+      },
+      onError,
+      meta: { success: { verb: 'refreshed', name: t('Models') } },
     });
   },
   useDeleteAiProvider: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationFn: (providerId: string) => aiProviderApi.delete(providerId),
       onSuccess,
+      meta: { inlineError: true },
     });
   },
   useUpdateAiProvider: ({
     onSuccess,
     onError,
+    meta,
   }: {
     onSuccess: () => void;
     onError?: (
       error: AxiosError<{ message?: string; params?: { message: string } }>,
     ) => void;
+    meta?: MutationMeta;
   }) => {
     return useMutation({
       mutationFn: ({
@@ -81,19 +120,13 @@ export const aiProviderMutations = {
       }) => aiProviderApi.update(providerId, request),
       onSuccess,
       onError,
-    });
-  },
-  useToggleChatProvider: ({ onSuccess }: { onSuccess: () => void }) => {
-    return useMutation({
-      mutationFn: ({
-        providerId,
-        displayName,
-      }: {
-        providerId: string;
-        displayName: string;
-      }) =>
-        aiProviderApi.update(providerId, { displayName, enabledForChat: true }),
-      onSuccess,
+      meta: {
+        ...meta,
+        success: ({ request }: { request: UpdateAIProviderRequest }) => ({
+          verb: 'saved',
+          name: request.displayName,
+        }),
+      },
     });
   },
   useUpsertAiProvider: ({
@@ -118,6 +151,12 @@ export const aiProviderMutations = {
       },
       onSuccess,
       onError,
+      meta: {
+        success: ({ displayName }: CreateAIProviderRequest) => ({
+          verb: providerId ? 'saved' : 'added',
+          name: displayName,
+        }),
+      },
     });
   },
 };

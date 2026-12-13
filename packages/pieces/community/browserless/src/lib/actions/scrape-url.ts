@@ -1,292 +1,323 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { browserlessAuth } from '../common/auth';
-import { browserlessCommon } from '../common/client';
+import { browserlessApi } from '../common/client';
+import { browserlessBody } from '../common/props';
+import { browserlessValues } from '../common/values';
+import { browserlessOutputSchemas } from '../output-schemas';
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_WAIT_UNTIL = 'networkidle2';
+const DEFAULT_VIEWPORT = { width: 1920, height: 1080 };
 
 export const scrapeUrl = createAction({
     name: 'scrape_url',
     classification: 'READ',
     displayName: 'Scrape URL',
-    description: 'Extract content from a web page',
+    description: 'Read the text and HTML of chosen elements on a web page.',
     audience: 'both',
-    aiMetadata: { description: 'Loads a web page in a headless browser and extracts the elements matched by the CSS selectors you supply. Use to pull specific text or attributes from a page rather than capturing an image; both the page URL and at least one element selector are required. Read-only: re-running with the same input re-scrapes the page and returns equivalent data without side effects.', idempotent: true },
+    aiMetadata: { description: 'Loads a web page in a headless browser and extracts the elements matched by the CSS selectors you supply. Use when you know which CSS selectors hold the data; for a whole page as markdown or text use Smart Scrape, for raw HTML use Get Page Content. The page URL and at least one selector are required. Read-only and safe to retry.', idempotent: true },
     auth: browserlessAuth,
+    propertyGroups: [
+        {
+            key: 'page',
+            display: 'section',
+            label: 'Page',
+            icon: 'send',
+            props: ['url', 'waitUntil', 'timeout'],
+        },
+        {
+            key: 'elements',
+            display: 'section',
+            label: 'Elements',
+            icon: 'tag',
+            props: ['elements'],
+        },
+        {
+            key: 'browser',
+            display: 'section',
+            label: 'Browser',
+            icon: 'user',
+            props: ['viewportWidth', 'viewportHeight', 'userAgent', 'cookies'],
+        },
+        {
+            key: 'wait',
+            display: 'section',
+            label: 'Wait for the page',
+            icon: 'calendar',
+            props: ['waitForSelector', 'waitForTimeout'],
+        },
+    ],
     props: {
         url: Property.ShortText({
             displayName: 'URL',
-            description: 'The URL of the page to scrape',
+            description: 'The page to scrape.',
+            placeholder: 'https://example.com',
             required: true,
         }),
         elements: Property.Array({
             displayName: 'Elements to Extract',
-            description: 'CSS selectors for elements to extract',
+            description: 'CSS selectors of the elements to read.',
             required: true,
             properties: {
                 selector: Property.ShortText({
                     displayName: 'CSS Selector',
-                    description: 'CSS selector for the element',
+                    description: 'CSS selector of one element.',
+                    placeholder: 'h1',
                     required: true,
                 }),
                 timeout: Property.Number({
-                    displayName: 'Timeout (ms)',
-                    description: 'Timeout in milliseconds for this specific selector',
+                    displayName: 'Element Timeout',
+                    description: 'Milliseconds to wait for this element.',
                     required: false,
                 }),
             }
         }),
         waitForSelector: Property.ShortText({
             displayName: 'Wait for Selector',
-            description: 'CSS selector to wait for before scraping',
+            description: 'CSS selector to wait for before scraping.',
+            placeholder: '#content',
             required: false,
         }),
         waitForSelectorTimeout: Property.Number({
-            displayName: 'Wait for Selector Timeout',
-            description: 'Timeout in milliseconds for waiting for selector',
+            displayName: 'Selector Timeout',
+            description: 'Milliseconds to wait for the selector.',
             required: false,
+            advanced: true,
         }),
         waitForSelectorVisible: Property.Checkbox({
-            displayName: 'Wait for Selector Visible',
-            description: 'Wait for selector to be visible',
+            displayName: 'Selector Must Be Visible',
+            description: 'Wait until the selector is visible.',
             required: false,
             defaultValue: true,
+            advanced: true,
         }),
         waitForSelectorHidden: Property.Checkbox({
-            displayName: 'Wait for Selector Hidden',
-            description: 'Wait for selector to be hidden',
+            displayName: 'Selector Must Be Hidden',
+            description: 'Wait until the selector is hidden instead.',
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         waitForTimeout: Property.Number({
-            displayName: 'Wait Timeout (ms)',
-            description: 'Timeout in milliseconds to wait before scraping',
+            displayName: 'Extra Wait',
+            description: 'Milliseconds to wait after the page loads, for late content.',
             required: false,
         }),
         waitForEvent: Property.ShortText({
             displayName: 'Wait for Event',
-            description: 'Event name to wait for before scraping',
+            description: 'Page event to wait for before scraping.',
             required: false,
+            advanced: true,
         }),
         waitForEventTimeout: Property.Number({
-            displayName: 'Wait for Event Timeout',
-            description: 'Timeout in milliseconds for wait event',
+            displayName: 'Event Timeout',
+            description: 'Milliseconds to wait for the event.',
             required: false,
+            advanced: true,
         }),
         debugConsole: Property.Checkbox({
-            displayName: 'Debug Console',
-            description: 'Include console logs in debug output',
+            displayName: 'Include Console Logs',
+            description: "Add the page's console messages to the output.",
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         debugCookies: Property.Checkbox({
-            displayName: 'Debug Cookies',
-            description: 'Include cookies in debug output',
+            displayName: 'Include Cookies',
+            description: "Add the page's cookies to the output.",
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         debugNetwork: Property.Checkbox({
-            displayName: 'Debug Network',
-            description: 'Include network requests in debug output',
+            displayName: 'Include Network Requests',
+            description: "Add the page's network requests to the output.",
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         bestAttempt: Property.Checkbox({
             displayName: 'Best Attempt',
-            description: 'Attempt to proceed when awaited events fail or timeout',
+            description: 'Use what has loaded when a wait times out, instead of failing.',
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         userAgent: Property.ShortText({
             displayName: 'User Agent',
-            description: 'Custom user agent string',
+            description: 'Browser user agent string to send instead of the default.',
             required: false,
         }),
         cookies: Property.Array({
             displayName: 'Cookies',
-            description: 'Cookies to set before scraping',
+            description: 'Cookies to set before the page loads.',
             required: false,
             properties: {
                 name: Property.ShortText({
                     displayName: 'Cookie Name',
+                    description: 'Cookie name.',
                     required: true,
                 }),
                 value: Property.ShortText({
                     displayName: 'Cookie Value',
+                    description: 'Cookie value.',
                     required: true,
                 }),
                 domain: Property.ShortText({
                     displayName: 'Domain',
+                    description: "Domain the cookie belongs to. Empty: the page's domain.",
                     required: false,
                 }),
             }
         }),
         timeout: Property.Number({
-            displayName: 'Timeout (ms)',
-            description: 'Maximum time to wait for the page to load',
+            displayName: 'Page Load Timeout',
+            description: 'Milliseconds to wait for the page to load.',
             required: false,
-            defaultValue: 30000,
+            defaultValue: DEFAULT_TIMEOUT_MS,
         }),
         waitUntil: Property.StaticDropdown({
             displayName: 'Wait Until',
-            description: 'When to consider navigation complete',
+            description: 'When the page counts as loaded.',
             required: false,
-            defaultValue: 'networkidle2',
+            defaultValue: DEFAULT_WAIT_UNTIL,
             options: {
                 options: [
                     { label: 'Load Event', value: 'load' },
                     { label: 'DOM Content Loaded', value: 'domcontentloaded' },
-                    { label: 'Network Idle 0', value: 'networkidle0' },
-                    { label: 'Network Idle 2', value: 'networkidle2' }
+                    { label: 'Network Idle (0 connections)', value: 'networkidle0' },
+                    { label: 'Network Idle (2 connections)', value: 'networkidle2' }
                 ]
             }
         }),
         waitForFunction: Property.LongText({
             displayName: 'Wait for Function',
-            description: 'JavaScript function to wait for before scraping (should return true when ready)',
+            description: 'JavaScript that returns true when the page is ready.',
             required: false,
+            advanced: true,
         }),
         viewportWidth: Property.Number({
             displayName: 'Viewport Width',
-            description: 'Browser viewport width in pixels',
+            description: 'Pixels.',
             required: false,
-            defaultValue: 1920,
+            defaultValue: DEFAULT_VIEWPORT.width,
+            width: 'half',
         }),
         viewportHeight: Property.Number({
             displayName: 'Viewport Height',
-            description: 'Browser viewport height in pixels',
+            description: 'Pixels.',
             required: false,
-            defaultValue: 1080,
+            defaultValue: DEFAULT_VIEWPORT.height,
+            width: 'half',
         }),
     },
+    outputSchema: browserlessOutputSchemas.scrapeUrl,
     async run(context) {
-        const requestBody: any = {
-            url: context.propsValue.url,
-            elements: (context.propsValue.elements || []).map((element: any) => {
-                let selector = element.selector;
-                if (typeof selector === 'string') {
-                    try {
-                        const parsed = JSON.parse(selector);
-                        if (parsed.selector) {
-                            selector = parsed.selector;
-                        }
-                    } catch (e) {
-                        console.error('Error parsing selector:', e);
-                    }
-                } else if (typeof selector === 'object' && selector.selector) {
-                    selector = selector.selector;
-                }
+        const props = context.propsValue;
+        const elements = (props.elements ?? []).map(browserlessValues.record).map((element, index) => {
+            const selector = readSelector(element['selector']);
+            if (selector === '') {
+                throw new Error(`Element ${index + 1} needs a CSS selector.`);
+            }
+            const timeout = browserlessBody.optionalNumber({ value: element['timeout'], label: `Element ${index + 1} timeout`, min: 0 });
+            return { selector, ...(timeout !== undefined ? { timeout } : {}) };
+        });
+        if (elements.length === 0) {
+            throw new Error('Add at least one CSS selector under Elements to Extract.');
+        }
 
-                const elementConfig: any = {
-                    selector: selector,
-                };
+        const navigationTimeout = browserlessBody.optionalNumber({ value: props.timeout, label: 'Page Load Timeout', min: 0 }) ?? DEFAULT_TIMEOUT_MS;
+        const selectorTimeout = browserlessBody.optionalNumber({ value: props.waitForSelectorTimeout, label: 'Selector Timeout', min: 0 });
+        const eventTimeout = browserlessBody.optionalNumber({ value: props.waitForEventTimeout, label: 'Event Timeout', min: 0 });
+        const waitForTimeout = browserlessBody.optionalNumber({ value: props.waitForTimeout, label: 'Extra Wait', min: 0 });
+        const viewportWidth = browserlessBody.optionalNumber({ value: props.viewportWidth, label: 'Viewport Width', min: 1 }) ?? DEFAULT_VIEWPORT.width;
+        const viewportHeight = browserlessBody.optionalNumber({ value: props.viewportHeight, label: 'Viewport Height', min: 1 }) ?? DEFAULT_VIEWPORT.height;
 
-                if (element.timeout !== undefined) {
-                    elementConfig.timeout = element.timeout;
-                }
-
-                return elementConfig;
-            })
+        const gotoOptions = {
+            timeout: navigationTimeout,
+            waitUntil: browserlessBody.nonEmpty(props.waitUntil) ? props.waitUntil : DEFAULT_WAIT_UNTIL,
         };
-
-        if (context.propsValue.timeout || context.propsValue.waitUntil) {
-            requestBody.gotoOptions = {};
-            if (context.propsValue.timeout) {
-                requestBody.gotoOptions.timeout = context.propsValue.timeout;
-            }
-            if (context.propsValue.waitUntil) {
-                requestBody.gotoOptions.waitUntil = context.propsValue.waitUntil;
-            }
-        }
-
-        if (context.propsValue.waitForSelector) {
-            const waitForSelectorObj: any = {
-                selector: context.propsValue.waitForSelector,
-            };
-
-            if (context.propsValue.waitForSelectorTimeout !== undefined) {
-                waitForSelectorObj.timeout = context.propsValue.waitForSelectorTimeout;
-            }
-
-            if (context.propsValue.waitForSelectorVisible !== undefined) {
-                waitForSelectorObj.visible = context.propsValue.waitForSelectorVisible;
-            }
-
-            if (context.propsValue.waitForSelectorHidden !== undefined) {
-                waitForSelectorObj.hidden = context.propsValue.waitForSelectorHidden;
-            }
-
-            requestBody.waitForSelector = waitForSelectorObj;
-        }
-
-        if (context.propsValue.waitForTimeout) {
-            requestBody.waitForTimeout = context.propsValue.waitForTimeout;
-        }
-
-        if (context.propsValue.waitForEvent) {
-            const waitForEventObj: any = {
-                event: context.propsValue.waitForEvent,
-            };
-
-            if (context.propsValue.waitForEventTimeout !== undefined) {
-                waitForEventObj.timeout = context.propsValue.waitForEventTimeout;
-            }
-
-            requestBody.waitForEvent = waitForEventObj;
-        }
-
-        const debugOpts: any = {};
-        if (context.propsValue.debugConsole) debugOpts.console = true;
-        if (context.propsValue.debugCookies) debugOpts.cookies = true;
-        if (context.propsValue.debugNetwork) debugOpts.network = true;
-
-        if (Object.keys(debugOpts).length > 0) {
-            requestBody.debugOpts = debugOpts;
-        }
-
-        if (context.propsValue.bestAttempt) {
-            requestBody.bestAttempt = context.propsValue.bestAttempt;
-        }
-
-        if (context.propsValue.waitForFunction) {
-            requestBody.waitForFunction = {
-                fn: context.propsValue.waitForFunction
-            };
-        }
-
-        if (context.propsValue.userAgent) {
-            requestBody.userAgent = context.propsValue.userAgent;
-        }
-
-        if (context.propsValue.viewportWidth && context.propsValue.viewportHeight) {
-            requestBody.viewport = {
-                width: context.propsValue.viewportWidth,
-                height: context.propsValue.viewportHeight,
-            };
-        }
-
-        if (context.propsValue.cookies && context.propsValue.cookies.length > 0) {
-            requestBody.cookies = context.propsValue.cookies.map((cookie: any) => ({
+        const debugOpts = {
+            ...(props.debugConsole === true ? { console: true } : {}),
+            ...(props.debugCookies === true ? { cookies: true } : {}),
+            ...(props.debugNetwork === true ? { network: true } : {}),
+        };
+        const cookies = (props.cookies ?? [])
+            .map(browserlessValues.record)
+            .map((cookie) => ({
+                name: String(cookie['name'] ?? '').trim(),
+                value: String(cookie['value'] ?? ''),
+                domain: String(cookie['domain'] ?? '').trim(),
+            }))
+            .filter((cookie) => cookie.name !== '')
+            .map((cookie) => ({
                 name: cookie.name,
                 value: cookie.value,
-                ...(cookie.domain && { domain: cookie.domain })
+                ...(cookie.domain !== '' ? { domain: cookie.domain } : { url: props.url }),
             }));
-        }
 
+        const requestBody = {
+            url: props.url,
+            elements,
+            gotoOptions,
+            ...(browserlessBody.nonEmpty(props.waitForSelector)
+                ? {
+                      waitForSelector: {
+                          selector: props.waitForSelector.trim(),
+                          ...(selectorTimeout !== undefined ? { timeout: selectorTimeout } : {}),
+                          ...(props.waitForSelectorHidden === true ? { hidden: true } : props.waitForSelectorVisible !== false ? { visible: true } : {}),
+                      },
+                  }
+                : {}),
+            ...(waitForTimeout !== undefined ? { waitForTimeout } : {}),
+            ...(browserlessBody.nonEmpty(props.waitForEvent)
+                ? { waitForEvent: { event: props.waitForEvent.trim(), ...(eventTimeout !== undefined ? { timeout: eventTimeout } : {}) } }
+                : {}),
+            ...(Object.keys(debugOpts).length > 0 ? { debugOpts } : {}),
+            ...(props.bestAttempt === true ? { bestAttempt: true } : {}),
+            ...(browserlessBody.nonEmpty(props.waitForFunction) ? { waitForFunction: { fn: props.waitForFunction } } : {}),
+            ...(browserlessBody.nonEmpty(props.userAgent) ? { userAgent: { userAgent: props.userAgent.trim() } } : {}),
+            viewport: { width: viewportWidth, height: viewportHeight },
+            ...(cookies.length > 0 ? { cookies } : {}),
+        };
 
-        const response = await browserlessCommon.apiCall({
+        const response = await browserlessApi.request({
             auth: context.auth.props,
             method: HttpMethod.POST,
-            resourceUri: '/scrape',
+            path: '/scrape',
             body: requestBody,
+            operation: 'Scrape URL',
         });
 
         return {
             success: true,
             data: response.body,
             metadata: {
-                url: context.propsValue.url,
-                elementsCount: (context.propsValue.elements || []).length,
+                url: props.url,
+                elementsCount: elements.length,
                 timestamp: new Date().toISOString(),
-            }
+                ...browserlessApi.siteResponse(response.headers),
+            },
         };
     },
 });
+
+function readSelector(value: unknown): string {
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        return trimmed.startsWith('{') ? readSelector(parseJsonObject(trimmed)) || trimmed : trimmed;
+    }
+    if (typeof value === 'object' && value !== null && 'selector' in value && typeof value.selector === 'string') {
+        return value.selector.trim();
+    }
+    return '';
+}
+
+function parseJsonObject(text: string): unknown {
+    try {
+        return JSON.parse(text);
+    } catch {
+        return null;
+    }
+}

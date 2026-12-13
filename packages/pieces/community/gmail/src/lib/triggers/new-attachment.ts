@@ -3,12 +3,13 @@ import {
   TriggerStrategy,
   Property,
   FilesService,
+  isNil,
 } from '@activepieces/pieces-framework';
 import { GmailProps } from '../common/props';
 import { gmailAuth, createGoogleClient, GmailAuthValue } from '../auth';
 import { gmail as googleGmail } from '@googleapis/gmail';
 import {
-  parseStream,
+  parseRawMessage,
   convertAttachment,
   getFirstFiveOrAll,
 } from '../common/data';
@@ -29,45 +30,21 @@ export const gmailNewAttachmentTrigger = createTrigger({
   name: 'new_attachment',
   classification: 'READ',
   displayName: 'New Attachment',
-  description: 'Triggers when an email with an attachment arrives.',
+  description: 'Triggers for each attachment on a new email.',
   aiMetadata: {
     description:
       'Fires when a new email carrying one or more attachments arrives, optionally narrowed by sender, recipient, subject, label, category, or file extension. Each event represents a single attachment (a multi-attachment email emits one event per attachment) along with its source message.',
   },
   props: {
-    from: {
-      ...GmailProps.from,
-      description: 'Filter by sender email.',
-      displayName: 'From',
-      required: false,
-    },
-    to: {
-      ...GmailProps.to,
-      description: 'Filter by recipient email.',
-      displayName: 'To',
-      required: false,
-    },
-    subject: Property.ShortText({
-      displayName: 'Subject Contains',
-      description:
-        'Only trigger for emails containing this text in the subject.',
-      required: false,
-    }),
-    label: GmailProps.label({
-      description: 'Filter by Gmail label.',
-      displayName: 'Label',
-      required: false,
-    }),
-    category: {
-      ...GmailProps.category,
-      description: 'Filter by Gmail category.',
-      displayName: 'Category',
-      required: false,
-    },
+    from: GmailProps.from,
+    to: { ...GmailProps.to, advanced: true },
+    subject: GmailProps.subject,
+    label: GmailProps.label({ required: false }),
+    category: { ...GmailProps.category, advanced: true },
     filenameExtension: Property.ShortText({
       displayName: 'File Extension',
-      description:
-        'Only trigger for attachments with this file extension (e.g., pdf, jpg, docx).',
+      description: 'Only attachments with this extension.',
+      placeholder: 'pdf',
       required: false,
     }),
   },
@@ -75,6 +52,9 @@ export const gmailNewAttachmentTrigger = createTrigger({
   sampleData: {},
   type: TriggerStrategy.POLLING,
   async onEnable(context) {
+    if (context.isRepublish && !isNil(await context.store.get('lastPoll'))) {
+      return;
+    }
     await context.store.put('lastPoll', Date.now());
   },
   async onDisable(context) {
@@ -135,16 +115,18 @@ async function pollRecentMessages({
 
   // construct query
   const query = ['has:attachment'];
+  const extension = props.filenameExtension
+    ?.trim()
+    .replace(/^\./, '')
+    .toLowerCase();
   const maxResults = lastFetchEpochMS === 0 ? 5 : 20;
   const afterUnixSeconds = Math.floor(lastFetchEpochMS / 1000);
 
   if (props.from) query.push(`from:(${props.from})`);
   if (props.to) query.push(`to:(${props.to})`);
   if (props.subject) query.push(`subject:(${props.subject})`);
-  if (props.label) query.push(`label:${props.label.name}`);
   if (props.category) query.push(`category:${props.category}`);
-  if (props.filenameExtension)
-    query.push(`filename:${props.filenameExtension}`);
+  if (extension) query.push(`filename:${extension}`);
   if (afterUnixSeconds != null && afterUnixSeconds > 0)
     query.push(`after:${afterUnixSeconds}`);
 
@@ -153,6 +135,7 @@ async function pollRecentMessages({
     userId: 'me',
     q: query.join(' '),
     maxResults,
+    ...(props.label ? { labelIds: [props.label.id] } : {}),
   });
 
   // Reverse to process oldest-first so partial progress doesn't skip messages
@@ -167,14 +150,19 @@ async function pollRecentMessages({
         format: 'raw',
       });
 
-      const parsedMailResponse = await parseStream(
-        Buffer.from(rawMailResponse.data.raw as string, 'base64').toString(
-          'utf-8'
-        )
+      const parsedMailResponse = await parseRawMessage(
+        rawMailResponse.data.raw as string
       );
 
       const { attachments, ...restOfParsedMailResponse } = parsedMailResponse;
-      const parsedAttachments = await convertAttachment(attachments, files);
+      const parsedAttachments = await convertAttachment(
+        extension
+          ? attachments.filter((attachment) =>
+              attachment.filename?.toLowerCase().endsWith(`.${extension}`)
+            )
+          : attachments,
+        files
+      );
 
       for (const attachment of parsedAttachments) {
         pollingResponse.push({

@@ -1,5 +1,6 @@
 {
   "All-in-one ecommerce marketing platform for email, SMS, and push notification campaigns with powerful automation and segmentation.": "All-in-one ecommerce marketing platform for email, SMS, and push notification campaigns with powerful automation and segmentation.",
+  "API Key": "API Key",
   "\nTo obtain your Omnisend API key:\n1. Log in to your [Omnisend account](https://app.omnisend.com).\n2. Go to **Store settings → Integrations & API → API Keys**.\n3. Click **Create API Key**, give it a name.\n4. Copy the generated key and paste it here.\n": "\nTo obtain your Omnisend API key:\n1. Log in to your [Omnisend account](https://app.omnisend.com).\n2. Go to **Store settings → Integrations & API → API Keys**.\n3. Click **Create API Key**, give it a name.\n4. Copy the generated key and paste it here.\n",
   "Create or Update Contact": "Create or Update Contact",
   "Get Contact": "Get Contact",
@@ -35,9 +36,9 @@
   "Query Parameters": "Query Parameters",
   "Body Type": "Body Type",
   "Body": "Body",
-  "Response is Binary ?": "Response is Binary ?",
-  "No Error on Failure": "No Error on Failure",
-  "Timeout (in seconds)": "Timeout (in seconds)",
+  "Response is Binary": "Response is Binary",
+  "Return Error as Output": "Return Error as Output",
+  "Timeout": "Timeout",
   "Follow redirects": "Follow redirects",
   "Contact email address (used as identifier).": "Contact email address (used as identifier).",
   "The subscription status for the email channel.": "The subscription status for the email channel.",
@@ -58,7 +59,11 @@
   "Number of campaigns to skip for pagination.": "Number of campaigns to skip for pagination.",
   "Filter campaigns by status.": "Filter campaigns by status.",
   "Authorization headers are injected automatically from your connection.": "Authorization headers are injected automatically from your connection.",
+  "Appended to the URL as ?key=value.": "Appended to the URL as ?key=value.",
   "Enable for files like PDFs, images, etc.": "Enable for files like PDFs, images, etc.",
+  "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
+  "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
+  "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
   "Subscribed": "Subscribed",
   "Unsubscribed": "Unsubscribed",
   "Non-subscribed": "Non-subscribed",
@@ -72,8 +77,6 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
-  "None": "None",
-  "JSON": "JSON",
-  "Form Data": "Form Data",
-  "Raw": "Raw"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

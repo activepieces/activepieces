@@ -143,8 +143,9 @@ export const newPinOnBoard = createTrigger({
     board_id: boardIdDropdown,
     ad_account_id: adAccountIdDropdown,
     creative_types: Property.StaticMultiSelectDropdown({
-      displayName: 'Pin Types to Watch',
+      displayName: 'Pin Types',
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Regular Pins', value: 'REGULAR' },
@@ -154,8 +155,7 @@ export const newPinOnBoard = createTrigger({
           { label: 'Idea Pins', value: 'IDEA' },
         ],
       },
-      description:
-        'Filter by specific pin types. Leave empty to watch all types.',
+      description: 'Leave empty to watch every type of Pin.',
     }),
   },
   // One Pin per event: the polling items() returns `data: item` from
@@ -215,11 +215,17 @@ export const newPinOnBoard = createTrigger({
       .slice(0, 5);
   },
   async onEnable(context) {
+    if (context.isRepublish && !isNil(await context.store.get(LAST_POLL_KEY))) {
+      return;
+    }
     await context.store.put(LAST_POLL_KEY, Date.now());
     await context.store.delete(PENDING_BOOKMARK_KEY);
     await context.store.delete(PENDING_MAX_EPOCH_KEY);
   },
   async onDisable(context) {
+    if (context.isRepublish) {
+      return;
+    }
     await context.store.delete(PENDING_BOOKMARK_KEY);
     await context.store.delete(PENDING_MAX_EPOCH_KEY);
   },

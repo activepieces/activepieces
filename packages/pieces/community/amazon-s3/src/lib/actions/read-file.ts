@@ -2,14 +2,16 @@ import { Readable } from 'node:stream';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { amazonS3CombinedAuth, S3AuthProps } from '../auth';
 import { resolveS3Client } from '../common';
+import { readFileOutputSchema } from '../output-schemas';
 
 export const readFile = createAction({
   auth: amazonS3CombinedAuth,
   name: 'read-file',
+  outputSchema: readFileOutputSchema,
   classification: 'READ',
   displayName: 'Read File',
-  description: 'Read a file from S3 to use it in other steps',
-  audience: 'both',
+  description: 'Read a file from your bucket to use in later steps.',
+  audience: 'human',
   aiMetadata: {
     description: 'Downloads a single object from the configured S3 bucket by its full key (path) and makes its contents available as a file for later steps. Use to fetch a known file when you have its exact key. Reading the same key repeatedly returns the same content with no side effect (idempotent).',
     idempotent: true,
@@ -17,7 +19,8 @@ export const readFile = createAction({
   props: {
     key: Property.ShortText({
       displayName: 'File Path',
-      description: 'The full path to the file within your S3 bucket (e.g. "documents/report.csv" or "myfile.txt"). This is also called the S3 "key".',
+      description: 'Path of the file in the bucket, also called its key.',
+      placeholder: 'documents/report.csv',
       required: true,
     }),
   },

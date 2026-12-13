@@ -3,13 +3,16 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { ticktickAuth } from '../auth';
 import { tickTickApiCall } from '../common/client';
 import { projectId } from '../common/props';
+import { findTaskOutputSchema } from '../output-schemas';
 
 export const findTaskAction = createAction({
 	auth: ticktickAuth,
 	name: 'find_task',
+	outputSchema: findTaskOutputSchema,
+	classification: 'SEARCH',
 	displayName: 'Find Task',
-	description: 'Finds tasks in a specific project by their title.',
-	audience: 'both',
+	description: 'Finds open tasks in a list by their title.',
+	audience: 'human',
 	aiMetadata: {
 		description:
 			"Searches the tasks in a TickTick list (project) for ones whose title matches a given string, with a match-type option for case-insensitive 'contains' (substring) or 'exact' matching. Use to resolve a task by name into its ID before getting, updating, completing, or deleting it. Requires the list ID and a title. Read-only and idempotent.",
@@ -18,21 +21,24 @@ export const findTaskAction = createAction({
 	props: {
 		projectId: projectId({
 			displayName: 'List',
-			description: 'The list to search within.',
+			description: 'The list to search in.',
 			required: true,
 		}),
 		title: Property.ShortText({
-			displayName: 'Task Title',
+			displayName: 'Title',
+			description: 'The text to look for in task titles.',
+			placeholder: 'e.g. Invoice',
 			required: true,
 		}),
 		matchType: Property.StaticDropdown({
 			displayName: 'Match Type',
-			description: 'Select how the title should be matched.',
+			description: 'Upper and lower case are treated the same.',
+			display: 'cards',
 			required: true,
 			options: {
 				options: [
-					{ label: 'Contains (case-insensitive)', value: 'contains' },
-					{ label: 'Exact Match (case-insensitive)', value: 'exact' },
+					{ label: 'Contains', value: 'contains', description: 'In the title' },
+					{ label: 'Exact Match', value: 'exact', description: 'Whole title' },
 				],
 			},
 			defaultValue: 'contains',
@@ -42,11 +48,11 @@ export const findTaskAction = createAction({
 		const { projectId, title, matchType } = context.propsValue;
 
 		if (!projectId || !title) {
-			return [];
+			return { found: false, result: [] };
 		}
 
 		const response = await tickTickApiCall<{
-			tasks: { id: string; title: string }[];
+			tasks?: { id: string; title?: string }[];
 		}>({
 			accessToken: context.auth.access_token,
 			method: HttpMethod.GET,
@@ -55,14 +61,13 @@ export const findTaskAction = createAction({
 
 		const foundTasks = [];
 
-		for (const task of response.tasks) {
+		for (const task of response.tasks ?? []) {
 			if (matchType === 'exact') {
-				if (task.title.toLowerCase() === title.toLowerCase()) {
+				if ((task.title ?? '').toLowerCase() === title.toLowerCase()) {
 					foundTasks.push(task);
 				}
 			} else {
-				// Default to 'contains'
-				if (task.title.toLowerCase().includes(title.toLowerCase())) {
+				if ((task.title ?? '').toLowerCase().includes(title.toLowerCase())) {
 					foundTasks.push(task);
 				}
 			}

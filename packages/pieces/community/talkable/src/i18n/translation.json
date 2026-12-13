@@ -1,5 +1,6 @@
 {
   "Referral marketing programs that drive revenue": "Referral marketing programs that drive revenue",
+  "Connection": "Connection",
   "Talkable site ID": "Talkable site ID",
   "API key": "API key",
   "\nFollow these steps:\n\n1. **Log in to your Talkable account:** Open Talkable https://www.talkable.com/login.\n\n2. **Enter the Talkable site slug and API key:** Go to **All site Settings** > **API Settings**, and copy Site ID and API key.\n\n": "\nFollow these steps:\n\n1. **Log in to your Talkable account:** Open Talkable https://www.talkable.com/login.\n\n2. **Enter the Talkable site slug and API key:** Go to **All site Settings** > **API Settings**, and copy Site ID and API key.\n\n",
@@ -80,9 +81,9 @@
   "Query Parameters": "Query Parameters",
   "Body Type": "Body Type",
   "Body": "Body",
-  "Response is Binary ?": "Response is Binary ?",
-  "No Error on Failure": "No Error on Failure",
-  "Timeout (in seconds)": "Timeout (in seconds)",
+  "Response is Binary": "Response is Binary",
+  "Return Error as Output": "Return Error as Output",
+  "Timeout": "Timeout",
   "Follow redirects": "Follow redirects",
   "Select scope": "Select scope",
   "Opt-in status true/false": "Opt-in status true/false",
@@ -96,7 +97,11 @@
   "Example : friend@example.com": "Example : friend@example.com",
   "Example : invite": "Example : invite",
   "Authorization headers are injected automatically from your connection.": "Authorization headers are injected automatically from your connection.",
+  "Appended to the URL as ?key=value.": "Appended to the URL as ?key=value.",
   "Enable for files like PDFs, images, etc.": "Enable for files like PDFs, images, etc.",
+  "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
+  "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
+  "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
   "General information": "General information",
   "Referrals as advocate": "Referrals as advocate",
   "Referrals as friend": "Referrals as friend",
@@ -113,8 +118,6 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
-  "None": "None",
-  "JSON": "JSON",
-  "Form Data": "Form Data",
-  "Raw": "Raw"
+  "Request": "Request",
+  "Data to send": "Data to send"
 }

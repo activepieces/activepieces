@@ -1,14 +1,24 @@
 import { ChildProcess } from 'child_process'
 import { randomBytes, timingSafeEqual } from 'crypto'
+import { chmod, mkdir } from 'fs/promises'
 import { createServer, Server as HttpServer } from 'http'
 import path from 'path'
 import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
-import { createNotifyServer, createRpcClient, EngineContract, EngineOperation, EngineOperationType, EngineResponse, EngineStderr, EngineStdout, RpcTimeoutError, WorkerNotifyContract } from '@activepieces/shared'
+import { createNotifyServer, createRpcClient, createRpcServer, EngineContract, EngineOperation, EngineOperationType, EngineResponse, EngineStderr, EngineStdout, RpcTimeoutError, WorkerNotifyContract, WorkerRpcContract } from '@activepieces/shared'
 import { Socket, Server as SocketIOServer } from 'socket.io'
 import treeKill from 'tree-kill'
 import { cacheUtils } from '../cache/cache-paths'
+import { codeCache } from '../cache/flow/code/code-cache'
 import { assertSafeCodeNamespace, assertSafePathSegment } from '../utils/path-safety'
 import { Sandbox, SandboxInitOptions, SandboxLogger, SandboxMount, SandboxOptions, SandboxProcessMaker, SandboxResult } from './types'
+
+const PING_INTERVAL_MS = 25_000
+const MEMORY_USAGE_RPC_TIMEOUT_MS = 2_000
+const MAX_NODE_TIMER_MS = 2 ** 31 - 1
+
+function heartbeatTimeoutMs(timeLimitSeconds: number): number {
+    return Math.min(timeLimitSeconds * 1000, MAX_NODE_TIMER_MS - PING_INTERVAL_MS)
+}
 
 function assertSandboxPathUnderRoot(mount: SandboxMount): void {
     const normalized = path.posix.normalize(mount.sandboxPath)
@@ -40,6 +50,18 @@ function buildCodeMount({ flowVersionId, reusable, basePath }: { flowVersionId: 
     return null
 }
 
+function buildDenoCacheMount({ flowVersionId, reusable, basePath }: { flowVersionId: string | undefined, reusable: boolean, basePath: string }): SandboxMount | null {
+    if (reusable || isNil(flowVersionId)) {
+        return null
+    }
+    const hostPath = codeCache(cacheUtils(basePath).getGlobalCodeCachePath()).denoCacheDir(flowVersionId)
+    return {
+        hostPath,
+        sandboxPath: `/root/codes/${flowVersionId}/${path.basename(hostPath)}`,
+        rw: true,
+    }
+}
+
 export function createSandbox(
     log: SandboxLogger,
     sandboxId: string,
@@ -53,6 +75,7 @@ export function createSandbox(
     let wsRpcToken: string | null = null
     let busy = false
     let killedByShutdown = false
+    let shutdownCount = 0
     let nativeStdOut = ''
     let nativeStdError = ''
 
@@ -81,49 +104,34 @@ export function createSandbox(
         })
     }
 
-    // In isolate mode the ws port is fixed per box (WS_RPC_BASE_PORT + boxId). A reused box whose
-    // previous server hasn't finished releasing that port — or a brief double-allocation under high
-    // concurrency — makes the bind emit EADDRINUSE. Without an 'error' listener that event is an
-    // UNHANDLED exception that crashes the ENTIRE worker process (and every in-flight sandbox on it),
-    // which is exactly what made busy workers crash-loop. Await the bind, and on a bind error retry a
-    // few times (a concurrent close frees the port within a beat); if it never frees, fail just this
-    // sandbox with a catchable error. A random port (listen(0)) can't collide, so it needs no retries.
     async function createSocketServer(): Promise<number> {
-        const requestedPort = options.wsRpcPort ?? 0
-        const maxAttempts = requestedPort === 0 ? 1 : 30
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-            const server = createServer()
-            const ioServer = new SocketIOServer(server, {
-                path: '/worker/ws',
-                maxHttpBufferSize: options.maxHttpBufferSizeBytes,
-                cors: { origin: '*' },
-            })
-            wireConnectionHandler(ioServer)
-
-            const { error } = await tryCatch(() => listenOnce(server, requestedPort))
-            if (isNil(error)) {
-                io = ioServer
-                const address = server.address()
-                if (typeof address === 'object' && address !== null) {
-                    return address.port
-                }
-                throw new Error('Could not determine socket.io server port')
-            }
-
-            await tryCatch(() => closeServer(ioServer))
-            if (attempt === maxAttempts) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.SANDBOX_INTERNAL_ERROR,
-                    params: {
-                        reason: `Failed to bind sandbox ws port ${requestedPort} after ${maxAttempts} attempts: ${String(error)}`,
-                        standardOutput: '',
-                        standardError: '',
-                    },
-                })
-            }
-            await delay(100)
+        const server = createServer()
+        const ioServer = new SocketIOServer(server, {
+            path: '/worker/ws',
+            maxHttpBufferSize: options.maxHttpBufferSizeBytes,
+            pingInterval: PING_INTERVAL_MS,
+            pingTimeout: heartbeatTimeoutMs(options.timeLimitSeconds),
+            cors: { origin: '*' },
+        })
+        wireConnectionHandler(ioServer)
+        const { error } = await tryCatch(() => listenOnce(server))
+        if (error) {
+            const reason = `Failed to bind sandbox ws port: ${String(error)}`
+            throw new ActivepiecesError({
+                code: ErrorCode.SANDBOX_INTERNAL_ERROR,
+                params: {
+                    reason,
+                    standardOutput: '',
+                    standardError: '',
+                },
+            }, reason)
         }
-        throw new Error('Could not start sandbox socket server')
+        io = ioServer
+        const address = server.address()
+        if (typeof address === 'object' && address !== null) {
+            return address.port
+        }
+        throw new Error('Could not determine socket.io server port')
     }
 
     function waitForConnection(): Promise<void> {
@@ -143,6 +151,25 @@ export function createSandbox(
         })
     }
 
+    async function abortStartIfShutDown({ shutdownCountAtStart, createdProcess }: { shutdownCountAtStart: number, createdProcess?: ChildProcess }): Promise<void> {
+        if (shutdownCount === shutdownCountAtStart) {
+            return
+        }
+        if (!isNil(createdProcess)) {
+            await killProcess(createdProcess, log)
+        }
+        if (io) {
+            // eslint-disable-next-line @typescript-eslint/await-thenable
+            await io.close()
+            io = null
+        }
+        const reason = `Sandbox ${sandboxId} was shut down while starting`
+        throw new ActivepiecesError({
+            code: ErrorCode.SANDBOX_INTERNAL_ERROR,
+            params: { reason, standardOutput: '', standardError: '' },
+        }, reason)
+    }
+
     function isReady(): boolean {
         return !isNil(connectedSocket) && connectedSocket.connected && !isNil(childProcess) && childProcess.exitCode === null
     }
@@ -160,9 +187,16 @@ export function createSandbox(
             }, 'Starting sandbox')
 
             wsRpcToken = randomBytes(32).toString('hex')
+            const shutdownCountAtStart = shutdownCount
             const port = await createSocketServer()
+            await abortStartIfShutDown({ shutdownCountAtStart })
 
             const codeMount = buildCodeMount({ flowVersionId, reusable: options.reusable, basePath: options.basePath })
+            const denoCacheMount = buildDenoCacheMount({ flowVersionId, reusable: options.reusable, basePath: options.basePath })
+            if (denoCacheMount) {
+                await mkdir(denoCacheMount.hostPath, { recursive: true })
+                await chmod(denoCacheMount.hostPath, 0o777)
+            }
             const customPieceMounts: SandboxMount[] = []
             if (platformId) {
                 assertSafePathSegment(platformId, 'platformId')
@@ -177,6 +211,7 @@ export function createSandbox(
             const allMounts: SandboxMount[] = [
                 ...(options.baseMounts ?? []),
                 ...(codeMount ? [codeMount] : []),
+                ...(denoCacheMount ? [denoCacheMount] : []),
                 ...mounts,
                 ...customPieceMounts,
             ]
@@ -184,7 +219,7 @@ export function createSandbox(
                 assertSandboxPathUnderRoot(mount)
             }
 
-            childProcess = await processMaker.create({
+            const createdProcess = await processMaker.create({
                 sandboxId,
                 command: options.command ?? [],
                 mounts: allMounts,
@@ -192,6 +227,7 @@ export function createSandbox(
                     ...options.env,
                     AP_SANDBOX_WS_PORT: String(port),
                     AP_SANDBOX_WS_TOKEN: wsRpcToken,
+                    ...(denoCacheMount ? { AP_DENO_CACHE_MOUNTED: 'true' } : {}),
                     ...(customPieceMounts.length > 0
                         ? { AP_CUSTOM_PIECES_PATHS: '/root/custom_pieces' }
                         : {}),
@@ -202,6 +238,8 @@ export function createSandbox(
                     timeLimitSeconds: options.timeLimitSeconds,
                 },
             })
+            await abortStartIfShutDown({ shutdownCountAtStart, createdProcess })
+            childProcess = createdProcess
 
             nativeStdOut = ''
             nativeStdError = ''
@@ -256,6 +294,8 @@ export function createSandbox(
                         stdError += input.message
                     },
                 }, log)
+
+                createRpcServer<WorkerRpcContract>(executeSocket, executeOptions.engineRpc ?? unsupportedEngineRpc, log)
 
                 timeout = setTimeout(async () => {
                     killedByTimeout = true
@@ -313,6 +353,7 @@ export function createSandbox(
                     clearTimeout(timeout)
                 }
                 executeSocket?.removeAllListeners('rpc-notify')
+                executeSocket?.removeAllListeners('rpc')
                 executeProcess?.removeAllListeners('close')
                 executeProcess?.removeAllListeners('error')
             }
@@ -320,7 +361,14 @@ export function createSandbox(
         isReady,
         getPid: () => childProcess?.pid ?? null,
         isBusy: () => busy,
+        getMemoryUsage: async () => {
+            if (!isReady() || isNil(connectedSocket)) {
+                return null
+            }
+            return createRpcClient<EngineContract>(connectedSocket, MEMORY_USAGE_RPC_TIMEOUT_MS).getMemoryUsage()
+        },
         shutdown: async () => {
+            shutdownCount++
             if (!isNil(childProcess)) {
                 killedByShutdown = true
                 log.debug({ sandbox: { id: sandboxId } }, 'Shutting down sandbox')
@@ -339,7 +387,7 @@ export function createSandbox(
     }
 }
 
-function listenOnce(server: HttpServer, port: number): Promise<void> {
+function listenOnce(server: HttpServer): Promise<void> {
     return new Promise<void>((resolve, reject) => {
         const onError = (err: Error): void => {
             server.removeListener('listening', onListening)
@@ -351,18 +399,8 @@ function listenOnce(server: HttpServer, port: number): Promise<void> {
         }
         server.once('error', onError)
         server.once('listening', onListening)
-        server.listen(port)
+        server.listen(0, '127.0.0.1')
     })
-}
-
-function closeServer(ioServer: SocketIOServer): Promise<void> {
-    return new Promise<void>((resolve) => {
-        ioServer.close(() => resolve())
-    })
-}
-
-function delay(ms: number): Promise<void> {
-    return new Promise<void>((resolve) => setTimeout(resolve, ms))
 }
 
 const MAX_NATIVE_OUTPUT_CHARS = 8192
@@ -474,6 +512,12 @@ function authenticateHandshake({ getExpectedToken, log, sandboxId }: {
         }
         next()
     }
+}
+
+const unsupportedEngineRpc: WorkerRpcContract = {
+    async forceReinstallPiece(): Promise<void> {
+        throw new Error('Engine RPC is not supported for this execution')
+    },
 }
 
 type ProcessExitParams = {

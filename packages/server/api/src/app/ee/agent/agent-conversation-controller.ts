@@ -1,24 +1,16 @@
-import { ActivepiecesError, apId, assertNotNullOrUndefined, connectionTemplate, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AgentConversation, AgentConversationStatus, AgentRunSource, AgentToolType, CreateAgentConversationRequest, ImportAgentMemoryRequest, InstructAgentMemoryRequest, LATEST_JOB_DATA_SCHEMA_VERSION, ListAgentRunsRequest, Permission, PrincipalType, SendAgentMessageRequest, SERVICE_KEY_SECURITY_OPENAPI, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, UpdateAgentMemoryRequest, WorkerJobType } from '@activepieces/shared'
+import { apId, connectionTemplate, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { AgentAbortReason, AgentConversation, AgentConversationStatus, AgentRunSource, AgentToolType, CreateAgentConversationRequest, ImportAgentMemoryRequest, InstructAgentMemoryRequest, MemoryImportNudgeClaimResponse, MemoryImportNudgeResponse, PrincipalType, SendAgentMessageRequest, SERVICE_KEY_SECURITY_OPENAPI, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, UpdateAgentMemoryRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
-import { ProjectResourceType } from '../../core/security/authorization/common'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
-import { securityHelper } from '../../helper/security-helper'
 import { mcpUtils } from '../../mcp/tools/mcp-utils'
-import { assertCreditsAndAppSumoNotExceeded } from '../../platform/billing-provider'
-import { jobQueue, JobType } from '../../workers/job-queue/job-queue'
 import { agentApprovalGate } from './agent-approval-gate'
 import { agentConversationService } from './agent-conversation-service'
 import { agentHelpers } from './agent-helpers'
 import { agentMemoryAi } from './agent-memory-ai'
 import { agentService } from './agent-service'
-import { chatAnalyticsTelemetry } from './chat-analytics-sync'
-import { chatPlanGrant } from './chat-plan-grant'
-import { chatRolloutService } from './chat-rollout-service'
-import { agentPrompt } from './prompt/agent-prompt'
 import { findConnectionsForPiece } from './tools/agent-tools'
 
 const CHAT_PRINCIPALS = [PrincipalType.USER] as const
@@ -43,22 +35,6 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
             cursor: request.query.cursor,
             limit: request.query.limit ?? 20,
             ...spreadIfDefined('agentId', request.query.agentId),
-        })
-    })
-
-    app.get('/conversations/runs', ListAgentRunsRoute, async (request) => {
-        const readerId = await securityHelper.getUserIdFromRequest(request)
-        assertNotNullOrUndefined(readerId, 'userId')
-        await agentService(request.log).getOneOrThrow({
-            id: request.query.agentId,
-            projectId: request.projectId,
-            userId: readerId,
-        })
-        return agentConversationService(request.log).listAgentRuns({
-            projectId: request.projectId,
-            agentId: request.query.agentId,
-            cursor: request.query.cursor,
-            limit: request.query.limit ?? 20,
         })
     })
 
@@ -107,17 +83,6 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
         return reply.status(StatusCodes.OK).send({ success: true })
     })
 
-    app.post('/funnel/landing', FunnelLandingRoute, async (request, reply) => {
-        // Cloud rollout: record that this user opened the chat page, then refresh the console
-        // funnel snapshot. Awaited recordLanding so the pushed landed count includes this landing.
-        await chatRolloutService.recordLanding({
-            userId: request.principal.id,
-            platformId: request.principal.platform.id,
-        })
-        chatAnalyticsTelemetry(request.log).sendRolloutFunnelUpdate()
-        return reply.status(StatusCodes.NO_CONTENT).send()
-    })
-
     app.post('/conversations/:id/messages', SendMessageRoute, async (request, reply) => {
         const { content, runId: clientRunId, files } = request.body
         const conversationId = request.params.id
@@ -132,100 +97,18 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
             platformId,
             userId,
         })
-
-        await assertAgentMessageRateLimitNotExceeded({ platformId, userId, log })
-
-        // Cloud rollout: count this user as a distinct chatter (no-op off cloud, deduped).
-        const { needsCreditDecision } = await chatRolloutService.recordChatted({ userId, platformId })
-        // Refresh the console rollout funnel snapshot (chatted count just changed).
-        chatAnalyticsTelemetry(log).sendRolloutFunnelUpdate()
-        if (needsCreditDecision) {
-            const { error } = await tryCatch(() => chatPlanGrant.grant({ userId, platformId, log }))
-            if (!isNil(error)) {
-                log.warn({ error, platform: { id: platformId }, user: { id: userId } }, '[agentConversationController] Chat plan grant failed; continuing to the credit gate')
-            }
-        }
-
-        const runId = typeof clientRunId === 'string' ? clientRunId : apId()
-        const runLog = log.child({ run: { id: runId } })
-
-        // Claim ownership atomically in the DB — the single source of truth that
-        // saveAgentMessages/updateAgentProgress/heartbeat fence against. A late write from the
-        // preempted run is rejected as soon as this UPDATE commits (its runId no longer matches),
-        // with no Redis/DB split to race through. The prior owner is read from the same row.
-        const preemptedRunId = conversation.status === AgentConversationStatus.STREAMING
-            ? conversation.activeRunId
-            : null
-        await agentHelpers.conversationRepo().update(conversationId, { activeRunId: runId })
-
-        if (conversation.status === AgentConversationStatus.STREAMING) {
-            log.info({ ...spreadIfDefined('preemptedRunId', preemptedRunId ?? undefined) }, '[agentConversationController] Cancelling in-flight run before new message')
-            const cancelPromises = [
-                agentApprovalGate.requestCancel({ conversationId }),
-            ]
-            if (preemptedRunId) {
-                cancelPromises.push(agentApprovalGate.requestCancel({ conversationId, runId: preemptedRunId }))
-            }
-            await Promise.all(cancelPromises)
-            await agentHelpers.conversationRepo().update(conversationId, {
-                status: AgentConversationStatus.IDLE,
-            })
-            await agentApprovalGate.clearPendingGate({ conversationId })
-        }
-
-        const agent = isNil(conversation.agentId)
-            ? null
-            : await agentService(log).getOneOrThrowByPlatform({ id: conversation.agentId, platformId, userId })
-        const agentConfig = agent?.draft ?? null
-        const isBuilder = conversation.source === AgentRunSource.AGENT_BUILDER
-        // resolveRunProvider and the assertion below both fall through to the platform's chat
-        // provider when no provider is named. An agent answers on its own model or it does not run.
-        if (!isNil(agent) && !isBuilder && (isNil(agentConfig?.provider) || isNil(agentConfig?.modelName))) {
-            throw new ActivepiecesError({
-                code: ErrorCode.VALIDATION,
-                params: { message: 'Pick a model for this agent before talking to it' },
-            })
-        }
-
-        // Resolve the project the run will adopt, so admission asks about the same credentials the
-        // worker will resolve. A brand-new conversation carries no project until the first turn
-        // persists one, and checking platform-wide there would admit a message no key can serve.
-        const runProjectId = agentHelpers.selectRunProject({
-            conversationProjectId: conversation.projectId ?? null,
-            projects: await agentHelpers.getUserProjects({ platformId, userId, log }),
-        })
-        await agentHelpers.assertRunProviderConfigured({
+        const result = await agentConversationService(log).sendMessage({
+            conversation,
             platformId,
-            log,
-            scope: agentHelpers.runScopeOrThrow({ projectId: runProjectId }),
-            ...spreadIfDefined('provider', agentConfig?.provider ?? undefined),
-            ...spreadIfDefined('providerConfigId', agentConfig?.providerConfigId ?? undefined),
+            userId,
+            content,
+            runId: typeof clientRunId === 'string' ? clientRunId : apId(),
+            files,
+            messageSource: request.body.messageSource,
+            pageContext: request.body.pageContext,
+            agentVersion: 'draft',
         })
-        await assertCreditsAndAppSumoNotExceeded({ platformId, log })
-
-        await jobQueue(runLog).add({
-            id: apId(),
-            type: JobType.ONE_TIME,
-            data: {
-                schemaVersion: LATEST_JOB_DATA_SCHEMA_VERSION,
-                jobType: WorkerJobType.EXECUTE_AGENT_RUN,
-                conversationId,
-                runId,
-                projectId: conversation.projectId ?? null,
-                platformId,
-                userId,
-                userMessage: content,
-                modelName: conversation.modelName ?? null,
-                files,
-                ...spreadIfDefined('source', conversation.source === AgentRunSource.CHAT ? undefined : conversation.source),
-                ...spreadIfDefined('messageSource', request.body.messageSource),
-                ...(isBuilder ? { promptOverride: { system: agentPrompt.buildBuilderSystemPrompt({ agent }) } } : {}),
-                ...(isNil(agentConfig) || isBuilder ? {} : agentHelpers.jobFieldsFromConfig({ config: agentConfig })),
-            },
-        })
-        runLog.info({ job: { type: WorkerJobType.EXECUTE_AGENT_RUN } }, '[agentConversationController] Enqueued chat agent job')
-
-        return reply.status(StatusCodes.OK).send({ conversationId, runId })
+        return reply.status(StatusCodes.OK).send({ conversationId: result.conversationId, runId: result.runId })
     })
 
     app.post('/tool-approvals/:gateId', ToolApprovalRoute, async (request, reply) => {
@@ -255,13 +138,7 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
         const conversation = await agentConversationService(log).getConversationOrThrow({ id: conversationId, platformId, userId })
         const activeRunId = conversation.activeRunId
         log.info({ ...spreadIfDefined('activeRunId', activeRunId ?? undefined) }, '[agentConversationController] Cancel requested')
-        const cancelPromises = [
-            agentApprovalGate.requestCancel({ conversationId }),
-        ]
-        if (activeRunId) {
-            cancelPromises.push(agentApprovalGate.requestCancel({ conversationId, runId: activeRunId }))
-        }
-        await Promise.all(cancelPromises)
+        await agentApprovalGate.requestCancel({ conversationId, runId: activeRunId ?? undefined, reason: AgentAbortReason.USER_CANCEL })
         await agentHelpers.conversationRepo().update(conversationId, {
             status: AgentConversationStatus.IDLE,
         })
@@ -274,12 +151,8 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
         const platformId = request.principal.platform.id
         const userId = request.principal.id
         const conversation = await agentConversationService(request.log).getConversationOrThrow({ id: conversationId, platformId, userId })
-        const gates = await agentApprovalGate.getPendingGates({ conversationId })
-        // A preempted run can leave (or race in) a pending gate; only surface one that belongs to
-        // the run that currently owns the conversation. A turn can open several at once, so the
-        // client is handed one at a time and asks again once it has been answered.
-        const ownedByThisRun = gates.filter((gate) => isNil(gate.runId) || isNil(conversation.activeRunId) || gate.runId === conversation.activeRunId)
-        return reply.status(StatusCodes.OK).send(ownedByThisRun[0] ?? null)
+        const gate = await agentApprovalGate.getActiveGate({ conversationId, activeRunId: conversation.activeRunId ?? null })
+        return reply.status(StatusCodes.OK).send(gate)
     })
 
     app.get('/conversations/:id/connections', GetPickerConnectionsRoute, async (request, reply) => {
@@ -321,16 +194,31 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
         })
     })
 
+    app.get('/memory/import-nudge', GetMemoryImportNudgeRoute, async (request): Promise<MemoryImportNudgeResponse> => {
+        const eligible = await agentHelpers.memoryImportNudgeEligible({
+            platformId: request.principal.platform.id,
+            userId: request.principal.id,
+        })
+        return { eligible }
+    })
+
+    app.post('/memory/import-nudge/claim', ClaimMemoryImportNudgeRoute, async (request): Promise<MemoryImportNudgeClaimResponse> => {
+        const claimed = await agentHelpers.claimMemoryImportNudge({
+            platformId: request.principal.platform.id,
+            userId: request.principal.id,
+        })
+        return { claimed }
+    })
+
     app.post('/memory/import', ImportMemoryRoute, async (request) => {
         const platformId = request.principal.platform.id
         const userId = request.principal.id
-        const draft = await agentMemoryAi.extract({ platformId, text: request.body.text, log: request.log })
+        const draft = await agentMemoryAi.extract({ platformId, userId, text: request.body.text, log: request.log })
         const current = await agentHelpers.getUserMemory({ platformId, userId })
         return agentHelpers.saveUserMemory({
             platformId,
             userId,
-            memories: [...current.memories, ...draft.memories],
-            baseMemories: current.memories,
+            memories: { next: [...current.memories, ...draft.memories], base: current.memories },
         })
     })
 
@@ -344,9 +232,6 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
     })
 
 }
-
-const CHAT_MESSAGES_PER_WINDOW = 40
-const CHAT_MESSAGE_RATE_WINDOW_SECONDS = 10 * 60
 
 // A saved agent's configured tools carry their pinned auth themselves and never consult the run's
 // selection, so any other account offered here would report a switch that never happens.
@@ -380,35 +265,19 @@ async function pinnedAccounts({ conversation, pieceName, platformId, userId, log
 function connectionOffer<T extends { externalId: string, projectId: string }>({ connections, pinned }: {
     connections: T[]
     pinned: PinnedAccounts | null
-}): { connections: T[], reconnectOnly: boolean } {
+}): { connections: T[], reconnectOnly: boolean, projectId?: string } {
     if (isNil(pinned) || pinned.externalIds.length === 0) {
         return { connections, reconnectOnly: false }
     }
     return {
         connections: connections.filter((connection) => connection.projectId === pinned.projectId && pinned.externalIds.includes(connection.externalId)),
         reconnectOnly: true,
+        projectId: pinned.projectId,
     }
 }
 
 function normalizePiece(pieceName: string): string {
     return mcpUtils.normalizePieceName(pieceName) ?? pieceName
-}
-
-// Per-user flood guard: nothing else bounds how fast a user fires messages, and each one enqueues a
-// worker job and spends credits. Complements the credit balance, which bounds spend, not rate.
-async function assertAgentMessageRateLimitNotExceeded({ platformId, userId, log }: { platformId: string, userId: string, log: FastifyBaseLogger }): Promise<void> {
-    const { allowed, count } = await agentHelpers.incrementAndCheckLimit({
-        key: `chat-message-rate:${platformId}:${userId}`,
-        limit: CHAT_MESSAGES_PER_WINDOW,
-        ttlSeconds: CHAT_MESSAGE_RATE_WINDOW_SECONDS,
-    })
-    if (!allowed) {
-        log.warn({ user: { id: userId }, count }, '[agentConversationController] Chat message rate limit exceeded')
-        throw new ActivepiecesError({
-            code: ErrorCode.CHAT_MESSAGE_LIMIT_EXCEEDED,
-            params: { limit: CHAT_MESSAGES_PER_WINDOW, windowSeconds: CHAT_MESSAGE_RATE_WINDOW_SECONDS },
-        })
-    }
 }
 
 const CreateConversationRoute = {
@@ -434,22 +303,6 @@ const ListConversationsRoute = {
             limit: z.coerce.number().int().min(1).max(100).default(20).optional(),
             agentId: z.string().optional(),
         }),
-    },
-}
-
-const ListAgentRunsRoute = {
-    config: {
-        security: securityAccess.project(
-            CHAT_PRINCIPALS,
-            Permission.READ_AGENT,
-            { type: ProjectResourceType.QUERY },
-        ),
-    },
-    schema: {
-        tags: ['agents'],
-        security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'List the unattended runs a flow step made with this agent',
-        querystring: ListAgentRunsRequest,
     },
 }
 
@@ -524,16 +377,6 @@ const SendMessageRoute = {
     },
 }
 
-const FunnelLandingRoute = {
-    config: {
-        security: securityAccess.publicPlatform(CHAT_PRINCIPALS),
-    },
-    schema: {
-        tags: ['agent'],
-        security: [SERVICE_KEY_SECURITY_OPENAPI],
-    },
-}
-
 const ToolApprovalRoute = {
     config: {
         security: securityAccess.publicPlatform(CHAT_PRINCIPALS),
@@ -587,6 +430,32 @@ const UpdateMemoryRoute = {
         tags: ['agent'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         body: UpdateAgentMemoryRequest,
+    },
+}
+
+const GetMemoryImportNudgeRoute = {
+    config: {
+        security: securityAccess.publicPlatform(CHAT_PRINCIPALS),
+    },
+    schema: {
+        tags: ['agent'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        response: {
+            [StatusCodes.OK]: MemoryImportNudgeResponse,
+        },
+    },
+}
+
+const ClaimMemoryImportNudgeRoute = {
+    config: {
+        security: securityAccess.publicPlatform(CHAT_PRINCIPALS),
+    },
+    schema: {
+        tags: ['agent'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        response: {
+            [StatusCodes.OK]: MemoryImportNudgeClaimResponse,
+        },
     },
 }
 

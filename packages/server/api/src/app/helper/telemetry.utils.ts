@@ -1,6 +1,8 @@
-import { AIProviderName, isNil, ProjectId, spreadIfDefined, UserId } from '@activepieces/core-utils'
-import { apVersionUtil } from '@activepieces/server-utils'
-import { ApEdition, AppInstance, DeploymentConfig, FlowRunStatus, GetDiagnosticsResponse, GetSystemHealthChecksResponse, isCloudOnlyTelemetryEvent, MachineInformation, pickTelemetryPii, RunEnvironment, TelemetryEvent, User, UserIdentity } from '@activepieces/shared'
+import { AIProviderName, isNil, omit, ProjectId, spreadIfDefined, UserId } from '@activepieces/core-utils'
+import { apVersionUtil, posthogConfig } from '@activepieces/server-utils'
+import { ApEdition, ApEnvironment, AppInstance, AttributionParams, attributionUtils, DeploymentConfig, DeploymentKind, FlowRunStatus, GetDiagnosticsResponse, GetSystemHealthChecksResponse, isCloudOnlyTelemetryEvent, MachineInformation, pickTelemetryPii, RunEnvironment, SignUpMethod, TelemetryEvent, User, UserIdentity } from '@activepieces/shared'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { instrument } from '@posthog/mcp'
 import { FastifyBaseLogger } from 'fastify'
 import { PostHog } from 'posthog-node'
 import { platformConfigurationService } from '../platform/platform-configuration.service'
@@ -10,14 +12,26 @@ import { system } from './system/system'
 import { AppSystemProp } from './system/system-props'
 
 let posthogInstance: PostHog | null = null
-function getPostHog(): PostHog {
-    if (!posthogInstance) {
-        posthogInstance = new PostHog('phc_7F92HoXJPeGnTKmYv0eOw62FurPMRW9Aqr0TPrDzvHh', {
-            host: 'https://us.i.posthog.com',
-            maxQueueSize: POSTHOG_MAX_QUEUE_SIZE,
-        })
+let meteringPosthogInstance: PostHog | null = null
+let mcpPosthogInstance: PostHog | null = null
+function getPostHog(): PostHog | null {
+    const projectToken = posthogConfig.projectToken()
+    if (isNil(projectToken)) {
+        return null
     }
+    posthogInstance ??= new PostHog(projectToken, {
+        host: posthogConfig.host,
+        maxQueueSize: POSTHOG_MAX_QUEUE_SIZE,
+    })
     return posthogInstance
+}
+
+function getMeteringPostHog(): PostHog {
+    meteringPosthogInstance ??= new PostHog(posthogConfig.meteringProjectToken, {
+        host: posthogConfig.host,
+        maxQueueSize: POSTHOG_MAX_QUEUE_SIZE,
+    })
+    return meteringPosthogInstance
 }
 
 export const LICENSE_KEY_EVENTS_FLUSH_BATCH_SIZE = 5_000
@@ -28,7 +42,7 @@ export const telemetry = (log: FastifyBaseLogger) => ({
         if (!await platformConfigurationService(log).isProductTelemetryEnabled({ platformId })) {
             return
         }
-        getPostHog().identify({
+        getPostHog()?.identify({
             distinctId: user?.id ?? identity.id,
             properties: {
                 ...pickTelemetryPii({
@@ -40,6 +54,44 @@ export const telemetry = (log: FastifyBaseLogger) => ({
                 projectId,
                 firstSeenAt: user?.created ?? identity.created,
                 ...(await getMetadata()),
+            },
+        })
+    },
+    async identifySignUp({ userId, platformId, method, attribution }: IdentifySignUpParams): Promise<void> {
+        if (!await platformConfigurationService(log).isProductTelemetryEnabled({ platformId })) {
+            return
+        }
+        getPostHog()?.identify({
+            distinctId: userId,
+            properties: {
+                $set_once: {
+                    signup_method: method,
+                    ...(attributionUtils.isEmptyAttribution({ attribution }) ? {} : attribution),
+                },
+            },
+        })
+    },
+    async aliasIdentity({ identityId, userId, platformId }: AliasIdentityParams): Promise<void> {
+        if (system.getEdition() !== ApEdition.CLOUD) {
+            return
+        }
+        if (!await platformConfigurationService(log).isProductTelemetryEnabled({ platformId })) {
+            return
+        }
+        getPostHog()?.alias({ distinctId: userId, alias: identityId })
+    },
+    async identifyPlatformGroup({ platformId, properties }: IdentifyPlatformGroupParams): Promise<void> {
+        if (!await platformConfigurationService(log).isProductTelemetryEnabled({ platformId })) {
+            return
+        }
+        getPostHog()?.groupIdentify({
+            groupType: PLATFORM_GROUP_TYPE,
+            groupKey: platformId,
+            properties: {
+                ...pickPlatformGroupPii(properties),
+                plan: properties.plan,
+                createdAt: properties.createdAt,
+                deployment: getDeploymentKind(),
             },
         })
     },
@@ -75,22 +127,35 @@ export const telemetry = (log: FastifyBaseLogger) => ({
 })
 
 export function captureLicenseKeyEvent({ licenseKey, event, properties }: CaptureLicenseKeyEventParams): void {
-    getPostHog().capture({
+    getMeteringPostHog().capture({
         distinctId: licenseKey,
         event,
         properties,
     })
 }
 export async function flushLicenseKeyPostHogEvents(): Promise<void> {
-    if (posthogInstance !== null) {
-        await posthogInstance.flush()
+    if (meteringPosthogInstance !== null) {
+        await meteringPosthogInstance.flush()
     }
 }
 
-export async function shutdownTelemetry(): Promise<void> {
-    if (posthogInstance) {
-        await posthogInstance.shutdown()
+export function instrumentMcpServer({ server, userId, platformId }: InstrumentMcpServerParams): void {
+    const projectToken = posthogConfig.projectToken()
+    if (system.getEdition() !== ApEdition.CLOUD || isNil(projectToken)) {
+        return
     }
+    mcpPosthogInstance ??= new PostHog(projectToken, { host: posthogConfig.host })
+    instrument(server, mcpPosthogInstance, {
+        identify: isNil(userId) ? null : { distinctId: userId, groups: isNil(platformId) ? undefined : { [PLATFORM_GROUP_TYPE]: platformId } },
+        context: false,
+        captureModel: false,
+        enableConversationId: false,
+        beforeSend: (event) => ({ ...event, properties: omit(event.properties, ['$mcp_response']) }),
+    })
+}
+
+export async function shutdownTelemetry(): Promise<void> {
+    await Promise.all([posthogInstance?.shutdown(), meteringPosthogInstance?.shutdown(), mcpPosthogInstance?.shutdown()])
 }
 
 const DEDUPE_MAX_ENTRIES = 50_000
@@ -114,6 +179,10 @@ async function captureUserEvent({ userId, platformId, event, log }: CaptureUserE
     if (isCloudOnlyTelemetryEvent(event.name) && system.getEdition() !== ApEdition.CLOUD) {
         return
     }
+    const posthog = getPostHog()
+    if (isNil(posthog)) {
+        return
+    }
     const payloadEvent = {
         distinctId: userId,
         event: event.name,
@@ -125,7 +194,7 @@ async function captureUserEvent({ userId, platformId, event, log }: CaptureUserE
         ...spreadIfDefined('groups', isNil(platformId) ? null : { platform: platformId }),
     }
     log.info(payloadEvent, '[Telemetry#captureUserEvent] sending event')
-    getPostHog().capture(payloadEvent)
+    posthog.capture(payloadEvent)
 }
 
 async function getMetadata() {
@@ -135,9 +204,29 @@ async function getMetadata() {
         activepiecesVersion: currentVersion,
         activepiecesEnvironment: system.get(AppSystemProp.ENVIRONMENT),
         activepiecesEdition: edition,
+        deployment: getDeploymentKind(),
         source_site: 'product',
     }
 }
+
+function pickPlatformGroupPii(properties: PlatformGroupProperties): { name?: string } {
+    if (system.getEdition() !== ApEdition.CLOUD) {
+        return {}
+    }
+    return { name: properties.name }
+}
+
+function getDeploymentKind(): DeploymentKind {
+    if (system.getEdition() === ApEdition.CLOUD) {
+        return DeploymentKind.CLOUD
+    }
+    if (system.get(AppSystemProp.ENVIRONMENT) === ApEnvironment.DEVELOPMENT) {
+        return DeploymentKind.DEV
+    }
+    return DeploymentKind.SELF_HOSTED
+}
+
+const PLATFORM_GROUP_TYPE = 'platform'
 
 export enum LicenseKeyPostHogEvents {
     AI_USAGE_PER_RUN = 'ai_usage_per_run',
@@ -221,6 +310,30 @@ type IdentifyParams = {
     projectId?: ProjectId
 }
 
+type IdentifySignUpParams = {
+    userId: UserId
+    platformId: string
+    method: SignUpMethod
+    attribution: AttributionParams | undefined
+}
+
+type AliasIdentityParams = {
+    identityId: string
+    userId: UserId
+    platformId: string
+}
+
+export type PlatformGroupProperties = {
+    name: string
+    plan: string | null
+    createdAt: string
+}
+
+type IdentifyPlatformGroupParams = {
+    platformId: string
+    properties: PlatformGroupProperties
+}
+
 type TrackPlatformParams = {
     platformId: string
     event: TelemetryEvent
@@ -248,4 +361,10 @@ type CaptureUserEventParams = {
     platformId: string | null
     event: TelemetryEvent
     log: FastifyBaseLogger
+}
+
+type InstrumentMcpServerParams = {
+    server: McpServer
+    userId?: string
+    platformId?: string
 }

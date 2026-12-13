@@ -1,14 +1,15 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 
 const WEBHOOK_TRIGGER_KEY = 'zendesk_ticket_action_webhook';
 
@@ -30,15 +31,19 @@ export const newActionOnTicket = createTrigger({
   name: 'new_action_on_ticket',
   classification: 'READ',
   displayName: 'New Action on Ticket',
-  description: 'Fires when the specified ticket updates. Requires a Zendesk Trigger with Notify active webhook.',
+  description: 'Fires when one specific ticket is updated.',
   aiMetadata: {
     description: 'Fires when any update or activity (comment, field change, etc.) occurs on one specific ticket, delivered via a registered webhook. The target ticket ID to monitor is required; updates to all other tickets are ignored. Requires a Zendesk Trigger configured to notify the active webhook.',
   },
   auth: zendeskAuth,
   props: {
+    setup: Property.MarkDown({
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket is updated. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces Ticket Action Webhook**, and send a JSON body with a `ticket` object whose `id` is the `ticket.id` placeholder without quotes, so it arrives as a number.",
+      variant: MarkdownVariant.INFO,
+    }),
     ticket_id: Property.Number({
       displayName: 'Ticket ID',
-      description: 'The specific ticket ID to monitor for actions/events.',
+      description: "Find it in the ticket's URL in Zendesk.",
       required: true,
     }),
   },
@@ -121,16 +126,12 @@ export const newActionOnTicket = createTrigger({
       const response = await httpClient.sendRequest<{
         webhook: { id: string };
       }>({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks`,
+        url: `${getZendeskBaseUrl(authentication)}/webhooks`,
         method: HttpMethod.POST,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           webhook: {
             name: `Activepieces Ticket Action Webhook - ${Date.now()}`,
@@ -156,13 +157,9 @@ export const newActionOnTicket = createTrigger({
     if (webhookId) {
       try {
         await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks/${webhookId}`,
+          url: `${getZendeskBaseUrl(authentication)}/webhooks/${webhookId}`,
           method: HttpMethod.DELETE,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
       } catch (error) {
         console.warn(`Warning: Failed to delete webhook ${webhookId}:`, (error as Error).message);

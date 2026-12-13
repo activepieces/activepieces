@@ -4,10 +4,29 @@ import {
   PiecePropValueSchema,
   Property,
 } from '@activepieces/pieces-framework';
-import { gristAuth } from '../..';
+import { gristAuth } from '../auth';
 import { GristAPIClient } from './helpers';
 
 export const commonProps = {
+  org_id_text: Property.ShortText({
+    displayName: 'Organization ID',
+    description:
+      'Numeric org ID or subdomain from **List Organizations**. Use `current` for the site in the connection domain.',
+    required: false,
+    defaultValue: 'current',
+  }),
+  document_id_text: Property.ShortText({
+    displayName: 'Document ID',
+    description:
+      'The Grist document ID (a string like `kRosSWLjYzm7iaHwV6XnXM`). Get it from the **List Workspaces** action.',
+    required: true,
+  }),
+  table_id_text: Property.ShortText({
+    displayName: 'Table ID',
+    description:
+      'The table ID, as returned by the **List Tables** action (for example `Table1`).',
+    required: true,
+  }),
   workspace_id: Property.Dropdown({
     displayName: 'Workspace',
     refreshers: [],
@@ -17,7 +36,7 @@ export const commonProps = {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account first.',
+          placeholder: 'Connect your Grist account first.',
           options: [],
         };
       }
@@ -48,10 +67,17 @@ export const commonProps = {
     required: true,
     auth: gristAuth,
     options: async ({ auth, workspace_id }) => {
-      if (!auth || !workspace_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select workspace.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!workspace_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a workspace first.',
           options: [],
         };
       }
@@ -84,10 +110,17 @@ export const commonProps = {
     required: true,
     auth: gristAuth,
     options: async ({ auth, document_id }) => {
-      if (!auth || !document_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select document.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!document_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a document first.',
           options: [],
         };
       }
@@ -150,7 +183,7 @@ export const commonProps = {
             case 'Attachments':
               fields[column.id] = Property.Array({
                 displayName: column.fields.label || column.id,
-                description: `Use the **Upload Attachments to Document** action and provide the attachment ID from the response.`,
+                description: 'Attachment IDs returned by the Upload Attachment to Document step.',
                 required: false,
               });
               break;
@@ -220,7 +253,7 @@ export const commonProps = {
                 fields[column.id] = Property.Array({
                   displayName: column.fields.label || column.id,
                   description: refTable
-                    ? `Please provide the row ID from the reference table ${refTable}.`
+                    ? `Row IDs of the linked records in the ${refTable} table.`
                     : '',
                   required: false,
                 });
@@ -229,7 +262,7 @@ export const commonProps = {
                 fields[column.id] = Property.Number({
                   displayName: column.fields.label || column.id,
                   description: refTable
-                    ? `Please provide the row ID from the reference table ${refTable}.`
+                    ? `Row ID of the linked record in the ${refTable} table.`
                     : '',
                   required: false,
                 });
@@ -244,15 +277,21 @@ export const commonProps = {
   }),
   readiness_column: Property.Dropdown({
     displayName: 'Readiness Column',
-    description: `A toggle (boolean) column which is True when the record is ready. The trigger will only be activated when that record becomes ready.Please follow [guideline](https://support.getgrist.com/integrators/#readiness-column) to create readiness column in table.`,
     refreshers: ['document_id', 'table_id'],
     required: false,
     auth: gristAuth,
     options: async ({ auth, document_id, table_id }) => {
-      if (!auth || !document_id || !table_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect account and select document.',
+          placeholder: 'Connect your Grist account first.',
+          options: [],
+        };
+      }
+      if (!document_id || !table_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a table first.',
           options: [],
         };
       }
@@ -272,7 +311,7 @@ export const commonProps = {
       const options: DropdownOption<string>[] = [];
       for (const column of response.columns) {
         if (column.fields.type === 'Bool') {
-          options.push({ value: column.id, label: column.fields.label });
+          options.push({ value: column.id, label: column.fields.label || column.id });
         }
       }
       return {

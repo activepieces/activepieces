@@ -1,4 +1,4 @@
-import { AIProviderName } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, AiChargeBasis, AIProviderName, AiProviderCredentials, AiProviderKeyStatus, ProviderOutcomeSignal } from '@activepieces/core-utils'
 import { AgentPieceToolMetadata, PiecePackage } from '@activepieces/core-piece-types'
 import { StreamStepProgress } from '../engine/engine-operation'
 import { GetFlowVersionForWorkerRequest, UploadRunLogsRequest } from '../engine/requests'
@@ -7,7 +7,7 @@ import { SourceCode } from '../flows/actions/action'
 import { FlowVersion, FlowVersionState } from '../flows/flow-version'
 import { TriggerRunStatus } from '../flows/triggers/trigger-run'
 import { AgentEvent } from './agent-events'
-import { AgentPromptOverride, AgentRunSource, PersonalizationScope } from './job-data'
+import { AdminPageContext, AgentPromptOverride, ResourcePageContext, AgentRunSource, PersonalizationScope } from './job-data'
 import { ConsumeJobRequest, ConsumeJobResponse, WorkerMachineHealthcheckRequest } from './index'
 
 export type SubmitPayloadsRequest = {
@@ -19,6 +19,7 @@ export type SubmitPayloadsRequest = {
     streamStepProgress: StreamStepProgress
     parentRunId?: string
     failParentOnFailure?: boolean
+    reservedRunId?: string
 }
 
 export type SavePayloadRequest = {
@@ -85,16 +86,29 @@ export type WorkerToApiContract = {
     uploadFlowBundle(input: UploadFlowBundleRequest): Promise<void>
     recordTriggerRun(input: RecordTriggerRunRequest): Promise<void>
     extendLock(input: { jobId: string, token: string, queueName: string }): Promise<void>
+    beginShutdown(): Promise<void>
     disableFlow(input: DisableFlowRequest): Promise<void>
     sendAgentEvent(input: SendAgentEventRequest): Promise<void>
     getAgentConfig(input: GetAgentConfigRequest): Promise<AgentConfigResponse>
     saveAgentMessages(input: SaveAgentMessagesRequest): Promise<void>
+    beginAgentTask(input: BeginAgentTaskRequest): Promise<BeginAgentTaskResponse>
+    finishAgentTask(input: FinishAgentTaskRequest): Promise<void>
     saveAgentFile(input: SaveAgentFileRequest): Promise<SaveAgentFileResponse>
+    readAgentFile(input: ReadAgentFileRequest): Promise<ReadFlowStepFileResponse>
     updateAgentProgress(input: UpdateAgentProgressRequest): Promise<void>
     heartbeatAgentConversation(input: HeartbeatAgentConversationRequest): Promise<void>
+    agentCreditsLeft(input: AgentCreditsLeftRequest): Promise<number | null>
     updateProjectContext(input: UpdateProjectContextRequest): Promise<void>
     executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse>
     resumeFlowStep(input: ResumeFlowStepRequest): Promise<void>
+    resolveAiProvider(input: ResolveAiProviderRequest): Promise<ResolveAiProviderResponse>
+    resolveAiModelCandidates(input: ResolveAiModelCandidatesRequest): Promise<ResolveAiModelCandidatesResponse>
+    reportAiKeyOutcome(input: ReportAiKeyOutcomeRequest): Promise<void>
+    resolveEventDestinationHeaders(input: ResolveEventDestinationHeadersRequest): Promise<ResolveEventDestinationHeadersResponse>
+    saveFlowStepFile(input: SaveFlowStepFileRequest): Promise<SaveFlowStepFileResponse>
+    readFlowStepFile(input: ReadFlowStepFileRequest): Promise<ReadFlowStepFileResponse>
+    reportAiUsage(input: ReportAiUsageRequest): Promise<void>
+    resumeAiStep(input: ResumeAiStepRequest): Promise<void>
     updateFlowStepProgress(input: UpdateFlowStepProgressRequest): Promise<void>
     executePieceTool(input: ExecutePieceToolRequest): Promise<ExecutePieceToolResponse>
     executeKnowledgeBaseTool(input: ExecuteKnowledgeBaseToolRequest): Promise<ExecuteKnowledgeBaseToolResponse>
@@ -123,11 +137,15 @@ export type GetAgentConfigRequest = {
     userId: string
     source?: AgentRunSource
     messageSource?: 'onboarding'
+    pageContext?: ResourcePageContext
+    adminPageContext?: AdminPageContext
     agentId?: string
     flowRunId?: string
+    waitpointId?: string
     projectId?: string | null
     userMessage: string
     modelName: string | null
+    modelTierId?: string
     files?: Array<{ name: string, mimeType: string, data: string }>
     promptOverride?: AgentPromptOverride
     dryRun?: boolean
@@ -136,7 +154,7 @@ export type GetAgentConfigRequest = {
 
 export type ResolvedAiToolConfig = {
     provider: string
-    apiKey: string
+    apiKey?: string
     config?: Record<string, unknown>
 }
 
@@ -147,25 +165,40 @@ export type AgentAiToolsConfig = {
 }
 
 export type AgentConfigResponse = {
-    provider: string
+    credentials: AiProviderCredentials
     providerConfigId: string
-    auth: Record<string, unknown>
-    providerConfig: Record<string, unknown>
     modelId: string
     fastModelId: string
+    imageModelId?: string
+    searchCredentials?: AiProviderCredentials
+    searchProviderConfigId?: string
+    searchModelId?: string
+    imageCredentials?: AiProviderCredentials
+    imageProviderConfigId?: string
+    agentId?: string
+    projectId?: string
     systemPrompt: string
     messages: unknown[]
     allMessages: unknown[]
     previousUiMessages: unknown[]
+    readsData?: boolean
     tier: { id: string, thinkingBudget: number, modelId: string }
     mcpCredentials: { mcpServerUrl: string, mcpToken: string } | null
     projects: Array<{ id: string, displayName: string, type: string }>
     guides: Record<string, string>
+    taskSystemPrompt?: string
     aiTools: AgentAiToolsConfig
     emailEnabled: boolean
     agentsAvailable: boolean
     userEmail: string
     source: AgentRunSource
+    platformTier?: { id: string, name: string }
+    candidates?: AgentModelCandidate[]
+    fastCandidate?: AgentModelCandidate
+}
+
+export type AgentModelCandidate = AiModelCandidate & {
+    thinkingBudget: number
 }
 
 export type SaveAgentMessagesRequest = {
@@ -175,6 +208,37 @@ export type SaveAgentMessagesRequest = {
     uiMessages: unknown[]
     title?: string
     modelName?: string
+    answeredBy?: AgentTurnModel
+    failure?: { message: string, userMessage?: string }
+}
+
+export type BeginAgentTaskRequest = {
+    platformId: string
+    conversationId: string
+    title: string
+    taskId?: string
+}
+
+export type BeginAgentTaskResponse = {
+    taskId: string
+    claimId: string
+    messages: unknown[]
+}
+
+export type FinishAgentTaskRequest = {
+    platformId: string
+    conversationId: string
+    taskId: string
+    claimId: string
+    status: 'DONE' | 'BLOCKED' | 'FAILED'
+    messages: unknown[]
+    summary: string | null
+    artifacts: { type: string, id: string, name: string }[]
+}
+
+export type AgentTurnModel = {
+    provider: AIProviderName
+    modelId: string
 }
 
 export type SaveAgentFileRequest = {
@@ -186,6 +250,14 @@ export type SaveAgentFileRequest = {
     fileName?: string
 }
 
+export type ReadAgentFileRequest = {
+    platformId: string
+    projectId?: string
+    conversationId: string
+    fileId: string
+    markReadForRunId?: string
+}
+
 export type SaveAgentFileResponse = {
     fileId: string
     url: string
@@ -194,13 +266,27 @@ export type SaveAgentFileResponse = {
 export type UpdateAgentProgressRequest = {
     conversationId: string
     runId?: string
-    uiMessages: unknown[]
+    uiMessages?: unknown[]
     messages?: unknown[]
+    turn?: AgentProgressTurn
+}
+
+export type AgentProgressTurn = {
+    baseMessageCount: number
+    messages: unknown[]
+    baseUiMessageCount: number
+    uiMessages: unknown[]
 }
 
 export type HeartbeatAgentConversationRequest = {
     conversationId: string
     runId?: string
+}
+
+export type AgentCreditsLeftRequest = {
+    platformId: string
+    conversationId: string
+    pendingCredits: number
 }
 
 export type UpdateProjectContextRequest = {
@@ -229,6 +315,7 @@ export type ExecutePieceToolRequest = {
     instruction: string
     provider?: AIProviderName
     providerConfigId?: string
+    modelId: string
     piece: AgentPieceToolMetadata
 }
 
@@ -284,6 +371,7 @@ export type ResumeFlowStepRequest = {
 
 export type ExecuteAgentToolResponse = {
     result: unknown
+    cancelReason?: string
 }
 
 export type SendAgentEmailRequest = {
@@ -360,9 +448,7 @@ export type PersonalizationConfigResponse =
     | { claimed: false }
     | {
         claimed: true
-        provider: string
-        auth: Record<string, unknown>
-        providerConfig: Record<string, unknown>
+        credentials: AiProviderCredentials
         modelId: string
         fastModelId: string
         user: { firstName: string, lastName: string, email: string }
@@ -408,6 +494,118 @@ export type SendPersonalizationProgressRequest = {
     researchToken: string | null
     phase: string
     message: string
+}
+
+export type ResolveAiProviderRequest = {
+    projectId: string
+    platformId: string
+    provider: AIProviderName
+    providerConfigId?: string
+    modelId?: string
+}
+
+export type ResolveAiProviderResponse = AiProviderCredentials & {
+    providerConfigId: string
+}
+
+export type ResolveAiModelCandidatesRequest = {
+    projectId: string
+    platformId: string
+    modelTierId: string
+}
+
+export type AiModelCandidate = ResolveAiProviderResponse & {
+    modelId: string
+    status: AiProviderKeyStatus
+}
+
+export type ResolveAiModelCandidatesResponse = {
+    tierName: string
+    candidates: AiModelCandidate[]
+}
+
+export type ReportAiKeyOutcomeRequest = {
+    platformId: string
+    providerConfigId: string
+    signal: ProviderOutcomeSignal
+}
+
+export type ResolveEventDestinationHeadersRequest = {
+    platformId: string
+    destinationId: string
+    destinationUrl: string
+}
+
+export type ResolveEventDestinationHeadersResponse = {
+    headers: Record<string, string>
+} | null
+
+export type SaveFlowStepFileRequest = {
+    projectId: string
+    platformId: string
+    flowRunId: string
+    data: Buffer
+    fileName: string
+}
+
+export type ReportAiUsageRequest = {
+    billing: ActivepiecesAiBilling
+    provider: AIProviderName
+    providerConfigId?: string
+    modelId: string
+    idempotencyKey: string
+    usage: AiUsageCharge
+    toolCalls?: number
+    generationId?: string
+    inputTokens?: number
+    outputTokens?: number
+    cacheReadTokens?: number
+    cacheWriteTokens?: number
+    reasoningTokens?: number
+    observedCostUsd?: number
+    requestId?: string
+    flowRun?: AiUsageFlowRunContext
+    chat?: AiUsageChatContext
+}
+
+export type AiUsageFlowRunContext = {
+    flowId: string
+    flowRunId: string
+}
+
+export type AiUsageChatContext = {
+    userId: string
+    turnIndex: number
+    tier: string
+}
+
+export type AiUsageCharge =
+    | { type: AiChargeBasis.PROVIDER_REPORTED_COST, costUsd: number }
+    | { type: AiChargeBasis.FIXED_CREDITS, credits: number }
+    | { type: AiChargeBasis.USAGE_ONLY }
+
+export type ReadFlowStepFileRequest = {
+    projectId: string
+    platformId: string
+    fileId: string
+}
+
+export type ReadFlowStepFileResponse = {
+    data: Buffer
+    mimeType?: string
+    fileName?: string
+}
+
+export type SaveFlowStepFileResponse = {
+    fileId: string
+    url: string
+}
+
+export type ResumeAiStepRequest = {
+    projectId: string
+    flowRunId: string
+    waitpointId: string
+    output: unknown
 }
 
 export const LONG_RUNNING_RPC_METHODS: readonly string[] = [

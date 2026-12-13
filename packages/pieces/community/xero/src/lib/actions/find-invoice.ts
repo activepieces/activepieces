@@ -7,10 +7,13 @@ import {
 } from '@activepieces/pieces-common';
 import { xeroAuth } from '../..';
 import { props } from '../common/props';
+import { xeroInput } from '../common/client';
+import { xeroOutputSchemas } from '../output-schemas';
 
 export const xeroFindInvoice = createAction({
   auth: xeroAuth,
   name: 'xero_find_invoice',
+  classification: 'SEARCH',
   displayName: 'Find Invoice',
   description: 'Finds an invoice by number or reference.',
   audience: 'both',
@@ -19,16 +22,27 @@ export const xeroFindInvoice = createAction({
       'Look up Xero invoices by exact invoice number, exact reference, or a fuzzy search term, optionally filtered to sales invoices (ACCREC) or bills (ACCPAY). Read-only and idempotent; use it to resolve an invoice ID before recording a payment, sending, or allocating a credit note. The search-term mode matches invoice number or reference more loosely than the exact modes.',
     idempotent: true,
   },
+  outputSchema: xeroOutputSchemas.invoiceEnvelope,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['tenant_id', 'search_by', 'value', 'type_filter', 'summary_only', 'page'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     search_by: Property.StaticDropdown({
       displayName: 'Search By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Invoice Number (exact)', value: 'INVOICE_NUMBER' },
-          { label: 'Reference (exact)', value: 'REFERENCE' },
-          { label: 'Search Term (InvoiceNumber/Reference)', value: 'SEARCH_TERM' },
+          { label: 'Number', value: 'INVOICE_NUMBER', description: 'Exact match', icon: 'file' },
+          { label: 'Reference', value: 'REFERENCE', description: 'Exact match', icon: 'tag' },
+          { label: 'Search Term', value: 'SEARCH_TERM', description: 'Broad search', icon: 'filter' },
         ],
       },
       defaultValue: 'INVOICE_NUMBER',
@@ -40,20 +54,26 @@ export const xeroFindInvoice = createAction({
     }),
     type_filter: Property.StaticDropdown({
       displayName: 'Type Filter',
+      description: 'Empty: both.',
       required: false,
       options: {
         options: [
-          { label: 'Sales Invoice (ACCREC)', value: 'ACCREC' },
-          { label: 'Bill (ACCPAY)', value: 'ACCPAY' },
+          { label: 'Sales Invoice', value: 'ACCREC' },
+          { label: 'Bill', value: 'ACCPAY' },
         ],
       },
     }),
     summary_only: Property.Checkbox({
-      displayName: 'Summary Only (faster, lighter)',
+      displayName: 'Summary Only',
+      description: 'On: faster, without line items.',
       required: false,
       defaultValue: true,
     }),
-    page: Property.Number({ displayName: 'Page', required: false }),
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Page number, starting at 1.',
+      required: false,
+    }),
   },
   async run(context) {
     const { tenant_id, search_by, value, type_filter, summary_only, page } =
@@ -72,9 +92,9 @@ export const xeroFindInvoice = createAction({
     }
 
     if (search_by === 'INVOICE_NUMBER') {
-      whereClauses.push(`InvoiceNumber="${value.replace(/"/g, '\\"')}"`);
+      whereClauses.push(`InvoiceNumber=${xeroInput.whereString({ value })}`);
     } else if (search_by === 'REFERENCE') {
-      whereClauses.push(`Reference="${value.replace(/"/g, '\\"')}"`);
+      whereClauses.push(`Reference=${xeroInput.whereString({ value })}`);
     } else if (search_by === 'SEARCH_TERM') {
       params.push(`SearchTerm=${encodeURIComponent(value)}`);
     }

@@ -47,6 +47,7 @@ const truncateRaw = (value: string): string => {
 
 const HTML_DOC_REGEX = /^\s*(<!doctype\s+html|<html\b|<\?xml)/i
 const HTML_TAG_LIKE_REGEX = /<\s*(html|body|head|title|meta|p|div|span|h[1-6]|table|script|style)\b/i
+const TRUNCATED_FRIENDLY_ERROR_REGEX = /^\{\s*"__apErrorVersion"\s*:\s*\d+\s*,\s*"message"\s*:\s*("(?:[^"\\]|\\.)*")/
 
 const isLikelyMarkupBody = (value: string): boolean => {
     if (HTML_DOC_REGEX.test(value)) {
@@ -203,11 +204,12 @@ const extractResponseHttpDetails = (error: Record<string, unknown>): HttpDetails
 }
 
 const extractClientHttpDetails = (error: Record<string, unknown>): HttpDetails | null => {
-    const status = toHttpStatus(error['status'])
+    const thrownAsPlainValue = !(error instanceof Error)
+    const status = toHttpStatus(error['status']) ?? (thrownAsPlainValue ? toHttpStatus(error['statusCode']) : undefined)
     if (isNil(status)) {
         return null
     }
-    const responseBody = error['error'] ?? error['body']
+    const responseBody = error['error'] ?? error['body'] ?? (thrownAsPlainValue ? error['responseBody'] : undefined)
     const headersValue = error['headers']
     const headers = isObjectRecord(headersValue) ? headersValue : undefined
 
@@ -289,6 +291,10 @@ const readErrorMessage = (error: Record<string, unknown>): string => {
     if (stringified.length > 0 && stringified !== '[object Object]') {
         return stringified
     }
+    const nested = extractApiMessage(error['error'])
+    if (!isNil(nested)) {
+        return nested
+    }
     return 'Unknown error'
 }
 
@@ -364,6 +370,23 @@ export const tryParseFriendlyPieceError = (value: unknown): FriendlyPieceError |
     }
     const candidate = isString(value) ? safeJsonParse(value) : value
     return isFriendlyPieceError(candidate) ? candidate : null
+}
+
+export const friendlyPieceErrorMessage = (value: string | undefined): string | null => {
+    if (isNil(value) || value.length === 0) {
+        return null
+    }
+    const parsed = tryParseFriendlyPieceError(value)
+    if (!isNil(parsed)) {
+        return parsed.message
+    }
+    const recovered = TRUNCATED_FRIENDLY_ERROR_REGEX.exec(value)
+    if (isNil(recovered)) {
+        return value
+    }
+    const [, quoted] = recovered
+    const { data: unescaped, error } = tryCatchSync((): unknown => JSON.parse(quoted))
+    return isNil(error) && isString(unescaped) ? unescaped : value
 }
 
 type TraversalParams = {

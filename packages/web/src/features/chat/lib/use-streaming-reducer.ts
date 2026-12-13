@@ -5,6 +5,7 @@ import {
   AgentEventType,
   FileProducedEvent,
   ImageGeneratedEvent,
+  SubagentProgressEvent,
   ToolProgressEvent,
   WebsocketClientEvent,
 } from '@activepieces/shared';
@@ -16,6 +17,7 @@ import { chatDebug } from '@/lib/chat-debug-logger';
 
 import { ChatUIMessage } from './chat-types';
 import { chunkReducer, StreamingState } from './chunk-reducer';
+import { followAlong, RunContext } from './follow/follow-along';
 
 const THROTTLE_MS = 100;
 const STALE_CHECK_INTERVAL_MS = 15_000;
@@ -28,9 +30,11 @@ export function useStreamingReducer({
   onImageGenerated,
   onFileProduced,
   onBuildPlan,
+  onSubagentProgress,
   onStreamFinished,
   onStreamError,
   onStaleCheck,
+  onChunks,
 }: {
   onTitleUpdate: (title: string) => void;
   onToolProgress: (event: ToolProgressEvent) => void;
@@ -39,6 +43,7 @@ export function useStreamingReducer({
   onImageGenerated: (event: ImageGeneratedEvent) => void;
   onFileProduced: (event: FileProducedEvent) => void;
   onBuildPlan: (event: BuildPlanEvent) => void;
+  onSubagentProgress: (event: SubagentProgressEvent) => void;
   onStreamFinished: (conversationId: string) => void;
   onStreamError: (params: {
     conversationId: string;
@@ -46,6 +51,7 @@ export function useStreamingReducer({
     errorCode?: string;
   }) => void;
   onStaleCheck: (conversationId: string) => void;
+  onChunks?: (chunks: readonly unknown[]) => void;
 }) {
   const socket = useSocket();
 
@@ -61,9 +67,12 @@ export function useStreamingReducer({
   const chunkBufferRef = useRef<UIMessageChunk[]>([]);
   const throttleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
+  const followRunRef = useRef<RunContext | null>(null);
 
   const onTitleUpdateRef = useRef(onTitleUpdate);
   onTitleUpdateRef.current = onTitleUpdate;
+  const onChunksRef = useRef(onChunks);
+  onChunksRef.current = onChunks;
   const onToolProgressRef = useRef(onToolProgress);
   onToolProgressRef.current = onToolProgress;
   const onActionPreviewRef = useRef(onActionPreview);
@@ -76,6 +85,8 @@ export function useStreamingReducer({
   onFileProducedRef.current = onFileProduced;
   const onBuildPlanRef = useRef(onBuildPlan);
   onBuildPlanRef.current = onBuildPlan;
+  const onSubagentProgressRef = useRef(onSubagentProgress);
+  onSubagentProgressRef.current = onSubagentProgress;
   const onStreamFinishedRef = useRef(onStreamFinished);
   onStreamFinishedRef.current = onStreamFinished;
   const onStreamErrorRef = useRef(onStreamError);
@@ -135,6 +146,10 @@ export function useStreamingReducer({
     }
     chunkBufferRef.current = [];
     reducerStateRef.current = null;
+    if (followRunRef.current) {
+      followAlong.endRun(followRunRef.current);
+      followRunRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -254,6 +269,20 @@ export function useStreamingReducer({
           updatePhase('streaming');
           lastChunkTimeRef.current = Date.now();
           const chunks = Array.isArray(event.data) ? event.data : [event.data];
+          if (!followRunRef.current) {
+            const sentRunId = activeRunIdRef.current;
+            followRunRef.current = {
+              conversationId,
+              runId:
+                sentRunId ??
+                event.runId ??
+                `${conversationId}:${expectedGeneration}`,
+              attach: sentRunId ? 'sent' : 'resumed',
+            };
+            followAlong.startRun(followRunRef.current);
+          }
+          followAlong.onChunks(chunks);
+          onChunksRef.current?.(chunks);
           for (const chunk of chunks) {
             chunkBufferRef.current.push(chunk as UIMessageChunk);
           }
@@ -289,6 +318,12 @@ export function useStreamingReducer({
         } else if (event.type === AgentEventType.BUILD_PLAN) {
           lastChunkTimeRef.current = Date.now();
           onBuildPlanRef.current(event.data as BuildPlanEvent);
+        } else if (
+          event.type === AgentEventType.SUBAGENT_PROGRESS &&
+          isSubagentProgressEvent(event.data)
+        ) {
+          lastChunkTimeRef.current = Date.now();
+          onSubagentProgressRef.current(event.data);
         }
       };
 
@@ -366,3 +401,14 @@ type SocketEvent = {
 type StreamPhase = 'idle' | 'awaiting-stream' | 'streaming' | 'reconciling';
 
 export type { StreamPhase };
+
+function isSubagentProgressEvent(data: unknown): data is SubagentProgressEvent {
+  if (typeof data !== 'object' || data === null) return false;
+  return (
+    'toolCallId' in data &&
+    typeof data.toolCallId === 'string' &&
+    'data' in data &&
+    typeof data.data === 'object' &&
+    data.data !== null
+  );
+}

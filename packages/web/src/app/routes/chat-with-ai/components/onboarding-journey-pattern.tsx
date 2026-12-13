@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 export function OnboardingJourneyPattern() {
@@ -91,7 +92,7 @@ export function OnboardingJourneyPattern() {
         preserveAspectRatio="xMidYMax slice"
         fill="none"
         aria-hidden
-        className="h-full w-full text-foreground"
+        className="h-full w-full text-gray-12"
       >
         <defs>
           <pattern
@@ -116,7 +117,7 @@ export function OnboardingJourneyPattern() {
         <motion.g
           initial={reducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 1 }}
+          transition={{ duration: MOTION.move, ease: MOTION.easeOut }}
         >
           <rect
             width="900"
@@ -130,7 +131,7 @@ export function OnboardingJourneyPattern() {
 
       <div
         ref={lensRef}
-        className="absolute inset-0 opacity-0 transition-opacity duration-500"
+        className="absolute inset-0 opacity-0 transition-opacity duration-(--dur-move) ease-(--ease-ap-out)"
         style={{
           maskImage: LENS_MASK,
           WebkitMaskImage: LENS_MASK,
@@ -141,7 +142,7 @@ export function OnboardingJourneyPattern() {
           preserveAspectRatio="xMidYMax slice"
           fill="none"
           aria-hidden
-          className="h-full w-full text-primary"
+          className="h-full w-full text-accent-11"
         >
           <rect
             width="900"
@@ -181,10 +182,7 @@ function SceneSprite({ placement }: { placement: ScenePlacement }) {
         aria-hidden
         className={cn('size-full overflow-visible', scene.ink)}
       >
-        <g
-          className="ob-float"
-          style={{ animationDelay: `${scene.delayMs}ms` }}
-        >
+        <g style={{ animationDelay: `${scene.delayMs}ms` }}>
           {scene.paths.map((d, i) => (
             <path key={i} d={d} />
           ))}
@@ -254,12 +252,12 @@ function clamp({
 const LENS_MASK =
   'radial-gradient(circle 160px at var(--ob-mx, -300px) var(--ob-my, -300px), black 45%, transparent 100%)';
 
-const INK_BLUE = 'text-[#0078BF] dark:text-[#57ABE8]';
-const INK_TEAL = 'text-[#00838A] dark:text-[#35B5B0]';
-const INK_ORANGE = 'text-[#F0602F] dark:text-[#FF8E5E]';
-const INK_SUNFLOWER = 'text-[#D69A00] dark:text-[#F5B93D]';
-const INK_PINK = 'text-[#E3399B] dark:text-[#FF7AC1]';
-const INK_PURPLE = 'text-[#765BA7] dark:text-[#A98FD6]';
+const INK_BLUE = 'text-swatch-11-ink';
+const INK_TEAL = 'text-swatch-9-ink';
+const INK_ORANGE = 'text-swatch-5-ink';
+const INK_SUNFLOWER = 'text-swatch-6-ink';
+const INK_PINK = 'text-swatch-2-ink';
+const INK_PURPLE = 'text-swatch-1-ink';
 
 const JITTER = [
   { x: -0.3, y: 0.2 },

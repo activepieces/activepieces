@@ -10,6 +10,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -23,9 +25,11 @@ import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { templateUtils } from '@/features/flows';
 import { templatesApi } from '@/features/templates';
-import { api } from '@/lib/api';
+import { AdminControl, adminControl } from '@/lib/admin-control';
+
+import { readTemplateFile } from './read-template-file';
+import { templateErrors } from './template-errors';
 
 const UpdateFlowTemplateSchema = z.object({
   displayName: z.string().min(1, t('Name is required')),
@@ -48,6 +52,7 @@ export const UpdateTemplateDialog = ({
   template: Template;
 }) => {
   const [open, setOpen] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const form = useForm<UpdateFlowTemplateSchema>({
     defaultValues: {
       displayName: template.name,
@@ -90,12 +95,16 @@ export const UpdateTemplateDialog = ({
       onDone();
       setOpen(false);
     },
+    meta: {
+      success: (_: unknown, template: Template) => ({
+        verb: 'updated',
+        name: template.name,
+      }),
+    },
     onError: (error) => {
-      if (api.isError(error)) {
-        form.setError('template', {
-          message: error.message,
-        });
-      }
+      form.setError('root.serverError', {
+        message: templateErrors.reason(error),
+      });
     },
   });
 
@@ -114,7 +123,7 @@ export const UpdateTemplateDialog = ({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
           <DialogTitle>{t('Update Template')}</DialogTitle>
         </DialogHeader>
@@ -122,7 +131,7 @@ export const UpdateTemplateDialog = ({
           <form className="grid space-y-4" onSubmit={(e) => e.preventDefault()}>
             <FormField
               name="displayName"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="name" showRequiredIndicator>
                     {t('Name')}
@@ -131,8 +140,8 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     required
                     id="name"
+                    aria-invalid={!!fieldState.error}
                     placeholder={t('Template Name')}
-                    className="rounded-sm"
                   />
                   <FormMessage />
                 </FormItem>
@@ -147,7 +156,6 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     id="summary"
                     placeholder={t('Template Summary')}
-                    className="rounded-sm"
                   />
                   <FormMessage />
                 </FormItem>
@@ -163,7 +171,6 @@ export const UpdateTemplateDialog = ({
                     {...field}
                     required
                     id="description"
-                    className="rounded-sm"
                     placeholder={t('Template Description')}
                   />
 
@@ -181,7 +188,6 @@ export const UpdateTemplateDialog = ({
                     required
                     id="blogUrl"
                     placeholder={t('Template Blog URL')}
-                    className="rounded-sm"
                   />
                   <FormMessage />
                 </FormItem>
@@ -189,33 +195,40 @@ export const UpdateTemplateDialog = ({
             />
             <FormField
               name="template"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <FormItem className="grid space-y-2">
                   <Label htmlFor="template">{t('Template')}</Label>
                   <Input
+                    key={fileInputKey}
                     type="file"
                     accept=".json"
                     onChange={(e) => {
-                      e.target.files &&
-                        e.target.files[0].text().then((text) => {
-                          const flowTemplate = templateUtils.extractFlow(text);
-                          if (flowTemplate) {
-                            field.onChange(flowTemplate);
-                          } else {
-                            form.setError('template', {
-                              message: t('Invalid JSON'),
-                            });
-                          }
-                        });
+                      readTemplateFile(e.currentTarget.files, {
+                        onTemplate: (template) => {
+                          form.clearErrors('template');
+                          field.onChange(template);
+                        },
+                        onError: (message) => {
+                          setFileInputKey((key) => key + 1);
+                          form.resetField('template');
+                          form.setError('template', { message });
+                        },
+                      });
                     }}
                     id="template"
+                    aria-invalid={!!fieldState.error}
                     placeholder={t('Template')}
-                    className="rounded-sm"
                   />
                   <FormMessage />
                 </FormItem>
               )}
             />
+            {form.formState.errors.root?.serverError && (
+              <FailureAlert
+                title={t("Couldn't update template")}
+                reason={form.formState.errors.root.serverError.message}
+              />
+            )}
           </form>
         </Form>
         <DialogFooter>
@@ -230,6 +243,7 @@ export const UpdateTemplateDialog = ({
             {t('Cancel')}
           </Button>
           <Button
+            {...adminControl(AdminControl.TEMPLATES_EDIT_SUBMIT)}
             disabled={isPending}
             loading={isPending}
             onClick={(e) => {

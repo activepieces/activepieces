@@ -11,14 +11,16 @@ import { props } from '../common/props';
 export const xeroSendInvoiceEmail = createAction({
   auth: xeroAuth,
   name: 'xero_send_invoice_email',
+  classification: 'WRITE',
   displayName: 'Send Sales Invoice by Email',
-  description: 'Sends a sales invoice via email to a contact.',
+  description: 'Emails a sales invoice to its contact from Xero.',
   audience: 'both',
   aiMetadata: {
     description:
       'Email an existing sales invoice to its contact via Xero, using the contact email and branding already on the invoice. Pick this to deliver an invoice that is created and ready to send. Not idempotent: each call sends the email again; the invoice must already exist and be in a sendable state.',
     idempotent: false,
   },
+  propertyGroups: [{ key: 'invoice', display: 'section', label: 'Invoice', icon: 'send', props: ['tenant_id', 'invoice_id'] }],
   props: {
     tenant_id: props.tenant_id,
     invoice_id: props.sales_invoice_id(true),

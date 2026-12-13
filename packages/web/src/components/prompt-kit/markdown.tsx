@@ -6,18 +6,14 @@ import remarkGfm from 'remark-gfm';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { cn } from '@/lib/utils';
 
+import { AppLink } from './app-link';
 import { CodeBlock, CodeBlockCode, CodeBlockGroup } from './code-block';
+import { markdownTextUtils } from './markdown-text-utils';
 import { Source } from './source';
 
 function normalizeMarkdownSpacing(markdown: string): string {
-  let text = markdown;
-
-  // Ensure headings have a blank line before them (fixes "text\n## Heading" streaming artifact).
-  // Uses multiline flag so ^ matches after every \n; only touches lines that start with #.
-  text = text.replace(/^(#{1,6}\s)/gm, '\n$1');
-
   // Ensure blank lines between non-empty content lines (except inside tables/code/lists)
-  const lines = text.split('\n');
+  const lines = markdown.split('\n');
   const result: string[] = [];
   let inCodeBlock = false;
 
@@ -53,7 +49,14 @@ function normalizeMarkdownSpacing(markdown: string): string {
       /^\s*[-*+]\s/.test(prevLine) ||
       /^\s*\d+[.)]\s/.test(prevLine);
 
-    if (i > 0 && prevLine !== '' && trimmed !== '' && !prevIsTableOrList) {
+    const isHeading = /^#{1,6}\s/.test(line);
+
+    if (
+      i > 0 &&
+      prevLine !== '' &&
+      trimmed !== '' &&
+      (!prevIsTableOrList || isHeading)
+    ) {
       result.push('');
     }
 
@@ -151,8 +154,8 @@ function MarkdownComponent({
         '[&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
         '[&_li>p]:my-0 [&_li_ul]:my-1.5 [&_li_ol]:my-1.5',
         '[&_pre]:overflow-x-auto [&_pre]:max-w-full',
-        '[&_th]:text-left [&_th]:p-2.5 [&_th]:border-b [&_th]:border-border [&_th]:font-semibold',
-        '[&_td]:p-2.5 [&_td]:border-b [&_td]:border-border',
+        '[&_th]:text-left [&_th]:p-2.5 [&_th]:border-b [&_th]:border-gray-6 [&_th]:font-semibold',
+        '[&_td]:p-2.5 [&_td]:border-b [&_td]:border-gray-6',
         '[&_tr:last-child_td]:border-b-0',
         className,
       )}
@@ -207,14 +210,14 @@ const HEADING_CLASSES: Record<HeadingTag, string> = {
   h2: 'text-base font-semibold tracking-tight mt-5 first:mt-0 mb-2',
   h3: 'text-sm font-semibold mt-4 first:mt-0 mb-2',
   h4: 'text-sm font-semibold mt-4 first:mt-0 mb-1',
-  h5: 'text-sm font-semibold text-muted-foreground mt-3 first:mt-0 mb-1',
-  h6: 'text-xs font-semibold uppercase tracking-wide text-muted-foreground mt-3 first:mt-0 mb-1',
+  h5: 'text-sm font-semibold text-gray-11 mt-3 first:mt-0 mb-1',
+  h6: 'text-xs font-semibold text-gray-11 mt-3 first:mt-0 mb-1',
 };
 
 const INITIAL_COMPONENTS: Partial<Components> = {
   table: function TableComponent({ children }) {
     return (
-      <div className="my-4 overflow-hidden rounded-md border border-border">
+      <div className="my-4 overflow-hidden rounded-md border border-gray-6">
         <table className="w-full text-sm border-collapse">{children}</table>
       </div>
     );
@@ -235,7 +238,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   },
   blockquote: function BlockquoteComponent({ children }) {
     return (
-      <blockquote className="border-l-2 border-border pl-4 my-4 text-muted-foreground italic">
+      <blockquote className="border-l-2 border-gray-6 pl-4 my-4 text-gray-11 italic">
         {children}
       </blockquote>
     );
@@ -245,7 +248,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       return <div className="flex flex-wrap gap-1.5 my-2">{children}</div>;
     }
     return (
-      <ul className="list-disc pl-6 my-4 space-y-1.5 marker:text-muted-foreground">
+      <ul className="list-disc pl-6 my-4 space-y-1.5 marker:text-gray-11">
         {children}
       </ul>
     );
@@ -255,7 +258,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       return <div className="flex flex-wrap gap-1.5 my-2">{children}</div>;
     }
     return (
-      <ol className="list-decimal pl-6 my-4 space-y-1.5 marker:text-muted-foreground">
+      <ol className="list-decimal pl-6 my-4 space-y-1.5 marker:text-gray-11">
         {children}
       </ol>
     );
@@ -268,27 +271,35 @@ const INITIAL_COMPONENTS: Partial<Components> = {
   },
   a: function LinkComponent({ href, children }) {
     if (!href) return <>{children}</>;
-    const isWebUrl = href.startsWith('http://') || href.startsWith('https://');
-    const isSafeProtocol =
-      isWebUrl || href.startsWith('mailto:') || href.startsWith('tel:');
-    if (!isSafeProtocol) {
+    const link = markdownTextUtils.classifyLink({
+      href,
+      origin: window.location.origin,
+    });
+    if (link.kind === 'unsafe') {
       return <span>{children}</span>;
     }
-
-    const text = typeof children === 'string' ? children : '';
-    const isBareUrl =
-      isWebUrl && (text === '' || text === href || text.startsWith('http'));
+    const bare = isBareLink({ children, href });
+    if (link.kind === 'app') {
+      return (
+        <AppLink route={link.route} bare={bare}>
+          {children}
+        </AppLink>
+      );
+    }
+    const isWebUrl = link.kind === 'external';
+    const target = isWebUrl ? link.href : href;
+    const isBareUrl = isWebUrl && bare;
 
     if (isBareUrl) {
-      return <Source href={href} />;
+      return <Source href={target} />;
     }
 
     return (
       <a
-        href={href}
+        href={target}
         target={isWebUrl ? '_blank' : undefined}
         rel={isWebUrl ? 'noopener noreferrer' : undefined}
-        className="text-primary underline underline-offset-2 hover:text-primary/80 transition-colors"
+        className="text-accent-11 underline underline-offset-2 hover:text-accent-11/80 transition-colors duration-(--dur-micro) ease-[ease]"
       >
         {children}
       </a>
@@ -303,7 +314,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       return (
         <span
           className={cn(
-            'bg-muted text-foreground rounded px-1.5 py-0.5 font-mono text-[0.85em]',
+            'bg-gray-3 text-gray-12 rounded-md px-1.5 py-0.5 font-mono text-[0.85em]',
             className,
           )}
           {...props}
@@ -319,11 +330,11 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     return (
       <CodeBlock className={className}>
         <CodeBlockGroup className="border-b px-3 py-1.5">
-          <span className="text-xs text-muted-foreground font-mono">
+          <span className="text-xs text-gray-11 font-mono">
             {language !== 'plaintext' ? language : ''}
           </span>
           <CopyButton
-            textToCopy={code}
+            value={code}
             withoutTooltip
             variant="ghost"
             className="h-6 w-6 p-0"
@@ -334,7 +345,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     );
   },
   hr: function HrComponent() {
-    return <hr className="my-6 border-t border-border/60" />;
+    return <hr className="my-6 border-t border-gray-6/60" />;
   },
   img: function ImgComponent({ src, alt }) {
     if (!src) return null;
@@ -342,7 +353,7 @@ const INITIAL_COMPONENTS: Partial<Components> = {
       <img
         src={src}
         alt={alt ?? ''}
-        className="my-4 max-w-full rounded-lg border border-border"
+        className="my-4 max-w-full rounded-xl border border-gray-6"
       />
     );
   },
@@ -350,6 +361,18 @@ const INITIAL_COMPONENTS: Partial<Components> = {
     return <>{children}</>;
   },
 };
+
+function isBareLink({
+  children,
+  href,
+}: {
+  children: React.ReactNode;
+  href: string;
+}): boolean {
+  if (children === null || children === undefined) return true;
+  if (typeof children !== 'string') return false;
+  return children === '' || children === href || children.startsWith('http');
+}
 
 type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 

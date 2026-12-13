@@ -1,6 +1,6 @@
-import { AIProviderName, apId, assertNotNullOrUndefined, ProjectRole, RoleType } from '@activepieces/core-utils'
+import { AIProviderName, apId, assertNotNullOrUndefined, isNil, ProjectRole, RoleType } from '@activepieces/core-utils'
 import { LATEST_CONTEXT_VERSION, PieceMetadata } from '@activepieces/pieces-framework'
-import { AIProvider, ApiKey, AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, ApplicationEvent, ApplicationEventName, Cell, ColorName, EventDestinationScope, Field, FieldType, File, FileCompression, FileLocation, FileType, Flow, FlowOperationStatus, FlowRun, FlowRunStatus, FlowStatus, FlowTriggerType, FlowVersion, FlowVersionState, Folder, GitBranchType, GitRepo, InvitationStatus, InvitationType, KeyAlgorithm, LATEST_FLOW_SCHEMA_VERSION, OAuthApp, OtpModel, OtpState, OtpType, PackageType, PiecesFilterType, PieceType, Platform, PlatformPlan, PlatformRole, Project, ProjectIcon, ProjectMember, ProjectPlan, ProjectRelease, ProjectReleaseType, ProjectType, Record, RunEnvironment, SigningKey, Table, Template, TemplateStatus, TemplateType, User, UserIdentity, UserIdentityProvider, UserInvitation, UserStatus } from '@activepieces/shared'
+import { AIProvider, ApiKey, AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, ApplicationEvent, ApplicationEventName, Cell, ColorName, EventDestinationFormat, EventDestinationScope, Field, FieldType, File, FileCompression, FileLocation, FileType, Flow, FlowOperationStatus, FlowRun, FlowRunStatus, FlowStatus, FlowTriggerType, FlowVersion, FlowVersionState, Folder, GitBranchType, GitRepo, InvitationStatus, InvitationType, KeyAlgorithm, LATEST_FLOW_SCHEMA_VERSION, OAuthApp, OtpModel, OtpState, OtpType, PackageType, PiecesFilterType, PieceTrigger, PieceType, Platform, PlatformPlan, PlatformRole, Project, ProjectIcon, ProjectMember, ProjectPlan, ProjectRelease, ProjectReleaseType, ProjectType, Record, RunEnvironment, SigningKey, SsoProviderProtocol, SsoProviderStatus, Table, Template, TemplateStatus, TemplateType, User, UserIdentity, UserIdentityProvider, UserInvitation, UserStatus } from '@activepieces/shared'
 import { faker } from '@faker-js/faker'
 import bcrypt from 'bcrypt'
 import dayjs from 'dayjs'
@@ -10,6 +10,7 @@ import { databaseConnection } from '../../../src/app/database/database-connectio
 import { generateApiKey } from '../../../src/app/ee/api-keys/api-key-service'
 import { OAuthAppWithEncryptedSecret } from '../../../src/app/ee/oauth-apps/oauth-app.entity'
 import { PlatformPlanEntity } from '../../../src/app/ee/platform/platform-plan/platform-plan.entity'
+import { StoredEventDestinationHeaders } from '../../../src/app/event-destinations/event-destinations.entity'
 import { encryptUtils } from '../../../src/app/helper/encryption'
 import { PieceMetadataSchema } from '../../../src/app/pieces/metadata/piece-metadata-entity'
 import { pieceMetadataService } from '../../../src/app/pieces/metadata/piece-metadata-service'
@@ -130,6 +131,8 @@ export const createMockProject = (project?: Partial<Project>): Project => {
         platformId: project?.platformId ?? apId(),
         externalId: project?.externalId ?? apId(),
         releasesEnabled: project?.releasesEnabled ?? false,
+        sensitive: project?.sensitive ?? false,
+        isDefault: project?.isDefault ?? false,
         notifyFlowOwnerOnFailure: project?.notifyFlowOwnerOnFailure ?? false,
         metadata: project?.metadata ?? null,
         type: project?.type ?? ProjectType.TEAM,
@@ -171,6 +174,7 @@ export const createMockPlatformPlan = (platformPlan?: Partial<PlatformPlan>): Pl
         globalConnectionsEnabled: platformPlan?.globalConnectionsEnabled ?? false,
         customRolesEnabled: platformPlan?.customRolesEnabled ?? false,
         managePiecesEnabled: platformPlan?.managePiecesEnabled ?? false,
+        customPiecesEnabled: platformPlan?.customPiecesEnabled ?? false,
         manageTemplatesEnabled: platformPlan?.manageTemplatesEnabled ?? false,
         customAppearanceEnabled: platformPlan?.customAppearanceEnabled ?? false,
         apiKeysEnabled: platformPlan?.apiKeysEnabled ?? false,
@@ -187,6 +191,7 @@ export const createMockPlatformPlan = (platformPlan?: Partial<PlatformPlan>): Pl
         plan: platformPlan?.plan,
         secretManagersEnabled: platformPlan?.secretManagersEnabled ?? false,
         scimEnabled: platformPlan?.scimEnabled ?? false,
+        multipleEmailDomainsEnabled: platformPlan?.multipleEmailDomainsEnabled ?? false,
         canary: platformPlan?.canary ?? false,
         customDomainsEnabled: false,
     }
@@ -214,6 +219,7 @@ export const createMockPlatform = (platform?: Partial<Platform>): Platform => {
         googleAuthEnabled: platform?.googleAuthEnabled ?? true,
         ssoDomain: platform?.ssoDomain ?? null,
         ssoDomainVerification: platform?.ssoDomainVerification ?? null,
+        auditLogRetentionDays: platform?.auditLogRetentionDays ?? null,
     }
 }
 
@@ -393,6 +399,7 @@ export const createMockFlowRun = (flowRun?: Partial<FlowRun>): FlowRun => {
         steps: {},
         failParentOnFailure: flowRun?.failParentOnFailure ?? false,
         parentRunId: flowRun?.parentRunId ?? undefined,
+        parentWaitpointId: flowRun?.parentWaitpointId ?? undefined,
         flowVersionId: flowRun?.flowVersionId ?? apId(),
         flowVersion: flowRun?.flowVersion,
         logsFileId: flowRun?.logsFileId ?? null,
@@ -447,6 +454,21 @@ export const createMockFlowVersion = (
         backupFiles: flowVersion?.backupFiles ?? null,
     }
 }
+
+export const createMockPieceTrigger = ({ pieceName, triggerName }: { pieceName: string, triggerName: string }): PieceTrigger => ({
+    type: FlowTriggerType.PIECE,
+    name: 'trigger',
+    displayName: 'Trigger',
+    valid: true,
+    lastUpdatedDate: dayjs().toISOString(),
+    settings: {
+        pieceName,
+        pieceVersion: '0.0.1',
+        triggerName,
+        input: {},
+        propertySettings: {},
+    },
+})
 
 export const createMockConnection = (connection: Partial<AppConnection>, ownerId: string): AppConnection<AppConnectionType.SECRET_TEXT> => {
     return {
@@ -597,6 +619,8 @@ export const mockAndSaveBasicSetup = async (params?: MockBasicSetupParams): Prom
     })
 
     await databaseConnection().getRepository('platform').save(mockPlatform)
+    await saveEmailDomainOfMockPlatform(mockPlatform)
+    await saveSsoProviderOfMockPlatform(mockPlatform)
     const hasPlanTable = databaseConnection().hasMetadata(PlatformPlanEntity)
     if (hasPlanTable) {
         const mockPlatformPlan = createMockPlatformPlan({
@@ -627,6 +651,34 @@ export const mockAndSaveBasicSetup = async (params?: MockBasicSetupParams): Prom
         mockPlatform,
         mockProject,
     }
+}
+
+export const saveEmailDomainOfMockPlatform = async (platform: Platform): Promise<void> => {
+    if (isNil(platform.ssoDomain) || isNil(platform.ssoDomainVerification)) {
+        return
+    }
+    await databaseConnection().getRepository('email_domain').save({
+        id: apId(),
+        created: platform.ssoDomainVerification.createdAt,
+        platformId: platform.id,
+        domain: platform.ssoDomain.toLowerCase(),
+        verificationStatus: platform.ssoDomainVerification.status,
+        verificationRecordValue: platform.ssoDomainVerification.record.value,
+    })
+}
+
+export const saveSsoProviderOfMockPlatform = async (platform: Platform): Promise<void> => {
+    const saml = platform.federatedAuthProviders?.saml
+    if (isNil(saml)) {
+        return
+    }
+    await databaseConnection().getRepository('sso_provider').createQueryBuilder().insert().values({
+        id: apId(),
+        platformId: platform.id,
+        protocol: SsoProviderProtocol.SAML,
+        status: SsoProviderStatus.ENABLED,
+        config: { ...saml, spEntityId: 'Activepieces' },
+    }).orIgnore().execute()
 }
 
 type MockBasicSetupWithApiKey = MockBasicSetup & { mockApiKey: ApiKey & { value: string } }
@@ -707,6 +759,10 @@ export const createMockAIProvider = async (aiProvider?: MockAIProviderParams): P
         modelIds: aiProvider?.modelIds ?? [],
         projectScope: aiProvider?.projectScope ?? 'all',
         projectIds: aiProvider?.projectIds ?? [],
+        status: 'active',
+        statusReason: null,
+        statusUpdated: null,
+        statusVersion: 0,
     }
 
 }
@@ -735,6 +791,19 @@ export const mockPieceMetadata = async (mockLog: FastifyBaseLogger): Promise<Pie
     return mockPieceMetadata
 }
 
+export const createMockWaitpoint = (waitpoint?: Partial<MockWaitpoint>): MockWaitpoint => {
+    return {
+        id: waitpoint?.id ?? apId(),
+        flowRunId: waitpoint?.flowRunId ?? apId(),
+        projectId: waitpoint?.projectId ?? apId(),
+        stepName: waitpoint?.stepName ?? 'approval',
+        type: waitpoint?.type ?? 'WEBHOOK',
+        status: waitpoint?.status ?? 'PENDING',
+        httpRequestId: waitpoint?.httpRequestId ?? null,
+        workerHandlerId: waitpoint?.workerHandlerId ?? null,
+    }
+}
+
 export const createMockFolder = (folder?: Partial<Folder>): Folder => {
     return {
         id: folder?.id ?? apId(),
@@ -746,25 +815,7 @@ export const createMockFolder = (folder?: Partial<Folder>): Folder => {
     }
 }
 
-export const createMockEventDestination = (eventDestination?: Partial<{
-    id: string
-    created: string
-    updated: string
-    platformId: string
-    projectId: string | null
-    events: ApplicationEventName[]
-    url: string
-    scope: EventDestinationScope
-}>): {
-    id: string
-    created: string
-    updated: string
-    platformId: string
-    projectId: string | null
-    events: ApplicationEventName[]
-    url: string
-    scope: EventDestinationScope
-} => {
+export const createMockEventDestination = (eventDestination?: Partial<MockEventDestination>): MockEventDestination => {
     return {
         id: eventDestination?.id ?? apId(),
         created: eventDestination?.created ?? faker.date.recent().toISOString(),
@@ -774,7 +825,24 @@ export const createMockEventDestination = (eventDestination?: Partial<{
         events: eventDestination?.events ?? [faker.helpers.enumValue(ApplicationEventName)],
         url: eventDestination?.url ?? faker.internet.url(),
         scope: eventDestination?.scope ?? EventDestinationScope.PLATFORM,
+        enabled: eventDestination?.enabled ?? true,
+        headers: eventDestination?.headers ?? null,
+        format: eventDestination?.format ?? EventDestinationFormat.RAW,
     }
+}
+
+type MockEventDestination = {
+    id: string
+    created: string
+    updated: string
+    platformId: string
+    projectId: string | null
+    events: ApplicationEventName[]
+    url: string
+    scope: EventDestinationScope
+    enabled: boolean
+    headers: StoredEventDestinationHeaders | null
+    format: EventDestinationFormat
 }
 
 type CreateMockPlatformWithOwnerParams = {
@@ -802,4 +870,15 @@ type MockBasicSetupParams = {
     plan?: Partial<PlatformPlan>
     platform?: Partial<Platform>
     project?: Partial<Project>
+}
+
+export type MockWaitpoint = {
+    id: string
+    flowRunId: string
+    projectId: string
+    stepName: string
+    type: string
+    status: string
+    httpRequestId: string | null
+    workerHandlerId: string | null
 }

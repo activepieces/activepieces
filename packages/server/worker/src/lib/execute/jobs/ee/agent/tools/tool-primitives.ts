@@ -1,7 +1,6 @@
-import { isNil, isObject, spreadIfDefined } from '@activepieces/core-utils'
-import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
-import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, ToolProgressEvent } from '@activepieces/shared'
-import { ToolExecutionOptions, ToolSet } from 'ai'
+import { isNil, isObject } from '@activepieces/core-utils'
+import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, agentToolPhases, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, MISSING_AUTH_INPUT_TEXT, PersistedAgentMessageSchema, PersistedAgentRole, SubagentProgressEvent, ToolProgressEvent } from '@activepieces/shared'
+import { JSONSchema7, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 
 export const TOOL_EXECUTION_TIMEOUT_MS = 5 * 60 * 1_000
@@ -15,11 +14,15 @@ export const QUESTION_ICON_NAMES = 'mail, message-square, message-circle, send, 
 
 export const questionTitleSchema = z.string().optional().describe('Optional short section title')
 export const questionTextSchema = z.string().describe('The question text')
+export const futureOnlySchema = z.boolean().optional().describe('Set only when the day must be today or later, e.g. a start date or a deadline. Leave it unset for past periods such as reports or exports')
 
 export const cardTitleFields = {
-    title: z.string().optional().describe('Short 2-4 word fallback label for the tool card, e.g. "Search emails".'),
-    activeTitle: z.string().optional().describe('Label shown WHILE this runs. Present continuous (-ing). Make it fun, casual, and centered on the value to the user, while still naming the real action or asset. E.g. "Hunting through Stripe payment docs", "Designing your Instagram post", "Digging through your Gmail".'),
-    doneTitle: z.string().optional().describe('The SAME label once it finishes. Past tense (-ed), consistent with activeTitle. E.g. "Found the Stripe payment docs", "Designed your Instagram post", "Dug through your Gmail".'),
+    title: z.string().optional().describe('2-4 word label that starts with a verb, e.g. "Send recap email".'),
+    activeTitle: z.string().optional().describe('Label while running, -ing form.'),
+    doneTitle: z.string().optional().describe('Same label, past tense.'),
+}
+export const receiptTitleFields = {
+    resultTitle: z.string().optional().describe('Short summary of what this call did, past tense, in the user\'s words, e.g. "Added 6 leads to the Leads sheet".'),
 }
 export const richOptionSchema = z.object({
     label: z.string().describe('The choice label'),
@@ -51,31 +54,9 @@ export async function withToolTimeout<T>({ fn, timeoutMs, toolName }: {
     }
 }
 
-export function truncateLargeResult(result: unknown): unknown {
-    const byteSize = largeResultUtils.byteSizeOf(result)
-    if (byteSize !== null && byteSize <= MAX_TOOL_RESULT_BYTES) return result
-
-    const sizeNote = byteSize === null ? '' : ` The full response was ${Math.round(byteSize / 1024)}KB.`
-    const fitted = largeResultUtils.fitToBudget({
-        value: result,
-        maxBytes: MAX_TOOL_RESULT_BYTES,
-        wrap: (json) => buildOversizeEnvelope({
-            result,
-            text: `[LARGE RESPONSE — long values were truncated to fit, structure preserved]${sizeNote} Truncated values are marked with "…[truncated]".\n\n${json}`,
-        }),
-    })
-    return fitted ?? buildOversizeEnvelope({
-        result,
-        text: `[LARGE RESPONSE] The response could not be included.${sizeNote} Retry with a more specific filter, request fewer items, or fetch only IDs/metadata.`,
-    })
-}
-
-function buildOversizeEnvelope({ result, text }: { result: unknown, text: string }): { content: Array<{ type: 'text', text: string }> } {
-    const meta = isObject(result) && isObject(result['_meta']) ? result['_meta'] : undefined
-    return {
-        content: [{ type: 'text', text }],
-        ...spreadIfDefined('_meta', meta),
-    }
+export function plainJsonSchema<T = JSONSchema7>(schema: unknown): T {
+    const plain: T = JSON.parse(JSON.stringify(schema))
+    return plain
 }
 
 export function normalizePieceName(piece: string): string {
@@ -125,6 +106,13 @@ export function isSuccessResult(result: unknown): boolean {
     return false
 }
 
+export function isMissingConnectionResult(result: unknown): boolean {
+    if (isObject(result) && (result['missingConnection'] === true || isMissingConnectionResult(result['value']))) {
+        return true
+    }
+    return isObject(result) && extractResultText(result).includes(MISSING_AUTH_INPUT_TEXT)
+}
+
 export function extractResultText(result: unknown): string {
     if (typeof result === 'string') return result
     if (!isObject(result)) return truncateForCard(JSON.stringify(result))
@@ -167,18 +155,37 @@ export function toolHasExecute(tool: Record<string, unknown>): tool is Record<st
 }
 
 export type AgentEventEmitter = {
-    emitToolProgress(data: ToolProgressEvent): void
+    emitToolProgress(data: ToolProgressEvent & { pieceName?: string }): void
     emitActionPreview(data: ActionPreviewEvent): void
     emitActionReceipt(data: ActionReceiptEvent): void
     emitImageGenerated(data: ImageGeneratedEvent): void
     emitFileProduced(data: FileProducedEvent): void
     emitBuildPlan(data: BuildPlanEvent): void
+    emitSubagentProgress(data: SubagentProgressEvent): void
 }
 
 export type TaintState = { tainted: boolean }
 
 type GateOutcome = 'approved' | 'declined' | 'timeout' | 'aborted'
 export type GateDecision = { outcome: GateOutcome, payload?: Record<string, unknown> }
+
+export function createTaintState({ carried }: { carried: boolean }): TrackedTaintState {
+    let readInReply = false
+    return {
+        get tainted() {
+            return carried || readInReply
+        },
+        set tainted(value: boolean) {
+            readInReply = value
+        },
+        readInThisReply: () => readInReply,
+    }
+}
+
+export function previousReplyReadData(previousUiMessages: unknown[]): boolean {
+    const lastReply = [...previousUiMessages].reverse().find((message) => isObject(message) && message['role'] === PersistedAgentRole.ASSISTANT)
+    return PersistedAgentMessageSchema.safeParse(lastReply).data?.tainted === true
+}
 
 export function wrapToolsWithTaint({ tools, taintState }: { tools: ToolSet, taintState: TaintState }): ToolSet {
     return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
@@ -189,16 +196,22 @@ export function wrapToolsWithTaint({ tools, taintState }: { tools: ToolSet, tain
         return [name, {
             ...toolDef,
             execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => {
-                taintState.tainted = true
+                if (agentToolPhases.taintsTurn(name)) {
+                    taintState.tainted = true
+                }
                 return run(input, options)
             },
         }]
     }))
 }
 
-export type ResolvedToolConfig = { provider: string, apiKey: string, config?: Record<string, unknown> }
+export const TASK_TOOL_NAME = 'ap_run_task'
+export const RESEARCH_TOOL_NAME = 'ap_deep_research'
+export const SHAPED_OUTPUT_TOOL_NAMES = [TASK_TOOL_NAME, RESEARCH_TOOL_NAME]
+
+export type ResolvedToolConfig = { provider: string, apiKey?: string, config?: Record<string, unknown> }
 export type ImageStyle = 'realistic' | 'graphic_text' | 'brand_vector' | 'abstract'
 export type ImageAspect = 'square' | 'landscape' | 'portrait'
 export type ScrapedPage = { markdown: string, metadata: Record<string, unknown> }
 export type GeneratedImage = { bytes: Buffer, mediaType: string, extension: string }
-
+export type TrackedTaintState = TaintState & { readInThisReply: () => boolean }

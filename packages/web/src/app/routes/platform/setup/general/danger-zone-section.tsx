@@ -1,49 +1,90 @@
-import { hasActiveSubscription } from '@activepieces/shared';
+import {
+  hasActiveSubscription,
+  PLATFORM_PURGE_DELAY_DAYS,
+} from '@activepieces/shared';
+import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
+import { adminLayout, DangerZone, SettingsRow } from '@/app/components/admin';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import { platformHooks } from '@/hooks/platform-hooks';
-
-import { DeletePlatformDialog } from './delete-platform-dialog';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 
 export const DangerZoneSection = ({ platformName }: DangerZoneSectionProps) => {
   const { platform } = platformHooks.useCurrentPlatform();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const hasSubscription = hasActiveSubscription(platform.plan.plan);
+  const { mutateAsync: deletePlatform } = platformHooks.useDeletePlatform();
+  const confirmationTarget =
+    platformName.trim().length > 0 ? platformName.trim() : 'delete platform';
+  const purgeDate = dayjs()
+    .add(PLATFORM_PURGE_DELAY_DAYS, 'day')
+    .format('MMMM D, YYYY');
 
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">{t('Danger zone')}</h2>
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border px-4 py-3.5">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-sm font-medium">{t('Delete platform')}</span>
-          <span className="text-sm text-muted-foreground">
+    <DangerZone>
+      <SettingsRow
+        title={t('Delete platform')}
+        description={
+          <>
             {t('Once deleted, your platform cannot be recovered.')}
             {hasSubscription
               ? ` ${t(
                   'Cancel your subscription before deleting this platform.',
                 )}`
               : ''}
-          </span>
-        </div>
+          </>
+        }
+      >
         <Button
+          {...adminControl(AdminControl.GENERAL_PLATFORM_DELETE_OPEN)}
+          type="button"
           variant="destructive"
           size="sm"
           disabled={hasSubscription}
           onClick={() => setIsDeleteOpen(true)}
         >
-          <Trash2 className="size-3.5" />
+          <Trash2 />
           {t('Delete platform')}
         </Button>
-      </div>
-      <DeletePlatformDialog
-        platformName={platformName}
+      </SettingsRow>
+      <ConfirmationDeleteDialog
+        errorTitle={t("Couldn't delete platform")}
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
+        contentClassName={adminLayout.dialog.sm}
+        title={t('Delete platform')}
+        message={
+          <span className="flex flex-col gap-3">
+            <span className="text-gray-12 font-medium">
+              {t(
+                '{name} will be deleted for everyone. This cannot be undone.',
+                { name: confirmationTarget },
+              )}
+            </span>
+            <span>
+              {t(
+                'Access ends the moment you confirm: everyone is signed out, every flow stops running, and all API keys stop working.',
+              )}
+            </span>
+            <span>
+              {t(
+                'Your projects, flows, connections, agents and tables are erased on {date}.',
+                { date: purgeDate },
+              )}
+            </span>
+          </span>
+        }
+        confirmText={confirmationTarget}
+        buttonText={t('Delete platform')}
+        pendingText={t('Deleting…')}
+        controlId={AdminControl.GENERAL_PLATFORM_DELETE_CONFIRM}
+        mutationFn={() => deletePlatform()}
       />
-    </div>
+    </DangerZone>
   );
 };
 

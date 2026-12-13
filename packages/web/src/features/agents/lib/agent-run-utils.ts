@@ -1,15 +1,18 @@
-import { AgentConversationStatus } from '@activepieces/shared';
+import {
+  AgentConversationStatus,
+  AgentRunListItem,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { CircleAlert, CircleCheck, LucideIcon, Play } from 'lucide-react';
 
-function getStatusIcon(status: AgentConversationStatus): AgentRunStatusIcon {
+function getStatusIcon(status: AgentConversationStatus): LucideIcon {
   switch (status) {
     case AgentConversationStatus.STREAMING:
-      return { Icon: Play, variant: 'default' };
+      return Play;
     case AgentConversationStatus.ERROR:
-      return { Icon: CircleAlert, variant: 'error' };
+      return CircleAlert;
     case AgentConversationStatus.IDLE:
-      return { Icon: CircleCheck, variant: 'default' };
+      return CircleCheck;
   }
 }
 
@@ -24,12 +27,16 @@ function getStatusLabel(status: AgentConversationStatus): string {
   }
 }
 
+function getDurationMs(run: AgentRunListItem): number | undefined {
+  const stillRunning = run.status === AgentConversationStatus.STREAMING;
+  if (stillRunning) {
+    return undefined;
+  }
+  return new Date(run.updated).getTime() - new Date(run.created).getTime();
+}
+
 export const agentRunUtils = {
   getStatusIcon,
   getStatusLabel,
-};
-
-export type AgentRunStatusIcon = {
-  Icon: LucideIcon;
-  variant: 'default' | 'error' | 'success';
+  getDurationMs,
 };

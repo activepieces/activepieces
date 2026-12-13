@@ -1,62 +1,65 @@
-import { createAction, Property, ApFile } from '@activepieces/pieces-framework';
-import { HttpMethod, httpClient, AuthenticationType } from '@activepieces/pieces-common';
-import { imageRouterAuth } from '../common/auth';
-import { modelDropdown } from '../common/props';
-import { BASE_URL } from '../common/client';
-import FormData from 'form-data';
 import { randomBytes } from 'node:crypto';
+
+import { createAction, MarkdownVariant, Property, ApFile } from '@activepieces/pieces-framework';
 import { kebabCase } from '@activepieces/pieces-framework';
 
-interface ImageItem {
-  image: ApFile;
-}
+import { imageRouterAuth } from '../auth';
+import { imageRouterApi } from '../common/api';
+import { imageRouterProps } from '../common/props';
+import { createImageOutputSchema } from '../output-schemas';
 
-interface MaskItem {
-  mask: ApFile;
-}
-
-export const imageToImage = createAction({
-  audience: 'both',
+export const imageToImageAction = createAction({
+  audience: 'human',
   auth: imageRouterAuth,
   name: 'imageToImage',
-  classification: 'READ',
+  outputSchema: createImageOutputSchema,
+  classification: 'WRITE',
   displayName: 'Image to Image',
   description: 'Generate or edit images using input image(s) with optional mask',
   aiMetadata: { description: 'Edits or transforms one to sixteen supplied image files against a text prompt via ImageRouter\'s image-edit endpoint, either rewriting the whole picture or, when mask files are attached, confining the changes to the masked areas (some models require a mask). Choose this whenever a source image must be sent - inpainting, style transfer, background swaps, multi-image composition; use Create Image when generating from a prompt with no input image. At least one image file is required and the selected model must support editing. Not idempotent: each call renders new output images.', idempotent: false },
+  propertyGroups: [
+    { key: 'request', display: 'section', label: 'What to Change', icon: 'text', props: ['prompt', 'model'] },
+    { key: 'sources', display: 'section', label: 'Source Images', icon: 'paperclip', props: ['images', 'masks'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['outputNote', 'quality', 'size', 'responseFormat'] },
+  ],
   props: {
     prompt: Property.ShortText({
       displayName: 'Prompt',
-      description: 'Text prompt describing the image transformation',
+      description: 'What to change in the images.',
+      placeholder: 'Swap the background for a beach',
       required: true,
     }),
-    model: modelDropdown,
+    model: imageRouterProps.model({ required: true }),
     images: Property.Array({
       displayName: 'Input Images',
-      description: 'Input image(s) for editing (up to 16 images)',
+      description: 'Up to 16 images to edit or combine.',
       required: true,
       properties: {
         image: Property.File({
           displayName: 'Image',
-          description: 'Input image file',
           required: true,
         }),
       },
     }),
     masks: Property.Array({
       displayName: 'Masks',
-      description: 'Mask file(s) to specify areas to edit (some models require this)',
+      description: 'Images marking the areas to change. Some models need one.',
       required: false,
       properties: {
         mask: Property.File({
           displayName: 'Mask',
-          description: 'Mask image file',
           required: true,
         }),
       },
     }),
+    outputNote: Property.MarkDown({
+      value: 'Quality and size apply only to models that support them.',
+      variant: MarkdownVariant.INFO,
+    }),
     quality: Property.StaticDropdown({
       displayName: 'Quality',
-      description: 'Image quality (not all models support this)',
+      description: 'Auto uses the model\'s default.',
+      width: 'half',
       required: false,
       defaultValue: 'auto',
       options: {
@@ -70,20 +73,22 @@ export const imageToImage = createAction({
     }),
     size: Property.ShortText({
       displayName: 'Size',
-      description: 'Image size (e.g., 1024x1024). Use "auto" for default size.',
+      description: 'Width x height, e.g. 1024x1024, or auto.',
+      width: 'half',
       required: false,
       defaultValue: 'auto',
     }),
     responseFormat: Property.StaticDropdown({
       displayName: 'Response Format',
-      description: 'How to receive the generated image',
+      description: 'The step saves the image as a file either way.',
+      display: 'cards',
       required: false,
       defaultValue: 'url',
       options: {
         options: [
-          { label: 'URL (saved in logs)', value: 'url' },
-          { label: 'Base64 JSON (saved in logs)', value: 'b64_json' },
-          { label: 'Base64 Ephemeral (not saved)', value: 'b64_ephemeral' },
+          { label: 'URL', value: 'url', description: 'Logged link', icon: 'file' },
+          { label: 'Base64', value: 'b64_json', description: 'Logged data', icon: 'code' },
+          { label: 'Unlogged Base64', value: 'b64_ephemeral', description: 'Image data, not logged', icon: 'code' },
         ],
       },
     }),
@@ -91,8 +96,8 @@ export const imageToImage = createAction({
   async run(context) {
     const { prompt, model, images: inputImages, masks, quality, size, responseFormat } = context.propsValue;
 
-    const imageItems = (inputImages as ImageItem[]) ?? [];
-    const maskItems = (masks as MaskItem[]) ?? [];
+    const imageItems = inputImages ?? [];
+    const maskItems = masks ?? [];
 
     if (!imageItems || imageItems.length === 0) {
       throw new Error('At least one input image is required');
@@ -102,64 +107,20 @@ export const imageToImage = createAction({
       throw new Error('Maximum 16 images allowed');
     }
 
-    const formData = new FormData();
-
-    formData.append('prompt', prompt);
-    formData.append('model', model);
-
-    for (const imageItem of imageItems) {
-      if (imageItem.image) {
-        formData.append('image[]', Buffer.from(imageItem.image.data), imageItem.image.filename);
-      }
-    }
-
-    if (maskItems && maskItems.length > 0) {
-      for (const maskItem of maskItems) {
-        if (maskItem.mask) {
-          formData.append('mask[]', Buffer.from(maskItem.mask.data), maskItem.mask.filename);
-        }
-      }
-    }
-
-    if (quality && quality !== 'auto') {
-      formData.append('quality', quality);
-    }
-
-    if (size && size !== 'auto') {
-      formData.append('size', size);
-    }
-
-    if (responseFormat && responseFormat !== 'url') {
-      formData.append('response_format', responseFormat);
-    }
-
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.POST,
-      url: `${BASE_URL}/v1/openai/images/edits`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        ...formData.getHeaders(),
-      },
-      body: formData,
+    const responseBody = await imageRouterApi.editImage({
+      auth: context.auth,
+      prompt,
+      model,
+      images: imageItems.flatMap((item) =>
+        typeof item === 'object' && item !== null && 'image' in item && isFile(item.image) ? [item.image] : [],
+      ),
+      masks: maskItems.flatMap((item) =>
+        typeof item === 'object' && item !== null && 'mask' in item && isFile(item.mask) ? [item.mask] : [],
+      ),
+      quality,
+      size,
+      responseFormat,
     });
-
-    if (response.status >= 400) {
-      const errorMessage = (response.body as any)?.error?.message || 
-                          (response.body as any)?.message || 
-                          `ImageRouter API error: ${response.status}`;
-      throw new Error(errorMessage);
-    }
-
-    const responseBody = response.body as {
-      data?: Array<{
-        url?: string;
-        b64_json?: string;
-        revised_prompt?: string;
-      }>;
-    };
 
     const generatedImages = responseBody.data || [];
 
@@ -168,7 +129,7 @@ export const imageToImage = createAction({
     }
 
     const savedImages = await Promise.all(
-      generatedImages.map(async (img: { url?: string; b64_json?: string; revised_prompt?: string }, index: number) => {
+      generatedImages.map(async (img, index) => {
         let imageBuffer: Buffer;
         let fileName: string;
 
@@ -176,12 +137,7 @@ export const imageToImage = createAction({
           imageBuffer = Buffer.from(img.b64_json, 'base64');
           fileName = `${randomBytes(8).toString('hex')}-${kebabCase(prompt).slice(0, 40)}-${index + 1}.png`;
         } else if (img.url) {
-          const downloadResponse = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: img.url,
-            responseType: 'arraybuffer',
-          });
-          imageBuffer = Buffer.from(downloadResponse.body);
+          imageBuffer = await imageRouterApi.downloadFile({ url: img.url });
           const urlExtension = img.url.split('.').pop()?.split('?')[0] || 'png';
           fileName = `${randomBytes(8).toString('hex')}-${kebabCase(prompt).slice(0, 40)}-${index + 1}.${urlExtension}`;
         } else {
@@ -211,3 +167,6 @@ export const imageToImage = createAction({
   },
 });
 
+function isFile(value: unknown): value is ApFile {
+  return typeof value === 'object' && value !== null && 'filename' in value && 'data' in value;
+}

@@ -1,10 +1,13 @@
 import { nocodbAuth } from '../auth';
 import { createAction, DynamicPropsValue } from '@activepieces/pieces-framework';
 import { makeClient, nocodbCommon } from '../common';
+import { nocodbCreateRecordOutputSchema } from '../output-schemas';
 
 export const createRecordAction = createAction({
 	auth: nocodbAuth,
 	name: 'nocodb-create-record',
+	classification: 'WRITE',
+	outputSchema: nocodbCreateRecordOutputSchema,
 	displayName: 'Create a Record',
 	description: 'Creates a new record in the given table.',
 	audience: 'both',
@@ -19,6 +22,22 @@ export const createRecordAction = createAction({
 		tableId: nocodbCommon.tableId,
 		tableColumns: nocodbCommon.tableColumns,
 	},
+	propertyGroups: [
+		{
+			key: 'table',
+			display: 'section',
+			label: 'Table',
+			icon: 'location',
+			props: ['workspaceId', 'baseId', 'tableId'],
+		},
+		{
+			key: 'record',
+			display: 'section',
+			label: 'Record',
+			icon: 'file',
+			props: ['tableColumns'],
+		},
+	],
 	async run(context) {
 		const { baseId, tableId, tableColumns } = context.propsValue;
 		const recordInput: DynamicPropsValue = {};

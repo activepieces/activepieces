@@ -7,6 +7,7 @@ import {
 } from '@activepieces/pieces-common';
 
 import { wooAuth } from '../auth';
+import { wooPathId } from '../common/path-id';
 import { getOrderOutputSchema } from '../output-schemas';
 
 export const wooGetOrder = createAction({
@@ -14,7 +15,7 @@ export const wooGetOrder = createAction({
   classification: 'READ',
   displayName: 'Get Order',
   description: 'Retrieve a single order by its ID',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: {
     description:
       'Retrieves one order from a WooCommerce store by its numeric order ID, including line items, billing and shipping addresses, totals, and status. Use when an agent already has an order ID and needs the full order record. Read-only and idempotent.',
@@ -25,7 +26,8 @@ export const wooGetOrder = createAction({
   props: {
     id: Property.ShortText({
       displayName: 'Order ID',
-      description: 'Enter the order ID',
+      description: 'The number after # in WooCommerce > Orders.',
+      placeholder: '123',
       required: true,
     }),
   },
@@ -35,7 +37,7 @@ export const wooGetOrder = createAction({
 
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${trimmedBaseUrl}/wp-json/wc/v3/orders/${orderId}`,
+      url: `${trimmedBaseUrl}/wp-json/wc/v3/orders/${wooPathId.encode({ id: orderId, label: 'Order ID' })}`,
       authentication: {
         type: AuthenticationType.BASIC,
         username: configValue.auth.props.consumerKey,

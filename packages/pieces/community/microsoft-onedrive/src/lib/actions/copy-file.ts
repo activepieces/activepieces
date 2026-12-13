@@ -1,23 +1,24 @@
 import {
   createAction,
   DropdownOption,
-  OAuth2PropertyValue,
   Property,
 } from '@activepieces/pieces-framework';
 import { tryCatch } from '@activepieces/pieces-framework';
 import { Client, PageCollection, ResponseType } from '@microsoft/microsoft-graph-client';
 import { DriveItem } from '@microsoft/microsoft-graph-types';
-import { getGraphBaseUrl } from '../common/microsoft-cloud';
+import { getCloudProp, getGraphBaseUrl } from '../common/microsoft-cloud';
 import { oneDriveAuth } from '../auth';
 import { oneDriveCommon } from '../common/common';
+import { copyFileOutputSchema } from '../output-schemas';
 
 export const copyFile = createAction({
   auth: oneDriveAuth,
   name: 'copy_file',
   classification: 'WRITE',
   displayName: 'Copy File',
+  outputSchema: copyFileOutputSchema,
   description: 'Create a copy of a file in your OneDrive, optionally in a different folder or with a new name.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: {
     description:
       'Creates a copy of a OneDrive file, optionally into a different folder and/or under a new name, and returns the copied item once the asynchronous copy completes. Use to duplicate a file or stamp out copies of a template document. Not idempotent: each run creates another copy — with the default rename conflict behavior, repeated runs produce numbered duplicates.',
@@ -27,13 +28,12 @@ export const copyFile = createAction({
     markdown: oneDriveCommon.parentFolderInfo,
     sourceFolderId: oneDriveCommon.folderDropdown({
       displayName: 'Source Folder',
-      description: 'The folder containing the file to copy. Leave empty to browse files in the root folder.',
+      description: 'Folder to browse for the file. Empty: the root folder.',
     }),
     fileId: Property.Dropdown({
       auth: oneDriveAuth,
       displayName: 'File',
-      description:
-        'The file to copy. If the file is not listed (up to 1000 files are fetched), toggle the dynamic input (F) and enter the file ID directly.',
+      description: 'Lists files in the Source Folder, up to 1,000.',
       required: true,
       refreshers: ['sourceFolderId'],
       options: async ({ auth, sourceFolderId }) => {
@@ -41,12 +41,12 @@ export const copyFile = createAction({
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Please connect your account first',
           };
         }
 
-        const authValue = auth as OAuth2PropertyValue;
-        const cloud = authValue.props?.['cloud'] as string | undefined;
+        const authValue = auth;
+        const cloud = getCloudProp(authValue);
         const client = Client.initWithMiddleware({
           authProvider: {
             getAccessToken: () => Promise.resolve(authValue.access_token),
@@ -57,16 +57,14 @@ export const copyFile = createAction({
         const folderId = sourceFolderId || 'root';
         const options: DropdownOption<string>[] = [];
 
-        // A page can be empty (or contain only folders) and still carry
-        // @odata.nextLink, so keep following the link instead of stopping
-        // at the first empty page.
         let response: PageCollection | undefined = await client
           .api(`/me/drive/items/${folderId}/children`)
           .select('id,name,file')
           .get();
 
         while (response && options.length < MAX_DROPDOWN_FILES) {
-          for (const item of (response.value ?? []) as DriveItem[]) {
+          const items: DriveItem[] = response.value ?? [];
+          for (const item of items) {
             if (item.file) {
               options.push({ label: item.name!, value: item.id! });
             }
@@ -79,32 +77,51 @@ export const copyFile = createAction({
       },
     }),
     destinationFolderId: oneDriveCommon.folderDropdown({
-      displayName: 'Destination Folder',
-      description: 'The folder to copy the file into. Leave empty to copy it into the same folder as the source file.',
+      displayName: 'Folder',
+      description: 'Empty: same folder as the original. Not listed? Use ƒ.',
+      width: 'half',
     }),
     newName: Property.ShortText({
       displayName: 'New Name',
-      description: 'A new name for the copied file (e.g. report-copy.xlsx). If left empty, the original name is used.',
+      description: 'Leave empty to keep the original name.',
+      placeholder: 'report-copy.xlsx',
+      width: 'half',
       required: false,
     }),
     conflictBehavior: Property.StaticDropdown({
-      displayName: 'Conflict Behavior',
-      description:
-        'What to do if a file with the same name already exists in the destination folder. Note: personal OneDrive (consumer) accounts do not support this option and may fail on name conflicts regardless of the selection.',
+      displayName: 'If the Name Is Taken',
+      description: 'Not supported on personal OneDrive; a name clash may fail.',
+      display: 'cards',
       required: true,
       defaultValue: 'rename',
       options: {
         options: [
-          { label: 'Rename with a number', value: 'rename' },
-          { label: 'Overwrite existing file', value: 'replace' },
-          { label: 'Fail on conflict', value: 'fail' },
+          { label: 'Rename', value: 'rename', description: 'Add a number', icon: 'tag' },
+          { label: 'Overwrite', value: 'replace', description: 'Replace it', icon: 'file' },
+          { label: 'Fail', value: 'fail', description: 'Stop', icon: 'blank' },
         ],
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'File to Copy',
+      icon: 'file',
+      props: ['markdown', 'sourceFolderId', 'fileId'],
+    },
+    {
+      key: 'destination',
+      display: 'section',
+      label: 'Copy To',
+      icon: 'send',
+      props: ['destinationFolderId', 'newName', 'conflictBehavior'],
+    },
+  ],
   async run(context) {
     const { fileId, destinationFolderId, newName, conflictBehavior } = context.propsValue;
-    const cloud = context.auth.props?.['cloud'] as string | undefined;
+    const cloud = getCloudProp(context.auth);
 
     if (!fileId) {
       throw new Error('Please select a file to copy.');
@@ -119,8 +136,6 @@ export const copyFile = createAction({
 
     const body: { parentReference?: { driveId: string; id: string }; name?: string } = {};
     if (destinationFolderId) {
-      // Docs: "The parentReference parameter should include the driveId and id
-      // parameters for the target folder."
       const drive = await client.api('/me/drive').select('id').get();
       body.parentReference = { driveId: drive.id, id: destinationFolderId };
     }

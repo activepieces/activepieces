@@ -24,6 +24,20 @@ export const PlatformConfigurationEntity = new EntitySchema<PlatformConfiguratio
             nullable: false,
             default: true,
         },
+        maxBarrierSignals: {
+            type: Number,
+            nullable: false,
+            default: 10000,
+        },
+        aiSpecificModelsVisible: {
+            type: Boolean,
+            nullable: false,
+            default: true,
+        },
+        defaultChatModel: {
+            type: 'jsonb',
+            nullable: true,
+        },
     },
     indices: [
         {

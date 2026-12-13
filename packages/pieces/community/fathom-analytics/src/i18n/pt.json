@@ -1,5 +1,6 @@
 {
   "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.": "Análise do site focada na privacidade. Consulte o tráfego do seu site, gerencie sites e eventos e gere relatórios personalizados.",
+  "API Token": "API Token",
   "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ": "\nPara criar um token de API:\n1. Vá para [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Clique em **Criar novo**\n3. Dê ao seu token um nome e defina permissões (Admin, Somente Leia ou especifique)\n4. Clique em **Salvar alterações**\n5. Copie seu token de API — você não será capaz de recuperá-lo novamente depois de navegar fora\n  ",
   "List Sites": "Listar sites",
   "Get Site": "Obter Site",
@@ -35,9 +36,9 @@
   "Query Parameters": "Parâmetros da consulta",
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
-  "Response is Binary ?": "A resposta é binária ?",
-  "No Error on Failure": "Nenhum erro no Failure",
-  "Timeout (in seconds)": "Tempo limite (em segundos)",
+  "Response is Binary": "A resposta é binária ?",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Number of sites to return (1–100). Default is 10.": "Número de sites a retornar (1–100). Padrão é 10.",
   "Cursor for forward pagination — the last site ID from the previous page.": "Cursor para encaminhamento de paginação - o último ID do site da página anterior.",
@@ -62,7 +63,11 @@
   "Maximum number of results to return.": "Número máximo de resultados para retornar.",
   "Optional array of filter objects. Example: [{\"property\": \"pathname\", \"operator\": \"is\", \"value\": \"/blog\"}]": "Um array opcional de objetos de filtro. Exemplo: [{\"property\": \"pathname\", \"operator\": \"is\", \"value\": \"/blog\"}]",
   "Authorization headers are injected automatically from your connection.": "Os cabeçalhos de autorização são inseridos automaticamente a partir da sua conexão.",
+  "Appended to the URL as ?key=value.": "Adicionado à URL como ?key=value.",
   "Enable for files like PDFs, images, etc.": "Habilitar para arquivos como PDFs, imagens, etc.",
+  "On a failed request, output the error instead of failing the step.": "Se a requisição falhar, retorna o erro em vez de falhar a etapa.",
+  "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera pela resposta. Vazio: até o limite do fluxo (10 min).",
+  "Follow 3xx redirects instead of returning them as the response.": "Seguir redirecionamentos 3xx em vez de retorná-los como resposta.",
   "Pageview": "Visualização",
   "Event": "Evento",
   "Pageviews": "Visualizaçoes",
@@ -94,8 +99,6 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "None": "Nenhuma",
-  "JSON": "JSON",
-  "Form Data": "Dados de Formulário",
-  "Raw": "RAW"
+  "Request": "Solicitação",
+  "Data to send": "Dados para enviar"
 }

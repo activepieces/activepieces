@@ -2,6 +2,8 @@ import {
   AuthenticationType,
   HttpMethod,
   HttpRequest,
+  HttpError,
+  HttpResponse,
   httpClient,
 } from '@activepieces/pieces-common';
 import {
@@ -9,7 +11,7 @@ import {
   DynamicPropsValue,
   Property,
 } from '@activepieces/pieces-framework';
-import Airtable from 'airtable';
+import Airtable, { FieldSet, SelectOptions } from 'airtable';
 import {
   AirtableBase,
   AirtableComment,
@@ -19,12 +21,76 @@ import {
   AirtableEnterpriseFields,
   AirtableField,
   AirtableFieldMapping,
+  AirtableRawRecord,
   AirtableRecord,
   AirtableTable,
   AirtableView,
+  ResolvedField,
 } from './models';
 import { isNil } from '@activepieces/pieces-framework';
 import { airtableAuth } from '../auth';
+
+const MAX_FIND_RECORDS = 1000;
+const RATE_LIMIT_STATUS = 429;
+const RATE_LIMIT_PAUSE_MS = 30000;
+const RATE_LIMIT_RETRIES = 2;
+const DROPDOWN_RATE_LIMIT_RETRIES = 0;
+const TRIGGER_RATE_LIMIT_RETRIES = 0;
+const VENDOR_REASON_MAX_LENGTH = 300;
+const FIELD_ID_PATTERN = /^fld[A-Za-z0-9]{14}$/;
+const TRIGGER_REQUEST_TIMEOUT_MS = 30000;
+const DROPDOWN_PLACEHOLDERS: Record<TableLookupFailure, string> = {
+  not_found:
+    'Table not found in this base. It may have been deleted: pick the table again.',
+  unauthorized:
+    'Airtable rejected the token. It may have expired or been revoked: reconnect the Airtable connection.',
+  access_denied:
+    "Access denied. Check the token's scopes and that it can access this base.",
+  base_not_found:
+    'Base not found. It may have been deleted: pick the base again.',
+  failed: 'Could not load from Airtable. Try again later.',
+};
+
+class AirtableTableLookupError extends Error {
+  readonly reason: TableLookupFailure;
+
+  constructor({
+    reason,
+    message,
+  }: {
+    reason: TableLookupFailure;
+    message: string;
+  }) {
+    super(message);
+    this.name = 'AirtableTableLookupError';
+    this.reason = reason;
+  }
+}
+
+function isRateLimited(error: unknown): boolean {
+  return (
+    (error as { response?: { status?: number } })?.response?.status ===
+    RATE_LIMIT_STATUS
+  );
+}
+
+async function sendPage<T>(
+  request: HttpRequest,
+  rateLimitRetries: number
+): Promise<HttpResponse<T>> {
+  for (let attempt = 0; ; attempt++) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_PAUSE_MS));
+    }
+    try {
+      return await httpClient.sendRequest<T>(request);
+    } catch (error) {
+      if (!isRateLimited(error) || attempt >= rateLimitRetries) {
+        throw error;
+      }
+    }
+  }
+}
 
 
 interface Params {
@@ -43,6 +109,7 @@ interface Params {
   workspaceId?: string; 
   name?: string; 
   tables?: AirtableTableConfig[];
+  typecast?: boolean;
 }
 
 async function fetchAllBases({
@@ -102,80 +169,346 @@ async function listRecords({
   token,
   baseId,
   tableId,
-  pageSize = 50, 
+  pageSize = 100,
+  maxRecords = 500,
 }: {
   token: string;
   baseId: string;
   tableId: string;
   pageSize?: number;
+  maxRecords?: number;
 }): Promise<AirtableRecord[]> {
-  const response = await httpClient.sendRequest<{ records: AirtableRecord[] }>({
-    method: HttpMethod.GET,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
-    authentication: {
-      type: AuthenticationType.BEARER_TOKEN,
-      token,
-    },
-    queryParams: {
-      pageSize: pageSize.toString(),
-    },
-  });
-  if (response.status === 200) {
-    return response.body.records;
-  }
-  return [];
+  const allRecords: AirtableRecord[] = [];
+  let offset: string | undefined = undefined;
+
+  do {
+    const request: HttpRequest = {
+      method: HttpMethod.GET,
+      url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token,
+      },
+      queryParams: {
+        pageSize: pageSize.toString(),
+        ...(offset ? { offset } : {}),
+      },
+      retries: 3,
+    };
+    const response = await sendPage<{
+      records: AirtableRecord[];
+      offset?: string;
+    }>(request, DROPDOWN_RATE_LIMIT_RETRIES);
+
+    allRecords.push(...response.body.records);
+    offset = response.body.offset;
+  } while (offset && allRecords.length < maxRecords);
+
+  return allRecords.slice(0, maxRecords);
 }
 
 async function fetchTableList({
   token,
   baseId,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
 }: {
   token: string;
   baseId: string;
+  rateLimitRetries?: number;
 }): Promise<AirtableTable[]> {
-  const response = await httpClient.sendRequest<{ tables: AirtableTable[] }>({
-    method: HttpMethod.GET,
-    url: `https://api.airtable.com/v0/meta/bases/${baseId}/tables`,
-    authentication: {
-      type: AuthenticationType.BEARER_TOKEN,
-      token,
+  const response = await sendPage<{ tables: AirtableTable[] }>(
+    {
+      method: HttpMethod.GET,
+      url: `https://api.airtable.com/v0/meta/bases/${baseId}/tables`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token,
+      },
+      timeout: TRIGGER_REQUEST_TIMEOUT_MS,
     },
-  });
-
-  if (response.status === 200) {
-    return response.body.tables;
-  }
-
-  return [];
+    rateLimitRetries
+  );
+  return response.body.tables;
 }
 
 async function fetchTable({
   token,
   baseId,
   tableId,
+  matchName = false,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
 }: {
   token: string;
   baseId: string;
   tableId: string;
+  matchName?: boolean;
+  rateLimitRetries?: number;
 }): Promise<AirtableTable> {
-  const tables = await fetchTableList({ token, baseId });
-  return tables.find((t) => t.id === tableId)!;
+  let tables: AirtableTable[];
+  try {
+    tables = await fetchTableList({ token, baseId, rateLimitRetries });
+  } catch (error) {
+    throw tableListError({ error, baseId });
+  }
+  const table =
+    tables.find((t) => t.id === tableId) ??
+    (matchName ? tables.find((t) => t.name === tableId) : undefined);
+  if (isNil(table)) {
+    throw new AirtableTableLookupError({
+      reason: 'not_found',
+      message: `Table ${tableId} not found in base ${baseId}. It may have been deleted. Open the step and pick the table again.`,
+    });
+  }
+  return table;
+}
+
+async function explainTableFailure({
+  error,
+  token,
+  baseId,
+  tableId,
+  action,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
+}: {
+  error: unknown;
+  token: string;
+  baseId: string;
+  tableId: string;
+  action: string;
+  rateLimitRetries?: number;
+}): Promise<never> {
+  const status = httpStatus(error);
+  if (status !== 401 && status !== 403 && status !== 404) {
+    throw error;
+  }
+  try {
+    await fetchTable({ token, baseId, tableId, matchName: true, rateLimitRetries });
+  } catch (lookupError) {
+    if (
+      lookupError instanceof AirtableTableLookupError &&
+      (lookupError.reason === 'not_found' ||
+        lookupError.reason === 'base_not_found')
+    ) {
+      throw lookupError;
+    }
+  }
+  const reason = vendorReason(error);
+  const detail = isNil(reason) ? `status ${status}` : `${status} ${reason}`;
+  if (status === 401) {
+    throw new Error(
+      `Airtable rejected the token while trying to ${action} (${detail}). The token may have expired or been revoked: reconnect the Airtable connection.`
+    );
+  }
+  throw new Error(
+    status === 404
+      ? `Airtable could not ${action} (${detail}). Check the base, table and record IDs.`
+      : `Airtable refused to ${action} (${detail}). Check that the token has the needed scopes and access to base ${baseId}.`
+  );
+}
+
+function vendorReason(error: unknown): string | undefined {
+  const body = error instanceof HttpError ? parseBody(error.response.body) : error;
+  if (typeof body !== 'object' || body === null || !('error' in body)) {
+    return undefined;
+  }
+  const vendorError = body.error;
+  const type =
+    typeof vendorError === 'string'
+      ? vendorError
+      : typeof vendorError === 'object' &&
+        vendorError !== null &&
+        'type' in vendorError &&
+        typeof vendorError.type === 'string'
+      ? vendorError.type
+      : undefined;
+  const messageSource =
+    typeof vendorError === 'object' && vendorError !== null ? vendorError : body;
+  const message =
+    'message' in messageSource && typeof messageSource.message === 'string'
+      ? messageSource.message
+      : undefined;
+  const text = [type, message].filter((part) => !isNil(part) && part !== '').join(': ');
+  return text === '' ? undefined : text.slice(0, VENDOR_REASON_MAX_LENGTH);
+}
+
+function parseBody(body: unknown): unknown {
+  if (typeof body !== 'string') {
+    return body;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+function httpStatus(error: unknown): number | undefined {
+  if (error instanceof HttpError) {
+    return error.response.status;
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'statusCode' in error &&
+    typeof error.statusCode === 'number'
+  ) {
+    return error.statusCode;
+  }
+  return undefined;
+}
+
+function tableListError({
+  error,
+  baseId,
+}: {
+  error: unknown;
+  baseId: string;
+}): Error {
+  const status = httpStatus(error);
+  if (status === 401) {
+    return new AirtableTableLookupError({
+      reason: 'unauthorized',
+      message: `Airtable rejected the token while loading the tables of base ${baseId} (status 401). The token may have expired or been revoked: reconnect the Airtable connection.`,
+    });
+  }
+  if (status === 403) {
+    return new AirtableTableLookupError({
+      reason: 'access_denied',
+      message: `Airtable denied access to the tables of base ${baseId}. Check that the token has the schema.bases:read scope and access to this base.`,
+    });
+  }
+  if (status === 404) {
+    return new AirtableTableLookupError({
+      reason: 'base_not_found',
+      message: `Base ${baseId} not found. It may have been deleted, or the token cannot access it. Open the step and pick the base again.`,
+    });
+  }
+  if (status === RATE_LIMIT_STATUS) {
+    return new AirtableTableLookupError({
+      reason: 'failed',
+      message: `Airtable rate limit reached while loading the tables of base ${baseId} (status 429). Try again in a minute.`,
+    });
+  }
+  if (!isNil(status)) {
+    return new AirtableTableLookupError({
+      reason: 'failed',
+      message: `Could not load the tables of base ${baseId} from Airtable (status ${status}). Try again later.`,
+    });
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+function dropdownErrorPlaceholder(error: unknown): string {
+  console.debug(error);
+  if (error instanceof AirtableTableLookupError) {
+    return DROPDOWN_PLACEHOLDERS[error.reason];
+  }
+  const status = httpStatus(error);
+  if (status === 401) {
+    return DROPDOWN_PLACEHOLDERS.unauthorized;
+  }
+  if (status === 403) {
+    return DROPDOWN_PLACEHOLDERS.access_denied;
+  }
+  if (status === 404) {
+    return 'Not found in Airtable. It may have been deleted: pick it again.';
+  }
+  return DROPDOWN_PLACEHOLDERS.failed;
 }
 
 async function fetchViews({
   token,
   baseId,
   tableId,
+  rateLimitRetries,
 }: {
   token: string;
   baseId: string;
   tableId: string;
+  rateLimitRetries?: number;
 }): Promise<AirtableView[]> {
-  const table = await fetchTable({ token, baseId, tableId });
-  if (table) {
-    return table.views;
+  const table = await fetchTable({ token, baseId, tableId, rateLimitRetries });
+  return table.views;
+}
+
+
+function pollStartCursor(): number {
+  return Math.floor(Date.now() / 1000) * 1000 - 1;
+}
+
+async function selectRecords({
+  token,
+  baseId,
+  tableId,
+  params,
+}: {
+  token: string;
+  baseId: string;
+  tableId: string;
+  params: SelectOptions<FieldSet>;
+}): Promise<AirtableRawRecord[]> {
+  const airtable = new Airtable({
+    apiKey: token,
+    requestTimeout: TRIGGER_REQUEST_TIMEOUT_MS,
+  });
+  const records = await airtable.base(baseId).table(tableId).select(params).all();
+  return records.map((record) => ({
+    id: record.id,
+    createdTime: record._rawJson.createdTime,
+    fields: record.fields,
+  }));
+}
+
+async function resolveField({
+  token,
+  baseId,
+  tableId,
+  idOrName,
+  label,
+  rememberedFieldId,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
+}: {
+  token: string;
+  baseId: string;
+  tableId: string;
+  idOrName: string;
+  label: string;
+  rememberedFieldId?: string;
+  rateLimitRetries?: number;
+}): Promise<ResolvedField> {
+  let table: AirtableTable;
+  try {
+    table = await fetchTable({ token, baseId, tableId, rateLimitRetries });
+  } catch (error) {
+    if (
+      error instanceof AirtableTableLookupError &&
+      (error.reason === 'not_found' || error.reason === 'base_not_found')
+    ) {
+      throw error;
+    }
+    if (FIELD_ID_PATTERN.test(idOrName)) {
+      throw new Error(
+        error instanceof AirtableTableLookupError &&
+        error.reason === 'unauthorized'
+          ? `Could not read the table's fields to find ${label} "${idOrName}". Airtable rejected the token: reconnect the Airtable connection.`
+          : error instanceof AirtableTableLookupError &&
+            error.reason === 'access_denied'
+          ? `Could not read the table's fields to find ${label} "${idOrName}". Check that the token has the schema.bases:read scope.`
+          : `Could not read the table's fields to find ${label} "${idOrName}". Try again later.`
+      );
+    }
+    return { name: idOrName };
   }
-  return [];
+  const field = isNil(rememberedFieldId)
+    ? table.fields.find((candidate) => candidate.id === idOrName) ??
+      table.fields.find((candidate) => candidate.name === idOrName)
+    : table.fields.find((candidate) => candidate.id === rememberedFieldId);
+  if (isNil(field)) {
+    throw new Error(
+      `${label} "${idOrName}" no longer exists in table "${table.name}". It was deleted or renamed: open the step and pick ${label} again.`
+    );
+  }
+  return { id: field.id, name: field.name };
 }
 
 async function createRecord({
@@ -214,28 +547,56 @@ async function findRecord({
   baseId,
   limitToView,
 }: Params) {
-  const request: HttpRequest = {
-    method: HttpMethod.GET,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
-    authentication: {
-      type: AuthenticationType.BEARER_TOKEN,
-      token,
-    },
-    queryParams: {
-      filterByFormula: `FIND("${searchValue}",{${searchField}})`,
-      view: limitToView ?? '',
-    },
-  };
-
-  const response = await httpClient.sendRequest<{
-    records: AirtableRecord[];
-  }>(request);
-
-  if (response.status === 200) {
-    return response.body.records;
+  const escapedSearchValue = (searchValue ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"');
+  const savedSearchField = searchField ?? '';
+  const searchFieldName = FIELD_ID_PATTERN.test(savedSearchField)
+    ? (
+        await resolveField({
+          token,
+          baseId,
+          tableId,
+          idOrName: savedSearchField,
+          label: 'Search Field',
+        })
+      ).name
+    : savedSearchField;
+  if (/[{}]/.test(searchFieldName)) {
+    throw new Error(
+      'Search Field must not contain "{" or "}" because Airtable cannot escape braces inside a field reference.'
+    );
   }
+  const allRecords: AirtableRecord[] = [];
+  let offset: string | undefined = undefined;
 
-  return [];
+  do {
+    const request: HttpRequest = {
+      method: HttpMethod.GET,
+      url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token,
+      },
+      queryParams: {
+        filterByFormula: `FIND("${escapedSearchValue}",{${searchFieldName}})`,
+        pageSize: '100',
+        ...(limitToView ? { view: limitToView } : {}),
+        ...(offset ? { offset } : {}),
+      },
+      retries: 3,
+    };
+
+    const response = await sendPage<{
+      records: AirtableRecord[];
+      offset?: string;
+    }>(request, RATE_LIMIT_RETRIES);
+
+    allRecords.push(...response.body.records);
+    offset = response.body.offset;
+  } while (offset && allRecords.length < MAX_FIND_RECORDS);
+
+  return allRecords.slice(0, MAX_FIND_RECORDS);
 }
 async function updateRecord({
   personalToken: token,
@@ -243,6 +604,7 @@ async function updateRecord({
   recordId,
   tableId,
   baseId,
+  typecast,
 }: Params) {
   const request: HttpRequest = {
     method: HttpMethod.PATCH,
@@ -253,6 +615,7 @@ async function updateRecord({
     },
     body: {
       fields,
+      ...(typecast ? { typecast: true } : {}),
     },
   };
 
@@ -280,7 +643,18 @@ async function deleteRecord({
     },
   };
 
-  const response = await httpClient.sendRequest<AirtableRecord>(request);
+  let response: HttpResponse<AirtableRecord>;
+  try {
+    response = await httpClient.sendRequest<AirtableRecord>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'delete the record',
+    });
+  }
 
   if (response.status === 200) {
     return response.body;
@@ -304,7 +678,18 @@ async function getRecordById({
     },
   };
 
-  const response = await httpClient.sendRequest<AirtableRecord>(request);
+  let response: HttpResponse<AirtableRecord>;
+  try {
+    response = await httpClient.sendRequest<AirtableRecord>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'get the record',
+    });
+  }
 
   if (response.status === 200) {
     return response.body;
@@ -338,7 +723,18 @@ async function addCommentToRecord({
     body: body,
   };
 
-  const response = await httpClient.sendRequest<AirtableComment>(request);
+  let response: HttpResponse<AirtableComment>;
+  try {
+    response = await httpClient.sendRequest<AirtableComment>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'add the comment',
+    });
+  }
 
   if (response.status === 200 || response.status === 201) {
     return response.body;
@@ -432,7 +828,7 @@ export const airtableCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please connect your account',
+          placeholder: 'Connect your Airtable account first',
         };
       }
 
@@ -447,11 +843,10 @@ export const airtableCommon = {
           }),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please check your permission scope',
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -460,6 +855,8 @@ export const airtableCommon = {
   workspaceId: Property.Dropdown<string,true,typeof airtableAuth>({
     auth: airtableAuth,
     displayName: 'Workspace',
+    description:
+      'Listed by ID because Airtable has no workspace name API.',
     required: true,
     refreshers: [],
     options: async ({ auth }) => {
@@ -467,35 +864,41 @@ export const airtableCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please connect your account',
+          placeholder: 'Connect your Airtable account first',
         };
       }
-      // Although there is no direct way to get a list of workspaces,
-      // we can get a list of bases and then fetch each base to get the workspace id.
-      const bases = await fetchAllBases({
-        token: auth.secret_text,
-      });
 
-      const workspacePromises = bases.map((base) =>
-        fetchBase({ token: auth.secret_text, baseId: base.id })
-      );
-      const basesWithWorkspaces = await Promise.all(workspacePromises);
+      try {
+        const bases = await fetchAllBases({
+          token: auth.secret_text,
+        });
 
-      const workspaces = basesWithWorkspaces.reduce((acc, base) => {
-        if (base.workspaceId) {
-          // Since we don't have the workspace name, we will use the ID as the name.
-          acc[base.workspaceId] = base.workspaceId;
-        }
-        return acc;
-      }, {} as Record<string, string>);
+        const workspacePromises = bases.map((base) =>
+          fetchBase({ token: auth.secret_text, baseId: base.id })
+        );
+        const basesWithWorkspaces = await Promise.all(workspacePromises);
 
-      return {
-        disabled: false,
-        options: Object.entries(workspaces).map(([id, name]) => ({
-          label: name,
-          value: id,
-        })),
-      };
+        const workspaces = basesWithWorkspaces.reduce((acc, base) => {
+          if (base.workspaceId) {
+            acc[base.workspaceId] = base.workspaceId;
+          }
+          return acc;
+        }, {} as Record<string, string>);
+
+        return {
+          disabled: false,
+          options: Object.entries(workspaces).map(([id, name]) => ({
+            label: name,
+            value: id,
+          })),
+        };
+      } catch (e) {
+        return {
+          disabled: true,
+          options: [],
+          placeholder: dropdownErrorPlaceholder(e),
+        };
+      }
     },
   }),
 
@@ -509,19 +912,20 @@ export const airtableCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please connect your account',
+          placeholder: 'Connect your Airtable account first',
         };
       }
       if (!base) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please select a base first',
+          placeholder: 'Select a base first',
         };
       }
 
       try {
         const tables: AirtableTable[] = await fetchTableList({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
           token: auth.secret_text,
           baseId: base as string,
         });
@@ -534,11 +938,10 @@ export const airtableCommon = {
           })),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please check your permission scope',
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -547,6 +950,7 @@ export const airtableCommon = {
   views: Property.Dropdown<string,false,typeof airtableAuth>({
     auth: airtableAuth,
     displayName: 'View',
+    description: 'Only records in this view are used. Empty: the whole table.',
     required: false,
     refreshers: ['base', 'tableId'],
     options: async ({ auth, base, tableId }): Promise<DropdownState<string>> => {
@@ -554,49 +958,60 @@ export const airtableCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please connect your account',
+          placeholder: 'Connect your Airtable account first',
         };
       }
       if (!base) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please select a base first',
+          placeholder: 'Select a base first',
         };
       }
       if (!tableId) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please select a table first',
+          placeholder: 'Select a table first',
         };
       }
 
-      const views: AirtableView[] = await fetchViews({
-        token: auth.secret_text,
-        baseId: base as string,
-        tableId: tableId as string,
-      });
+      try {
+        const views: AirtableView[] = await fetchViews({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+          token: auth.secret_text,
+          baseId: base as string,
+          tableId: tableId as string,
+        });
 
-      return {
-        disabled: false,
-        options: views.map((view) => ({
-          value: view.id,
-          label: view.name,
-        })),
-      };
+        return {
+          disabled: false,
+          options: views.map((view) => ({
+            value: view.id,
+            label: view.name,
+          })),
+        };
+      } catch (e) {
+        return {
+          disabled: true,
+          options: [],
+          placeholder: dropdownErrorPlaceholder(e),
+        };
+      }
     },
   }),
 
   recordId: Property.ShortText({
     displayName: 'Record ID',
     required: true,
-    description: 'The ID of the record.',
+    description:
+      'Starts with rec. Copy it from the record URL or an earlier step.',
+    placeholder: 'recXXXXXXXXXXXXXX',
   }),
 
   fields: Property.DynamicProperties({
     auth: airtableAuth,
-    displayName: 'Table',
+    displayName: 'Fields',
     required: true,
     refreshers: ['base', 'tableId'],
 
@@ -606,6 +1021,7 @@ export const airtableCommon = {
       if (!tableId) return {};
 
       const airtable: AirtableTable = await fetchTable({
+        rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
         token: auth.secret_text,
         baseId: base as unknown as string,
         tableId: tableId as unknown as string,
@@ -614,12 +1030,14 @@ export const airtableCommon = {
         if (!AirtableEnterpriseFields.includes(field.type)) {
           const params = {
             displayName: field.name,
-            description: ['date', 'dateTime'].includes(field.type)
-              ? `${
-                  field.description ? field.description : ''
-                }Expected format: mmmm d,yyyy`
-              : field.description,
+            description: field.description,
             required: false,
+            ...(field.type === 'date'
+              ? { placeholder: '2024-03-05' }
+              : {}),
+            ...(field.type === 'dateTime'
+              ? { placeholder: '2024-03-05T10:30:00Z' }
+              : {}),
           };
 
           if (isNil(AirtableFieldMapping[field.type])) {
@@ -658,51 +1076,73 @@ export const airtableCommon = {
   recordIdDropdown: Property.Dropdown<string,true,typeof airtableAuth>({
       auth: airtableAuth,
       displayName: 'Record',
+      description:
+        'Lists the first 500 records by their primary field.',
       required: true,
       refreshers: ['base', 'tableId'],
       options: async ({ auth, base, tableId }) => {
-        if (!auth || !base || !tableId) {
+        if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please select a base and table first',
+            placeholder: 'Connect your Airtable account first',
+          };
+        }
+        if (!base) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: 'Select a base first',
+          };
+        }
+        if (!tableId) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: 'Select a table first',
           };
         }
 
+        try {
+          const table = await fetchTable({
+            rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+            token: auth.secret_text,
+            baseId: base as string,
+            tableId: tableId as string,
+          });
+          const primaryField = table.fields.find(
+            (f) => f.id === table.primaryFieldId
+          );
+          const primaryFieldName = primaryField?.name;
 
-        const table = await fetchTable({
-          token: auth.secret_text,
-          baseId: base as string,
-          tableId: tableId as string,
-        });
-        const primaryField = table.fields.find(
-          (f) => f.id === table.primaryFieldId
-        );
-        const primaryFieldName = primaryField?.name;
+          const records = await listRecords({
+            token: auth.secret_text,
+            baseId: base as string,
+            tableId: tableId as string,
+          });
 
+          const options = records.map((record) => {
+            let label = record.id;
+            if (primaryFieldName && record.fields[primaryFieldName]) {
+              label = record.fields[primaryFieldName] as string;
+            }
+            return {
+              label: label,
+              value: record.id,
+            };
+          });
 
-        const records = await listRecords({
-          token: auth.secret_text,
-          baseId: base as string,
-          tableId: tableId as string,
-        });
-
-
-        const options = records.map((record) => {
-          let label = record.id; 
-          if (primaryFieldName && record.fields[primaryFieldName]) {
-            label = record.fields[primaryFieldName] as string;
-          }
           return {
-            label: label,
-            value: record.id,
+            disabled: false,
+            options: options,
           };
-        });
-
-        return {
-          disabled: false,
-          options: options,
-        };
+        } catch (e) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: dropdownErrorPlaceholder(e),
+          };
+        }
       },
   }),
 
@@ -716,35 +1156,45 @@ export const airtableCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please connect your account',
+          placeholder: 'Connect your Airtable account first',
         };
       }
       if (!base) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please select a base first',
+          placeholder: 'Select a base first',
         };
       }
       if (!tableId) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please select a table first',
+          placeholder: 'Select a table first',
         };
       }
-      const airtable: AirtableTable = await fetchTable({
-        token: auth.secret_text,
-        baseId: base as string,
-        tableId: tableId as string,
-      });
-      return {
-        disabled: false,
-        options: airtable.fields.map((field: AirtableField) => ({
-          label: field.name,
-          value: field.name,
-        })),
-      };
+
+      try {
+        const airtable: AirtableTable = await fetchTable({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+          token: auth.secret_text,
+          baseId: base as string,
+          tableId: tableId as string,
+        });
+        return {
+          disabled: false,
+          options: airtable.fields.map((field: AirtableField) => ({
+            label: field.name,
+            value: field.id,
+          })),
+        };
+      } catch (e) {
+        return {
+          disabled: true,
+          options: [],
+          placeholder: dropdownErrorPlaceholder(e),
+        };
+      }
     },
   }),
   
@@ -805,27 +1255,9 @@ export const airtableCommon = {
     return newFields;
   },
 
-  getTableSnapshot: async (params: Params) => {
-    Airtable.configure({
-      apiKey: params.personalToken,
-    });
-    const airtable = new Airtable();
-    const currentTableSnapshot = (
-      await airtable
-        .base(params.baseId)
-        .table(params.tableId)
-        .select(params.limitToView ? { view: params.limitToView } : {})
-        .all()
-    )
-      .map((r: any) => r._rawJson)
-      .sort(
-        (x: any, y: any) =>
-          new Date(x.createdTime).getTime() - new Date(y.createdTime).getTime()
-      );
-    return currentTableSnapshot;
-  },
-
-
+  selectRecords,
+  resolveField,
+  pollStartCursor,
   createRecord,
   findRecord,
   updateRecord,
@@ -835,9 +1267,22 @@ export const airtableCommon = {
   fetchTableList,
   fetchTable,
   fetchViews,
+  dropdownErrorPlaceholder,
+  explainTableFailure,
+  dropdownRateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+  triggerRateLimitRetries: TRIGGER_RATE_LIMIT_RETRIES,
   addCommentToRecord,
   createBase,
   createTable,
   listRecords,
   fetchBase,
 };
+
+type TableLookupFailure =
+  | 'not_found'
+  | 'unauthorized'
+  | 'access_denied'
+  | 'base_not_found'
+  | 'failed';
+
+export { AirtableTableLookupError };

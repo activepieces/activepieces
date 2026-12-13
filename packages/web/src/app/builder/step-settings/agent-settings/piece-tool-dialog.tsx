@@ -1,11 +1,16 @@
 import { isNil } from '@activepieces/core-utils';
-import { AgentTool, mcpToolNameUtils } from '@activepieces/shared';
+import {
+  AgentTool,
+  mcpToolNameUtils,
+  PieceAudienceFilter,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronLeft } from 'lucide-react';
 import { useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import { useDebounce } from 'use-debounce';
 
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -72,7 +77,15 @@ export function AgentPieceDialog({
     stepsHooks.useAllStepsMetadata({
       searchQuery: debouncedQuery,
       type: 'action',
+      audience: PieceAudienceFilter.AI,
     });
+
+  const { metadata: allMetadata } = stepsHooks.useAllStepsMetadata({
+    searchQuery: '',
+    type: 'action',
+    audience: PieceAudienceFilter.ALL,
+    enabled: !isNil(editingPieceTool),
+  });
 
   const pieceMetadata = useMemo(() => {
     return (
@@ -87,9 +100,12 @@ export function AgentPieceDialog({
 
   useEffect(() => {
     if (!showAddPieceDialog) return;
-    if (!isNil(editingPieceTool) && pieceMetadata.length > 0) {
-      const piece = pieceMetadata.find(
-        (p) => p.pieceName === editingPieceTool.pieceMetadata.pieceName,
+    if (!isNil(editingPieceTool) && !isNil(allMetadata)) {
+      const piece = allMetadata.find(
+        (p): p is PieceStepMetadataWithSuggestions =>
+          'suggestedActions' in p &&
+          'suggestedTriggers' in p &&
+          p.pieceName === editingPieceTool.pieceMetadata.pieceName,
       );
 
       if (piece) {
@@ -105,7 +121,7 @@ export function AgentPieceDialog({
         }
       }
     }
-  }, [showAddPieceDialog, editingPieceTool, pieceMetadata]);
+  }, [showAddPieceDialog, editingPieceTool, allMetadata]);
 
   const authIsSetValue = isPieceAuthSet();
 
@@ -194,7 +210,20 @@ export function AgentPieceDialog({
                 </TooltipTrigger>
                 <TooltipContent>{t('Back')}</TooltipContent>
               </Tooltip>
-              {selectedAction.displayName}
+              <LogoPlate
+                className="size-9 rounded-md p-1.5"
+                border
+                src={selectedPiece?.logoUrl}
+                alt=""
+              />
+              <div className="min-w-0 flex flex-col">
+                <span>{selectedAction.displayName}</span>
+                {selectedAction.description && (
+                  <span className="text-xs font-normal text-gray-11 line-clamp-1">
+                    {selectedAction.description}
+                  </span>
+                )}
+              </div>
             </div>
           )
         );
@@ -204,7 +233,7 @@ export function AgentPieceDialog({
 
   return (
     <Dialog open={showAddPieceDialog} onOpenChange={handleDialogClose}>
-      <DialogContent className="w-[90vw] max-w-[750px] h-[80vh] max-h-[800px] flex flex-col overflow-hidden p-0">
+      <DialogContent className="w-[90vw] max-w-[750px] h-[80vh] max-h-[800px] flex flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="min-h-16 flex px-4 items-start justify-center mb-0 border-b">
           <DialogTitle>{renderDialogHeaderContent()}</DialogTitle>
         </DialogHeader>

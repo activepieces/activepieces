@@ -5,12 +5,19 @@ import {
   ArraySubProps,
   PropertyGroup,
   PieceProperty,
+  PropertyType,
 } from '@activepieces/pieces-framework';
-import { PropertyExecutionType, PropertySettings } from '@activepieces/shared';
+import {
+  ApEdition,
+  ApFlagId,
+  PropertyExecutionType,
+  PropertySettings,
+} from '@activepieces/shared';
 import React from 'react';
 import { useFormContext } from 'react-hook-form';
 
 import { FormField } from '@/components/ui/form';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { cn, GAP_SIZE_FOR_STEP_SETTINGS } from '@/lib/utils';
 
 import { FilterBuilderLayout } from './filter-builder-layout';
@@ -24,7 +31,7 @@ import { PropertyGroupTabs } from './property-group-tabs';
 export const GenericPropertiesForm = React.memo(
   ({
     markdownVariables,
-    props,
+    props: allProps,
     propertySettings,
     prefixValue,
     disabled,
@@ -32,7 +39,13 @@ export const GenericPropertiesForm = React.memo(
     onValueChange,
     dynamicPropsInfo,
     propertyGroups,
+    hiddenPropNames,
   }: GenericPropertiesFormProps) => {
+    const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+    const props = omitProps(allProps, [
+      ...(hiddenPropNames ?? []),
+      ...selfHostedOnlyPropNames({ props: allProps, edition }),
+    ]);
     const form = useFormContext();
     const groupByPropName = buildGroupByPropName(propertyGroups);
     const renderedGroups = new Set<string>();
@@ -155,6 +168,36 @@ export const GenericPropertiesForm = React.memo(
 
 GenericPropertiesForm.displayName = 'GenericFormComponent';
 
+function omitProps<T extends GenericPropertiesFormProps['props']>(
+  props: T,
+  hiddenPropNames: string[] | undefined,
+): T {
+  if (!hiddenPropNames || hiddenPropNames.length === 0) {
+    return props;
+  }
+  return Object.fromEntries(
+    Object.entries(props).filter(([name]) => !hiddenPropNames.includes(name)),
+  ) as T;
+}
+
+function selfHostedOnlyPropNames({
+  props,
+  edition,
+}: {
+  props: GenericPropertiesFormProps['props'];
+  edition: ApEdition | null;
+}): string[] {
+  if (edition !== ApEdition.CLOUD) {
+    return [];
+  }
+  return Object.entries(props)
+    .filter(
+      ([, property]) =>
+        property.type === PropertyType.MARKDOWN && property.selfHostedOnly,
+    )
+    .map(([name]) => name);
+}
+
 function buildGroupByPropName(
   propertyGroups: PropertyGroup[] | undefined,
 ): Map<string, PropertyGroup> {
@@ -180,4 +223,6 @@ type GenericPropertiesFormProps = {
   dynamicPropsInfo: SelectGenericFormComponentForPropertyParams['dynamicPropsInfo'];
   /**groups multiple props into a single widget (e.g. tabbed recipients) */
   propertyGroups?: PropertyGroup[];
+  /**props the caller fills in itself, so the user never sees them */
+  hiddenPropNames?: string[];
 };

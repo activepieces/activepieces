@@ -1,5 +1,6 @@
 {
   "Email delivery and marketing platform for sending emails, managing contacts, campaigns, and segments.": "Plataforma de entrega de correo electrónico y marketing para el envío de correos electrónicos, gestión de contactos, campañas y segmentos.",
+  "API Key": "Clave API",
   "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ": "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ",
   "Add Contact to Mailing List": "Añadir contacto a la lista de correo",
   "Create Campaign": "Crear Campaña",
@@ -62,9 +63,9 @@
   "Query Parameters": "Parámetros de consulta",
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
-  "Response is Binary ?": "¿Respuesta es binaria?",
-  "No Error on Failure": "No hay ningún error en fallo",
-  "Timeout (in seconds)": "Tiempo de espera (en segundos)",
+  "Response is Binary": "¿Respuesta es binaria?",
+  "Return Error as Output": "Devolver Error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The email address of the contact.": "La dirección de correo electrónico del contacto.",
   "Select mailing lists.": "Seleccionar listas de correo.",
@@ -105,7 +106,11 @@
   "Campaign status. Leave empty to keep existing.": "Estado de la campaña. Dejar en blanco para seguir existiendo.",
   "Select an existing contact by email address.": "Seleccione un contacto existente por dirección de correo electrónico.",
   "Authorization headers are injected automatically from your connection.": "Las cabeceras de autorización se inyectan automáticamente desde tu conexión.",
+  "Appended to the URL as ?key=value.": "Se añade a la URL como ?key=value.",
   "Enable for files like PDFs, images, etc.": "Activar para archivos como PDFs, imágenes, etc.",
+  "On a failed request, output the error instead of failing the step.": "Si la solicitud falla, devuelve el error en lugar de fallar el paso.",
+  "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera de la respuesta. Vacío: hasta el límite del flujo (10 min).",
+  "Follow 3xx redirects instead of returning them as the response.": "Seguir las redirecciones 3xx en lugar de devolverlas como respuesta.",
   "Transactional": "Transaccional",
   "Engaged": "Participado",
   "Active": "Activo",
@@ -142,7 +147,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "JSON": "JSON",
-  "Form Data": "Datos de Formulario",
-  "Raw": "Rápido"
+  "Request": "Solicitud",
+  "Data to send": "Datos para enviar"
 }

@@ -30,7 +30,6 @@ const FlowRunPage = () => {
       };
     },
     enabled: runId !== undefined,
-    refetchInterval: 15000,
   });
 
   const { data: sampleData, isLoading: isSampleDataLoading } =
@@ -41,7 +40,7 @@ const FlowRunPage = () => {
 
   if (isLoading || isSampleDataLoading || isSampleDataInputLoading) {
     return (
-      <div className="bg-background flex h-full w-full items-center justify-center ">
+      <div className="bg-gray-1 flex h-full w-full items-center justify-center ">
         <LoadingSpinner isLarge={true}></LoadingSpinner>
       </div>
     );
@@ -49,7 +48,7 @@ const FlowRunPage = () => {
 
   return (
     data && (
-      <ReactFlowProvider>
+      <ReactFlowProvider key={data.run.id}>
         <BuilderStateProvider
           flow={data.flow}
           flowVersion={data.flow.version}

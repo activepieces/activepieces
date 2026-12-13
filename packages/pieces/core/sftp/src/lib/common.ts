@@ -1,4 +1,4 @@
-import { isNil } from '@activepieces/pieces-framework';
+import { isNil, tryCatch } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
 import { ServerHostKeyAlgorithm } from 'ssh2';
 import { Client as FTPClient } from 'basic-ftp';
@@ -7,7 +7,11 @@ export async function getProtocolBackwardCompatibility(protocol: string | undefi
   if (isNil(protocol)) {
     return 'sftp';
   }
-  return protocol;
+  const normalizedProtocol = protocol.trim().toLowerCase();
+  if (!SUPPORTED_PROTOCOLS.includes(normalizedProtocol)) {
+    throw new Error(`Unsupported protocol "${protocol}". Use sftp, ftp or ftps.`);
+  }
+  return normalizedProtocol;
 }
 
 export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined }): Promise<T> {
@@ -86,8 +90,8 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
 
     return sftp as T;
   } else {
-    const ftpClient = new FTPClient();
-    await ftpClient.access({
+    const ftpClient = new FTPClient(undefined, { allowSeparateTransferHost: true });
+    const { error } = await tryCatch(() => ftpClient.access({
       host,
       port,
       user: username,
@@ -96,7 +100,11 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
       secureOptions: {
         rejectUnauthorized: !(allow_unauthorized_certificates ?? false),
       }
-    });
+    }));
+    if (error) {
+      ftpClient.close();
+      throw error;
+    }
     return ftpClient as T;
   }
 }
@@ -109,3 +117,5 @@ export async function endClient(client: Client | FTPClient, protocol: string | u
     (client as FTPClient).close();
   }
 }
+
+const SUPPORTED_PROTOCOLS: string[] = ['sftp', 'ftp', 'ftps'];

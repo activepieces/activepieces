@@ -144,6 +144,8 @@ Property.MarkDown({
   markdown snippet.
 </Tip>
 
+Set `selfHostedOnly: true` only when the whole snippet is about setup that Activepieces Cloud already does for its users, such as Slack's App Webhook configuration. The builder then hides the snippet on Cloud. Do not set it on a snippet that also holds information every user needs; split that snippet into two instead.
+
 ### DateTime
 
 This property collects a date and time from the user.
@@ -536,7 +538,7 @@ Every property accepts a few optional hints that fine-tune how it renders. They 
 | --- | --- | --- |
 | `placeholder` | text inputs | Grey hint text shown inside an empty field (e.g. `you@example.com`). |
 | `width: 'half'` | any prop inside a group | Renders two fields side-by-side instead of full-width. |
-| `icon` | any prop | A named icon shown beside the field in the filter builder. |
+| `icon` | any prop, `section` and `builder` groups | A named icon shown beside the field in the filter builder, or in the header of a section card. One of `text`, `code`, `markdown`, `reply`, `reply-all`, `users`, `user`, `send`, `type`, `file`, `paperclip`, `location`, `tag`, `inbox`, `calendar`, `trash`, `filter`, `sliders`, `blank`; any other name renders nothing. |
 | `advanced: true` | any prop | Moves the field into the collapsible *Advanced* section. Props render in the main form by default. |
 
 Every property renders in the main form by default, required or not. Set `advanced: true` on a secondary option to tuck it into the collapsible **Advanced** section; `advanced: false` is the default and has no effect. Avoid the flag on required props: the section starts collapsed, so a mandatory field hidden there only surfaces as a validation error.
@@ -653,9 +655,11 @@ It has a `code` property which is a function that takes in an object parameter w
 | projectId | `string` | The project ID of the flow the step that contains this property is in |
 | disabled | `boolean` | The flag that tells you whether or not the property is disabled |
 | property | `{ displayName:string, description?: string, required: boolean}` | The current property information|
+| setInsertMentionHandler | `((handler: ((propertyPath: string) => void) \| null) => void) \| null` | Call it when your input gets focus to receive values the user clicks in the Data Selector. The handler gets a path such as `step_1['output']['name']`; wrap it as `{{path}}` before you insert it. `null` outside the flow builder |
 
 - You can return a clean up function at the end of the `code` property function to remove any listeners or HTML elements you inserted (this is important for development mode, the component gets [mounted twice](https://react.dev/reference/react/useEffect#my-effect-runs-twice-when-the-component-mounts)).
 - This function must be pure without any imports from external packages or variables outside the function scope. 
+- The Data Selector opens when the focused element, or one of its parents, has the class `ap-text-with-mentions`. Its values only reach your input if you register a handler with `setInsertMentionHandler` on focus.
 - **Must** mark your piece `minimumSupportedRelease` property to be at least `0.58.0` after introducing this property to it.
 
 Here is how to define such a property:

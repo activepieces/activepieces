@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 
+import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
 
 import {
@@ -36,27 +37,23 @@ export function ShowcaseCard({
   return (
     <motion.div
       className={cn(
-        'overflow-hidden rounded-2xl border bg-background shadow-sm dark:bg-neutral-900',
-        !isList && 'p-4 sm:p-5',
+        'overflow-hidden rounded-xl border bg-panel shadow-sm',
+        !isList && 'p-4 @chat-sm/chat:p-5',
       )}
-      initial={
-        animate && streaming ? { opacity: 0, y: 16, scale: 0.98 } : false
-      }
+      initial={animate && streaming ? { opacity: 0, y: 4, scale: 0.98 } : false}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       {!isList && (
         <>
-          <h3 className="text-base font-semibold leading-snug text-foreground">
+          <h3 className="text-base font-semibold leading-snug text-gray-12">
             {content.headline}
             {streaming && !hasHeadline && (
-              <span className="inline-block h-4 w-32 animate-pulse rounded bg-muted align-middle" />
+              <span className="inline-block h-4 w-32 animate-pulse rounded-md bg-gray-3 align-middle" />
             )}
           </h3>
           {content.subhead && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {content.subhead}
-            </p>
+            <p className="mt-1 text-sm text-gray-11">{content.subhead}</p>
           )}
         </>
       )}
@@ -64,7 +61,9 @@ export function ShowcaseCard({
       <div
         className={cn(
           'grid grid-cols-1',
-          isList ? 'divide-y divide-border/60' : 'mt-4 gap-2.5 sm:grid-cols-2',
+          isList
+            ? 'divide-y divide-gray-6/60'
+            : 'mt-4 gap-2.5 @chat-sm/chat:grid-cols-2',
         )}
       >
         {tiles.map((tile, i) => (
@@ -83,19 +82,19 @@ export function ShowcaseCard({
             className={cn(
               'flex w-full animate-pulse items-center',
               isList
-                ? 'gap-4 px-4 py-4 sm:px-5'
-                : 'gap-3 rounded-xl border bg-background p-3',
+                ? 'gap-4 px-4 py-4 @chat-sm/chat:px-5'
+                : 'gap-3 rounded-xl border bg-gray-1 p-3',
             )}
           >
             <div
               className={cn(
-                'shrink-0 bg-muted',
-                isList ? 'size-8 rounded-md' : 'size-10 rounded-lg',
+                'shrink-0 bg-gray-3',
+                isList ? 'size-8 rounded-md' : 'size-10 rounded-xl',
               )}
             />
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-4 w-1/3 rounded bg-muted" />
-              <div className="h-3 w-3/5 rounded bg-muted" />
+              <div className="h-4 w-1/3 rounded-md bg-gray-3" />
+              <div className="h-3 w-3/5 rounded-md bg-gray-3" />
             </div>
           </div>
         )}

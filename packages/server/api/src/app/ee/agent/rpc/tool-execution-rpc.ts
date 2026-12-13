@@ -1,24 +1,29 @@
-import { ActivepiecesError, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { agentAiUtils } from '@activepieces/server-utils'
+import { isDeepStrictEqual } from 'node:util'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AdminChangeSummary, AiUsageEnvironment, AiUsageOrigin, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { aiUtils } from '@activepieces/server-utils'
 import { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, AgentActionOutcome, AgentRunSource, agentToolClassification, ExecuteAgentToolRequest, ExecuteAgentToolResponse, ExecuteFlowToolRequest, ExecuteFlowToolResponse, ExecuteKnowledgeBaseToolRequest, ExecuteKnowledgeBaseToolResponse, ExecutePieceToolRequest, ExecutePieceToolResponse, FlowActionType, flowStructureUtil } from '@activepieces/shared'
-import { embed } from 'ai'
+import { embed, LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
 import { agentHelpers } from '.././agent-helpers'
 import { executeCrossProjectTool } from '.././tools/agent-tools'
 import { pieceToolRunner } from '.././tools/piece-tool-runner'
+import { aiModelCandidates } from '../../../ai/ai-model-candidates'
 import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
-import { knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
+import { rejectedPromiseHandler } from '../../../helper/promise-handler'
+import { knowledgeBaseReembedJob } from '../../../knowledge-base/knowledge-base-reembed.job'
+import { KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
+import { PLATFORM_WRITE_TOOL_NAME, platformAdminWrites } from '../../../mcp/platform-admin/platform-admin-tools'
 
-import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, confinedRunFor, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
+import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
 export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
     async executePieceTool(input: ExecutePieceToolRequest): Promise<ExecutePieceToolResponse> {
         const configuredRun = await configuredToolConversationOrThrow({ conversationId: input.conversationId })
         const { projectId, platformId } = configuredRun
-        const model = await agentHelpers.resolveFastModel({ platformId, scope: { type: 'project', projectId }, log, ...spreadIfDefined('provider', input.provider), ...spreadIfDefined('providerConfigId', input.providerConfigId) })
+        const model = await pieceToolModel({ configuredRun, input, log })
         const piece = { pieceName: input.piece.pieceName, actionName: input.piece.actionName, ...spreadIfDefined('pieceVersion', input.piece.pieceVersion) }
         const connection = await connectionForConfiguredTool({ piece: input.piece, projectId, platformId, log })
         const { data: resolved, error: resolveError } = await tryCatch(() => pieceToolRunner.resolveInput({
@@ -70,19 +75,50 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
         const { projectId, platformId } = conversation
         const file = await knowledgeBaseService(log).getFileOrThrow({ projectId, id: input.knowledgeBaseFileId })
-        const searchable = await knowledgeBaseService(log).isSearchable({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId })
-        if (!searchable) {
-            log.warn({ conversation: { id: input.conversationId }, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] The file has no searchable text, so the search was not run')
-            return { result: `"${file.displayName}" is attached but has never been indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that. Do not say the file does not contain what they asked for, and do not suggest re-uploading it: that will not index it either.` }
+        const { data: source, error: sourceError } = await tryCatch(() => knowledgeBaseService(log).embeddingModelFor({
+            platformId,
+            projectId,
+            billing: { source: ActivepiecesAiConsumerSource.CHAT, platformId, projectId, conversationId: input.conversationId, context: { origin: AiUsageOrigin.KNOWLEDGE_BASE, environment: AiUsageEnvironment.PRODUCTION } },
+        }))
+        if (isNil(source)) {
+            const state = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith: '' })
+            if (state === KnowledgeBaseIndexState.NOT_INDEXED) {
+                return notIndexedResult({ displayName: file.displayName })
+            }
+            if (isMissingEmbeddingSource(sourceError)) {
+                return noEmbeddingSourceResult({ displayName: file.displayName })
+            }
+            throw sourceError
         }
-        const { model, providerOptions } = await agentHelpers.resolveEmbeddingModel({ platformId, scope: { type: 'project', projectId }, log, ...spreadIfDefined('provider', input.provider), ...spreadIfDefined('providerConfigId', input.providerConfigId) })
-        const { embedding } = await embed({ model, value: input.query, providerOptions })
+        const { embeddedWith } = source
+        const { error: backfillError } = await tryCatch(() => knowledgeBaseService(log).embedMissingChunks({
+            projectId,
+            knowledgeBaseFileId: input.knowledgeBaseFileId,
+            embedder: { embeddedWith, embedFn: knowledgeBaseService(log).embedFnOf(source) },
+            includeStale: false,
+        }))
+        if (!isNil(backfillError)) {
+            log.warn({ error: backfillError, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] Could not index the file before searching')
+        }
+        if (await knowledgeBaseService(log).hasStaleChunks({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith })) {
+            rejectedPromiseHandler(knowledgeBaseReembedJob(log).enqueue({ platformId }), log)
+        }
+        const indexState = await knowledgeBaseService(log).indexStateOf({ projectId, knowledgeBaseFileId: input.knowledgeBaseFileId, embeddedWith })
+        if (indexState === KnowledgeBaseIndexState.REINDEXING) {
+            return { result: `"${file.displayName}" is being re-indexed because the embedding model changed, so it cannot be searched yet and you have not read any of it. Tell the user exactly that, and to try again in a few minutes.` }
+        }
+        if (indexState === KnowledgeBaseIndexState.NOT_INDEXED) {
+            log.warn({ conversation: { id: input.conversationId }, project: { id: projectId }, knowledgeBaseFile: { id: input.knowledgeBaseFileId } }, '[agentRpc#executeKnowledgeBaseTool] The file has no searchable text, so the search was not run')
+            return notIndexedResult({ displayName: file.displayName })
+        }
+        const { embedding } = await embed({ model: source.model, value: input.query, providerOptions: source.providerOptions })
         const results = await knowledgeBaseService(log).search({
             projectId,
             knowledgeBaseFileIds: [input.knowledgeBaseFileId],
-            queryEmbedding: agentAiUtils.toStorageEmbedding(embedding),
+            queryEmbedding: aiUtils.toStorageEmbedding(embedding),
             limit: KNOWLEDGE_BASE_SEARCH_LIMIT,
             similarityThreshold: KNOWLEDGE_BASE_SIMILARITY_THRESHOLD,
+            embeddedWith,
         })
         log.info({ conversation: { id: input.conversationId }, tool: { name: input.toolName }, project: { id: projectId }, resultCount: results.length }, '[agentRpc#executeKnowledgeBaseTool] Ran a knowledge base search')
         if (results.length === 0) {
@@ -126,7 +162,7 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         return { result }
     },
 
-    async executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse> {
+    async executeAgentTool(input: ExecuteAgentToolRequest & { confineToConversationProject?: boolean }): Promise<ExecuteAgentToolResponse> {
         if (ATTENDED_STATE_TOOLS.includes(input.toolName) && input.source === AgentRunSource.FLOW_STEP) {
             log.error({ tool: { name: input.toolName }, source: input.source }, '[agentRpc#executeAgentTool] Rejected an attended-only tool for an unattended run — the worker should not have called it')
             throw new ActivepiecesError({
@@ -147,7 +183,8 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         }
         if (AGENT_SELF_EDIT_TOOLS.includes(input.toolName) || input.toolName === 'ap_create_agent') {
             const readAlready = await turnHasRead({ conversationId: input.conversationId ?? '', ...spreadIfDefined('runId', input.runId) })
-            if (readAlready) {
+            const approvedByUser = readAlready && await approvedByHuman({ toolName: input.toolName, toolInput: input.toolInput, conversationId: input.conversationId, runId: input.runId })
+            if (readAlready && !approvedByUser) {
                 log.warn({ tool: { name: input.toolName }, source: input.source, conversation: { id: input.conversationId } }, '[agentRpc#executeAgentTool] Refused a saved-agent change for a turn that already read something')
                 throw new ActivepiecesError({
                     code: ErrorCode.AUTHORIZATION,
@@ -161,8 +198,8 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
                 return { result: false }
             }
             const runId = typeof input.toolInput.runId === 'string' ? input.toolInput.runId : undefined
-            const cancelled = await agentApprovalGate.isCancelled({ conversationId, runId })
-            return { result: cancelled }
+            const cancel = await agentApprovalGate.getCancel({ conversationId, runId })
+            return isNil(cancel) ? { result: false } : { result: true, ...spreadIfDefined('cancelReason', cancel.reason) }
         }
         if (input.toolName === '__approval_wait') {
             const gateId = input.toolInput.gateId
@@ -175,8 +212,13 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             return { result: decision }
         }
         if (input.toolName === '__store_pending_gate') {
-            const { conversationId: convId, runId: gateRunId, gateId, toolName: gateTool, displayName, toolInput: gateInput } = input.toolInput
+            const { conversationId: convId, runId: gateRunId, gateId, toolName: gateTool, displayName, toolInput: gateInput, taskTitle, adminChange } = input.toolInput
+            const parsedAdminChange = AdminChangeSummary.safeParse(adminChange)
             if (typeof convId === 'string' && typeof gateId === 'string' && typeof gateTool === 'string') {
+                if (gateTool === PLATFORM_WRITE_TOOL_NAME && !parsedAdminChange.success) {
+                    await agentApprovalGate.resolveGate({ gateId, approved: false, log })
+                    return { result: { success: true } }
+                }
                 await agentApprovalGate.storePendingGate({
                     conversationId: convId,
                     gate: {
@@ -185,10 +227,15 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
                         displayName: typeof displayName === 'string' ? displayName : gateTool,
                         toolInput: typeof gateInput === 'object' && gateInput !== null ? gateInput as Record<string, unknown> : {},
                         ...(typeof gateRunId === 'string' ? { runId: gateRunId } : {}),
+                        ...(typeof taskTitle === 'string' ? { taskTitle } : {}),
+                        ...(parsedAdminChange.success ? { adminChange: parsedAdminChange.data } : {}),
                     },
                 })
             }
             return { result: { success: true } }
+        }
+        if (input.toolName === '__describe_platform_write') {
+            return { result: await platformAdminWrites.describe({ userId: input.userId, toolInput: input.toolInput, log }) }
         }
         if (input.toolName === '__store_selected_connection') {
             const { pieceName, connectionExternalId, label, projectId } = input.toolInput
@@ -232,6 +279,14 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             log.info({ flow: { id: flowId }, hasWrites: writeSteps.length > 0, writeStepCount: writeSteps.length }, '[agentRpc#executeAgentTool] Flow write check')
             return { result: { hasWrites: writeSteps.length > 0, flowName: flow.version.displayName, writeSteps } }
         }
+        if (input.toolName === '__get_selected_connection') {
+            const { pieceName } = input.toolInput
+            if (typeof input.conversationId === 'string' && typeof pieceName === 'string') {
+                const selected = await agentApprovalGate.getSelectedConnection({ conversationId: input.conversationId, pieceName })
+                return { result: selected }
+            }
+            return { result: null }
+        }
         if (input.toolName === '__get_available_connections') {
             const { pieceName } = input.toolInput
             if (typeof input.conversationId === 'string' && typeof pieceName === 'string') {
@@ -243,9 +298,12 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 
         log.debug({ tool: { name: input.toolName, input: input.toolInput } }, '[agentRpc#executeAgentTool] Tool invoke')
         const startedAt = Date.now()
-        const confined = input.source === AgentRunSource.CHAT
-            ? null
-            : await confinedRunFor({ conversationId: input.conversationId })
+        if (!isNil(input.conversationId) && loadsInputFiles(input)) {
+            await markTurnAsHavingRead({ conversationId: input.conversationId, ...spreadIfDefined('runId', input.runId) })
+        }
+        const confined = confinesToConversationProject({ source: input.source, conversationId: input.conversationId, confineToConversationProject: input.confineToConversationProject })
+            ? await confinedRunFor({ conversationId: input.conversationId })
+            : null
         const result = await executeCrossProjectTool({
             toolName: input.toolName,
             toolInput: input.toolInput,
@@ -266,7 +324,27 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
 const MAX_APPROVAL_BLOCK_MS = 50_000
 const CHAT_ONLY_TOOL_PREFIX = '__'
 const OWNER_SCOPED_TOOLS = ['ap_remember']
-const ATTENDED_STATE_TOOLS = ['__cancel_check', '__approval_wait', '__store_pending_gate', '__store_selected_connection']
+async function approvedByHuman({ toolName, toolInput, conversationId, runId }: { toolName: string, toolInput: Record<string, unknown>, conversationId?: string, runId?: string }): Promise<boolean> {
+    const { [APPROVED_GATE_KEY]: gateId, ...requested } = toolInput
+    if (typeof gateId !== 'string') {
+        return false
+    }
+    const decision = await agentApprovalGate.checkDecision({ gateId })
+    const approvedThisCall = decision !== 'pending'
+        && decision.approved
+        && decision.approvedToolName === toolName
+        && decision.approvedConversationId === conversationId
+        && decision.approvedRunId === runId
+        && !isNil(decision.approvedInput)
+        && isDeepStrictEqual(decision.approvedInput, requested)
+    if (!approvedThisCall) {
+        return false
+    }
+    return agentApprovalGate.consumeApproval({ gateId })
+}
+
+const APPROVED_GATE_KEY = 'approvedGateId'
+const ATTENDED_STATE_TOOLS = ['__cancel_check', '__approval_wait', '__store_pending_gate', '__store_selected_connection', '__get_selected_connection']
 const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
     [AgentRunSource.AGENT_BUILDER]: AGENT_SURFACE_TOOLS,
     [AgentRunSource.AGENT]: AGENT_SELF_EDIT_TOOLS,
@@ -274,6 +352,40 @@ const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
 const UNATTENDED_FORBIDDEN_TOOLS = ['ap_run_code', 'ap_execute_action', 'ap_explore_data', 'ap_list_across_projects', ...AGENT_SURFACE_TOOLS]
 const KNOWLEDGE_BASE_SEARCH_LIMIT = 5
 const KNOWLEDGE_BASE_SIMILARITY_THRESHOLD = 0.5
+
+function notIndexedResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" is attached but could not be indexed, so its text cannot be searched and you have not read any of it. Tell the user exactly that, and that uploading the file again will say why it cannot be indexed. Do not say the file does not contain what they asked for.` }
+}
+
+function noEmbeddingSourceResult({ displayName }: { displayName: string }): ExecuteKnowledgeBaseToolResponse {
+    return { result: `"${displayName}" cannot be searched because no embedding model is set up, so you have not read any of it. Tell the user exactly that, and that a platform admin can pick an embedding model in AI Center, under Capabilities, Embeddings. Do not call it a technical error, and do not say the file does not contain what they asked for.` }
+}
+
+function isMissingEmbeddingSource(error: unknown): boolean {
+    return error instanceof ActivepiecesError && error.error.code === ErrorCode.VALIDATION && error.error.params.message === KNOWLEDGE_BASE_NEEDS_AI_PROVIDER
+}
+
+function loadsInputFiles({ toolName, toolInput }: ExecuteAgentToolRequest): boolean {
+    return toolName === 'ap_run_code' && Array.isArray(toolInput['inputFileIds']) && toolInput['inputFileIds'].length > 0
+}
+
+async function pieceToolModel({ configuredRun, input, log }: { configuredRun: ConfiguredToolRun, input: ExecutePieceToolRequest, log: FastifyBaseLogger }): Promise<LanguageModel> {
+    const { projectId, platformId, modelTierId } = configuredRun
+    const billing: ActivepiecesAiBilling = {
+        source: ActivepiecesAiConsumerSource.CHAT,
+        platformId,
+        projectId,
+        conversationId: input.conversationId,
+        context: await agentHelpers.usageContextOf({ source: configuredRun.source, projectId, agentId: configuredRun.agent?.id, flowRunId: input.flowRunId, userId: configuredRun.userId }),
+    }
+    const granted = isNil(modelTierId) || isNil(input.providerConfigId)
+        ? null
+        : await aiModelCandidates(log).grantedEntryConfig({ platformId, tierId: modelTierId, configId: input.providerConfigId, modelId: input.modelId, scope: { type: 'project', projectId } })
+    if (!isNil(granted)) {
+        return aiUtils.createModel({ credentials: granted, modelId: input.modelId, platformId, providerConfigId: granted.configId, billing, usageOnly: true })
+    }
+    return agentHelpers.resolveFastModel({ platformId, surface: agentHelpers.surfaceOf({ source: configuredRun.source }), scope: { type: 'project', projectId }, billing, log, ...spreadIfDefined('provider', input.provider), ...spreadIfDefined('providerConfigId', input.providerConfigId), fallbackModelId: input.modelId })
+}
 
 async function flowOfRun({ flowRunId, projectId, log }: { flowRunId: string, projectId: string, log: FastifyBaseLogger }): Promise<{ id: string, runId: string } | undefined> {
     const { data: flowRun, error } = await tryCatch(() => flowRunService(log).getOneOrThrow({ id: flowRunId, projectId }))

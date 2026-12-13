@@ -10,7 +10,7 @@ import { pinoLogging } from '../helper/logger'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
-import { shouldBlockRunOnCredits } from '../platform/billing-provider'
+import { CreditCheckSpeed, shouldBlockRunOnCredits } from '../platform/billing-provider'
 import { triggerSourceService } from '../trigger/trigger-source/trigger-source-service'
 import { engineResponseWatcher } from '../workers/engine-response-watcher'
 import { jobQueue, JobType } from '../workers/job-queue/job-queue'
@@ -209,6 +209,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
     const { flow, logger, webhookRequestId, payload, flowVersionIdToRun, webhookHeader, saveSampleData, execute, runEnvironment, parentRunId, failParentOnFailure, platformId } = params
 
     const jobPayload = await payloadOffloader.offloadPayload(logger, payload, flow.projectId, platformId)
+    const reservedRunId = !isNil(parentRunId) && execute ? apId() : undefined
 
     await wideEvent.timed({
         name: 'webhookQueueAdd',
@@ -229,6 +230,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
                 execute,
                 parentRunId,
                 failParentOnFailure,
+                reservedRunId,
             },
         }),
     })
@@ -236,7 +238,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
     wideEvent.set({ webhook: { queuedSuccessfully: true } })
     return {
         status: StatusCodes.OK,
-        body: {},
+        body: isNil(reservedRunId) ? {} : { runId: reservedRunId },
         headers: {
             [webhookHeader]: webhookRequestId,
         },
@@ -274,6 +276,7 @@ async function handleSync(params: SyncWebhookParams): Promise<EngineHttpResponse
     const creditsExhausted = await shouldBlockRunOnCredits({
         platformId,
         environment: runEnvironment,
+        creditCheckSpeed: CreditCheckSpeed.FAST,
         log: logger,
     })
 

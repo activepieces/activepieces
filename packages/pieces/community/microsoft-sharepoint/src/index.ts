@@ -23,6 +23,7 @@ import { findSiteAction } from './lib/actions/find-site';
 import { moveFileAction } from './lib/actions/move-file';
 import { publishPageAction } from './lib/actions/publish-page';
 
+import { microsoftSharePointAiActions } from './lib/actions/ai';
 import { microsoftSharePointAuth } from './lib/auth';
 import { newFileInFolderTrigger } from './lib/triggers/new-file-in-folder';
 import { newFileInSubfoldersTrigger } from './lib/triggers/new-file-in-subfolders';
@@ -36,10 +37,10 @@ import { updatedListItemTrigger } from './lib/triggers/updated-list-item';
 export const microsoftSharePoint = createPiece({
   displayName: 'Microsoft SharePoint',
   auth: microsoftSharePointAuth,
-  minimumSupportedRelease: '0.78.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-sharepoint.png',
   categories: [PieceCategory.CONTENT_AND_FILES],
-  authors: ['kishanprmr', 'pranith124', 'onyedikachi-david'],
+  authors: ['kishanprmr', 'pranith124', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     createFolderAction,
     createListAction,
@@ -56,11 +57,18 @@ export const microsoftSharePoint = createPiece({
     getFolderContentsAction,
     getSiteInformationAction,
     findSiteAction,
+    ...microsoftSharePointAiActions,
     createCustomApiCallAction({
       auth: microsoftSharePointAuth,
       baseUrl: (auth) => {
         const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
         return getGraphBaseUrl(cloud) + '/v1.0';
+      },
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to /v1.0 on Microsoft Graph.',
+          placeholder: '/sites/root/lists',
+        },
       },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${(auth as OAuth2PropertyValue).access_token}`,

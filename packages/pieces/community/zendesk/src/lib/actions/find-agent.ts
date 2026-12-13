@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
+import { findAgentOutputSchema } from '../output-schemas';
 
 interface ZendeskAgent {
   id: number;
@@ -25,28 +26,30 @@ interface ZendeskUsersResponse {
 export const findAgentAction = createAction({
   auth: zendeskAuth,
   name: 'find-agent',
+  outputSchema: findAgentOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Find an Agent',
+  displayName: 'Find Agent',
   description: 'Find an agent by email or name.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Finds an agent (staff/support team member) in Zendesk by searching for their email or name. Returns the first matching agent with their profile details. Useful for assigning tickets or sending notifications to specific agents.', idempotent: true },
   props: {
     search_type: Property.StaticDropdown({
       displayName: 'Search By',
-      description: 'Choose how to search for the agent',
       required: true,
+      defaultValue: 'email',
+      display: 'cards',
       options: {
         disabled: false,
-        placeholder: 'Select search method',
         options: [
-          { label: 'Email', value: 'email' },
-          { label: 'Name', value: 'name' },
+          { label: 'Email', value: 'email', icon: 'send', description: 'Exact match' },
+          { label: 'Name', value: 'name', icon: 'type', description: 'Partial match' },
         ],
       },
     }),
     search_value: Property.ShortText({
-      displayName: 'Search Value',
-      description: 'The email or name to search for',
+      displayName: 'Email or Name',
+      description: 'The first matching agent is returned.',
+      placeholder: 'agent@example.com',
       required: true,
     }),
   },
@@ -59,7 +62,7 @@ export const findAgentAction = createAction({
     }
 
     try {
-      let url: string | undefined = `https://${authentication.props.subdomain}.zendesk.com/api/v2/users.json?role=agent&per_page=100`;
+      let url: string | undefined = `${getZendeskBaseUrl(authentication)}/users.json?role=agent&per_page=100`;
       let matchedAgent: ZendeskAgent | undefined;
 
       while (url && !matchedAgent) {
@@ -67,11 +70,7 @@ export const findAgentAction = createAction({
         const response = await httpClient.sendRequest<ZendeskUsersResponse & { next_page?: string }>({
           url: currentUrl,
           method: HttpMethod.GET,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
 
         const agents = response.body.users || [];

@@ -90,7 +90,9 @@ function KnowledgeBaseDialogContent({
 
   const fileOptions = (kbFiles ?? []).map((f) => ({
     value: f.id,
-    label: f.displayName,
+    label: f.updating
+      ? t('{name} (Updating index)', { name: f.displayName })
+      : f.displayName,
   }));
 
   const tableOptions = (tablesData?.data ?? []).map((table) => ({
@@ -119,9 +121,6 @@ function KnowledgeBaseDialogContent({
       onSuccess: (kbFile) => {
         handleSourceSelect(kbFile.id, kbFile.displayName);
         toast(t('File uploaded successfully'));
-      },
-      onError: () => {
-        toast.error(t('Failed to upload file'));
       },
     });
 
@@ -224,6 +223,7 @@ function KnowledgeBaseDialogContent({
               <input
                 ref={fileInputRef}
                 type="file"
+                data-testid="agent-knowledge-base-file-input"
                 accept=".pdf,.txt,.csv,.docx"
                 className="hidden"
                 onChange={handleFileUpload}
@@ -273,7 +273,7 @@ function KnowledgeBaseDialogContent({
                 : t('e.g., products_catalog')
             }
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-gray-11">
             {t(
               'A unique name for the agent to reference this knowledge source',
             )}

@@ -12,15 +12,14 @@ import { t } from 'i18next';
 import { ArrowLeft, ArrowRight, Link, ExternalLink } from 'lucide-react';
 import { useMemo, useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { FlowCanvas } from '@/app/builder/flow-canvas';
 import { CanvasControls } from '@/app/builder/flow-canvas/canvas-controls';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
+import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { TagWithBright } from '@/components/custom/tag-with-bright';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useSidebar } from '@/components/ui/sidebar-shadcn';
 import { UseTemplateDialog } from '@/features/templates/components/use-template-dialog';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
@@ -43,8 +42,6 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedFlowIndex, setSelectedFlowIndex] = useState(0);
   const [renderKey, setRenderKey] = useState(0);
-  const { setOpen } = useSidebar();
-  const hasClosedSidebar = useRef(false);
   const isNotAuthenticated = isNil(token);
 
   const mockFlow = useMemo<PopulatedFlow | null>(() => {
@@ -85,13 +82,6 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
   }, [template, selectedFlowIndex]);
 
   useEffect(() => {
-    if (!hasClosedSidebar.current) {
-      setOpen(false);
-      hasClosedSidebar.current = true;
-    }
-  }, [setOpen]);
-
-  useEffect(() => {
     setHasCanvasBeenInitialised(false);
     const timer = setTimeout(() => {
       setRenderKey((prev) => prev + 1);
@@ -120,15 +110,10 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
     }
   };
 
-  const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/templates/${template.id}`;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success(t('Link copied to clipboard!'));
-    } catch (error) {
-      toast.error(t('Failed to copy link'));
-    }
-  };
+  const handleShare = () =>
+    clipboardUtils.copy({
+      value: `${window.location.origin}/templates/${template.id}`,
+    });
 
   return (
     <div className="h-screen w-full flex flex-col overflow-hidden absolute inset-0">
@@ -176,11 +161,7 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
 
               <div className="flex flex-col gap-8 min-w-0">
                 <div className="flex flex-row justify-center gap-3 min-w-0">
-                  <Button
-                    onClick={handleUseTemplate}
-                    size="xl"
-                    className="flex-1"
-                  >
+                  <Button onClick={handleUseTemplate} className="flex-1">
                     {t('Use Template')}
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </Button>
@@ -188,7 +169,6 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
                     <Button
                       variant="outline"
                       onClick={handleUseWithGuide}
-                      size="xl"
                       className="flex-1"
                     >
                       {t('Setup guide')}
@@ -201,7 +181,7 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
                   <span className="text-sm font-medium">
                     {t('About this template')}
                   </span>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
+                  <p className="text-sm text-gray-11 leading-relaxed">
                     {template.description}
                   </p>
                 </div>
@@ -257,9 +237,10 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
             </div>
           </ScrollArea>
 
+          {/* The notch is not beside this pane: drop the shell clearance. */}
           <div
             ref={canvasContainerRef}
-            className="bg-muted/30 h-full w-full relative overflow-hidden border-l"
+            className="bg-gray-2 h-full w-full relative overflow-hidden border-l [--notch-clearance:initial]"
           >
             {mockFlow && renderKey > 0 ? (
               <div key={renderKey} className="h-full w-full">
@@ -288,9 +269,9 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
                 </ReactFlowProvider>
               </div>
             ) : mockFlow ? (
-              <div className="text-muted-foreground text-sm flex items-center justify-center h-full" />
+              <div className="text-gray-11 text-sm flex items-center justify-center h-full" />
             ) : (
-              <div className="text-muted-foreground text-sm flex items-center justify-center h-full">
+              <div className="text-gray-11 text-sm flex items-center justify-center h-full">
                 {t('No flow preview available')}
               </div>
             )}

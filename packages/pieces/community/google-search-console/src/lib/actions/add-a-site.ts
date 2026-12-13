@@ -1,26 +1,45 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { googleSearchConsoleAuth } from '../auth';
-import { createAuthClient } from '../../';
+import { gscInputs } from '../common/inputs';
+import { gscOps } from '../common/operations';
+import { gscOutputSchemas } from '../output-schemas';
 
 export const addSite = createAction({
   auth: googleSearchConsoleAuth,
   name: 'add_site',
   classification: 'WRITE',
   displayName: 'Add a Site',
-  description: "Adds a site to the set of the user's sites in Search Console.",
+  description: 'Adds a site to your Search Console properties.',
   audience: 'both',
-  aiMetadata: { description: "Add a site to the authenticated user's Google Search Console account so it can be managed and (after separate verification) monitored. Choose this when onboarding a new property. Requires the exact siteUrl (a URL-prefix property like 'https://example.com/' or a 'sc-domain:' property). Mutating, but adding an already-present site is effectively a no-op rather than a duplicate.", idempotent: false },
+  aiMetadata: {
+    description:
+      "Adds a property to the connected account's Search Console. The property stays unverified (permission siteUnverifiedUser) until someone verifies ownership in the Search Console UI; the API cannot verify it, and unverified properties return no data. Adding a property that is already there changes nothing, so it is safe to retry.",
+    idempotent: true,
+  },
   props: {
     siteUrl: Property.ShortText({
       displayName: 'Site URL',
+      description: 'https://example.com/ or sc-domain:example.com. A missing slash is added.',
+      placeholder: 'https://www.example.com/',
       required: true,
     }),
+    info: Property.MarkDown({
+      value: 'New sites stay unverified until you verify ownership in Search Console.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'site',
+      display: 'section',
+      label: 'New Site',
+      icon: 'inbox',
+      props: ['siteUrl', 'info'],
+    },
+  ],
+  outputSchema: gscOutputSchemas.addSite,
   async run(context) {
-    const webmasters = createAuthClient(context.auth.access_token);
-    await webmasters.sites.add({
-      siteUrl: context.propsValue.siteUrl,
-    });
-    return { success: true };
+    const siteUrl = gscInputs.siteUrl({ value: context.propsValue.siteUrl });
+    return gscOps.addSite({ auth: context.auth, siteUrl });
   },
 });

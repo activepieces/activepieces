@@ -1,7 +1,10 @@
+import { apId, ErrorCode } from '@activepieces/core-utils'
 import { WebhookRenewStrategy } from '@activepieces/pieces-framework'
 import {
+    FlowActionType,
     FlowOperationType,
     FlowStatus,
+    FlowTrigger,
     FlowTriggerType,
     FlowVersionState,
     PackageType,
@@ -22,6 +25,7 @@ import {
     createMockFlow,
     createMockFlowVersion,
     createMockPieceMetadata,
+    createMockPieceTrigger,
 } from '../../../../helpers/mocks'
 import { createTestContext } from '../../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../../helpers/test-setup'
@@ -50,7 +54,7 @@ describe('Flow API', () => {
             expect(response?.statusCode).toBe(StatusCodes.CREATED)
             const responseBody = response?.json()
 
-            expect(Object.keys(responseBody)).toHaveLength(15)
+            expect(Object.keys(responseBody)).toHaveLength(16)
             expect(responseBody?.id).toHaveLength(21)
             expect(responseBody?.created).toBeDefined()
             expect(responseBody?.updated).toBeDefined()
@@ -62,6 +66,7 @@ describe('Flow API', () => {
             expect(responseBody?.operationStatus).toBeDefined()
             expect(responseBody?.templateId).toBeNull()
             expect(responseBody?.createdBy).toBeNull()
+            expect(responseBody?.workerGroupId).toBeNull()
 
             expect(Object.keys(responseBody?.version)).toHaveLength(14)
             expect(responseBody?.version?.id).toHaveLength(21)
@@ -191,6 +196,35 @@ describe('Flow API', () => {
             expect(Object.keys(responseBody?.version)).toHaveLength(14)
             expect(responseBody?.version?.id).toBe(mockFlowVersion.id)
         })
+
+        it('Rejects enabling a never published Flow with a 400', async () => {
+            const ctx = await createTestContext(app!)
+
+            const createResponse = await ctx.post('/v1/flows', {
+                displayName: 'never published flow',
+                projectId: ctx.project.id,
+            }, { query: { projectId: ctx.project.id } })
+            expect(createResponse?.statusCode).toBe(StatusCodes.CREATED)
+            const flowId = createResponse?.json().id
+
+            const response = await ctx.post(`/v1/flows/${flowId}`, {
+                type: FlowOperationType.CHANGE_STATUS,
+                request: { status: 'ENABLED' },
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(response?.json()).toMatchObject({
+                code: ErrorCode.FLOW_OPERATION_INVALID,
+                params: { message: 'Publish the flow before turning it on' },
+            })
+
+            const disableResponse = await ctx.post(`/v1/flows/${flowId}`, {
+                type: FlowOperationType.CHANGE_STATUS,
+                request: { status: 'DISABLED' },
+            })
+            expect(disableResponse?.statusCode).toBe(StatusCodes.OK)
+            expect(disableResponse?.json().status).toBe(FlowStatus.DISABLED)
+        })
     })
 
     describe('Update published version id endpoint', () => {
@@ -271,9 +305,159 @@ describe('Flow API', () => {
                 expect(responseBody.templateId).toBeNull()
             }
         })
+
+        it('Refuses to publish a draft whose trigger is empty and records nothing', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({
+                projectId: ctx.project.id,
+                status: FlowStatus.DISABLED,
+            })
+            await db.save('flow', mockFlow)
+
+            const mockFlowVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                updatedBy: ctx.user.id,
+                state: FlowVersionState.DRAFT,
+                trigger: emptyTrigger(),
+            })
+            await db.save('flow_version', mockFlowVersion)
+
+            const response = await ctx.post(`/v1/flows/${mockFlow.id}`, {
+                type: FlowOperationType.LOCK_AND_PUBLISH,
+                request: {},
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(response?.json().code).toBe(ErrorCode.FLOW_OPERATION_INVALID)
+            const flowRow = await db.findOneByOrFail<{ publishedVersionId: string | null }>('flow', { id: mockFlow.id })
+            expect(flowRow.publishedVersionId).toBeNull()
+            const versionRow = await db.findOneByOrFail<{ state: string }>('flow_version', { id: mockFlowVersion.id })
+            expect(versionRow.state).toBe(FlowVersionState.DRAFT)
+        })
+
+        it('Keeps a live flow on its published version when the new draft has an empty trigger', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({
+                projectId: ctx.project.id,
+                status: FlowStatus.ENABLED,
+            })
+            await db.save('flow', mockFlow)
+
+            const publishedVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                updatedBy: ctx.user.id,
+                state: FlowVersionState.LOCKED,
+                created: dayjs().subtract(1, 'hour').toISOString(),
+            })
+            const draftVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                updatedBy: ctx.user.id,
+                state: FlowVersionState.DRAFT,
+                created: dayjs().toISOString(),
+                trigger: emptyTrigger(),
+            })
+            await db.save('flow_version', [publishedVersion, draftVersion])
+            await db.update('flow', mockFlow.id, { publishedVersionId: publishedVersion.id })
+            await db.save('trigger_source', {
+                id: apId(),
+                created: new Date().toISOString(),
+                updated: new Date().toISOString(),
+                flowId: mockFlow.id,
+                flowVersionId: publishedVersion.id,
+                projectId: ctx.project.id,
+                pieceName: '@activepieces/piece-schedule',
+                pieceVersion: '0.1.5',
+                triggerName: 'every_hour',
+                type: TriggerStrategy.POLLING,
+                simulate: false,
+                schedule: null,
+                deleted: null,
+            })
+
+            const response = await ctx.post(`/v1/flows/${mockFlow.id}`, {
+                type: FlowOperationType.LOCK_AND_PUBLISH,
+                request: {},
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            const flowRow = await db.findOneByOrFail<{ status: string, publishedVersionId: string | null }>('flow', { id: mockFlow.id })
+            expect(flowRow.status).toBe(FlowStatus.ENABLED)
+            expect(flowRow.publishedVersionId).toBe(publishedVersion.id)
+            const draftRow = await db.findOneByOrFail<{ state: string }>('flow_version', { id: draftVersion.id })
+            expect(draftRow.state).toBe(FlowVersionState.DRAFT)
+            const triggerSourceRow = await db.findOneBy<{ id: string }>('trigger_source', { flowId: mockFlow.id })
+            expect(triggerSourceRow).not.toBeNull()
+        })
+
+        it('Refuses to enable a flow whose published version has an empty trigger', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({
+                projectId: ctx.project.id,
+                status: FlowStatus.DISABLED,
+            })
+            await db.save('flow', mockFlow)
+
+            const publishedVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                updatedBy: ctx.user.id,
+                state: FlowVersionState.LOCKED,
+                trigger: emptyTrigger(),
+            })
+            await db.save('flow_version', publishedVersion)
+            await db.update('flow', mockFlow.id, { publishedVersionId: publishedVersion.id })
+
+            const response = await ctx.post(`/v1/flows/${mockFlow.id}`, {
+                type: FlowOperationType.CHANGE_STATUS,
+                request: { status: FlowStatus.ENABLED },
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(response?.json().code).toBe(ErrorCode.FLOW_OPERATION_INVALID)
+            const flowRow = await db.findOneByOrFail<{ status: string }>('flow', { id: mockFlow.id })
+            expect(flowRow.status).toBe(FlowStatus.DISABLED)
+        })
     })
 
     describe('List Flows endpoint', () => {
+        it('Filters connections on the published version when versionState is LOCKED', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', mockFlow)
+            const publishedVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                state: FlowVersionState.LOCKED,
+                created: '2020-01-01T00:00:00.000Z',
+                connectionIds: ['published-only-connection'],
+            })
+            const newerDraftVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                state: FlowVersionState.DRAFT,
+                created: '2020-06-01T00:00:00.000Z',
+                connectionIds: [],
+            })
+            await db.save('flow_version', [publishedVersion, newerDraftVersion])
+            mockFlow.publishedVersionId = publishedVersion.id
+            await db.save('flow', mockFlow)
+
+            const draftMatches = await ctx.get('/v1/flows', {
+                projectId: ctx.project.id,
+                connectionExternalIds: 'published-only-connection',
+            })
+            const publishedMatches = await ctx.get('/v1/flows', {
+                projectId: ctx.project.id,
+                connectionExternalIds: 'published-only-connection',
+                versionState: FlowVersionState.LOCKED,
+            })
+
+            expect(draftMatches?.json().data).toHaveLength(0)
+            expect(publishedMatches?.statusCode).toBe(StatusCodes.OK)
+            expect(publishedMatches?.json().data.map((flow: { id: string }) => flow.id)).toEqual([mockFlow.id])
+        })
+
         it('Filters Flows by status', async () => {
             const ctx = await createTestContext(app!)
 
@@ -320,6 +504,48 @@ describe('Flow API', () => {
             expect(responseBody?.data).toHaveLength(1)
             expect(responseBody?.data?.[0]?.id).toBe(mockFlow.id)
             expect(responseBody?.data?.[0]?.version?.id).toBe(mockFlowVersion.id)
+        })
+
+        it('Drops step inputs and code in summary mode and keeps them by default', async () => {
+            const ctx = await createTestContext(app!)
+
+            const mockFlow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', mockFlow)
+
+            const code = 'export const code = async () => true'
+            const trigger = createMockPieceTrigger({ pieceName: '@activepieces/piece-schedule', triggerName: 'every_hour' })
+            const mockFlowVersion = createMockFlowVersion({
+                flowId: mockFlow.id,
+                trigger: {
+                    ...trigger,
+                    settings: { ...trigger.settings, input: { cron: '0 * * * *' } },
+                    nextAction: {
+                        type: FlowActionType.CODE,
+                        name: 'step_1',
+                        displayName: 'Code',
+                        valid: true,
+                        skip: false,
+                        settings: { input: { a: 1 }, sourceCode: { code, packageJson: '{}' } },
+                    },
+                },
+                backupFiles: { step_1: 'backup' },
+            })
+            await db.save('flow_version', mockFlowVersion)
+
+            const full = (await ctx.get('/v1/flows', { projectId: ctx.project.id }))?.json()
+            expect(full?.data?.[0]?.version?.trigger?.settings?.input).toEqual({ cron: '0 * * * *' })
+            expect(full?.data?.[0]?.version?.trigger?.nextAction?.settings?.sourceCode?.code).toBe(code)
+
+            const response = await ctx.get('/v1/flows', { projectId: ctx.project.id, summary: 'true' })
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            const version = response?.json()?.data?.[0]?.version
+            expect(version?.id).toBe(mockFlowVersion.id)
+            expect(version?.trigger?.settings?.pieceName).toBe('@activepieces/piece-schedule')
+            expect(version?.trigger?.settings?.input).toEqual({})
+            expect(version?.trigger?.nextAction?.type).toBe(FlowActionType.CODE)
+            expect(version?.trigger?.nextAction?.settings?.input).toEqual({})
+            expect(version?.trigger?.nextAction?.settings?.sourceCode?.code).toBe('')
+            expect(version?.backupFiles).toBeNull()
         })
 
         it('Fails if a flow with no version exists', async () => {
@@ -579,4 +805,15 @@ async function seedFlowsNamed({ projectId, displayNames }: { projectId: string, 
         flowId: flow.id,
         displayName: displayNames[index],
     })))
+}
+
+function emptyTrigger(): FlowTrigger {
+    return {
+        type: FlowTriggerType.EMPTY,
+        name: 'trigger',
+        settings: {},
+        valid: false,
+        displayName: 'Select Trigger',
+        lastUpdatedDate: dayjs().toISOString(),
+    }
 }

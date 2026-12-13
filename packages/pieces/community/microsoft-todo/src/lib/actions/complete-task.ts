@@ -2,20 +2,22 @@ import { Property, createAction, OAuth2PropertyValue } from '@activepieces/piece
 import { getTaskListsDropdown, getIncompleteTasksInListDropdown, createTodoClient } from '../common';
 import { microsoftToDoAuth } from '../auth';
 import { TodoTask } from '@microsoft/microsoft-graph-types';
+import { completeTaskOutputSchema } from '../output-schemas';
 
 export const completeTaskAction = createAction({
     auth: microsoftToDoAuth,
     name: 'complete_task',
+    outputSchema: completeTaskOutputSchema,
     classification: 'WRITE',
     displayName: 'Complete Task',
     description: 'Marks a task as completed.',
-    audience: 'both',
+    audience: 'human',
     aiMetadata: { description: 'Mark a specific Microsoft To Do task as completed, setting its status to completed and stamping a completion time. Use when a task should be closed out; identify it by task list id and task id (resolve via list/find actions). Idempotent in effect — completing an already-completed task leaves it completed, though it refreshes the completion timestamp.', idempotent: true },
     props: {
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The task list containing the task you want to complete.',
+            description: 'The list that holds the task.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
@@ -32,7 +34,7 @@ export const completeTaskAction = createAction({
         task_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task',
-            description: 'The specific task to mark as complete.',
+            description: 'Only tasks that are not completed yet are listed.',
             required: true,
             refreshers: ['task_list_id'],
             options: async ({ auth, task_list_id }) => {
@@ -50,6 +52,9 @@ export const completeTaskAction = createAction({
             },
         }),
     },
+    propertyGroups: [
+        { key: 'task', display: 'section', label: 'Task', icon: 'inbox', props: ['task_list_id', 'task_id'] },
+    ],
     async run(context) {
         const { auth, propsValue } = context;
         const { task_list_id, task_id } = propsValue;

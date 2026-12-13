@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { GlobalConnectionWarning } from '@/components/custom/global-connection-utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -24,6 +25,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { ProjectSelector } from '../../projects/components/projects-selector';
 import { globalConnectionsMutations } from '../hooks/global-connections-hooks';
@@ -67,15 +69,31 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
   const {
     mutate: updateGlobalConnection,
     isPending: isUpdatingGlobalConnection,
+    reset: resetUpdate,
   } = globalConnectionsMutations.useUpdateGlobalConnection(
     onEdit,
     setIsOpen,
     editConnectionForm,
   );
 
+  const changeOpen = (open: boolean) => {
+    if (isUpdatingGlobalConnection) {
+      return;
+    }
+    if (!open) {
+      resetUpdate();
+      editConnectionForm.reset({
+        displayName: currentName,
+        projectIds,
+        preSelectForNewProjects,
+      });
+    }
+    setIsOpen(open);
+  };
+
   return (
     <Tooltip>
-      <Dialog open={isOpen} onOpenChange={(open) => setIsOpen(open)}>
+      <Dialog open={isOpen} onOpenChange={changeOpen}>
         <DialogTrigger asChild>
           <>
             <TooltipTrigger asChild>
@@ -86,8 +104,9 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
-                  setIsOpen(true);
+                  changeOpen(true);
                 }}
+                {...adminControl(AdminControl.CONNECTIONS_CONNECTION_EDIT_OPEN)}
               >
                 <Pencil className="h-4 w-4" />
               </Button>
@@ -97,7 +116,10 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
             </TooltipContent>
           </>
         </DialogTrigger>
-        <DialogContent onInteractOutside={(event) => event.preventDefault()}>
+        <DialogContent
+          showCloseButton={!isUpdatingGlobalConnection}
+          onInteractOutside={(event) => event.preventDefault()}
+        >
           <DialogHeader>
             <DialogTitle>{t('Edit Global Connection')}</DialogTitle>
           </DialogHeader>
@@ -125,7 +147,6 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
                         {...field}
                         id="displayName"
                         placeholder={t('Connection Name')}
-                        className="rounded-sm"
                       />
                       <FormMessage />
                     </FormItem>
@@ -154,13 +175,14 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
                     </FormItem>
                   )}
                 />
-                {editConnectionForm?.formState?.errors?.root?.serverError && (
-                  <FormMessage>
-                    {
+                {editConnectionForm.formState.errors.root?.serverError && (
+                  <FailureAlert
+                    title={t("Couldn't save connection")}
+                    reason={
                       editConnectionForm.formState.errors.root.serverError
                         .message
                     }
-                  </FormMessage>
+                  />
                 )}
               </div>
               <DialogFooter className="mt-8">
@@ -171,12 +193,18 @@ const EditGlobalConnectionDialog: React.FC<EditGlobalConnectionDialogProps> = ({
                   onClick={(e) => {
                     e.stopPropagation();
                     e.preventDefault();
-                    setIsOpen(false);
+                    changeOpen(false);
                   }}
                 >
                   {t('Cancel')}
                 </Button>
-                <Button loading={isUpdatingGlobalConnection}>
+                <Button
+                  loading={isUpdatingGlobalConnection}
+                  loadingText={t('Saving…')}
+                  {...adminControl(
+                    AdminControl.CONNECTIONS_CONNECTION_EDIT_SUBMIT,
+                  )}
+                >
                   {t('Save')}
                 </Button>
               </DialogFooter>

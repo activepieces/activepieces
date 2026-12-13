@@ -1,204 +1,117 @@
-import {
-  Property,
-  createAction,
-} from '@activepieces/pieces-framework';
-import {
-  AuthenticationType,
-  HttpMethod,
-  httpClient,
-  propsValidation,
-} from '@activepieces/pieces-common';
-import { heartbeatAuth } from '../..';
-import * as z from 'zod/mini'
+import { propsValidation } from '@activepieces/pieces-common';
+import { Property, createAction } from '@activepieces/pieces-framework';
+import * as z from 'zod/mini';
+import { heartbeatAuth } from '../auth';
+import { heartbeatApi } from '../common/client';
+import { heartbeatProps } from '../common/props';
+import { heartbeatUsers } from '../common/users';
+import { heartbeatOutputSchemas } from '../common/output-schemas';
 
 export const heartBeatCreateUser = createAction({
   auth: heartbeatAuth,
   name: 'heartbeat_create_user',
+  classification: 'WRITE',
   displayName: 'Create User',
-  description: 'Create a new user in a Heartbeat community',
-  audience: 'both',
-  aiMetadata: { description: 'Creates a member in a Heartbeat community via the Heartbeat API, assigning a role and optionally adding them to groups and setting profile fields (bio, social links, status). Use to onboard a new person; the email must be unique to the community. Not idempotent: each call creates a member (a duplicate email is rejected) and, if a bio is supplied with the introduction-thread option enabled, also posts an introduction thread.', idempotent: false },
+  description: 'Creates a member in your Heartbeat community.',
+  audience: 'human',
+  aiMetadata: {
+    description: 'Creates a member in a Heartbeat community, assigning a role and optionally groups and profile fields (bio, social links, status). Use to onboard a new person; the email must be unique to the community. Not idempotent: a second call with the same email is rejected, and with the introduction-thread option on and a bio set it also posts an introduction thread.',
+    idempotent: false,
+  },
+  propertyGroups: [
+    { key: 'account', display: 'section', label: 'Account', icon: 'user', props: ['name', 'email', 'role_id', 'group_ids'] },
+    { key: 'profile', display: 'section', label: 'Profile', icon: 'text', props: ['bio', 'status', 'profile_picture', 'create_introduction_thread'] },
+    { key: 'links', display: 'section', label: 'Links', icon: 'paperclip', props: ['linkedin', 'twitter', 'instagram', 'website'] },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: "The user's full name",
+      description: "The member's full name.",
       required: true,
+      width: 'half',
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: "The user's email. Must be unique to the community",
+      description: 'Must be unique in the community.',
       required: true,
+      width: 'half',
     }),
-    role_id: Property.Dropdown({
-      auth: heartbeatAuth,
-      displayName: 'Roles',
-      description: 'The role the user should have',
-      required: true,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth)
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Please select a connection',
-          };
-
-        const response = await httpClient.sendRequest<
-          {
-            id: string;
-            name: string;
-          }[]
-        >({
-          method: HttpMethod.GET,
-          url: `https://api.heartbeat.chat/v0/roles`,
-          headers: {
-            'content-type': 'application/json',
-          },
-          authentication: {
-            type: AuthenticationType.BEARER_TOKEN,
-            token: auth.secret_text,
-          },
-          body: {},
-        });
-
-        if (response.status === 200) {
-          return {
-            options: response.body.map((role) => ({
-              label: role.name,
-              value: role.id,
-            })),
-            disabled: false,
-          };
-        }
-
-        return {
-          options: [],
-          disabled: true,
-          placeholder: 'Error loading roles.',
-        };
-      },
-    }),
-    group_ids: Property.MultiSelectDropdown({
-      displayName: 'Groups',
-      auth: heartbeatAuth,
-      description:
-        'A list of the ids of the groups that the user should belong to.',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth)
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Error loading groups',
-          };
-
-        const response = await httpClient.sendRequest<
-          {
-            id: string;
-            name: string;
-          }[]
-        >({
-          method: HttpMethod.GET,
-          url: `https://api.heartbeat.chat/v0/groups`,
-          headers: {
-            'content-type': 'application/json',
-          },
-          authentication: {
-            type: AuthenticationType.BEARER_TOKEN,
-            token: auth.secret_text,
-          },
-          body: {},
-        });
-
-        if (response.status === 200) {
-          return {
-            options: response.body.map((group) => ({
-              label: group.name,
-              value: group.id,
-            })),
-            disabled: false,
-          };
-        }
-
-        return {
-          disabled: true,
-          options: [],
-          placeholder: 'Error loading groups',
-        };
-      },
-    }),
-    profile_picture: Property.ShortText({
-      displayName: 'Profile Picture',
-      description:
-        'A Data URI scheme in the JPG, GIF, or PNG format. Ensure you use the proper content type (image/jpeg, image/png, image/gif) that matches the image data being provided',
-      required: false,
-    }),
+    role_id: heartbeatProps.roleDropdown,
+    group_ids: heartbeatProps.groupsDropdown,
     bio: Property.ShortText({
       displayName: 'Bio',
-      description: "The user's bio",
+      description: "The member's bio.",
       required: false,
     }),
     status: Property.ShortText({
       displayName: 'Status',
-      description: "The user's status",
+      description: "The member's status line.",
+      required: false,
+    }),
+    profile_picture: Property.ShortText({
+      displayName: 'Profile Picture',
+      description: 'A JPG, PNG or GIF image as a data URI.',
+      placeholder: 'data:image/png;base64,...',
+      required: false,
+    }),
+    create_introduction_thread: Property.Checkbox({
+      displayName: 'Create Introduction Thread',
+      description: 'Posts the bio in your introductions channel. Needs a bio.',
       required: false,
     }),
     linkedin: Property.LongText({
       displayName: 'LinkedIn',
-      description: "A link to the user's LinkedIn profile",
+      description: 'Full URL with https://.',
+      placeholder: 'https://linkedin.com/in/jane',
       required: false,
     }),
     twitter: Property.LongText({
       displayName: 'Twitter',
-      description: "A link to the user's Twitter profile",
+      description: 'Full URL with https://.',
+      placeholder: 'https://twitter.com/jane',
       required: false,
     }),
     instagram: Property.LongText({
       displayName: 'Instagram',
-      description: "A link to the user's Instagram profile",
+      description: 'Full URL with https://.',
+      placeholder: 'https://instagram.com/jane',
       required: false,
     }),
-    create_introduction_thread: Property.Checkbox({
-      displayName: 'Create introduction thread',
-      description:
-        'If true and a value for bio is provided, an introduction thread for the user will be created in the channel designated for introductions in your community settings.',
+    website: Property.ShortText({
+      displayName: 'Website',
+      description: 'Full URL with https://.',
+      placeholder: 'https://example.com',
       required: false,
     }),
   },
+  outputSchema: heartbeatOutputSchemas.createdUser,
   async run({ auth, propsValue }) {
-    await propsValidation.validateZod(propsValue, {
-      email: z.string().check(z.email()),
-      linkedin: z.optional(z.string().check(z.url())),
-      twitter: z.optional(z.string().check(z.url())), 
-      instagram: z.optional(z.string().check(z.url()))
-    });
-
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.PUT,
-      url: `https://api.heartbeat.chat/v0/users`,
-      headers: {
-        'content-type': 'application/json',
+    await propsValidation.validateZod(
+      { ...propsValue, email: propsValue.email.trim() },
+      {
+        email: z.string().check(z.email()),
+        linkedin: z.optional(z.string().check(z.url())),
+        twitter: z.optional(z.string().check(z.url())),
+        instagram: z.optional(z.string().check(z.url())),
+        website: z.optional(z.string().check(z.url())),
       },
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: auth.secret_text,
-      },
+    );
+    return heartbeatUsers.createUser({
+      token: auth.secret_text,
       body: {
         name: propsValue.name,
-        email: propsValue.email,
-        roleID: propsValue.role_id,
-        groupIDs: propsValue.group_ids,
-        profilePicture: propsValue.profile_picture,
-        bio: propsValue.bio,
-        status: propsValue.status,
-        linkedin: propsValue.linkedin,
-        twitter: propsValue.twitter,
-        instagram: propsValue.instagram,
+        email: propsValue.email.trim(),
+        roleID: heartbeatApi.uuid({ value: propsValue.role_id, label: 'Role' }),
+        groupIDs: heartbeatApi.listOrUndefined(heartbeatApi.uuidList({ value: propsValue.group_ids, label: 'Groups' })),
+        profilePicture: heartbeatApi.optionalText(propsValue.profile_picture),
+        bio: heartbeatApi.optionalText(propsValue.bio),
+        status: heartbeatApi.optionalText(propsValue.status),
+        linkedin: heartbeatApi.optionalText(propsValue.linkedin),
+        twitter: heartbeatApi.optionalText(propsValue.twitter),
+        instagram: heartbeatApi.optionalText(propsValue.instagram),
+        website: heartbeatApi.optionalText(propsValue.website),
         createIntroductionThread: propsValue.create_introduction_thread,
       },
     });
-
-    return response.body;
   },
 });

@@ -1,51 +1,75 @@
 import {
   createAction,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 import { userFieldsDynamicProp } from '../common/props';
+import { updateUserOutputSchema } from '../output-schemas';
 
 export const updateUserAction = createAction({
   auth: zendeskAuth,
   name: 'update-user',
+  outputSchema: updateUserOutputSchema,
   classification: 'WRITE',
   displayName: 'Update User',
   description: 'Update existing user fields.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Updates an existing user identified by user ID, changing name, email, phone, tags, or custom user fields. Use to edit a user record already in Zendesk. Note that the tags array REPLACES all existing tags rather than appending. At least one field must be provided, and emails must remain unique. Idempotent: re-applying the same field values leaves the user in the same state.', idempotent: true },
   props: {
+    changes_info: Property.MarkDown({
+      value: 'Fields left empty keep their current value. Custom checkbox fields are always saved.',
+      variant: MarkdownVariant.INFO,
+    }),
     user_id: Property.ShortText({
       displayName: 'User ID',
-      description: 'The ID of the user to update.',
+      description: "Find it in the user's profile URL in Zendesk.",
+      placeholder: '12345',
       required: true,
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'New name for the user.',
+      placeholder: 'Jane Doe',
       required: false,
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'New email address for the user.',
+      placeholder: 'jane@example.com',
       required: false,
     }),
     phone: Property.ShortText({
       displayName: 'Phone',
-      description: 'New phone number for the user.',
+      placeholder: '+15551234567',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags for the user. This replaces all existing tags.',
+      description: 'Replaces every tag on the user.',
       required: false,
     }),
     user_fields: userFieldsDynamicProp,
   },
+  propertyGroups: [
+    {
+      key: 'user',
+      display: 'section',
+      label: 'User',
+      icon: 'user',
+      props: ['changes_info', 'user_id', 'name', 'email', 'phone'],
+    },
+    {
+      key: 'tags',
+      display: 'section',
+      label: 'Tags',
+      icon: 'tag',
+      props: ['tags'],
+    },
+  ],
   async run({ propsValue, auth }) {
     const authentication = auth;
     const {
@@ -70,7 +94,7 @@ export const updateUserAction = createAction({
     };
 
     for (const [key, value] of Object.entries(optionalParams)) {
-      if (value !== null && value !== undefined && value !== '') {
+      if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
         user[key] = value;
       }
     }
@@ -79,7 +103,7 @@ export const updateUserAction = createAction({
       const userFieldsObj: Record<string, any> = {};
 
       for (const [propKey, value] of Object.entries(user_fields)) {
-        if (value !== null && value !== undefined && value !== '') {
+        if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
           const fieldKey = propKey.startsWith('field_') ? propKey.substring(6) : propKey;
           userFieldsObj[fieldKey] = value;
         }
@@ -96,16 +120,12 @@ export const updateUserAction = createAction({
 
     try {
       const response = await httpClient.sendRequest({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/users/${user_id}.json`,
+        url: `${getZendeskBaseUrl(authentication)}/users/${user_id}.json`,
         method: HttpMethod.PUT,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           user,
         },

@@ -2,16 +2,45 @@ import { OAuth2PropertyValue, Property } from '@activepieces/pieces-framework';
 import {
   AuthenticationType,
   HttpMethod,
+  HttpError,
   HttpRequest,
   httpClient,
 } from '@activepieces/pieces-common';
 import { xeroAuth } from '../..';
 
-export const props = {
-  tenant_id:   Property.Dropdown({
-        auth: xeroAuth,
+export function buildTenantOptions({
+  connections,
+}: {
+  connections: XeroTenantConnection[] | null | undefined;
+}) {
+  const tenants = Array.isArray(connections)
+    ? connections.filter((connection) => typeof connection?.tenantId === 'string' && connection.tenantId.length > 0)
+    : [];
+  if (tenants.length === 0) {
+    return {
+      disabled: true,
+      options: [],
+      placeholder: 'No Xero organisations are connected. Reconnect and pick at least one.',
+    };
+  }
+  const organisationsFirst = [
+    ...tenants.filter((tenant) => tenant.tenantType === 'ORGANISATION'),
+    ...tenants.filter((tenant) => tenant.tenantType !== 'ORGANISATION'),
+  ];
+  return {
+    disabled: false,
+    options: organisationsFirst.map((tenant) => ({
+      label: tenantLabel({ tenant }),
+      value: tenant.tenantId,
+    })),
+  };
+}
 
-    displayName: 'Organization',
+export const props = {
+  tenant_id: Property.Dropdown({
+    auth: xeroAuth,
+    displayName: 'Organisation',
+    description: 'The Xero organisation this step works in.',
     refreshers: [],
     required: true,
     options: async ({ auth }) => {
@@ -19,47 +48,29 @@ export const props = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Please authenticate first',
+          placeholder: 'Connect your Xero account first.',
         };
 
-      const request: HttpRequest = {
-        method: HttpMethod.GET,
-        url: 'https://api.xero.com/connections',
-        authentication: {
-          type: AuthenticationType.BEARER_TOKEN,
-          token: (auth as OAuth2PropertyValue).access_token,
-        },
-      };
-
-      const result = await httpClient.sendRequest<
-        {
-          id: string;
-          authEventId: string;
-          tenantId: string;
-          tenantType: string;
-          tenantName: string;
-          createdDateUtc: string;
-          updatedDateUtc: string;
-        }[]
-      >(request);
-
-      if (result.status === 200) {
-        return {
-          disabled: false,
-          options: [
-            {
-              label: result.body?.[0].tenantName,
-              value: result.body?.[0].tenantId,
-            },
-          ],
-        };
+      try {
+        const result = await httpClient.sendRequest<XeroTenantConnection[]>({
+          method: HttpMethod.GET,
+          url: 'https://api.xero.com/connections',
+          authentication: {
+            type: AuthenticationType.BEARER_TOKEN,
+            token: auth.access_token,
+          },
+        });
+        return buildTenantOptions({ connections: result.body });
+      } catch (error) {
+        if (error instanceof HttpError) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: `Could not load Xero organisations (HTTP ${error.response.status}). Reconnect Xero and try again.`,
+          };
+        }
+        throw error;
       }
-
-      return {
-        disabled: true,
-        options: [],
-        placeholder: 'Error processing tenant_id',
-      };
     },
   }),
   invoice_id: (required = false) =>
@@ -67,15 +78,16 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Invoice',
-      description: 'Select an invoice',
+      description: 'Pick an invoice or bill, or search by number.',
       required,
       refreshers: ['tenant_id'],
-      options: async ({ auth, propsValue, tenant_id }) => {
+      refreshOnSearch: true,
+      options: async ({ auth, propsValue, tenant_id }, { searchValue }) => {
         if (!auth)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -87,12 +99,12 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
           method: HttpMethod.GET,
-          url: 'https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1',
+          url: `https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1${searchParam({ searchValue })}`,
           authentication: {
             type: AuthenticationType.BEARER_TOKEN,
             token: (auth as OAuth2PropertyValue).access_token,
@@ -105,7 +117,7 @@ export const props = {
         const result = await httpClient.sendRequest<Record<string, any>>(request);
         if (result.status === 200) {
           const invoices: any[] = result.body?.Invoices ?? [];
-          const options = invoices.slice(0, 50).map((inv) => {
+          const options = invoices.slice(0, 100).map((inv) => {
             const labelParts = [inv.InvoiceNumber || inv.InvoiceID];
             if (inv.Contact?.Name) labelParts.push(inv.Contact.Name);
             if (inv.Status) labelParts.push(inv.Status);
@@ -128,16 +140,17 @@ export const props = {
       Property.Dropdown({
         auth: xeroAuth,
 
-      displayName: 'Invoice (Authorised)',
-      description: 'Select an authorised invoice (sales or bill) to apply payment to.',
+      displayName: 'Invoice to Pay',
+      description: 'Authorised invoices and bills.',
       required,
       refreshers: ['tenant_id'],
-      options: async ({ auth, propsValue, tenant_id }) => {
+      refreshOnSearch: true,
+      options: async ({ auth, propsValue, tenant_id }, { searchValue }) => {
         if (!auth)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -149,11 +162,11 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const url =
-          'https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=AUTHORISED';
+          `https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=AUTHORISED${searchParam({ searchValue })}`;
 
         const request: HttpRequest = {
           method: HttpMethod.GET,
@@ -170,7 +183,7 @@ export const props = {
         const result = await httpClient.sendRequest<Record<string, any>>(request);
         if (result.status === 200) {
           const invoices: any[] = result.body?.Invoices ?? [];
-          const options = invoices.slice(0, 50).map((inv) => {
+          const options = invoices.slice(0, 100).map((inv) => {
             const labelParts = [
               inv.Type,
               inv.InvoiceNumber || inv.InvoiceID,
@@ -196,16 +209,17 @@ export const props = {
       Property.Dropdown({
         auth: xeroAuth,
 
-      displayName: 'Sales Invoice (Sendable)',
-      description: 'Select a sales invoice with a valid status for sending email (SUBMITTED, AUTHORISED, or PAID).',
+      displayName: 'Sales Invoice',
+      description: 'Only submitted, authorised or paid invoices can be emailed.',
       required,
       refreshers: ['tenant_id'],
-      options: async ({ auth, propsValue, tenant_id }) => {
+      refreshOnSearch: true,
+      options: async ({ auth, propsValue, tenant_id }, { searchValue }) => {
         if (!auth)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -217,11 +231,11 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const url =
-          'https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=SUBMITTED,AUTHORISED,PAID&where=Type%3d%3d%22ACCREC%22';
+          `https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=SUBMITTED,AUTHORISED,PAID&where=Type%3d%3d%22ACCREC%22${searchParam({ searchValue })}`;
 
         const request: HttpRequest = {
           method: HttpMethod.GET,
@@ -238,7 +252,7 @@ export const props = {
         const result = await httpClient.sendRequest<Record<string, any>>(request);
         if (result.status === 200) {
           const invoices: any[] = result.body?.Invoices ?? [];
-          const options = invoices.slice(0, 50).map((inv) => {
+          const options = invoices.slice(0, 100).map((inv) => {
             const labelParts = [inv.InvoiceNumber || inv.InvoiceID];
             if (inv.Contact?.Name) labelParts.push(inv.Contact.Name);
             if (inv.Status) labelParts.push(inv.Status);
@@ -261,16 +275,17 @@ export const props = {
       Property.Dropdown({
         auth: xeroAuth,
 
-      displayName: 'Sales Invoice (Editable)',
-      description: 'Select a sales invoice (ACCREC) with DRAFT or SUBMITTED status.',
+      displayName: 'Sales Invoice',
+      description: 'Draft or submitted invoices; authorised ones too when allowed above.',
       required,
       refreshers: ['tenant_id', 'allow_authorised'],
-      options: async ({ auth, propsValue, tenant_id, allow_authorised }) => {
+      refreshOnSearch: true,
+      options: async ({ auth, propsValue, tenant_id, allow_authorised }, { searchValue }) => {
         if (!auth)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -282,7 +297,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const allowAuthorised = Boolean(
@@ -294,7 +309,7 @@ export const props = {
           ? 'DRAFT,SUBMITTED,AUTHORISED'
           : 'DRAFT,SUBMITTED';
         const url =
-          `https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=${encodeURIComponent(statuses)}&where=Type%3d%3d%22ACCREC%22`;
+          `https://api.xero.com/api.xro/2.0/Invoices?summaryOnly=true&page=1&Statuses=${encodeURIComponent(statuses)}&where=Type%3d%3d%22ACCREC%22${searchParam({ searchValue })}`;
 
         const request: HttpRequest = {
           method: HttpMethod.GET,
@@ -311,7 +326,7 @@ export const props = {
         const result = await httpClient.sendRequest<Record<string, any>>(request);
         if (result.status === 200) {
           const invoices: any[] = result.body?.Invoices ?? [];
-          const options = invoices.slice(0, 50).map((inv) => {
+          const options = invoices.slice(0, 100).map((inv) => {
             const labelParts = [inv.InvoiceNumber || inv.InvoiceID];
             if (inv.Contact?.Name) labelParts.push(inv.Contact.Name);
             if (inv.Status) labelParts.push(inv.Status);
@@ -335,7 +350,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Credit Note',
-      description: 'Select a credit note to allocate from',
+      description: 'Pick a credit note.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -343,7 +358,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -355,7 +370,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -396,7 +411,7 @@ export const props = {
   contact_id: (required = false) =>
     Property.ShortText({
       displayName: 'Contact ID',
-      description: 'ID of the contact to create invoice for.',
+      description: 'Leave empty to create a contact; fill in to update that contact.',
       required: required,
     }),
   contact_dropdown: (required = false) =>
@@ -404,15 +419,16 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Contact',
-      description: 'Select a contact',
+      description: 'Pick a contact, or search by name.',
       required,
       refreshers: ['tenant_id'],
-      options: async ({ auth, propsValue, tenant_id }) => {
+      refreshOnSearch: true,
+      options: async ({ auth, propsValue, tenant_id }, { searchValue }) => {
         if (!auth)
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -424,12 +440,12 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
           method: HttpMethod.GET,
-          url: 'https://api.xero.com/api.xro/2.0/Contacts?summaryOnly=true&page=1',
+          url: `https://api.xero.com/api.xro/2.0/Contacts?summaryOnly=true&page=1${searchParam({ searchValue })}`,
           authentication: {
             type: AuthenticationType.BEARER_TOKEN,
             token: (auth as OAuth2PropertyValue).access_token,
@@ -463,21 +479,22 @@ export const props = {
   contact_name: (required = false) =>
     Property.ShortText({
       displayName: 'Contact Name',
-      description: 'Contact name, in full.',
+      description: "The contact's full name.",
       required: required,
     }),
   contact_email: (required = false) =>
     Property.ShortText({
       displayName: 'Contact Email',
-      description: 'Email address of the contact.',
+      description: "The contact's email address.",
+      placeholder: 'name@example.com',
       required: required,
     }),
-  bank_account_id: (required = false) =>
+  bank_account_id: (required = false, labels: { displayName: string; description: string } = { displayName: 'Bank Account', description: 'Pick a bank account.' }) =>
       Property.Dropdown({
         auth: xeroAuth,
 
-      displayName: 'Bank Account',
-      description: 'Select a bank account',
+      displayName: labels.displayName,
+      description: labels.description,
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -485,7 +502,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -497,7 +514,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -543,7 +560,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Branding Theme',
-      description: 'Select a branding theme',
+      description: 'Controls the layout and logo of the document.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -551,7 +568,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -563,7 +580,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -600,7 +617,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Purchase Order',
-      description: 'Select a purchase order to update',
+      description: 'Pick a purchase order.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -608,7 +625,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -620,7 +637,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -664,7 +681,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Account',
-      description: 'Select an account',
+      description: 'Pick an account.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -672,7 +689,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -684,7 +701,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -733,7 +750,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Project',
-      description: 'Select a project',
+      description: 'Pick a project.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -741,7 +758,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -753,7 +770,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -790,7 +807,7 @@ export const props = {
         auth: xeroAuth,
 
       displayName: 'Currency',
-      description: 'Select a currency code',
+      description: 'Pick a currency.',
       required,
       refreshers: ['tenant_id'],
       options: async ({ auth, propsValue, tenant_id }) => {
@@ -798,7 +815,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Connect your Xero account first.',
           };
 
         const rawTenant = tenant_id ?? (propsValue as Record<string, any>)?.['tenant_id'];
@@ -810,7 +827,7 @@ export const props = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Select an Organization first',
+            placeholder: 'Select an organisation first.',
           };
 
         const request: HttpRequest = {
@@ -842,4 +859,21 @@ export const props = {
         };
       },
     }),
+};
+
+function searchParam({ searchValue }: { searchValue?: string }): string {
+  const term = typeof searchValue === 'string' ? searchValue.trim() : '';
+  return term.length > 0 ? `&searchTerm=${encodeURIComponent(term)}` : '';
+}
+
+function tenantLabel({ tenant }: { tenant: XeroTenantConnection }) {
+  const name = tenant.tenantName && tenant.tenantName.trim().length > 0 ? tenant.tenantName : tenant.tenantId;
+  return tenant.tenantType === 'ORGANISATION' ? name : `${name} (${tenant.tenantType})`;
+}
+
+export type XeroTenantConnection = {
+  id: string;
+  tenantId: string;
+  tenantType: string;
+  tenantName: string | null;
 };

@@ -40,7 +40,11 @@ import { acquisitionUtils } from '@/lib/acquisition-utils';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
-import { useRedirectAfterLogin } from '@/lib/navigation-utils';
+import {
+  FROM_QUERY_PARAM,
+  pendingRedirect,
+  useRedirectAfterLogin,
+} from '@/lib/navigation-utils';
 
 import { authMutations } from '../hooks/auth-hooks';
 import { captchaUtils } from '../utils/captcha-utils';
@@ -98,6 +102,10 @@ const SignUpForm = ({
   const redirectAfterLogin = useRedirectAfterLogin();
   const navigate = useNavigate();
   const { capture } = useTelemetry();
+  const askToCheckEmail = () => {
+    pendingRedirect.remember(searchParams.get(FROM_QUERY_PARAM));
+    setShowCheckYourEmailNote(true);
+  };
 
   const { mutate, isPending } = authMutations.useSignUp({
     onSuccess: (data) => {
@@ -110,7 +118,7 @@ const SignUpForm = ({
         }
         redirectAfterLogin();
       } else {
-        setShowCheckYourEmailNote(true);
+        askToCheckEmail();
       }
     },
     onError: (error) => {
@@ -139,7 +147,7 @@ const SignUpForm = ({
         }
         switch (errorCode) {
           case ErrorCode.EMAIL_IS_NOT_VERIFIED: {
-            setShowCheckYourEmailNote(true);
+            askToCheckEmail();
             break;
           }
           case ErrorCode.INVITATION_ONLY_SIGN_UP: {
@@ -165,6 +173,12 @@ const SignUpForm = ({
           case ErrorCode.DOMAIN_NOT_ALLOWED: {
             form.setError('root.serverError', {
               message: t('Email domain is disallowed'),
+            });
+            break;
+          }
+          case ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED: {
+            form.setError('root.serverError', {
+              message: t("Your organization doesn't allow this sign-in method"),
             });
             break;
           }
@@ -197,13 +211,17 @@ const SignUpForm = ({
     });
     capture({
       name: TelemetryEventName.SIGN_UP_SUBMITTED,
-      payload: { method: 'email', ...acquisitionUtils.getAcquisitionParams() },
+      payload: {
+        method: 'password',
+        ...acquisitionUtils.getAcquisitionParams(),
+      },
     });
     mutate({
       ...data,
       email: data.email.trim().toLowerCase(),
       trackEvents: true,
       captchaToken,
+      attribution: acquisitionUtils.getAcquisitionParams(),
     });
   };
 
@@ -234,7 +252,6 @@ const SignUpForm = ({
                     id="firstName"
                     type="text"
                     placeholder={'John'}
-                    className="rounded-sm"
                     data-testid="sign-up-first-name"
                   />
                   <FormMessage />
@@ -256,7 +273,6 @@ const SignUpForm = ({
                     id="lastName"
                     type="text"
                     placeholder={'Doe'}
-                    className="rounded-sm"
                     data-testid="sign-up-last-name"
                   />
                   <FormMessage />
@@ -281,7 +297,6 @@ const SignUpForm = ({
                   id="email"
                   type="email"
                   placeholder={'email@example.com'}
-                  className="rounded-sm"
                   data-testid="sign-up-email"
                 />
                 <FormMessage />
@@ -307,7 +322,7 @@ const SignUpForm = ({
                         id="password"
                         type={showPassword ? 'text' : 'password'}
                         placeholder={'********'}
-                        className="rounded-sm pr-16"
+                        className="pr-16"
                         data-testid="sign-up-password"
                         onFocus={() => setIsPasswordFocused(true)}
                         onBlur={() => setIsPasswordFocused(false)}
@@ -317,10 +332,10 @@ const SignUpForm = ({
                         <Button
                           type="button"
                           variant="ghost"
-                          size="icon"
+                          size="icon-xs"
                           tabIndex={-1}
                           onClick={() => setShowPassword((v) => !v)}
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                          className="text-gray-11 hover:text-gray-12"
                         >
                           {showPassword ? (
                             <EyeOff className="w-4 h-4" />
@@ -339,7 +354,7 @@ const SignUpForm = ({
                     className="w-auto shadow-none"
                   >
                     <div className="absolute -left-[4.5px] top-1/2 -translate-y-1/2">
-                      <div className="w-2.5 h-2.5 rotate-45 bg-popover border-l border-b border-border" />
+                      <div className="w-2.5 h-2.5 rotate-45 bg-panel border-l border-b border-gray-6" />
                     </div>
                     <PopoverHeader className="mb-2">
                       <PopoverTitle className="text-xs">
@@ -380,7 +395,7 @@ const SignUpForm = ({
           )}
 
           {form?.formState?.errors?.root?.serverError && (
-            <FormMessage>
+            <FormMessage role="alert" data-testid="sign-up-server-error">
               {form.formState.errors.root.serverError.message}
             </FormMessage>
           )}

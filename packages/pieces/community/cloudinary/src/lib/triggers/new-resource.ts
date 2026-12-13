@@ -1,7 +1,6 @@
 
 import {
   DedupeStrategy,
-  HttpMethod,
   Polling,
   pollingHelper,
 } from '@activepieces/pieces-common';
@@ -14,30 +13,33 @@ import {
   createTrigger,
 } from '@activepieces/pieces-framework';
 import { cloudinaryAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { listResourcePages } from '../common/client';
 import dayjs from 'dayjs';
+import { newResourceOutputSchema } from '../output-schemas';
 
 const props = {
   asset_folder: Property.ShortText({
     displayName: 'Asset Folder',
-    description: 'The Cloudinary folder to watch for new resources. Leave empty to watch the entire account.',
+    description: 'Leave empty to watch every image in the account.',
+    placeholder: 'samples/animals',
     required: false,
   }),
 };
 
 const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>, StaticPropsValue<typeof props>> = {
   strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue }) => {
-    let endpoint = '/resources/image'; // Default to all resources
-    
-    if (propsValue.asset_folder && propsValue.asset_folder.trim()) {
-      endpoint = `/resources/by_asset_folder?asset_folder=${encodeURIComponent(propsValue.asset_folder.trim())}`;
-    }
-    
-    const resources = await makeRequest(auth, HttpMethod.GET, endpoint);
-    
-    return (resources.resources || []).map((item: any) => ({
-      epochMilliSeconds: dayjs(item.created_at).valueOf(),
+  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
+    const assetFolder = propsValue.asset_folder?.trim();
+    const resources = await listResourcePages({
+      auth,
+      path: assetFolder ? '/resources/by_asset_folder' : '/resources/image',
+      queryParams: assetFolder ? { asset_folder: assetFolder } : {},
+      stopAtOrBefore: lastFetchEpochMS,
+      maxPages: (lastFetchEpochMS ?? 0) > 0 ? undefined : 1,
+    });
+
+    return resources.map((item) => ({
+      epochMilliSeconds: dayjs(String(item['created_at'])).valueOf(),
       data: item,
     }));
   },
@@ -46,6 +48,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof cloudinaryAuth>,
 export const newResourceInFolder = createTrigger({
   auth: cloudinaryAuth,
   name: 'new_resource',
+  outputSchema: newResourceOutputSchema,
   classification: 'READ',
   displayName: 'New Resource',
   description: 'Triggers when a new image, video, or file is uploaded to a specific folder or account in Cloudinary.',
@@ -71,18 +74,10 @@ export const newResourceInFolder = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-    });
+    await pollingHelper.onEnable(polling, context);
   },
   async onDisable(context) {
-    await pollingHelper.onDisable(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-    });
+    await pollingHelper.onDisable(polling, context);
   },
   async test(context) {
     return await pollingHelper.test(polling, context);

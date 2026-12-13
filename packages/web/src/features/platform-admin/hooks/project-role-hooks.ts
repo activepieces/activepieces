@@ -1,8 +1,16 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useIsMutating,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
 import { projectRoleApi } from '../api/project-role-api';
+
+const PROJECT_ROLE_MEMBERS_PAGE_SIZE = 100;
+const UPSERT_PROJECT_ROLE_KEY = ['upsert-project-role'];
 
 export const projectRoleKeys = {
   all: ['project-roles'] as const,
@@ -17,20 +25,23 @@ export const projectRoleQueries = {
       enabled,
     }),
   useProjectRoleMembers: (roleId: string | undefined, enabled: boolean) =>
-    useQuery({
+    useInfiniteQuery({
       queryKey: projectRoleKeys.members(roleId ?? ''),
-      queryFn: () =>
+      queryFn: ({ pageParam }) =>
         projectRoleApi.listProjectMembers(roleId!, {
-          cursor: undefined,
-          limit: 10,
+          cursor: pageParam,
+          limit: PROJECT_ROLE_MEMBERS_PAGE_SIZE,
         }),
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       enabled: enabled && !!roleId,
     }),
 };
 
 export const projectRoleMutations = {
-  useUpsertProjectRole: ({ onSave }: { onSave: () => void }) => {
+  useUpsertProjectRole: ({ onSave, onError }: UpsertProjectRoleHandlers) => {
     return useMutation({
+      mutationKey: UPSERT_PROJECT_ROLE_KEY,
       mutationFn: async ({
         mode,
         roleId,
@@ -44,30 +55,49 @@ export const projectRoleMutations = {
             permissions,
             type: type as never,
           });
-        } else if (mode === 'edit' && roleId) {
+        } else {
+          if (!roleId) {
+            throw new Error(t("Couldn't save role"));
+          }
           await projectRoleApi.update(roleId, { name, permissions });
         }
       },
       onSuccess: onSave,
-      onError: () => {
+      onError: (error) => {
+        if (onError) {
+          onError(error);
+          return;
+        }
         toast.error(t('Role name already exists'), {
           duration: 3000,
         });
       },
+      meta: {
+        success: ({ mode, name }: UpsertProjectRoleParams) => ({
+          verb: mode === 'create' ? 'created' : 'updated',
+          name,
+        }),
+      },
     });
   },
+  useIsSavingProjectRole: () =>
+    useIsMutating({ mutationKey: UPSERT_PROJECT_ROLE_KEY }) > 0,
   useDeleteProjectRole: ({ onSuccess }: { onSuccess: () => void }) => {
     return useMutation({
       mutationKey: ['delete-project-role'],
       mutationFn: (name: string) => projectRoleApi.delete(name),
-      onSuccess: () => {
-        onSuccess();
-        toast.success(t('Project Role entry deleted successfully'), {
-          duration: 3000,
-        });
+      onSuccess,
+      meta: {
+        inlineError: true,
+        success: (name: string) => ({ verb: 'deleted', name }),
       },
     });
   },
+};
+
+type UpsertProjectRoleHandlers = {
+  onSave: () => void;
+  onError?: (error: unknown) => void;
 };
 
 type UpsertProjectRoleParams = {

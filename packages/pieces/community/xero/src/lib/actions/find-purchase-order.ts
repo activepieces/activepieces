@@ -7,40 +7,69 @@ import {
 } from '@activepieces/pieces-common';
 import { xeroAuth } from '../..';
 import { props } from '../common/props';
+import { xeroInput } from '../common/client';
+import { xeroOutputSchemas } from '../output-schemas';
 
 export const xeroFindPurchaseOrder = createAction({
   auth: xeroAuth,
   name: 'xero_find_purchase_order',
+  classification: 'SEARCH',
   displayName: 'Find Purchase Order',
-  description: 'Finds a purchase order by given parameters.',
+  description: 'Finds purchase orders by number, reference or ID.',
   audience: 'both',
   aiMetadata: {
     description:
       'Look up Xero purchase orders by exact number, exact reference, or GUID ID, with optional filters for contact, status, date range, and paging. Read-only and idempotent; use it to resolve a purchase-order ID or inspect orders before updating one. Searching by ID fetches that single record directly; the other modes run a filtered list query.',
     idempotent: true,
   },
+  outputSchema: xeroOutputSchemas.purchaseOrderEnvelope,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['tenant_id', 'search_by', 'value'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'sliders',
+      props: ['contact_id', 'statuses', 'date_from', 'date_to'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'file',
+      props: ['order', 'page', 'page_size'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     contact_id: props.contact_dropdown(false),
     search_by: Property.StaticDropdown({
       displayName: 'Search By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Purchase Order Number (exact)', value: 'NUMBER' },
-          { label: 'Reference (exact)', value: 'REFERENCE' },
-          { label: 'Purchase Order ID (GUID)', value: 'ID' },
+          { label: 'Number', value: 'NUMBER', description: 'Exact match', icon: 'file' },
+          { label: 'Reference', value: 'REFERENCE', description: 'Exact match', icon: 'tag' },
+          { label: 'ID', value: 'ID', description: 'Xero ID', icon: 'code' },
         ],
       },
       defaultValue: 'NUMBER',
     }),
     value: Property.ShortText({
       displayName: 'Value',
-      description: 'Number, Reference or ID depending on Search By.',
+      description: 'What to look for, as set in Search By.',
       required: true,
     }),
     statuses: Property.StaticMultiSelectDropdown({
       displayName: 'Statuses',
+      description: 'Only these statuses. Empty: all.',
       required: false,
       options: {
         options: [
@@ -53,16 +82,37 @@ export const xeroFindPurchaseOrder = createAction({
       },
     }),
     date_from: Property.ShortText({
-      displayName: 'Date From (YYYY-MM-DD)',
+      displayName: 'Date From',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
       required: false,
+      width: 'half',
     }),
     date_to: Property.ShortText({
-      displayName: 'Date To (YYYY-MM-DD)',
+      displayName: 'Date To',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      required: false,
+      width: 'half',
+    }),
+    order: Property.ShortText({
+      displayName: 'Sort By',
+      description: 'A field name, optionally with DESC.',
+      placeholder: 'Date DESC',
       required: false,
     }),
-    order: Property.ShortText({ displayName: 'Order (e.g., Date DESC)', required: false }),
-    page: Property.Number({ displayName: 'Page', required: false }),
-    page_size: Property.Number({ displayName: 'Page Size (1-1000)', required: false }),
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Page number, starting at 1.',
+      required: false,
+      width: 'half',
+    }),
+    page_size: Property.Number({
+      displayName: 'Page Size',
+      description: 'Results per page, 1 to 1000.',
+      required: false,
+      width: 'half',
+    }),
   },
   async run(context) {
     const {
@@ -110,9 +160,9 @@ export const xeroFindPurchaseOrder = createAction({
     // Equality filter using where for non-ID searches
     const whereClauses: string[] = [];
     if (search_by === 'NUMBER') {
-      whereClauses.push(`PurchaseOrderNumber=="${String(value).replace(/"/g, '\\"')}"`);
+      whereClauses.push(`PurchaseOrderNumber==${xeroInput.whereString({ value: String(value) })}`);
     } else if (search_by === 'REFERENCE') {
-      whereClauses.push(`Reference=="${String(value).replace(/"/g, '\\"')}"`);
+      whereClauses.push(`Reference==${xeroInput.whereString({ value: String(value) })}`);
     }
     if (contact_id) {
       whereClauses.push(`Contact.ContactID==guid("${contact_id}")`);

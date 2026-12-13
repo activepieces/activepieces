@@ -51,7 +51,7 @@ export {
 } from './lib/auth';
 
 export const gmail = createPiece({
-  minimumSupportedRelease: '0.87.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/gmail.png',
   categories: [
     PieceCategory.COMMUNICATION,
@@ -118,6 +118,7 @@ export const gmail = createPiece({
     'AdamSelene',
     'sanket-a11y',
     'onyedikachi-david',
+    'OdaiAhmed99',
   ],
   triggers: [
     gmailNewEmailTrigger,

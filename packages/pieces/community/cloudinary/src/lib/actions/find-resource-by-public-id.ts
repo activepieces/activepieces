@@ -10,19 +10,21 @@ export const findResourceByPublicId = createAction({
   classification: 'READ',
   displayName: 'Find Resource by Public ID',
   description: 'Retrieve details of an asset using its unique public ID.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Looks up a single Cloudinary asset by its public ID, resource type, and delivery type, returning its metadata. Use to confirm an asset exists or fetch its details before transforming or deleting it; a missing asset returns a not-found result rather than erroring. Read-only and idempotent.', idempotent: true },
   props: {
     resource_type: resourceTypeDropdown,
     public_id_dropdown: publicIdDropdown,
     public_id_manual: Property.ShortText({
-      displayName: 'Manual Public ID',
-      description: 'Or enter the public ID manually if not found in dropdown (e.g., "sample", "folder/image-name")',
+      displayName: 'Typed Public ID',
+      description: 'Used when nothing is picked above.',
+      placeholder: 'folder/image-name',
       required: false,
     }),
     delivery_type: Property.StaticDropdown({
       displayName: 'Delivery Type',
-      description: 'The delivery type of the asset',
+      description: 'Leave as Upload unless the asset is private or authenticated.',
+      advanced: true,
       required: false,
       options: {
         options: [
@@ -58,7 +60,7 @@ export const findResourceByPublicId = createAction({
         delivery_type: type,
       };
     } catch (error: any) {
-      if (error.response?.status === 404 || error.message?.includes('not found')) {
+      if (error.response?.status === 404 || error.message?.startsWith('Not found:')) {
         return {
           found: false,
           message: `Resource with public ID "${trimmedPublicId}" not found in ${resource_type}/${type}`,

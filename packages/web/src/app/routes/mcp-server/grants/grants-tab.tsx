@@ -1,5 +1,6 @@
 import {
   McpOAuthClientKey,
+  McpOAuthGrant,
   PLATFORM_WIDE_PROJECT_FILTER_VALUE,
 } from '@activepieces/shared';
 import { t } from 'i18next';
@@ -14,14 +15,14 @@ import {
   LIMIT_QUERY_PARAM,
 } from '@/components/custom/data-table';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { Button } from '@/components/ui/button';
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@/components/custom/empty';
-import { Button } from '@/components/ui/button';
+} from '@/components/ui/empty';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { projectCollectionUtils } from '@/features/projects';
 import { userHooks } from '@/hooks/user-hooks';
@@ -54,22 +55,28 @@ export function GrantsTab() {
     }),
     [searchParams],
   );
-  const hasActiveFilters =
+  const isLaterPage = request.cursor !== undefined;
+  const isFiltered =
     request.projectIds !== undefined ||
     request.memberIds !== undefined ||
     request.clientKeys !== undefined;
+  const hasActiveFilters = isLaterPage || isFiltered;
 
   const { data, isLoading, isError, refetch } = mcpGrantsQueries.useGrants({
     request,
   });
-  const revoke = mcpGrantsMutations.useRevoke();
+  const { mutateAsync: revokeGrants } = mcpGrantsMutations.useRevoke();
 
-  const columns = buildGrantsColumns({
-    currentUserId: currentUser?.id,
-    onRevoke: async (ids) => {
-      await revoke.mutateAsync(ids);
-    },
-  });
+  const columns = useMemo(
+    () =>
+      buildGrantsColumns({
+        currentUserId: currentUser?.id,
+        onRevoke: async (ids) => {
+          await revokeGrants(ids);
+        },
+      }),
+    [currentUser?.id, revokeGrants],
+  );
 
   if (
     !isLoading &&
@@ -79,7 +86,10 @@ export function GrantsTab() {
   ) {
     return (
       <PageBand className="py-8">
-        <Empty className="border border-dashed py-20">
+        <Empty
+          className="border border-dashed py-20"
+          data-testid="mcp-grants-empty"
+        >
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Plug />
@@ -111,18 +121,15 @@ export function GrantsTab() {
         filters={buildFilters({ projects, members: users?.data ?? [] })}
         selectColumn={true}
         bordered={true}
-        toolbarButtons={[
-          <span key="expiry" className="text-sm text-muted-foreground">
-            {t('each expires 30 days after sign-in')}
-          </span>,
-        ]}
+        frameClassName="[&_table]:min-w-[720px]"
         bulkActions={[
           {
             render: (rows, resetSelection) => (
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't revoke access")}
                 title={t('Revoke access')}
                 message={t(
-                  'Revoking {entityName}. Access ends within 15 minutes. The client will ask to sign in again.',
+                  'Revoking {entityName}. Access ends immediately. The client will ask to sign in again.',
                   { entityName: t('revokedGrants', { count: rows.length }) },
                 )}
                 entityName={t('revokedGrants', { count: rows.length })}
@@ -130,7 +137,7 @@ export function GrantsTab() {
                 isDanger
                 showToast={false}
                 mutationFn={async () => {
-                  await revoke.mutateAsync(rows.map((row) => row.id));
+                  await revokeGrants(rows.map((row) => row.id));
                   resetSelection();
                 }}
               >
@@ -141,28 +148,55 @@ export function GrantsTab() {
             ),
           },
         ]}
-        emptyStateTextTitle={t('No connections match these filters')}
-        emptyStateTextDescription={t('Clear a filter to see more.')}
+        emptyStateTextTitle={
+          isFiltered
+            ? t('No connections match these filters')
+            : t('No more connections')
+        }
+        emptyStateTextDescription={
+          isFiltered
+            ? t('Clear a filter to see more.')
+            : t('This page is past the last connection. Go back to see them.')
+        }
         emptyStateIcon={<Plug className="size-10" />}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-4 text-[13px] text-muted-foreground">
-        <span>
-          {t(
-            'Two rows for one client is normal — signing in again creates a second connection. Revoking one leaves the other alive.',
+      <div className="flex flex-col gap-x-4 gap-y-2 text-sm text-gray-11 sm:flex-row sm:items-start sm:justify-between">
+        <span className="max-w-prose">
+          {t('Connections expire 30 days after sign-in.')}
+          {hasRepeatedClient(data?.data ?? []) && (
+            <>
+              {' '}
+              {t(
+                'Two rows for one client is normal: signing in again creates a second connection, and revoking one leaves the other working.',
+              )}
+            </>
           )}
         </span>
         <a
           href={DOCS_URL}
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-primary hover:underline"
+          className="font-semibold text-accent-11 hover:underline"
         >
           {t('How connecting works')} ↗
         </a>
       </div>
     </PageBand>
   );
+}
+
+function hasRepeatedClient(grants: McpOAuthGrant[]): boolean {
+  const keys = grants.map(
+    (grant) => `${repeatKey(grant)}:${grant.member?.id ?? ''}`,
+  );
+  return new Set(keys).size < keys.length;
+}
+
+function repeatKey(grant: McpOAuthGrant): string {
+  return grant.clientKey === 'unknown'
+    ? `unknown:${grant.clientName ?? ''}`
+    : grant.clientKey;
 }
 
 function undefinedIfEmpty<T>(values: T[]): T[] | undefined {

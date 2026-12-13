@@ -10,12 +10,14 @@ import { cn } from '@/lib/utils';
 
 interface TextWithTooltipProps {
   tooltipMessage: string;
+  delayDuration?: number;
   children: React.ReactElement<
     React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
   >;
 }
 export const TextWithTooltip = ({
   tooltipMessage,
+  delayDuration,
   children,
 }: TextWithTooltipProps) => {
   const textRef = useRef<HTMLDivElement>(null);
@@ -38,10 +40,18 @@ export const TextWithTooltip = ({
   }, [clampsItsOwnLines]);
 
   useEffect(() => {
+    const element = textRef.current;
+    if (!element) {
+      return;
+    }
     checkTruncation();
-    window.addEventListener('resize', checkTruncation);
-    return () => window.removeEventListener('resize', checkTruncation);
-  }, [checkTruncation]);
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(checkTruncation);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [checkTruncation, isTruncated]);
 
   const childWithRef = React.cloneElement(children, {
     ref: textRef,
@@ -57,7 +67,7 @@ export const TextWithTooltip = ({
 
   return (
     <TooltipProvider>
-      <Tooltip>
+      <Tooltip delayDuration={delayDuration}>
         <TooltipTrigger asChild>{childWithRef}</TooltipTrigger>
         <TooltipContent className="max-w-md wrap-break-word whitespace-normal">
           <p>{tooltipMessage}</p>

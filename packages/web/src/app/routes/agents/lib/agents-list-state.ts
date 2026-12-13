@@ -19,38 +19,16 @@ export function showsFirstRun({
 
 export function showsAgentList({
   listLoading,
+  listFailed,
   hasList,
   firstRun,
 }: {
   listLoading: boolean;
+  listFailed: boolean;
   hasList: boolean;
   firstRun: boolean;
 }): boolean {
-  return listLoading || (hasList && !firstRun);
-}
-
-export function shownDestination({
-  isBuilding,
-  buildingIn,
-  picked,
-}: {
-  isBuilding: boolean;
-  buildingIn: string | null;
-  picked: string;
-}): string {
-  return isBuilding && buildingIn !== null ? buildingIn : picked;
-}
-
-export function acceptsDraftPrompt({
-  prompt,
-  isBuilding,
-  readinessUnknown,
-}: {
-  prompt: string;
-  isBuilding: boolean;
-  readinessUnknown: boolean;
-}): boolean {
-  return prompt.trim().length > 0 && !isBuilding && !readinessUnknown;
+  return listLoading || listFailed || (hasList && !firstRun);
 }
 
 export function showsNoMatchNotice({

@@ -2,6 +2,7 @@ import {
 	getIssueTypes,
 	getProjects,
 	getUsers,
+	USERS_PAGE_SIZE,
 	jiraApiCall,
 	jiraPaginatedApiCall,
 	sendJiraRequest,
@@ -9,21 +10,24 @@ import {
 import { DropdownOption, Property } from '@activepieces/pieces-framework';
 import { JiraAuth, jiraCloudAuth } from '../../auth';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { IssueFieldMetaData, IssueTypeMetadata } from './types';
+import { IssueFieldMetaData, IssueTypeMetadata, JiraUser } from './types';
 import { isNil } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
+import { uniqueFieldNames } from './index';
 
 export function getProjectIdDropdown(data?: DropdownParams) {
 	return Property.Dropdown({
 		auth: jiraCloudAuth,
-		displayName: data?.displayName ?? 'Project ID or Key',
+		displayName: data?.displayName ?? 'Project',
 		description: data?.description,
 		required: data?.required ?? true,
 		refreshers: data?.refreshers ?? [],
 		options: async ({ auth }) => {
 			if (!auth) {
 				return {
+					disabled: true,
 					options: [],
+					placeholder: 'Please connect your account first',
 				};
 			}
 
@@ -43,49 +47,26 @@ export function getProjectIdDropdown(data?: DropdownParams) {
 export function getIssueIdDropdown(data?: DropdownParams) {
 	return Property.Dropdown({
 		auth: jiraCloudAuth,
-		displayName: data?.displayName ?? 'Issue ID or Key',
+		displayName: data?.displayName ?? 'Issue',
 		description: data?.description,
 		required: data?.required ?? true,
 		refreshers: data?.refreshers ?? [],
-		options: async ({ auth, projectId }) => {
+		refreshOnSearch: true,
+		options: async ({ auth, projectId }, { searchValue }) => {
 			if (!auth || !projectId) {
 				return {
 					disabled: true,
 					options: [],
+					placeholder: auth ? 'Select a project first' : 'Please connect your account first',
 				};
 			}
-			let hasMore = true
-			let nextPageToken:string|undefined;
-			const options: DropdownOption<string>[] = [];
-			do {
-				const response = await sendJiraRequest({
-					method: HttpMethod.POST,
-					url: 'search/jql',
-					auth: auth as JiraAuth,
-					body: {
-						fields: ['summary'],
-						jql: `project=${projectId}`,
-						nextPageToken,
-						maxResults: 100,
-					},
-				});
-				const issueList = response.body as SearchIssuesResponse;
-				options.push(
-					...issueList.issues.map((issue) => {
-						return {
-							label: `[${issue.key}] ${issue.fields.summary}`,
-							value: issue.id,
-						};
-					}),
-				);
-
-				nextPageToken = issueList.nextPageToken;
-				hasMore = !issueList.isLast
-			} while (hasMore);
-
 			return {
 				disabled: false,
-				options,
+				options: await searchIssueOptions({
+					auth: auth as JiraAuth,
+					scopeJql: `project = "${projectId}"`,
+					searchValue,
+				}),
 			};
 		},
 	});
@@ -128,23 +109,19 @@ export function getUsersDropdown(data?: DropdownParams) {
 		description: data?.description,
 		required: data?.required ?? true,
 		refreshers: data?.refreshers ?? [],
-		options: async ({ auth }) => {
+		refreshOnSearch: true,
+		options: async ({ auth }, { searchValue }) => {
 			if (!auth) {
 				return {
+					disabled: true,
 					options: [],
+					placeholder: 'Please connect your account first',
 				};
 			}
 
-			const users = (await getUsers(auth as JiraAuth)).filter(
-				(user) => user.accountType === 'atlassian',
-			);
+			const users = await getUsers({ auth: auth as JiraAuth, query: searchValue });
 			return {
-				options: users.map((user) => {
-					return {
-						label: user.displayName,
-						value: user.accountId,
-					};
-				}),
+				options: toUserOptions({ users }),
 			};
 		},
 	});
@@ -210,23 +187,29 @@ async function fetchProjectVersionsOptions(
 	return options;
 }
 
-async function fetchUsersOptions(auth: JiraAuth): Promise<DropdownOption<string>[]> {
-	const response = (await getUsers(auth)) as Array<{
-		accountId: string;
-		accountType: string;
-		displayName: string;
-	}>;
+export function lazyUserFieldOptions({ auth }: { auth: JiraAuth }): () => Promise<UserFieldOptions> {
+	let pending: Promise<UserFieldOptions> | undefined;
+	return () => {
+		pending = pending ?? fetchUserFieldOptions({ auth });
+		return pending;
+	};
+}
 
-	const options = response
+async function fetchUserFieldOptions({ auth }: { auth: JiraAuth }): Promise<UserFieldOptions> {
+	const users = await getUsers({ auth });
+	return {
+		options: toUserOptions({ users }),
+		cutOff: users.length >= USERS_PAGE_SIZE,
+	};
+}
+
+function toUserOptions({ users }: { users: JiraUser[] }): DropdownOption<string>[] {
+	return users
 		.filter((user) => user.accountType === 'atlassian')
-		.map((user) => {
-			return {
-				label: user.displayName,
-				value: user.accountId,
-			};
-		});
-
-	return options;
+		.map((user) => ({
+			label: user.displayName,
+			value: user.accountId,
+		}));
 }
 
 export const issueTypeIdProp = (displayName: string, required = true) =>
@@ -240,7 +223,7 @@ export const issueTypeIdProp = (displayName: string, required = true) =>
 				return {
 					disabled: true,
 					options: [],
-					placeholder: 'Please connect your account first',
+					placeholder: auth ? 'Select a project first' : 'Please connect your account first',
 				};
 			}
 
@@ -311,8 +294,9 @@ export const issueIdOrKeyProp = (displayName: string, required = true) =>
 		auth: jiraCloudAuth,
 		displayName,
 		refreshers: [],
+		refreshOnSearch: true,
 		required,
-		options: async ({ auth }) => {
+		options: async ({ auth }, { searchValue }) => {
 			if (!auth) {
 				return {
 					disabled: true,
@@ -320,27 +304,9 @@ export const issueIdOrKeyProp = (displayName: string, required = true) =>
 					placeholder: 'Please connect your account first',
 				};
 			}
-			const authValue = auth as JiraAuth;
-			const response = await jiraPaginatedApiCall<{ id: string; key: string }, 'issues'>({
-				auth: authValue,
-				resourceUri: '/search',
-				propertyName: 'issues',
-				query: { fields: 'summary' },
-				method: HttpMethod.GET,
-			});
-
-			const options: DropdownOption<string>[] = [];
-
-			for (const issue of response) {
-				options.push({
-					value: issue.id,
-					label: issue.key,
-				});
-			}
-
 			return {
 				disabled: false,
-				options,
+				options: await searchIssueOptions({ auth: auth as JiraAuth, searchValue }),
 			};
 		},
 	});
@@ -356,7 +322,7 @@ export const issueStatusIdProp = (displayName: string, required = true) =>
 				return {
 					disabled: true,
 					options: [],
-					placeholder: 'Please connect your account first and select an issue.',
+					placeholder: auth ? 'Select an issue first' : 'Please connect your account first',
 				};
 			}
 
@@ -383,26 +349,35 @@ export const issueStatusIdProp = (displayName: string, required = true) =>
 		},
 	});
 
-export async function createPropertyDefinition(
-	auth: JiraAuth,
-	field: IssueFieldMetaData,
+export async function createPropertyDefinition({
+	auth,
+	field,
 	isRequired = false,
-) {
+	userFieldOptions,
+}: {
+	auth: JiraAuth;
+	field: IssueFieldMetaData;
+	isRequired?: boolean;
+	userFieldOptions: () => Promise<UserFieldOptions>;
+}) {
 	// Determine if the field is an array type
 	const isArray = field.schema.type === 'array';
 	const fieldType = isArray ? field.schema.items : field.schema.type;
 
 	switch (fieldType) {
 		case 'user': {
-			const userOptions = await fetchUsersOptions(auth);
+			const { options: userOptions, cutOff } = await userFieldOptions();
+			const description = cutOff ? USERS_CUT_OFF_HINT : undefined;
 			return isArray
 				? Property.StaticMultiSelectDropdown({
 						displayName: field.name,
+						description,
 						required: isRequired,
 						options: { disabled: false, options: userOptions },
 				  })
 				: Property.StaticDropdown({
 						displayName: field.name,
+						description,
 						required: isRequired,
 						options: { disabled: false, options: userOptions },
 				  });
@@ -506,9 +481,9 @@ export async function createPropertyDefinition(
 				  });
 		}
 		case 'date':
-			return Property.DateTime({
+			return Property.ShortText({
 				displayName: field.name,
-				description: 'Provide date in YYYY-MM-DD format.',
+				description: 'Date as YYYY-MM-DD. A date-time is cut to its date as written; the time is ignored.',
 				required: isRequired,
 			});
 
@@ -528,14 +503,16 @@ export async function createPropertyDefinition(
 			return Property.ShortText({
 				displayName: field.name,
 				required: isRequired,
-				description: 'Provide project key.',
+				description: 'The project key, not its name.',
+				placeholder: 'PROJ',
 			});
 
 		case 'issuelink':
 			return Property.ShortText({
 				displayName: field.name,
 				required: isRequired,
-				description: 'Provide issue key.',
+				description: 'The issue key, not its ID.',
+				placeholder: 'PROJ-123',
 			});
 		default:
 			return null;
@@ -620,7 +597,7 @@ export function formatIssueFields(
 				break;
 
 			case 'date':
-				fieldsOutput[key] = dayjs(fieldInputValue).format('YYYY-MM-DD');
+				fieldsOutput[key] = toJiraDate({ value: fieldInputValue });
 				break;
 
 			case 'datetime':
@@ -656,6 +633,9 @@ export function formatIssueFields(
 				}
 				break;
 			}
+			default:
+				fieldsOutput[key] = fieldInputValue;
+				break;
 		}
 	}
 
@@ -666,16 +646,69 @@ export function transformCustomFields(
 	fieldsMetadata: IssueFieldMetaData[],
 	fieldsInput: Record<string, any>,
 ): Record<string, any> {
-	const result: Record<string, any> = {};
-
-	const fieldsMapping = fieldsMetadata.reduce((acc, field) => {
-		acc[field.key] = field.name;
-		return acc;
-	}, {} as Record<string, string>);
-
-	for (const [key, value] of Object.entries(fieldsInput)) {
-		result[key.startsWith('customfield_') ? fieldsMapping[key] ?? key : key] = value;
-	}
-
-	return result;
+	const metadataNames = Object.fromEntries(fieldsMetadata.map((field) => [field.key, field.name]));
+	const outputNames = uniqueFieldNames({
+		fieldNames: Object.fromEntries(
+			Object.keys(fieldsInput).map((key) => [key, key.startsWith('customfield_') ? metadataNames[key] ?? key : key]),
+		),
+	});
+	return Object.fromEntries(Object.entries(fieldsInput).map(([key, value]) => [outputNames[key], value]));
 }
+
+export function withUniqueFieldNames({ fields }: { fields: IssueFieldMetaData[] }): IssueFieldMetaData[] {
+	const names = uniqueFieldNames({ fieldNames: Object.fromEntries(fields.map((field) => [field.key, field.name])) });
+	return fields.map((field) => ({ ...field, name: names[field.key] }));
+}
+
+function toJiraDate({ value }: { value: unknown }): string {
+	const writtenDate = String(value).trim().match(/^\d{4}-\d{2}-\d{2}/);
+	return writtenDate ? writtenDate[0] : dayjs(String(value)).format('YYYY-MM-DD');
+}
+
+async function searchIssueOptions({
+	auth,
+	scopeJql,
+	searchValue,
+}: {
+	auth: JiraAuth;
+	scopeJql?: string;
+	searchValue?: string;
+}): Promise<DropdownOption<string>[]> {
+	const response = await sendJiraRequest({
+		method: HttpMethod.POST,
+		url: 'search/jql',
+		auth,
+		body: {
+			fields: ['summary'],
+			jql: issueSearchJql({ scopeJql, searchValue }),
+			maxResults: ISSUE_OPTIONS_LIMIT,
+		},
+	});
+	return (response.body as SearchIssuesResponse).issues.map((issue) => ({
+		value: issue.id,
+		label: `[${issue.key}] ${issue.fields.summary}`,
+	}));
+}
+
+function issueSearchJql({ scopeJql, searchValue }: { scopeJql?: string; searchValue?: string }): string {
+	const text = searchValue?.trim();
+	const textCondition = text ? `(${issueTextCondition({ text })})` : undefined;
+	const conditions = [scopeJql, textCondition].filter((condition) => !isNil(condition));
+	const filter = conditions.length > 0 ? conditions.join(' AND ') : 'created <= now()';
+	return `${filter} ORDER BY updated DESC`;
+}
+
+function issueTextCondition({ text }: { text: string }): string {
+	const quoted = text.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+	const summaryCondition = `summary ~ "${quoted}*"`;
+	return ISSUE_KEY_PATTERN.test(text) ? `key = "${quoted}" OR ${summaryCondition}` : summaryCondition;
+}
+
+const ISSUE_OPTIONS_LIMIT = 100;
+const USERS_CUT_OFF_HINT = 'Showing the first 1,000 accounts. Not listed? Map the account ID.';
+const ISSUE_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
+
+type UserFieldOptions = {
+	options: DropdownOption<string>[];
+	cutOff: boolean;
+};

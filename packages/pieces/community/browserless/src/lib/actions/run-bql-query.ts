@@ -1,126 +1,177 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { browserlessAuth } from '../common/auth';
-import { browserlessCommon } from '../common/client';
+import { BrowserlessApiError, browserlessApi } from '../common/client';
+import { browserlessBody } from '../common/props';
+import { browserlessValues } from '../common/values';
+import { browserlessOutputSchemas } from '../output-schemas';
+
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 export const runBqlQuery = createAction({
     name: 'run_bql_query',
     classification: 'WRITE',
     displayName: 'Run BQL Query',
-    description: 'Execute Browser Query Language (BQL) GraphQL-based queries for advanced browser automation',
+    description: 'Run a Browser Query Language (BQL) query for advanced automation.',
     audience: 'both',
-    aiMetadata: { description: 'Runs a raw Browser Query Language (BQL) GraphQL query against a headless Chromium browser for advanced automation such as navigation, clicking, typing, and multi-step scripted browser flows. Use when the simpler screenshot/scrape/PDF actions cannot express the interaction; requires a valid BQL query string and supports session options like stealth, proxy, and cookies. Not idempotent: the query can perform stateful browser actions and side-effecting navigation, so repeating it may not yield the same result.', idempotent: false },
+    aiMetadata: { description: 'Runs a raw Browser Query Language (BQL) GraphQL query against a headless Chromium browser for advanced automation such as navigation, clicking, typing, and multi-step scripted browser flows. Use when the simpler screenshot/scrape/PDF actions cannot express the interaction; requires a valid BQL query string and supports session options like stealth, proxy, and cookies. It fails when the query returns errors and no data; partial results keep their errors in the output. Not idempotent: the query can click, type and submit forms, so a retry can repeat those effects.', idempotent: false },
     auth: browserlessAuth,
+    propertyGroups: [
+        {
+            key: 'query',
+            display: 'section',
+            label: 'Query',
+            icon: 'code',
+            props: ['query', 'operationName', 'variables', 'timeout'],
+        },
+        {
+            key: 'session',
+            display: 'section',
+            label: 'Session',
+            icon: 'sliders',
+            props: ['stealth', 'headless', 'humanlike', 'blockAds', 'blockConsentModals', 'record'],
+        },
+        {
+            key: 'network',
+            display: 'section',
+            label: 'Network',
+            icon: 'send',
+            props: ['proxyInfo', 'proxy', 'proxyCountry', 'proxySticky'],
+        },
+        {
+            key: 'browser',
+            display: 'section',
+            label: 'Browser',
+            icon: 'user',
+            props: ['viewportInfo', 'viewportWidth', 'viewportHeight', 'userAgent', 'cookies'],
+        },
+    ],
     props: {
         query: Property.LongText({
             displayName: 'BQL Query',
-            description: 'GraphQL-based BQL query for browser automation. Example: mutation { goto(url: "https://example.com") { status } }',
+            description: 'The BQL (GraphQL) query or mutation to run.',
+            placeholder: 'mutation { goto(url: "https://example.com") { status } }',
             required: true,
         }),
         variables: Property.Object({
-            displayName: 'Query Variables',
-            description: 'Variables to pass to the BQL query (JSON object)',
+            displayName: 'Variables',
+            description: 'Values for the variables your query declares.',
             required: false,
         }),
         operationName: Property.ShortText({
             displayName: 'Operation Name',
-            description: 'Name of the GraphQL operation to execute',
+            description: 'Which operation to run when the query has several.',
             required: false,
         }),
         timeout: Property.Number({
-            displayName: 'Timeout (ms)',
-            description: 'Maximum execution time in milliseconds',
+            displayName: 'Timeout',
+            description: 'Milliseconds the query may run.',
             required: false,
-            defaultValue: 30000,
+            defaultValue: DEFAULT_TIMEOUT_MS,
         }),
 
         stealth: Property.Checkbox({
             displayName: 'Stealth Mode',
-            description: 'Enable stealth mode for bot detection bypass',
+            description: 'Hide signs of automation from bot detection.',
             required: false,
             defaultValue: true,
         }),
         headless: Property.Checkbox({
-            displayName: 'Headless Mode',
-            description: 'Run browser in headless mode (set to false for GUI)',
+            displayName: 'Headless',
+            description: 'Run without a visible browser window.',
             required: false,
             defaultValue: true,
         }),
         humanlike: Property.Checkbox({
             displayName: 'Human-like Behavior',
-            description: 'Enable human-like mouse movement, typing, and delays',
+            description: 'Move the mouse and type with human-like delays.',
             required: false,
             defaultValue: false,
         }),
+        proxyInfo: Property.MarkDown({
+            value: 'Proxy Country and Sticky Proxy apply only when Proxy is Residential.',
+            variant: MarkdownVariant.INFO,
+        }),
         proxy: Property.StaticDropdown({
-            displayName: 'Proxy Type',
-            description: 'Type of proxy to use',
+            displayName: 'Proxy',
+            description: 'Route the browser through a residential proxy.',
             required: false,
+            defaultValue: 'none',
+            display: 'cards',
             options: {
                 options: [
+                    { label: 'None', value: 'none' },
                     { label: 'Residential', value: 'residential' },
-                    { label: 'None', value: 'none' }
                 ]
             }
         }),
         proxyCountry: Property.ShortText({
             displayName: 'Proxy Country',
-            description: 'Country code for residential proxy (e.g., us, gb, de)',
+            description: 'Two-letter country code for the proxy exit.',
+            placeholder: 'us',
             required: false,
         }),
         proxySticky: Property.Checkbox({
             displayName: 'Sticky Proxy',
-            description: 'Maintain same proxy IP across session',
+            description: 'Keep the same proxy IP for the whole session.',
             required: false,
             defaultValue: false,
         }),
         blockAds: Property.Checkbox({
             displayName: 'Block Ads',
-            description: 'Enable ad blocker (uBlock Origin)',
+            description: 'Load pages with an ad blocker.',
             required: false,
             defaultValue: false,
         }),
         blockConsentModals: Property.Checkbox({
             displayName: 'Block Consent Modals',
-            description: 'Automatically block/dismiss cookie consent banners',
+            description: 'Dismiss cookie consent banners automatically.',
             required: false,
             defaultValue: false,
         }),
         record: Property.Checkbox({
             displayName: 'Record Session',
-            description: 'Enable session recording for debugging',
+            description: 'Save a recording of the session for debugging.',
             required: false,
             defaultValue: false,
         }),
         slowMo: Property.Number({
-            displayName: 'Slow Motion (ms)',
-            description: 'Add delays between browser actions in milliseconds',
+            displayName: 'Slow Motion',
+            description: 'Milliseconds to pause between browser actions.',
             required: false,
+            advanced: true,
         }),
         ignoreHTTPSErrors: Property.Checkbox({
             displayName: 'Ignore HTTPS Errors',
-            description: 'Ignore HTTPS certificate errors during navigation',
+            description: 'Open pages even when their certificate is invalid.',
             required: false,
             defaultValue: false,
+            advanced: true,
         }),
         userAgent: Property.ShortText({
             displayName: 'User Agent',
-            description: 'Custom user agent string',
+            description: 'Browser user agent string to send instead of the default.',
             required: false,
+        }),
+        viewportInfo: Property.MarkDown({
+            value: 'Set both width and height, or leave both empty.',
+            variant: MarkdownVariant.INFO,
         }),
         viewportWidth: Property.Number({
             displayName: 'Viewport Width',
-            description: 'Browser viewport width',
+            description: 'Pixels.',
             required: false,
+            width: 'half',
         }),
         viewportHeight: Property.Number({
             displayName: 'Viewport Height',
-            description: 'Browser viewport height',
+            description: 'Pixels.',
             required: false,
+            width: 'half',
         }),
         cookies: Property.Array({
             displayName: 'Cookies',
-            description: 'Cookies to set before executing BQL query',
+            description: 'Cookies to set before the query runs.',
             required: false,
             properties: {
                 name: Property.ShortText({
@@ -170,127 +221,123 @@ export const runBqlQuery = createAction({
                 }),
                 expires: Property.Number({
                     displayName: 'Expires',
-                    description: 'Expiration date as timestamp (session cookie if not set)',
+                    description: 'Unix timestamp in seconds. Empty: a session cookie.',
                     required: false,
                 }),
             }
         }),
     },
+    outputSchema: browserlessOutputSchemas.runBqlQuery,
     async run(context) {
-        const requestBody: any = {
-            query: context.propsValue.query,
+        const props = context.propsValue;
+        if (!browserlessBody.nonEmpty(props.query)) {
+            throw new Error('Enter a BQL query.');
+        }
+        const timeout = browserlessBody.optionalNumber({ value: props.timeout, label: 'Timeout', min: 1 }) ?? DEFAULT_TIMEOUT_MS;
+        const slowMo = browserlessBody.optionalNumber({ value: props.slowMo, label: 'Slow Motion', min: 0 });
+        const viewportWidth = browserlessBody.optionalNumber({ value: props.viewportWidth, label: 'Viewport Width', min: 1 });
+        const viewportHeight = browserlessBody.optionalNumber({ value: props.viewportHeight, label: 'Viewport Height', min: 1 });
+        const useProxy = browserlessBody.nonEmpty(props.proxy) && props.proxy !== 'none';
+        const cookies = (props.cookies ?? [])
+            .map(browserlessValues.record)
+            .filter((cookie) => browserlessBody.nonEmpty(String(cookie['name'] ?? '')))
+            .map((cookie) => ({
+                name: String(cookie['name']),
+                value: String(cookie['value'] ?? ''),
+                ...(browserlessBody.nonEmpty(stringOrUndefined(cookie['url'])) ? { url: cookie['url'] } : {}),
+                ...(browserlessBody.nonEmpty(stringOrUndefined(cookie['domain'])) ? { domain: cookie['domain'] } : {}),
+                ...(browserlessBody.nonEmpty(stringOrUndefined(cookie['path'])) ? { path: cookie['path'] } : {}),
+                ...(typeof cookie['secure'] === 'boolean' ? { secure: cookie['secure'] } : {}),
+                ...(typeof cookie['httpOnly'] === 'boolean' ? { httpOnly: cookie['httpOnly'] } : {}),
+                ...(browserlessBody.nonEmpty(stringOrUndefined(cookie['sameSite'])) ? { sameSite: cookie['sameSite'] } : {}),
+                ...(cookie['expires'] !== undefined && cookie['expires'] !== null && cookie['expires'] !== '' ? { expires: Number(cookie['expires']) } : {}),
+            }));
+
+        const query = {
+            timeout,
+            stealth: props.stealth !== false,
+            headless: props.headless !== false,
+            humanlike: props.humanlike === true ? true : undefined,
+            proxy: useProxy ? props.proxy : undefined,
+            proxyCountry: useProxy && browserlessBody.nonEmpty(props.proxyCountry) ? props.proxyCountry.trim() : undefined,
+            proxySticky: useProxy && props.proxySticky === true ? true : undefined,
+            blockAds: props.blockAds === true ? true : undefined,
+            blockConsentModals: props.blockConsentModals === true ? true : undefined,
+            record: props.record === true ? true : undefined,
+            slowMo,
+            ignoreHTTPSErrors: props.ignoreHTTPSErrors === true ? true : undefined,
+            userAgent: browserlessBody.nonEmpty(props.userAgent) ? props.userAgent.trim() : undefined,
+            viewport: viewportWidth !== undefined && viewportHeight !== undefined ? `${viewportWidth}x${viewportHeight}` : undefined,
+            cookies: cookies.length > 0 ? JSON.stringify(cookies) : undefined,
         };
 
-        if (context.propsValue.variables) {
-            requestBody.variables = context.propsValue.variables;
-        }
-
-        if (context.propsValue.operationName) {
-            requestBody.operationName = context.propsValue.operationName;
-        }
-
-        let resourceUri = '/chromium/bql';
-
-        const queryParams: string[] = [];
-
-        if (context.propsValue.timeout) {
-            queryParams.push(`timeout=${context.propsValue.timeout}`);
-        }
-
-        if (context.propsValue.stealth !== undefined) {
-            queryParams.push(`stealth=${context.propsValue.stealth}`);
-        }
-
-        if (context.propsValue.headless !== undefined) {
-            queryParams.push(`headless=${context.propsValue.headless}`);
-        }
-
-        if (context.propsValue.humanlike) {
-            queryParams.push(`humanlike=true`);
-        }
-
-        if (context.propsValue.proxy && context.propsValue.proxy !== 'none') {
-            queryParams.push(`proxy=${context.propsValue.proxy}`);
-            if (context.propsValue.proxyCountry) {
-                queryParams.push(`proxyCountry=${context.propsValue.proxyCountry}`);
-            }
-            if (context.propsValue.proxySticky) {
-                queryParams.push(`proxySticky=true`);
-            }
-        }
-
-        if (context.propsValue.blockAds) {
-            queryParams.push(`blockAds=true`);
-        }
-
-        if (context.propsValue.blockConsentModals) {
-            queryParams.push(`blockConsentModals=true`);
-        }
-
-        if (context.propsValue.record) {
-            queryParams.push(`record=true`);
-        }
-
-        if (context.propsValue.slowMo) {
-            queryParams.push(`slowMo=${context.propsValue.slowMo}`);
-        }
-
-        if (context.propsValue.ignoreHTTPSErrors) {
-            queryParams.push(`ignoreHTTPSErrors=true`);
-        }
-
-        if (context.propsValue.userAgent) {
-            queryParams.push(`userAgent=${encodeURIComponent(context.propsValue.userAgent)}`);
-        }
-
-        if (context.propsValue.viewportWidth && context.propsValue.viewportHeight) {
-            queryParams.push(`viewport=${context.propsValue.viewportWidth}x${context.propsValue.viewportHeight}`);
-        }
-
-        if (context.propsValue.cookies && context.propsValue.cookies.length > 0) {
-            const cookiesJson = JSON.stringify(context.propsValue.cookies.map((cookie: any) => ({
-                name: cookie.name,
-                value: cookie.value,
-                ...(cookie.url && { url: cookie.url }),
-                ...(cookie.domain && { domain: cookie.domain }),
-                ...(cookie.path && { path: cookie.path }),
-                ...(cookie.secure !== undefined && { secure: cookie.secure }),
-                ...(cookie.httpOnly !== undefined && { httpOnly: cookie.httpOnly }),
-                ...(cookie.sameSite && { sameSite: cookie.sameSite }),
-                ...(cookie.expires !== undefined && { expires: cookie.expires })
-            })));
-            queryParams.push(`cookies=${encodeURIComponent(cookiesJson)}`);
-        }
-
-        if (queryParams.length > 0) {
-            resourceUri += `?${queryParams.join('&')}`;
-        }
-
-        const response = await browserlessCommon.apiCall({
+        const response = await browserlessApi.request<unknown>({
             auth: context.auth.props,
             method: HttpMethod.POST,
-            resourceUri,
-            body: requestBody,
+            path: '/chromium/bql',
+            body: {
+                query: props.query,
+                ...(props.variables && Object.keys(props.variables).length > 0 ? { variables: props.variables } : {}),
+                ...(browserlessBody.nonEmpty(props.operationName) ? { operationName: props.operationName.trim() } : {}),
+            },
+            query,
+            timeoutMs: timeout + 30_000,
+            operation: 'Run BQL Query',
         });
 
-        let parsedResult;
-        try {
-            parsedResult = typeof response.body === 'string' ? JSON.parse(response.body) : response.body;
-        } catch (error) {
-            parsedResult = response.body;
+        const parsed = parseBody(response.body);
+        const data = readField({ value: parsed, key: 'data' });
+        const errors = readField({ value: parsed, key: 'errors' });
+        const hasData = data !== null && typeof data === 'object' && Object.keys(data).length > 0;
+        if (!hasData && Array.isArray(errors) && errors.length > 0) {
+            throw new BrowserlessApiError({
+                message: `Run BQL Query failed: ${errors.map(errorText).join('; ').slice(0, 1000)}`,
+                status: response.status,
+                responseBody: parsed,
+            });
         }
 
         return {
             success: true,
-            data: parsedResult?.data || null,
-            errors: parsedResult?.errors || null,
-            result: parsedResult,
+            data: hasData ? data : null,
+            errors: Array.isArray(errors) && errors.length > 0 ? errors : null,
+            result: parsed,
             metadata: {
                 browserType: 'chromium',
-                executionTime: response.headers?.['x-response-time'] || 'unknown',
+                executionTime: browserlessApi.headerValue({ headers: response.headers, name: 'x-response-time' }) ?? 'unknown',
                 timestamp: new Date().toISOString(),
-                stealth: context.propsValue.stealth || false,
-            }
+                stealth: props.stealth !== false,
+            },
         };
     },
 });
+
+function parseBody(body: unknown): unknown {
+    if (typeof body !== 'string') {
+        return body;
+    }
+    try {
+        return JSON.parse(body);
+    } catch {
+        return body;
+    }
+}
+
+function readField({ value, key }: { value: unknown; key: string }): unknown {
+    if (typeof value !== 'object' || value === null) {
+        return null;
+    }
+    const field: unknown = Reflect.get(value, key);
+    return field ?? null;
+}
+
+function errorText(error: unknown): string {
+    if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+        return error.message;
+    }
+    return JSON.stringify(error);
+}
+
+function stringOrUndefined(value: unknown): string | undefined {
+    return typeof value === 'string' ? value : undefined;
+}

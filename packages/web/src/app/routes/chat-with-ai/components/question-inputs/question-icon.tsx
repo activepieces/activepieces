@@ -83,7 +83,9 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../../lib/message-parsers';
@@ -193,8 +195,18 @@ export function OptionIcon({
   piece?: string;
   icon?: string;
   selected?: boolean;
-  variant: 'grid' | 'list';
+  variant: 'grid' | 'list' | 'row' | 'tile';
 }) {
+  if (variant === 'row' || variant === 'tile') {
+    const box = variant === 'tile' ? 'size-4 @chat-sm/chat:size-5.5' : 'size-4';
+    return piece ? (
+      <PieceRowLogo piece={piece} className={box} />
+    ) : (
+      <span aria-hidden className={cn('flex shrink-0 items-center', box)}>
+        <DynamicLucideIcon name={icon} className="m-auto text-gray-11" />
+      </span>
+    );
+  }
   if (piece) {
     return (
       <PieceIconWithPieceName
@@ -209,12 +221,12 @@ export function OptionIcon({
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center bg-muted-foreground/10 text-muted-foreground transition-colors',
-        variant === 'grid' ? 'size-10 rounded-lg' : 'size-8 rounded-md',
+        'flex shrink-0 items-center justify-center bg-gray-5 text-gray-11 transition-colors duration-(--dur-micro) ease-[ease]',
+        variant === 'grid' ? 'size-10 rounded-xl' : 'size-8 rounded-md',
         selected &&
           (variant === 'grid'
-            ? 'bg-primary/15 text-primary'
-            : 'bg-foreground text-background'),
+            ? 'bg-accent-5 text-accent-11'
+            : 'bg-gray-12 text-gray-1'),
       )}
     >
       <DynamicLucideIcon
@@ -225,4 +237,23 @@ export function OptionIcon({
   );
 }
 
-export const ALLOWED_QUESTION_ICONS = Object.keys(ICON_MAP);
+function PieceRowLogo({
+  piece,
+  className,
+}: {
+  piece: string;
+  className: string;
+}) {
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(piece),
+  });
+  return (
+    <LogoPlate
+      src={summary?.logoUrl}
+      alt=""
+      size="xxs"
+      className={cn('rounded-sm bg-transparent', className)}
+      innerClassName="p-0"
+    />
+  );
+}

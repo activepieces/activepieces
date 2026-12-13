@@ -1,6 +1,6 @@
 import { isNil, isObject } from '@activepieces/core-utils'
 import { ActionContext, backwardCompatabilityContextUtils, CreateWaitpointHook, CreateWaitpointParams, CreateWaitpointResult, InputPropertyMap, PieceAuthProperty, PiecePropertyMap, RespondHook, RespondHookParams, StaticPropsValue, StopHook, StopHookParams, TagsManager, WaitForWaitpointHook } from '@activepieces/pieces-framework'
-import { AUTHENTICATION_PROPERTY_NAME, EngineGenericError, ExecutionType, FlowActionType, FlowRunStatus, GenericStepOutput, PausedFlowTimeoutError, PieceAction, RespondResponse, StepOutputStatus } from '@activepieces/shared'
+import { AUTHENTICATION_PROPERTY_NAME, EngineGenericError, ExecutionType, FlowActionType, FlowRunStatus, GenericStepOutput, PausedFlowTimeoutError, PieceAction, RespondResponse, RunEnvironment, StepOutputStatus } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { engineRunApi } from '../api/engine-run-api'
 import { continueIfFailureHandler, runWithExponentialBackoff } from '../helper/error-handling'
@@ -128,9 +128,10 @@ const executeAction: ActionHandler<PieceAction> = async ({ action, executionStat
             }),
             run: {
                 id: constants.flowRunId,
+                canPause: !constants.actionRunMode,
                 stop: createStopHook(params),
                 respond: createRespondHook(params),
-                createWaitpoint: createWaitpointHook({ constants, stepName: action.name, hookParams: params }),
+                createWaitpoint: createWaitpointHook({ constants, waitpointKey: executionState.currentPath.waitpointKeyFor({ stepName: action.name }), hookParams: params }),
                 waitForWaitpoint: createWaitForWaitpointHook({ constants, hookParams: params }),
             },
             project: {
@@ -257,15 +258,15 @@ type CreateRespondHookParams = {
     hookResponse: HookResponse
 }
 
-function createWaitpointHook({ constants, stepName, hookParams }: { constants: EngineConstants, stepName: string, hookParams: { hookResponse: HookResponse } }): CreateWaitpointHook {
+function createWaitpointHook({ constants, waitpointKey, hookParams }: { constants: EngineConstants, waitpointKey: string, hookParams: { hookResponse: HookResponse } }): CreateWaitpointHook {
     return (req: CreateWaitpointParams): Promise<CreateWaitpointResult> => {
         assertActionRunCannotSuspend(constants)
-        return submitWaitpoint({ constants, stepName, hookParams, req })
+        return submitWaitpoint({ constants, waitpointKey, hookParams, req })
     }
 }
 
-async function submitWaitpoint({ constants, stepName, hookParams, req }: { constants: EngineConstants, stepName: string, hookParams: { hookResponse: HookResponse }, req: CreateWaitpointParams }): Promise<CreateWaitpointResult> {
-    const resumeDateTime = cappedForTestFlow({ resumeDateTime: req.resumeDateTime, maxTestWaitMs: req.maxTestWaitMs, isTestFlow: constants.isTestFlow })
+async function submitWaitpoint({ constants, waitpointKey, hookParams, req }: { constants: EngineConstants, waitpointKey: string, hookParams: { hookResponse: HookResponse }, req: CreateWaitpointParams }): Promise<CreateWaitpointResult> {
+    const resumeDateTime = cappedForTestRun({ resumeDateTime: req.resumeDateTime, maxTestWaitMs: req.maxTestWaitMs, isTestRun: constants.runEnvironment === RunEnvironment.TESTING })
     assertDelayWithinTimeout(resumeDateTime)
     if (!isNil(req.responseToSend)) {
         hookParams.hookResponse = { ...hookParams.hookResponse, responseToSend: req.responseToSend }
@@ -275,7 +276,7 @@ async function submitWaitpoint({ constants, stepName, hookParams, req }: { const
         engineToken: constants.engineToken,
         flowRunId: constants.flowRunId,
         projectId: constants.projectId,
-        stepName,
+        stepName: waitpointKey,
         type: req.type,
         version: req.version ?? 'V1',
         resumeDateTime,
@@ -309,8 +310,8 @@ function assertActionRunCannotSuspend(constants: EngineConstants): void {
     }
 }
 
-function cappedForTestFlow({ resumeDateTime, maxTestWaitMs, isTestFlow }: { resumeDateTime?: string, maxTestWaitMs?: number, isTestFlow: boolean }): string | undefined {
-    const noShorterTestWaitAsked = isNil(resumeDateTime) || isNil(maxTestWaitMs) || !isTestFlow
+function cappedForTestRun({ resumeDateTime, maxTestWaitMs, isTestRun }: { resumeDateTime?: string, maxTestWaitMs?: number, isTestRun: boolean }): string | undefined {
+    const noShorterTestWaitAsked = isNil(resumeDateTime) || isNil(maxTestWaitMs) || !isTestRun
     if (noShorterTestWaitAsked) {
         return resumeDateTime
     }

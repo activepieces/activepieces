@@ -4,6 +4,7 @@ import { fetchAllLists, sendgridAuth } from '../common';
 export const findListByName = createAction({
   auth: sendgridAuth,
   name: 'find_list_by_name',
+  classification: 'SEARCH',
   displayName: 'Find List by Name',
   description: 'Search for a list by its name',
   audience: 'both',
@@ -15,7 +16,8 @@ export const findListByName = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'List Name',
-      description: 'The exact name of the list to search for',
+      description: "Matches the whole name; upper or lower case doesn't matter.",
+      placeholder: 'Newsletter',
       required: true,
     }),
   },

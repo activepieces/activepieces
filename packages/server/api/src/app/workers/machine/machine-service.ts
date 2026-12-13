@@ -1,13 +1,13 @@
 import { isNil } from '@activepieces/core-utils'
-import { apVersionUtil } from '@activepieces/server-utils'
+import { apVersionUtil, posthogConfig } from '@activepieces/server-utils'
 import { ExecutionMode, NetworkMode, WorkerGroupScope, WorkerMachineHealthcheckRequest, WorkerMachineStatus, WorkerMachineType, WorkerMachineWithStatus, WorkerSettingsResponse } from '@activepieces/shared'
 
 import { FastifyBaseLogger } from 'fastify'
-import { workerGroupService } from '../../ee/platform/platform-plan/worker-group.service'
 import { domainHelper } from '../../helper/domain-helper'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
-import { WorkerGroupAssignment } from '../job'
+import { platformWorkerGroupService } from '../worker-groups/platform-worker-group.service'
+import { WorkerGroupAssignment } from '../worker-groups/worker-group-queues'
 import { workerMachineCache } from './machine-cache'
 import { parseWorkerConcurrency, workerCapacity } from './worker-capacity'
 import { workerLiveness } from './worker-liveness'
@@ -32,10 +32,12 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         ENVIRONMENT: system.getOrThrow(AppSystemProp.ENVIRONMENT),
         APP_WEBHOOK_SECRETS: system.getOrThrow(AppSystemProp.APP_WEBHOOK_SECRETS),
         MAX_FLOW_RUN_LOG_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FLOW_RUN_LOG_SIZE_MB),
+        FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_INPUT_TRUNCATE_THRESHOLD_KB),
+        FLOW_RUN_LOG_SLICE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB),
         MAX_FILE_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FILE_SIZE_MB),
         SANDBOX_MEMORY_LIMIT: system.getOrThrow(AppSystemProp.SANDBOX_MEMORY_LIMIT),
-        SANDBOX_PROPAGATED_ENV_VARS: system.get(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS)?.split(',').map(f => f.trim()) ?? [],
-        DEV_PIECES: system.get(AppSystemProp.DEV_PIECES)?.split(',') ?? [],
+        SANDBOX_PROPAGATED_ENV_VARS: system.getList(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS),
+        DEV_PIECES: system.getList(AppSystemProp.DEV_PIECES),
         SENTRY_DSN: system.get(AppSystemProp.SENTRY_DSN),
         LOKI_PASSWORD: system.get(AppSystemProp.LOKI_PASSWORD),
         LOKI_URL: system.get(AppSystemProp.LOKI_URL),
@@ -53,6 +55,7 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         ENFORCE_CONNECTION_PIECE_BINDING: system.getBoolean(AppSystemProp.ENFORCE_CONNECTION_PIECE_BINDING) ?? false,
         NETWORK_MODE: system.getOrThrow<NetworkMode>(AppSystemProp.NETWORK_MODE),
         PAGE_ONCALL_WEBHOOK: system.get(AppSystemProp.PAGE_ONCALL_WEBHOOK),
+        POSTHOG_PROJECT_TOKEN: posthogConfig.projectToken(),
         APP_VERSION: apVersionUtil.getCurrentRelease(),
     }
     settingsCache.set(cacheKey, settings)
@@ -69,7 +72,10 @@ export const machineService = (log: FastifyBaseLogger) => {
             await workerMachineCache().delete([request.workerId])
             await workerCapacity.invalidate()
         },
-        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<WorkerSettingsResponse> {
+        async getSettings(): Promise<WorkerSettingsResponse> {
+            return buildSettingsResponse(log)
+        },
+        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<void> {
             const existingWorker = await workerMachineCache().findOne(request.workerId)
 
             const type = isNil(assignment) ? 'SHARED' : 'DEDICATED'
@@ -84,7 +90,6 @@ export const machineService = (log: FastifyBaseLogger) => {
             if (isNil(existingWorker)) {
                 await workerCapacity.invalidate()
             }
-            return buildSettingsResponse(log)
         },
         async list(platformId: string): Promise<WorkerMachineWithStatus[]> {
             const allWorkers = await workerMachineCache().find()
@@ -93,13 +98,13 @@ export const machineService = (log: FastifyBaseLogger) => {
 
             await workerMachineCache().delete(offlineWorkers.map(worker => worker.id))
 
-            const platformWorkerGroupId = await workerGroupService(log).getWorkerGroupId({ platformId })
+            const platformWorkerGroupId = await platformWorkerGroupService(log).getWorkerGroupId({ platformId })
             return onlineWorkers
                 .filter(worker => {
                     if (worker.workerGroupScope === WorkerGroupScope.PLATFORM) {
                         return !isNil(platformWorkerGroupId) && worker.workerGroupId === platformWorkerGroupId
                     }
-                    if (worker.workerGroupScope === WorkerGroupScope.PROJECT) {
+                    if (worker.workerGroupScope === WorkerGroupScope.PROJECT || worker.workerGroupScope === WorkerGroupScope.FLOW) {
                         return true
                     }
                     return isNil(platformWorkerGroupId)
@@ -112,30 +117,71 @@ export const machineService = (log: FastifyBaseLogger) => {
                     workerGroupScope: worker.workerGroupScope,
                 }))
         },
-        async listProjectWorkerGroups(): Promise<WorkerPoolCapacity> {
+        async listWorkerGroups(): Promise<WorkerPoolCapacity> {
             const { online: onlineWorkers } = workerLiveness.partitionByLiveness(await workerMachineCache().find())
-            const slotsByLabel = new Map<string, number>()
+            const groupsByLabel = new Map<string, WorkerGroupInfo>()
             let sharedSlots = 0
             for (const worker of onlineWorkers) {
                 const slots = parseWorkerConcurrency(worker.information.workerProps.WORKER_CONCURRENCY)
-                if (worker.workerGroupScope === WorkerGroupScope.PROJECT && !isNil(worker.workerGroupId) && worker.workerGroupId.length > 0) {
-                    slotsByLabel.set(worker.workerGroupId, (slotsByLabel.get(worker.workerGroupId) ?? 0) + slots)
-                }
-                else if (isNil(worker.workerGroupScope)) {
+                const scope = resolveDedicatedScope(worker)
+                if (isNil(scope)) {
                     sharedSlots += slots
+                    continue
                 }
+                if (![WorkerGroupScope.PROJECT, WorkerGroupScope.FLOW].includes(scope)) {
+                    continue
+                }
+                const groupKey = `${scope}:${worker.workerGroupId!}`
+                const existing = groupsByLabel.get(groupKey)
+                groupsByLabel.set(groupKey, {
+                    label: worker.workerGroupId!,
+                    slots: (existing?.slots ?? 0) + slots,
+                    scope,
+                })
             }
             return {
-                groups: [...slotsByLabel.entries()].map(([label, slots]) => ({ label, slots })),
+                groups: [...groupsByLabel.values()],
                 sharedSlots,
             }
         },
+        async listOnlineWorkersByGroup(): Promise<OnlineWorkerSummary[]> {
+            const { online: onlineWorkers } = workerLiveness.partitionByLiveness(await workerMachineCache().find())
+            return onlineWorkers.map((worker) => ({
+                id: worker.id,
+                slots: parseWorkerConcurrency(worker.information.workerProps.WORKER_CONCURRENCY),
+                workerGroupId: isNil(worker.workerGroupId) || worker.workerGroupId.length === 0 ? null : worker.workerGroupId,
+                scope: resolveDedicatedScope(worker),
+            }))
+        },
+        async getWorkerGroupScopes({ workerGroupId }: { workerGroupId: string }): Promise<WorkerGroupScope[]> {
+            const { online: onlineWorkers } = workerLiveness.partitionByLiveness(await workerMachineCache().find())
+            const scopes = onlineWorkers
+                .filter(worker => worker.workerGroupId === workerGroupId)
+                .map(resolveDedicatedScope)
+                .filter((scope): scope is WorkerGroupScope => !isNil(scope))
+            return [...new Set(scopes)]
+        },
     }
+}
+
+function resolveDedicatedScope(worker: { workerGroupId?: string, workerGroupScope?: WorkerGroupScope }): WorkerGroupScope | null {
+    if (isNil(worker.workerGroupId) || worker.workerGroupId.length === 0) {
+        return null
+    }
+    return worker.workerGroupScope ?? WorkerGroupScope.PROJECT
+}
+
+type OnlineWorkerSummary = {
+    id: string
+    slots: number
+    workerGroupId: string | null
+    scope: WorkerGroupScope | null
 }
 
 type WorkerGroupInfo = {
     label: string
     slots: number
+    scope: WorkerGroupScope
 }
 
 type WorkerPoolCapacity = {

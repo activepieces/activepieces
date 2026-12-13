@@ -14,14 +14,37 @@ export const wooCreateOrder = createAction({
   classification: 'WRITE',
   displayName: 'Create Order',
   description: 'Create an order with one or more line items',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: {
     description:
-      'Creates a new order in a WooCommerce store from a list of product IDs and quantities, with an optional customer, status, and billing email. Use when an agent needs to place an order on a customer behalf. Not idempotent: each call creates a separate order.',
+      'Creates a new order in a WooCommerce store from a list of product IDs and quantities, with an optional customer, status, billing email, and payment gateway (payment method id, with an optional display title). Use when an agent needs to place an order on a customer behalf. Not idempotent: each call creates a separate order.',
     idempotent: false,
   },
   auth: wooAuth,
   outputSchema: createOrderOutputSchema,
+  propertyGroups: [
+    {
+      key: 'items',
+      display: 'section',
+      label: 'Products',
+      icon: 'inbox',
+      props: ['line_items'],
+    },
+    {
+      key: 'order',
+      display: 'section',
+      label: 'Order',
+      icon: 'user',
+      props: ['customer_id', 'status'],
+    },
+    {
+      key: 'payment',
+      display: 'section',
+      label: 'Payment',
+      icon: 'send',
+      props: ['billing_email', 'payment_method', 'payment_method_title'],
+    },
+  ],
   props: {
     line_items: Property.Array({
       displayName: 'Line Items',
@@ -30,6 +53,8 @@ export const wooCreateOrder = createAction({
       properties: {
         product_id: Property.ShortText({
           displayName: 'Product ID',
+          description: 'Find it in WooCommerce under Products.',
+          placeholder: '123',
           required: true,
         }),
         quantity: Property.Number({
@@ -42,15 +67,18 @@ export const wooCreateOrder = createAction({
     customer_id: Property.ShortText({
       displayName: 'Customer ID',
       description: 'Leave empty for a guest order',
+      placeholder: '123',
+      width: 'half',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Status the order is created with',
+      description: 'Status the order starts with.',
+      width: 'half',
       required: false,
       options: {
         options: [
-          { label: 'Pending', value: 'pending' },
+          { label: 'Pending payment', value: 'pending' },
           { label: 'Processing', value: 'processing' },
           { label: 'On hold', value: 'on-hold' },
           { label: 'Completed', value: 'completed' },
@@ -59,19 +87,35 @@ export const wooCreateOrder = createAction({
     }),
     billing_email: Property.ShortText({
       displayName: 'Billing Email',
-      description: 'Email address for the order',
+      description: 'Where WooCommerce sends the order emails.',
+      placeholder: 'jane@example.com',
+      required: false,
+    }),
+    payment_method: Property.ShortText({
+      displayName: 'Payment Method ID',
+      description: 'Gateway ID, e.g. bacs, cheque or cod.',
+      placeholder: 'bacs',
+      width: 'half',
       required: false,
     }),
     payment_method_title: Property.ShortText({
       displayName: 'Payment Method Title',
-      description: 'Human-readable payment method, e.g. Direct bank transfer',
+      description: 'Name the customer sees, e.g. Direct bank transfer.',
+      placeholder: 'Direct bank transfer',
+      width: 'half',
       required: false,
     }),
   },
   async run(configValue) {
     const trimmedBaseUrl = configValue.auth.props.baseUrl.replace(/\/$/, '');
-    const { line_items, customer_id, status, billing_email, payment_method_title } =
-      configValue.propsValue;
+    const {
+      line_items,
+      customer_id,
+      status,
+      billing_email,
+      payment_method,
+      payment_method_title,
+    } = configValue.propsValue;
 
     const body: Record<string, unknown> = {
       line_items: line_items.map((item) => {
@@ -90,6 +134,9 @@ export const wooCreateOrder = createAction({
     }
     if (billing_email) {
       body['billing'] = { email: billing_email };
+    }
+    if (payment_method) {
+      body['payment_method'] = payment_method;
     }
     if (payment_method_title) {
       body['payment_method_title'] = payment_method_title;

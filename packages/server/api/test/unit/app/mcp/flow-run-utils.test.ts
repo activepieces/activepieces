@@ -28,6 +28,7 @@ describe('piece action run result', () => {
         expect(result.content[0].text).toContain('❌')
         expect(result.content[0].text).toContain('failed (run run-1)')
         expect(result.structuredContent?.errorSummary).toContain('invalid_auth')
+        expect(result.structuredContent?.runId).toBe('run-1')
     })
 
     it('flags a failed run with no error message', () => {
@@ -39,6 +40,19 @@ describe('piece action run result', () => {
 
         expect(result.isError).toBe(true)
         expect(result.structuredContent?.errorSummary).toBe('The step failed without an error message.')
+    })
+
+    it('hands chat the whole output uncut, after the summary, for the chat to bound', () => {
+        const rows = Array.from({ length: 2_000 }, (_, index) => ({ id: index, body: 'b'.repeat(100) }))
+        const result = formatPieceActionRunResult({
+            outcome: { ...failedRun, status: FlowRunStatus.SUCCEEDED, output: { rows }, errorMessage: null },
+            runId: failedRun.id,
+            displayName: 'List Rows',
+            fullOutput: true,
+        })
+
+        expect(result.content[0].text).toBe('✅ List Rows completed (run run-1).')
+        expect(JSON.parse(result.content[1].text)).toEqual({ rows })
     })
 
     it('leaves a successful run unflagged', () => {

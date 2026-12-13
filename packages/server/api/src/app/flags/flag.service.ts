@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { apVersionUtil } from '@activepieces/server-utils'
+import { apVersionUtil, posthogConfig } from '@activepieces/server-utils'
 import { ApEdition, ApFlagId, ExecutionMode, Flag } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
@@ -9,6 +9,7 @@ import { repoFactory } from '../core/db/repo-factory'
 import { federatedAuthnService } from '../ee/authentication/federated-authn/federated-authn-service'
 import { smtpEmailSender } from '../ee/helper/email/email-sender/smtp-email-sender'
 import { domainHelper } from '../helper/domain-helper'
+import { auditLogRetentionCeiling } from '../helper/retention/audit-log-retention-ceiling'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { knowledgeBaseSchema } from '../knowledge-base/knowledge-base-schema'
@@ -80,6 +81,12 @@ export const flagService = (log: FastifyBaseLogger) => ({
                 updated,
             },
             {
+                id: ApFlagId.POSTHOG_PROJECT_TOKEN,
+                value: posthogConfig.projectToken(),
+                created,
+                updated,
+            },
+            {
                 id: ApFlagId.AGENTS_CONFIGURED,
                 // TODO (@abuaboud): add new check
                 value: true,
@@ -119,6 +126,18 @@ export const flagService = (log: FastifyBaseLogger) => ({
             {
                 id: ApFlagId.EXECUTION_DATA_RETENTION_DAYS,
                 value: system.getNumber(AppSystemProp.EXECUTION_DATA_RETENTION_DAYS),
+                created,
+                updated,
+            },
+            {
+                id: ApFlagId.AUDIT_LOG_RETENTION_DAYS,
+                value: auditLogRetentionCeiling.get(),
+                created,
+                updated,
+            },
+            {
+                id: ApFlagId.AUDIT_LOG_RETENTION_PAUSED,
+                value: system.getBoolean(AppSystemProp.AUDIT_LOG_RETENTION_PAUSED) === true,
                 created,
                 updated,
             },
@@ -199,6 +218,12 @@ export const flagService = (log: FastifyBaseLogger) => ({
                 value: await domainHelper.getPublicUrl({
                     path: '',
                 }),
+                created,
+                updated,
+            },
+            {
+                id: ApFlagId.MCP_URL,
+                value: domainHelper.getMcpUrl({ path: '' }),
                 created,
                 updated,
             },

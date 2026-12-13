@@ -1,16 +1,10 @@
 import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
-import {
-  AppConnectionValueForAuthProperty,
   FilesService,
-  PiecePropValueSchema,
   Property,
-  StaticPropsValue,
   TriggerStrategy,
   createTrigger,
+  isNil,
+  tryCatch,
 } from '@activepieces/pieces-framework';
 
 import {
@@ -22,16 +16,18 @@ import {
 } from '../common';
 import { newEmailTriggerOutputSchema } from '../output-schemas';
 
-const filterInstructions = `
-**Emails Filtering:**
+const FILE_SIZE_ERROR_NAME = 'FileSizeError';
+const LAST_POLL_KEY = 'lastPoll';
+const LAST_POLL_UIDS_KEY = 'lastPollUids';
+const TEST_SAMPLE_SIZE = 5;
 
-Add a Router Piece to filter emails based on the subject, to, from, cc or other fields.
-`;
+const filterInstructions =
+  'New emails in this folder start the flow, in the order they arrived. To act on only some, add a **Router** step after this trigger.';
 
 const props = {
   mailbox: mailboxDropdown({
-    displayName: 'Mailbox',
-    description: 'Select the mailbox to search.',
+    displayName: 'Folder',
+    description: 'Folder to watch for new emails.',
     required: true,
   }),
   filterInstructions: Property.MarkDown({
@@ -39,42 +35,12 @@ const props = {
   }),
 };
 
-const polling: Polling<
- AppConnectionValueForAuthProperty<typeof imapAuth>,
-  StaticPropsValue<typeof props>
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS: lastPoll }) => {
-    const { mailbox } = propsValue;
-    const records = await fetchEmails({
-      auth,
-      lastPoll,
-      mailbox: mailbox as string,
-    });
-
-    return records.map((record) => ({
-      epochMilliSeconds: record.epochMilliSeconds,
-      data: record,
-    }));
-  },
-};
-
-// This wrapper's only purpose is to reverse the messages array to ensure that
-// test polling returns the 5 most recent messages.
-const testPolling: typeof polling = {
-  ...polling,
-  items: async (...args) => {
-    const messages = await polling.items(...args);
-    return messages.reverse();
-  },
-};
-
 export const newEmail = createTrigger({
   auth: imapAuth,
   name: 'new_email',
   classification: 'READ',
   displayName: 'New Email',
-  description: 'Trigger when a new email is received',
+  description: 'Starts the flow when a new email arrives in a folder.',
   outputSchema: newEmailTriggerOutputSchema,
   aiMetadata: {
     description: 'Fires when a new email arrives in the selected IMAP mailbox folder. Polls the folder on an interval and emits one event per newly received message, including its parsed content and any attachments. Represents an inbound email landing in that mailbox.',
@@ -83,23 +49,61 @@ export const newEmail = createTrigger({
   type: TriggerStrategy.POLLING,
 
   async test(context) {
-    const messages = await pollingHelper.test(testPolling, context);
-    return enrichAttachments(messages as Message[], context.files);
+    const messages = await fetchEmails({
+      auth: context.auth,
+      lastPoll: 0,
+      lastPollUids: [],
+      mailbox: context.propsValue.mailbox as string,
+    });
+    return Promise.all(
+      messages
+        .reverse()
+        .slice(0, TEST_SAMPLE_SIZE)
+        .map((message) => withStoredAttachments({ message, files: context.files }))
+    );
   },
 
   async onEnable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onEnable(polling, { store, auth, propsValue });
+    if (context.isRepublish && !isNil(await context.store.get(LAST_POLL_KEY))) {
+      return;
+    }
+    await context.store.put(LAST_POLL_KEY, Date.now());
+    await context.store.put<number[]>(LAST_POLL_UIDS_KEY, []);
   },
 
-  async onDisable(context) {
-    const { store, auth, propsValue } = context;
-    await pollingHelper.onDisable(polling, { store, auth, propsValue });
+  async onDisable() {
+    return;
   },
 
   async run(context) {
-    const messages = await pollingHelper.poll(polling, context);
-    return enrichAttachments(messages as Message[], context.files);
+    const storedLastPoll = await context.store.get<number>(LAST_POLL_KEY);
+    const lastPoll = Math.min(storedLastPoll ?? Date.now(), Date.now());
+    const lastPollUids =
+      (await context.store.get<number[]>(LAST_POLL_UIDS_KEY)) ?? [];
+    const newMessages = await fetchEmails({
+      auth: context.auth,
+      lastPoll,
+      lastPollUids,
+      mailbox: context.propsValue.mailbox as string,
+    });
+    const items = await Promise.all(
+      newMessages.map((message) =>
+        withStoredAttachments({ message, files: context.files })
+      )
+    );
+    const nextLastPoll = newMessages.reduce(
+      (latest, message) => Math.max(latest, message.epochMilliSeconds),
+      lastPoll
+    );
+    const nextLastPollUids = [
+      ...(nextLastPoll === lastPoll ? lastPollUids : []),
+      ...newMessages
+        .filter((message) => message.epochMilliSeconds === nextLastPoll)
+        .map((message) => message.data.uid),
+    ];
+    await context.store.put(LAST_POLL_KEY, nextLastPoll);
+    await context.store.put<number[]>(LAST_POLL_UIDS_KEY, nextLastPollUids);
+    return items;
   },
 
   sampleData: {
@@ -139,33 +143,45 @@ export const newEmail = createTrigger({
   },
 });
 
-export async function convertAttachment(
-  attachments: Attachment[],
-  files: FilesService
-) {
-  const promises = attachments.map(async (attachment) => {
-    return files.write({
-      fileName: attachment.filename ?? `attachment-${Date.now()}`,
-      data: attachment.content,
-    });
-  });
-
-  return Promise.all(promises);
+async function withStoredAttachments({
+  message,
+  files,
+}: {
+  message: Message;
+  files: FilesService;
+}) {
+  return {
+    ...message.data,
+    attachments: await storeAttachments({
+      attachments: message.data.attachments,
+      files,
+    }),
+  };
 }
 
-async function enrichAttachments(items: Message[], files: FilesService) {
-  return Promise.all(
-    items.map(async (item) => {
-      const { attachments, ...rest } = item.data;
-      const convertedAttachments = attachments
-        ? await convertAttachment(attachments, files)
-        : [];
-
-      return {
-        ...rest,
-        attachments: convertedAttachments,
-        // epochMilliSeconds: item.epochMilliSeconds,
-      };
+async function storeAttachments({
+  attachments,
+  files,
+}: {
+  attachments: Attachment[];
+  files: FilesService;
+}): Promise<string[]> {
+  const stored = await Promise.all(
+    attachments.map(async (attachment) => {
+      const { data, error } = await tryCatch(() =>
+        files.write({
+          fileName: attachment.filename ?? `attachment-${Date.now()}`,
+          data: attachment.content,
+        })
+      );
+      if (error === null) {
+        return [data];
+      }
+      if (error.name === FILE_SIZE_ERROR_NAME) {
+        return [];
+      }
+      throw error;
     })
   );
+  return stored.flat();
 }

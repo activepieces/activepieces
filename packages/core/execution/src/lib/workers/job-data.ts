@@ -1,10 +1,10 @@
 
 import { z } from 'zod'
-import { AIProviderName, isNil } from '@activepieces/core-utils'
+import { AiCallContext, AIProviderName, AiStepAction, AiUsageEnvironment, AiUsageOrigin, ApId, ApResourceKind, isNil } from '@activepieces/core-utils'
 import { ResumeReason, StreamStepProgress, TriggerHookType, TriggerPayload } from '../engine'
 import { ExecutionType } from '../flow-run/execution/execution-output'
 import { RunEnvironment } from '../flow-run/flow-run'
-import { CodeActionSchema, PieceActionSchema } from '../flows/actions/action'
+import { AiRouterMatchMode, CodeActionSchema, PieceActionSchema } from '../flows/actions/action'
 import { FlowVersion } from '../flows/flow-version'
 import { FlowTriggerType } from '../flows/triggers/trigger'
 import { AppConnectionType, AppConnectionValue, PiecePackage } from '@activepieces/core-piece-types'
@@ -37,14 +37,18 @@ export const JOB_PRIORITY = {
 const TESTING_EXECUTE_FLOW_PRIORITY: keyof typeof JOB_PRIORITY = 'high'
 const ASYNC_EXECUTE_FLOW_PRIORITY: keyof typeof JOB_PRIORITY = 'medium'
 const SYNC_EXECUTE_FLOW_PRIORITY: keyof typeof JOB_PRIORITY = 'high'
+const FAN_IN_CHILD_EXECUTE_FLOW_PRIORITY: keyof typeof JOB_PRIORITY = 'low'
 export const RATE_LIMIT_PRIORITY: keyof typeof JOB_PRIORITY = 'lowest'
 
-function getExecuteFlowPriority(environment: RunEnvironment, workerHandlerId: string | undefined | null): keyof typeof JOB_PRIORITY {
-    switch (environment) {
+function getExecuteFlowPriority(job: ExecuteFlowJobData): keyof typeof JOB_PRIORITY {
+    switch (job.environment) {
         case RunEnvironment.TESTING:
             return TESTING_EXECUTE_FLOW_PRIORITY
         case RunEnvironment.PRODUCTION:
-            return isNil(workerHandlerId) ? ASYNC_EXECUTE_FLOW_PRIORITY : SYNC_EXECUTE_FLOW_PRIORITY
+            if (!isNil(job.parentWaitpointId)) {
+                return FAN_IN_CHILD_EXECUTE_FLOW_PRIORITY
+            }
+            return isNil(job.workerHandlerId) ? ASYNC_EXECUTE_FLOW_PRIORITY : SYNC_EXECUTE_FLOW_PRIORITY
     }
 }
 
@@ -58,7 +62,7 @@ export function getDefaultJobPriority(job: JobData): keyof typeof JOB_PRIORITY {
         case WorkerJobType.EXECUTE_PERSONALIZATION_RESEARCH:
             return 'medium'
         case WorkerJobType.EXECUTE_FLOW:
-            return getExecuteFlowPriority(job.environment, job.workerHandlerId)
+            return getExecuteFlowPriority(job)
         case WorkerJobType.EXECUTE_PROPERTY:
         case WorkerJobType.EXECUTE_EXTRACT_PIECE_INFORMATION:
         case WorkerJobType.EXECUTE_VALIDATION:
@@ -67,6 +71,7 @@ export function getDefaultJobPriority(job: JobData): keyof typeof JOB_PRIORITY {
         case WorkerJobType.EXECUTE_TOKEN_REFRESH:
             return 'critical'
         case WorkerJobType.EXECUTE_AGENT_RUN:
+        case WorkerJobType.EXECUTE_AI:
         case WorkerJobType.EXECUTE_ACTION:
             return 'high'
     }
@@ -84,6 +89,7 @@ export enum WorkerJobType {
     EXECUTE_EXTRACT_PIECE_INFORMATION = 'EXECUTE_EXTRACT_PIECE_INFORMATION',
     EVENT_DESTINATION = 'EVENT_DESTINATION',
     EXECUTE_AGENT_RUN = 'EXECUTE_AGENT_RUN',
+    EXECUTE_AI = 'EXECUTE_AI',
     EXECUTE_TOKEN_REFRESH = 'EXECUTE_TOKEN_REFRESH',
     EXECUTE_ACTION = 'EXECUTE_ACTION',
     EXECUTE_PERSONALIZATION_RESEARCH = 'EXECUTE_PERSONALIZATION_RESEARCH',
@@ -127,11 +133,13 @@ const ExecuteFlowJobDataCommon = z.object({
     stepNameToTest: z.string().optional(),
     sampleData: z.record(z.string(), z.unknown()).optional(),
     logsFileId: z.string(),
+    parentWaitpointId: z.string().optional(),
 })
 
 export const BeginExecuteFlowJobData = ExecuteFlowJobDataCommon.extend({
     executionType: z.literal(ExecutionType.BEGIN),
     executeTrigger: z.boolean().optional(),
+    entryStepName: z.string().optional(),
 })
 export type BeginExecuteFlowJobData = z.infer<typeof BeginExecuteFlowJobData>
 
@@ -158,6 +166,7 @@ export const WebhookJobData = z.object({
     jobType: z.literal(WorkerJobType.EXECUTE_WEBHOOK),
     parentRunId: z.string().optional(),
     failParentOnFailure: z.boolean().optional(),
+    reservedRunId: z.string().optional(),
 })
 export type WebhookJobData = z.infer<typeof WebhookJobData>
 
@@ -287,6 +296,13 @@ export enum AgentRunSource {
     AGENT_BUILDER = 'AGENT_BUILDER',
 }
 
+export const AGENT_RUN_USAGE_ORIGIN: Record<AgentRunSource, AiUsageOrigin> = {
+    [AgentRunSource.CHAT]: AiUsageOrigin.CHAT,
+    [AgentRunSource.FLOW_STEP]: AiUsageOrigin.FLOW_AGENT_STEP,
+    [AgentRunSource.AGENT]: AiUsageOrigin.AGENT,
+    [AgentRunSource.AGENT_BUILDER]: AiUsageOrigin.AGENT_BUILDER,
+}
+
 export const AgentPromptOverride = z.object({
     system: z.string().optional(),
     projectSelected: z.string().optional(),
@@ -294,6 +310,26 @@ export const AgentPromptOverride = z.object({
     guides: z.record(z.string(), z.string()).optional(),
 })
 export type AgentPromptOverride = z.infer<typeof AgentPromptOverride>
+
+export const ResourcePageContext = z.object({
+    kind: z.enum(ApResourceKind),
+    id: ApId,
+    projectId: ApId,
+    label: z.string().max(200).optional(),
+    stepName: z.string().max(128).optional(),
+})
+export type ResourcePageContext = z.infer<typeof ResourcePageContext>
+
+export const PLATFORM_ADMIN_PAGE_KIND = 'platform-admin'
+
+export const AdminPageContext = z.object({
+    kind: z.literal(PLATFORM_ADMIN_PAGE_KIND),
+    doc: z.string().max(100).optional(),
+})
+export type AdminPageContext = z.infer<typeof AdminPageContext>
+
+export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext])
+export type AgentPageContext = z.infer<typeof AgentPageContext>
 
 export const ResolvedAgentFlowTool = z.object({
     toolName: z.string(),
@@ -316,8 +352,12 @@ export const ExecuteAgentRunJobData = z.object({
     userMessage: z.string(),
     source: z.enum(AgentRunSource).optional(),
     messageSource: z.enum(['onboarding']).optional(),
+    pageContext: ResourcePageContext.optional(),
+    adminPageContext: AdminPageContext.optional(),
     agentId: z.string().optional(),
+    flowId: z.string().optional(),
     flowRunId: z.string().optional(),
+    environment: z.enum(AiUsageEnvironment).optional(),
     waitpointId: z.string().optional(),
     tools: z.array(AgentTool).optional(),
     flowTools: z.array(ResolvedAgentFlowTool).optional(),
@@ -326,6 +366,7 @@ export const ExecuteAgentRunJobData = z.object({
     provider: z.enum(AIProviderName).optional(),
     providerConfigId: z.string().optional(),
     modelName: z.string().nullable(),
+    modelTierId: z.string().optional(),
     files: z.array(z.object({
         name: z.string(),
         mimeType: z.string(),
@@ -363,10 +404,118 @@ export const EventDestinationJobData = z.object({
     webhookId: z.string(),
     webhookUrl: z.string(),
     payload: z.unknown(), // EE audit-event schema stays in @activepieces/shared; engine does not need it
+    contentType: z.enum(['application/json', 'application/x-protobuf']).optional(),
+    hasHeaders: z.boolean().optional(),
     jobType: z.literal(WorkerJobType.EVENT_DESTINATION),
 })
 
 export type EventDestinationJobData = z.infer<typeof EventDestinationJobData>
+
+export const AiStepWebSearchOptions = z.object({
+    maxUses: z.number().optional(),
+    includeSources: z.boolean().optional(),
+    userLocationCity: z.string().optional(),
+    userLocationRegion: z.string().optional(),
+    userLocationCountry: z.string().optional(),
+    userLocationTimezone: z.string().optional(),
+    allowedDomains: z.array(z.object({ domain: z.string() })).optional(),
+    blockedDomains: z.array(z.object({ domain: z.string() })).optional(),
+    searchContextSize: z.enum(['low', 'medium', 'high']).optional().catch(undefined),
+})
+export type AiStepWebSearchOptions = z.infer<typeof AiStepWebSearchOptions>
+
+export const AiStepWebSearch = z.object({
+    enabled: z.boolean(),
+    options: AiStepWebSearchOptions.optional(),
+})
+export type AiStepWebSearch = z.infer<typeof AiStepWebSearch>
+
+export const AiStepFile = z.object({
+    fileId: z.string(),
+    mimeType: z.string().optional(),
+    filename: z.string().optional(),
+})
+export type AiStepFile = z.infer<typeof AiStepFile>
+
+export const AiStepSchema = z.object({
+    mode: z.enum(['simple', 'advanced']),
+    fields: z.unknown(),
+})
+export type AiStepSchema = z.infer<typeof AiStepSchema>
+
+const AiStepJobBase = z.object({
+    schemaVersion: z.number(),
+    jobType: z.literal(WorkerJobType.EXECUTE_AI),
+    requestId: z.string(),
+    projectId: z.string(),
+    platformId: z.string(),
+    flowId: z.string(),
+    flowRunId: z.string(),
+    waitpointId: z.string().optional(),
+    webserverId: z.string().optional(),
+    provider: z.enum(AIProviderName),
+    providerConfigId: z.string().optional(),
+    modelId: z.string(),
+    modelTierId: z.string().optional(),
+    prompt: z.string().optional(),
+    maxOutputTokens: z.number().optional(),
+    temperature: z.number().optional(),
+    webSearch: AiStepWebSearch.optional(),
+    callContext: AiCallContext.optional(),
+})
+
+export const AskAiJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.ASK_AI),
+    conversation: z.array(z.record(z.string(), z.unknown())).optional(),
+})
+export type AskAiJobData = z.infer<typeof AskAiJobData>
+
+export const SummarizeTextJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.SUMMARIZE_TEXT),
+    text: z.string().optional(),
+})
+export type SummarizeTextJobData = z.infer<typeof SummarizeTextJobData>
+
+export const ClassifyTextJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.CLASSIFY_TEXT),
+    text: z.string().optional(),
+    categories: z.array(z.string()).optional(),
+})
+export type ClassifyTextJobData = z.infer<typeof ClassifyTextJobData>
+
+export const ExtractStructuredDataJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.EXTRACT_STRUCTURED_DATA),
+    text: z.string().optional(),
+    files: z.array(AiStepFile).optional(),
+    schema: AiStepSchema.optional(),
+})
+export type ExtractStructuredDataJobData = z.infer<typeof ExtractStructuredDataJobData>
+
+export const GenerateImageJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.GENERATE_IMAGE),
+    files: z.array(AiStepFile).optional(),
+    advancedOptions: z.record(z.string(), z.unknown()).optional(),
+})
+export type GenerateImageJobData = z.infer<typeof GenerateImageJobData>
+
+export const RouteJobData = AiStepJobBase.extend({
+    action: z.literal(AiStepAction.ROUTE),
+    state: z.string(),
+    question: z.string(),
+    options: z.record(z.string(), z.string()),
+    matchMode: z.enum(AiRouterMatchMode),
+})
+export type RouteJobData = z.infer<typeof RouteJobData>
+
+export const ExecuteAiJobData = z.discriminatedUnion('action', [
+    AskAiJobData,
+    SummarizeTextJobData,
+    ClassifyTextJobData,
+    ExtractStructuredDataJobData,
+    GenerateImageJobData,
+    RouteJobData,
+])
+export type ExecuteAiJobData = z.infer<typeof ExecuteAiJobData>
 
 export const JobData = z.union([
     PollingJobData,
@@ -376,6 +525,7 @@ export const JobData = z.union([
     UserInteractionJobData,
     EventDestinationJobData,
     ExecuteAgentRunJobData,
+    ExecuteAiJobData,
     ExecutePersonalizationResearchJobData,
 ])
 export type JobData = z.infer<typeof JobData>

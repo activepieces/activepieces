@@ -6,6 +6,7 @@ import { Search } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useDebounce } from 'use-debounce';
 
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -27,11 +28,16 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
     [tools],
   );
 
-  const fuse = useMemo(() => {
-    if (isNil(selectedPiece) || isNil(selectedPiece.suggestedActions))
-      return null;
+  const agentActions = useMemo(
+    () =>
+      selectedPiece?.suggestedActions?.filter(
+        (action) => action.audience !== 'human',
+      ) ?? [],
+    [selectedPiece?.suggestedActions],
+  );
 
-    return new Fuse(selectedPiece.suggestedActions, {
+  const fuse = useMemo(() => {
+    return new Fuse(agentActions, {
       keys: [
         { name: 'displayName', weight: 0.8 },
         { name: 'description', weight: 0.2 },
@@ -39,14 +45,13 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
       threshold: 0.35,
       ignoreLocation: true,
     });
-  }, [selectedPiece?.suggestedActions]);
+  }, [agentActions]);
 
   const filteredActions = useMemo(() => {
-    if (!debouncedQuery.trim() || isNil(fuse))
-      return selectedPiece?.suggestedActions || [];
+    if (!debouncedQuery.trim()) return agentActions;
 
     return fuse.search(debouncedQuery).map((r) => r.item);
-  }, [debouncedQuery, fuse, selectedPiece?.suggestedActions]);
+  }, [debouncedQuery, fuse, agentActions]);
 
   if (isNil(selectedPiece)) {
     return <p>{t('No app is selected')}</p>;
@@ -55,8 +60,8 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
   return (
     <ScrollArea className="overflow-y-auto">
       <div className="px-4 py-3 border-b">
-        <div className="relative border rounded-sm">
-          <Search className="absolute left-2 top-2.5 size-4 text-muted-foreground" />
+        <div className="relative border rounded-md">
+          <Search className="absolute left-2 top-2.5 size-4 text-gray-11" />
           <Input
             placeholder={t('Search')}
             value={searchQuery}
@@ -79,11 +84,11 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
             <div
               key={action.name}
               className={`
-                p-2 flex items-center gap-x-2 rounded-lg transition
+                p-2 flex items-center gap-x-2 rounded-xl transition
                 ${
                   isDisabled
                     ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:bg-accent cursor-pointer'
+                    : 'hover:bg-gray-4 cursor-pointer'
                 }
               `}
               onClick={() => {
@@ -93,13 +98,12 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
               }}
             >
               <div className="flex gap-2">
-                <div className="size-9 flex items-center justify-center rounded-sm border bg-background">
-                  <img
-                    className="size-6 object-contain"
-                    src={selectedPiece.logoUrl}
-                    alt={selectedPiece.displayName}
-                  />
-                </div>
+                <LogoPlate
+                  className="size-9 rounded-md p-1.5"
+                  border
+                  src={selectedPiece.logoUrl}
+                  alt={selectedPiece.displayName}
+                />
 
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
@@ -108,14 +112,14 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
                     </span>
 
                     {isDisabled && (
-                      <span className="text-xs text-muted-foreground">
+                      <span className="text-xs text-gray-11">
                         {t('(Already added)')}
                       </span>
                     )}
                   </div>
 
                   {action.description && (
-                    <div className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                    <div className="text-xs text-gray-11 mt-0.5 line-clamp-2">
                       {action.description}
                     </div>
                   )}
@@ -126,7 +130,7 @@ export const PieceActionsList: React.FC<PieceActionsDialogProps> = ({
         })}
 
         {filteredActions.length === 0 && (
-          <div className="text-center text-muted-foreground py-8">
+          <div className="text-center text-gray-11 py-8">
             {t('No actions found')}
           </div>
         )}

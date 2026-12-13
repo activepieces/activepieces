@@ -4,20 +4,22 @@ import { microsoftToDoAuth } from '../auth';
 import { getTaskListsDropdown } from '../common';
 import { Client, PageCollection } from '@microsoft/microsoft-graph-client';
 import { TodoTask } from '@microsoft/microsoft-graph-types';
+import { listTasksOutputSchema } from '../output-schemas';
 
 export const listTasksAction = createAction({
 	auth: microsoftToDoAuth,
 	name: 'list_tasks',
+	outputSchema: listTasksOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'List Tasks',
-	description: 'Returns a list of all tasks in a specific list.',
-	audience: 'both',
+	description: 'Lists the tasks in a list, with optional filters.',
+	audience: 'human',
 	aiMetadata: { description: 'List the tasks in a given Microsoft To Do task list, paging through all results. Optionally narrow by a title substring and/or a status filter (not started, in progress, completed, waiting on others, deferred); with no filters it returns every task in the list. Use to enumerate or browse a list\'s contents. Read-only and idempotent. Requires a task list id.', idempotent: true },
 	props: {
 		task_list_id: Property.Dropdown({
 			auth: microsoftToDoAuth,
 			displayName: 'Task List',
-			description: 'The task list to get tasks from.',
+			description: 'The list to search.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -32,14 +34,17 @@ export const listTasksAction = createAction({
 			},
 		}),
 		search: Property.ShortText({
-			displayName: 'Search',
-			description: 'Search for tasks by title.',
+			displayName: 'Title Contains',
+			description: 'Only return tasks whose title includes this text.',
+			placeholder: 'groceries',
 			required: false,
+			width: 'half',
 		}),
 		status: Property.StaticDropdown({
 			displayName: 'Status',
-			description: 'Filter tasks by status.',
+			description: 'Only return tasks with this status.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'Not Started', value: 'notStarted' },
@@ -51,6 +56,10 @@ export const listTasksAction = createAction({
 			},
 		}),
 	},
+	propertyGroups: [
+		{ key: 'list', display: 'section', label: 'List to Search', icon: 'inbox', props: ['task_list_id'] },
+		{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'status'] },
+	],
 	async run(context) {
 		const { auth, propsValue } = context;
 		const { task_list_id, status, search } = propsValue;

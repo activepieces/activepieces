@@ -8,29 +8,34 @@ import {
   ImageGeneratedEvent,
   AgentConversationStatus,
   AgentHistoryMessage,
-  CHAT_ALLOWED_MIME_TYPES,
-  DEFAULT_CHAT_TIER_ID,
   PersistedAgentMessage,
   ToolProgressEvent,
   AgentMessageSource,
+  AgentPageContext,
+  SubagentActivity,
+  subagentProgressId,
+  SubagentProgressEvent,
 } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { chatDebug } from '@/lib/chat-debug-logger';
 
 import { chatApi, type PendingGate } from './chat-api';
+import { chatFileUtils } from './chat-file-utils';
 import {
   chatBuildUtils,
   chatStoreSelectors,
   SetChatStore,
   ToolCallMeta,
 } from './chat-store';
-import { useChatStoreApi } from './chat-store-context';
+import { useChatStoreApi, useChatStoreContext } from './chat-store-context';
 import { ChatUIMessage, QuickRepliesData, chatPartUtils } from './chat-types';
-import { chatUtils } from './chat-utils';
+import { ChatModelPick, chatUtils } from './chat-utils';
+import { pageContextUtils } from './page-context';
+import { PLATFORM_TOOLS } from './platform-api-pages';
 import { useStreamingReducer } from './use-streaming-reducer';
 
 function applyQuickRepliesToStore({
@@ -55,11 +60,13 @@ function restoreReceiptsIntoStore({
   setState: SetChatStore;
 }): void {
   const receipts = chatUtils.extractReceiptsFromHistory(data);
+  const batches = chatUtils.extractBatchProgressFromHistory(data);
   const images = chatUtils.extractImagesFromHistory(data);
   const files = chatUtils.extractFilesFromHistory(data);
   const builds = chatUtils.extractBuildsFromHistory(data);
   if (
     Object.keys(receipts).length === 0 &&
+    Object.keys(batches).length === 0 &&
     Object.keys(images).length === 0 &&
     Object.keys(files).length === 0 &&
     Object.keys(builds).length === 0
@@ -70,6 +77,9 @@ function restoreReceiptsIntoStore({
     const merged = { ...prev.toolCallMeta };
     for (const [toolCallId, receipt] of Object.entries(receipts)) {
       merged[toolCallId] = { ...merged[toolCallId], actionReceipt: receipt };
+    }
+    for (const [toolCallId, batchProgress] of Object.entries(batches)) {
+      merged[toolCallId] = { ...merged[toolCallId], batchProgress };
     }
     for (const [toolCallId, image] of Object.entries(images)) {
       merged[toolCallId] = { ...merged[toolCallId], image };
@@ -87,8 +97,27 @@ function restoreReceiptsIntoStore({
   });
 }
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const AGENT_POLL_INTERVAL_MS = 5_000;
+const TOOL_GATES_WITHOUT_A_PIECE = new Set([
+  'ap_send_email',
+  'ap_test_flow',
+  'ap_delete_records',
+  'ap_delete_table',
+  'ap_delete_flow',
+  'ap_manage_fields',
+  'ap_remember',
+  'ap_create_agent',
+  'ap_update_agent',
+  'ap_add_agent_tool',
+  'ap_remove_agent_tool',
+  PLATFORM_TOOLS.write,
+]);
+
+function canAsk(preview: ActionPreviewEvent): boolean {
+  return (
+    preview.actionName !== PLATFORM_TOOLS.write ||
+    preview.adminChange !== undefined
+  );
+}
 
 function buildToolCallMetaFromGate(
   gate: PendingGate,
@@ -123,20 +152,28 @@ function buildToolCallMetaFromGate(
           ? gateInput.batchCount
           : undefined,
       batchSamples: Array.isArray(gateInput.items)
-        ? (gateInput.items as Record<string, unknown>[]).slice(0, 3)
+        ? (gateInput.items as Record<string, unknown>[])
         : undefined,
     };
-  } else if (gate.toolName === 'ap_test_flow') {
+  } else if (TOOL_GATES_WITHOUT_A_PIECE.has(gate.toolName)) {
     actionPreview = {
       toolCallId: gate.gateId,
       pieceName: '',
-      actionName: 'ap_test_flow',
+      actionName: gate.toolName,
       actionDisplayName: gate.displayName,
-      input: {},
+      input: gate.toolName === 'ap_test_flow' ? {} : gateInput,
       isBatch: false,
+      ...(gate.adminChange ? { adminChange: gate.adminChange } : {}),
     };
   }
-  return actionPreview ? { [gate.gateId]: { actionPreview } } : {};
+  if (!actionPreview || !canAsk(actionPreview)) return {};
+  return {
+    [gate.gateId]: {
+      actionPreview: gate.taskTitle
+        ? { ...actionPreview, taskTitle: gate.taskTitle }
+        : actionPreview,
+    },
+  };
 }
 
 // History only persists resolved tool calls, so a live pending gate loses its `input-available`
@@ -152,54 +189,92 @@ function buildGatePart(gate: PendingGate) {
   };
 }
 
-function appendGatePart({
+function buildRunningTaskPart({
+  toolCallId,
+  title,
+}: {
+  toolCallId: string;
+  title: string;
+}) {
+  return {
+    type: 'dynamic-tool' as const,
+    toolCallId,
+    toolName: 'ap_run_task',
+    title,
+    state: 'input-available' as const,
+    input: { title },
+  };
+}
+
+function appendRunningTaskParts({
   messages,
-  gate,
+  toolCallMeta,
 }: {
   messages: ChatUIMessage[];
-  gate: PendingGate;
+  toolCallMeta: Record<string, ToolCallMeta>;
 }): ChatUIMessage[] {
+  return Object.entries(toolCallMeta).reduce(
+    (current, [toolCallId, meta]) =>
+      meta.subagent?.status === 'running'
+        ? appendTrailingPart({
+            messages: current,
+            part: buildRunningTaskPart({
+              toolCallId,
+              title: meta.subagent.title,
+            }),
+          })
+        : current,
+    messages,
+  );
+}
+
+function appendTrailingPart({
+  messages,
+  part,
+}: {
+  messages: ChatUIMessage[];
+  part: ReturnType<typeof buildGatePart>;
+}): ChatUIMessage[] {
+  const baseToolCallId = subagentProgressId.baseOf(part.toolCallId);
   const alreadyAnchored = messages.some((m) =>
     m.parts.some(
-      (part) => 'toolCallId' in part && part.toolCallId === gate.gateId,
+      (existing) =>
+        'toolCallId' in existing &&
+        (existing.toolCallId === part.toolCallId ||
+          existing.toolCallId === baseToolCallId),
     ),
   );
   if (alreadyAnchored) return messages;
-  // Anchor on the current turn, always at the tail. When the tail is the user's just-sent
-  // message (the worker is blocked on the gate before persisting its assistant turn), open a
-  // fresh trailing assistant message rather than attaching to an earlier, already-finished turn.
   const last = messages[messages.length - 1];
   if (last?.role === 'assistant') {
     const next = [...messages];
     next[next.length - 1] = {
       ...last,
-      parts: [...last.parts, buildGatePart(gate)],
+      parts: [...last.parts, part],
     };
     return next;
   }
   return [
     ...messages,
     {
-      id: `gate-${gate.gateId}`,
+      id: `live-${part.toolCallId}`,
       role: 'assistant',
-      parts: [buildGatePart(gate)],
+      parts: [part],
     },
   ];
 }
 
-const ALLOWED_MIME_SET: ReadonlySet<string> = new Set(CHAT_ALLOWED_MIME_TYPES);
-
-function isAllowedMimeType(value: string): value is AgentAllowedMimeType {
-  return ALLOWED_MIME_SET.has(value);
+function progressOf(activity: SubagentActivity): number {
+  return activity.stepCount + (activity.timeline?.length ?? 0);
 }
 
 function fileToBase64(
   file: File,
 ): Promise<{ name: string; mimeType: AgentAllowedMimeType; data: string }> {
   return new Promise((resolve, reject) => {
-    const mimeType = file.type || 'application/octet-stream';
-    if (!isAllowedMimeType(mimeType)) {
-      reject(new Error(`Unsupported file type: ${mimeType}`));
+    const mimeType = chatFileUtils.mediaTypeOf(file);
+    if (isNil(mimeType)) {
+      reject(new Error(`Unsupported file type: ${file.name}`));
       return;
     }
     const reader = new FileReader();
@@ -217,68 +292,109 @@ function fileToBase64(
   });
 }
 
-function fileNamesToFileParts(fileNames: string[]): ChatUIMessage['parts'] {
-  return fileNames.map((name) => ({
-    type: 'file' as const,
-    mediaType: 'text/plain' as const,
-    url: '',
-    filename: name,
-  }));
+function filesToFileParts(files: File[]): ChatUIMessage['parts'] {
+  return files.map((file) => {
+    const mediaType =
+      chatFileUtils.mediaTypeOf(file) ?? 'application/octet-stream';
+    return {
+      type: 'file' as const,
+      mediaType,
+      url: mediaType.startsWith('image/') ? URL.createObjectURL(file) : '',
+      filename: file.name,
+    };
+  });
 }
 
 function injectFilePartsIntoLastUserMessage({
   messages,
-  fileNames,
+  fileParts,
 }: {
   messages: ChatUIMessage[];
-  fileNames: string[];
+  fileParts: ChatUIMessage['parts'];
 }): ChatUIMessage[] {
-  if (fileNames.length === 0) return messages;
+  if (fileParts.length === 0) return messages;
   const lastUserIdx = messages.findLastIndex((m) => m.role === 'user');
   if (lastUserIdx === -1) return messages;
   const lastUser = messages[lastUserIdx];
   const alreadyHasFiles = lastUser.parts.some((p) => p.type === 'file');
-  if (alreadyHasFiles) return messages;
+  if (alreadyHasFiles) {
+    const missingUrl = lastUser.parts.some(
+      (p) => p.type === 'file' && p.url === '',
+    );
+    if (!missingUrl) return messages;
+    let fileIndex = 0;
+    const filled = {
+      ...lastUser,
+      parts: lastUser.parts.map((p) => {
+        if (p.type !== 'file') return p;
+        const sent = fileParts[fileIndex++];
+        return p.url === '' && sent?.type === 'file'
+          ? { ...p, url: sent.url }
+          : p;
+      }),
+    };
+    const withUrls = [...messages];
+    withUrls[lastUserIdx] = filled;
+    return withUrls;
+  }
   const patched = {
     ...lastUser,
-    parts: [...lastUser.parts, ...fileNamesToFileParts(fileNames)],
+    parts: [...lastUser.parts, ...fileParts],
   };
   const result = [...messages];
   result[lastUserIdx] = patched;
   return result;
 }
 
+function isSendCancelled({
+  statusRef,
+}: {
+  statusRef: { current: SendStatus };
+}): boolean {
+  return statusRef.current.type === 'cancelled';
+}
+
 type SendStatus =
   | { type: 'idle' }
   | { type: 'submitting' }
   | { type: 'cancelled' }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string | null };
 
 export function useAgentChat({
   agentId,
   builder,
+  projectId,
   onTitleUpdate,
   onConversationCreated,
   onCreditsExhausted,
   onTurnEnd,
+  onConversationMissing,
+  onToolChunks,
+  onPendingGate,
 }: {
+  onToolChunks?: (chunks: readonly unknown[]) => void;
+  onPendingGate?: (gate: PendingGate) => void;
   agentId?: string;
   builder?: boolean;
+  projectId?: string | null;
   onTitleUpdate?: (title: string) => void;
   onConversationCreated?: (conversationId: string) => void;
   onCreditsExhausted?: () => void;
   onTurnEnd?: () => void;
+  onConversationMissing?: () => void;
 } = {}) {
   const store = useChatStoreApi();
+  const toolCallMeta = useChatStoreContext((state) => state.toolCallMeta);
 
   const [conversationId, setConversationIdState] = useState<string | null>(
     null,
   );
-  const [modelName, setModelNameState] = useState<string | null>(
-    DEFAULT_CHAT_TIER_ID,
-  );
+  const [modelPick, setModelPickState] = useState<ChatModelPick | null>(null);
+  const [conversationProjectId, setConversationProjectId] = useState<
+    string | null
+  >(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [isPollingForAgentReply, setIsPollingForAgentReply] = useState(false);
+  const [historyFailedId, setHistoryFailedId] = useState<string | null>(null);
   const [sendStatus, setSendStatus] = useState<SendStatus>({ type: 'idle' });
   const sendStatusRef = useRef<SendStatus>({ type: 'idle' });
   const onCreditsExhaustedRef = useRef(onCreditsExhausted);
@@ -297,13 +413,49 @@ export function useAgentChat({
   const pendingFilesRef = useRef<
     { name: string; mimeType: AgentAllowedMimeType; data: string }[] | undefined
   >(undefined);
-  const lastSentFileNamesRef = useRef<string[]>([]);
+  const lastSentFilePartsRef = useRef<ChatUIMessage['parts']>([]);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
+  const releaseObjectUrls = useCallback(
+    ({ keep }: { keep: ChatUIMessage['parts'] }) => {
+      for (const url of chatUtils.unusedObjectUrls({
+        tracked: objectUrlsRef.current,
+        keep,
+      })) {
+        URL.revokeObjectURL(url);
+        objectUrlsRef.current.delete(url);
+      }
+    },
+    [],
+  );
+  const dropOptimisticSend = useCallback(() => {
+    setOptimisticUserMessage(null);
+    lastSentFilePartsRef.current = [];
+    releaseObjectUrls({
+      keep: persistedMessagesRef.current.flatMap((m) => m.parts),
+    });
+  }, [releaseObjectUrls]);
+  const lastSentRef = useRef<{
+    content: string;
+    files?: File[];
+    pageContext: AgentPageContext | null;
+  } | null>(null);
   const conversationIdRef = useRef<string | null>(null);
-  const modelNameRef = useRef<string | null>(DEFAULT_CHAT_TIER_ID);
+  const modelPickRef = useRef<ChatModelPick | null>(null);
+  const savedPickRef = useRef<ChatModelPick | null>(null);
+  const pickSaveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const projectIdRef = useRef(projectId ?? null);
+  projectIdRef.current = projectId ?? null;
   const onTitleUpdateRef = useRef(onTitleUpdate);
   onTitleUpdateRef.current = onTitleUpdate;
   const onConversationCreatedRef = useRef(onConversationCreated);
   onConversationCreatedRef.current = onConversationCreated;
+  const onConversationMissingRef = useRef(onConversationMissing);
+  onConversationMissingRef.current = onConversationMissing;
+  const onPendingGateRef = useRef(onPendingGate);
+  onPendingGateRef.current = onPendingGate;
+  const sessionGenRef = useRef(0);
+  const [session, setSession] = useState(0);
+  const createAbortRef = useRef<AbortController | null>(null);
 
   const handleTitleUpdate = useCallback((title: string) => {
     onTitleUpdateRef.current?.(title);
@@ -334,6 +486,38 @@ export function useAgentChat({
     [store],
   );
 
+  const handleSubagentProgress = useCallback(
+    (event: SubagentProgressEvent) => {
+      store.setState((prev) => {
+        const existing = prev.toolCallMeta[event.toolCallId]?.subagent;
+        const isStale =
+          existing !== undefined &&
+          (existing.status !== 'running' ||
+            progressOf(existing) > progressOf(event.data)) &&
+          event.data.status === 'running';
+        if (isStale) {
+          return prev;
+        }
+        const opensPanel =
+          prev.taskPanelAutoOpen &&
+          prev.taskPanelToolCallId === null &&
+          chatStoreSelectors.taskPanelDocks(prev) &&
+          (event.data.timeline ?? []).some((entry) => entry.kind === 'search');
+        return {
+          toolCallMeta: {
+            ...prev.toolCallMeta,
+            [event.toolCallId]: {
+              ...prev.toolCallMeta[event.toolCallId],
+              subagent: event.data,
+            },
+          },
+          ...(opensPanel ? { taskPanelToolCallId: event.toolCallId } : {}),
+        };
+      });
+    },
+    [store],
+  );
+
   const updateToolCallMeta = useCallback(
     <K extends keyof ToolCallMeta>(
       key: K,
@@ -354,7 +538,7 @@ export function useAgentChat({
 
   const handleActionPreview = useCallback(
     (event: ActionPreviewEvent) => {
-      updateToolCallMeta('actionPreview', event);
+      if (canAsk(event)) updateToolCallMeta('actionPreview', event);
     },
     [updateToolCallMeta],
   );
@@ -457,6 +641,8 @@ export function useAgentChat({
     onImageGenerated: handleImageGenerated,
     onFileProduced: handleFileProduced,
     onBuildPlan: handleBuildPlan,
+    onSubagentProgress: handleSubagentProgress,
+    onChunks: onToolChunks,
     onStreamFinished: (convId) => {
       chatDebug.info({ conversation: { id: convId } }, 'stream finished');
       settleStreamRef.current(convId);
@@ -502,13 +688,23 @@ export function useAgentChat({
       if (history) {
         setPersistedMessages(history);
         setOptimisticUserMessage(null);
+        releaseObjectUrls({ keep: lastSentFilePartsRef.current });
       }
       const hasReply =
         history !== null &&
         history.findLastIndex((m) => m.role === 'assistant') >
           history.findLastIndex((m) => m.role === 'user');
       if (opts?.errorMessage) {
-        updateSendStatus({ type: 'error', message: opts.errorMessage });
+        const lastReply = history?.at(-1);
+        const failureIsInTranscript =
+          lastReply?.role === 'assistant' &&
+          lastReply.parts.some(
+            (part) => part.type === 'text' && part.text === opts.errorMessage,
+          );
+        updateSendStatus({
+          type: 'error',
+          message: failureIsInTranscript ? null : opts.errorMessage,
+        });
       } else if (!hasReply && !opts?.suppressNoReply) {
         updateSendStatus({
           type: 'error',
@@ -543,9 +739,7 @@ export function useAgentChat({
   }, [isStreamActive]);
 
   const isStreaming =
-    isStreamActive ||
-    sendStatusRef.current.type === 'submitting' ||
-    isPollingForAgentReply;
+    isStreamActive || sendStatusRef.current.type === 'submitting';
 
   const isAwaitingResponse =
     streamPhase === 'awaiting-stream' ||
@@ -556,18 +750,23 @@ export function useAgentChat({
     const base = [...persistedMessages];
     if (optimisticUserMessage) base.push(optimisticUserMessage);
     if (streamingMessage) base.push(streamingMessage);
-    return injectFilePartsIntoLastUserMessage({
-      messages: base,
-      fileNames: lastSentFileNamesRef.current,
+    return appendRunningTaskParts({
+      messages: injectFilePartsIntoLastUserMessage({
+        messages: base,
+        fileParts: lastSentFilePartsRef.current,
+      }),
+      toolCallMeta,
     });
-  }, [persistedMessages, optimisticUserMessage, streamingMessage]);
+  }, [
+    persistedMessages,
+    optimisticUserMessage,
+    streamingMessage,
+    toolCallMeta,
+  ]);
 
   const error =
-    sendStatus.type === 'error'
-      ? sendStatus.message
-      : streamError
-      ? streamError
-      : null;
+    sendStatus.type === 'error' ? sendStatus.message : streamError ?? null;
+  const failed = sendStatus.type === 'error' || !isNil(streamError);
 
   const wasCancelled = sendStatus.type === 'cancelled';
 
@@ -607,7 +806,6 @@ export function useAgentChat({
     commitInFlightTurn();
     stopStream();
     setOptimisticUserMessage(null);
-    setIsPollingForAgentReply(false);
     updateSendStatus({ type: 'cancelled' });
     const convId = conversationIdRef.current;
     if (convId) {
@@ -618,39 +816,102 @@ export function useAgentChat({
   const createConversation = useCallback(
     async ({
       title,
-      modelName,
-    }: { title?: string | null; modelName?: string | null } = {}) => {
+      pick,
+      gen,
+    }: {
+      title?: string | null;
+      pick?: ChatModelPick | null;
+      gen: number;
+    }) => {
+      const chatProjectId = projectIdRef.current;
+      const abort = new AbortController();
+      createAbortRef.current = abort;
       const conv = await chatApi.createConversation({
-        title: title ?? null,
-        modelName: modelName ?? null,
-        ...(agentId === undefined ? {} : { agentId }),
-        ...(builder === undefined ? {} : { builder }),
+        request: {
+          title: title ?? null,
+          ...(agentId === undefined
+            ? {
+                ...(pick ?? {}),
+                ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
+              }
+            : { agentId }),
+          ...(builder === undefined ? {} : { builder }),
+        },
+        signal: abort.signal,
       });
+      if (createAbortRef.current === abort) createAbortRef.current = null;
+      setConversationProjectId(conv.projectId ?? null);
+      savedPickRef.current = pick ?? null;
       conversationIdRef.current = conv.id;
       setConversationIdState(conv.id);
+      const latestPick = modelPickRef.current;
+      if (!isNil(latestPick) && latestPick !== (pick ?? null)) {
+        pickSaveQueueRef.current = pickSaveQueueRef.current.then(async () => {
+          const { error } = await tryCatch(() =>
+            chatApi.updateConversation(conv.id, latestPick),
+          );
+          if (isNil(error) && gen === sessionGenRef.current) {
+            savedPickRef.current = latestPick;
+          }
+        });
+      }
       return conv;
     },
     [agentId, builder],
   );
 
-  const sendMessage = useCallback(
+  const deliverMessage = useCallback(
     async (
       content: string,
       files?: File[],
-      options?: { messageSource?: AgentMessageSource },
-    ) => {
+      options?: {
+        messageSource?: AgentMessageSource;
+        pageContext?: AgentPageContext | null;
+      },
+    ): Promise<SendResult> => {
+      const pageContext =
+        options?.pageContext !== undefined
+          ? options.pageContext
+          : pageContextUtils.current();
+      const refused = files?.find(
+        (file) => !isNil(chatFileUtils.refusalOf({ file })),
+      );
+      if (refused) {
+        lastSentRef.current = { content, files, pageContext };
+        updateSendStatus({
+          type: 'error',
+          message: `File "${refused.name}" can't be sent`,
+        });
+        return 'failed';
+      }
+      const gen = sessionGenRef.current;
+      const isStale = () => gen !== sessionGenRef.current;
       updateSendStatus({ type: 'submitting' });
+      await pickSaveQueueRef.current;
+      if (isStale() || isSendCancelled({ statusRef: sendStatusRef })) {
+        return 'skipped';
+      }
 
-      const fileNames = files?.map((f) => f.name) ?? [];
-      lastSentFileNamesRef.current = fileNames;
+      const fileParts = filesToFileParts(files ?? []);
+      for (const part of fileParts) {
+        if (part.type === 'file' && part.url !== '') {
+          objectUrlsRef.current.add(part.url);
+        }
+      }
+      releaseObjectUrls({
+        keep: [
+          ...fileParts,
+          ...persistedMessagesRef.current.flatMap((m) => m.parts),
+          ...(optimisticUserMessageRef.current?.parts ?? []),
+        ],
+      });
+      lastSentFilePartsRef.current = fileParts;
+      lastSentRef.current = { content, files, pageContext };
 
       const optimisticUser: ChatUIMessage = {
         id: `optimistic-${Date.now()}`,
         role: 'user',
-        parts: [
-          { type: 'text', text: content },
-          ...fileNamesToFileParts(fileNames),
-        ],
+        parts: [{ type: 'text', text: content }, ...fileParts],
       };
 
       // Preempting an in-flight turn: keep its messages on screen by folding them
@@ -662,25 +923,17 @@ export function useAgentChat({
       store.getState().resetInteractions();
 
       if (files && files.length > 0) {
-        const oversized = files.find((f) => f.size > MAX_FILE_SIZE);
-        if (oversized) {
-          setOptimisticUserMessage(null);
-          updateSendStatus({
-            type: 'error',
-            message: `File "${oversized.name}" exceeds 10 MB limit`,
-          });
-          return;
-        }
         const { data: encodedFiles, error: fileError } = await tryCatch(
           async () => Promise.all(files.map(fileToBase64)),
         );
+        if (isStale()) return 'skipped';
         if (fileError) {
-          setOptimisticUserMessage(null);
+          dropOptimisticSend();
           updateSendStatus({
             type: 'error',
             message: fileError.message ?? 'Failed to read attached files',
           });
-          return;
+          return 'failed';
         }
         pendingFilesRef.current = encodedFiles;
       } else {
@@ -688,35 +941,40 @@ export function useAgentChat({
       }
 
       if (!conversationIdRef.current) {
-        const { error: convError } = await tryCatch(async () => {
-          const conv = await createConversation({
+        const { data: conv, error: convError } = await tryCatch(async () =>
+          createConversation({
             title: content.slice(0, 100),
-            modelName: modelNameRef.current,
-          });
-          onConversationCreatedRef.current?.(conv.id);
-        });
+            pick: modelPickRef.current,
+            gen,
+          }),
+        );
+        if (isStale()) return 'skipped';
         if (convError) {
-          setOptimisticUserMessage(null);
+          dropOptimisticSend();
           updateSendStatus({
             type: 'error',
-            message: convError.message ?? 'Failed to start conversation',
+            message: api.extractServerErrorMessage(
+              convError,
+              'Failed to start conversation',
+            ),
           });
-          return;
+          return 'failed';
         }
-        if (sendStatusRef.current.type === 'cancelled') {
-          setOptimisticUserMessage(null);
-          return;
+        onConversationCreatedRef.current?.(conv.id);
+        if (isSendCancelled({ statusRef: sendStatusRef })) {
+          dropOptimisticSend();
+          return 'skipped';
         }
       }
 
       const convId = conversationIdRef.current;
       if (!convId) {
-        setOptimisticUserMessage(null);
+        dropOptimisticSend();
         updateSendStatus({
           type: 'error',
           message: 'No conversation ID',
         });
-        return;
+        return 'failed';
       }
 
       const runId = apId();
@@ -742,9 +1000,10 @@ export function useAgentChat({
           ...(options?.messageSource
             ? { messageSource: options.messageSource }
             : {}),
+          ...(pageContext ? { pageContext } : {}),
         }),
       );
-      if (sendError) {
+      if (sendError && !isStale()) {
         chatDebug.error(
           {
             conversation: { id: convId },
@@ -754,17 +1013,22 @@ export function useAgentChat({
           'chat message send failed',
         );
         stopStream();
-        setOptimisticUserMessage(null);
+        dropOptimisticSend();
         if (api.isApError(sendError, ErrorCode.QUOTA_EXCEEDED)) {
           onCreditsExhaustedRef.current?.();
           updateSendStatus({ type: 'idle' });
         } else {
           updateSendStatus({
             type: 'error',
-            message: sendError.message ?? 'Failed to send message',
+            message: api.extractServerErrorMessage(
+              sendError,
+              'Failed to send message',
+            ),
           });
         }
+        return 'failed';
       }
+      return sendError ? 'skipped' : 'sent';
     },
     [
       createConversation,
@@ -773,44 +1037,105 @@ export function useAgentChat({
       stopStream,
       updateSendStatus,
       commitInFlightTurn,
+      dropOptimisticSend,
+      releaseObjectUrls,
       store,
     ],
   );
 
-  const setConversationId = useCallback(
-    async (id: string) => {
-      if (
-        chatUtils.reopensSameConversation({
-          current: conversationIdRef.current,
-          next: id,
-        })
-      )
-        return;
+  const sendMessage = useCallback(
+    async (
+      content: string,
+      files?: File[],
+      options?: {
+        messageSource?: AgentMessageSource;
+        pageContext?: AgentPageContext | null;
+      },
+    ): Promise<boolean> =>
+      (await deliverMessage(content, files, options)) !== 'failed',
+    [deliverMessage],
+  );
+
+  const retryLastMessage = useCallback(
+    (fallbackContent: string) => {
+      const lastSent = lastSentRef.current;
+      return isNil(lastSent)
+        ? deliverMessage(fallbackContent)
+        : deliverMessage(lastSent.content, lastSent.files, {
+            pageContext: lastSent.pageContext,
+          });
+    },
+    [deliverMessage],
+  );
+
+  const resetSession = useCallback(
+    (id: string | null) => {
+      sessionGenRef.current += 1;
+      setSession(sessionGenRef.current);
+      createAbortRef.current?.abort();
+      createAbortRef.current = null;
       stopStream();
-      setIsPollingForAgentReply(false);
       updateSendStatus({ type: 'idle' });
       conversationIdRef.current = id;
       setConversationIdState(id);
+      setPersistedMessages([]);
+      setOptimisticUserMessage(null);
+      setIsLoadingHistory(false);
+      setHistoryFailedId(null);
+      pendingFilesRef.current = undefined;
+      lastSentFilePartsRef.current = [];
+      releaseObjectUrls({ keep: [] });
+      lastSentRef.current = null;
+      pickSaveQueueRef.current = Promise.resolve();
+      modelPickRef.current = null;
+      savedPickRef.current = null;
+      setModelPickState(null);
+      setConversationProjectId(null);
       store.getState().resetInteractions();
       store.getState().resetBuilds();
+      return sessionGenRef.current;
+    },
+    [stopStream, updateSendStatus, store, releaseObjectUrls],
+  );
 
-      pendingFilesRef.current = undefined;
-      lastSentFileNamesRef.current = [];
-      setOptimisticUserMessage(null);
+  useEffect(
+    () => () => {
+      sessionGenRef.current += 1;
+      conversationIdRef.current = null;
+      createAbortRef.current?.abort();
+      releaseObjectUrls({ keep: [] });
+    },
+    [releaseObjectUrls],
+  );
 
+  const loadConversation = useCallback(
+    async (id: string) => {
+      const gen = resetSession(id);
       setIsLoadingHistory(true);
       const [historyResult, convResult] = await Promise.all([
         tryCatch(async () => chatApi.getMessages(id)),
         tryCatch(async () => chatApi.getConversation(id)),
       ]);
-      if (conversationIdRef.current !== id) return;
+      if (gen !== sessionGenRef.current) return;
       if (historyResult.error || convResult.error) {
+        setIsLoadingHistory(false);
+        const missing = [historyResult.error, convResult.error].some((e) =>
+          api.isApError(e, ErrorCode.ENTITY_NOT_FOUND),
+        );
+        if (!missing) {
+          setHistoryFailedId(id);
+          return;
+        }
         conversationIdRef.current = null;
         setConversationIdState(null);
-        setIsLoadingHistory(false);
+        const onMissing = onConversationMissingRef.current;
+        if (onMissing) {
+          onMissing();
+          return;
+        }
         updateSendStatus({
           type: 'error',
-          message: 'Conversation not found',
+          message: t('Conversation not found'),
         });
         return;
       }
@@ -821,8 +1146,15 @@ export function useAgentChat({
         data: historyResult.data.data,
         setState: store.setState,
       });
-      modelNameRef.current = convResult.data.modelName ?? null;
-      setModelNameState(convResult.data.modelName ?? null);
+      const savedPick: ChatModelPick = {
+        modelTierId: convResult.data.modelTierId ?? null,
+        providerConfigId: convResult.data.providerConfigId ?? null,
+        modelName: convResult.data.modelName ?? null,
+      };
+      modelPickRef.current = savedPick;
+      savedPickRef.current = savedPick;
+      setModelPickState(savedPick);
+      setConversationProjectId(convResult.data.projectId ?? null);
       if (convResult.data.status === AgentConversationStatus.STREAMING) {
         const lastAssistantIdx = mapped.findLastIndex(
           (m) => m.role === 'assistant',
@@ -836,7 +1168,7 @@ export function useAgentChat({
           setPersistedMessages(mapped);
         }
         const { data: gate } = await tryCatch(() => chatApi.getPendingGate(id));
-        if (conversationIdRef.current !== id) return;
+        if (gen !== sessionGenRef.current) return;
         const baseParts = isCurrentStreamingResponse
           ? mapped[lastAssistantIdx].parts
           : undefined;
@@ -845,6 +1177,7 @@ export function useAgentChat({
           initialParts: gatePart ? [...(baseParts ?? []), gatePart] : baseParts,
         });
         if (gate) {
+          onPendingGateRef.current?.(gate);
           store.setState((prev) => ({
             toolCallMeta: {
               ...prev.toolCallMeta,
@@ -854,79 +1187,70 @@ export function useAgentChat({
         }
       } else {
         setPersistedMessages(mapped);
+        if (convResult.data.status === AgentConversationStatus.ERROR) {
+          const failureIsInTranscript = mapped.at(-1)?.role === 'assistant';
+          updateSendStatus({
+            type: 'error',
+            message: failureIsInTranscript
+              ? null
+              : t('The last reply did not finish. Please try again.'),
+          });
+        }
       }
       setIsLoadingHistory(false);
     },
-    [stopStream, startStream, updateSendStatus, store],
+    [resetSession, startStream, updateSendStatus, store],
   );
 
-  useQuery({
-    queryKey: ['chat-agent-poll', conversationId],
-    queryFn: async () => {
-      if (!conversationId || conversationIdRef.current !== conversationId)
-        return null;
-      const [messagesResult, convResult] = await Promise.all([
-        chatApi.getMessages(conversationId),
-        chatApi.getConversation(conversationId),
-      ]);
-      if (conversationIdRef.current !== conversationId) return null;
-      const mapped = chatUtils.mapHistoryToUIMessages(messagesResult.data);
-      const current = persistedMessagesRef.current;
-      // Never let a poll shrink the visible history — only apply growth or
-      // in-place part updates, never a truncation.
-      const hasChanged =
-        mapped.length >= current.length &&
-        (mapped.length !== current.length ||
-          mapped.some((m, i) => m.parts.length !== current[i]?.parts.length));
-      if (hasChanged) {
-        setPersistedMessages(mapped);
-        const restored = chatUtils.extractQuickRepliesFromHistory(mapped);
-        applyQuickRepliesToStore({ setState: store.setState, data: restored });
+  const setConversationId = useCallback(
+    async (id: string) => {
+      if (
+        chatUtils.reopensSameConversation({
+          current: conversationIdRef.current,
+          next: id,
+        })
+      ) {
+        return;
       }
-      if (convResult.status !== AgentConversationStatus.STREAMING) {
-        setIsPollingForAgentReply(false);
-      } else {
-        const hasBlockingCard = chatStoreSelectors.hasBlockingCard({
-          state: store.getState(),
-          lastAssistantMessage: mapped[mapped.length - 1],
-        });
-        if (!hasBlockingCard) {
-          const { data: gate } = await tryCatch(() =>
-            chatApi.getPendingGate(conversationId),
-          );
-          if (gate && conversationIdRef.current === conversationId) {
-            store.setState((prev) => ({
-              toolCallMeta: {
-                ...prev.toolCallMeta,
-                ...buildToolCallMetaFromGate(gate),
-              },
-            }));
-            setPersistedMessages((prev) =>
-              appendGatePart({ messages: prev, gate }),
-            );
-          }
-        }
-      }
-      return mapped;
+      await loadConversation(id);
     },
-    enabled: isPollingForAgentReply && !isStreamActive,
-    refetchInterval: AGENT_POLL_INTERVAL_MS,
-  });
+    [loadConversation],
+  );
 
-  const setModelName = useCallback(async (newModelName: string) => {
-    modelNameRef.current = newModelName;
-    setModelNameState(newModelName);
+  const setModelPick = useCallback(async (newPick: ChatModelPick) => {
+    const gen = sessionGenRef.current;
+    modelPickRef.current = newPick;
+    setModelPickState(newPick);
     const convId = conversationIdRef.current;
-    if (convId) {
-      await chatApi
-        .updateConversation(convId, { modelName: newModelName })
-        .catch(() => undefined);
+    if (isNil(convId)) {
+      return;
+    }
+    const save = pickSaveQueueRef.current.then(() =>
+      tryCatch(() => chatApi.updateConversation(convId, newPick)),
+    );
+    pickSaveQueueRef.current = save;
+    const { error } = await save;
+    if (gen !== sessionGenRef.current) {
+      return;
+    }
+    if (isNil(error)) {
+      savedPickRef.current = newPick;
+      return;
+    }
+    const stillLatest =
+      modelPickRef.current === newPick && conversationIdRef.current === convId;
+    if (stillLatest) {
+      modelPickRef.current = savedPickRef.current;
+      setModelPickState(savedPickRef.current);
+      toast.error(t("Couldn't switch the model. Try again."));
     }
   }, []);
 
   return {
+    session,
     conversationId,
-    modelName,
+    conversationProjectId,
+    modelPick,
     messages,
     isStreaming,
     isResumedStream,
@@ -934,9 +1258,17 @@ export function useAgentChat({
     wasCancelled,
     isLoadingHistory,
     error,
+    failed,
+    historyFailed: historyFailedId !== null,
+    reloadHistory: async () => {
+      if (historyFailedId !== null) await loadConversation(historyFailedId);
+    },
     sendMessage,
+    retryLastMessage,
     cancelStream,
     setConversationId,
-    setModelName,
+    setModelPick,
   };
 }
+
+export type SendResult = 'sent' | 'failed' | 'skipped';

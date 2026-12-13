@@ -7,14 +7,15 @@ import {
 } from '@activepieces/pieces-common';
 
 import { wooAuth } from '../auth';
+import { wooPathId } from '../common/path-id';
 import { findCouponOutputSchema } from '../output-schemas';
 
 export const wooFindCoupon = createAction({
   name: 'Find Coupon',
   classification: 'READ',
   displayName: 'Find Coupon',
-  description: 'Find a Coupon',
-  audience: 'both',
+  description: 'Get a coupon by its ID',
+  audience: 'human',
   aiMetadata: {
     description:
       'Retrieves a single coupon from a WooCommerce store by its numeric coupon ID, including the discount type, amount, usage limits and restrictions. Use when an agent already has a coupon ID and needs the full coupon record. Read-only and idempotent.',
@@ -25,7 +26,8 @@ export const wooFindCoupon = createAction({
   props: {
     id: Property.ShortText({
       displayName: 'Coupon ID',
-      description: 'Enter the coupon ID',
+      description: 'Find it in WooCommerce under Marketing > Coupons.',
+      placeholder: '123',
       required: true,
     }),
   },
@@ -35,7 +37,7 @@ export const wooFindCoupon = createAction({
 
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${trimmedBaseUrl}/wp-json/wc/v3/coupons/${couponId}`,
+      url: `${trimmedBaseUrl}/wp-json/wc/v3/coupons/${wooPathId.encode({ id: couponId, label: 'Coupon ID' })}`,
       authentication: {
         type: AuthenticationType.BASIC,
         username: configValue.auth.props.consumerKey,

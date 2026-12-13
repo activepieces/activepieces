@@ -7,21 +7,15 @@ import {
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 import { googleGeminiAuth } from '../auth';
 
-export const defaultLLM = 'gemini-1.5-flash';
-
-export const allowedLLMs = [
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-8b',
-  'gemini-1.5-pro',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-  'gemini-3-pro'
+const nonTextModelMarkers = [
+  'nano-banana',
+  'live',
+  'native-audio',
+  'transcribe',
+  'robotics',
+  'omni',
+  'computer-use',
 ];
-
-const isAllowedLLM = (model: GeminiModel): boolean =>
-  allowedLLMs.some((allowed) => model.name.startsWith(`models/${allowed}`));
 
 const isTtsModel = (model: GeminiModel): boolean =>
   model.name.toLowerCase().includes('tts') ||
@@ -30,7 +24,29 @@ const isTtsModel = (model: GeminiModel): boolean =>
 const isVeoModel = (model: GeminiModel): boolean =>
   model.name.toLowerCase().includes('veo');
 
-const listAllModels = async ({
+const isImageModel = (model: GeminiModel): boolean =>
+  model.name.toLowerCase().includes('image') &&
+  !model.name.toLowerCase().includes('imagen') &&
+  !isTtsModel(model) &&
+  !isVeoModel(model);
+
+const isEmbeddingModel = (model: GeminiModel): boolean =>
+  model.name.toLowerCase().includes('embedding');
+
+const isTextModel = (model: GeminiModel): boolean =>
+  model.name.startsWith('models/gemini-') &&
+  (model.supportedGenerationMethods?.includes('generateContent') ?? false) &&
+  !isTtsModel(model) &&
+  !isImageModel(model) &&
+  !isVeoModel(model) &&
+  !isEmbeddingModel(model) &&
+  !nonTextModelMarkers.some((marker) =>
+    `-${model.name.replace('models/', '').toLowerCase()}-`.includes(
+      `-${marker}-`,
+    ),
+  );
+
+export const listAllModels = async ({
   auth,
 }: {
   auth: GeminiAuth;
@@ -96,7 +112,7 @@ const fetchModelOptions = async ({
 };
 
 export const getGeminiModelOptions = async ({ auth }: { auth?: GeminiAuth }) =>
-  fetchModelOptions({ auth, filter: isAllowedLLM });
+  fetchModelOptions({ auth, filter: isTextModel });
 
 export const getGeminiTtsModelOptions = async ({ auth }: { auth?: GeminiAuth }) =>
   fetchModelOptions({ auth, filter: isTtsModel });
@@ -107,11 +123,29 @@ export const getGeminiVideoModelOptions = async ({
   auth?: GeminiAuth;
 }) => fetchModelOptions({ auth, filter: isVeoModel });
 
+export const getGeminiImageModelOptions = async ({
+  auth,
+}: {
+  auth?: GeminiAuth;
+}) => fetchModelOptions({ auth, filter: isImageModel });
+
+export const getGeminiEmbeddingModelOptions = async ({
+  auth,
+}: {
+  auth?: GeminiAuth;
+}) => fetchModelOptions({ auth, filter: isEmbeddingModel });
+
+export const defaultLLM = 'gemini-3.5-flash';
+
 type GeminiAuth = AppConnectionValueForAuthProperty<typeof googleGeminiAuth>;
 
-type GeminiModel = {
+export type GeminiModel = {
   name: string;
   displayName?: string;
+  description?: string;
+  version?: string;
+  inputTokenLimit?: number;
+  outputTokenLimit?: number;
   supportedGenerationMethods?: string[];
 };
 

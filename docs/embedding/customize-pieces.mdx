@@ -14,7 +14,7 @@ A piece set is a reusable, named selection of pieces (and, optionally, which of 
 
 <Steps>
     <Step title="Create a Piece Set">
-        Go to **Platform Admin -> Setup -> Pieces -> Piece Sets**, create a set, choose which pieces are visible, and give it a **Key** (e.g. `premium`). If you leave the key blank, one is generated from the name.
+        Go to **Platform Admin -> Catalogue -> Pieces -> Piece Sets**, create a set, choose which pieces are visible, and give it a **Key** (e.g. `premium`). If you leave the key blank, one is generated from the name.
     </Step>
     <Step title="Reference the set in the Provision Token">
         Issue a **v4** token and set the `pieceSet` claim to the set's key. Check how to generate a token in [provisioning users](./provision-users).
@@ -37,14 +37,14 @@ Older integrations select pieces by tag using a **v3** token. New integrations s
 
 <Steps>
     <Step title="Tag Pieces">
-        Tag the pieces you would like to show to your user by going to **Platform Admin -> Setup -> Pieces**, selecting the pieces you would like to tag and hit **Apply Tags**
+        Tag the pieces you would like to show to your user by going to **Platform Admin -> Catalogue -> Pieces**, selecting the pieces you would like to tag and hit **Apply Tags**
 
         ![Bulk Tag](../resources/screenshots/tag-pieces.png)
     </Step>
     <Step title="Add Tags to Provision Token">
        You need to specify the tags of pieces in the token, check how to generate token in [provisioning users](./provision-users).
 
-        You should specify the `pieces` claim like this:
+        You should specify the `piecesFilterType` and `piecesTags` claims like this:
         ```json
         {
             /// Other claims
@@ -54,9 +54,6 @@ Older integrations select pieces by tag using a **v3** token. New integrations s
         }
         ```
 
-        Each time the token is used by the embedding SDK, it will sync all pieces with these tags to the token's project. 
-        The project will only contain the pieces that contain these tags.
-
-        Only the **first** tag is honored, and it is matched against a piece set whose key equals the tag name.
+        Each time the token is used by the embedding SDK, the token's project is assigned the piece set whose key equals the **first** tag. Other tags are ignored. If no set has that key, the project falls back to the platform's default set.
     </Step>
 </Steps>

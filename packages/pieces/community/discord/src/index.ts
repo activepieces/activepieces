@@ -19,6 +19,7 @@ import { discordBanGuildMember } from './lib/actions/ban-a-guild-member';
 import { newMember } from './lib/triggers/new-member';
 import { sendMessageWithBot } from './lib/actions/send-message-with-bot'
 import { discordAuth } from './lib/auth';
+import { discordCommon } from './lib/common';
 // audience:'ai' agent atomics
 import { discordSendMessage } from './lib/actions/ai-send-message';
 import { discordCreateChannelAi } from './lib/actions/ai-create-channel';
@@ -66,18 +67,10 @@ import { discordRevokeInvite } from './lib/actions/ai-revoke-invite';
 import { discordCreateDm } from './lib/actions/ai-create-dm';
 import { discordGetUser } from './lib/actions/ai-get-user';
 
-const markdown = `
-To obtain a token, follow these steps:
-1. Go to https://discord.com/developers/applications
-2. Click on Application (or create one if you don't have one)
-3. Click on Bot
-4. Copy the token
-`;
-
 export const discord = createPiece({
   displayName: 'Discord',
   description: 'Instant messaging and VoIP social platform',
-  minimumSupportedRelease: '0.87.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/discord.png',
   categories: [PieceCategory.COMMUNICATION],
   auth: discordAuth,
@@ -146,12 +139,18 @@ export const discord = createPiece({
     createCustomApiCallAction({
       auth:discordAuth,
       baseUrl: () => {
-        return 'https://discord.com/api/v9';
+        return discordCommon.baseUrl;
       },
       authMapping: async (auth) => {
         return {
           Authorization: `Bot ${auth.secret_text}`,
         };
+      },
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${discordCommon.baseUrl}`,
+          placeholder: '/users/@me/guilds',
+        },
       },
     }),
   ],
@@ -166,7 +165,8 @@ export const discord = createPiece({
     'khaledmashaly',
     'abuaboud',
     'tintinthedev',
-    'AshotZaqoyan'
+    'AshotZaqoyan',
+    'OdaiAhmed99'
   ],
   triggers: [newMessage, newMember],
 });

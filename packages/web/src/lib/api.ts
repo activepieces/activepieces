@@ -1,4 +1,5 @@
 import { ApErrorParams, ErrorCode, isNil } from '@activepieces/core-utils';
+import { EDITOR_SESSION_ID_HEADER } from '@activepieces/shared';
 import axios, {
   AxiosError,
   AxiosRequestConfig,
@@ -8,8 +9,10 @@ import axios, {
 } from 'axios';
 import qs from 'qs';
 
+import { apiErrors } from '@/lib/api-errors';
 import { authenticationSession } from '@/lib/authentication-session';
 import { chatDebug } from '@/lib/chat-debug-logger';
+import { editorSession } from '@/lib/editor-session';
 export const CLOUD_HOSTNAME = 'cloud.activepieces.com';
 
 export const isRunningCloudInDevMode = import.meta.env.MODE === 'cloud';
@@ -34,6 +37,7 @@ const disallowedRoutes = [
   '/v1/human-input',
   '/v1/authn/local/reset-password',
   '/v1/user-invitations/accept',
+  '/v1/user-invitations/preview',
   '/v1/webhooks',
 ];
 //This is important to avoid redirecting to sign-in page when the user is deleted for embedding scenarios
@@ -79,6 +83,9 @@ function request<TResponse>(
         isApWebsite,
         authenticationSession.getToken(),
       ),
+      ...(isApWebsite
+        ? { [EDITOR_SESSION_ID_HEADER]: editorSession.getId() }
+        : {}),
     },
   })
     .then((response) => {
@@ -178,28 +185,8 @@ export const api = {
   isError(error: unknown): error is HttpError {
     return isAxiosError(error);
   },
-  serverErrorMessage(error: unknown): string | undefined {
-    if (!api.isError(error)) {
-      return undefined;
-    }
-    const data = error.response?.data as ApErrorParams | undefined;
-    const message =
-      data?.params && 'message' in data.params
-        ? data.params.message
-        : undefined;
-    const isUsable = typeof message === 'string' && message.length > 0;
-    return isUsable ? message : undefined;
-  },
-  extractServerErrorMessage(error: unknown, fallback: string): string {
-    const serverMessage = api.serverErrorMessage(error);
-    if (serverMessage !== undefined) {
-      return serverMessage;
-    }
-    if (error instanceof Error && error.message.length > 0) {
-      return error.message;
-    }
-    return fallback;
-  },
+  serverErrorMessage: apiErrors.serverErrorMessage,
+  extractServerErrorMessage: apiErrors.extractServerErrorMessage,
   any: <TResponse>(url: string, config?: AxiosRequestConfig) =>
     request<TResponse>(url, config),
   get: <TResponse>(url: string, query?: unknown, config?: AxiosRequestConfig) =>

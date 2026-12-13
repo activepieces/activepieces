@@ -1,7 +1,8 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { deleteBroadcastOutputSchema } from '../output-schemas';
-import { AuthenticationType, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { resendAuth } from '../..';
+import { resendClient } from '../common/client';
 import { resendProps } from '../common/props';
 
 export const deleteBroadcast = createAction({
@@ -14,14 +15,13 @@ export const deleteBroadcast = createAction({
   audience: 'both',
   aiMetadata: { description: 'Permanently deletes a broadcast from the Resend account, identified by broadcast ID. Use this to remove a draft or unwanted campaign; only broadcasts that have not been sent can be deleted. Effectively idempotent — once deleted, repeating the call has no further effect.', idempotent: true },
   props: {
+    info: Property.MarkDown({
+      value: 'Only broadcasts that have not been sent can be deleted. Deleting a scheduled one cancels its send.',
+      variant: MarkdownVariant.INFO,
+    }),
     broadcast_id: resendProps.broadcastId,
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest<{ object: string; id: string; deleted: boolean }>({
-      method: HttpMethod.DELETE,
-      url: `https://api.resend.com/broadcasts/${propsValue.broadcast_id}`,
-      authentication: { type: AuthenticationType.BEARER_TOKEN, token: auth.secret_text },
-    });
-    return response.body;
+    return await resendClient.sendRequest<{ object: string; id: string; deleted: boolean }>({ auth: auth.secret_text, method: HttpMethod.DELETE, path: `/broadcasts/${propsValue.broadcast_id}` });
   },
 });
