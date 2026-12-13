@@ -65,7 +65,9 @@ export const createCanvasState = (
     ? flowRunUtils.findLastStepWithStatus(
         initialState.run.status,
         initialState.run.steps,
-      )
+      ) ??
+      flowRunUtils.findFirstFailure(initialState.run.steps)?.stepName ??
+      null
     : null;
   const initiallySelectedStep = flowCanvasUtils.determineInitiallySelectedStep(
     failedStepNameInRun,

@@ -1,6 +1,7 @@
 import {
   ApFlagId,
   FlowRunStatus,
+  isFailedState,
   isFlowRunStateTerminal,
   StepOutputStatus,
 } from '@activepieces/shared';
@@ -98,16 +99,26 @@ const RunInfoWidget = () => {
     status: run.status,
     ignoreInternalError: false,
   });
+  const failedIterations =
+    run.steps && !isFailedState(run.status)
+      ? flowRunUtils.countFailedIterations(run.steps)
+      : 0;
   return (
     <LargeWidgetWrapper
       containerClassName={cn(
         'text-xs leading-tight rounded-md bg-gray-1 border border-gray-6',
         statusColors.of(run.status).text,
+        { '@container': failedIterations > 0 },
       )}
       key={run.id + run.status}
     >
-      <div className="flex items-center justify-between w-full flex-wrap">
-        <div className="flex items-center text-sm shrink-0">
+      <div
+        className={cn('flex items-center justify-between w-full flex-wrap', {
+          '@max-[720px]:grid @max-[720px]:grid-cols-[1fr_auto] @max-[720px]:items-end':
+            failedIterations > 0,
+        })}
+      >
+        <div className="flex items-center text-sm shrink-0 @max-[720px]:col-span-2">
           <Icon className="size-5 mr-2" />
           <span className="text-gray-12 font-medium">
             {getStatusText({
@@ -155,6 +166,15 @@ const RunInfoWidget = () => {
             </HoverCard>
           )}
         </div>
+        {failedIterations > 0 && (
+          <span className="ms-1.5 me-auto text-sm text-danger-11 @max-[720px]:ms-7">
+            <span className="text-gray-12 @max-[720px]:hidden">·&nbsp;</span>
+            {t(
+              '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
+              { count: failedIterations },
+            )}
+          </span>
+        )}
 
         <div className="flex items-center gap-2">
           <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />

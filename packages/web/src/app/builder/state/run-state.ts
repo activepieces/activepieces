@@ -38,6 +38,7 @@ export type RunState = {
     stepName: string;
     index: number;
     steps: Record<string, StepOutput>;
+    childLoopsIndexes?: Record<string, number>;
   }) => void;
   batchesIndexes: Record<string, number>;
   setBatchIndex: (params: { stepName: string; index: number }) => void;
@@ -121,7 +122,7 @@ export const createRunState = (
         const isNewRun = state.run?.id !== run.id;
         const loopsIndexes = flowRunUtils.pinLoopsToIterationsWithFailedStep(
           run,
-          state.loopsIndexes,
+          isNewRun ? {} : state.loopsIndexes,
           {
             liveFollowPaused:
               !isNewRun && state.userManuallySelectedStepDuringRun,
@@ -162,7 +163,7 @@ export const createRunState = (
         userManuallySelectedStepDuringRun: false,
         isStepDataPanelOpen: false,
       }),
-    setLoopIndex: ({ stepName, index, steps }) => {
+    setLoopIndex: ({ stepName, index, steps, childLoopsIndexes }) => {
       set((state) => {
         const parentLoop = flowStructureUtil.getStepOrThrow(
           stepName,
@@ -189,8 +190,11 @@ export const createRunState = (
             steps,
           ) as LoopStepOutput | undefined;
 
+          const childLoopIndex = childLoopsIndexes?.[childLoop.name];
           if (isNil(childLoopOutput) || isNil(childLoopOutput.output)) {
             loopsIndexes[childLoop.name] = 0;
+          } else if (!isNil(childLoopIndex)) {
+            loopsIndexes[childLoop.name] = childLoopIndex;
           } else {
             loopsIndexes[childLoop.name] = Math.max(
               Math.min(
