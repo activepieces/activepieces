@@ -59,7 +59,7 @@ export default createAction({
     });
     if (Object.keys(request).length === 0) {
       throw new Error(
-        'Nothing to update: every field is empty. Set at least one field; a mapped value that resolved to empty, or a date not in ISO 8601 (for example 2026-03-31T09:00:00Z), counts as empty.'
+        'Nothing to update: every field is empty. Set at least one field; a mapped value that resolved to empty, or a date the engine could not read (use ISO 8601, for example 2026-03-31T09:00:00Z), counts as empty.'
       );
     }
     return client.updateEntry({ id, request });
