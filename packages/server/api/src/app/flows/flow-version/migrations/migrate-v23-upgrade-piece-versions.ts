@@ -23,6 +23,7 @@ export const migrateV23UpgradePieceVersions: Migration = {
 
 export const previewV23UpgradePieceVersions: Migration = {
     targetSchemaVersion: '23',
+    movesPieces: migrateV23UpgradePieceVersions.movesPieces,
     migrate: async (flowVersion: FlowVersion, context?: MigrationContext): Promise<FlowVersion> => {
         const log = context?.log ?? system.globalLogger()
         const upgraded = await pieceUpgradeService(log).previewFlowVersion({ flowVersion })
