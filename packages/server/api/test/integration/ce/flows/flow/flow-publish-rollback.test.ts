@@ -28,6 +28,7 @@ const triggerHooks = vi.hoisted(() => ({
     failEnableFor: new Set<string>(),
     failCacheInvalidateAfterEnableOf: new Set<string>(),
     failNextCacheInvalidate: false,
+    failReferencesResolve: false,
     enabled: [] as string[],
     disabled: [] as string[],
 }))
@@ -75,6 +76,31 @@ vi.mock('../../../../../src/app/flows/flow/flow-execution-cache', async (importO
     }
 })
 
+vi.mock('../../../../../src/app/flows/flow/flow-publish-hooks', async (importOriginal) => {
+    const original = await importOriginal<typeof import('../../../../../src/app/flows/flow/flow-publish-hooks')>()
+    return {
+        ...original,
+        flowPublishHooks: {
+            ...original.flowPublishHooks,
+            get: (...args: Parameters<typeof original.flowPublishHooks.get>) => {
+                const hooks = original.flowPublishHooks.get(...args)
+                return {
+                    ...hooks,
+                    assertReferencesResolve: async (...params: Parameters<typeof hooks.assertReferencesResolve>) => {
+                        if (triggerHooks.failReferencesResolve) {
+                            throw new ActivepiecesError({
+                                code: ErrorCode.VALIDATION,
+                                params: { message: 'agent is not published' },
+                            })
+                        }
+                        return hooks.assertReferencesResolve(...params)
+                    },
+                }
+            },
+        },
+    }
+})
+
 let app: FastifyInstance | null = null
 
 beforeAll(async () => {
@@ -90,6 +116,7 @@ beforeEach(() => {
     triggerHooks.failEnableFor.clear()
     triggerHooks.failCacheInvalidateAfterEnableOf.clear()
     triggerHooks.failNextCacheInvalidate = false
+    triggerHooks.failReferencesResolve = false
     triggerHooks.enabled.length = 0
     triggerHooks.disabled.length = 0
 })
@@ -154,6 +181,23 @@ describe('Publish when the new trigger fails to enable', () => {
         const liveSource = await db.findOneBy('trigger_source', { flowId: mockFlow.id, deleted: null })
         expect(liveSource).toBeNull()
         expect(triggerHooks.disabled).toEqual([draftVersion.id])
+    })
+})
+
+describe('Publish when the new version fails validation', () => {
+    it('keeps the previous version live and its trigger untouched', async () => {
+        const { ctx, flowId, publishedVersionId, draftVersionId } = await setupLiveFlowWithDraft({ draftCron: '*/5 * * * *' })
+        triggerHooks.failReferencesResolve = true
+
+        const response = await ctx.post(`/v1/flows/${flowId}`, {
+            type: FlowOperationType.LOCK_AND_PUBLISH,
+            request: { status: FlowStatus.ENABLED },
+        })
+
+        expect(response?.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(response?.json().code).toBe(ErrorCode.VALIDATION)
+        await expectPreviousVersionLive({ flowId, publishedVersionId, draftVersionId })
+        expect(triggerHooks.disabled).toEqual([])
     })
 })
 

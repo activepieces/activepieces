@@ -491,17 +491,6 @@ export const flowService = (log: FastifyBaseLogger) => ({
         const isRepublish = flowPublishUtils.isRepublish(republishParams)
         const isTriggerUnchanged = flowPublishUtils.isTriggerUnchanged(republishParams)
 
-        if (flowToUpdate.status === FlowStatus.ENABLED && !isNil(flowToUpdate.publishedVersionId)) {
-            await triggerSourceService(log).disable({
-                flowId: flowToUpdate.id,
-                projectId: flowToUpdate.projectId,
-                simulate: false,
-                ignoreError: true,
-                isRepublish,
-                isTriggerUnchanged,
-            })
-        }
-
         const publishedFlow = await transaction(async (entityManager) => {
             await flowPublishHooks.get(log).assertReferencesResolve({
                 projectId,
@@ -529,6 +518,17 @@ export const flowService = (log: FastifyBaseLogger) => ({
                 version: lockedFlowVersion,
             }
         })
+        if (flowToUpdate.status === FlowStatus.ENABLED && !isNil(flowToUpdate.publishedVersionId)) {
+            await triggerSourceService(log).disable({
+                flowId: flowToUpdate.id,
+                projectId: flowToUpdate.projectId,
+                simulate: false,
+                ignoreError: true,
+                isRepublish,
+                isTriggerUnchanged,
+            })
+        }
+
         const { websocketService } = await import('../../core/websockets.service')
         websocketService.notifyWorkers().flowPublished({ flowId: publishedFlow.id, flowVersionId: publishedFlow.version.id, projectId: publishedFlow.projectId })
         rejectedPromiseHandler(telemetry(log).trackProject({
@@ -557,8 +557,8 @@ export const flowService = (log: FastifyBaseLogger) => ({
         return withStatusLock({ id, log, fn })
     },
 
-    async changeStatusOrRestoreHoldingLock(params: ChangeStatusOrRestoreParams): Promise<void> {
-        await changeStatusOrRestore(params, log)
+    async changeStatusHoldingLock(params: ChangeStatusParams): Promise<void> {
+        await changeStatus(params, log)
     },
 
     async delete({ id, projectId, previousFlow, userId, ip, emitEvents = true }: DeleteParams): Promise<void> {
