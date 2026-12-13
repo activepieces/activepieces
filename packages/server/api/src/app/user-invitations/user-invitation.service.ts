@@ -12,6 +12,7 @@ import { projectMemberService } from '../ee/projects/project-members/project-mem
 import { projectRoleRepo, projectRoleService } from '../ee/projects/project-role/project-role.service'
 import { domainHelper } from '../helper/domain-helper'
 import { JwtAudience, jwtUtils } from '../helper/jwt-utils'
+import { likePattern } from '../helper/like-pattern'
 import { buildPaginator } from '../helper/pagination/build-paginator'
 import { paginationHelper } from '../helper/pagination/pagination-utils'
 import { rejectedPromiseHandler } from '../helper/promise-handler'
@@ -329,6 +330,9 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
                 ...spreadIfDefined('status', params.status),
                 ...spreadIfDefined('type', params.type),
             })
+        if (params.search) {
+            queryBuilder.andWhere('user_invitation.email ILIKE :search', { search: likePattern(params.search) })
+        }
         const { data, cursor } = await paginator.paginate(queryBuilder)
         const enrichedData = await Promise.all(data.map(async (invitation) => {
             return {
@@ -677,6 +681,7 @@ type ListUserParams = {
     type: InvitationType
     projectId: string | null
     status?: InvitationStatus
+    search?: string
     limit: number
     cursor: string | null
 }
