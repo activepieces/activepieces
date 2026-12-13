@@ -11,6 +11,7 @@ import {
   AllItemsLayout,
   AllItemsList,
   AllItemsStatus,
+  AllItemsTableSkeleton,
   FlowItem,
   SegmentedTabs,
   allItemsEntries,
@@ -98,6 +99,7 @@ export function AllFlowsPage() {
       {isLoading || isError || entries.length === 0 ? (
         <AllItemsStatus
           isLoading={isLoading}
+          skeleton={<AllItemsTableSkeleton kind="flow" />}
           isError={isError}
           entity={t('workflows')}
           emptyTitle={

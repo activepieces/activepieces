@@ -10,7 +10,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty';
-import { Skeleton } from '@/components/ui/skeleton';
 
 export function AllItemsLayout({
   title,
@@ -55,6 +54,7 @@ export function AllItemsLayout({
 
 export function AllItemsStatus({
   isLoading,
+  skeleton,
   isError,
   entity,
   emptyTitle,
@@ -62,6 +62,7 @@ export function AllItemsStatus({
   onRetry,
 }: {
   isLoading: boolean;
+  skeleton: ReactNode;
   isError: boolean;
   entity: string;
   emptyTitle: string;
@@ -69,13 +70,7 @@ export function AllItemsStatus({
   onRetry: () => void;
 }) {
   if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: SKELETON_CARDS }, (_, index) => (
-          <Skeleton key={index} className="h-48 rounded-xl" />
-        ))}
-      </div>
-    );
+    return skeleton;
   }
   if (isError) {
     return <DataFetchErrorState entity={entity} onRetry={onRetry} />;
@@ -94,5 +89,3 @@ export function AllItemsStatus({
     </Empty>
   );
 }
-
-const SKELETON_CARDS = 6;

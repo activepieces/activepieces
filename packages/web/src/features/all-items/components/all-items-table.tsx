@@ -3,6 +3,7 @@ import { Table2, Workflow } from 'lucide-react';
 
 import { ApAvatar } from '@/components/custom/ap-avatar';
 import { LogoPlate } from '@/components/custom/logo-plate';
+import { Skeleton } from '@/components/ui/skeleton';
 import { FlowStatusToggle } from '@/features/flows';
 import { PieceIconList, piecesHooks } from '@/features/pieces';
 import { formatUtils } from '@/lib/format-utils';
@@ -24,18 +25,7 @@ export function AllItemsTable({
       data-testid="all-items-table"
       className="overflow-hidden rounded-xl border border-gray-6"
     >
-      <div
-        className={cn(
-          ROW,
-          'h-10 border-b border-gray-6 bg-gray-2 text-xs font-medium text-gray-11',
-        )}
-      >
-        <span>{t('Name')}</span>
-        <span>{t('Details')}</span>
-        <span>{t('Owner')}</span>
-        <span>{t('Status')}</span>
-        <span className="text-right">{t('Updated')}</span>
-      </div>
+      <HeaderRow />
       {entries.map((entry) => (
         <AllItemsRow
           key={allItemsEntries.key(entry)}
@@ -43,6 +33,80 @@ export function AllItemsTable({
           onOpen={() => onOpen(entry)}
         />
       ))}
+    </div>
+  );
+}
+
+export function AllItemsTableSkeleton({ kind }: { kind: AllItemsKind }) {
+  return (
+    <div
+      data-testid="all-items-loading"
+      aria-busy
+      className="overflow-hidden rounded-xl border border-gray-6"
+    >
+      <HeaderRow />
+      {SKELETON_NAME_WIDTHS.map((nameWidth, index) => (
+        <SkeletonRow key={index} kind={kind} nameWidth={nameWidth} />
+      ))}
+    </div>
+  );
+}
+
+function HeaderRow() {
+  return (
+    <div
+      className={cn(
+        ROW,
+        'h-10 border-b border-gray-6 bg-gray-2 text-xs font-medium text-gray-11',
+      )}
+    >
+      <span>{t('Name')}</span>
+      <span>{t('Details')}</span>
+      <span>{t('Owner')}</span>
+      <span>{t('Status')}</span>
+      <span className="text-right">{t('Updated')}</span>
+    </div>
+  );
+}
+
+function SkeletonRow({
+  kind,
+  nameWidth,
+}: {
+  kind: AllItemsKind;
+  nameWidth: string;
+}) {
+  return (
+    <div
+      className={cn(ROW, 'h-14 border-b border-gray-5 last:border-b-0')}
+      aria-hidden
+    >
+      <span className="flex min-w-0 items-center gap-3 overflow-hidden">
+        <Skeleton className="size-8 shrink-0 rounded-lg" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton className={cn('h-3.5 max-w-full', nameWidth)} />
+          <Skeleton className="h-3 w-20 max-w-full" />
+        </span>
+      </span>
+      {kind === 'flow' ? (
+        <span className="flex items-center gap-1">
+          <Skeleton className="size-5 rounded-full" />
+          <Skeleton className="size-5 rounded-full" />
+          <Skeleton className="size-5 rounded-full" />
+        </span>
+      ) : (
+        <Skeleton className="h-3 w-10" />
+      )}
+      <span className="flex items-center gap-2">
+        <Skeleton className="size-5 rounded-full" />
+        <Skeleton className="h-3 w-20" />
+      </span>
+      {kind === 'flow' ? (
+        <Skeleton className="h-5 w-9 rounded-full" />
+      ) : (
+        <Skeleton className="h-3 w-3" />
+      )}
+      <Skeleton className="ms-auto h-3 w-14" />
     </div>
   );
 }
@@ -169,3 +233,16 @@ function ItemIcon({ entry }: { entry: AllItemsEntry }) {
 
 const ROW =
   'grid grid-cols-[minmax(0,1fr)_140px_170px_150px_84px] items-center gap-3 px-4';
+
+const SKELETON_NAME_WIDTHS = [
+  'w-44',
+  'w-32',
+  'w-52',
+  'w-36',
+  'w-48',
+  'w-28',
+  'w-40',
+  'w-56',
+];
+
+type AllItemsKind = AllItemsEntry['kind'];

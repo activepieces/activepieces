@@ -10,6 +10,7 @@ import {
   AllItemsLayout,
   AllItemsList,
   AllItemsStatus,
+  AllItemsTableSkeleton,
   TableItem,
   allItemsEntries,
   allItemsHooks,
@@ -72,6 +73,7 @@ export function AllTablesPage() {
       {isLoading || isError || entries.length === 0 ? (
         <AllItemsStatus
           isLoading={isLoading}
+          skeleton={<AllItemsTableSkeleton kind="table" />}
           isError={isError}
           entity={t('tables')}
           emptyTitle={
