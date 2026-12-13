@@ -30,21 +30,35 @@ function readStringField({ source, key }: { source: object; key: string }): stri
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-function mapSnsError({ operation, error }: { operation: string; error: unknown }): Error {
+function hintFor({ key }: { key: string | undefined }): string | undefined {
+  if (key === undefined || !Object.hasOwn(HINTS, key)) {
+    return undefined;
+  }
+  return HINTS[key];
+}
+
+function mapSnsError({
+  operation,
+  write,
+  error,
+}: {
+  operation: string;
+  write: boolean;
+  error: unknown;
+}): Error {
   if (!(error instanceof Error)) {
     return new Error(`Amazon SNS ${operation} failed: ${String(error)}`);
   }
   const name = readStringField({ source: error, key: 'name' }) ?? 'Error';
   const code = readStringField({ source: error, key: 'Code' });
-  const hint = HINTS[name] ?? (code ? HINTS[code] : undefined);
+  const hint = hintFor({ key: name }) ?? hintFor({ key: code });
   const detail = error.message === '' ? name : error.message;
   if (hint) {
     return new Error(`Amazon SNS ${operation} failed: ${hint} (${name}: ${detail})`);
   }
   if (name === 'TimeoutError' || name === 'AbortError') {
-    return new Error(
-      `Amazon SNS ${operation} failed: the request timed out (${detail}). A write may still have been applied.`
-    );
+    const advice = write ? 'A write may still have been applied.' : 'Try again.';
+    return new Error(`Amazon SNS ${operation} failed: the request timed out (${detail}). ${advice}`);
   }
   return new Error(`Amazon SNS ${operation} failed: ${name}: ${detail}`);
 }

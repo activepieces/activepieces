@@ -33,6 +33,7 @@ export const deleteTopicAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     await callSns({
       operation: 'delete topic',
+      write: true,
       call: () => client.send(new sdk.DeleteTopicCommand({ TopicArn: topicArn })),
     });
     return { deleted: true, topic_arn: topicArn };

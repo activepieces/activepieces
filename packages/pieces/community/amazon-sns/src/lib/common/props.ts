@@ -1,11 +1,62 @@
-import { Property } from '@activepieces/pieces-framework';
+import { isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
 import {
+  accountIdFromArn,
   collectPages,
   createSnsClient,
   SNS_LIST_CAP,
   topicNameFromArn,
 } from './client';
+
+function matchesSearch({
+  search,
+  texts,
+}: {
+  search: string | undefined;
+  texts: string[];
+}): boolean {
+  const needle = isNil(search) ? '' : search.trim().toLowerCase();
+  if (needle === '') {
+    return true;
+  }
+  return texts.some((text) => text.toLowerCase().includes(needle));
+}
+
+function parseYesNo({ value, field }: { value: unknown; field: string }): boolean {
+  if (isNil(value) || value === false) {
+    return false;
+  }
+  if (value === true) {
+    return true;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'yes' || normalized === 'true') {
+      return true;
+    }
+    if (normalized === 'no' || normalized === 'false' || normalized === '') {
+      return false;
+    }
+  }
+  throw new Error(`${field} must be Yes or No (true or false), but got "${String(value)}".`);
+}
+
+function subscriptionLabel({
+  subscription,
+}: {
+  subscription: { TopicArn?: string; Protocol?: string; Endpoint?: string };
+}): string {
+  const topicArn = subscription.TopicArn;
+  const topic = topicArn ? topicNameFromArn({ arn: topicArn }) : '?';
+  const accountId = topicArn ? accountIdFromArn({ arn: topicArn }) : undefined;
+  const topicLabel = isNil(accountId) ? topic : `${topic} (${accountId})`;
+  return `${topicLabel} → ${subscription.Protocol ?? '?'}: ${subscription.Endpoint ?? '?'}`;
+}
+
+function searchEmptyPlaceholder({ search, noun }: { search: string | undefined; noun: string }): string {
+  const trimmed = isNil(search) ? '' : search.trim();
+  return trimmed === '' ? `No ${noun} found in this region` : `No ${noun} match "${trimmed}"`;
+}
 
 function topicDropdown<R extends boolean>({
   displayName,
@@ -22,7 +73,8 @@ function topicDropdown<R extends boolean>({
     description,
     required,
     refreshers: [],
-    options: async ({ auth }) => {
+    refreshOnSearch: true,
+    options: async ({ auth }, { searchValue }) => {
       if (!auth) {
         return {
           disabled: true,
@@ -39,24 +91,25 @@ function topicDropdown<R extends boolean>({
           onCap: 'truncate',
           fetchPage: async (nextToken) => {
             const page = await client.send(new sdk.ListTopicsCommand({ NextToken: nextToken }));
-            return { items: page.Topics ?? [], nextToken: page.NextToken };
+            const matching = [];
+            for (const topic of page.Topics ?? []) {
+              if (topic.TopicArn) {
+                const label = topicNameFromArn({ arn: topic.TopicArn });
+                if (matchesSearch({ search: searchValue, texts: [label, topic.TopicArn] })) {
+                  matching.push({ label, value: topic.TopicArn });
+                }
+              }
+            }
+            return { items: matching, nextToken: page.NextToken };
           },
         });
-        const options = [];
-        for (const topic of items) {
-          if (topic.TopicArn) {
-            options.push({
-              label: topicNameFromArn({ arn: topic.TopicArn }),
-              value: topic.TopicArn,
-            });
-          }
-        }
+        const options = items;
         return {
           disabled: false,
           options,
           placeholder:
             options.length === 0
-              ? 'No topics found in this region'
+              ? searchEmptyPlaceholder({ search: searchValue, noun: 'topics' })
               : truncated
                 ? `Showing the first ${SNS_LIST_CAP} topics; enter an ARN in custom mode for others`
                 : undefined,
@@ -79,7 +132,8 @@ function subscriptionDropdown({ description }: { description: string }) {
     description,
     required: true,
     refreshers: [],
-    options: async ({ auth }) => {
+    refreshOnSearch: true,
+    options: async ({ auth }, { searchValue }) => {
       if (!auth) {
         return {
           disabled: true,
@@ -98,25 +152,30 @@ function subscriptionDropdown({ description }: { description: string }) {
             const page = await client.send(
               new sdk.ListSubscriptionsCommand({ NextToken: nextToken })
             );
-            return { items: page.Subscriptions ?? [], nextToken: page.NextToken };
+            const matching = [];
+            for (const sub of page.Subscriptions ?? []) {
+              if (sub.SubscriptionArn && sub.SubscriptionArn.startsWith('arn:')) {
+                const label = subscriptionLabel({ subscription: sub });
+                if (
+                  matchesSearch({
+                    search: searchValue,
+                    texts: [label, sub.SubscriptionArn, sub.TopicArn ?? ''],
+                  })
+                ) {
+                  matching.push({ label, value: sub.SubscriptionArn });
+                }
+              }
+            }
+            return { items: matching, nextToken: page.NextToken };
           },
         });
-        const options = [];
-        for (const sub of items) {
-          if (sub.SubscriptionArn && sub.SubscriptionArn.startsWith('arn:')) {
-            const topic = sub.TopicArn ? topicNameFromArn({ arn: sub.TopicArn }) : '?';
-            options.push({
-              label: `${topic} → ${sub.Protocol ?? '?'}: ${sub.Endpoint ?? '?'}`,
-              value: sub.SubscriptionArn,
-            });
-          }
-        }
+        const options = items;
         return {
           disabled: false,
           options,
           placeholder:
             options.length === 0
-              ? 'No confirmed subscriptions found in this region'
+              ? searchEmptyPlaceholder({ search: searchValue, noun: 'confirmed subscriptions' })
               : truncated
                 ? `Showing the first ${SNS_LIST_CAP} subscriptions; enter an ARN in custom mode for others`
                 : undefined,
@@ -139,4 +198,4 @@ const yesNoOptions = {
   ],
 };
 
-export { topicDropdown, subscriptionDropdown, yesNoOptions };
+export { topicDropdown, subscriptionDropdown, yesNoOptions, parseYesNo, matchesSearch, subscriptionLabel };

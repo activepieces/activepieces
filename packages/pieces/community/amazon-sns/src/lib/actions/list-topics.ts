@@ -14,7 +14,7 @@ export const listTopicsAction = createAction({
   name: 'list_topics',
   classification: 'SEARCH',
   displayName: 'List Topics',
-  description: 'Lists all topics in the connected region (up to 1000).',
+  description: 'Lists all topics in the connected region. Fails when the region has more than 1000 topics.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -44,6 +44,7 @@ export const listTopicsAction = createAction({
       noun: 'topics',
       cap: SNS_LIST_CAP,
       onCap: 'throw',
+      capAdvice: 'clean up unused topics, or pick the topic you need with the search in the Topic dropdown of the next step',
       fetchPage: async (nextToken) => {
         const page = await client.send(new sdk.ListTopicsCommand({ NextToken: nextToken }));
         const arns: string[] = [];

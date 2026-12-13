@@ -81,6 +81,7 @@ export const getTopicAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     const response = await callSns({
       operation: 'get topic',
+      write: false,
       call: () => client.send(new sdk.GetTopicAttributesCommand({ TopicArn: topicArn })),
     });
     return mapTopicAttributes({ topicArn, attributes: response.Attributes ?? {} });

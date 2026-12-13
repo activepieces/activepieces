@@ -1,7 +1,7 @@
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
 import { callSns, createSnsClient } from '../common/client';
-import { topicDropdown, yesNoOptions } from '../common/props';
+import { parseYesNo, topicDropdown, yesNoOptions } from '../common/props';
 
 const PROTOCOLS = [
   'email',
@@ -36,7 +36,7 @@ function buildSubscribeAttributes({
 }: {
   protocol: string;
   filterPolicy: string | undefined;
-  rawMessageDelivery: string | undefined;
+  rawMessageDelivery: unknown;
   subscriptionRoleArn: string | undefined;
 }): Record<string, string> | undefined {
   const attributes: Record<string, string> = {};
@@ -53,7 +53,7 @@ function buildSubscribeAttributes({
     validateJsonText({ label: 'Filter Policy', value: filterPolicy });
     attributes['FilterPolicy'] = filterPolicy;
   }
-  if (rawMessageDelivery === 'yes') {
+  if (parseYesNo({ value: rawMessageDelivery, field: 'Raw Message Delivery' })) {
     if (!RAW_DELIVERY_PROTOCOLS.includes(protocol)) {
       throw new Error('Raw Message Delivery is only supported for sqs, http, https and firehose subscriptions.');
     }
@@ -72,7 +72,7 @@ export const subscribeAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Subscribes an endpoint to an SNS topic so it receives every message published there. Endpoint format depends on protocol: email address for email/email-json, E.164 phone for sms, URL for http/https, ARN for sqs/lambda/firehose/application; firehose also needs Subscription Role ARN. Email and http/https subscriptions send a confirmation message and stay pending until the recipient confirms. Optional filter policy (JSON) limits which messages are delivered. Idempotent: subscribing the same endpoint to the same topic returns the existing subscription.',
+      'Subscribes an endpoint to an SNS topic so it receives every message published there. Endpoint format depends on protocol: email address for email/email-json, E.164 phone for sms, URL for http/https, ARN for sqs/lambda/firehose/application; firehose also needs Subscription Role ARN. Email and http/https subscriptions, and subscriptions to an endpoint in a different AWS account (for example a cross-account SQS queue or Lambda function), stay pending until the endpoint owner confirms. Optional filter policy (JSON) limits which messages are delivered. Idempotent: subscribing the same endpoint to the same topic returns the existing subscription.',
     idempotent: true,
   },
   props: {
@@ -121,7 +121,7 @@ export const subscribeAction = createAction({
         key: 'pending_confirmation',
         label: 'Pending Confirmation',
         format: 'boolean',
-        description: 'True until the endpoint confirms (email, http/s). Null if SNS did not report the status.',
+        description: 'True until the endpoint confirms (email, http/s, or an endpoint in another AWS account). Null if SNS did not report the status.',
       },
       { key: 'topic_arn', label: 'Topic ARN' },
       { key: 'protocol', label: 'Protocol' },
@@ -144,6 +144,7 @@ export const subscribeAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     const response = await callSns({
       operation: 'subscribe',
+      write: true,
       call: () =>
         client.send(
           new sdk.SubscribeCommand({

@@ -47,6 +47,11 @@ function buildMessageAttributes({
   }
   const result: Record<string, { DataType: string; StringValue: string }> = {};
   for (const [key, value] of entries) {
+    if (RESERVED_ATTRIBUTE_KEYS.includes(key)) {
+      throw new Error(
+        `Message attribute name "${key}" is not allowed. Rename it; __proto__, constructor and prototype cannot be used as attribute names.`
+      );
+    }
     if (typeof value === 'number' && Number.isFinite(value)) {
       result[key] = { DataType: 'Number', StringValue: String(value) };
     } else if (typeof value === 'string') {
@@ -168,6 +173,7 @@ export const sendMessageAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     const response = await callSns({
       operation: 'publish',
+      write: true,
       call: () =>
         client.send(
           new sdk.PublishCommand({
@@ -189,5 +195,7 @@ export const sendMessageAction = createAction({
     };
   },
 });
+
+const RESERVED_ATTRIBUTE_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 export { buildMessageAttributes, validateFifoInput };

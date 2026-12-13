@@ -1,0 +1,569 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  CreateTopicCommand,
+  DeleteTopicCommand,
+  GetSubscriptionAttributesCommand,
+  GetTopicAttributesCommand,
+  ListSubscriptionsByTopicCommand,
+  ListSubscriptionsCommand,
+  ListTopicsCommand,
+  PublishCommand,
+  SetSubscriptionAttributesCommand,
+  SubscribeCommand,
+  UnsubscribeCommand,
+} from '@aws-sdk/client-sns';
+
+const snsMock = vi.hoisted(() => {
+  const sent: unknown[] = [];
+  const responses: unknown[] = [];
+  return { sent, responses };
+});
+
+vi.mock('../src/lib/common/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/common/client')>();
+  return {
+    ...actual,
+    createSnsClient: async () => ({
+      client: {
+        send: async (command: unknown) => {
+          snsMock.sent.push(command);
+          const next = snsMock.responses.shift();
+          if (next instanceof Error) {
+            throw next;
+          }
+          return next ?? {};
+        },
+      },
+      sdk: await import('@aws-sdk/client-sns'),
+    }),
+  };
+});
+
+import { sendSmsAction } from '../src/lib/actions/send-sms';
+import { subscribeAction } from '../src/lib/actions/subscribe';
+import { listSubscriptionsAction } from '../src/lib/actions/list-subscriptions';
+import { listTopicsAction } from '../src/lib/actions/list-topics';
+import { createTopicAction } from '../src/lib/actions/create-topic';
+import { getTopicAction } from '../src/lib/actions/get-topic';
+import { deleteTopicAction } from '../src/lib/actions/delete-topic';
+import {
+  normalizeAttributeValue,
+  setSubscriptionAttributeAction,
+} from '../src/lib/actions/set-subscription-attribute';
+import { unsubscribeAction } from '../src/lib/actions/unsubscribe';
+import { buildMessageAttributes, sendMessageAction } from '../src/lib/actions/send-message';
+import { collectPages, requireSubscriptionArn } from '../src/lib/common/client';
+import { mapSnsError } from '../src/lib/common/errors';
+import { parseYesNo, subscriptionDropdown, topicDropdown } from '../src/lib/common/props';
+import { amazonSnsAuth } from '../src/lib/auth';
+
+const auth = {
+  props: { accessKeyId: 'AKIA', secretAccessKey: 'secret', region: 'us-east-1', endpoint: '' },
+};
+
+const TOPIC = 'arn:aws:sns:us-east-1:123456789012:orders';
+const SUB = `${TOPIC}:11111111-2222-3333-4444-555555555555`;
+
+function runContext({ propsValue }: { propsValue: Record<string, unknown> }) {
+  return { auth, propsValue };
+}
+
+function dropdownContext({ searchValue }: { searchValue?: string }) {
+  return {
+    searchValue,
+    server: { apiUrl: '', publicUrl: '', token: '' },
+    project: { id: 'p', externalId: async () => undefined },
+    flows: { current: { id: 'f', version: { id: 'v' } }, list: async () => ({ data: [], next: null, previous: null }) },
+    connections: { get: async () => null },
+    files: { write: async () => '' },
+    store: {},
+  };
+}
+
+function awsError({ name, message }: { name: string; message: string }): Error {
+  const error = new Error(message);
+  error.name = name;
+  return error;
+}
+
+function sentAt({ index }: { index: number }): unknown {
+  return snsMock.sent[index];
+}
+
+beforeEach(() => {
+  snsMock.sent.length = 0;
+  snsMock.responses.length = 0;
+});
+
+describe('send sms run', () => {
+  it('publishes to the phone number with the SMS attributes', async () => {
+    snsMock.responses.push({ MessageId: 'sms-1' });
+    const output = await sendSmsAction.run(
+      runContext({
+        propsValue: { phone_number: '+1 (415) 555-0123', message: 'code 1234', sms_type: 'Transactional', sender_id: 'ACME' },
+      })
+    );
+    expect(output).toEqual({ message_id: 'sms-1', phone_number: '+14155550123' });
+    expect(snsMock.sent).toHaveLength(1);
+    expect(sentAt({ index: 0 })).toBeInstanceOf(PublishCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: {
+        PhoneNumber: '+14155550123',
+        Message: 'code 1234',
+        MessageAttributes: {
+          'AWS.SNS.SMS.SMSType': { DataType: 'String', StringValue: 'Transactional' },
+          'AWS.SNS.SMS.SenderID': { DataType: 'String', StringValue: 'ACME' },
+        },
+      },
+    });
+  });
+
+  it('rejects an unknown SMS type before calling SNS', async () => {
+    await expect(
+      sendSmsAction.run(runContext({ propsValue: { phone_number: '+14155550123', message: 'x', sms_type: 'Bulk' } }))
+    ).rejects.toThrow('Transactional or Promotional');
+    expect(snsMock.sent).toHaveLength(0);
+  });
+});
+
+describe('subscribe run', () => {
+  it('subscribes and reads the pending status', async () => {
+    snsMock.responses.push({ SubscriptionArn: SUB }, { Attributes: { PendingConfirmation: 'true' } });
+    const output = await subscribeAction.run(
+      runContext({
+        propsValue: {
+          topic_arn: TOPIC,
+          protocol: 'sqs',
+          endpoint: ' arn:aws:sqs:us-east-1:999999999999:q ',
+          filter_policy: '{"a":["b"]}',
+          raw_message_delivery: 'yes',
+        },
+      })
+    );
+    expect(output).toEqual({
+      subscription_arn: SUB,
+      pending_confirmation: true,
+      topic_arn: TOPIC,
+      protocol: 'sqs',
+      endpoint: 'arn:aws:sqs:us-east-1:999999999999:q',
+    });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(SubscribeCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: {
+        TopicArn: TOPIC,
+        Protocol: 'sqs',
+        Endpoint: 'arn:aws:sqs:us-east-1:999999999999:q',
+        Attributes: { FilterPolicy: '{"a":["b"]}', RawMessageDelivery: 'true' },
+        ReturnSubscriptionArn: true,
+      },
+    });
+    expect(sentAt({ index: 1 })).toBeInstanceOf(GetSubscriptionAttributesCommand);
+    expect(sentAt({ index: 1 })).toMatchObject({ input: { SubscriptionArn: SUB } });
+  });
+
+  it('returns null pending status when the lookup fails', async () => {
+    snsMock.responses.push({ SubscriptionArn: SUB }, awsError({ name: 'AuthorizationErrorException', message: 'denied' }));
+    const output = await subscribeAction.run(
+      runContext({ propsValue: { topic_arn: TOPIC, protocol: 'email', endpoint: 'a@b.c' } })
+    );
+    expect(output).toMatchObject({ subscription_arn: SUB, pending_confirmation: null });
+    expect(snsMock.sent).toHaveLength(2);
+  });
+
+  it('reads a mapped boolean true as Raw Message Delivery yes', async () => {
+    snsMock.responses.push({ SubscriptionArn: SUB }, { Attributes: { PendingConfirmation: 'false' } });
+    await subscribeAction.run(
+      runContext({ propsValue: { topic_arn: TOPIC, protocol: 'sqs', endpoint: 'arn:aws:sqs:us-east-1:1:q', raw_message_delivery: true } })
+    );
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { Attributes: { RawMessageDelivery: 'true' } } });
+  });
+
+  it('mentions cross-account confirmation in its descriptions', () => {
+    expect(subscribeAction.aiMetadata?.description).toContain('different AWS account');
+    const field = (subscribeAction.outputSchema?.fields ?? []).find((f) => f.key === 'pending_confirmation');
+    expect(field?.description).toContain('another AWS account');
+  });
+});
+
+describe('list subscriptions run', () => {
+  it('lists by topic with ListSubscriptionsByTopic', async () => {
+    snsMock.responses.push(
+      { Subscriptions: [{ SubscriptionArn: SUB, TopicArn: TOPIC, Protocol: 'email', Endpoint: 'a@b.c', Owner: '1' }], NextToken: 'n' },
+      { Subscriptions: [{ SubscriptionArn: 'PendingConfirmation', TopicArn: TOPIC, Protocol: 'email', Endpoint: 'c@d.e' }] }
+    );
+    const output = await listSubscriptionsAction.run(runContext({ propsValue: { topic_arn: ` ${TOPIC} ` } }));
+    expect(output.count).toBe(2);
+    expect(output.subscriptions[1]).toMatchObject({ subscription_arn: null, status: 'pending_confirmation' });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(ListSubscriptionsByTopicCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { TopicArn: TOPIC, NextToken: undefined } });
+    expect(sentAt({ index: 1 })).toBeInstanceOf(ListSubscriptionsByTopicCommand);
+    expect(sentAt({ index: 1 })).toMatchObject({ input: { TopicArn: TOPIC, NextToken: 'n' } });
+  });
+
+  it('lists all subscriptions with ListSubscriptions when no topic is set', async () => {
+    snsMock.responses.push({ Subscriptions: [{ SubscriptionArn: SUB, TopicArn: TOPIC }] });
+    const output = await listSubscriptionsAction.run(runContext({ propsValue: { topic_arn: '' } }));
+    expect(output.count).toBe(1);
+    expect(sentAt({ index: 0 })).toBeInstanceOf(ListSubscriptionsCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { NextToken: undefined } });
+  });
+
+  it('suggests a topic filter only when no topic is set', async () => {
+    const page = { Subscriptions: Array.from({ length: 1000 }, () => ({ SubscriptionArn: SUB })), NextToken: 'more' };
+    snsMock.responses.push(page);
+    await expect(listSubscriptionsAction.run(runContext({ propsValue: {} }))).rejects.toThrow('narrow the request by choosing a Topic');
+    snsMock.responses.push(page);
+    const error = await listSubscriptionsAction.run(runContext({ propsValue: { topic_arn: TOPIC } })).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toContain('clean up unused subscriptions of this topic');
+    expect(String(error)).not.toContain('narrow');
+  });
+
+  it('says it fails above 1000 instead of up to 1000', () => {
+    expect(listSubscriptionsAction.description).toContain('Fails when there are more than 1000');
+    expect(listSubscriptionsAction.description).not.toContain('up to 1000');
+  });
+});
+
+describe('list topics cap', () => {
+  it('gives list-topics advice without a topic filter', async () => {
+    snsMock.responses.push({ Topics: Array.from({ length: 1000 }, () => ({ TopicArn: TOPIC })), NextToken: 'more' });
+    const error = await listTopicsAction.run(runContext({ propsValue: {} })).catch((e: unknown) => e);
+    expect(String(error)).toContain('clean up unused topics');
+    expect(String(error)).toContain('Topic dropdown');
+    expect(String(error)).not.toContain('narrow');
+  });
+
+  it('says it fails above 1000 instead of up to 1000', () => {
+    expect(listTopicsAction.description).toContain('more than 1000 topics');
+    expect(listTopicsAction.description).not.toContain('up to 1000');
+  });
+});
+
+describe('create topic run', () => {
+  it('creates a FIFO topic with attributes', async () => {
+    snsMock.responses.push({ TopicArn: 'arn:aws:sns:us-east-1:1:o.fifo' });
+    const output = await createTopicAction.run(
+      runContext({ propsValue: { name: ' o.fifo ', fifo: 'yes', content_based_deduplication: 'yes', display_name: 'Orders' } })
+    );
+    expect(output).toEqual({ topic_arn: 'arn:aws:sns:us-east-1:1:o.fifo', name: 'o.fifo', is_fifo: true });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(CreateTopicCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: { Name: 'o.fifo', Attributes: { FifoTopic: 'true', ContentBasedDeduplication: 'true', DisplayName: 'Orders' } },
+    });
+  });
+
+  it('creates a standard topic without attributes', async () => {
+    snsMock.responses.push({ TopicArn: TOPIC });
+    await createTopicAction.run(runContext({ propsValue: { name: 'orders', fifo: 'no' } }));
+    expect(sentAt({ index: 0 })).toBeInstanceOf(CreateTopicCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { Name: 'orders', Attributes: undefined } });
+  });
+
+  it('reads mapped true and "True" as yes', async () => {
+    snsMock.responses.push({ TopicArn: 'arn:aws:sns:us-east-1:1:o.fifo' });
+    await createTopicAction.run(
+      runContext({ propsValue: { name: 'o.fifo', fifo: true, content_based_deduplication: ' True ' } })
+    );
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: { Attributes: { FifoTopic: 'true', ContentBasedDeduplication: 'true' } },
+    });
+  });
+
+  it('rejects an unknown yes/no value naming the field', async () => {
+    await expect(createTopicAction.run(runContext({ propsValue: { name: 'o', fifo: 'maybe' } }))).rejects.toThrow(
+      'FIFO Topic must be Yes or No'
+    );
+    expect(snsMock.sent).toHaveLength(0);
+  });
+});
+
+describe('get topic run', () => {
+  it('reads topic attributes', async () => {
+    snsMock.responses.push({ Attributes: { TopicArn: TOPIC, Owner: '123456789012', SubscriptionsConfirmed: '2' } });
+    const output = await getTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC } }));
+    expect(output).toMatchObject({ topic_arn: TOPIC, name: 'orders', owner: '123456789012', subscriptions_confirmed: 2 });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(GetTopicAttributesCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { TopicArn: TOPIC } });
+  });
+
+  it('says to try again on a read timeout', async () => {
+    snsMock.responses.push(awsError({ name: 'TimeoutError', message: 'slow' }));
+    const error = await getTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC } })).catch((e: unknown) => e);
+    expect(String(error)).toContain('Try again.');
+    expect(String(error)).not.toContain('write');
+  });
+});
+
+describe('delete topic run', () => {
+  it('deletes the topic', async () => {
+    const output = await deleteTopicAction.run(runContext({ propsValue: { topic_arn: ` ${TOPIC}` } }));
+    expect(output).toEqual({ deleted: true, topic_arn: TOPIC });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(DeleteTopicCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { TopicArn: TOPIC } });
+  });
+
+  it('warns that a timed-out delete may have been applied', async () => {
+    snsMock.responses.push(awsError({ name: 'TimeoutError', message: 'slow' }));
+    await expect(deleteTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC } }))).rejects.toThrow(
+      'A write may still have been applied.'
+    );
+  });
+});
+
+describe('set subscription attribute run', () => {
+  it('sets the attribute', async () => {
+    const output = await setSubscriptionAttributeAction.run(
+      runContext({ propsValue: { subscription_arn: SUB, attribute: 'RawMessageDelivery', value: ' TRUE ' } })
+    );
+    expect(output).toEqual({ subscription_arn: SUB, attribute: 'RawMessageDelivery', value: 'true' });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(SetSubscriptionAttributesCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: { SubscriptionArn: SUB, AttributeName: 'RawMessageDelivery', AttributeValue: 'true' },
+    });
+  });
+
+  it('sends an empty FilterPolicy for {} to remove filtering', async () => {
+    await setSubscriptionAttributeAction.run(
+      runContext({ propsValue: { subscription_arn: SUB, attribute: 'FilterPolicy', value: ' {} ' } })
+    );
+    expect(sentAt({ index: 0 })).toBeInstanceOf(SetSubscriptionAttributesCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: { SubscriptionArn: SUB, AttributeName: 'FilterPolicy', AttributeValue: '' },
+    });
+  });
+
+  it('keeps validating other values', () => {
+    expect(normalizeAttributeValue({ attribute: 'FilterPolicy', value: '{"a":["b"]}' })).toBe('{"a":["b"]}');
+    expect(normalizeAttributeValue({ attribute: 'DeliveryPolicy', value: '{}' })).toBe('{}');
+    expect(() => normalizeAttributeValue({ attribute: 'FilterPolicy', value: '' })).toThrow('Send {}');
+    expect(() => normalizeAttributeValue({ attribute: 'FilterPolicy', value: '[1]' })).toThrow('JSON object');
+  });
+
+  it('documents {} as the way to remove filtering', () => {
+    expect(setSubscriptionAttributeAction.aiMetadata?.description).toContain('send {} as FilterPolicy to remove filtering');
+    expect(setSubscriptionAttributeAction.props.value.description).toContain('send {} as FilterPolicy to remove filtering');
+  });
+
+  it('asks for a confirmed subscription ARN in aiMetadata', () => {
+    const description = setSubscriptionAttributeAction.aiMetadata?.description ?? '';
+    expect(description).not.toContain('pending or confirmed');
+    expect(description).toContain('confirmed subscription ARN');
+  });
+
+  it.each([null, undefined, '', '  '])('rejects an empty subscription ARN (%s)', async (value) => {
+    await expect(
+      setSubscriptionAttributeAction.run(
+        runContext({ propsValue: { subscription_arn: value, attribute: 'RawMessageDelivery', value: 'true' } })
+      )
+    ).rejects.toThrow('Subscription ARN is empty. Pending or deleted subscriptions have no ARN');
+    expect(snsMock.sent).toHaveLength(0);
+  });
+});
+
+describe('unsubscribe run', () => {
+  it('unsubscribes a confirmed subscription', async () => {
+    const output = await unsubscribeAction.run(runContext({ propsValue: { subscription_arn: ` ${SUB} ` } }));
+    expect(output).toEqual({ unsubscribed: true, subscription_arn: SUB });
+    expect(sentAt({ index: 0 })).toBeInstanceOf(UnsubscribeCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({ input: { SubscriptionArn: SUB } });
+  });
+
+  it('maps AWS errors', async () => {
+    snsMock.responses.push(awsError({ name: 'AuthorizationErrorException', message: 'denied' }));
+    await expect(unsubscribeAction.run(runContext({ propsValue: { subscription_arn: SUB } }))).rejects.toThrow(
+      'Amazon SNS unsubscribe failed: the IAM user is not allowed'
+    );
+  });
+
+  it.each([null, undefined, ''])('rejects an empty subscription ARN (%s)', async (value) => {
+    await expect(unsubscribeAction.run(runContext({ propsValue: { subscription_arn: value } }))).rejects.toThrow(
+      'Subscription ARN is empty. Pending or deleted subscriptions have no ARN (List Subscriptions returns null for them), so they cannot be changed.'
+    );
+    expect(snsMock.sent).toHaveLength(0);
+  });
+
+  it('describes pending cleanup without a number of days', () => {
+    expect(unsubscribeAction.aiMetadata?.description).toContain('automatically after a while');
+    expect(unsubscribeAction.aiMetadata?.description).not.toMatch(/\d+ days/);
+  });
+});
+
+describe('requireSubscriptionArn', () => {
+  it('trims a real ARN', () => {
+    expect(requireSubscriptionArn({ value: ` ${SUB} ` })).toBe(SUB);
+  });
+});
+
+describe('dropdown search', () => {
+  const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+  const subscription = subscriptionDropdown({ description: 'd' });
+
+  it('opens both dropdowns to search', () => {
+    expect(topic.refreshOnSearch).toBe(true);
+    expect(subscription.refreshOnSearch).toBe(true);
+  });
+
+  it('filters topics by name or ARN, case-insensitively, before the cap', async () => {
+    for (let page = 0; page < 12; page++) {
+      snsMock.responses.push({
+        Topics: Array.from({ length: 100 }, (_, i) => ({ TopicArn: `arn:aws:sns:us-east-1:1:t${page}-${i}` })),
+        NextToken: page < 11 ? `p${page}` : undefined,
+      });
+    }
+    snsMock.responses.splice(11, 1, { Topics: [{ TopicArn: 'arn:aws:sns:us-east-1:1:Billing-Events' }] });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result.options).toEqual([{ label: 'Billing-Events', value: 'arn:aws:sns:us-east-1:1:Billing-Events' }]);
+    expect(result.placeholder).toBeUndefined();
+    expect(sentAt({ index: 0 })).toBeInstanceOf(ListTopicsCommand);
+  });
+
+  it('keeps the truncated placeholder without a search', async () => {
+    for (let page = 0; page < 11; page++) {
+      snsMock.responses.push({
+        Topics: Array.from({ length: 100 }, (_, i) => ({ TopicArn: `arn:aws:sns:us-east-1:1:t${page}-${i}` })),
+        NextToken: 'more',
+      });
+    }
+    const result = await topic.options({ auth }, dropdownContext({}));
+    expect(result.options).toHaveLength(1000);
+    expect(result.placeholder).toContain('Showing the first 1000 topics');
+  });
+
+  it('labels subscriptions with the topic account id and filters them', async () => {
+    snsMock.responses.push({
+      Subscriptions: [
+        { SubscriptionArn: 'arn:aws:sns:us-east-1:111111111111:orders:a', TopicArn: 'arn:aws:sns:us-east-1:111111111111:orders', Protocol: 'sqs', Endpoint: 'q' },
+        { SubscriptionArn: 'arn:aws:sns:us-east-1:222222222222:orders:b', TopicArn: 'arn:aws:sns:us-east-1:222222222222:orders', Protocol: 'sqs', Endpoint: 'q' },
+        { SubscriptionArn: 'arn:aws:sns:us-east-1:222222222222:billing:c', TopicArn: 'arn:aws:sns:us-east-1:222222222222:billing', Protocol: 'email', Endpoint: 'a@b.c' },
+      ],
+    });
+    const result = await subscription.options({ auth }, dropdownContext({ searchValue: 'ORDERS' }));
+    expect(result.options).toEqual([
+      { label: 'orders (111111111111) → sqs: q', value: 'arn:aws:sns:us-east-1:111111111111:orders:a' },
+      { label: 'orders (222222222222) → sqs: q', value: 'arn:aws:sns:us-east-1:222222222222:orders:b' },
+    ]);
+    expect(sentAt({ index: 0 })).toBeInstanceOf(ListSubscriptionsCommand);
+  });
+
+  it('says when no topic matches the search', async () => {
+    snsMock.responses.push({ Topics: [{ TopicArn: TOPIC }] });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'nope' }));
+    expect(result.options).toEqual([]);
+    expect(result.placeholder).toBe('No topics match "nope"');
+  });
+});
+
+describe('parseYesNo', () => {
+  it.each([true, 'true', 'yes', ' YES ', 'True'])('reads %s as yes', (value) => {
+    expect(parseYesNo({ value, field: 'F' })).toBe(true);
+  });
+
+  it.each([false, 'false', 'no', ' No ', '', null, undefined])('reads %s as no', (value) => {
+    expect(parseYesNo({ value, field: 'F' })).toBe(false);
+  });
+
+  it.each(['maybe', 1, {}])('rejects %s naming the field', (value) => {
+    expect(() => parseYesNo({ value, field: 'Raw Message Delivery' })).toThrow('Raw Message Delivery must be Yes or No');
+  });
+});
+
+describe('collectPages bounds', () => {
+  it('stops when an empty page repeats the same token', async () => {
+    let calls = 0;
+    await expect(
+      collectPages({
+        operation: 'list topics',
+        noun: 'topics',
+        cap: 1000,
+        onCap: 'throw',
+        fetchPage: async () => {
+          calls++;
+          return { items: [], nextToken: 'same' };
+        },
+      })
+    ).rejects.toThrow('empty page with the same page token');
+    expect(calls).toBe(2);
+  });
+
+  it('stops after the page-count bound', async () => {
+    let calls = 0;
+    await expect(
+      collectPages({
+        operation: 'list topics',
+        noun: 'topics',
+        cap: 5,
+        onCap: 'truncate',
+        fetchPage: async () => {
+          calls++;
+          return { items: [], nextToken: `t${calls}` };
+        },
+      })
+    ).rejects.toThrow('stopped after 55 pages');
+    expect(calls).toBe(55);
+  });
+
+  it('uses the generic advice when none is given', async () => {
+    await expect(
+      collectPages({
+        operation: 'list things',
+        noun: 'things',
+        cap: 1,
+        onCap: 'throw',
+        fetchPage: async () => ({ items: [1], nextToken: 'more' }),
+      })
+    ).rejects.toThrow('This action returns at most 1; clean up unused things.');
+  });
+});
+
+describe('mapSnsError', () => {
+  it('says only writes may have been applied on timeout', () => {
+    const timeout = awsError({ name: 'TimeoutError', message: 't' });
+    expect(mapSnsError({ operation: 'publish', write: true, error: timeout }).message).toContain(
+      'A write may still have been applied.'
+    );
+    const read = mapSnsError({ operation: 'list topics', write: false, error: timeout }).message;
+    expect(read).toBe('Amazon SNS list topics failed: the request timed out (t). Try again.');
+  });
+
+  it.each(['constructor', 'toString', 'hasOwnProperty'])('gives no hint for the prototype key %s', (name) => {
+    expect(mapSnsError({ operation: 'list topics', write: false, error: awsError({ name, message: 'weird' }) }).message).toBe(
+      `Amazon SNS list topics failed: ${name}: weird`
+    );
+    const withCode = Object.assign(awsError({ name: 'Error', message: 'weird' }), { Code: name });
+    expect(mapSnsError({ operation: 'list topics', write: false, error: withCode }).message).toBe(
+      'Amazon SNS list topics failed: Error: weird'
+    );
+  });
+});
+
+describe('message attributes reserved keys', () => {
+  it.each(['__proto__', 'constructor', 'prototype'])('rejects the key %s', (key) => {
+    expect(() => buildMessageAttributes({ attributes: `{"${key}": "x", "ok": "y"}` })).toThrow(
+      `Message attribute name "${key}" is not allowed`
+    );
+  });
+
+  it('does not publish when a reserved key is present', async () => {
+    await expect(
+      sendMessageAction.run(runContext({ propsValue: { topic: TOPIC, message: 'hi', message_attributes: '{"__proto__": "x"}' } }))
+    ).rejects.toThrow('not allowed');
+    expect(snsMock.sent).toHaveLength(0);
+  });
+
+  it('publishes with the exact Publish input', async () => {
+    snsMock.responses.push({ MessageId: 'm' });
+    await sendMessageAction.run(runContext({ propsValue: { topic: TOPIC, message: 'hi', message_attributes: { a: 'x' } } }));
+    expect(sentAt({ index: 0 })).toBeInstanceOf(PublishCommand);
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: { TopicArn: TOPIC, Message: 'hi', MessageAttributes: { a: { DataType: 'String', StringValue: 'x' } } },
+    });
+  });
+});
+
+describe('auth description', () => {
+  it('names sns:ListTopics as needed by the connection check', () => {
+    expect(amazonSnsAuth.description).toContain('The connection check calls sns:ListTopics');
+    expect(amazonSnsAuth.description).toContain('needs sns:ListTopics plus');
+  });
+});

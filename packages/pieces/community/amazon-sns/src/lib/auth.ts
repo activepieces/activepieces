@@ -2,7 +2,7 @@ import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { callSns, createSnsClient } from './common/client';
 
 const description = `
-Connect with an IAM user's access key. The user needs the SNS permissions for the actions you use (for example sns:Publish, sns:ListTopics, sns:CreateTopic, sns:Subscribe).
+Connect with an IAM user's access key. The connection check calls sns:ListTopics, so the IAM user needs sns:ListTopics plus the SNS permissions for the actions you use (for example sns:Publish, sns:CreateTopic, sns:Subscribe).
 
 Refer to [this](https://docs.aws.amazon.com/general/latest/gr/sns.html) for **Region**. Leave **Endpoint** blank unless you use a custom endpoint.
 `;
@@ -158,6 +158,7 @@ export const amazonSnsAuth = PieceAuth.CustomAuth({
       const { client, sdk } = await createSnsClient({ auth });
       await callSns({
         operation: 'connection check',
+        write: false,
         call: () => client.send(new sdk.ListTopicsCommand({})),
       });
       return { valid: true };

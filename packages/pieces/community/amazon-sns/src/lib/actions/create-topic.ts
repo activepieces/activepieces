@@ -1,7 +1,7 @@
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
 import { callSns, createSnsClient } from '../common/client';
-import { yesNoOptions } from '../common/props';
+import { parseYesNo, yesNoOptions } from '../common/props';
 
 function validateTopicName({ name, fifo }: { name: string; fifo: boolean }): void {
   if (!/^[A-Za-z0-9_-]{1,256}(\.fifo)?$/.test(name) || name.length > 256) {
@@ -89,8 +89,11 @@ export const createTopicAction = createAction({
   },
   async run(context) {
     const name = context.propsValue.name.trim();
-    const fifo = context.propsValue.fifo === 'yes';
-    const contentBasedDeduplication = context.propsValue.content_based_deduplication === 'yes';
+    const fifo = parseYesNo({ value: context.propsValue.fifo, field: 'FIFO Topic' });
+    const contentBasedDeduplication = parseYesNo({
+      value: context.propsValue.content_based_deduplication,
+      field: 'Content-Based Deduplication',
+    });
     validateTopicName({ name, fifo });
     const attributes = buildTopicAttributes({
       fifo,
@@ -100,6 +103,7 @@ export const createTopicAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     const response = await callSns({
       operation: 'create topic',
+      write: true,
       call: () =>
         client.send(
           new sdk.CreateTopicCommand({

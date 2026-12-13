@@ -87,6 +87,7 @@ export const sendSmsAction = createAction({
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     const response = await callSns({
       operation: 'send SMS',
+      write: true,
       call: () =>
         client.send(
           new sdk.PublishCommand({

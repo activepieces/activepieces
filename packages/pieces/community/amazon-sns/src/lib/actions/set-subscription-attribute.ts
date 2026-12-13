@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
-import { callSns, createSnsClient } from '../common/client';
+import { callSns, createSnsClient, requireSubscriptionArn } from '../common/client';
 import { subscriptionDropdown } from '../common/props';
 import { validateJsonText } from './subscribe';
 
@@ -29,8 +29,11 @@ function normalizeAttributeValue({ attribute, value }: { attribute: string; valu
     }
     return value;
   }
+  if (attribute === 'FilterPolicy' && value === '{}') {
+    return '';
+  }
   if (attribute === 'FilterPolicy' && value === '') {
-    return value;
+    throw new Error('FilterPolicy needs a JSON object. Send {} to remove the filter policy.');
   }
   validateJsonText({ label: attribute, value });
   return value;
@@ -45,7 +48,7 @@ export const setSubscriptionAttributeAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Sets one attribute of an SNS subscription (pending or confirmed) without resubscribing. FilterPolicy and DeliveryPolicy/RedrivePolicy take JSON objects (an empty FilterPolicy removes filtering); FilterPolicyScope takes MessageAttributes or MessageBody; RawMessageDelivery takes true or false. Idempotent: setting the same value again leaves the subscription unchanged.',
+      'Sets one attribute of a confirmed SNS subscription without resubscribing. Needs a confirmed subscription ARN: pending subscriptions have none, unless Subscribe to Topic returned one. FilterPolicy and DeliveryPolicy/RedrivePolicy take JSON objects (send {} as FilterPolicy to remove filtering); FilterPolicyScope takes MessageAttributes or MessageBody; RawMessageDelivery takes true or false. Idempotent: setting the same value again leaves the subscription unchanged.',
     idempotent: true,
   },
   props: {
@@ -63,7 +66,7 @@ export const setSubscriptionAttributeAction = createAction({
     value: Property.LongText({
       displayName: 'Value',
       description:
-        'JSON for FilterPolicy, RedrivePolicy and DeliveryPolicy; "MessageAttributes" or "MessageBody" for FilterPolicyScope; "true" or "false" for RawMessageDelivery.',
+        'JSON for FilterPolicy, RedrivePolicy and DeliveryPolicy (send {} as FilterPolicy to remove filtering); "MessageAttributes" or "MessageBody" for FilterPolicyScope; "true" or "false" for RawMessageDelivery.',
       required: true,
     }),
   },
@@ -75,12 +78,13 @@ export const setSubscriptionAttributeAction = createAction({
     ],
   },
   async run(context) {
-    const subscriptionArn = context.propsValue.subscription_arn.trim();
+    const subscriptionArn = requireSubscriptionArn({ value: context.propsValue.subscription_arn });
     const attribute = context.propsValue.attribute;
-    const value = normalizeAttributeValue({ attribute, value: context.propsValue.value.trim() });
+    const value = normalizeAttributeValue({ attribute, value: (context.propsValue.value ?? '').trim() });
     const { client, sdk } = await createSnsClient({ auth: context.auth.props });
     await callSns({
       operation: 'set subscription attribute',
+      write: true,
       call: () =>
         client.send(
           new sdk.SetSubscriptionAttributesCommand({

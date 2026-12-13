@@ -2,36 +2,60 @@ import { isNil } from '@activepieces/pieces-framework';
 import type * as SnsSdk from '@aws-sdk/client-sns';
 import { mapSnsError } from './errors';
 
+function normalizeEndpoint({ value }: { value: string | undefined }): string | undefined {
+  const trimmed = isNil(value) ? '' : value.trim();
+  if (trimmed === '') {
+    return undefined;
+  }
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    new URL(withScheme);
+  } catch {
+    throw new Error('Endpoint must be a URL such as https://sns.us-east-1.amazonaws.com');
+  }
+  return withScheme;
+}
+
 async function createSnsClient({
   auth,
 }: {
   auth: SnsAuthProps;
 }): Promise<{ client: SnsSdk.SNSClient; sdk: typeof SnsSdk }> {
+  const endpoint = normalizeEndpoint({ value: auth.endpoint });
   const sdk = await import('@aws-sdk/client-sns');
-  const endpoint = isNil(auth.endpoint) ? '' : auth.endpoint.trim();
   const client = new sdk.SNSClient({
     credentials: {
       accessKeyId: auth.accessKeyId.trim(),
       secretAccessKey: auth.secretAccessKey.trim(),
     },
     region: auth.region,
-    endpoint: endpoint === '' ? undefined : endpoint,
+    endpoint,
+    requestHandler: {
+      requestTimeout: SNS_REQUEST_TIMEOUT_MS,
+      connectionTimeout: SNS_CONNECTION_TIMEOUT_MS,
+    },
   });
   return { client, sdk };
 }
 
 async function callSns<T>({
   operation,
+  write,
   call,
 }: {
   operation: string;
+  write: boolean;
   call: () => Promise<T>;
 }): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    throw mapSnsError({ operation, error });
+    throw mapSnsError({ operation, write, error });
   }
+}
+
+function hasMore({ nextToken }: { nextToken: string | undefined }): boolean {
+  return !isNil(nextToken) && nextToken !== '';
 }
 
 async function collectPages<T>({
@@ -40,34 +64,61 @@ async function collectPages<T>({
   fetchPage,
   cap,
   onCap,
+  capAdvice,
 }: {
   operation: string;
   noun: string;
   fetchPage: (nextToken: string | undefined) => Promise<SnsPage<T>>;
   cap: number;
   onCap: 'throw' | 'truncate';
+  capAdvice?: string;
 }): Promise<{ items: T[]; truncated: boolean }> {
   const items: T[] = [];
+  const maxPages = cap + SNS_EXTRA_PAGES;
   let nextToken: string | undefined = undefined;
+  let pages = 0;
   do {
+    const previousToken: string | undefined = nextToken;
     const page: SnsPage<T> = await callSns({
       operation,
-      call: () => fetchPage(nextToken),
+      write: false,
+      call: () => fetchPage(previousToken),
     });
+    pages++;
     for (const item of page.items) {
       items.push(item);
     }
     nextToken = page.nextToken;
-    if (items.length >= cap && !isNil(nextToken) && nextToken !== '') {
+    if (items.length >= cap && hasMore({ nextToken })) {
       if (onCap === 'throw') {
         throw new Error(
-          `Amazon SNS ${operation} found more than ${cap} ${noun}. This action returns at most ${cap}; narrow the request (for example by topic) or clean up unused ${noun}.`
+          `Amazon SNS ${operation} found more than ${cap} ${noun}. This action returns at most ${cap}; ${capAdvice ?? `clean up unused ${noun}`}.`
         );
       }
       return { items: items.slice(0, cap), truncated: true };
     }
-  } while (!isNil(nextToken) && nextToken !== '');
+    if (hasMore({ nextToken }) && page.items.length === 0 && nextToken === previousToken) {
+      throw new Error(
+        `Amazon SNS ${operation} stopped: the service returned an empty page with the same page token again, so the list would never end.`
+      );
+    }
+    if (hasMore({ nextToken }) && pages >= maxPages) {
+      throw new Error(
+        `Amazon SNS ${operation} stopped after ${maxPages} pages: the service kept returning more pages without reaching the end of the ${noun}.`
+      );
+    }
+  } while (hasMore({ nextToken }));
   return { items, truncated: false };
+}
+
+function requireSubscriptionArn({ value }: { value: string | null | undefined }): string {
+  const trimmed = isNil(value) ? '' : String(value).trim();
+  if (trimmed === '') {
+    throw new Error(
+      'Subscription ARN is empty. Pending or deleted subscriptions have no ARN (List Subscriptions returns null for them), so they cannot be changed.'
+    );
+  }
+  return trimmed;
 }
 
 function topicNameFromArn({ arn }: { arn: string }): string {
@@ -75,7 +126,18 @@ function topicNameFromArn({ arn }: { arn: string }): string {
   return parts[parts.length - 1] ?? arn;
 }
 
+function accountIdFromArn({ arn }: { arn: string }): string | undefined {
+  const accountId = arn.split(':')[4];
+  return isNil(accountId) || accountId === '' ? undefined : accountId;
+}
+
 const SNS_LIST_CAP = 1000;
+
+const SNS_EXTRA_PAGES = 50;
+
+const SNS_REQUEST_TIMEOUT_MS = 30000;
+
+const SNS_CONNECTION_TIMEOUT_MS = 10000;
 
 type SnsPage<T> = { items: T[]; nextToken: string | undefined };
 
@@ -88,8 +150,11 @@ export type SnsAuthProps = {
 
 export {
   createSnsClient,
+  normalizeEndpoint,
   callSns,
   collectPages,
+  requireSubscriptionArn,
   topicNameFromArn,
+  accountIdFromArn,
   SNS_LIST_CAP,
 };

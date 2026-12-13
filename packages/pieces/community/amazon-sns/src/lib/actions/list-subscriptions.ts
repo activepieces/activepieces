@@ -45,7 +45,7 @@ export const listSubscriptionsAction = createAction({
   name: 'list_subscriptions',
   classification: 'SEARCH',
   displayName: 'List Subscriptions',
-  description: 'Lists subscriptions for one topic, or for all topics in the region (up to 1000).',
+  description: 'Lists subscriptions for one topic, or for all topics in the region. Fails when there are more than 1000 subscriptions.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -87,6 +87,9 @@ export const listSubscriptionsAction = createAction({
       noun: 'subscriptions',
       cap: SNS_LIST_CAP,
       onCap: 'throw',
+      capAdvice: topicArn
+        ? 'clean up unused subscriptions of this topic'
+        : 'narrow the request by choosing a Topic, or clean up unused subscriptions',
       fetchPage: async (nextToken) => {
         const page = topicArn
           ? await client.send(

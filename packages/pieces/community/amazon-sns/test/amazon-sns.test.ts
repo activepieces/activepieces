@@ -138,6 +138,7 @@ describe('mapSnsError', () => {
   it('adds a hint for known AWS errors', () => {
     const error = mapSnsError({
       operation: 'publish',
+      write: true,
       error: awsError({ name: 'NotFoundException', message: 'Topic does not exist' }),
     });
     expect(error.message).toBe(
@@ -146,12 +147,12 @@ describe('mapSnsError', () => {
   });
 
   it('keeps vendor text for unknown errors', () => {
-    const error = mapSnsError({ operation: 'subscribe', error: awsError({ name: 'Weird', message: 'boom' }) });
+    const error = mapSnsError({ operation: 'subscribe', write: true, error: awsError({ name: 'Weird', message: 'boom' }) });
     expect(error.message).toBe('Amazon SNS subscribe failed: Weird: boom');
   });
 
   it('says a timed-out write may have been applied', () => {
-    const error = mapSnsError({ operation: 'publish', error: awsError({ name: 'TimeoutError', message: 't' }) });
+    const error = mapSnsError({ operation: 'publish', write: true, error: awsError({ name: 'TimeoutError', message: 't' }) });
     expect(error.message).toContain('may still have been applied');
   });
 });
@@ -312,7 +313,8 @@ describe('subscriptions', () => {
       error: awsError({ name: 'InvalidParameterException', message: 'Invalid parameter: Cannot unsubscribe a subscription that is pending confirmation' }),
     });
     expect(error.message).toContain('still pending confirmation');
-    expect(error.message).toContain('after 3 days');
+    expect(error.message).toContain('automatically after a while');
+    expect(error.message).not.toMatch(/\d+ (days|hours)/);
     expect(mapUnsubscribeError({ error: awsError({ name: 'NotFoundException', message: 'x' }) }).message).toContain('not found');
   });
 
@@ -382,6 +384,39 @@ describe('bug-hunt fixes', () => {
       credentials: { accessKeyId: 'AKIA', secretAccessKey: 'secret' },
       region: 'us-east-1',
       endpoint: undefined,
+      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
+    });
+  });
+});
+
+describe('endpoint and timeout', () => {
+  it('prepends https:// to an endpoint without a scheme', async () => {
+    const { createSnsClient } = await import('../src/lib/common/client');
+    await createSnsClient({
+      auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1', endpoint: ' vpce-1.sns.us-east-1.vpce.amazonaws.com ' },
+    });
+    expect(createdClients[createdClients.length - 1]).toMatchObject({
+      endpoint: 'https://vpce-1.sns.us-east-1.vpce.amazonaws.com',
+    });
+  });
+
+  it('keeps an endpoint that already has a scheme', async () => {
+    const { normalizeEndpoint } = await import('../src/lib/common/client');
+    expect(normalizeEndpoint({ value: 'http://localhost:4566' })).toBe('http://localhost:4566');
+  });
+
+  it('rejects an unparsable endpoint with a clear message', async () => {
+    const { createSnsClient } = await import('../src/lib/common/client');
+    await expect(
+      createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1', endpoint: 'bad host' } })
+    ).rejects.toThrow('Endpoint must be a URL such as https://sns.us-east-1.amazonaws.com');
+  });
+
+  it('sets request and connection timeouts on the client', async () => {
+    const { createSnsClient } = await import('../src/lib/common/client');
+    await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' } });
+    expect(createdClients[createdClients.length - 1]).toMatchObject({
+      requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
     });
   });
 });
@@ -423,6 +458,6 @@ describe('dropdowns', () => {
       ],
     });
     const result = await subscription.options({ auth }, dropdownContext());
-    expect(result.options).toEqual([{ label: 't → email: a@b.c', value: 'arn:aws:sns:us-east-1:1:t:s1' }]);
+    expect(result.options).toEqual([{ label: 't (1) → email: a@b.c', value: 'arn:aws:sns:us-east-1:1:t:s1' }]);
   });
 });
