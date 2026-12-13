@@ -54,13 +54,21 @@ export default createAction({
     }),
     budget_is_hours: Property.Checkbox({
       displayName: 'Budget in hours?',
-      description: 'Tick if the budget is in hours instead of money (needs Budget). Unticked with a Budget sets it in money.',
+      description: 'Tick to set the budget in hours (needs Budget). Unticked keeps the stored type; use Budget in Hours Status = No to switch to money.',
       required: false,
     }),
     budget_is_not_strict: Property.Checkbox({
       displayName: 'Soft Budget',
-      description: 'Tick if the budget may be exceeded (needs Budget). Unticked with a Budget sets a hard budget.',
+      description: 'Tick to make the budget soft (may be exceeded; needs Budget). Unticked keeps the stored type; use Soft Budget Status = No for a hard budget.',
       required: false,
+    }),
+    budget_is_hours_status: clockodoCommon.keepYesNo({
+      displayName: 'Budget in Hours Status',
+      description: 'Yes sets the budget in hours, No in money (needs Budget); overrides the checkbox above. Keep or empty follows the checkbox: ticked sets hours, unticked keeps the stored type.',
+    }),
+    budget_is_not_strict_status: clockodoCommon.keepYesNo({
+      displayName: 'Soft Budget Status',
+      description: 'Yes makes the budget soft, No hard (needs Budget); overrides the checkbox above. Keep or empty follows the checkbox: ticked makes it soft, unticked keeps the stored type.',
     }),
     note: Property.LongText({
       displayName: 'Note',
@@ -95,11 +103,10 @@ export default createAction({
   async run({ auth, propsValue }) {
     const id = clockodoRequests.parseId({ value: propsValue.project_id, field: 'Project' });
     const client = makeClient(auth.props);
-    const budgetGiven = propsValue.budget !== undefined && propsValue.budget !== null;
     const budget_input = {
       amount: propsValue.budget,
-      is_hours: budgetGiven ? propsValue.budget_is_hours === true : undefined,
-      is_not_strict: budgetGiven ? propsValue.budget_is_not_strict === true : undefined,
+      is_hours: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.budget_is_hours, status: propsValue.budget_is_hours_status, field: 'Budget in Hours Status' }),
+      is_not_strict: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.budget_is_not_strict, status: propsValue.budget_is_not_strict_status, field: 'Soft Budget Status' }),
     };
     const stored_budget = clockodoRequests.needsStoredBudget(budget_input) ? (await client.getProject(id)).budget : undefined;
     return client.updateProjectAndCompletion({

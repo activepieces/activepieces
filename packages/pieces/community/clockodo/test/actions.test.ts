@@ -371,13 +371,25 @@ describe('untouched checkboxes keep saved state', () => {
     expect(lastRequest().body.billable).toBe(expected);
   });
 
-  it('budget with both boxes unticked is a hard money budget and keeps from_subprojects', async () => {
+  it('budget with both boxes unticked keeps the stored hours/soft type and from_subprojects', async () => {
     sendRequest
       .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: false, hard: false, from_subprojects: true } } }))
       .mockResolvedValueOnce(ok({ data: { id: 7 } }));
     await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 99, budget_is_hours: false, budget_is_not_strict: false } });
     expect(sendRequest.mock.calls[0][0]).toMatchObject({ method: HttpMethod.GET, url: BASE + '/v4/projects/7' });
+    expect(lastRequest().body).toEqual({ budget: { amount: 99, monetary: false, hard: false, from_subprojects: true } });
+  });
+
+  it('budget status No switches an hours/soft budget to a hard money budget', async () => {
+    sendRequest
+      .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: false, hard: false, from_subprojects: true } } }))
+      .mockResolvedValueOnce(ok({ data: { id: 7 } }));
+    await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 99, budget_is_hours_status: 'No', budget_is_not_strict_status: 'no' } });
     expect(lastRequest().body).toEqual({ budget: { amount: 99, monetary: true, hard: true, from_subprojects: true } });
+  });
+
+  it('a ticked budget type without a Budget fails with a clear message', async () => {
+    await expect(runAction({ action: updateProject, propsValue: { project_id: 7, budget_is_hours: true } })).rejects.toThrow('Set Budget as well');
   });
 
   it('budget with both boxes ticked still keeps the stored from_subprojects', async () => {

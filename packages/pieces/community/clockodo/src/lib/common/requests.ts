@@ -158,13 +158,14 @@ function checkboxOrStatus({
   status: string | undefined | null;
   field: string;
 }): boolean | undefined {
-  if (status === 'yes') {
+  const text = typeof status === 'string' ? status.trim().toLowerCase() : status;
+  if (text === 'yes') {
     return true;
   }
-  if (status === 'no') {
+  if (text === 'no') {
     return false;
   }
-  if (status !== undefined && status !== null && status !== '' && status !== 'keep') {
+  if (text !== undefined && text !== null && text !== '' && text !== 'keep') {
     throw new Error(`${field} must be keep, yes or no, got "${status}".`);
   }
   return checkbox === true ? true : undefined;

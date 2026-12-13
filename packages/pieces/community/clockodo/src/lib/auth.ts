@@ -1,5 +1,5 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
-import { ClockodoClient, ClockodoError } from './common/client';
+import { ClockodoClient, ClockodoError, clockodoHeaders } from './common/client';
 
 
 export const clockodoAuth = PieceAuth.CustomAuth({
@@ -27,11 +27,11 @@ export const clockodoAuth = PieceAuth.CustomAuth({
     }),
   },
   validate: async ({ auth }) => {
-    const identification = auth.company_name.trim() + ';' + auth.company_email.trim();
+    const identification = clockodoHeaders.identification({ name: auth.company_name, email: auth.company_email });
     if (identification.length > MAX_IDENTIFICATION_LENGTH) {
       return {
         valid: false,
-        error: `Company Name and Company E-Mail together must be at most ${MAX_IDENTIFICATION_LENGTH} characters including the separating semicolon (Clockodo limit).`,
+        error: `Company Name and Company E-Mail together must be at most ${MAX_IDENTIFICATION_LENGTH} characters including the separating semicolon (Clockodo limit; letters outside Western European scripts count as several characters).`,
       };
     }
     try {
