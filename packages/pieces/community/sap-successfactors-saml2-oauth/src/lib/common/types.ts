@@ -1,31 +1,26 @@
-export interface SuccessFactorsAuthProps {
-  base_url: string;
-  api_url: string;
+export type SuccessFactorsAuthProps = {
+  api_server_url: string;
+  company_id: string;
   client_id: string;
   user_id: string;
-  company_id: string;
   private_key: string;
-}
+  certificate: string | undefined;
+};
 
-export interface SuccessFactorsTokenResponse {
-  access_token: string;
-  expires_in: number | string;
-  token_type?: string;
-}
-
-export interface SuccessFactorsODataSingleResponse<T> {
+export type SuccessFactorsODataSingleResponse<T> = {
   d: T;
-}
+};
 
-export interface SuccessFactorsUser {
+export type SuccessFactorsUser = {
   userId?: string | null;
   username?: string | null;
   firstName?: string | null;
   lastName?: string | null;
+  defaultFullName?: string | null;
   email?: string | null;
   status?: string | null;
-  personIdExternal?: string | null;
+  empId?: string | null;
   department?: string | null;
   division?: string | null;
   title?: string | null;
-}
+};
