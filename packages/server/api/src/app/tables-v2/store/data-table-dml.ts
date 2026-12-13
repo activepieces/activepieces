@@ -87,6 +87,8 @@ async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): 
 }
 
 async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
+    await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
+    await lockRecordCount({ manager, tableId })
     const deleteQuery = manager.createQueryBuilder()
         .delete()
         .from(sqlNames.dataTablePath(tableId))
