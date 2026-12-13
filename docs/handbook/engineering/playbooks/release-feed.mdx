@@ -17,7 +17,7 @@ The release feed is the signed list of published self-hosted releases that every
 Nothing to do by hand:
 
 1. A GitHub Release is published (by `release-self-hosted.yml`, by hand, or by the weekly workflow, which dispatches the feed workflow itself).
-2. `add-release-to-feed.yml` runs on `main`: it counts the tag's migrations, reads its image digest, collects the breaking-change entries and the release note file for that version, signs the feed and uploads it.
+2. `add-release-to-feed.yml` runs on `main`: it counts the migrations the tag adds over the previous tag (a hotfix over the previous tag on its line, any other release over the previous minor or patch release), reads its image digest, collects the breaking-change entries and the release note file for that version, signs the feed and uploads it.
 3. It opens a bot PR, `chore(release): add <tag> to releases.json`, from `automated/release-feed`. **Merge it.** Until it merges, the repo's `releases.json` lacks the tag even though instances already see it.
 
 `publish-release-feed.yml` republishes the feed whenever `releases.json` or a release note file changes on `main`.

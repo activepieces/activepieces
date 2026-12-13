@@ -50,7 +50,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
           git worktree add --detach "$RUNNER_TEMP/release-tag" "refs/tags/$TAG"
-          cp tools/scripts/check-release-migrations.ts "$RUNNER_TEMP/release-tag/tools/scripts/check-release-migrations.ts"
+          cp tools/scripts/check-release-migrations.ts tools/scripts/release-migrations-since.ts "$RUNNER_TEMP/release-tag/tools/scripts/"
 
       - name: Setup nodejs
         if: steps.tag.outputs.release == 'true'

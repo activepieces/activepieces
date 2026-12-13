@@ -1,20 +1,51 @@
+import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as postgresConnection from '../../packages/server/api/src/app/database/postgres-connection'
 import type { Migration } from '../../packages/server/api/src/app/database/migration'
 import type { BackgroundMigration } from '../../packages/server/api/src/app/database/background-migration'
+import { releaseMigrationsSince } from './release-migrations-since'
 
-function findMigrationsForRelease(releaseVersion: string): Migration[] {
-    const migrationClasses = postgresConnection.getMigrations()
-    const instances = migrationClasses.map((M) => new M())
-    return instances.filter((m) => m.release === releaseVersion)
+const MIGRATIONS_SOURCE = 'packages/server/api/src/app/database/postgres-connection.ts'
+
+function git({ args }: { args: string[] }): string {
+    return execFileSync('git', args, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
-function findBackgroundMigrationsForRelease(releaseVersion: string): BackgroundMigration[] {
+function knownTags(): string[] {
+    const local = git({ args: ['tag', '--list'] }).split('\n')
+    const remote = tryGit({ args: ['ls-remote', '--tags', '--refs', 'origin'] })
+        .split('\n')
+        .map((line) => line.split('refs/tags/')[1] ?? '')
+    return [...new Set([...local, ...remote].map((tag) => tag.trim()).filter((tag) => tag.length > 0))]
+}
+
+function tryGit({ args }: { args: string[] }): string {
+    try {
+        return git({ args })
+    }
+    catch {
+        return ''
+    }
+}
+
+function sourceAt({ tag }: { tag: string }): string {
+    if (tryGit({ args: ['rev-parse', '--quiet', '--verify', `refs/tags/${tag}^{commit}`] }).trim().length === 0) {
+        git({ args: ['fetch', '--no-tags', '--depth=1', 'origin', `refs/tags/${tag}:refs/tags/${tag}`] })
+    }
+    return git({ args: ['show', `${tag}:${MIGRATIONS_SOURCE}`] })
+}
+
+function addedMigrations<T>({ classes, previousSource }: { classes: (new () => T)[], previousSource: string | undefined }): T[] {
+    const added = new Set(releaseMigrationsSince.addedSince({ names: classes.map((M) => M.name), previousSource }))
+    return classes.filter((M) => added.has(M.name)).map((M) => new M())
+}
+
+function backgroundClasses(): (new () => BackgroundMigration)[] {
     const { getBackgroundMigrations } = postgresConnection
     if (typeof getBackgroundMigrations !== 'function') {
         return []
     }
-    return getBackgroundMigrations().map((M) => new M()).filter((m) => m.release === releaseVersion)
+    return getBackgroundMigrations()
 }
 
 function main(): void {
@@ -23,11 +54,13 @@ function main(): void {
         console.error('Usage: check-release-migrations.ts <version or tag> [--json]')
         process.exit(1)
     }
-    const releaseVersion = tag.split('-')[0]
+    const previous = releaseMigrationsSince.previousTag({ tag, tags: knownTags() })
+    const previousSource = previous === undefined ? undefined : sourceAt({ tag: previous })
+    const since = previous === undefined ? 'with no earlier release' : `since ${previous}`
 
-    const migrations = findMigrationsForRelease(releaseVersion)
+    const migrations: Migration[] = addedMigrations({ classes: postgresConnection.getMigrations(), previousSource })
     const breakingMigrations = migrations.filter((m) => m.breaking === true)
-    const backgroundMigrations = findBackgroundMigrationsForRelease(releaseVersion)
+    const backgroundMigrations = addedMigrations({ classes: backgroundClasses(), previousSource })
     const migrationsJson = JSON.stringify({
         blocking: migrations.length,
         background: backgroundMigrations.length,
@@ -48,17 +81,17 @@ function main(): void {
     }
 
     if (migrations.length === 0) {
-        console.log(`No migrations tagged for release ${releaseVersion}.`)
+        console.log(`No migrations added in ${tag} ${since}.`)
     }
     else {
-        console.log(`Found ${migrations.length} migration(s) for release ${releaseVersion}:`)
+        console.log(`Found ${migrations.length} migration(s) added in ${tag} ${since}:`)
         for (const m of migrations) {
             const label = m.breaking === true ? 'BREAKING' : 'safe'
             console.log(`  ${label}: ${m.name ?? 'unknown'}`)
         }
     }
     if (backgroundMigrations.length > 0) {
-        console.log(`Found ${backgroundMigrations.length} background migration(s) for release ${releaseVersion}:`)
+        console.log(`Found ${backgroundMigrations.length} background migration(s) added in ${tag} ${since}:`)
         for (const m of backgroundMigrations) {
             console.log(`  background: ${m.name}`)
         }
