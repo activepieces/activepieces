@@ -175,7 +175,7 @@ export const successFactorsCustomApiCall = createAction({
   },
   aiMetadata: {
     description:
-      'Sends any request to the SAP SuccessFactors OData V2 API (<api server>/odata/v2) with the connection access token, for endpoints the other actions do not cover. Returns the status code and the response body (response headers are in the step output too). Can change data depending on the method and endpoint.',
+      'Sends any request to the SAP SuccessFactors OData V2 API (<api server>/odata/v2) with the connection access token, for endpoints the other actions do not cover. Returns the status code and the response body. Can change data depending on the method and endpoint.',
     idempotent: false,
   },
   props: PROPS,

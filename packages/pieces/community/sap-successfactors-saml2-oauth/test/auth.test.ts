@@ -199,6 +199,22 @@ describe('successFactorsAuth.validate', () => {
     });
   });
 
+  it('returns a permission hint on 403 and keeps the key hint on 400', async () => {
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockRejectedValueOnce(new HttpError('[redacted]', { status: 403, responseBody: 'Forbidden' }))
+      .mockRejectedValueOnce(new HttpError('[redacted]', { status: 400, responseBody: 'Bad assertion' }));
+    await expect(successFactorsAuthHelpers.validateConnection(AUTH)).resolves.toEqual({
+      valid: false,
+      error:
+        'SAP SuccessFactors refused access. Check that the API user has the OData API and user read permissions. (HTTP 403) SuccessFactors says: Forbidden',
+    });
+    await expect(successFactorsAuthHelpers.validateConnection(AUTH)).resolves.toEqual({
+      valid: false,
+      error:
+        'SAP SuccessFactors rejected the connection. Check the company ID, API key, user ID, and that the private key matches the X.509 certificate registered for the OAuth client. (HTTP 400) SuccessFactors says: Bad assertion',
+    });
+  });
+
   it('gives one advice on 401, without the saved-connection reconnect hint', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError('[redacted]', { status: 401, responseBody: {} }));
     const result = await successFactorsAuthHelpers.validateConnection(AUTH);

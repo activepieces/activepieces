@@ -211,7 +211,7 @@ describe('Custom API Call request building', () => {
       new HttpError('[redacted]', { status: 401, responseBody: { error: { code: 'X', message: { lang: 'en', value: 'Token expired' } } } }),
     );
     const error = await runWith({ propsValue: {} }).catch((e: unknown) => e);
-    expect(String(error)).toContain('Check the connection fields; for a saved connection, reconnect it');
+    expect(String(error)).toContain('Reconnect the connection; if it still fails, check its company ID');
     expect(String(error)).toContain('Token expired');
   });
 
@@ -231,6 +231,12 @@ describe('Custom API Call request building', () => {
       response: { status: 0, body: 'SAP SuccessFactors did not answer within 15 seconds. Try again later.' },
       request: { body: '[redacted]' },
     });
+  });
+
+  it('tells agents it returns the status and body, without promising response headers', () => {
+    const description = successFactorsCustomApiCall.aiMetadata?.description ?? '';
+    expect(description).toContain('Returns the status code and the response body.');
+    expect(description).not.toMatch(/headers/i);
   });
 
   it('declares the failsafe output shape in the output schema', () => {

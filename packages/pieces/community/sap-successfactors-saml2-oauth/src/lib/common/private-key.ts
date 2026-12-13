@@ -27,10 +27,6 @@ function parsePrivateKey(value: string): KeyObject {
   return key;
 }
 
-function normalizeCertificate(value: string | undefined): string | undefined {
-  return parseCertificate(value)?.raw.toString('base64');
-}
-
 function normalizeCertificateForKey({
   value,
   privateKey,
@@ -219,6 +215,5 @@ const CERTIFICATE_KEY_MISMATCH_MESSAGE =
 
 export const successFactorsKeys = {
   parsePrivateKey,
-  normalizeCertificate,
   normalizeCertificateForKey,
 };

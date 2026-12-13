@@ -14,13 +14,15 @@ function normalizeApiServerUrl(value: string | undefined): string {
     throw new Error('API Server URL is required.');
   }
 
-  if (SCHEMELESS_HOST_WITH_PORT.test(trimmed)) {
+  const schemelessPort = SCHEMELESS_HOST_WITH_PORT.exec(trimmed)?.[1];
+
+  if (schemelessPort !== undefined && schemelessPort !== DEFAULT_HTTPS_PORT) {
     throw new Error(
       'API Server URL must not include a port. Enter it as https://<host> without the port, for example https://api4.successfactors.com.',
     );
   }
 
-  const withScheme = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)
+  const withScheme = schemelessPort === undefined && /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)
     ? trimmed
     : `https://${trimmed}`;
 
@@ -231,13 +233,25 @@ function toSuccessFactorsError({
   error: unknown;
   timeoutMs?: number;
 }): Error {
-  if (isTimeoutError(error)) {
+  const timeout = classifyTimeout(error);
+
+  if (timeout === 'request') {
     const duration = describeDuration(timeoutMs);
     return new Error(
       duration
         ? `SAP SuccessFactors did not answer within ${duration}. Try again later.`
-        : 'SAP SuccessFactors did not answer in time. Try again later.',
+        : NO_ANSWER_IN_TIME_MESSAGE,
     );
+  }
+
+  if (timeout === 'connect') {
+    return new Error(
+      'Could not connect to SAP SuccessFactors in time. Check the API Server URL and try again.',
+    );
+  }
+
+  if (timeout === 'response') {
+    return new Error(NO_ANSWER_IN_TIME_MESSAGE);
   }
 
   const failure = readHttpFailure(error);
@@ -285,8 +299,11 @@ function describeDuration(timeoutMs: number | undefined): string | undefined {
     const milliseconds = Math.max(1, Math.round(timeoutMs));
     return milliseconds === 1 ? '1 millisecond' : `${milliseconds} milliseconds`;
   }
-  const seconds = Math.round(timeoutMs / 1000);
-  return seconds === 1 ? '1 second' : `${seconds} seconds`;
+  const seconds = timeoutMs / 1000;
+  if (Number.isInteger(seconds)) {
+    return seconds === 1 ? '1 second' : `${seconds} seconds`;
+  }
+  return `${seconds.toFixed(1)} seconds`;
 }
 
 function readCause(error: unknown): object | null {
@@ -313,27 +330,40 @@ function readNetworkFailureCause(error: unknown): string | null {
   return typeof code === 'string' ? code : '';
 }
 
-function isTimeoutError(error: unknown): boolean {
+function classifyTimeout(error: unknown): 'request' | 'connect' | 'response' | null {
   if (typeof error !== 'object' || error === null) {
-    return false;
+    return null;
   }
   const name: unknown = Reflect.get(error, 'name');
-  if (name === 'AbortError' || name === 'TimeoutError') {
-    return true;
+  if (isAbortName(name)) {
+    return 'request';
   }
   const cause = readCause(error);
   if (cause === null) {
-    return false;
+    return null;
   }
   const causeName: unknown = Reflect.get(cause, 'name');
+  if (isAbortName(causeName)) {
+    return 'request';
+  }
+  if (!(error instanceof TypeError)) {
+    return null;
+  }
   const causeCode: unknown = Reflect.get(cause, 'code');
-  return (
-    causeName === 'AbortError' ||
-    causeName === 'TimeoutError' ||
-    (error instanceof TypeError &&
-      ((typeof causeName === 'string' && UNDICI_TIMEOUT_NAMES.has(causeName)) ||
-        (typeof causeCode === 'string' && UNDICI_TIMEOUT_CODES.has(causeCode))))
-  );
+  if (causeName === 'ConnectTimeoutError' || causeCode === 'UND_ERR_CONNECT_TIMEOUT') {
+    return 'connect';
+  }
+  if (
+    (typeof causeName === 'string' && UNDICI_RESPONSE_TIMEOUT_NAMES.has(causeName)) ||
+    (typeof causeCode === 'string' && UNDICI_RESPONSE_TIMEOUT_CODES.has(causeCode))
+  ) {
+    return 'response';
+  }
+  return null;
+}
+
+function isAbortName(name: unknown): boolean {
+  return name === 'AbortError' || name === 'TimeoutError';
 }
 
 function readHttpFailure(
@@ -366,7 +396,8 @@ function readErrorStatus(error: unknown): number | undefined {
 
 function readVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string') {
-    return truncate(MARKUP_START.test(body) ? stripMarkup(body) : body.trim());
+    const fromJson = JSON_OBJECT_START.test(body) ? readVendorMessage(parseJsonObject(body)) : undefined;
+    return fromJson ?? truncate(MARKUP_START.test(body) ? stripMarkup(body) : body.trim());
   }
   if (typeof body !== 'object' || body === null) {
     return undefined;
@@ -397,13 +428,46 @@ function readVendorMessage(body: unknown): string | undefined {
   return undefined;
 }
 
+function parseJsonObject(value: string): object | undefined {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function stripMarkup(value: string): string {
-  return value
+  const withoutTags = value
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/<[^>]*>/g, ' ');
+  return decodeEntities(withoutTags).replace(/\s+/g, ' ').trim();
+}
+
+function decodeEntities(value: string): string {
+  return value
+    .replace(/&(#x[0-9a-f]+|#\d+|lt|gt|quot|apos|nbsp);/gi, (entity, name: string) =>
+      decodeEntity({ entity, name }),
+    )
+    .replace(/&amp;/gi, '&');
+}
+
+function decodeEntity({ entity, name }: { entity: string; name: string }): string {
+  const lower = name.toLowerCase();
+  const named = NAMED_ENTITIES[lower];
+  if (named !== undefined) {
+    return named;
+  }
+  const codePoint = lower.startsWith('#x')
+    ? Number.parseInt(lower.slice(2), 16)
+    : Number.parseInt(lower.slice(1), 10);
+  const valid =
+    Number.isInteger(codePoint) &&
+    codePoint > 0 &&
+    codePoint <= MAX_CODE_POINT &&
+    (codePoint < SURROGATE_START || codePoint > SURROGATE_END);
+  return valid ? String.fromCodePoint(codePoint) : entity;
 }
 
 function truncate(value: string): string | undefined {
@@ -419,6 +483,7 @@ function truncate(value: string): string | undefined {
 class SuccessFactorsApiError extends Error {
   public readonly status: number;
   public readonly responseBody: unknown;
+  public readonly body: unknown;
   public readonly vendorMessage: string | undefined;
 
   constructor({
@@ -436,6 +501,7 @@ class SuccessFactorsApiError extends Error {
     this.name = 'SuccessFactorsApiError';
     this.status = status;
     this.responseBody = responseBody;
+    this.body = responseBody;
     this.vendorMessage = vendorMessage;
   }
 }
@@ -446,14 +512,24 @@ const ODATA_V2_PATH = '/odata/v2';
 const ALLOWED_PATHS = new Set(['', ODATA_V2_PATH]);
 const REQUEST_TIMEOUT_MS = 60_000;
 const MAX_VENDOR_MESSAGE_LENGTH = 500;
-const SCHEMELESS_HOST_WITH_PORT = /^[^/:?#\s]+\.[^/:?#\s]+:\d+(?:[/?#]|$)/;
+const SCHEMELESS_HOST_WITH_PORT = /^[^/:?#\s]+\.[^/:?#\s]+:(\d+)(?:[/?#]|$)/;
+const DEFAULT_HTTPS_PORT = '443';
 const MARKUP_START = /^\s*</;
-const UNDICI_TIMEOUT_NAMES = new Set(['ConnectTimeoutError', 'HeadersTimeoutError', 'BodyTimeoutError']);
-const UNDICI_TIMEOUT_CODES = new Set([
-  'UND_ERR_CONNECT_TIMEOUT',
-  'UND_ERR_HEADERS_TIMEOUT',
-  'UND_ERR_BODY_TIMEOUT',
-]);
+const UNDICI_RESPONSE_TIMEOUT_NAMES = new Set(['HeadersTimeoutError', 'BodyTimeoutError']);
+const UNDICI_RESPONSE_TIMEOUT_CODES = new Set(['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']);
+const NO_ANSWER_IN_TIME_MESSAGE = 'SAP SuccessFactors did not answer in time. Try again later.';
+const JSON_OBJECT_START = /^\s*\{/;
+
+const MAX_CODE_POINT = 0x10ffff;
+const SURROGATE_START = 0xd800;
+const SURROGATE_END = 0xdfff;
+const NAMED_ENTITIES: Record<string, string> = {
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
 
 const SUCCESSFACTORS_API_DOMAINS = [
   'successfactors.com',
@@ -466,7 +542,7 @@ const SUCCESSFACTORS_API_DOMAINS = [
 
 const STATUS_HINTS: Record<number, string> = {
   400: 'SAP SuccessFactors rejected the request.',
-  401: 'SAP SuccessFactors rejected the credentials. Check the connection fields; for a saved connection, reconnect it.',
+  401: 'SAP SuccessFactors rejected the credentials. Reconnect the connection; if it still fails, check its company ID, API key, user ID, private key and certificate.',
   403: 'The SuccessFactors API user lacks the permission for this request.',
   404: 'SAP SuccessFactors could not find the requested resource.',
   429: 'SAP SuccessFactors rate limit reached. Wait and try again.',

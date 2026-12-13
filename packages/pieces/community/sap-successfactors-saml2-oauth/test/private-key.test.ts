@@ -97,20 +97,28 @@ describe('successFactorsKeys.parsePrivateKey', () => {
   });
 });
 
-describe('successFactorsKeys.normalizeCertificate', () => {
-  const certificateBody = testHelpers.TEST_CERTIFICATE_PEM.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+describe('successFactorsKeys.normalizeCertificateForKey', () => {
+  const privateKey = successFactorsKeys.parsePrivateKey(keys.privateKeyPkcs8Pem);
+  const ownPem = testHelpers.createSelfSignedCertificatePem(keys.privateKeyPkcs8Pem);
+  const certificateBody = ownPem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '');
+  const normalize = (value: string | undefined): string | undefined =>
+    successFactorsKeys.normalizeCertificateForKey({ value, privateKey });
+
+  it('is the only certificate entry point', () => {
+    expect(successFactorsKeys).not.toHaveProperty('normalizeCertificate');
+  });
 
   it('returns undefined when no certificate is given', () => {
-    expect(successFactorsKeys.normalizeCertificate(undefined)).toBeUndefined();
-    expect(successFactorsKeys.normalizeCertificate('  ')).toBeUndefined();
+    expect(normalize(undefined)).toBeUndefined();
+    expect(normalize('  ')).toBeUndefined();
   });
 
   it('accepts a real PEM certificate and returns its Base64 DER body', () => {
-    expect(successFactorsKeys.normalizeCertificate(testHelpers.TEST_CERTIFICATE_PEM)).toBe(certificateBody);
+    expect(normalize(ownPem)).toBe(certificateBody);
   });
 
   it('accepts the bare Base64 body SAP asks for at registration', () => {
-    expect(successFactorsKeys.normalizeCertificate(certificateBody)).toBe(certificateBody);
+    expect(normalize(certificateBody)).toBe(certificateBody);
   });
 
   it.each([
@@ -118,7 +126,7 @@ describe('successFactorsKeys.normalizeCertificate', () => {
     ['\\r\\n', '\\r\\n'],
     ['\\r', '\\r'],
   ])('accepts a PEM certificate with escaped %s line breaks', (_label, escape) => {
-    expect(successFactorsKeys.normalizeCertificate(testHelpers.TEST_CERTIFICATE_PEM.replace(/\n/g, escape))).toBe(certificateBody);
+    expect(normalize(ownPem.replace(/\n/g, escape))).toBe(certificateBody);
   });
 
   it.each([
@@ -128,7 +136,7 @@ describe('successFactorsKeys.normalizeCertificate', () => {
     ['the SuccessFactors key###suffix export', Buffer.from(`${keys.privateKeyDerBase64}###ACME`, 'utf8').toString('base64')],
   ])('refuses %s and says it looks like a private key, without echoing it', (_label, value) => {
     try {
-      successFactorsKeys.normalizeCertificate(value);
+      normalize(value);
       expect.unreachable();
     } catch (error) {
       expect(String(error)).toContain('looks like a private key');
@@ -136,35 +144,26 @@ describe('successFactorsKeys.normalizeCertificate', () => {
     }
   });
 
-  it('matches the certificate to the private key', () => {
-    const privateKey = successFactorsKeys.parsePrivateKey(keys.privateKeyPkcs8Pem);
-    const own = testHelpers.createSelfSignedCertificatePem(keys.privateKeyPkcs8Pem);
+  it('refuses a valid certificate that belongs to another key', () => {
     const other = testHelpers.createSelfSignedCertificatePem(testHelpers.createRsaKeyPair().privateKeyPkcs8Pem);
-    expect(successFactorsKeys.normalizeCertificateForKey({ value: own, privateKey })).toBe(
-      own.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, ''),
-    );
-    expect(successFactorsKeys.normalizeCertificateForKey({ value: undefined, privateKey })).toBeUndefined();
-    expect(() => successFactorsKeys.normalizeCertificateForKey({ value: other, privateKey })).toThrow(
-      'X.509 Certificate does not belong to the Private Key',
-    );
+    expect(() => normalize(other)).toThrow('X.509 Certificate does not belong to the Private Key');
+    expect(() => normalize(testHelpers.TEST_CERTIFICATE_PEM)).toThrow('X.509 Certificate does not belong to the Private Key');
   });
 
   it('says the decoded "key###suffix" export looks like a private key', () => {
-    expect(() => successFactorsKeys.normalizeCertificate(`${keys.privateKeyDerBase64}###ACME`)).toThrow(
-      'looks like a private key',
-    );
+    expect(() => normalize(`${keys.privateKeyDerBase64}###ACME`)).toThrow('looks like a private key');
   });
 
   it('refuses random Base64 that is not a certificate', () => {
     const random = Buffer.from('this is not an X.509 certificate at all').toString('base64');
-    expect(() => successFactorsKeys.normalizeCertificate(random)).toThrow('not a valid X.509 certificate');
+    expect(() => normalize(random)).toThrow('not a valid X.509 certificate');
   });
 
   it('refuses the old fake MIIB body', () => {
-    expect(() => successFactorsKeys.normalizeCertificate('MIIBabc=')).toThrow('not a valid X.509 certificate');
+    expect(() => normalize('MIIBabc=')).toThrow('not a valid X.509 certificate');
   });
 
   it('rejects non-Base64 text', () => {
-    expect(() => successFactorsKeys.normalizeCertificate('not a cert!')).toThrow('X.509 Certificate');
+    expect(() => normalize('not a cert!')).toThrow('X.509 Certificate');
   });
 });

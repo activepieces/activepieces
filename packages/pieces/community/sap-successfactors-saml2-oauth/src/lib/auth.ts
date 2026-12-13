@@ -113,7 +113,7 @@ async function validateConnection(
       return {
         valid: false,
         error: successFactorsHttp.formatHttpFailure({
-          hint: REJECTED_CONNECTION_HINT,
+          hint: error.status === 403 ? FORBIDDEN_CONNECTION_HINT : REJECTED_CONNECTION_HINT,
           status: error.status,
           vendorMessage: error.vendorMessage,
         }),
@@ -128,6 +128,8 @@ const AUTH_REQUEST_TIMEOUT_MS = 25_000;
 const REJECTED_CONNECTION_STATUSES = new Set([400, 401, 403]);
 const REJECTED_CONNECTION_HINT =
   'SAP SuccessFactors rejected the connection. Check the company ID, API key, user ID, and that the private key matches the X.509 certificate registered for the OAuth client.';
+const FORBIDDEN_CONNECTION_HINT =
+  'SAP SuccessFactors refused access. Check that the API user has the OData API and user read permissions.';
 
 export const successFactorsAuth = PieceAuth.CustomAuth({
   displayName: 'SAP SuccessFactors (OAuth 2.0 SAML Bearer)',

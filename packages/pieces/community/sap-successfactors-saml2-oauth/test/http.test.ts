@@ -17,6 +17,9 @@ describe('successFactorsHttp.normalizeApiServerUrl', () => {
     ['https://api15.sapsf.cn', 'https://api15.sapsf.cn'],
     ['https://api-in10.hr.cloud.sap', 'https://api-in10.hr.cloud.sap'],
     ['https://api4preview.cert.sapsf.com', 'https://api4preview.cert.sapsf.com'],
+    ['api4.successfactors.com:443', API],
+    ['api4.successfactors.com:443/odata/v2', API],
+    ['https://api4.successfactors.com:443', API],
   ])('accepts %s', (value, expected) => {
     expect(successFactorsHttp.normalizeApiServerUrl(value)).toBe(expected);
   });
@@ -38,9 +41,9 @@ describe('successFactorsHttp.normalizeApiServerUrl', () => {
   });
 
   it.each([
-    'api4.successfactors.com:443',
-    'api4.successfactors.com:443/odata/v2',
     'api4.successfactors.com:8443',
+    'api4.successfactors.com:80/odata/v2',
+    'api4.successfactors.com:4430',
   ])('asks for https://<host> without the port in one message when a scheme-less host has a port: %s', (value) => {
     expect(() => successFactorsHttp.normalizeApiServerUrl(value)).toThrow(
       'API Server URL must not include a port. Enter it as https://<host> without the port, for example https://api4.successfactors.com.',
@@ -113,10 +116,13 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
 
   it.each([
     [1000, '1 second'],
-    [1499, '1 second'],
+    [1400, '1.4 seconds'],
+    [1499, '1.5 seconds'],
     [400, '400 milliseconds'],
     [1, '1 millisecond'],
-    [1600, '2 seconds'],
+    [1600, '1.6 seconds'],
+    [2000, '2 seconds'],
+    [2500, '2.5 seconds'],
   ])('words a %i ms timeout as %s', (timeoutMs, duration) => {
     const error = successFactorsHttp.toSuccessFactorsError({
       error: new DOMException('This operation was aborted', 'AbortError'),
@@ -125,22 +131,41 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
     expect(error.message).toBe(`SAP SuccessFactors did not answer within ${duration}. Try again later.`);
   });
 
+  it('says it could not connect for an undici connect timeout, without the request timeout', () => {
+    const byName = Object.assign(new Error('Connect Timeout Error'), { name: 'ConnectTimeoutError' });
+    const byCode = Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' });
+    for (const cause of [byName, byCode]) {
+      for (const timeoutMs of [0, 25_000]) {
+        const error = successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause }), timeoutMs });
+        expect(error.message).toBe(
+          'Could not connect to SAP SuccessFactors in time. Check the API Server URL and try again.',
+        );
+      }
+    }
+  });
+
   it.each([
-    ['ConnectTimeoutError', 'UND_ERR_CONNECT_TIMEOUT'],
     ['HeadersTimeoutError', 'UND_ERR_HEADERS_TIMEOUT'],
     ['BodyTimeoutError', 'UND_ERR_BODY_TIMEOUT'],
-  ])('maps the undici %s to the timeout message', (name, code) => {
+  ])('maps the undici %s to a timeout message without a number', (name, code) => {
     const byName = Object.assign(new Error('Timeout Error'), { name });
     const byCode = Object.assign(new Error('Timeout Error'), { code });
     for (const cause of [byName, byCode]) {
-      const error = successFactorsHttp.toSuccessFactorsError({ error: new TypeError('fetch failed', { cause }), timeoutMs: 0 });
+      const error = successFactorsHttp.toSuccessFactorsError({
+        error: new TypeError('fetch failed', { cause }),
+        timeoutMs: 400_000,
+      });
       expect(error.message).toBe('SAP SuccessFactors did not answer in time. Try again later.');
     }
-    const timed = successFactorsHttp.toSuccessFactorsError({
-      error: new TypeError('fetch failed', { cause: byName }),
+  });
+
+  it('names the request timeout only for its own abort, also when wrapped as a cause', () => {
+    const timeoutCause = new DOMException('The operation timed out', 'TimeoutError');
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new TypeError('fetch failed', { cause: timeoutCause }),
       timeoutMs: 15_000,
     });
-    expect(timed.message).toBe('SAP SuccessFactors did not answer within 15 seconds. Try again later.');
+    expect(error.message).toBe('SAP SuccessFactors did not answer within 15 seconds. Try again later.');
   });
 
   it('names the network cause of any other fetch failure, and nothing else', () => {
@@ -180,12 +205,65 @@ describe('successFactorsHttp.toSuccessFactorsError', () => {
     expect(xml.message).toBe('SAP SuccessFactors rejected the request. (HTTP 400) SuccessFactors says: COE_PROPERTY_NOT_FOUND Invalid property');
   });
 
-  it('gives a 401 advice that also fits a connection being created', () => {
+  it('decodes HTML and XML entities after stripping markup', () => {
+    const xml = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', {
+        status: 400,
+        responseBody: '<error><code>COE_BAD</code><message>Value must be &lt; 100 &amp; &gt; 0 for &apos;admin&apos; &#39;x&#39; &quot;y&quot;</message></error>',
+      }),
+    });
+    expect(xml.message).toBe(
+      'SAP SuccessFactors rejected the request. (HTTP 400) SuccessFactors says: COE_BAD Value must be < 100 & > 0 for \'admin\' \'x\' "y"',
+    );
+    const html = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', {
+        status: 503,
+        responseBody: '<html><body><p>Service&nbsp;&nbsp;Unavailable &#65;&#x42;&#X43; &amp;lt; &#xD800; &#1114112;</p></body></html>',
+      }),
+    });
+    expect(html.message).toBe(
+      'SAP SuccessFactors request failed. (HTTP 503) SuccessFactors says: Service Unavailable ABC &lt; &#xD800; &#1114112;',
+    );
+  });
+
+  it('reads the OData message from a JSON text body', () => {
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', {
+        status: 404,
+        responseBody: ' {"error":{"code":"COE_BAD","message":{"lang":"en-US","value":"Invalid property x"}}}',
+      }),
+    });
+    expect(error.message).toBe(
+      'SAP SuccessFactors could not find the requested resource. (HTTP 404) SuccessFactors says: Invalid property x (COE_BAD)',
+    );
+  });
+
+  it.each([
+    ['{not json', '{not json'],
+    ['{"other":1}', '{"other":1}'],
+  ])('falls back to the text of a JSON-looking body it cannot read: %s', (responseBody, expected) => {
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', { status: 400, responseBody }),
+    });
+    expect(error.message).toBe(`SAP SuccessFactors rejected the request. (HTTP 400) SuccessFactors says: ${expected}`);
+  });
+
+  it('keeps the vendor body on body, responseBody and status for the platform error details', () => {
+    const responseBody = { error: { code: 'COE_BAD', message: { value: 'Bad' }, innererror: { detail: 'x' } } };
+    const error = successFactorsHttp.toSuccessFactorsError({
+      error: new HttpError('[redacted]', { status: 400, responseBody }),
+    });
+    expect(error).toBeInstanceOf(successFactorsHttp.SuccessFactorsApiError);
+    expect(error).toMatchObject({ status: 400, body: responseBody, responseBody });
+  });
+
+  it('tells a run with a 401 to reconnect, then check the connection fields', () => {
     const error = successFactorsHttp.toSuccessFactorsError({
       error: new HttpError('[redacted]', { status: 401, responseBody: 'Invalid SAML assertion' }),
     });
-    expect(error.message).toContain('Check the connection fields; for a saved connection, reconnect it.');
-    expect(error.message).not.toContain('Reconnect the SAP SuccessFactors connection.');
+    expect(error.message).toBe(
+      'SAP SuccessFactors rejected the credentials. Reconnect the connection; if it still fails, check its company ID, API key, user ID, private key and certificate. (HTTP 401) SuccessFactors says: Invalid SAML assertion',
+    );
   });
 
   it('truncates a long vendor message by code points without a lone surrogate', () => {
