@@ -40,6 +40,10 @@ export const TableV2FieldOptionEntity = new EntitySchema<TableV2FieldOptionSchem
             where: '"deleted" IS NULL',
             synchronize: false,
         },
+        {
+            name: 'idx_table_v2_field_option_field_id',
+            columns: ['fieldId'],
+        },
     ],
     relations: {
         field: {
