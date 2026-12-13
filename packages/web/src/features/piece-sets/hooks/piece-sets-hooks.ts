@@ -38,6 +38,7 @@ export const pieceSetKeys = {
       limit ?? null,
       name ?? null,
     ] as const,
+  default: ['piece-sets', 'default'] as const,
   one: (id: string) => ['piece-sets', id] as const,
   project: (projectId: string) => ['piece-sets', 'project', projectId] as const,
   update: ['piece-sets', 'update'] as const,
@@ -77,11 +78,12 @@ export const pieceSetQueries = {
     return { ...query, projects };
   },
   useDefaultPieceSet: () => {
-    const query = usePieceSets({ limit: 100 });
-    return {
-      ...query,
-      data: query.data?.data.find((pieceSet) => pieceSet.isDefault),
-    };
+    const { platform } = platformHooks.useCurrentPlatform();
+    return useQuery({
+      queryKey: pieceSetKeys.default,
+      queryFn: () => pieceSetsApi.getDefault(),
+      enabled: platform.plan.managePiecesEnabled,
+    });
   },
   usePieceSet: (id: string) => {
     const { platform } = platformHooks.useCurrentPlatform();

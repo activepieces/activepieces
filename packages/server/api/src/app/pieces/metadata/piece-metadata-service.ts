@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil, LocalesEnum, PlatformId } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, assertNotNullOrUndefined, chunk, ErrorCode, isNil, LocalesEnum, PlatformId } from '@activepieces/core-utils'
 import { PieceMetadata, PieceMetadataModel, PieceMetadataModelSummary, PiecePackageInformation, pieceTranslation } from '@activepieces/pieces-framework'
 import { apVersionUtil } from '@activepieces/server-utils'
 import { ActionExistence, EXACT_VERSION_REGEX, FlowActionType, flowPieceUtil, flowStructureUtil, FlowTriggerType, FlowVersion, GetPieceUsageResponse, PackageType, PieceAudienceFilter, PieceCategory, PieceOrderBy, PiecePackage, PieceSortBy, PieceType, PieceUsageFlow, PrivatePiecePackage, PublicPiecePackage, SuggestionType } from '@activepieces/shared'
@@ -20,6 +20,7 @@ import { filterActionsByAudience, filterPieceBasedOnType, isNewerVersion, isSupp
 export const pieceRepos = repoFactory(PieceMetadataEntity)
 
 const NEW_OFFICIAL_PIECE_TTL_SECONDS = 60 * 60
+const FLOW_VERSION_CHUNK_SIZE = 50
 
 export const pieceMetadataService = (log: FastifyBaseLogger) => {
     return {
@@ -232,27 +233,37 @@ async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsin
         .limit(1)
 
     const candidates = await flowVersionRepo().createQueryBuilder('flow_version')
-        .innerJoinAndSelect('flow_version.flow', 'flow')
+        .innerJoin('flow_version.flow', 'flow')
+        .select('flow_version.id', 'id')
+        .addSelect('flow_version."flowId"', 'flowId')
+        .addSelect('flow_version."displayName"', 'displayName')
+        .addSelect('flow."projectId"', 'projectId')
+        .addSelect('flow."publishedVersionId"', 'publishedVersionId')
         .where('flow."projectId" IN (:...projectIds)', { projectIds })
-        .andWhere('flow_version.trigger::text LIKE :needle', { needle: `%"${pieceName}"%` })
+        .andWhere('flow_version.trigger::text LIKE :needle', { needle: `%"${escapeLikePattern(pieceName)}"%` })
         .andWhere(`(flow_version.id = flow."publishedVersionId" OR flow_version.id = (${latestVersionSubquery.getQuery()}))`)
-        .getMany()
+        .getRawMany<FlowVersionUsageCandidate>()
+    const componentNamesByVersionId = await findPieceComponentNamesByVersionId({
+        versionIds: candidates.map((candidate) => candidate.id),
+        pieceName,
+    })
 
     const flowsById = new Map<string, { displayName: string, projectId: string, published: boolean, actionNames: string[] }>()
-    for (const flowVersion of candidates) {
-        if (!flowPieceUtil.getUsedPieces(flowVersion.trigger).includes(pieceName)) {
+    for (const candidate of candidates) {
+        const actionNames = componentNamesByVersionId.get(candidate.id)
+        if (isNil(actionNames)) {
             continue
         }
-        const isPublishedVersion = flowVersion.id === flowVersion.flow.publishedVersionId
-        const existing = flowsById.get(flowVersion.flowId)
+        const isPublishedVersion = candidate.id === candidate.publishedVersionId
+        const existing = flowsById.get(candidate.flowId)
         if (!isNil(existing) && (existing.published || !isPublishedVersion)) {
             continue
         }
-        flowsById.set(flowVersion.flowId, {
-            displayName: flowVersion.displayName,
-            projectId: flowVersion.flow.projectId,
+        flowsById.set(candidate.flowId, {
+            displayName: candidate.displayName,
+            projectId: candidate.projectId,
             published: isPublishedVersion,
-            actionNames: getPieceComponentNamesInFlowVersion({ flowVersion, pieceName }),
+            actionNames,
         })
     }
     if (flowsById.size === 0) {
@@ -272,6 +283,26 @@ async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsin
         published: flow.published,
         actionNames: flow.actionNames,
     }))
+}
+
+async function findPieceComponentNamesByVersionId({ versionIds, pieceName }: { versionIds: string[], pieceName: string }): Promise<Map<string, string[]>> {
+    const componentNamesByVersionId = new Map<string, string[]>()
+    for (const versionIdsChunk of chunk(versionIds, FLOW_VERSION_CHUNK_SIZE)) {
+        const flowVersions = await flowVersionRepo().find({
+            where: { id: In(versionIdsChunk) },
+            select: { id: true, trigger: true },
+        })
+        for (const flowVersion of flowVersions) {
+            if (flowPieceUtil.getUsedPieces(flowVersion.trigger).includes(pieceName)) {
+                componentNamesByVersionId.set(flowVersion.id, getPieceComponentNamesInFlowVersion({ flowVersion, pieceName }))
+            }
+        }
+    }
+    return componentNamesByVersionId
+}
+
+function escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, (match) => `\\${match}`)
 }
 
 function getPieceComponentNamesInFlowVersion({ flowVersion, pieceName }: { flowVersion: Pick<FlowVersion, 'trigger'>, pieceName: string }): string[] {
@@ -722,6 +753,14 @@ type FindFlowsUsingPieceParams = {
     pieceName: string
     platformId: string
     log: FastifyBaseLogger
+}
+
+type FlowVersionUsageCandidate = {
+    id: string
+    flowId: string
+    displayName: string
+    projectId: string
+    publishedVersionId: string | null
 }
 
 type PieceParams = {

@@ -1,6 +1,5 @@
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
-import { LayoutListIcon } from 'lucide-react';
 import { matchPath } from 'react-router-dom';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
@@ -80,13 +79,6 @@ export function PlatformNav() {
           isActive: isPiecesListOrPiecePage,
         },
         {
-          to: '/platform/pieces/selector',
-          label: t('Piece selector'),
-          icon: LayoutListIcon,
-          locked: !platform.plan.managePiecesEnabled,
-          featureKey: PLATFORM_FEATURES.pieces.featureKey,
-        },
-        {
           to: '/platform/pieces/piece-sets',
           label: t('Piece sets'),
           icon: BoxIcon,
@@ -97,6 +89,15 @@ export function PlatformNav() {
           to: '/platform/connections',
           label: t('Connections'),
           icon: UnplugIcon,
+          subItems: [
+            { to: '/platform/connections', label: t('All'), end: true },
+            {
+              to: '/platform/connections/global',
+              label: t('Global Connections'),
+              locked: !platform.plan.globalConnectionsEnabled,
+              featureKey: PLATFORM_FEATURES.globalConnections.featureKey,
+            },
+          ],
         },
       ],
     },

@@ -389,9 +389,10 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
             queryBuilder.andWhere('app_connection."projectIds" && :projectIds::varchar[]', { projectIds })
         }
         if (!isNil(nameOrPieceName)) {
+            const search = `%${escapeLikePattern(nameOrPieceName)}%`
             queryBuilder.andWhere(new Brackets((where) => {
-                where.where('app_connection."displayName" ILIKE :search', { search: `%${nameOrPieceName}%` })
-                    .orWhere('app_connection."pieceName" ILIKE :search', { search: `%${nameOrPieceName}%` })
+                where.where('app_connection."displayName" ILIKE :search', { search })
+                    .orWhere('app_connection."pieceName" ILIKE :search', { search })
             }))
         }
         const { data, cursor } = await paginator.paginate(queryBuilder)
@@ -544,6 +545,10 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
     },
 
 })
+
+function escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, (match) => `\\${match}`)
+}
 
 const fetchProjectsForPlatform = async (projectIds: string[], platformId: string): Promise<Map<string, PlatformAppConnectionProjectInfo>> => {
     if (projectIds.length === 0) {

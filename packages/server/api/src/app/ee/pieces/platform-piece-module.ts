@@ -22,6 +22,7 @@ const customPieceModule: FastifyPluginAsyncZod = async (app) => {
 }
 
 const pieceUsageController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('preHandler', platformMustHaveFeatureEnabled((platform) => platform.plan.customPiecesEnabled || platform.plan.managePiecesEnabled))
     app.get('/:pieceName/usage', GetPieceUsageRequest, async (req): Promise<GetPieceUsageResponse> => {
         return pieceMetadataService(req.log).getUsage({
             pieceName: req.params.pieceName,

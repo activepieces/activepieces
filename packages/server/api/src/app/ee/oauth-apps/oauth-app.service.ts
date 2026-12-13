@@ -116,5 +116,13 @@ async function resolveEncryptedClientSecret({
             },
         })
     }
+    if (existingApp.clientId !== request.clientId) {
+        throw new ActivepiecesError({
+            code: ErrorCode.GENERIC_ERROR,
+            params: {
+                message: 'clientSecret is required when the clientId changes',
+            },
+        })
+    }
     return existingApp.clientSecret
 }

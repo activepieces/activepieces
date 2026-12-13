@@ -1,6 +1,6 @@
 import { ActivepiecesError, ErrorCode, isNil, PlatformId, ProjectId, tryCatch } from '@activepieces/core-utils'
 import { PieceMetadata, PieceMetadataModel } from '@activepieces/pieces-framework'
-import { safeHttp } from '@activepieces/server-utils'
+import { apVersionUtil, safeHttp } from '@activepieces/server-utils'
 import { AddPieceRequestBody, EngineResponse, EngineResponseStatus, EXACT_VERSION_REGEX, ExecuteExtractPieceMetadata, FileCompression, FileId, FileType, PackageType, PiecePackage, PieceType, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService } from '../file/file.service'
@@ -9,6 +9,7 @@ import { isToolSearchEnabled } from '../tool-search/tool-search-flag'
 import { toolSearchReindexJob } from '../tool-search/tool-search-reindex.job'
 import { userInteractionWatcher } from '../workers/user-interaction-watcher'
 import { pieceMetadataService } from './metadata/piece-metadata-service'
+import { isSupportedRelease } from './metadata/utils'
 
 export const pieceInstallService = (log: FastifyBaseLogger) => ({
     async installPiece(
@@ -21,6 +22,7 @@ export const pieceInstallService = (log: FastifyBaseLogger) => ({
                 ...piecePackage,
                 platformId,
             }, log)
+            assertSupportsCurrentRelease(pieceInformation)
             const archiveId = piecePackage.packageType === PackageType.ARCHIVE ? piecePackage.archiveId : undefined
             const { piece: savedPiece } = await pieceMetadataService(log).create({
                 pieceMetadata: {
@@ -105,6 +107,17 @@ async function resolveLatestNpmVersion(pieceName: string): Promise<string> {
         })
     }
     return version
+}
+
+function assertSupportsCurrentRelease(piece: PieceMetadata): void {
+    const currentRelease = apVersionUtil.getCurrentRelease()
+    if (isSupportedRelease(currentRelease, piece)) {
+        return
+    }
+    throw new ActivepiecesError({
+        code: ErrorCode.VALIDATION,
+        params: { message: `${piece.name}@${piece.version} does not support Activepieces ${currentRelease}. Enter a version that supports it.` },
+    })
 }
 
 const NPM_REGISTRY_URL = 'https://registry.npmjs.org'
