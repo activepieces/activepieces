@@ -2,7 +2,7 @@ import { apId, Permission, RoleType } from '@activepieces/core-utils'
 import { Flow, FlowStatus, FlowVersionState, PlatformRole, PrincipalType, Project, ProjectType, Table, UserIdentityProvider } from '@activepieces/shared'
 import { generateMockToken } from './auth'
 import { db } from './db'
-import { createMockFlow, createMockFlowVersion, createMockPieceTrigger, createMockProject, createMockProjectMember, createMockProjectRole, createMockRecord, createMockTable, mockBasicUser } from './mocks'
+import { createMockField, createMockFlow, createMockFlowVersion, createMockPieceTrigger, createMockProject, createMockProjectMember, createMockProjectRole, createMockRecord, createMockTable, mockBasicUser } from './mocks'
 import { TestContext } from './test-context'
 
 export const crossProjectFixtures = {
@@ -10,6 +10,7 @@ export const crossProjectFixtures = {
     saveFlow,
     saveTable,
     saveRecords,
+    saveFields,
     userToken,
 }
 
@@ -46,6 +47,10 @@ async function saveTable({ projectId, name }: SaveTableParams): Promise<Table> {
 async function saveRecords({ projectId, tableId, count }: SaveRecordsParams): Promise<void> {
     const records = Array.from({ length: count }, () => createMockRecord({ projectId, tableId }))
     await db.save('record', records)
+}
+
+async function saveFields({ projectId, tableId, fields }: SaveFieldsParams): Promise<void> {
+    await db.save('field', fields.map(({ name, position }) => ({ ...createMockField({ projectId, tableId }), name, position })))
 }
 
 async function userToken({ ctx, embedded, permissions, projectId }: UserTokenParams): Promise<string> {
@@ -98,6 +103,12 @@ type SaveRecordsParams = {
     projectId: string
     tableId: string
     count: number
+}
+
+type SaveFieldsParams = {
+    projectId: string
+    tableId: string
+    fields: { name: string, position: number }[]
 }
 
 type UserTokenParams = {

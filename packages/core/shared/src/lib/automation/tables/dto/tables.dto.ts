@@ -56,11 +56,13 @@ export const ListTablesRequest = z.object({
 
 export type ListTablesRequest = z.infer<typeof ListTablesRequest>
 
-export const TableWithRowCount = Table.extend({
+export const TableListItem = Table.extend({
     rowCount: z.number().optional(),
+    fieldCount: z.number().optional(),
+    fieldNames: z.array(z.string()).optional(),
 })
 
-export type TableWithRowCount = z.infer<typeof TableWithRowCount>
+export type TableListItem = z.infer<typeof TableListItem>
 
 export const CountTablesRequest = z.object({
     projectId: z.string(),

@@ -236,6 +236,28 @@ describe('GET /v1/tables without projectId', () => {
         expect(rows.find((row) => row.id === empty.id)?.rowCount).toBe(0)
     })
 
+    it('includes the field count and the first three field names in column order', async () => {
+        const ctx = await createTestContext(app)
+        const contacts = await crossProjectFixtures.saveTable({ projectId: ctx.project.id, name: 'Contacts' })
+        const blank = await crossProjectFixtures.saveTable({ projectId: ctx.project.id, name: 'Blank' })
+        await crossProjectFixtures.saveFields({
+            projectId: ctx.project.id,
+            tableId: contacts.id,
+            fields: [
+                { name: 'Notes', position: 3 },
+                { name: 'Email', position: 1 },
+                { name: 'Name', position: 0 },
+                { name: 'Status', position: 2 },
+            ],
+        })
+
+        const response = await ctx.get('/v1/tables')
+
+        const rows: { id: string, fieldCount: number, fieldNames: string[] }[] = response.json().data
+        expect(rows.find((row) => row.id === contacts.id)).toMatchObject({ fieldCount: 4, fieldNames: ['Name', 'Email', 'Status'] })
+        expect(rows.find((row) => row.id === blank.id)).toMatchObject({ fieldCount: 0, fieldNames: [] })
+    })
+
     it('keeps the name filter working', async () => {
         const ctx = await createTestContext(app)
         const invoices = await crossProjectFixtures.saveTable({ projectId: ctx.project.id, name: 'Invoices' })
@@ -283,6 +305,8 @@ describe('GET /v1/tables with projectId', () => {
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(idsOf(response.json().data)).toEqual(new Set([mine.id]))
         expect(response.json().data[0]).not.toHaveProperty('rowCount')
+        expect(response.json().data[0]).not.toHaveProperty('fieldCount')
+        expect(response.json().data[0]).not.toHaveProperty('fieldNames')
     })
 
     it('still works for an API key', async () => {
@@ -294,6 +318,7 @@ describe('GET /v1/tables with projectId', () => {
 
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(idsOf(response.json().data)).toEqual(new Set([mine.id]))
+        expect(Object.keys(response.json().data[0]).sort()).toEqual(Object.keys(mine).sort())
     })
 
     it('still refuses a project on another platform', async () => {

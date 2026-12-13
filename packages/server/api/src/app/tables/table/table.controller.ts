@@ -1,5 +1,5 @@
 import { ApId, isNil, Permission, SeekPage } from '@activepieces/core-utils'
-import { CountTablesRequest, CreateTableRequest, CreateTableWebhookRequest, ExportTableResponse, GitPushOperationType, ListTablesRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, SharedTemplate, Table, TableWithRowCount, UpdateTableRequest } from '@activepieces/shared'
+import { CountTablesRequest, CreateTableRequest, CreateTableWebhookRequest, ExportTableResponse, GitPushOperationType, ListTablesRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, SharedTemplate, Table, TableListItem, UpdateTableRequest } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -54,6 +54,7 @@ export const tablesController: FastifyPluginAsyncZod = async (fastify) => {
             folderId: request.query.folderId,
             folderIds: request.query.folderIds,
             includeRowCount: isCrossProject,
+            includeFieldSummary: isCrossProject,
             sortBy: request.query.sortBy,
             order: request.query.order,
         })
@@ -176,10 +177,10 @@ const GetTablesRequest = {
     schema: {
         tags: ['tables'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'List tables. Without projectId, lists tables with row counts from every project the signed-in user can read (non-embedded users only).',
+        description: 'List tables. Without projectId, lists tables with row counts, field counts and the first field names from every project the signed-in user can read (non-embedded users only).',
         querystring: ListTablesRequest,
         response: {
-            [StatusCodes.OK]: SeekPage(TableWithRowCount),
+            [StatusCodes.OK]: SeekPage(TableListItem),
         },
     },
 }
