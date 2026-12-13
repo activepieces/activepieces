@@ -61,7 +61,7 @@ async function asLoaded({ version }: { version: FlowVersion }): Promise<FlowVers
     if (version.schemaVersion === LATEST_FLOW_SCHEMA_VERSION) {
         return version
     }
-    const { data: migrated, error } = await tryCatch(() => flowMigrations.preview(version))
+    const { data: migrated, error } = await tryCatch(() => flowMigrations.preview({ ...version, schemaVersion: version.schemaVersion ?? undefined }))
     if (error === null) {
         return migrated
     }
