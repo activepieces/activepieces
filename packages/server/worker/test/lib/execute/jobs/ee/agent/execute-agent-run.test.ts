@@ -165,11 +165,12 @@ describe('stepResultFrom — structured output reaches the flow', () => {
         expect(result.structuredOutput).toEqual({ sentiment: 'positive', score: 8 })
     })
 
-    it('carries it even when the run failed, so a later step is not left guessing', () => {
+    it('carries it even when the run failed, and lets the flow continue since later steps have what they need', () => {
         const result = stepResultFrom({ prompt: 'summarise', uiParts: [], timestamp: at, tools: [], structuredOutput: { score: 1 }, failure: 'ran out of room' })
 
         expect(result.structuredOutput).toEqual({ score: 1 })
         expect(result.status).toBe('FAILED')
+        expect(result).not.toHaveProperty('failure')
     })
 
     it('omits the key entirely when the step configured no fields', () => {
