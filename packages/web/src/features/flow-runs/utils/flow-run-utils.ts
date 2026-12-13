@@ -86,6 +86,9 @@ export const flowRunUtils = {
       ? flowRunUtils.findLastStepWithStatus(run.status, run.steps)
       : null;
     const result = { ...currentLoopsState };
+    const firstFailure = run.steps
+      ? flowRunUtils.findFirstFailure(run.steps)
+      : null;
 
     Object.entries(loopsOutputs).forEach(([loopName, loopOutput]) => {
       const doesLoopIncludeLatestStep =
@@ -103,9 +106,47 @@ export const flowRunUtils = {
         result[loopName] = loopOutput.output.iterations.length - 1;
         return;
       }
-      result[loopName] = currentLoopsState[loopName] ?? 0;
+      result[loopName] =
+        currentLoopsState[loopName] ??
+        firstFailure?.loopsIndexes[loopName] ??
+        0;
     });
     return result;
+  },
+  findFirstFailure(steps: Record<string, StepOutput>): StepFailure | null {
+    for (const [stepName, stepOutput] of Object.entries(steps)) {
+      if (stepOutput.type === FlowActionType.LOOP_ON_ITEMS) {
+        const iterations = stepOutput.output?.iterations ?? [];
+        for (const [index, iteration] of iterations.entries()) {
+          const failure = flowRunUtils.findFirstFailure(iteration);
+          if (!isNil(failure)) {
+            return {
+              stepName: failure.stepName,
+              loopsIndexes: { [stepName]: index, ...failure.loopsIndexes },
+            };
+          }
+        }
+      }
+      if (stepOutput.status === StepOutputStatus.FAILED) {
+        return { stepName, loopsIndexes: {} };
+      }
+    }
+    return null;
+  },
+  countFailedIterations(steps: Record<string, StepOutput>): number {
+    return Object.values(steps).reduce((count, stepOutput) => {
+      if (stepOutput.type !== FlowActionType.LOOP_ON_ITEMS) {
+        return count;
+      }
+      const iterations = stepOutput.output?.iterations ?? [];
+      return iterations.reduce(
+        (iterationsCount, iteration) =>
+          iterationsCount +
+          (hasOwnFailedStep(iteration) ? 1 : 0) +
+          flowRunUtils.countFailedIterations(iteration),
+        count,
+      );
+    }, 0);
   },
   snapLoopsToLatestIteration(
     run: FlowRun,
@@ -218,4 +259,17 @@ export const flowRunUtils = {
     }
     return null;
   },
+};
+
+function hasOwnFailedStep(steps: Record<string, StepOutput>): boolean {
+  return Object.values(steps).some(
+    (stepOutput) =>
+      stepOutput.type !== FlowActionType.LOOP_ON_ITEMS &&
+      stepOutput.status === StepOutputStatus.FAILED,
+  );
+}
+
+type StepFailure = {
+  stepName: string;
+  loopsIndexes: Record<string, number>;
 };
