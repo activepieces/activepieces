@@ -1,5 +1,6 @@
 {
   "Sales engagement platform for managing prospects and adding them to outreach cadences.": "Sales engagement platform for managing prospects and adding them to outreach cadences.",
+  "Connection": "Connection",
   "Username / Email": "Username / Email",
   "API Key": "API Key",
   "The Klenty username or email used in the API URL path (for example: you@company.com).": "The Klenty username or email used in the API URL path (for example: you@company.com).",
@@ -71,6 +72,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Key": "Key",
+  "Value": "Value",
   "Request": "Request",
   "Data to send": "Data to send"
 }

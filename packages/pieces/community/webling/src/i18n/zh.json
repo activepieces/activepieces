@@ -10,5 +10,5 @@
   "New or Updated Event": "新建或更新事件",
   "On Changed Data": "在更改数据时",
   "Triggers when an event is added or updated.": "事件添加或更新时触发.",
-  "Triggers when anything was added, updated or deleted since last request.": "自上次请求以来添加、更新或删除任何内容时触发。"
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "当自上次检查以来，记录被添加、更新或删除，或者字段定义或设置发生更改时触发。没有更改的检查不会触发。"
 }

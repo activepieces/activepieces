@@ -1,5 +1,6 @@
 {
   "Create and manage bills and collections with Billplz API": "Create and manage bills and collections with Billplz API",
+  "API Secret Key": "API 密鑰",
   "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.": "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.",
   "Create Bill": "Create Bill",
   "Get Bill": "Get Bill",
