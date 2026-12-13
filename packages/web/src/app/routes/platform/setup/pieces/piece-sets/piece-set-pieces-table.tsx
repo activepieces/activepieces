@@ -6,7 +6,14 @@ import {
   UpdatePieceSetRequestBody,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Ban, Package, Plus, SearchX, SlidersHorizontal } from 'lucide-react';
+import {
+  Ban,
+  LucideIcon,
+  Package,
+  Plus,
+  SearchX,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import {
@@ -83,10 +90,10 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
     [pieceSet, pieces],
   );
 
-  const tabs: { value: PieceSetTab; label: string }[] = [
-    { value: 'allowed', label: t('Allowed') },
-    { value: 'limited', label: t('Limited actions') },
-    { value: 'blocked', label: t('Blocked') },
+  const tabs: { value: PieceSetTab; label: string; icon: LucideIcon }[] = [
+    { value: 'allowed', label: t('Allowed'), icon: Package },
+    { value: 'limited', label: t('Limited actions'), icon: SlidersHorizontal },
+    { value: 'blocked', label: t('Blocked'), icon: Ban },
   ];
 
   const managingPieceDisplayName =
@@ -119,6 +126,7 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
                 data-testid={`piece-set-tab-${tab.value}`}
                 className="h-12 gap-2 px-0.5 text-gray-11"
               >
+                <tab.icon className="size-4" />
                 {tab.label}
                 <span className="text-xs text-gray-11">
                   {groups[tab.value].length}
