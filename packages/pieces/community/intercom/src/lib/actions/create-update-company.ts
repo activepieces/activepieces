@@ -24,7 +24,7 @@ export const createOrUpdateCompanyAction = createAction({
 		companyId: Property.ShortText({
 			displayName: 'Company ID',
 			description:
-				'Your own ID for the company. Enter it, a name, or both. It cannot be changed later.',
+				'Your own ID. Enter it, a name, or both. Cannot be changed later.',
 			required: false,
 		}),
 		name: Property.ShortText({
@@ -81,14 +81,7 @@ export const createOrUpdateCompanyAction = createAction({
 			display: 'section',
 			label: 'Profile',
 			icon: 'sliders',
-			props: ['plan', 'industry', 'size', 'monthlySpend', 'website', 'remoteCreatedAt'],
-		},
-		{
-			key: 'customAttributes',
-			display: 'section',
-			label: 'Custom Attributes',
-			icon: 'code',
-			props: ['customAttributes'],
+			props: ['plan', 'industry', 'size', 'monthlySpend', 'website', 'remoteCreatedAt', 'customAttributes'],
 		},
 	],
 	outputSchema: companyOutputSchema,

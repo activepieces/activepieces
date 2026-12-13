@@ -10,7 +10,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
 
-- **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false. Empty text fields are no longer sent either.
+- **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false.
 - **Create or Update Lead** sends **Unsubscribe from Emails** only when it is on. Leaving it off no longer subscribes the lead again.
 - **Add/Remove Tag on Company** fails with a clear error when you remove a tag that does not exist, instead of creating it first.
 - **Note Added to Conversation** matches the keyword as a whole word even next to punctuation, so `urgent,` and `urgent.` now match `urgent`, and a keyword with spaces can match.
