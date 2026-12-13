@@ -3570,6 +3570,8 @@
   "Credits tiers": "Credits-tier",
   "Uses credits": "Gebruikt credits",
   "Your tiers": "Je niveaus",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "{model} · runs on {keyName}": "{model} · draait op {keyName}",
   "{input} in, {output} out per 1M": "{input} in, {output} uit per 1M",
   "{main}, then {others} if it fails": "{main}, daarna {others} als het mislukt",

@@ -3571,6 +3571,8 @@
   "Uses credits": "使用点数",
   "Your tiers": "你的等级",
   "{model} · runs on {keyName}": "{model} · 运行于 {keyName}",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "{input} in, {output} out per 1M": "每 1M 的 {input} 输入，{output} 输出",
   "{main}, then {others} if it fails": "{main}，如果失败则使用 {others}",
   "Unavailable model": "不可用的模型",
