@@ -106,13 +106,19 @@ function main(): void {
 
 const GENERATED_NOTE = '{/* Generated from install/reference/breaking-changes/entries by tools/scripts/breaking-changes-render.ts. Edit the entry files, not this page. */}'
 
+const UPGRADE_GUIDE_INTRO = `To see which of these apply to your instance, open the Upgrades page (**Platform Admin → Operations → Upgrades**, Enterprise edition). It checks your instance against every release between yours and the target.
+
+For the upgrade itself (backup, commands for each install method, the way back), see [Upgrading](/install/configure-operate/upgrading).`
+
 const PUBLISHED_PREAMBLE = `---
 title: "Breaking Changes"
 description: "This list shows all versions that include breaking changes and how to upgrade."
 icon: "hammer"
 ---
 
-${GENERATED_NOTE}`
+${GENERATED_NOTE}
+
+${UPGRADE_GUIDE_INTRO}`
 
 const UNRELEASED_PREAMBLE = `---
 title: "Unreleased breaking changes"
