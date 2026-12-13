@@ -10,6 +10,7 @@ import {
   UpgradeFindingLevel,
   UpgradeInstallMethod,
   UpgradeItemStatus,
+  UpgradePieceMoveGroup,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -221,6 +222,45 @@ describe('upgradesUtils database changes', () => {
 
     expect(order({ breaking: ['DropOldColumn1700000000000'] })).toEqual(['may-fail', 'database-changes', 'behavior', 'removed']);
     expect(order({ breaking: [] })).toEqual(['may-fail', 'behavior', 'removed', 'database-changes']);
+  });
+});
+
+describe('piece migrations in Before you upgrade', () => {
+  it('ranks a move onto a version missing from the catalogue with the blockers, and a passed check last', () => {
+    const blocking = pieceMigrations({ groups: [group({ piece: SHEETS, targetInCatalogue: false })] });
+    const report = buildReport({
+      items: [
+        item({ itemId: 'matched-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        blocking,
+      ],
+    });
+    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    const sections = upgradesUtils.reportSections({ report, breakingChanges });
+
+    expect(breakingChanges.map((breakingChange) => breakingChange.itemId)).toEqual(['matched-behavior']);
+    expect(sections.before.map((row) => [row.kind, row.kind === BeforeRowKind.MIGRATIONS ? null : row.item.itemId])).toEqual([
+      [BeforeRowKind.PIECE_MIGRATIONS, 'built-in/piece-migrations'],
+      [BeforeRowKind.BREAKING_CHANGE, 'matched-behavior'],
+    ]);
+    expect(upgradesUtils.beforeRowImpact({ row: sections.before[0] })).toBe(BreakingChangeImpact.BLOCKS_UPGRADE);
+    expect(upgradesUtils.isOpenAction({ row: sections.before[0] })).toBe(true);
+
+    const passed = { kind: BeforeRowKind.PIECE_MIGRATIONS as const, item: pieceMigrations({ groups: [] }) };
+    expect(upgradesUtils.beforeRowImpact({ row: passed })).toBeUndefined();
+    expect(upgradesUtils.isOpenAction({ row: passed })).toBe(false);
+  });
+
+  it('summarises steps, flows and pieces, and counts the targets missing from the catalogue', () => {
+    const moves = pieceMigrations({ groups: [group({ piece: SHEETS, targetInCatalogue: false }), group({ piece: SHEETS, from: '0.21.3' }), group({ piece: DRIVE })] }).pieceMoves;
+
+    expect(upgradesUtils.pieceMovesSummary({ moves })).toEqual({ steps: 7, flows: 4, pieces: 2, missingTargets: 1 });
+    expect(upgradesUtils.pieceMovesSummary({ moves: undefined })).toEqual({ steps: 0, flows: 0, pieces: 0, missingTargets: 0 });
+  });
+
+  it('names a piece by its catalogue name, or by its package when the catalogue has none', () => {
+    expect(upgradesUtils.pieceName({ group: group({ piece: SHEETS, pieceDisplayName: 'Google Sheets' }) })).toBe('Google Sheets');
+    expect(upgradesUtils.pieceName({ group: group({ piece: DRIVE }) })).toBe('google drive');
   });
 });
 
@@ -526,6 +566,33 @@ function migrations({ release, breaking }: { release: string; breaking: string[]
   };
 }
 
+function pieceMigrations({ groups }: { groups: UpgradePieceMoveGroup[] }): UpgradeReportItem {
+  const blocks = groups.some((candidate) => !candidate.targetInCatalogue);
+  return {
+    itemId: 'built-in/piece-migrations',
+    release: '0.96.0',
+    title: 'Piece migrations',
+    impact: blocks ? BreakingChangeImpact.BLOCKS_UPGRADE : BreakingChangeImpact.BEHAVIOR_CHANGES,
+    status: groups.length === 0 ? UpgradeReportItemStatus.PASS : UpgradeReportItemStatus.AFFECTED,
+    pieceMoves: { stepCount: 7, flowCount: 4, groups },
+    findings: [],
+  };
+}
+
+function group({ piece, from = '0.21.4', targetInCatalogue = true, pieceDisplayName }: { piece: string; from?: string; targetInCatalogue?: boolean; pieceDisplayName?: string }): UpgradePieceMoveGroup {
+  return {
+    piece,
+    ...(pieceDisplayName ? { pieceDisplayName } : {}),
+    from,
+    to: '0.21.5',
+    release: '0.96.0',
+    targetInCatalogue,
+    stepCount: 2,
+    flowCount: 2,
+    steps: [],
+  };
+}
+
 function finding({ subject, level = UpgradeFindingLevel.AFFECTED }: { subject: UpgradeFinding['subject']; level?: UpgradeFindingLevel }): UpgradeFinding {
   return { itemId: 'breaking-change', checkId: 'check', level, subject, detail: 'detail' };
 }
@@ -535,6 +602,8 @@ function release({ tag, kind = ReleaseKind.MINOR }: { tag: string; kind?: Releas
 }
 
 const RUNNING = '0.95.0';
+const SHEETS = '@activepieces/piece-google-sheets';
+const DRIVE = '@activepieces/piece-google-drive';
 const DIGEST = `sha256:${'c'.repeat(64)}`;
 
 const HEALTH: GetSystemHealthChecksResponse = {
