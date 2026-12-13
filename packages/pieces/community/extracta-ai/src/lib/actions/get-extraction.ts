@@ -37,6 +37,17 @@ export const getExtraction = createAction({
             children: [
               { key: 'type', label: 'Type' },
               { key: 'example', label: 'Example' },
+              {
+                key: 'properties',
+                label: 'Properties',
+                labelKey: 'key',
+                listItems: [
+                  { key: 'key', label: 'Key' },
+                  { key: 'description', label: 'Description' },
+                  { key: 'type', label: 'Type' },
+                  { key: 'example', label: 'Example' },
+                ],
+              },
             ],
           },
           {

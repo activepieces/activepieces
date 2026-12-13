@@ -107,6 +107,8 @@ describe('file type', () => {
     expect(nameOf({ filename: 'scan..', base64: PDF_BASE64 })).toBe('scan.pdf');
     expect(nameOf({ filename: 'invoice.v2', base64: PDF_BASE64 })).toBe('invoice.v2.pdf');
     expect(nameOf({ filename: 'photo.jpeg', extension: 'jpg', base64: PDF_BASE64 })).toBe('photo.jpeg');
+    expect(nameOf({ filename: 'scan.pdf.', base64: PDF_BASE64 })).toBe('scan.pdf');
+    expect(nameOf({ filename: '.pdf', base64: PDF_BASE64 })).toBe('file.pdf');
   });
 
   it('does not take text starting with BM for a bitmap, and reads BigTIFF', () => {

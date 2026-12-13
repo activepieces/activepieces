@@ -128,9 +128,9 @@ function resolveFileType(file: UploadFileInput): { extension: string; mimeType: 
 function withExtension({ filename, extension }: { filename: string; extension: string }): string {
   const trimmed = filename.replace(/\.+$/, '');
   const dot = trimmed.lastIndexOf('.');
-  const suffix = dot > 0 ? trimmed.slice(dot + 1).toLowerCase() : '';
-  if (Object.hasOwn(MIME_TYPES, suffix) && trimmed === filename) {
-    return filename;
+  const suffix = dot >= 0 ? trimmed.slice(dot + 1).toLowerCase() : '';
+  if (Object.hasOwn(MIME_TYPES, suffix)) {
+    return dot === 0 ? `file${trimmed}` : trimmed;
   }
   const stem = suffix === 'bin' || suffix === 'octet-stream' ? trimmed.slice(0, dot) : trimmed;
   return `${stem || 'file'}.${extension}`;
