@@ -263,7 +263,7 @@ function parseTimezone(value: unknown): string | undefined {
   if (zone === '') {
     return undefined;
   }
-  const invalid = new Error(`Timezone "${zone}" is not a valid time zone name, such as "Europe/London".`);
+  const invalid = new Error(`Timezone "${zone}" is not a valid IANA time zone name, such as "Europe/London".`);
   if (/^[+-]\d/.test(zone) || /^(UTC|GMT)\s*[+-]/i.test(zone)) {
     throw invalid;
   }
@@ -272,7 +272,8 @@ function parseTimezone(value: unknown): string | undefined {
   } catch {
     throw invalid;
   }
-  return zone;
+  const lower = zone.toLowerCase();
+  return [...Intl.supportedValuesOf('timeZone'), 'UTC'].find((name) => name.toLowerCase() === lower) ?? zone;
 }
 
 function toZoneWallClock({ value, zone }: { value: string; zone: string }): string {

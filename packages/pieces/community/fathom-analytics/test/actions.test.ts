@@ -162,7 +162,7 @@ describe('actions', () => {
     expect(query.get('timezone')).toBe('America/New_York');
     expect(query.get('date_from')).toBe('2023-12-31 23:30:00');
     expect(query.get('date_to')).toBe('2023-12-31 23:30:00');
-    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: 'Europe/Londn', date_from: '2024-01-01T10:00:00Z' } })).rejects.toThrow(/not a valid time zone/);
+    await expect(run({ action: getAggregation, propsValue: { entity: 'pageview', entity_id: 'S', aggregates: ['visits'], timezone: 'Europe/Londn', date_from: '2024-01-01T10:00:00Z' } })).rejects.toThrow(/not a valid IANA time zone/);
   });
 
   it('rejects impossible dates and times before any request', async () => {

@@ -143,10 +143,12 @@ describe('fathomInput', () => {
     expect(() => fathomInput.parseFilters({ property: 'pathname' })).toThrow(/must be an array/);
     expect(fathomInput.parseFilters({})).toBeUndefined();
     expect(fathomInput.parseTimezone(' Europe/London ')).toBe('Europe/London');
-    expect(() => fathomInput.parseTimezone('Mars/Base')).toThrow(/not a valid time zone/);
-    expect(() => fathomInput.parseTimezone('+05:00')).toThrow(/not a valid time zone/);
-    expect(fathomInput.parseTimezone('EST')).toBe('EST');
-    expect(() => fathomInput.parseTimezone('GMT+2')).toThrow(/not a valid time zone/);
+    expect(() => fathomInput.parseTimezone('Mars/Base')).toThrow(/not a valid IANA time zone/);
+    expect(() => fathomInput.parseTimezone('+05:00')).toThrow(/not a valid IANA time zone/);
+    expect(fathomInput.parseTimezone('europe/london')).toBe('Europe/London');
+    expect(fathomInput.parseTimezone('utc')).toBe('UTC');
+    expect(fathomInput.parseTimezone('Asia/Kolkata')).toBe('Asia/Kolkata');
+    expect(() => fathomInput.parseTimezone('GMT+2')).toThrow(/not a valid IANA time zone/);
     expect(fathomInput.parseFilters('null')).toBeUndefined();
     expect(fathomInput.parseLimit({ value: '10.0', max: 1000, label: 'Limit' })).toBe('10');
     expect(fathomInput.parseFilters('{}')).toBeUndefined();
