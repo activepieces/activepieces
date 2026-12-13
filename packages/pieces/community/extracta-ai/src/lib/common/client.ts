@@ -295,7 +295,7 @@ function toFieldDefinition(row: unknown): unknown {
   if (!isRecord(row)) {
     return row;
   }
-  const rawType = readText(row['type']) ?? 'string';
+  const rawType = readText(row['type'])?.toLowerCase() ?? 'string';
   const base = { key: row['key'], description: row['description'], example: row['example'] };
   if (rawType === 'array_string') {
     return { ...base, type: 'array', items: { type: 'string', example: readText(row['example']) ?? 'example' } };

@@ -116,6 +116,10 @@ describe('file type', () => {
     expect(extractaHelpers.mimeTypeFor({ filename: 'scan', base64: Buffer.from([0x49, 0x49, 0x2b, 0x00, 0x08, 0x00]).toString('base64') })).toBe('image/tiff');
   });
 
+  it('reads Extract File Data row types in any letter case', () => {
+    expect(extractaHelpers.toFieldDefinition({ key: 'a', description: 'd', type: 'Object', objectProperties: [{ key: 'b', description: 'd', type: 'string', example: 'x' }] })).toMatchObject({ type: 'object', properties: [{ key: 'b' }] });
+  });
+
   it('refuses a nameless file whose content is not a supported type', () => {
     expect(() => extractaHelpers.mimeTypeFor({ filename: 'unknown', base64: Buffer.from('hello').toString('base64') })).toThrow('does not support');
   });
