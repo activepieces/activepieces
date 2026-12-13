@@ -30,6 +30,10 @@ export const TableV2WebhookEntity = new EntitySchema<TableV2WebhookSchema>({
             name: 'idx_table_v2_webhook_flow_id',
             columns: ['flowId'],
         },
+        {
+            name: 'idx_table_v2_webhook_table_id',
+            columns: ['tableId'],
+        },
     ],
     relations: {
         table: {
