@@ -184,9 +184,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const isLastAllowedStep = !isNil(stepCeiling) && steps.length >= stepCeiling - 1
             const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
             const forcesCompletion = isLastAllowedStep && reportsStructuredOutput
-            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep
-                ? (forcesCompletion ? { type: 'tool', toolName: TASK_COMPLETION_TOOL_NAME } : 'none')
-                : undefined
+            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep && !forcesCompletion ? 'none' : undefined
             const disableThinking = isFirstStep || phaseState.phase === 'discovery' || forcesCompletion
             const stepModel = isFirstStep && !isNil(fast) ? fast : current()
             const usesFastModel = stepModel !== current()
