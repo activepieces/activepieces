@@ -21,15 +21,39 @@ async function run({ platformId, target, entries, pieceSteps }: BuiltInUpgradeCh
     if (moves.length === 0) {
         return []
     }
-    const pieces = [...new Set(moves.map((move) => move.piece))].sort()
-    const steps = await cachedSteps({ platformId, pieces, cache: pieceSteps })
-    const moved = steps.flatMap((step) => {
-        const result = destinationOf({ step, moves })
-        return isNil(result) ? [] : [{ step, ...result }]
+    const pieces = new Set(moves.map((move) => move.piece))
+    const scanned = await (pieceSteps ?? scanOnce({ platformId, entries }))()
+    const moved = oncePerStep({
+        moved: scanned.filter((step) => pieces.has(step.pieceName)).flatMap((step) => {
+            const result = destinationOf({ step, moves })
+            return isNil(result) ? [] : [{ step, ...result }]
+        }),
     })
-    const catalogue = await catalogueOf({ platformId, pieces })
+    const catalogue = await catalogueOf({ platformId, pieces: [...pieces].sort() })
     const groups = groupsOf({ moved, catalogue })
     return [itemFor({ target, groups, flowCount: new Set(moved.map((entry) => entry.step.flowId)).size })]
+}
+
+function scanOnce({ platformId, entries }: { platformId: string, entries: ReleaseFeedEntry[] }): PieceStepScan {
+    let scan: Promise<PieceStep[]> | null = null
+    return () => {
+        if (isNil(scan)) {
+            scan = stepsUsing({ platformId, pieces: new Set(movesOf({ entries }).map((move) => move.piece)) })
+        }
+        return scan
+    }
+}
+
+function oncePerStep({ moved }: { moved: MovedStep[] }): MovedStep[] {
+    const byStep = new Map<string, MovedStep[]>()
+    for (const entry of moved) {
+        const key = `${entry.step.flowId} ${entry.step.stepName} ${entry.step.pieceName}`
+        byStep.set(key, [...(byStep.get(key) ?? []), entry])
+    }
+    return [...byStep.values()].flatMap((entries) => {
+        const primary = entries.find((entry) => entry.step.state === UpgradePieceMoveState.PUBLISHED) ?? entries[0]
+        return entries.map((entry) => ({ ...entry, step: { ...entry.step, pieceVersion: primary.step.pieceVersion }, to: primary.to, release: primary.release }))
+    })
 }
 
 function movesOf({ entries }: { entries: ReleaseFeedEntry[] }): ReleaseMove[] {
@@ -56,17 +80,6 @@ function movesStep({ step, move, version }: { step: PieceStep, move: ReleaseMove
 
 function exactVersion({ version }: { version: string }): string | null {
     return semver.valid(version) ?? semver.coerce(version)?.version ?? null
-}
-
-async function cachedSteps({ platformId, pieces, cache }: { platformId: string, pieces: string[], cache: Map<string, Promise<PieceStep[]>> | undefined }): Promise<PieceStep[]> {
-    const key = pieces.join(' ')
-    const cached = cache?.get(key)
-    if (!isNil(cached)) {
-        return cached
-    }
-    const read = stepsUsing({ platformId, pieces: new Set(pieces) })
-    cache?.set(key, read)
-    return read
 }
 
 async function stepsUsing({ platformId, pieces }: { platformId: string, pieces: Set<string> }): Promise<PieceStep[]> {
@@ -199,7 +212,9 @@ const MAX_STEPS_PER_GROUP = 100
 
 const STATE_ORDER = [UpgradePieceMoveState.PUBLISHED, UpgradePieceMoveState.DRAFT]
 
-export const pieceMigrationsCheck = { id: BuiltInUpgradeCheckId.PIECE_MIGRATIONS, run, destinationOf, MAX_STEPS_PER_GROUP }
+export const pieceMigrationsCheck = { id: BuiltInUpgradeCheckId.PIECE_MIGRATIONS, run, scanOnce, destinationOf, MAX_STEPS_PER_GROUP }
+
+export type PieceStepScan = () => Promise<PieceStep[]>
 
 export type PieceStep = {
     kind: 'action' | 'trigger'
