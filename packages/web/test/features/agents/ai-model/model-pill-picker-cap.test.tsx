@@ -1,11 +1,11 @@
 /**
  * @vitest-environment jsdom
  */
-/* eslint-disable no-var, testing-library/no-unnecessary-act */
+/* eslint-disable testing-library/no-unnecessary-act */
 import { Check } from 'lucide-react';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('i18next', () => ({
   t: (key: string, params?: { count?: number }) =>
@@ -14,20 +14,17 @@ vi.mock('i18next', () => ({
 
 import { ModelPillPicker } from '@/features/agents/ai-model/model-pill-picker';
 
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean;
-}
-
-Element.prototype.scrollIntoView = () => undefined;
-globalThis.ResizeObserver = class {
+class ResizeObserverStub implements ResizeObserver {
   observe() {}
   unobserve() {}
   disconnect() {}
-} as never;
-if (!globalThis.PointerEvent) {
-  globalThis.PointerEvent = MouseEvent as never;
 }
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = () => undefined;
+  vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+});
 
 const row = (id: string, selected: boolean) => ({
   id,
@@ -49,6 +46,7 @@ const roots: Root[] = [];
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()));
   document.body.innerHTML = '';
+  vi.unstubAllGlobals();
 });
 
 function renderPicker({
@@ -81,12 +79,12 @@ function renderPicker({
     );
   });
   act(() => {
-    document
-      .querySelector<HTMLElement>('[data-testid="model-picker-trigger"]')
-      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    triggerEl()?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
 }
 
+const triggerEl = () =>
+  document.querySelector<HTMLElement>('[data-testid="model-picker-trigger"]');
 const modelRows = () =>
   document.querySelectorAll('[data-row-id^="model-"]').length;
 const showAllRow = () =>
@@ -118,5 +116,22 @@ describe('ModelPillPicker with many models', () => {
     renderPicker({ count: 30, selected: 0 });
     expect(modelRows()).toBe(30);
     expect(showAllRow()).toBeNull();
+  });
+
+  it('caps the list again after the picker is closed and reopened', () => {
+    renderPicker({ count: 100, selected: 0 });
+    act(() => {
+      showAllRow()?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(modelRows()).toBe(100);
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    act(() => {
+      triggerEl()?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(modelRows()).toBe(30);
   });
 });
