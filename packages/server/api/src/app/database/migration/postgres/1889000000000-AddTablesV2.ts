@@ -59,6 +59,7 @@ export class AddTablesV21889000000000 implements Migration {
             )
         `)
         await queryRunner.query('CREATE UNIQUE INDEX "idx_table_v2_field_option_field_id_lower_value_non_soft_deleted" ON "table_v2_field_option" ("fieldId", lower("value")) WHERE "deleted" IS NULL')
+        await queryRunner.query('CREATE INDEX "idx_table_v2_field_option_field_id" ON "table_v2_field_option" ("fieldId")')
         await queryRunner.query(`
             CREATE TABLE "table_v2_webhook" (
                 "id" character varying(21) NOT NULL,
