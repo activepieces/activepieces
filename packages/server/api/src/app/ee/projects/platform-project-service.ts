@@ -1,6 +1,6 @@
 import { ActivepiecesError, apId, Cursor, ErrorCode, isNil, Metadata, PlatformId, ProjectId, SeekPage, spreadIfDefined, UserId } from '@activepieces/core-utils'
 import { apDayjs } from '@activepieces/server-utils'
-import { AppConnectionScope, PieceSet, PiecesFilterType, PrincipalType, Project, ProjectType, ProjectWithLimits, UpdateProjectPlatformRequest } from '@activepieces/shared'
+import { AppConnectionScope, PiecesFilterType, PrincipalType, Project, ProjectType, ProjectWithLimits, UpdateProjectPlatformRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { ArrayContains, Equal, ILike, In, IsNull } from 'typeorm'
 import { appConnectionsRepo } from '../../app-connection/app-connection-service/app-connection-service'
@@ -17,7 +17,7 @@ import { platformService } from '../../platform/platform.service'
 import { ProjectEntity } from '../../project/project-entity'
 import { applyProjectsAccessFilters, projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
-import { pieceSetRepo, pieceSetService } from '../pieces/piece-set/piece-set.service'
+import { pieceSetService } from '../pieces/piece-set/piece-set.service'
 import { concurrencyPoolService } from '../platform/concurrency-pool/concurrency-pool.service'
 import { platformPlanService } from '../platform/platform-plan/platform-plan.service'
 import { projectMemberService } from './project-members/project-member.service'
@@ -73,7 +73,12 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
     async create(params: CreateProjectParams): Promise<ProjectWithLimits> {
         const platformPlan = await platformPlanService(log).getOrCreateForPlatform(params.platformId)
         const platform = await platformService(log).getOneOrThrow(params.platformId)
-        const pieceSet = isNil(params.pieceSetId) ? null : await getPieceSetForPlatformOrThrow({ pieceSetId: params.pieceSetId, platformId: params.platformId })
+        const pieceSetId = await resolveRequestedPieceSetId({
+            pieceSetId: params.pieceSetId,
+            platformId: params.platformId,
+            managePiecesEnabled: platformPlan.managePiecesEnabled,
+            log,
+        })
         const project = await transaction(async (entityManager) => {
             const savedProject = await projectService(log).create({
                 ownerId: platform.ownerId,
@@ -83,6 +88,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
                 metadata: params.metadata,
                 maxConcurrentJobs: params.maxConcurrentJobs,
                 sensitive: params.sensitive,
+                pieceSetId,
                 type: ProjectType.TEAM,
                 callPostCreateHooks: false,
                 entityManager,
@@ -122,10 +128,6 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
         await projectService(log).callProjectPostCreateHooks(project, {
             alertReceiverEmail: params.alertReceiverEmail,
         })
-
-        if (!isNil(pieceSet)) {
-            await pieceSetService(log).assignProject({ pieceSet, projectId: project.id })
-        }
 
         return this.getWithPlanAndUsageOrThrow(project.id)
     },
@@ -350,6 +352,20 @@ async function resolvePoolId({ platformId, projectId, maxConcurrentJobs, log }: 
     return undefined
 }
 
+async function resolveRequestedPieceSetId({ pieceSetId, platformId, managePiecesEnabled, log }: ResolveRequestedPieceSetIdParams): Promise<string | undefined> {
+    if (isNil(pieceSetId)) {
+        return undefined
+    }
+    if (!managePiecesEnabled) {
+        throw new ActivepiecesError({
+            code: ErrorCode.FEATURE_DISABLED,
+            params: { message: 'Piece sets are not enabled on this plan' },
+        })
+    }
+    const pieceSet = await pieceSetService(log).getOne({ id: pieceSetId, platformId })
+    return pieceSet.id
+}
+
 type ResolvePoolIdParams = {
     platformId: string
     projectId: string
@@ -407,15 +423,11 @@ type CreateProjectParams = {
     pieceSetId?: string
 }
 
-async function getPieceSetForPlatformOrThrow({ pieceSetId, platformId }: { pieceSetId: string, platformId: string }): Promise<PieceSet> {
-    const pieceSet = await pieceSetRepo().findOneBy({ id: pieceSetId, platformId })
-    if (isNil(pieceSet)) {
-        throw new ActivepiecesError({
-            code: ErrorCode.GENERIC_ERROR,
-            params: { message: `Piece set ${pieceSetId} does not belong to this platform` },
-        })
-    }
-    return pieceSet
+type ResolveRequestedPieceSetIdParams = {
+    pieceSetId: string | undefined
+    platformId: string
+    managePiecesEnabled: boolean
+    log: FastifyBaseLogger
 }
 
 type DeleteProjectParams = {
