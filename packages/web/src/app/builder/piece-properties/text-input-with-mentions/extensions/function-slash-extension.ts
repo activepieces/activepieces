@@ -43,9 +43,8 @@ export function insertFunctionAtPos({
   editor,
   fn,
   from,
-  query,
+  to,
 }: InsertFunctionAtPosParams) {
-  const deleteLen = 1 + query.length;
   const startPos = Math.max(0, from);
 
   const id = crypto.randomUUID();
@@ -64,7 +63,7 @@ export function insertFunctionAtPos({
   editor
     .chain()
     .focus()
-    .deleteRange({ from: startPos, to: startPos + deleteLen })
+    .deleteRange({ from: startPos, to: Math.max(startPos, to) })
     .insertContentAt(startPos, content)
     .run();
 
@@ -175,7 +174,7 @@ export type InsertFunctionAtPosParams = {
   editor: Editor;
   fn: ApFunction;
   from: number;
-  query: string;
+  to: number;
 };
 
 type IsSlashAtWordStartParams = {

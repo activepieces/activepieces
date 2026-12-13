@@ -259,6 +259,9 @@ export const TiptapEditor = ({
   const setInsertMentionHandler = useBuilderStateContext(
     (state) => state.setInsertMentionHandler,
   );
+  const setFunctionInsertTarget = useBuilderStateContext(
+    (state) => state.setFunctionInsertTarget,
+  );
 
   const projectId = authenticationSession.getProjectId();
   const { data: variablesPage } = variablesQueries.useVariables({
@@ -304,7 +307,7 @@ export const TiptapEditor = ({
       editor,
       fn,
       from: slashStateRef.current.from,
-      query: slashStateRef.current.query,
+      to: slashStateRef.current.from + 1 + slashStateRef.current.query.length,
     });
     setSlashState(INITIAL_SLASH_STATE);
   }, []);
@@ -317,6 +320,17 @@ export const TiptapEditor = ({
       variableByName,
     );
     editorRef.current?.chain().focus().insertContent(mentionNode).run();
+  };
+
+  const insertFunction = (fn: ApFunction) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    insertFunctionAtPos({ editor, fn, from, to });
+  };
+
+  const focusEditor = () => {
+    editorRef.current?.commands.focus();
   };
 
   const editor = useEditor({
@@ -533,6 +547,7 @@ export const TiptapEditor = ({
     onFocus: ({ editor: e }) => {
       setIsFocused(true);
       setInsertMentionHandler(insertMention);
+      setFunctionInsertTarget({ insertFunction, focus: focusEditor });
       if (hasFunctionsRef.current) {
         const text = textMentionUtils.convertTiptapJsonToText(e.getJSON());
         updatePreview(text);

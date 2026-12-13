@@ -90,7 +90,7 @@ describe('the slash menu still inserts a formula', () => {
     const editor = makeEditor();
     typeText(editor, '/');
     const fn = AP_FUNCTIONS.find((f) => f.name === 'uppercase');
-    insertFunctionAtPos({ editor, fn: fn!, from: 1, query: '' });
+    insertFunctionAtPos({ editor, fn: fn!, from: 1, to: 2 });
     const out = textMentionUtils.convertTiptapJsonToText(editor.getJSON());
     editor.destroy();
     expect(out).toBe('ap-formula-v1::{uppercase()}::ap-formula-v1');
@@ -100,7 +100,7 @@ describe('the slash menu still inserts a formula', () => {
     const editor = makeEditor();
     typeText(editor, 'hello /');
     const fn = AP_FUNCTIONS.find((f) => f.name === 'trim');
-    insertFunctionAtPos({ editor, fn: fn!, from: 7, query: '' });
+    insertFunctionAtPos({ editor, fn: fn!, from: 7, to: 8 });
     const out = textMentionUtils.convertTiptapJsonToText(editor.getJSON());
     editor.destroy();
     expect(out).toBe('hello ap-formula-v1::{trim()}::ap-formula-v1');

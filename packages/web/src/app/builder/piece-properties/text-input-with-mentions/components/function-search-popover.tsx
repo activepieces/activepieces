@@ -1,23 +1,19 @@
-import { AP_FUNCTIONS, ApFunction } from '@activepieces/core-formula';
+import { ApFunction } from '@activepieces/core-formula';
 import { ExternalLink } from 'lucide-react';
-import { RefObject, useEffect, useRef, useState } from 'react';
+import { RefObject, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { FunctionTooltipCard } from './function-hover-popover';
+import {
+  FunctionList,
+  functionCatalog,
+  useFunctionListNavigation,
+} from './function-list';
 
 const SCREEN_MARGIN = 8;
-
-const CATEGORY_COLORS: Record<string, string> = {
-  text: 'bg-swatch-11-surface text-swatch-11-ink border-swatch-11-line',
-  number: 'bg-swatch-8-surface text-swatch-8-ink border-swatch-8-line',
-  date: 'bg-swatch-5-surface text-swatch-5-ink border-swatch-5-line',
-  list: 'bg-swatch-3-surface text-swatch-3-ink border-swatch-3-line',
-  logic: 'bg-swatch-6-surface text-swatch-6-ink border-swatch-6-line',
-};
 
 type FunctionSearchPopoverProps = {
   query: string;
@@ -37,39 +33,26 @@ export function FunctionSearchPopover({
   docsUrl,
 }: FunctionSearchPopoverProps) {
   const { t } = useTranslation();
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [hoveredFn, setHoveredFn] = useState<ApFunction | null>(null);
-  const [hoverItemRect, setHoverItemRect] = useState<DOMRect | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
-  const filtered = query
-    ? AP_FUNCTIONS.filter((fn) =>
-        fn.name.toLowerCase().includes(query.toLowerCase()),
-      )
-    : [];
-
-  useEffect(() => {
-    setActiveIdx(0);
-  }, [query]);
-
-  useEffect(() => {
-    const el = listRef.current?.querySelector(`[data-idx="${activeIdx}"]`);
-    el?.scrollIntoView({ block: 'nearest' });
-  }, [activeIdx]);
+  const groups = useMemo(
+    () => functionCatalog.search({ query, category: 'all' }),
+    [query],
+  );
+  const navigation = useFunctionListNavigation({ groups });
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIdx((i) => Math.min(i + 1, filtered.length - 1));
+        navigation.move(1);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIdx((i) => Math.max(i - 1, 0));
+        navigation.move(-1);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
-        if (filtered[activeIdx]) onSelect(filtered[activeIdx]);
+        if (navigation.activeFunction) onSelect(navigation.activeFunction);
       } else if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
@@ -77,7 +60,7 @@ export function FunctionSearchPopover({
     };
     window.addEventListener('keydown', handler, true);
     return () => window.removeEventListener('keydown', handler, true);
-  }, [filtered, activeIdx, onSelect, onClose]);
+  }, [navigation, onSelect, onClose]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -107,157 +90,48 @@ export function FunctionSearchPopover({
     : position.left;
   const popoverWidth = editorRect ? editorRect.width : 360;
 
-  const tooltipOnRight = popoverLeft < 340;
-
-  const grouped = filtered.reduce<Record<string, ApFunction[]>>((acc, fn) => {
-    if (!acc[fn.category]) acc[fn.category] = [];
-    acc[fn.category].push(fn);
-    return acc;
-  }, {});
-
-  let globalIdx = 0;
-
-  const footer = (
-    <div className="border-t border-gray-6 px-3 py-2 text-xs text-gray-11 flex items-center justify-between">
-      <div className="flex items-center gap-1">
-        {t('Press')}
-        <kbd className="bg-gray-3 border border-gray-6 rounded-md px-1 flex justify-center text-xs">
-          ↵
-        </kbd>
-        {t('to apply')}
-      </div>
-      {docsUrl && (
-        <a
-          href={docsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: 'link', size: 'xs' }))}
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          {t('See All')}
-          <ExternalLink className="w-3 h-3" />
-        </a>
-      )}
-    </div>
-  );
-
-  if (!query) {
-    return createPortal(
-      <div
-        ref={popoverRef}
-        className="fixed z-9998 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
-        style={{ top: popoverTop, left: popoverLeft, width: popoverWidth }}
-      >
-        <div className="px-3 py-8 text-sm text-gray-11 text-center">
-          {t('Type to search functions...')}
-        </div>
-        {footer}
-      </div>,
-      document.body,
-    );
-  }
-
-  if (filtered.length === 0) {
-    return createPortal(
-      <div
-        ref={popoverRef}
-        className="fixed z-9998 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
-        style={{ top: popoverTop, left: popoverLeft, width: popoverWidth }}
-      >
-        <div className="px-3 py-8 text-sm text-gray-11 text-center">
-          {t('No functions found')}
-        </div>
-        {footer}
-      </div>,
-      document.body,
-    );
-  }
-
   return createPortal(
-    <>
-      <div
-        ref={popoverRef}
-        className="fixed z-999 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
-        style={{ top: popoverTop, left: popoverLeft, width: popoverWidth }}
-      >
-        <div
-          ref={listRef}
-          className="max-h-64 overflow-y-auto pb-1"
-          role="listbox"
-        >
-          {Object.entries(grouped).map(([category, fns]) => (
-            <div key={category}>
-              <div className="px-3 py-1 text-xs font-semibold text-gray-11 sticky top-0 bg-panel">
-                {category}
-              </div>
-              {fns.map((fn) => {
-                const idx = globalIdx++;
-                const isActive = idx === activeIdx;
-                return (
-                  <div
-                    key={fn.name}
-                    data-idx={idx}
-                    role="option"
-                    aria-selected={isActive}
-                    className={cn(
-                      'flex items-center gap-2 px-3 py-2 cursor-pointer',
-                      isActive ? 'bg-gray-4' : 'hover:bg-gray-4',
-                    )}
-                    onMouseEnter={(e) => {
-                      setActiveIdx(idx);
-                      setHoveredFn(fn);
-                      setHoverItemRect(
-                        (
-                          e.currentTarget as HTMLElement
-                        ).getBoundingClientRect(),
-                      );
-                    }}
-                    onMouseLeave={() => {
-                      setHoveredFn(null);
-                      setHoverItemRect(null);
-                    }}
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      onSelect(fn);
-                    }}
-                  >
-                    <span
-                      className={cn(
-                        'text-xs font-mono font-medium px-1.5 py-0.5 rounded-md border shrink-0',
-                        CATEGORY_COLORS[fn.category] ??
-                          'bg-gray-3 text-gray-11',
-                      )}
-                    >
-                      {fn.name}
-                    </span>
-                    <span className="text-gray-11 text-xs truncate">
-                      {t(fn.description)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+    <div
+      ref={popoverRef}
+      className="fixed z-999 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
+      style={{ top: popoverTop, left: popoverLeft, width: popoverWidth }}
+    >
+      {groups.length === 0 ? (
+        <div className="px-3 py-8 text-sm text-gray-11 text-center">
+          {t('No matching functions')}
         </div>
-        {footer}
-      </div>
-
-      {/* Tooltip shown to the left (or right if near left edge) of hovered item */}
-      {hoveredFn && hoverItemRect && (
-        <FunctionTooltipCard
-          fnDef={hoveredFn}
-          errorMessage={null}
-          centered={true}
-          anchorTop={hoverItemRect.top}
-          anchorBottom={hoverItemRect.bottom}
-          anchorLeft={
-            tooltipOnRight
-              ? hoverItemRect.right + 8
-              : hoverItemRect.left - 320 - 8
-          }
+      ) : (
+        <FunctionList
+          groups={groups}
+          navigation={navigation}
+          onSelect={onSelect}
+          className="max-h-64 overflow-y-auto pb-1"
+          groupLabelClassName="px-3 bg-panel"
+          rowClassName="px-3"
         />
       )}
-    </>,
+      <div className="border-t border-gray-6 px-3 py-2 text-xs text-gray-11 flex items-center justify-between">
+        <div className="flex items-center gap-1">
+          {t('Press')}
+          <kbd className="bg-gray-3 border border-gray-6 rounded-md px-1 flex justify-center text-xs">
+            ↵
+          </kbd>
+          {t('to apply')}
+        </div>
+        {docsUrl && (
+          <a
+            href={docsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(buttonVariants({ variant: 'link', size: 'xs' }))}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            {t('See All')}
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        )}
+      </div>
+    </div>,
     document.body,
   );
 }
