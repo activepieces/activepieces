@@ -98,7 +98,6 @@ export const newSite = createTrigger({
     }
     const after = await fetchAfter({ token: auth.secret_text, cursorIds: cursor });
     if (after === null) {
-      // Every remembered site was deleted: fall back to creation time so sites added since the last poll still fire.
       const sites = await fetchSites({ token: auth.secret_text });
       const fresh = lastCreated === null ? [] : sites.filter((site) => typeof site.created_at === 'string' && site.created_at > lastCreated);
       await store.put(CURSOR_KEY, lastIds(sites));
