@@ -22,7 +22,6 @@ import {
 } from '@/components/ui/table';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
-import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
 import { upgradesMutations } from '../lib/upgrades-hooks';
@@ -82,7 +81,7 @@ export function BeforeCard({
                 })
               : t('Covers {target}.', { target: report.target })}{' '}
             {t('Checked {when}.', {
-              when: formatUtils.formatDateToAgo(new Date(report.checkedAt)),
+              when: upgradesUtils.checkedAgo({ checkedAt: report.checkedAt }),
             })}
           </p>
         </div>
