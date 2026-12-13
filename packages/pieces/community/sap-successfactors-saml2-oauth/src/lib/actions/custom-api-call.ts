@@ -70,6 +70,9 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unkno
     return typeof data === 'string' ? data : undefined;
   }
   if (bodyType === 'json') {
+    if (typeof data === 'string') {
+      return data;
+    }
     return isJsonPrimitive(data) ? JSON.stringify(data) : data ?? undefined;
   }
   if (bodyType === 'form_data' && Array.isArray(data)) {

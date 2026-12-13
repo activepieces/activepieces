@@ -116,7 +116,6 @@ describe('Custom API Call request building', () => {
   });
 
   it.each([
-    ['abc', '"abc"'],
     [42, '42'],
     [0, '0'],
     [false, 'false'],
@@ -125,6 +124,14 @@ describe('Custom API Call request building', () => {
     await runWith({ propsValue: { method: HttpMethod.POST, body_type: 'json', body: { data } } });
     const [request] = send.mock.calls[0];
     expect(request.body).toBe(wire);
+    expect(request.headers?.['Content-Type']).toBe('application/json');
+  });
+
+  it('sends a JSON text body as given, as an agent or MCP call passes it', async () => {
+    const send = mockSend();
+    await runWith({ propsValue: { method: HttpMethod.POST, body_type: 'json', body: { data: '{"firstName":"Ann"}' } } });
+    const [request] = send.mock.calls[0];
+    expect(request.body).toBe('{"firstName":"Ann"}');
     expect(request.headers?.['Content-Type']).toBe('application/json');
   });
 
