@@ -79,14 +79,14 @@ describe('file type', () => {
   });
 
   it('recognises every supported signature', () => {
-    const file = (bytes: number[], tail = '') => Buffer.concat([Buffer.from(bytes), Buffer.from(tail, 'utf16le')]).toString('base64');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x89, 0x50, 0x4e, 0x47]) })).toBe('image/png');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xff, 0xd8, 0xff, 0xe0]) })).toBe('image/jpeg');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x49, 0x49, 0x2a, 0x00]) })).toBe('image/tiff');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x4d, 0x4d, 0x00, 0x2a]) })).toBe('image/tiff');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0x42, 0x4d, 0x00, 0x00]) })).toBe('image/bmp');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xd0, 0xcf, 0x11, 0xe0], 'WordDocument') })).toBe('application/msword');
-    expect(() => extractaHelpers.mimeTypeFor({ filename: 'a', base64: file([0xd0, 0xcf, 0x11, 0xe0], 'Workbook') })).toThrow('does not support');
+    const file = ({ bytes, tail = '' }: { bytes: number[]; tail?: string }) => Buffer.concat([Buffer.from(bytes), Buffer.from(tail, 'utf16le')]).toString('base64');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x89, 0x50, 0x4e, 0x47] }) })).toBe('image/png');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xff, 0xd8, 0xff, 0xe0] }) })).toBe('image/jpeg');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x49, 0x49, 0x2a, 0x00] }) })).toBe('image/tiff');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x4d, 0x4d, 0x00, 0x2a] }) })).toBe('image/tiff');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x42, 0x4d, 0x00, 0x00] }) })).toBe('image/bmp');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xd0, 0xcf, 0x11, 0xe0], tail: 'WordDocument' }) })).toBe('application/msword');
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xd0, 0xcf, 0x11, 0xe0], tail: 'Workbook' }) })).toThrow('does not support');
   });
 
   it('adds the detected extension to the uploaded file name', () => {
