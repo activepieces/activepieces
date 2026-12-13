@@ -3570,6 +3570,8 @@
   "Credits tiers": "クレジット階層",
   "Uses credits": "クレジットを使用します",
   "Your tiers": "あなたのティア",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "{model} · runs on {keyName}": "{model} · {keyName} で実行",
   "{input} in, {output} out per 1M": "1M あたり {input} 入力、{output} 出力",
   "{main}, then {others} if it fails": "{main}、失敗した場合は {others}",

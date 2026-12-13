@@ -3570,6 +3570,8 @@
   "Credits tiers": "點數層級",
   "Uses credits": "使用點數",
   "Your tiers": "您的層級",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "{model} · runs on {keyName}": "{model} · 在 {keyName} 上執行",
   "{input} in, {output} out per 1M": "每 1M 的 {input} 輸入，{output} 輸出",
   "{main}, then {others} if it fails": "先用 {main}，失敗時再用 {others}",

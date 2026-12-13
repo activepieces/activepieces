@@ -3581,6 +3581,8 @@
   "Model: {name}": "Modell: {name}",
   "No models yet": "Noch keine Modelle",
   "Ask your admin to add an AI provider.": "Bitte deinen Admin, einen KI-Anbieter hinzuzufügen.",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "No models match \"{query}\"": "Keine Modelle entsprechen \"{query}\"",
   "Your admin picks which models show.": "Dein Admin wählt aus, welche Modelle angezeigt werden.",
   "Supports tool calling": "Unterstützt Tool-Calling",

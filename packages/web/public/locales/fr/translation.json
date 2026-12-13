@@ -3570,6 +3570,8 @@
   "Credits tiers": "Paliers de crédits",
   "Uses credits": "Utilise des crédits",
   "Your tiers": "Vos niveaux",
+  "{count, plural, =1 {1 more model} other {# more models}}": "",
+  "Currently showing the first {count}": "",
   "{model} · runs on {keyName}": "{model} · s'exécute sur {keyName}",
   "{input} in, {output} out per 1M": "{input} en entrée, {output} en sortie par 1M",
   "{main}, then {others} if it fails": "{main}, puis {others} si cela échoue",
