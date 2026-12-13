@@ -8,7 +8,7 @@ let redisClientPublisher: Redis | null = null
 const mutexLock = new Mutex()
 const channelListeners = new Map<string, Set<(message: string) => void>>()
 
-const redisFactory = redisConnections.create
+const redisFactory = redisConnections.createWithErrorLog
 
 export const pubsub = {
     async subscribe(

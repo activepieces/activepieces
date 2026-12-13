@@ -14,10 +14,15 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 
 type PieceActionsProps = {
   pieceName: string;
+  displayName: string;
   isEnabled: boolean;
 };
 
-const PieceActions = ({ pieceName, isEnabled }: PieceActionsProps) => {
+const PieceActions = ({
+  pieceName,
+  displayName,
+  isEnabled,
+}: PieceActionsProps) => {
   const { platform, refetch } = platformHooks.useCurrentPlatform();
   const lockedFeature = useLockedFeature({
     unlocked: isEnabled,
@@ -55,7 +60,9 @@ const PieceActions = ({ pieceName, isEnabled }: PieceActionsProps) => {
               aria-hidden={lockedOnCommunity ? true : undefined}
               aria-label={label}
               onClick={() =>
-                lockedFeature.runOrShowLockedDialog(() => togglePin(pieceName))
+                lockedFeature.runOrShowLockedDialog(() =>
+                  togglePin({ pieceName, displayName, pinned }),
+                )
               }
             >
               {pinned ? (

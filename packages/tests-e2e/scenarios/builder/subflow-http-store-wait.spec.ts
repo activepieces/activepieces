@@ -12,16 +12,18 @@ test.describe('Core steps: subflow, HTTP, store and waits', { tag: '@feature:cor
     test.setTimeout(150000);
     const value = `e2e-${randomUUID()}`;
 
-    const parent = await test.step('Publish a subflow and a flow that calls it', async () => {
+    const { child, parent } = await test.step('Publish a subflow and a flow that calls it', async () => {
       const child = await seed.flow({ template: subflowChild, publish: true });
       const externalId = await flowRuns.externalIdOf({ flowId: child.flowId });
-      return seed.flow({ template: coreSteps.withSubflow({ template: subflowParent, externalId }), publish: true });
+      const parent = await seed.flow({ template: coreSteps.withSubflow({ template: subflowParent, externalId }), publish: true });
+      return { child, parent };
     });
 
-    await test.step('Run the calling flow and see the subflow result in its step', async () => {
+    await test.step('Run the calling flow and see the subflow result and run id in its step', async () => {
       await request.get(parent.webhookUrl, { params: { value } });
       const [run] = await flowRuns.succeeded({ flowId: parent.flowId, count: 1 });
-      expect(run.steps.step_1.output).toEqual({ status: 'success', data: { echo: value } });
+      const [childRun] = await flowRuns.succeeded({ flowId: child.flowId, count: 1 });
+      expect(run.steps.step_1.output).toEqual({ status: 'success', data: { echo: value }, runId: childRun.id });
     });
   });
 

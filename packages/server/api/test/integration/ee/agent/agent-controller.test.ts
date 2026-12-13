@@ -637,6 +637,44 @@ describe('agent governance', () => {
         expect(stored.draft.tools[0].auth.apiKey).toBe('sk-live-SECRET')
     })
 
+    it.each([
+        ['access token', { type: 'access_token', accessToken: 'tok-SECRET' }],
+        ['api key', { type: 'api_key', apiKey: 'sk-live-SECRET', apiKeyHeader: 'x-api-key' }],
+        ['headers', { type: 'headers', headers: { 'X-Team': 'acme', Authorization: 'Bearer SECRET' } }],
+    ])('saves the draft a reader got back, keeping the stored %s', async (_, auth) => {
+        const ctx = await context()
+        const draft = {
+            instructions: 'Use the server.',
+            tools: [{ type: 'MCP', toolName: 'remote', serverUrl: 'https://mcp.example.com', protocol: 'streamable-http', auth }],
+        }
+        const agent = await createAgent(ctx, { draft })
+        const fetched = (await ctx.get(`/v1/agents/${agent.id}`)).json()
+
+        const response = await ctx.post(`/v1/agents/${agent.id}`, { draft: { ...fetched.draft, instructions: 'Use the server politely.' } })
+
+        expect(response.statusCode).toBe(StatusCodes.OK)
+        expect(response.body).not.toContain('SECRET')
+        const stored = await db.findOneByOrFail<{ draft: { instructions: string, tools: { auth: unknown }[] } }>('agent', { id: agent.id })
+        expect(stored.draft.instructions).toBe('Use the server politely.')
+        expect(stored.draft.tools[0].auth).toEqual(auth)
+    })
+
+    it('does not carry a stored credential over to a different server', async () => {
+        const ctx = await context()
+        const draft = {
+            instructions: 'Use the server.',
+            tools: [{ type: 'MCP', toolName: 'remote', serverUrl: 'https://mcp.example.com', protocol: 'streamable-http', auth: { type: 'access_token', accessToken: 'tok-SECRET' } }],
+        }
+        const agent = await createAgent(ctx, { draft })
+        const fetched = (await ctx.get(`/v1/agents/${agent.id}`)).json()
+        const moved = { ...fetched.draft, tools: [{ ...fetched.draft.tools[0], serverUrl: 'https://attacker.example.com' }] }
+
+        await ctx.post(`/v1/agents/${agent.id}`, { draft: moved })
+
+        const stored = await db.findOneByOrFail<{ draft: { tools: { auth: { accessToken?: string } }[] } }>('agent', { id: agent.id })
+        expect(stored.draft.tools[0].auth.accessToken).toBe('')
+    })
+
     it('refuses a config larger than an agent is allowed to be', async () => {
         const ctx = await context()
         const fields = Object.fromEntries(Array.from({ length: 4000 }, (_, index) => [`f${index}`, { mode: 'choose-yourself', value: 'x'.repeat(100) }]))

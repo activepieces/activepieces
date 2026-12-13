@@ -1,5 +1,6 @@
 {
   "Transactional email platform for sending email, templates, and retrieving delivery and bounce insights.": "Transactional email platform for sending email, templates, and retrieving delivery and bounce insights.",
+  "Server API Token": "Server API Token",
   "Create or copy a Postmark Server API Token from Servers → API Tokens in Postmark.": "Create or copy a Postmark Server API Token from Servers → API Tokens in Postmark.",
   "Send Email": "Send Email",
   "Send Email With Template": "Send Email With Template",

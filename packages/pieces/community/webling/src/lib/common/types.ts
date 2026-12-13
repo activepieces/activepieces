@@ -65,6 +65,13 @@ export interface WeblingCalendarEvent {
   links: object;
 }
 
+export interface EventDrain {
+  fromRevision: number | null;
+  fromTimeMs: number | null;
+  toRevision: number;
+  afterId: string | null;
+}
+
 export interface WeblingChanges {
   objects: WeblingObjectTypes;
   deleted: string[];
@@ -87,7 +94,7 @@ export interface WeblingObjectTypes {
   article?: string[];
   articlegroup?: string[];
   calendar?: string[];
-  calendarevents?: string[];
+  calendarevent?: string[];
   comment?: string[];
   debitor?: string[];
   debitorcategory?: string[];

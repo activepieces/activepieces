@@ -1,5 +1,6 @@
 {
   "Instant chart images. Zero servers. Transform any Chart.js configuration into cached PNG or SVG images via a simple REST API.": "インスタントチャート画像。ゼロサーバー。シンプルなREST APIを使用してChart.jsの設定をキャッシュされたPNGまたはSVG画像に変換します。",
+  "API Key": "API キー",
   "\n    1. Visit chartly.dev to generate your free trial API key\n    2. Create an account to manage your API keys and access higher limits\n    3. Find your keys in your dashboard anytime\n    4. API keys look like: trial_abc123...xyz789": "\n    1. Visit chartly.dev to generate your free trial API key\n    2. Create an account to manage your API keys and access higher limits\n    3. Find your keys in your dashboard anytime\n    4. API keys look like: trial_abc123...xyz789",
   "Create Chart": "グラフの作成",
   "Get Chart": "グラフの取得",

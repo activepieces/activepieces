@@ -17,7 +17,7 @@ Workers scale **horizontally**: add replicas behind any orchestrator (Docker Com
 For the full sizing recommendation (worker and app sizes, the 1:10 app-to-worker ratio, the slot-based capacity formula, and database sizing), see [Production Setup](../configure-operate/production-setup).
 
 <Warning>
-The shipped default `AP_WORKER_CONCURRENCY=5` runs multiple sandboxes in one container as a transitional compatibility mode. It widens the OOM blast radius to all in-flight jobs in that container. Prefer `AP_WORKER_CONCURRENCY=1` and scale by replicas.
+The default `AP_WORKER_CONCURRENCY=1` runs one flow per container; scale by adding replicas. A higher value runs multiple sandboxes in one container and widens the OOM blast radius to all in-flight jobs in that container.
 </Warning>
 
 ## Failure Behaviour

@@ -9,8 +9,8 @@ export const xeroGetOrganisation = createAction({
   auth: xeroAuth,
   name: 'xero_get_organisation',
   classification: 'READ',
-  displayName: 'Get Organisation Details',
-  description: 'Gets the settings of a Xero organisation, such as base currency, tax settings and financial year end.',
+  displayName: 'Get Organisation',
+  description: "Gets an organisation's settings, such as base currency and year end.",
   audience: 'both',
   aiMetadata: {
     description:

@@ -1,9 +1,10 @@
 import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil, Permission, ProjectRole, RoleType, SeekPage } from '@activepieces/core-utils'
-import { ApplicationEventName, INVITATION_EXPIRY_SECONDS, InvitationStatus, InvitationType, ListUserInvitationsRequest, PlatformRole, Principal, PrincipalType, ProjectType, RemoveProjectFromInvitationResponse, SendUserInvitationRequest, SERVICE_KEY_SECURITY_OPENAPI, ServicePrincipal, TelemetryEvent, TelemetryEventName, UserInvitation, UserInvitationEvent, UserInvitationPreview, UserInvitationWithLink, UserPrincipal } from '@activepieces/shared'
+import { ApplicationEventName, CaptchaToken, INVITATION_EXPIRY_SECONDS, InvitationStatus, InvitationType, ListUserInvitationsRequest, PlatformRole, Principal, PrincipalType, ProjectType, RemoveProjectFromInvitationResponse, SendUserInvitationRequest, SERVICE_KEY_SECURITY_OPENAPI, ServicePrincipal, TelemetryEvent, TelemetryEventName, UserInvitation, UserInvitationEvent, UserInvitationPreview, UserInvitationWithLink, UserPrincipal } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
+import { turnstile } from '../authentication/lib/turnstile'
 import { userIdentityService } from '../authentication/user-identity/user-identity-service'
 import { transaction } from '../core/db/transaction'
 import { ProjectResourceType } from '../core/security/authorization/common'
@@ -12,6 +13,7 @@ import { authnRateLimit } from '../core/security/rate-limit'
 import { distributedLock } from '../database/redis-connections'
 import { platformMustBeOwnedByCurrentUser, platformMustHaveFeatureEnabled, projectMustBeTeamType } from '../ee/authentication/ee-authorization'
 import { assertRoleHasPermission } from '../ee/authentication/project-role/rbac-middleware'
+import { rbacService } from '../ee/authentication/project-role/rbac-service'
 import { platformPlanService } from '../ee/platform/platform-plan/platform-plan.service'
 import { projectRoleRepo, projectRoleService } from '../ee/projects/project-role/project-role.service'
 import { applicationEvents, MetaInformation } from '../helper/application-events'
@@ -123,6 +125,7 @@ const invitationController: FastifyPluginAsyncZod = async (app) => {
     })
 
     app.post('/accept', AcceptUserInvitationRequestParams, async (request, reply) => {
+        await turnstile.assertSolved({ token: request.body.captchaToken, remoteIp: networkUtils.clientIp(request), log: request.log })
         const invitation = await userInvitationsService(request.log).getOneByInvitationTokenOrThrow(request.body.invitationToken)
         const { registered, firstAcceptance } = await userInvitationsService(request.log).accept({
             invitationId: invitation.id,
@@ -255,7 +258,12 @@ async function getProjectIdAndAssertPermission<R extends Principal>(
         await assertPrincipalHasPermissionToProject(app, request, reply, principal, requestQuery.projectId, Permission.READ_INVITATION)
         return requestQuery.projectId
     }
-    return requestQuery.projectId ?? null
+    if (isNil(requestQuery.projectId)) {
+        await platformMustBeOwnedByCurrentUser.call(app, request, reply)
+        return null
+    }
+    await rbacService(request.log).assertPrinicpalAccessToProject({ principal, permission: Permission.READ_INVITATION, projectId: requestQuery.projectId })
+    return requestQuery.projectId
 }
 
 async function shouldAutoAcceptInvitation(principal: Principal, request: SendUserInvitationRequest, platformId: string, log: FastifyBaseLogger): Promise<boolean> {
@@ -384,6 +392,7 @@ const AcceptUserInvitationRequestParams = {
     schema: {
         body: z.object({
             invitationToken: z.string(),
+            captchaToken: CaptchaToken,
         }),
     },
 }

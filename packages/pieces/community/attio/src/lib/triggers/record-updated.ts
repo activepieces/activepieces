@@ -14,8 +14,7 @@ export const recordUpdatedTrigger = createTrigger({
 	outputSchema: createRecordOutputSchema,
 	classification: 'READ',
 	displayName: 'Record Updated',
-	description:
-		'Triggers when an existing record is updated (people, companies, deals, etc.).',
+	description: 'Triggers when a record of the chosen type is updated.',
 	aiMetadata: {
 		description: 'Fires when an existing record in the selected Attio object type is updated. Can optionally be narrowed to updates involving a specific attribute, and further to when that attribute equals a given value. Represents a change to a CRM entity.',
 	},
@@ -23,6 +22,7 @@ export const recordUpdatedTrigger = createTrigger({
 	props: {
 		objectTypeId: objectTypeIdDropdown({
 			displayName: 'Object',
+			description: 'The type of record to watch.',
 			required: true,
 		}),
 		filter_attribute: objectAttributeDropdown({
@@ -32,8 +32,7 @@ export const recordUpdatedTrigger = createTrigger({
 		}),
 		filter_value: Property.ShortText({
 			displayName: 'Filter Value',
-			description:
-				'Only trigger when the selected field equals this value (case-insensitive). Leave empty to trigger on any update to that field.',
+			description: "Needs a Filter Field. Matches the field's new value, any case.",
 			required: false,
 		}),
 	},

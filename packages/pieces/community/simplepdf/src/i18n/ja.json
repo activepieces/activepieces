@@ -1,7 +1,7 @@
 {
   "PDF editing and generation tool": "PDF編集と生成ツール",
   "New Submission": "新しい提出",
-  "Triggers when a form receives a new submission": "フォームが新しい提出物を受け取ったときにトリガーします",
+  "Triggers when someone submits a SimplePDF form": "SimplePDFフォームが送信されたときにトリガーされます",
   "Markdown": "Markdown",
-  "\n- Paste this URL in the webhook integration endpoint:\n```text\n{{webhookUrl}}\n```\n- Click update (keep other settings unchanged)\n<br>\n<br>\n\n_[Read more about configuring webhooks](https://simplepdf.eu/help/how-to/configure-webhooks-pdf-form-submissions)_\n": "\n- Paste this URL in the webhook integration endpoint:\n```text\n{{webhookUrl}}\n```\n- Click update (keep other settings unchanged)\n<br>\n<br>\n\n_[Read more about configuring webhooks](https://simplepdf.eu/help/how-to/configure-webhooks-pdf-form-submissions)_\n"
+  "\n1. Paste this URL as the endpoint of your SimplePDF webhook integration:\n```text\n{{webhookUrl}}\n```\n2. Click **Update** and leave the other settings unchanged.\n\n[How to configure webhooks in SimplePDF](https://simplepdf.eu/help/how-to/configure-webhooks-pdf-form-submissions)\n": "\n1. このURLを、SimplePDF webhook統合のエンドポイントとして貼り付けてください:\n```text\n{{webhookUrl}}\n```\n2. **Update** をクリックし、他の設定は変更しないでください。\n\n[SimplePDFでwebhookを設定する方法](https://simplepdf.eu/help/how-to/configure-webhooks-pdf-form-submissions)\n"
 }

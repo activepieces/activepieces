@@ -1,5 +1,6 @@
 {
   "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.": "Privacy-gerichte website analyseert. Vraag uw siteverkeer, beheer sites en events en genereer aangepaste rapporten.",
+  "API Token": "API Token",
   "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ": "\nOm een API token te maken:\n1. Ga naar [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Klik op **Creëer nieuwe**\n3. Geef je token een naam en stel permissies in (Admin, lezen alleen of site-specifiek)\n4. Klik op **Wijzigingen opslaan**\n5. Kopieer je API-token - na het wegnavigeren van\n  kun je deze niet opnieuw ophalen  ",
   "List Sites": "Sites weergeven",
   "Get Site": "Site ophalen",
@@ -36,8 +37,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Number of sites to return (1–100). Default is 10.": "Aantal sites om terug te keren (1–100). Standaard is 10.",
   "Cursor for forward pagination — the last site ID from the previous page.": "Cursor voor forward paginering - de laatste site ID van de vorige pagina.",
@@ -98,6 +99,6 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Verzoeke",
+  "Data to send": "Gegevens om te verzenden"
 }

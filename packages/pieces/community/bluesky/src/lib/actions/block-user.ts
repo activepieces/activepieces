@@ -19,7 +19,7 @@ export const blockUser = createAction({
     idempotent: true,
   },
   props: {
-    actor: blueskyProps.actorProperty({ description: 'Handle (alice.bsky.social), DID or profile link of the account to block.' }),
+    actor: blueskyProps.actorProperty({ description: 'Handle, DID or profile link of the account to block.' }),
   },
   async run({ auth, propsValue }) {
     blueskyRefs.parseActorInput(propsValue.actor);

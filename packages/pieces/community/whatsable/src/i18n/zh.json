@@ -1,9 +1,10 @@
 {
-  "Manage your WhatsApp business account": "Manage your WhatsApp business account",
-  "The auth token for Whatsable": "The auth token for Whatsable",
-  "Send Message": "Send Message",
-  "To": "To",
-  "Message": "Message",
-  "The recipient of the message": "The recipient of the message",
-  "The message to send": "The message to send"
+  "Send WhatsApp messages from your WhatsAble account": "从你的 WhatsAble 账户发送 WhatsApp 消息",
+  "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.": "要获取你的 API 密钥：\n1. 登录到你的 WhatsAble 仪表板。\n2. 在侧边栏中打开 **API 密钥**。\n3. 选择某个密钥上的 **显示**，或 **创建 API 密钥**，然后将其复制。\n\n你需要 Pro 或 Agency 方案，以及一个已连接的 WhatsApp 号码。",
+  "Send Message": "发送消息",
+  "Send a WhatsApp text message to a phone number.": "向一个电话号码发送 WhatsApp 文本消息。",
+  "To": "收件人",
+  "Message": "留言",
+  "Phone number with country code, starting with +.": "带国家代码的电话号码，以 + 开头。",
+  "Delivers only if the recipient messaged you in the last 24 hours.": "仅当收件人在过去 24 小时内给你发过消息时才会送达。"
 }

@@ -22,6 +22,7 @@ function resolve(pathname: string): string {
 }
 
 const LEGACY_PATHS: LegacyPath[] = [
+  { from: '/impact', to: '/platform/analytics' },
   { from: '/platform/setup/ai-capabilities', to: '/platform/ai/capabilities' },
   { from: '/platform/setup/general', to: '/platform/general' },
   { from: '/platform/setup/branding', to: '/platform/general' },

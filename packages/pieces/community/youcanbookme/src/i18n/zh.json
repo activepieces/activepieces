@@ -24,8 +24,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "输出错误作为输出",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The title of the profile": "配置文件的标题",
   "A description of the profile": "配置文件描述",
@@ -54,5 +54,5 @@
   "New Booking": "新预订",
   "Trigger when a new booking is made": "新预订时触发",
   "Markdown": "Markdown",
-  "\n## Setting up a Webhook\n\n1. Select the booking page you want to add a webhook to and click **Edit Settings**\n2. Select **Additional options** from the left menu\n3. Click **Notifications** under the sub-menu\n4. Click into the notification you wish to have the webhook fire (After new booking made, rescheduled, cancelled, reminder, after appointment ends, etc)\n5. Click the **+** to add a new notification\n6. Click **Webhook**\n7. Enter the URL provided by Activepieces (copy from the input field below)\n\t```text\n": "\n## Setting up a Webhook\n\n1. Select the booking page you want to add a webhook to and click **Edit Settings**\n2. Select **Additional options** from the left menu\n3. Click **Notifications** under the sub-menu\n4. Click into the notification you wish to have the webhook fire (After new booking made, rescheduled, cancelled, reminder, after appointment ends, etc)\n5. Click the **+** to add a new notification\n6. Click **Webhook**\n7. Enter the URL provided by Activepieces (copy from the input field below)\n\t```text\n\t\t\t{{webhookUrl}}\n\t\t\t```\n8. Choose method:\n   - **POST** \n9. Add payload (optional)\n10. Click **Save changes**\n            "
+  "\n## Setting up a Webhook\n\n1. Select the booking page you want to add a webhook to and click **Edit Settings**\n2. Select **Additional options** from the left menu\n3. Click **Notifications** under the sub-menu\n4. Click into the notification you wish to have the webhook fire (After new booking made, rescheduled, cancelled, reminder, after appointment ends, etc)\n5. Click the **+** to add a new notification\n6. Click **Webhook**\n7. Enter the URL provided by Activepieces (copy from the input field below)\n\t```text\n": "\n## 设置 Webhook\n\n1. 选择你要添加 webhook 的预约页面，然后点击 **编辑设置**\n2. 从左侧菜单中选择 **其他选项**\n3. 在子菜单下点击 **通知**\n4. 点击你希望触发 webhook 的通知（新预约创建后、重新安排、取消、提醒、预约结束后等）\n5. 点击 **+** 添加新通知\n6. 点击 **Webhook**\n7. 输入 Activepieces 提供的 URL（从下方输入框复制）\n\t```text\n\t\t\t{{webhookUrl}}\n\t\t\t```\n8. 选择方法：\n   - **POST** \n9. 添加 payload（可选）\n10. 点击 **保存更改**\n            "
 }
