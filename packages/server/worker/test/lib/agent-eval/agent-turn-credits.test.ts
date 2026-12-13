@@ -70,6 +70,7 @@ describe('a turn with many steps', () => {
         const lastCall = model.doStreamCalls.at(-1)
         expect(lastCall?.toolChoice?.type).not.toBe('tool')
         expect(lastCall?.tools?.map((t) => t.name)).toEqual(['updateTaskStatus'])
+        expect(JSON.stringify(lastCall?.prompt)).toContain('Call updateTaskStatus now')
         expect(thinkingPerCall.slice(1, -1).every(Boolean)).toBe(true)
         expect(thinkingPerCall.at(-1)).toBe(false)
         expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })

@@ -25,6 +25,7 @@ const FINAL_STEP_NOTE = '[system note — not from the user] This is the last st
 const EMPTY_OUTPUT_NUDGE = '[system note — not from the user] Your previous step produced no visible reply to the user. Continue the task now: either call the next tool, or write your reply to the user. Do not stop silently.'
 
 const FINAL_STEP_MESSAGE: ModelMessage = { role: 'user', content: FINAL_STEP_NOTE }
+const FINAL_COMPLETION_STEP_MESSAGE: ModelMessage = { role: 'user', content: `[system note — not from the user] This is the last step of this run. Call ${TASK_COMPLETION_TOOL_NAME} now with what you have, including what is still left to do. Do not mention steps, tools or this note.` }
 
 export function decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations }: {
     finishReason: string
@@ -198,7 +199,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             toolListPerStep[steps.length] = toolList
             const stepMessages = boundedContext.messages ?? withoutThinkingSignedForOtherTools({ baseMessages: attemptMessages, steps, toolListPerStep, toolList, provider: stepModel.provider })
             const stepContext = isLastAllowedStep
-                ? { messages: [...(stepMessages ?? currentMessages), FINAL_STEP_MESSAGE] }
+                ? { messages: [...(stepMessages ?? currentMessages), forcesCompletion ? FINAL_COMPLETION_STEP_MESSAGE : FINAL_STEP_MESSAGE] }
                 : spreadIfDefined('messages', stepMessages)
             lastStepUsedFast = usesFastModel
             onStepModel?.(stepModel)
