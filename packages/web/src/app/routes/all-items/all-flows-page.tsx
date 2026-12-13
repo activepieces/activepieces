@@ -13,6 +13,7 @@ import {
   AllItemsList,
   AllItemsStatus,
   AllItemsTableSkeleton,
+  ItemCardsSkeleton,
   FlowCard,
   FlowItem,
   ProjectSection,
@@ -105,10 +106,16 @@ export function AllFlowsPage() {
       }
       action={null}
     >
-      {isLoading || isError || entries.length === 0 ? (
+      {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
         <AllItemsStatus
-          isLoading={isLoading}
-          skeleton={<AllItemsTableSkeleton kind="flow" />}
+          isLoading={isLoading || view.isSwitchingView}
+          skeleton={
+            view.view === 'table' ? (
+              <AllItemsTableSkeleton kind="flow" />
+            ) : (
+              <ItemCardsSkeleton kind="flow" />
+            )
+          }
           isError={isError}
           entity={t('workflows')}
           emptyTitle={
@@ -121,7 +128,7 @@ export function AllFlowsPage() {
           }
           onRetry={refetch}
         />
-      ) : view.view === 'table' ? (
+      ) : view.renderedView === 'table' ? (
         <AllItemsList
           key={`${view.listKey}|${tab}`}
           entries={entries}

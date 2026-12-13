@@ -3,7 +3,7 @@ export { AllItemsList } from './components/all-items-list';
 export { AllItemsTableSkeleton } from './components/all-items-table';
 export { SegmentedTabs, allItemsToolbar } from './components/all-items-toolbar';
 export { FlowCard } from './components/flow-card';
-export { ProjectSection } from './components/item-card';
+export { ItemCardsSkeleton, ProjectSection } from './components/item-card';
 export { TableCard } from './components/table-card';
 export { allItemsHooks } from './hooks/use-all-items';
 export type { FlowItem, TableItem } from './hooks/use-all-items';

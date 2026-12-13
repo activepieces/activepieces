@@ -1,5 +1,5 @@
 import { ProjectWithLimits } from '@activepieces/shared';
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 
 import { ALL_PROJECTS } from '@/components/custom/project-filter';
 
@@ -22,6 +22,7 @@ export function useAllItemsView<Item>({
   const [projectId, setProjectId] = useState(ALL_PROJECTS);
   const [sort, setSort] = useState<AllItemsSort>('updated');
   const [view, setView] = useState<AllItemsView>('table');
+  const renderedView = useDeferredValue(view);
   const matching = useMemo(() => {
     const term = search.trim().toLowerCase();
     return items.filter(
@@ -47,6 +48,8 @@ export function useAllItemsView<Item>({
     setSort,
     view,
     setView,
+    renderedView,
+    isSwitchingView: renderedView !== view,
     matching,
     projectOptions,
     listKey: [search, projectId, sort].join('|'),

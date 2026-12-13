@@ -12,6 +12,7 @@ import {
   AllItemsList,
   AllItemsStatus,
   AllItemsTableSkeleton,
+  ItemCardsSkeleton,
   TableCard,
   TableItem,
   ProjectSection,
@@ -79,10 +80,16 @@ export function AllTablesPage() {
       }
       action={null}
     >
-      {isLoading || isError || entries.length === 0 ? (
+      {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
         <AllItemsStatus
-          isLoading={isLoading}
-          skeleton={<AllItemsTableSkeleton kind="table" />}
+          isLoading={isLoading || view.isSwitchingView}
+          skeleton={
+            view.view === 'table' ? (
+              <AllItemsTableSkeleton kind="table" />
+            ) : (
+              <ItemCardsSkeleton kind="table" />
+            )
+          }
           isError={isError}
           entity={t('tables')}
           emptyTitle={
@@ -95,7 +102,7 @@ export function AllTablesPage() {
           }
           onRetry={refetch}
         />
-      ) : view.view === 'table' ? (
+      ) : view.renderedView === 'table' ? (
         <AllItemsList key={view.listKey} entries={entries} onOpen={open} />
       ) : (
         allItemsEntries.groupByProject({ entries, projects }).map((group) => (
