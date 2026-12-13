@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### AI agent steps that stop early or skip their output fields now fail the flow
+
+An agent step now fails, and the flow stops, when its reply is cut off at the output limit, when it hits its token budget, or when the platform runs out of AI credits. The step also fails when the agent has output fields configured and finishes without filling them. Before, these steps showed as failed, but the flow kept running with partial or empty output. The same applies to AI router steps.
+
+#### What you need to do
+
+Nothing for most flows. If a flow relied on continuing after one of these cases, turn on **Continue on failure** for the agent step and check its output in the next step.
+
 #### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
 
 **Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except that field definitions and page numbers are now checked before the request, the same way Create Extraction checks them. A definition Extracta.ai cannot use now fails with an error that names the field, instead of being sent. For example: an Object or Array of Objects field whose properties are an empty list, a nested property without a key, duplicate nested keys, nesting deeper than 5 levels, or a Page From below 1.
