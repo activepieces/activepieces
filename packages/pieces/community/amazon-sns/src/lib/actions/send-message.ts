@@ -150,7 +150,7 @@ export const sendMessageAction = createAction({
     message_attributes: Property.Json({
       displayName: 'Message Attributes',
       description:
-        'Optional flat JSON object of attribute name to value, used by subscription filter policies (unless the filter policy scope of a subscription is MessageBody, which filters on the message body instead), e.g. {"event_type": "order_placed", "priority": 2}. Numbers are sent as Number attributes, everything else as String. At most 10.',
+        'Optional flat JSON object of attribute name to value, used by subscription filter policies (unless the filter policy scope of a subscription is MessageBody, which filters on the message body instead), e.g. {"event_type": "order_placed", "priority": 2}. Numbers are sent as Number attributes, text and true/false as String; null, lists and nested objects are refused. At most 10.',
       required: false,
     }),
   },
