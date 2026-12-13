@@ -44,7 +44,7 @@ export const deepgramPiece = createPiece({
     'Deepgram is an AI-powered speech recognition platform that provides real-time transcription, text-to-speech, and audio analysis capabilities.',
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE],
   minimumSupportedRelease: '0.88.2',
-  authors: ['Ani-4x', 'kishanprmr'],
+  authors: ['Ani-4x', 'kishanprmr', 'Talaljaber'],
   auth: deepgramAuth,
   actions: [
     transcribeAudioAction,
