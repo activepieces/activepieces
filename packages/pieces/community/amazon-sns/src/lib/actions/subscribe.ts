@@ -1,6 +1,6 @@
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
-import { callSns, createSnsClient } from '../common/client';
+import { callSns, createSnsClient, requireTopicArn } from '../common/client';
 import { mapSnsError } from '../common/errors';
 import { parseYesNo, topicDropdown, yesNoOptions } from '../common/props';
 
@@ -136,7 +136,7 @@ export const subscribeAction = createAction({
     ],
   },
   async run(context) {
-    const topicArn = context.propsValue.topic_arn.trim();
+    const topicArn = requireTopicArn({ value: context.propsValue.topic_arn });
     const protocol = context.propsValue.protocol;
     if (!PROTOCOLS.includes(protocol)) {
       throw new Error(`Protocol must be one of: ${PROTOCOLS.join(', ')}.`);
@@ -148,7 +148,7 @@ export const subscribeAction = createAction({
       rawMessageDelivery: context.propsValue.raw_message_delivery ?? undefined,
       subscriptionRoleArn: context.propsValue.subscription_role_arn?.trim(),
     });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
     const response = await callSns({
       operation: 'subscribe',
       write: true,

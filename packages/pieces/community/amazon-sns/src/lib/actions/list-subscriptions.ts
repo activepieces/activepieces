@@ -81,7 +81,7 @@ export const listSubscriptionsAction = createAction({
   async run(context) {
     const rawTopic = context.propsValue.topic_arn?.trim();
     const topicArn = isNil(rawTopic) || rawTopic === '' ? undefined : rawTopic;
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     const { items } = await collectPages({
       operation: 'list subscriptions',
       noun: 'subscriptions',

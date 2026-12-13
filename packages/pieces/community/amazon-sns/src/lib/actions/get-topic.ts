@@ -1,6 +1,6 @@
 import { createAction, isNil } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
-import { callSns, createSnsClient, topicNameFromArn } from '../common/client';
+import { callSns, createSnsClient, topicNameFromArn, requireTopicArn } from '../common/client';
 import { topicDropdown } from '../common/props';
 
 function toNumber({ value }: { value: string | undefined }): number | null {
@@ -77,8 +77,8 @@ export const getTopicAction = createAction({
     ],
   },
   async run(context) {
-    const topicArn = context.propsValue.topic_arn.trim();
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const topicArn = requireTopicArn({ value: context.propsValue.topic_arn });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     const response = await callSns({
       operation: 'get topic',
       write: false,

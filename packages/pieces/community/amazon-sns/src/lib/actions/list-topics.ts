@@ -38,7 +38,7 @@ export const listTopicsAction = createAction({
     ],
   },
   async run(context) {
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: false });
     const { items } = await collectPages({
       operation: 'list topics',
       noun: 'topics',

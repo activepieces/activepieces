@@ -53,7 +53,13 @@ import {
 import { assertConfirmedArn, unsubscribeAction } from '../src/lib/actions/unsubscribe';
 import { buildMessageAttributes, sendMessageAction, validateSubject } from '../src/lib/actions/send-message';
 import { validateSmsMessage } from '../src/lib/actions/send-sms';
-import { collectPages, normalizeEndpoint, requireSubscriptionArn, SNS_SEARCH_SCAN_BUDGET } from '../src/lib/common/client';
+import {
+  collectPages,
+  normalizeEndpoint,
+  requireSubscriptionArn,
+  requireTopicArn,
+  SNS_SEARCH_SCAN_BUDGET,
+} from '../src/lib/common/client';
 import { mapSnsError } from '../src/lib/common/errors';
 import { matchesSearch, parseYesNo, subscriptionDropdown, topicDropdown } from '../src/lib/common/props';
 import { amazonSnsAuth } from '../src/lib/auth';
@@ -575,10 +581,34 @@ describe('mapSnsError', () => {
 });
 
 describe('message attributes reserved keys', () => {
-  it.each(['__proto__', 'constructor', 'prototype'])('rejects the key %s', (key) => {
-    expect(() => buildMessageAttributes({ attributes: `{"${key}": "x", "ok": "y"}` })).toThrow(
-      `Message attribute name "${key}" is not allowed`
+  it('rejects the key __proto__', () => {
+    expect(() => buildMessageAttributes({ attributes: '{"__proto__": "x", "ok": "y"}' })).toThrow(
+      'Message attribute name "__proto__" is not allowed. Rename it; __proto__ cannot be used as an attribute name.'
     );
+  });
+
+  it.each(['constructor', 'prototype'])('passes the key %s through', (key) => {
+    const result = buildMessageAttributes({ attributes: `{"${key}": "x", "ok": 2}` });
+    expect(result).toEqual({
+      [key]: { DataType: 'String', StringValue: 'x' },
+      ok: { DataType: 'Number', StringValue: '2' },
+    });
+    expect(Object.hasOwn(result ?? {}, key)).toBe(true);
+  });
+
+  it('publishes an attribute named constructor', async () => {
+    snsMock.responses.push({ MessageId: 'm' });
+    await sendMessageAction.run(
+      runContext({ propsValue: { topic: TOPIC, message: 'hi', message_attributes: { constructor: 'x', prototype: 'y' } } })
+    );
+    expect(sentAt({ index: 0 })).toMatchObject({
+      input: {
+        MessageAttributes: {
+          constructor: { DataType: 'String', StringValue: 'x' },
+          prototype: { DataType: 'String', StringValue: 'y' },
+        },
+      },
+    });
   });
 
   it('does not publish when a reserved key is present', async () => {
@@ -841,10 +871,10 @@ describe('round-2 review fixes', () => {
     });
   });
 
-  it('still disables the dropdown for other errors', async () => {
+  it('still disables the dropdown for other errors without a search', async () => {
     snsMock.responses.push(awsError({ name: 'InvalidClientTokenId', message: 'bad key' }));
     const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
-    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    const result = await topic.options({ auth }, dropdownContext({}));
     expect(result.disabled).toBe(true);
     expect(result.placeholder).toContain('Amazon SNS list topics failed');
   });
@@ -929,5 +959,80 @@ describe('round-2 review fixes', () => {
     const message = '\u{1F600}'.repeat(1600);
     expect(validateSmsMessage({ message })).toBe(message);
     expect(() => validateSmsMessage({ message: '\u{1F600}'.repeat(1601) })).toThrow('Message is 1601 characters');
+  });
+});
+
+describe('round-3 review fixes', () => {
+  const EMPTY_TOPIC =
+    'Topic ARN is empty. Pick a topic or map a topic ARN (Create Topic and List Subscriptions return null when there is none).';
+
+  it('trims a real topic ARN', () => {
+    expect(requireTopicArn({ value: ` ${TOPIC} ` })).toBe(TOPIC);
+  });
+
+  it.each([null, undefined, '', '   '])('rejects the topic value %s', (value) => {
+    expect(() => requireTopicArn({ value })).toThrow(EMPTY_TOPIC);
+  });
+
+  const topicActions = [
+    { name: 'send message', run: (topic: unknown) => sendMessageAction.run(runContext({ propsValue: { topic, message: 'hi' } })) },
+    { name: 'delete topic', run: (topic: unknown) => deleteTopicAction.run(runContext({ propsValue: { topic_arn: topic } })) },
+    { name: 'get topic', run: (topic: unknown) => getTopicAction.run(runContext({ propsValue: { topic_arn: topic } })) },
+    {
+      name: 'subscribe',
+      run: (topic: unknown) =>
+        subscribeAction.run(runContext({ propsValue: { topic_arn: topic, protocol: 'email', endpoint: 'a@b.c' } })),
+    },
+  ];
+
+  it.each(topicActions.flatMap((action) => [null, ''].map((value) => ({ ...action, value }))))(
+    '$name names the empty Topic field for $value',
+    async ({ run, value }) => {
+      await expect(run(value)).rejects.toThrow(EMPTY_TOPIC);
+      expect(snsMock.sent).toHaveLength(0);
+    }
+  );
+
+  it.each([
+    { name: 'send message', run: () => sendMessageAction.run(runContext({ propsValue: { topic: TOPIC, message: 'hi' } })), what: 'message' },
+    {
+      name: 'send sms',
+      run: () => sendSmsAction.run(runContext({ propsValue: { phone_number: '+14155550123', message: 'hi', sms_type: 'Transactional' } })),
+      what: 'SMS',
+    },
+  ])('$name says a timed-out publish may already have been sent', async ({ run, what }) => {
+    snsMock.responses.push(awsError({ name: 'TimeoutError', message: 'slow' }));
+    await expect(run()).rejects.toThrow(
+      `the request timed out (slow). The ${what} may already have been sent; check before sending again.`
+    );
+    expect(snsMock.sent).toHaveLength(1);
+  });
+
+  it('keeps the topic dropdown typeable when a search fails', async () => {
+    snsMock.responses.push(awsError({ name: 'TimeoutError', message: 'slow' }));
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result).toEqual({
+      disabled: false,
+      options: [],
+      placeholder: 'Amazon SNS list topics failed: the request timed out (slow). Try again.',
+    });
+  });
+
+  it('keeps the subscription dropdown typeable when a search fails', async () => {
+    snsMock.responses.push(awsError({ name: 'InvalidClientTokenId', message: 'bad key' }));
+    const subscription = subscriptionDropdown({ description: 'd' });
+    const result = await subscription.options({ auth }, dropdownContext({ searchValue: 'ops' }));
+    expect(result.disabled).toBe(false);
+    expect(result.options).toEqual([]);
+    expect(result.placeholder).toContain('Amazon SNS list subscriptions failed');
+  });
+
+  it.each([undefined, '', '  '])('disables the dropdown on an error without a search (%s)', async (searchValue) => {
+    snsMock.responses.push(awsError({ name: 'TimeoutError', message: 'slow' }));
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue }));
+    expect(result.disabled).toBe(true);
+    expect(result.placeholder).toBe('Amazon SNS list topics failed: the request timed out (slow). Try again.');
   });
 });

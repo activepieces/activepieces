@@ -40,10 +40,12 @@ function hintFor({ key }: { key: string | undefined }): string | undefined {
 function mapSnsError({
   operation,
   write,
+  timeoutAdvice,
   error,
 }: {
   operation: string;
   write: boolean;
+  timeoutAdvice?: string;
   error: unknown;
 }): Error {
   if (!(error instanceof Error)) {
@@ -57,7 +59,7 @@ function mapSnsError({
     return new Error(`Amazon SNS ${operation} failed: ${hint} (${name}: ${detail})`, { cause: error });
   }
   if (name === 'TimeoutError' || name === 'AbortError') {
-    const advice = write ? 'A write may still have been applied.' : 'Try again.';
+    const advice = timeoutAdvice ?? (write ? 'A write may still have been applied.' : 'Try again.');
     return new Error(`Amazon SNS ${operation} failed: the request timed out (${detail}). ${advice}`, {
       cause: error,
     });

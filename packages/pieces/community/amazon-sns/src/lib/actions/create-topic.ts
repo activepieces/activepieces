@@ -100,7 +100,7 @@ export const createTopicAction = createAction({
       contentBasedDeduplication,
       displayName: context.propsValue.display_name?.trim(),
     });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
     const response = await callSns({
       operation: 'create topic',
       write: true,

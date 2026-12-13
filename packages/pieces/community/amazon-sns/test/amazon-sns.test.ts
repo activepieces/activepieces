@@ -50,7 +50,15 @@ import { buildSubscribeAttributes } from '../src/lib/actions/subscribe';
 import { normalizeAttributeValue } from '../src/lib/actions/set-subscription-attribute';
 import { amazonSns } from '../src/index';
 import { topicDropdown, subscriptionDropdown } from '../src/lib/common/props';
-import { assertConfirmedArn, mapUnsubscribeError } from '../src/lib/actions/unsubscribe';
+import { assertConfirmedArn, mapUnsubscribeError, unsubscribeAction } from '../src/lib/actions/unsubscribe';
+import { sendSmsAction } from '../src/lib/actions/send-sms';
+import { subscribeAction } from '../src/lib/actions/subscribe';
+import { createTopicAction } from '../src/lib/actions/create-topic';
+import { deleteTopicAction } from '../src/lib/actions/delete-topic';
+import { getTopicAction } from '../src/lib/actions/get-topic';
+import { listSubscriptionsAction } from '../src/lib/actions/list-subscriptions';
+import { setSubscriptionAttributeAction } from '../src/lib/actions/set-subscription-attribute';
+import { amazonSnsAuth } from '../src/lib/auth';
 
 const auth = {
   props: { accessKeyId: 'AKIA', secretAccessKey: 'secret', region: 'us-east-1', endpoint: '' },
@@ -378,6 +386,7 @@ describe('bug-hunt fixes', () => {
     const { createSnsClient } = await import('../src/lib/common/client');
     const { client } = await createSnsClient({
       auth: { accessKeyId: ' AKIA ', secretAccessKey: ' secret \n', region: 'us-east-1', endpoint: ' ' },
+      singleAttempt: false,
     });
     expect(client).toBeDefined();
     expect(createdClients[createdClients.length - 1]).toEqual({
@@ -394,6 +403,7 @@ describe('endpoint and timeout', () => {
     const { createSnsClient } = await import('../src/lib/common/client');
     await createSnsClient({
       auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1', endpoint: ' vpce-1.sns.us-east-1.vpce.amazonaws.com ' },
+      singleAttempt: false,
     });
     expect(createdClients[createdClients.length - 1]).toMatchObject({
       endpoint: 'https://vpce-1.sns.us-east-1.vpce.amazonaws.com',
@@ -408,16 +418,27 @@ describe('endpoint and timeout', () => {
   it('rejects an unparsable endpoint with a clear message', async () => {
     const { createSnsClient } = await import('../src/lib/common/client');
     await expect(
-      createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1', endpoint: 'bad host' } })
+      createSnsClient({
+        auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1', endpoint: 'bad host' },
+        singleAttempt: false,
+      })
     ).rejects.toThrow('Endpoint must be a URL such as https://sns.us-east-1.amazonaws.com');
   });
 
   it('sets request and connection timeouts on the client', async () => {
     const { createSnsClient } = await import('../src/lib/common/client');
-    await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' } });
+    await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' }, singleAttempt: false });
     expect(createdClients[createdClients.length - 1]).toMatchObject({
       requestHandler: { requestTimeout: 30000, connectionTimeout: 10000, throwOnRequestTimeout: true },
     });
+  });
+
+  it('makes a single attempt when asked and keeps SDK retries otherwise', async () => {
+    const { createSnsClient } = await import('../src/lib/common/client');
+    await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' }, singleAttempt: true });
+    expect(createdClients[createdClients.length - 1]).toMatchObject({ maxAttempts: 1 });
+    await createSnsClient({ auth: { accessKeyId: 'A', secretAccessKey: 'S', region: 'us-east-1' }, singleAttempt: false });
+    expect(createdClients[createdClients.length - 1]).not.toHaveProperty('maxAttempts');
   });
 });
 
@@ -459,5 +480,68 @@ describe('dropdowns', () => {
     });
     const result = await subscription.options({ auth }, dropdownContext());
     expect(result.options).toEqual([{ label: 't (1) → email: a@b.c', value: 'arn:aws:sns:us-east-1:1:t:s1' }]);
+  });
+});
+
+describe('retry policy per call', () => {
+  const TOPIC_ARN = 'arn:aws:sns:us-east-1:123456789012:orders';
+  const SUB_ARN = `${TOPIC_ARN}:11111111-2222-3333-4444-555555555555`;
+
+  function lastClientConfig(): unknown {
+    return createdClients[createdClients.length - 1];
+  }
+
+  it.each([
+    { name: 'send message', run: () => sendMessageAction.run(runContext({ propsValue: { topic: TOPIC_ARN, message: 'hi' } })) },
+    {
+      name: 'send sms',
+      run: () => sendSmsAction.run(runContext({ propsValue: { phone_number: '+14155550123', message: 'hi', sms_type: 'Transactional' } })),
+    },
+    {
+      name: 'subscribe',
+      run: () => subscribeAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN, protocol: 'email', endpoint: 'a@b.c' } })),
+    },
+    { name: 'create topic', run: () => createTopicAction.run(runContext({ propsValue: { name: 'orders' } })) },
+    { name: 'delete topic', run: () => deleteTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN } })) },
+    { name: 'unsubscribe', run: () => unsubscribeAction.run(runContext({ propsValue: { subscription_arn: SUB_ARN } })) },
+    {
+      name: 'set subscription attributes',
+      run: () =>
+        setSubscriptionAttributeAction.run(
+          runContext({ propsValue: { subscription_arn: SUB_ARN, attribute: 'RawMessageDelivery', value: 'true' } })
+        ),
+    },
+  ])('$name builds a client with a single attempt', async ({ run }) => {
+    createdClients.length = 0;
+    await run();
+    expect(createdClients).toHaveLength(1);
+    expect(lastClientConfig()).toMatchObject({ maxAttempts: 1 });
+  });
+
+  it.each([
+    { name: 'list topics', run: () => listTopicsAction.run(runContext({ propsValue: {} })) },
+    { name: 'list subscriptions', run: () => listSubscriptionsAction.run(runContext({ propsValue: {} })) },
+    { name: 'get topic', run: () => getTopicAction.run(runContext({ propsValue: { topic_arn: TOPIC_ARN } })) },
+  ])('$name keeps the SDK retries', async ({ run }) => {
+    createdClients.length = 0;
+    await run();
+    expect(createdClients).toHaveLength(1);
+    expect(lastClientConfig()).not.toHaveProperty('maxAttempts');
+  });
+
+  it('checks the connection with a single attempt', async () => {
+    createdClients.length = 0;
+    const result = await amazonSnsAuth.validate?.({ auth: auth.props, server: { apiUrl: '', publicUrl: '', token: '' } });
+    expect(result).toEqual({ valid: true });
+    expect(lastClientConfig()).toMatchObject({ maxAttempts: 1 });
+  });
+
+  it('loads both dropdowns with a single attempt', async () => {
+    createdClients.length = 0;
+    await topicDropdown({ displayName: 'Topic', description: 'd', required: true }).options({ auth }, dropdownContext());
+    await subscriptionDropdown({ description: 'd' }).options({ auth }, dropdownContext());
+    expect(createdClients).toHaveLength(2);
+    expect(createdClients[0]).toMatchObject({ maxAttempts: 1 });
+    expect(createdClients[1]).toMatchObject({ maxAttempts: 1 });
   });
 });

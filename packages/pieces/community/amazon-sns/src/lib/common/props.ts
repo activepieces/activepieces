@@ -95,12 +95,20 @@ function dropdownPlaceholder({
     : `Showing the first ${SNS_LIST_CAP} ${noun}; enter an ARN in custom mode for others`;
 }
 
-function dropdownError({ error, fallback }: { error: unknown; fallback: string }) {
+function dropdownError({
+  error,
+  fallback,
+  search,
+}: {
+  error: unknown;
+  fallback: string;
+  search: string | undefined;
+}) {
   if (isSnsThrottle({ error })) {
     return { disabled: false, options: [], placeholder: THROTTLED_PLACEHOLDER };
   }
   return {
-    disabled: true,
+    disabled: !hasSearch({ search }),
     options: [],
     placeholder: error instanceof Error ? error.message : fallback,
   };
@@ -131,7 +139,7 @@ function topicDropdown<R extends boolean>({
         };
       }
       try {
-        const { client, sdk } = await createSnsClient({ auth: auth.props });
+        const { client, sdk } = await createSnsClient({ auth: auth.props, singleAttempt: true });
         const { items, truncated, scanStopped, scanned } = await collectPages({
           operation: 'list topics',
           noun: 'topics',
@@ -166,7 +174,7 @@ function topicDropdown<R extends boolean>({
           }),
         };
       } catch (e) {
-        return dropdownError({ error: e, fallback: 'Could not load topics' });
+        return dropdownError({ error: e, fallback: 'Could not load topics', search: searchValue });
       }
     },
   });
@@ -189,7 +197,7 @@ function subscriptionDropdown({ description }: { description: string }) {
         };
       }
       try {
-        const { client, sdk } = await createSnsClient({ auth: auth.props });
+        const { client, sdk } = await createSnsClient({ auth: auth.props, singleAttempt: true });
         const searching = hasSearch({ search: searchValue });
         const { items, truncated, scanStopped, scanned } = await collectPages({
           operation: 'list subscriptions',
@@ -233,7 +241,7 @@ function subscriptionDropdown({ description }: { description: string }) {
           }),
         };
       } catch (e) {
-        return dropdownError({ error: e, fallback: 'Could not load subscriptions' });
+        return dropdownError({ error: e, fallback: 'Could not load subscriptions', search: searchValue });
       }
     },
   });

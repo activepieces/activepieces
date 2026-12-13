@@ -155,7 +155,7 @@ export const amazonSnsAuth = PieceAuth.CustomAuth({
   },
   validate: async ({ auth }) => {
     try {
-      const { client, sdk } = await createSnsClient({ auth });
+      const { client, sdk } = await createSnsClient({ auth, singleAttempt: true });
       await callSns({
         operation: 'connection check',
         write: false,

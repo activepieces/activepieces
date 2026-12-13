@@ -95,10 +95,11 @@ export const sendSmsAction = createAction({
     if (senderId) {
       attributes['AWS.SNS.SMS.SenderID'] = { DataType: 'String', StringValue: senderId };
     }
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
     const response = await callSns({
       operation: 'send SMS',
       write: true,
+      timeoutAdvice: 'The SMS may already have been sent; check before sending again.',
       call: () =>
         client.send(
           new sdk.PublishCommand({

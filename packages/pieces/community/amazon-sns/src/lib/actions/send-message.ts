@@ -1,6 +1,6 @@
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
-import { callSns, createSnsClient } from '../common/client';
+import { callSns, createSnsClient, requireTopicArn } from '../common/client';
 import { topicDropdown } from '../common/props';
 
 function optionalText({ value }: { value: string | undefined | null }): string | undefined {
@@ -47,9 +47,9 @@ function buildMessageAttributes({
   }
   const result: Record<string, { DataType: string; StringValue: string }> = {};
   for (const [key, value] of entries) {
-    if (RESERVED_ATTRIBUTE_KEYS.includes(key)) {
+    if (key === RESERVED_ATTRIBUTE_KEY) {
       throw new Error(
-        `Message attribute name "${key}" is not allowed. Rename it; __proto__, constructor and prototype cannot be used as attribute names.`
+        `Message attribute name "${key}" is not allowed. Rename it; __proto__ cannot be used as an attribute name.`
       );
     }
     if (typeof value === 'number' && Number.isFinite(value)) {
@@ -177,7 +177,7 @@ export const sendMessageAction = createAction({
   },
   async run(context) {
     const { message } = context.propsValue;
-    const topic = context.propsValue.topic.trim();
+    const topic = requireTopicArn({ value: context.propsValue.topic });
     const subject = optionalText({ value: context.propsValue.subject });
     const messageGroupId = optionalText({ value: context.propsValue.message_group_id });
     const deduplicationId = optionalText({ value: context.propsValue.message_deduplication_id });
@@ -186,10 +186,11 @@ export const sendMessageAction = createAction({
     const messageAttributes = buildMessageAttributes({
       attributes: context.propsValue.message_attributes,
     });
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
     const response = await callSns({
       operation: 'publish',
       write: true,
+      timeoutAdvice: 'The message may already have been sent; check before sending again.',
       call: () =>
         client.send(
           new sdk.PublishCommand({
@@ -212,7 +213,7 @@ export const sendMessageAction = createAction({
   },
 });
 
-const RESERVED_ATTRIBUTE_KEYS = ['__proto__', 'constructor', 'prototype'];
+const RESERVED_ATTRIBUTE_KEY = '__proto__';
 
 const SUBJECT_MAX_LENGTH = 99;
 

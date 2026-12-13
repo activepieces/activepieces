@@ -1,6 +1,6 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
-import { callSns, createSnsClient } from '../common/client';
+import { callSns, createSnsClient, requireTopicArn } from '../common/client';
 import { topicDropdown } from '../common/props';
 
 export const deleteTopicAction = createAction({
@@ -29,8 +29,8 @@ export const deleteTopicAction = createAction({
     ],
   },
   async run(context) {
-    const topicArn = context.propsValue.topic_arn.trim();
-    const { client, sdk } = await createSnsClient({ auth: context.auth.props });
+    const topicArn = requireTopicArn({ value: context.propsValue.topic_arn });
+    const { client, sdk } = await createSnsClient({ auth: context.auth.props, singleAttempt: true });
     await callSns({
       operation: 'delete topic',
       write: true,

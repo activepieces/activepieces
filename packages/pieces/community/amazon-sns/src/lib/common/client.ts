@@ -43,8 +43,10 @@ function normalizeEndpoint({ value }: { value: string | undefined }): string | u
 
 async function createSnsClient({
   auth,
+  singleAttempt,
 }: {
   auth: SnsAuthProps;
+  singleAttempt: boolean;
 }): Promise<{ client: SnsSdk.SNSClient; sdk: typeof SnsSdk }> {
   const endpoint = normalizeEndpoint({ value: auth.endpoint });
   const sdk = await import('@aws-sdk/client-sns');
@@ -55,6 +57,7 @@ async function createSnsClient({
     },
     region: auth.region,
     endpoint,
+    ...(singleAttempt ? { maxAttempts: 1 } : {}),
     requestHandler: {
       requestTimeout: SNS_REQUEST_TIMEOUT_MS,
       connectionTimeout: SNS_CONNECTION_TIMEOUT_MS,
@@ -67,16 +70,18 @@ async function createSnsClient({
 async function callSns<T>({
   operation,
   write,
+  timeoutAdvice,
   call,
 }: {
   operation: string;
   write: boolean;
+  timeoutAdvice?: string;
   call: () => Promise<T>;
 }): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    throw mapSnsError({ operation, write, error });
+    throw mapSnsError({ operation, write, timeoutAdvice, error });
   }
 }
 
@@ -166,6 +171,16 @@ function requireSubscriptionArn({ value }: { value: string | null | undefined })
   return trimmed;
 }
 
+function requireTopicArn({ value }: { value: string | null | undefined }): string {
+  const trimmed = isNil(value) ? '' : String(value).trim();
+  if (trimmed === '') {
+    throw new Error(
+      'Topic ARN is empty. Pick a topic or map a topic ARN (Create Topic and List Subscriptions return null when there is none).'
+    );
+  }
+  return trimmed;
+}
+
 function topicNameFromArn({ arn }: { arn: string }): string {
   const parts = arn.split(':');
   return parts[parts.length - 1] ?? arn;
@@ -205,6 +220,7 @@ export {
   callSns,
   collectPages,
   requireSubscriptionArn,
+  requireTopicArn,
   topicNameFromArn,
   accountIdFromArn,
   SNS_LIST_CAP,
