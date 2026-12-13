@@ -171,6 +171,15 @@ export const intercom = createPiece({
 			authMapping: async (auth) => ({
 				Authorization: `Bearer ${getIntercomToken(auth)}`,
 			}),
+			props: {
+				url: {
+					description: "Full URL, or a path relative to your region's Intercom API URL.",
+					placeholder: '/contacts',
+				},
+				headers: {
+					description: 'Add Intercom-Version, for example 2.11, to pin the API version.',
+				},
+			},
 		}),
 	],
 	triggers: [
