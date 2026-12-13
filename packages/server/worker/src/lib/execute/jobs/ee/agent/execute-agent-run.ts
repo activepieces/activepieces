@@ -46,6 +46,7 @@ const DISCOVERY_ONLY_NEUTRALIZED_TOOLS = new Set(['ap_execute_action', 'ap_run_c
 
 // The only chat tools an unattended run keeps: reading the public web needs no one present.
 const DELIVERY_MAX_ATTEMPTS = 5
+const MISSING_OUTPUT_FAILURE = 'The agent finished without reporting its output fields'
 
 export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForgetJobResult> = {
     jobType: WorkerJobType.EXECUTE_AGENT_RUN,
@@ -465,7 +466,11 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             await retryWithBackoff({ fn: () => ctx.apiClient.saveAgentMessages(savePayload), description: 'Saving the transcript', throwOnExhausted: true, log })
 
             const missingOutput = (data.structuredOutput ?? []).length > 0 && isNil(structured.output)
-            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput }) })
+            const missingOutputFailure = missingOutput ? MISSING_OUTPUT_FAILURE : undefined
+            answer = {
+                ...stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }) ?? missingOutputFailure }),
+                ...spreadIfDefined('failure', missingOutputFailure),
+            }
 
             if (autoTitle) {
                 await sendEventWithRetry({
@@ -593,7 +598,7 @@ function candidateTurnModel({ candidate, billing, metadata }: { candidate: Agent
     }
 }
 
-function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean, missingOutput: boolean }): string | undefined {
+function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean }): string | undefined {
     if (truncatedAfterRetries) {
         return 'The response reached the output limit before the agent finished'
     }
@@ -602,9 +607,6 @@ function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhaus
     }
     if (creditsExhausted) {
         return 'The run ran out of credits and was stopped'
-    }
-    if (missingOutput) {
-        return 'The agent finished without reporting its output fields'
     }
     return undefined
 }
