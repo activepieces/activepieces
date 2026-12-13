@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoRequests } from '../common/requests';
@@ -10,6 +10,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const LOOKBACK_DAYS = 90;
 const LOOKAHEAD_DAYS = 30;
 const STORE_KEY = 'clockodo_new_entry_last_id';
+const SKIP_KEY = 'clockodo_new_entry_skip_ids';
+const LEGACY_KEY = 'lastItem';
 
 async function fetchWindow(client: ClockodoClient): Promise<Entry[]> {
   const now = Date.now();
@@ -25,6 +27,15 @@ async function fetchWindow(client: ClockodoClient): Promise<Entry[]> {
     tooManyPagesHint:
       'New Entry reads every entry dated in the last 90 days and the next 30 days, and this account has more than 100,000 entries in that window, which the trigger cannot read. Use a Clockodo user that sees fewer entries for the connection.',
   });
+}
+
+async function previousVersionView(client: ClockodoClient): Promise<Set<number>> {
+  const year = new Date().getUTCFullYear();
+  const window = { time_since: `${year - 1}-01-01T00:00:00Z`, time_until: `${year + 1}-12-31T23:59:59Z` };
+  const first = await client.listEntries(window);
+  const pages = first.paging?.count_pages ?? 1;
+  const last = pages > 1 ? await client.listEntries({ ...window, page: pages }) : first;
+  return new Set(last.items.map((entry) => entry.id));
 }
 
 export default createTrigger({
@@ -59,7 +70,21 @@ export default createTrigger({
     hourly_rate: 85,
   },
   onEnable: async (context) => {
+    const adopting =
+      context.isRepublish === true &&
+      isNil(await context.store.get<number>(STORE_KEY)) &&
+      typeof (await context.store.get<unknown>(LEGACY_KEY)) === 'number';
     if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish, adoptLegacy: true })) {
+      const checkpoint = await context.store.get<number>(STORE_KEY);
+      if (adopting && !isNil(checkpoint)) {
+        const client = makeClient(context.auth.props);
+        const items = await fetchWindow(client);
+        const seen = await previousVersionView(client);
+        const skip = items.filter((item) => item.id > checkpoint && !seen.has(item.id)).map((item) => item.id);
+        if (skip.length > 0) {
+          await context.store.put(SKIP_KEY, skip);
+        }
+      }
       return;
     }
     const items = await fetchWindow(makeClient(context.auth.props));
@@ -71,7 +96,14 @@ export default createTrigger({
   },
   run: async (context) => {
     const items = await fetchWindow(makeClient(context.auth.props));
-    return pollNewById({ store: context.store, storeKey: STORE_KEY, items });
+    const skip = await context.store.get<number[]>(SKIP_KEY);
+    const fresh = await pollNewById({ store: context.store, storeKey: STORE_KEY, items });
+    if (isNil(skip)) {
+      return fresh;
+    }
+    await context.store.delete(SKIP_KEY);
+    const skipped = new Set(skip);
+    return fresh.filter((item) => !skipped.has(item.id));
   },
   test: async (context) => {
     const items = await fetchWindow(makeClient(context.auth.props));

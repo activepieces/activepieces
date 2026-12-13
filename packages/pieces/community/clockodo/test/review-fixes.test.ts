@@ -256,7 +256,7 @@ describe('polling', () => {
     await call({ hook: trigger.onEnable, context: triggerContext({ store, isRepublish: true }) });
     expect(data.get(key)).toBe(40);
     expect(data.has('lastItem')).toBe(false);
-    expect(sendRequest).not.toHaveBeenCalled();
+    expect(data.has('clockodo_new_entry_skip_ids')).toBe(false);
     const fired = await call({ hook: trigger.run, context: triggerContext({ store }) });
     expect(fired).toEqual([expect.objectContaining({ id: 41 }), expect.objectContaining({ id: 50 })]);
   });
@@ -286,6 +286,29 @@ describe('polling', () => {
     ['False', false],
   ])('a mapped status %s is read as %s', async (status, expected) => {
     expect(clockodoRequests.checkboxOrStatus({ checkbox: undefined, status, field: 'Active Status' })).toBe(expected);
+  });
+
+  it('new entry on upgrade fires entries the previous version would have fired, not older ones it never saw', async () => {
+    const { store, data } = memoryStore();
+    data.set('lastItem', 40);
+    sendRequest.mockImplementation(async (request: { queryParams: Record<string, string> }) => {
+      if (request.queryParams.items_per_page === '1000') {
+        return ok({ entries: [{ id: 30 }, { id: 41 }, { id: 45 }, { id: 50 }], paging: { count_pages: 1 } });
+      }
+      if (request.queryParams.page === '2') {
+        return ok({ entries: [{ id: 40 }, { id: 50 }], paging: { count_pages: 2 } });
+      }
+      return ok({ entries: [{ id: 30 }, { id: 41 }, { id: 45 }], paging: { count_pages: 2 } });
+    });
+    await call({ hook: newEntry.onEnable, context: triggerContext({ store, isRepublish: true }) });
+    expect(data.get('clockodo_new_entry_last_id')).toBe(40);
+    expect(data.get('clockodo_new_entry_skip_ids')).toEqual([41, 45]);
+    const fired = await call({ hook: newEntry.run, context: triggerContext({ store }) });
+    expect(fired).toEqual([expect.objectContaining({ id: 50 })]);
+    expect(data.has('clockodo_new_entry_skip_ids')).toBe(false);
+    sendRequest.mockResolvedValue(ok({ entries: [{ id: 50 }, { id: 51 }], paging: { count_pages: 1 } }));
+    const next = await call({ hook: newEntry.run, context: triggerContext({ store }) });
+    expect(next).toEqual([expect.objectContaining({ id: 51 })]);
   });
 
   it('new absence starts fresh on upgrade, since the old trigger called a route Clockodo removed', async () => {
