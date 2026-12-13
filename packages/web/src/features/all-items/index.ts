@@ -9,5 +9,6 @@ export { allItemsHooks } from './hooks/use-all-items';
 export type { FlowItem, TableItem } from './hooks/use-all-items';
 export { useAllItemsPins } from './hooks/use-all-items-pins';
 export { useAllItemsView } from './hooks/use-all-items-view';
+export { useWritableProjects } from './hooks/use-writable-projects';
 export { allItemsEntries } from './lib/all-items-entries';
 export type { AllItemsEntry } from './lib/all-items-entries';

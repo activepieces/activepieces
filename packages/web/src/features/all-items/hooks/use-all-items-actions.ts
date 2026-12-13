@@ -12,6 +12,7 @@ import { tablesApi, tablesUtils } from '@/features/tables';
 import { useNewWindow } from '@/lib/navigation-utils';
 
 import { AllItemsEntry } from '../lib/all-items-entries';
+import { bulkUtils } from '../lib/bulk-utils';
 
 import { ALL_ITEMS_KEY } from './use-all-items';
 
@@ -29,7 +30,7 @@ export function useAllItemsActions({ onDone }: { onDone: () => void }) {
 
   const remove = useMutation({
     mutationFn: async (entries: AllItemsEntry[]) => {
-      await Promise.all(entries.map((entry) => deleteEntry(entry)));
+      await bulkUtils.settleAll(entries.map((entry) => deleteEntry(entry)));
     },
     onSuccess: (_data, entries) => {
       onDone();
@@ -50,7 +51,7 @@ export function useAllItemsActions({ onDone }: { onDone: () => void }) {
     }) => {
       const target =
         folderId === '' || folderId === UncategorizedFolderId ? null : folderId;
-      await Promise.all(
+      await bulkUtils.settleAll(
         entries.map((entry) => moveEntry({ entry, folderId: target })),
       );
     },
