@@ -72,6 +72,7 @@ export class AddTablesV21889000000000 implements Migration {
             )
         `)
         await queryRunner.query('CREATE INDEX "idx_table_v2_webhook_flow_id" ON "table_v2_webhook" ("flowId")')
+        await queryRunner.query('CREATE INDEX "idx_table_v2_webhook_table_id" ON "table_v2_webhook" ("tableId")')
         await queryRunner.query('ALTER TABLE "table_v2" ADD CONSTRAINT "fk_table_v2_project_id" FOREIGN KEY ("projectId") REFERENCES "project"("id") ON DELETE CASCADE ON UPDATE NO ACTION')
         await queryRunner.query('ALTER TABLE "table_v2" ADD CONSTRAINT "fk_table_v2_folder_id" FOREIGN KEY ("folderId") REFERENCES "folder"("id") ON DELETE SET NULL ON UPDATE NO ACTION')
         await queryRunner.query('ALTER TABLE "table_v2_field" ADD CONSTRAINT "fk_table_v2_field_table_id" FOREIGN KEY ("tableId") REFERENCES "table_v2"("id") ON DELETE CASCADE ON UPDATE NO ACTION')
