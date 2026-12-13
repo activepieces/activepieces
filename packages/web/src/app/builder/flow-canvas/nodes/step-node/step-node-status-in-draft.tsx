@@ -7,7 +7,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { TriangleAlert } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React from 'react';
 
 import { InvalidStepIcon } from '@/components/custom/alert-icon';
 import {
@@ -20,48 +20,41 @@ import { pieceSelectorUtils } from '@/features/pieces';
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
+import {
+  StepTestStatus,
+  useStepTestStatus,
+} from '../../../test-step/use-step-test-status';
 
 import { StepNodeBadgeContainer } from './step-node-badge-container';
 
 const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
-  const [
-    run,
-    isBeingTested,
-    hasError,
-    lastTestDate,
-    lastUpdatedDate,
-    stepType,
-    isInDraft,
-    isStepValid,
-    isManualTrigger,
-    isSkipped,
-  ] = useBuilderStateContext((state) => {
-    const step = flowStructureUtil.getStep(stepName, state.flowVersion.trigger);
-    const isManualTrigger =
-      step?.type === FlowTriggerType.PIECE &&
-      pieceSelectorUtils.isManualTrigger({
-        pieceName: step?.settings.pieceName,
-        triggerName: step?.settings.triggerName ?? '',
-      });
-    return [
-      state.run,
-      state.isStepBeingTested(stepName),
-      !isNil(state.errorLogs[stepName]),
-      step?.settings?.sampleData?.lastTestDate as string | undefined,
-      step?.lastUpdatedDate ?? '',
-      step?.type,
-      state.flowVersion.state === FlowVersionState.DRAFT,
-      !!step?.valid,
-      isManualTrigger,
-      flowStructureUtil.isSkipped({
+  const [run, stepType, isInDraft, isManualTrigger, isSkipped] =
+    useBuilderStateContext((state) => {
+      const step = flowStructureUtil.getStep(
         stepName,
-        trigger: state.flowVersion.trigger,
-      }),
-    ];
-  });
+        state.flowVersion.trigger,
+      );
+      const isManualTrigger =
+        step?.type === FlowTriggerType.PIECE &&
+        pieceSelectorUtils.isManualTrigger({
+          pieceName: step?.settings.pieceName,
+          triggerName: step?.settings.triggerName ?? '',
+        });
+      return [
+        state.run,
+        step?.type,
+        state.flowVersion.state === FlowVersionState.DRAFT,
+        isManualTrigger,
+        flowStructureUtil.isSkipped({
+          stepName,
+          trigger: state.flowVersion.trigger,
+        }),
+      ];
+    });
+  const status = useStepTestStatus(stepName);
 
   const draftStatusConfig: Record<
-    DraftStepStatus,
+    StepTestStatus,
     {
       text: string;
       icon: React.ReactNode;
@@ -110,21 +103,6 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
       ),
     },
   };
-  const status: DraftStepStatus = useMemo(() => {
-    if (!isStepValid) return StepNodeBadgeStatus.INVALID;
-    if (isBeingTested) return StepNodeBadgeStatus.TESTING;
-
-    if (isNil(lastTestDate)) {
-      return StepNodeBadgeStatus.UNTESTED;
-    }
-    if (lastUpdatedDate > lastTestDate) {
-      return StepNodeBadgeStatus.NEEDS_TEST;
-    }
-    if (hasError) return StepNodeBadgeStatus.FAILED;
-
-    return StepNodeBadgeStatus.TESTED;
-  }, [isStepValid, isBeingTested, hasError, lastTestDate, lastUpdatedDate]);
-
   const hasRun = !isNil(run);
   const shouldShowDraftStatusBadge =
     isInDraft &&
@@ -172,8 +150,3 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
 
 ApStepNodeStatusInDraft.displayName = 'ApStepNodeStatusInDraft';
 export { ApStepNodeStatusInDraft };
-
-type DraftStepStatus = Exclude<
-  StepNodeBadgeStatus,
-  StepNodeBadgeStatus.SKIPPED
->;

@@ -14,6 +14,7 @@ import type { OutputSchema } from '@/components/custom/smart-output-viewer/types
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+import { useBuilderStateContext } from '../builder-hooks';
 import { DataDisplayTabs } from '../data-display/data-display-tabs';
 import { ErrorExplanationContext } from '../data-display/explanation-prompt';
 import { FriendlyErrorView } from '../data-display/friendly-error-view';
@@ -29,6 +30,7 @@ import {
 } from './agent-test-step';
 import { JsonTreeSkeleton } from './json-tree-skeleton';
 import { TestButtonTooltip } from './test-step-tooltip';
+import { isStepTestDue, useStepTestStatus } from './use-step-test-status';
 
 type TestSampleDataViewerProps = {
   isValid: boolean;
@@ -91,6 +93,8 @@ export const TestSampleDataViewer = React.memo(
       pieceSchema,
     } = props;
     const [requestedTab, setActiveTab] = useState<ActiveTab>('Output');
+    const selectedStep = useBuilderStateContext((state) => state.selectedStep);
+    const testStatus = useStepTestStatus(selectedStep ?? '');
     const hasInput = !isNil(sampleDataInput);
     const hasLogs = isConsoleLogsValid(consoleLogs);
     const activeTab: ActiveTab =
@@ -191,6 +195,7 @@ export const TestSampleDataViewer = React.memo(
             disabled={!isValid || isSaving}
             isValid={isValid}
             isSaving={isSaving}
+            testIsDue={isFailed || isStepTestDue(testStatus)}
           />
         )}
       </div>
@@ -301,6 +306,7 @@ type RetestActionBarProps = {
   disabled: boolean;
   isValid: boolean;
   isSaving: boolean;
+  testIsDue: boolean;
 };
 
 const RetestActionBar = ({
@@ -308,6 +314,7 @@ const RetestActionBar = ({
   disabled,
   isValid,
   isSaving,
+  testIsDue,
 }: RetestActionBarProps) => (
   <div
     data-test-panel-trigger
@@ -319,12 +326,12 @@ const RetestActionBar = ({
     />
     <TestButtonTooltip saving={isSaving} invalid={!isValid}>
       <Button
-        variant="outline"
+        variant={testIsDue ? 'default' : 'outline'}
         onClick={onRetest}
         disabled={disabled}
         keyboardShortcut="G"
         onKeyboardShortcut={onRetest}
-        className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+        className="w-full justify-center"
         size="sm"
       >
         <Play className="size-4 fill-current" />
@@ -351,7 +358,7 @@ const CancelTestingBar = ({ onCancel }: CancelTestingBarProps) => (
       onClick={onCancel}
       disabled={!onCancel}
       variant="outline"
-      className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+      className="w-full justify-center"
       size="sm"
     >
       <Loader2 className="size-4 animate-spin" />
