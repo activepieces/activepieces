@@ -99,6 +99,15 @@ describe('Tables v2 values', () => {
             expect(() => check({ type: FieldType.STATIC_DROPDOWN, value: { id: 'opt_open' }, options })).toThrow(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
         })
 
+        it('stores blank Dropdown text as empty, and matches a number or a boolean to an option only with typecast', () => {
+            const options = [option({ id: 'opt_five', value: '5' }), option({ id: 'opt_true', value: 'true' })]
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: '   ', options })).toBeNull()
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: '   ', options, typecast: true })).toBeNull()
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: 5, options, typecast: true })).toBe('opt_five')
+            expect(check({ type: FieldType.STATIC_DROPDOWN, value: true, options, typecast: true })).toBe('opt_true')
+            expect(() => check({ type: FieldType.STATIC_DROPDOWN, value: 5, options })).toThrow(reasonError(TableV2ValueErrorReason.NOT_AN_OPTION))
+        })
+
         it('gives the Field, the value, the reason and the record index in the 409', () => {
             const amount = field({ type: FieldType.NUMBER })
             const run = (): unknown => recordValues.validateAndCastWithOptions({
@@ -252,6 +261,23 @@ describe('Tables v2 values', () => {
             expect(saved.map(({ value }) => value)).toEqual(['Done', 'blocked'])
             const [done, blocked] = saved.map(({ id }) => id)
             expect(rows.map((row) => row[status.id])).toEqual([done, done, blocked, blocked])
+        })
+
+        it('adds a number or a boolean as a new Dropdown option, and adds nothing for blank text', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const priority = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Priority', type: FieldType.STATIC_DROPDOWN, options: ['High'] })
+            const records = [{ [priority.externalId]: 5 }, { [priority.externalId]: true }, { [priority.externalId]: '   ' }]
+
+            const rows = await transaction((manager) => recordValues.validateAndCast({ manager, fields: [priority], records, typecast: true }))
+
+            const saved: { id: string, value: string }[] = await databaseConnection().query(
+                'SELECT "id", "value" FROM "table_v2_field_option" WHERE "fieldId" = $1 ORDER BY "position", "id"',
+                [priority.id],
+            )
+            expect(saved.map(({ value }) => value)).toEqual(['High', '5', 'true'])
+            const [, five, yes] = saved.map(({ id }) => id)
+            expect(rows.map((row) => row[priority.id])).toEqual([five, yes, null])
         })
 
         it('refuses a new option over 255 characters, naming its record', async () => {
