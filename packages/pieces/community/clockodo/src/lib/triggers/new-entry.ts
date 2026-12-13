@@ -12,6 +12,7 @@ const LOOKAHEAD_DAYS = 30;
 const STORE_KEY = 'clockodo_new_entry_last_id';
 const SKIP_KEY = 'clockodo_new_entry_skip_ids';
 const LEGACY_KEY = 'lastItem';
+const UPGRADE_GRACE_MS = 60 * 60 * 1000;
 
 async function fetchWindow(client: ClockodoClient): Promise<Entry[]> {
   const now = Date.now();
@@ -27,6 +28,11 @@ async function fetchWindow(client: ClockodoClient): Promise<Entry[]> {
     tooManyPagesHint:
       'New Entry reads every entry dated in the last 90 days and the next 30 days, and this account has more than 100,000 entries in that window, which the trigger cannot read. Use a Clockodo user that sees fewer entries for the connection.',
   });
+}
+
+function createdBefore({ entry, cutoff }: { entry: Entry; cutoff: number }): boolean {
+  const created = Date.parse(entry.time_insert ?? '');
+  return Number.isFinite(created) && created < cutoff;
 }
 
 async function previousVersionView(client: ClockodoClient): Promise<Set<number>> {
@@ -80,7 +86,10 @@ export default createTrigger({
         const client = makeClient(context.auth.props);
         const items = await fetchWindow(client);
         const seen = await previousVersionView(client);
-        const skip = items.filter((item) => item.id > checkpoint && !seen.has(item.id)).map((item) => item.id);
+        const cutoff = Date.now() - UPGRADE_GRACE_MS;
+        const skip = items
+          .filter((item) => item.id > checkpoint && !seen.has(item.id) && createdBefore({ entry: item, cutoff }))
+          .map((item) => item.id);
         if (skip.length > 0) {
           await context.store.put(SKIP_KEY, skip);
         }
