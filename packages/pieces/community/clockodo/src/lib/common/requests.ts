@@ -191,7 +191,10 @@ function parseRole({ value, required }: { value: string | undefined | null; requ
   return text;
 }
 
-function parseTeamStatus(value: string | undefined | null): boolean {
+function parseTeamStatus(value: unknown): boolean {
+  if (value !== undefined && value !== null && typeof value !== 'string') {
+    throw new Error(`Team Status must be keep or remove, got "${String(value)}".`);
+  }
   const text = (value ?? '').trim().toLowerCase();
   if (text === '' || text === 'keep') {
     return false;

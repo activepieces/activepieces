@@ -261,6 +261,22 @@ describe('polling', () => {
     expect(fired).toEqual([expect.objectContaining({ id: 41 }), expect.objectContaining({ id: 50 })]);
   });
 
+  it.each([
+    ['a changed input', false],
+    ['an off/on toggle', undefined],
+  ])('new entry drops the previous version checkpoint and re-baselines on %s', async (_label, isRepublish) => {
+    const { store, data } = memoryStore();
+    data.set('lastItem', 40);
+    sendRequest.mockResolvedValue(ok({ entries: [{ id: 41 }, { id: 50 }], paging: { count_pages: 1 } }));
+    await call({ hook: newEntry.onEnable, context: triggerContext({ store, isRepublish }) });
+    expect(data.get('clockodo_new_entry_last_id')).toBe(50);
+    expect(data.has('lastItem')).toBe(false);
+  });
+
+  it.each([true, 7])('Team Status rejects a mapped %s with a clear message', async (value) => {
+    expect(() => clockodoRequests.parseTeamStatus(value)).toThrow('Team Status must be keep or remove');
+  });
+
   it('new entry reads 1000 entries per page and explains a window that is too large', async () => {
     const { store } = memoryStore();
     sendRequest.mockResolvedValue(ok({ entries: [{ id: 1 }], paging: { count_pages: 500 } }));
