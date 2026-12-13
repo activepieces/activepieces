@@ -34,6 +34,8 @@ export type ProjectBudget = {
   monetary: boolean;
   hard: boolean;
   from_subprojects: boolean;
+  interval?: string | null;
+  notification_thresholds?: number[] | null;
 };
 
 export type ProjectBudgetInput = {

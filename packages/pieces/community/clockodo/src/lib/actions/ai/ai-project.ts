@@ -12,7 +12,7 @@ const projectProps = {
     displayName: 'Billable by Default',
     description: 'Whether new entries for this project are billable by default.',
   }),
-  budget: Property.Number({ displayName: 'Budget', description: 'Budget amount (money, or hours when Budget in Hours is yes).', required: false }),
+  budget: Property.Number({ displayName: 'Budget', description: 'Budget amount (money, or hours when Budget in Hours is yes). On update, leaving Budget in Hours and Soft Budget out keeps the stored budget type.', required: false }),
   budget_is_hours: clockodoAiProps.yesNo({ displayName: 'Budget in Hours', description: 'Whether the budget is in hours instead of money.' }),
   budget_is_not_strict: clockodoAiProps.yesNo({ displayName: 'Soft Budget', description: 'Whether the budget may be exceeded.' }),
   note: Property.LongText({ displayName: 'Note', placeholder: 'e.g. Agreed by phone', required: false }),

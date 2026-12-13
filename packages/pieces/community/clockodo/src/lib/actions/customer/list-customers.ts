@@ -1,6 +1,7 @@
+import { clockodoRequests } from '../../common/requests';
 import { clockodoOutputSchemas } from '../../common/output-schemas';
 import { Property, createAction } from '@activepieces/pieces-framework';
-import { makeClient } from '../../common';
+import { clockodoCommon, makeClient } from '../../common';
 import { CustomerListFilter } from '../../common/models/customer';
 import { clockodoAuth } from '../../auth';
 
@@ -16,9 +17,13 @@ export default createAction({
   props: {
     active_filter: Property.Checkbox({
       displayName: 'Active Filter',
-      description: 'Tick to list only active customers; leave unticked to list active and inactive customers.',
+      description: 'Tick to list only active customers; leave unticked to list active and inactive customers (use Active Filter Status = No for inactive only).',
       required: false,
       defaultValue: true,
+    }),
+    active_filter_status: clockodoCommon.keepYesNo({
+      displayName: 'Active Filter Status',
+      description: 'Yes lists only active customers, No only inactive customers; overrides the checkbox above. Keep or empty follows the checkbox.',
     }),
     page: Property.Number({
       displayName: 'Page',
@@ -29,7 +34,7 @@ export default createAction({
   async run({ auth, propsValue }) {
     const client = makeClient(auth.props);
     const filter: CustomerListFilter = {
-      active: propsValue.active_filter ? true : undefined,
+      active: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.active_filter, status: propsValue.active_filter_status, field: 'Active Filter Status' }),
     };
     if (propsValue.page !== undefined && propsValue.page !== null) {
       const res = await client.listCustomers({

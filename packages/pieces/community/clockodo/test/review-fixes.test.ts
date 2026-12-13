@@ -10,6 +10,7 @@ import updateCustomer from '../src/lib/actions/customer/update-customer';
 import listCustomers from '../src/lib/actions/customer/list-customers';
 import createProject from '../src/lib/actions/project/create-project';
 import listProjects from '../src/lib/actions/project/list-projects';
+import updateProject from '../src/lib/actions/project/update-project';
 import createService from '../src/lib/actions/service/create-service';
 import createUser from '../src/lib/actions/user/create-user';
 import updateUser from '../src/lib/actions/user/update-user';
@@ -282,6 +283,8 @@ describe('polling', () => {
     [true, true],
     [' NO ', false],
     [false, false],
+    ['true', true],
+    ['False', false],
   ])('a mapped status %s is read as %s', async (status, expected) => {
     expect(clockodoRequests.checkboxOrStatus({ checkbox: undefined, status, field: 'Active Status' })).toBe(expected);
   });
@@ -342,6 +345,18 @@ describe('create defaults', () => {
   });
 });
 
+describe('project budget', () => {
+  it('keeps the stored interval and notification thresholds when only the amount changes', async () => {
+    sendRequest
+      .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: true, hard: true, from_subprojects: false, interval: 'monthly', notification_thresholds: [80, 100] } } }))
+      .mockResolvedValueOnce(ok({ data: { id: 7 } }));
+    await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 50 } });
+    expect(lastRequest().body).toEqual({
+      budget: { amount: 50, monetary: true, hard: true, from_subprojects: false, interval: 'monthly', notification_thresholds: [80, 100] },
+    });
+  });
+});
+
 describe('list filters', () => {
   it.each([
     ['customers', listCustomers, '/v3/customers', { customers: [] }],
@@ -353,6 +368,8 @@ describe('list filters', () => {
     expect(lastRequest().queryParams).not.toHaveProperty('filter[active]');
     await runAction({ action, propsValue: { active_filter: true } });
     expect(lastRequest().queryParams['filter[active]']).toBe('true');
+    await runAction({ action, propsValue: { active_filter: false, active_filter_status: 'no' } });
+    expect(lastRequest().queryParams['filter[active]']).toBe('false');
   });
 
   it('list entries does not send enhanced_list when unticked', async () => {
@@ -449,12 +466,16 @@ describe('output schemas', () => {
     ['project', ['automatic_completion', 'bill_service_id', 'billed_money', 'budget.interval', 'budget.notification_thresholds', 'service_assignments', 'test_data']],
     ['service', ['bill_service_id']],
     ['user', ['absence_managers_id', 'access_groups_ids', 'boss', 'support_pin', 'weekstart_monday', 'worktime_regulation_id', 'work_time_regulations_id']],
-    ['entry', ['customers_name', 'lumpsum', 'projects_name', 'revenue', 'services_name', 'subprojects_name', 'test_data', 'users_name', 'hourly_rate', 'time_clocked_since']],
-    ['entries', ['entries[].lumpsum', 'entries[].revenue', 'entries[].subprojects_name', 'entries[].test_data']],
+    ['entry', ['lumpsum', 'revenue', 'test_data', 'hourly_rate', 'time_clocked_since']],
+    ['entries', ['entries[].lumpsum', 'entries[].revenue', 'entries[].customers_name', 'entries[].subprojects_name', 'entries[].test_data']],
     ['subprojects', ['subprojects[].automatic_completion', 'subprojects[].budget', 'subprojects[].start_date', 'subprojects[].service_assignments']],
-    ['runningClock', ['running.customers_name', 'running.lumpsum', 'running.test_data']],
+    ['runningClock', ['running.lumpsum', 'running.test_data']],
   ])('%s declares the keys Clockodo returns', (name, keys) => {
     expect(schemaKeys(name)).toEqual(expect.arrayContaining(keys));
+  });
+
+  it.each(['entry', 'runningClock'])('%s does not offer the enhanced-list name fields', (name) => {
+    expect(schemaKeys(name).filter((k) => k.endsWith('_name'))).toEqual([]);
   });
 });
 

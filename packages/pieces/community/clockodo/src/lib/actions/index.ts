@@ -25,8 +25,8 @@ export default [
     baseUrl: () => 'https://my.clockodo.com/api',
     auth: clockodoAuth,
     authMapping: async (auth) => ({
-      'X-ClockodoApiUser': auth?.props?.email || '',
-      'X-ClockodoApiKey': auth?.props?.token || '',
+      'X-ClockodoApiUser': (auth?.props?.email ?? '').trim(),
+      'X-ClockodoApiKey': (auth?.props?.token ?? '').trim(),
       'X-Clockodo-External-Application': clockodoHeaders.identification({
         name: auth?.props?.company_name ?? '',
         email: auth?.props?.company_email ?? '',

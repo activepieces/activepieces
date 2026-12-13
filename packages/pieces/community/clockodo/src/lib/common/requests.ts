@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/pieces-framework';
 import { AbsenceCreateRequest, AbsenceStatus, AbsenceUpdateRequest } from './models/absence';
 import { CustomerUpdateRequest } from './models/customer';
 import { ClockResponse, ClockStartRequest } from './models/clock';
@@ -146,6 +147,8 @@ function projectBudget({
     monetary: isSet(input.is_hours) ? !input.is_hours : stored?.monetary ?? true,
     hard: isSet(input.is_not_strict) ? !input.is_not_strict : stored?.hard ?? true,
     from_subprojects: stored?.from_subprojects ?? false,
+    ...(isNil(stored?.interval) ? {} : { interval: stored?.interval }),
+    ...(isNil(stored?.notification_thresholds) ? {} : { notification_thresholds: stored?.notification_thresholds }),
   };
 }
 
@@ -159,10 +162,10 @@ function checkboxOrStatus({
   field: string;
 }): boolean | undefined {
   const text = typeof status === 'string' ? status.trim().toLowerCase() : status;
-  if (text === 'yes' || text === true) {
+  if (text === 'yes' || text === 'true' || text === true) {
     return true;
   }
-  if (text === 'no' || text === false) {
+  if (text === 'no' || text === 'false' || text === false) {
     return false;
   }
   if (text !== undefined && text !== null && text !== '' && text !== 'keep') {

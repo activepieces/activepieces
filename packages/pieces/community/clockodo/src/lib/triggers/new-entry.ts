@@ -57,10 +57,6 @@ export default createTrigger({
     time_last_change: '2026-11-20T10:31:12Z',
     duration: 5400,
     hourly_rate: 85,
-    customers_name: 'Acme GmbH',
-    projects_name: 'Website relaunch',
-    services_name: 'Consulting',
-    users_name: 'Jane Doe',
   },
   onEnable: async (context) => {
     if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish })) {

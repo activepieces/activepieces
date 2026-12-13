@@ -165,14 +165,17 @@ const entryFields: OutputSchemaField[] = [
   { key: 'hourly_rate', label: 'Hourly Rate', format: 'number' },
   { key: 'time_insert', label: 'Created At', format: 'datetime' },
   { key: 'time_last_change', label: 'Last Changed At', format: 'datetime' },
-  { key: 'customers_name', label: 'Customer Name (Enhanced List only)', description: 'Returned only when Clockodo is asked for the enhanced list (Get Entries with Enhanced List ticked).' },
-  { key: 'projects_name', label: 'Project Name (Enhanced List only)', description: 'Returned only when Clockodo is asked for the enhanced list (Get Entries with Enhanced List ticked).' },
-  { key: 'subprojects_name', label: 'Subproject Name (Enhanced List only)', description: 'Returned only when Clockodo is asked for the enhanced list (Get Entries with Enhanced List ticked).' },
-  { key: 'services_name', label: 'Service Name (Enhanced List only)', description: 'Returned only when Clockodo is asked for the enhanced list (Get Entries with Enhanced List ticked).' },
-  { key: 'users_name', label: 'User Name (Enhanced List only)', description: 'Returned only when Clockodo is asked for the enhanced list (Get Entries with Enhanced List ticked).' },
   { key: 'lumpsum', label: 'Lump Sum', format: 'number', description: 'Lump-sum amount for lump-sum entries.' },
   { key: 'revenue', label: 'Revenue', format: 'number', description: 'Revenue of the entry, if the connection user may see it.' },
   { key: 'test_data', label: 'Test Data', format: 'boolean', description: 'Whether the record is Clockodo sample data.' },
+];
+
+const enhancedEntryNameFields: OutputSchemaField[] = [
+  { key: 'customers_name', label: 'Customer Name (Enhanced List only)', description: 'Returned only when Enhanced List is ticked.' },
+  { key: 'projects_name', label: 'Project Name (Enhanced List only)', description: 'Returned only when Enhanced List is ticked.' },
+  { key: 'subprojects_name', label: 'Subproject Name (Enhanced List only)', description: 'Returned only when Enhanced List is ticked.' },
+  { key: 'services_name', label: 'Service Name (Enhanced List only)', description: 'Returned only when Enhanced List is ticked.' },
+  { key: 'users_name', label: 'User Name (Enhanced List only)', description: 'Returned only when Enhanced List is ticked.' },
 ];
 
 const absenceFields: OutputSchemaField[] = [
@@ -234,7 +237,7 @@ export const clockodoOutputSchemas: Record<string, OutputSchema> = {
   services: listOf({ key: 'services', label: 'Services', fields: serviceFields, labelKey: 'name' }),
   users: listOf({ key: 'users', label: 'Users', fields: userFields, labelKey: 'name' }),
   teams: listOf({ key: 'teams', label: 'Teams', fields: teamFields, labelKey: 'name' }),
-  entries: listOf({ key: 'entries', label: 'Entries', fields: entryFields, labelKey: 'text', paged: true }),
+  entries: listOf({ key: 'entries', label: 'Entries', fields: [...entryFields, ...enhancedEntryNameFields], labelKey: 'text', paged: true }),
   absences: listOf({ key: 'absences', label: 'Absences', fields: absenceFields, labelKey: 'date_since' }),
   lumpSumServices: listOf({
     key: 'lump_sum_services',

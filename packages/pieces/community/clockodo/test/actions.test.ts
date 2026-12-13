@@ -457,6 +457,18 @@ describe('auth validate', () => {
     expect(sendRequest).not.toHaveBeenCalled();
   });
 
+  it('a 403 keeps the Clockodo reason instead of calling the key invalid', async () => {
+    sendRequest.mockRejectedValue(new HttpError({}, { status: 403, responseBody: { errors: [{ message: 'API access is not part of your plan.' }] } }));
+    const res = await validate({ company_name: 'Acme', company_email: 'a@x.test' });
+    expect(res).toEqual({ valid: false, error: expect.stringContaining('API access is not part of your plan.') });
+    expect(res.error).not.toMatch(/Invalid Clockodo e-mail or API key/);
+  });
+
+  it('a non-Latin-1 company name is measured as sent', async () => {
+    const res = await validate({ company_name: 'Ł'.repeat(10), company_email: 'b'.repeat(20) });
+    expect(res).toEqual({ valid: false, error: expect.stringMatching(/at most 50 characters/) });
+  });
+
   it('accepts exactly 50 characters and checks the credentials', async () => {
     sendRequest.mockResolvedValue(ok({ data: { id: 1 } }));
     const res = await validate({ company_name: 'a'.repeat(29), company_email: 'b'.repeat(20) });

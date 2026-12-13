@@ -48,7 +48,7 @@ export default createAction({
     }),
     budget: Property.Number({
       displayName: 'Budget',
-      description: 'Budget amount: money, or hours when "Budget in hours?" is ticked.',
+      description: 'Budget amount, in the stored budget type unless "Budget in hours?" / the Status dropdowns below change it.',
       placeholder: 'e.g. 5000',
       required: false,
     }),
