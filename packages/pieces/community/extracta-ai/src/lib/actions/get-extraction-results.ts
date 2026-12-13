@@ -82,7 +82,11 @@ export const getExtractionResults = createAction({
   async run(context) {
     const { extractionId, batchId, fileId, waitForCompletion } = context.propsValue;
     const trimmedFileId = extractaHelpers.readText(fileId);
-    const body = { extractionId, batchId, ...(trimmedFileId ? { fileId: trimmedFileId } : {}) };
+    const body = {
+      extractionId: extractaHelpers.readText(extractionId) ?? extractionId,
+      batchId: extractaHelpers.readText(batchId) ?? batchId,
+      ...(trimmedFileId ? { fileId: trimmedFileId } : {}),
+    };
     const deadline = Date.now() + MAX_WAIT_MS;
     let response = await fetchResults({ apiKey: context.auth.secret_text, body });
     while (waitForCompletion && isWaiting(response) && Date.now() + POLL_INTERVAL_MS < deadline) {

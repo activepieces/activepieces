@@ -98,25 +98,45 @@ function fileExtension({ filename, extension }: { filename: string; extension?: 
   return filename.slice(dot + 1).toLowerCase();
 }
 
-function mimeTypeFor(file: UploadFileInput): string {
-  const extension = fileExtension({ filename: file.filename, extension: file.extension });
-  const mimeType = extension && Object.hasOwn(MIME_TYPES, extension) ? MIME_TYPES[extension] : undefined;
-  if (!mimeType) {
+function sniffExtension(base64: string): string | undefined {
+  const head = Buffer.from(base64.slice(0, 16), 'base64');
+  const starts = (bytes: number[]) => bytes.every((byte, index) => head[index] === byte);
+  if (starts([0x25, 0x50, 0x44, 0x46])) return 'pdf';
+  if (starts([0x89, 0x50, 0x4e, 0x47])) return 'png';
+  if (starts([0xff, 0xd8, 0xff])) return 'jpg';
+  if (starts([0x49, 0x49, 0x2a, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2a])) return 'tiff';
+  if (starts([0x42, 0x4d])) return 'bmp';
+  if (starts([0xd0, 0xcf, 0x11, 0xe0])) return 'doc';
+  if (starts([0x50, 0x4b, 0x03, 0x04])) return 'docx';
+  return undefined;
+}
+
+function resolveFileType(file: UploadFileInput): { extension: string; mimeType: string; filename: string } {
+  const named = fileExtension({ filename: file.filename, extension: file.extension });
+  if (named && Object.hasOwn(MIME_TYPES, named)) {
+    return { extension: named, mimeType: MIME_TYPES[named], filename: file.filename };
+  }
+  const sniffed = named === undefined ? sniffExtension(file.base64) : undefined;
+  if (!sniffed) {
     throw new Error(
       `Extracta.ai does not support the file "${file.filename}". Supported types: ${SUPPORTED_FILE_TYPES.join(', ')}.`
     );
   }
-  return mimeType;
+  return { extension: sniffed, mimeType: MIME_TYPES[sniffed], filename: `${file.filename.replace(/\.$/, '')}.${sniffed}` };
+}
+
+function mimeTypeFor(file: UploadFileInput): string {
+  return resolveFileType(file).mimeType;
 }
 
 function buildUploadForm({ file, extractionId, batchId }: { file: UploadFileInput; extractionId: string; batchId?: string }): FormData {
-  const mimeType = mimeTypeFor(file);
+  const { mimeType, filename } = resolveFileType(file);
   const form = new FormData();
   form.append('extractionId', extractionId);
   if (batchId) {
     form.append('batchId', batchId);
   }
-  form.append('files', Buffer.from(file.base64, 'base64'), { filename: file.filename, contentType: mimeType });
+  form.append('files', Buffer.from(file.base64, 'base64'), { filename, contentType: mimeType });
   return form;
 }
 
@@ -129,7 +149,7 @@ function validateField({ value, path, depth }: { value: unknown; path: string; d
     throw new Error(`${path}.key is required.`);
   }
   const description = readText(value['description']) ?? '';
-  const type = readText(value['type']) ?? 'string';
+  const type = readText(value['type'])?.toLowerCase() ?? 'string';
   const field: ExtractaField = { key, description, type };
   const example = readText(value['example']);
   if (example) {
@@ -143,7 +163,7 @@ function validateField({ value, path, depth }: { value: unknown; path: string; d
     if (!isRecord(items)) {
       throw new Error(`${path}.items is required for array fields, e.g. {"type":"string"} or {"type":"object","properties":[...]}.`);
     }
-    const itemType = readText(items['type']) ?? 'string';
+    const itemType = readText(items['type'])?.toLowerCase() ?? 'string';
     const arrayItems: ExtractaArrayItems = { type: itemType };
     const itemExample = readText(items['example']);
     if (itemExample) {
@@ -420,7 +440,7 @@ function flattenBatches(value: unknown): ExtractionBatch[] {
   });
 }
 
-const SUPPORTED_FILE_TYPES = ['pdf', 'docx', 'doc', 'txt', 'jpeg', 'jpg', 'png', 'tiff', 'bmp'];
+const SUPPORTED_FILE_TYPES = ['pdf', 'docx', 'doc', 'txt', 'jpeg', 'jpg', 'png', 'tiff', 'tif', 'bmp'];
 
 const OPTION_FLAGS = [
   'hasTable',

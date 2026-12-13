@@ -51,7 +51,7 @@ export const uploadFile = createAction({
   },
   async run(context) {
     const { file, extractionId, batchId } = context.propsValue;
-    const form = extractaHelpers.buildUploadForm({ file, extractionId, batchId: extractaHelpers.readText(batchId) });
+    const form = extractaHelpers.buildUploadForm({ file, extractionId: extractaHelpers.readText(extractionId) ?? extractionId, batchId: extractaHelpers.readText(batchId) });
     return extractaApi.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,

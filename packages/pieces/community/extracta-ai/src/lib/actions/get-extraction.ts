@@ -31,6 +31,8 @@ export const getExtraction = createAction({
           { key: 'description', label: 'Description' },
           { key: 'type', label: 'Type' },
           { key: 'example', label: 'Example' },
+          { key: 'items', label: 'Items', dynamicKey: true },
+          { key: 'properties', label: 'Properties', dynamicKey: true },
         ],
       },
       {
