@@ -205,12 +205,12 @@ after a file without chat keys it seeds the chat list from the live flow list.
   (`us.anthropic.claude-…-v1:0`) when one exists, but models.dev keys the foundation id
   (`anthropic.claude-…-v1:0`). The lookup strips `us.`/`eu.`/`apac.`/`global.` and keeps the `:N`
   version suffix, which is part of the upstream key.
-- **`PROVIDER_MAX_CONTEXT_TOKENS` is still a per-provider guess and still drives compaction.** The
-  catalog exposes the real per-model window on the API, but `aiProviderUtils.getMaxContextTokens`
-  was not rewired: all five call sites (`shouldCompact` / `compactMessages` in `ee/agent/agent-compaction.ts`,
-  `runawayTokenCeiling` / `boundContextForStep` in the worker's `run-agent-turn.ts`) thread
-  `provider` and no `modelId`. So EE agent compaction still fires at, say, 200k for every Anthropic
-  model including the 1M ones. Fixing it is plumbing plus an `agent-evals` run.
+- **Compaction and tool-output clearing size the window per model, capped at the provider window.**
+  `agentAiUtils.maxContextTokens` reads the model's `contextTokens` from the catalog and takes the
+  smaller of it and `PROVIDER_MAX_CONTEXT_TOKENS`; an unknown model, or one listed with 0, gets the
+  provider window. So a small model (qwen-max, 32k, under a 128k Qwen default) compacts in time, but a
+  1M model still compacts at its provider's 200k/128k: lifting the cap makes every long chat cost more
+  per turn and needs an `agent-evals` run first. `runawayTokenCeiling` is still per provider.
 - **AI is billed on what the call cost, and the weight tables are gone.** `MANAGED_MODEL_WEIGHTS`,
   `DEFAULT_MANAGED_MODEL_WEIGHT`, `CHAT_BYOK_CREDIT_WEIGHT` and `ACTIVEPIECES_CHAT_TIERS[].creditWeight`
   were a static pricing ladder calibrated at about a thousand tokens per call, so a long call billed
