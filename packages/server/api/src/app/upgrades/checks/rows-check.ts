@@ -61,7 +61,10 @@ function scopeSql({ table, scope }: { table: string, scope: ReadableEntityScope 
         case ReadableEntityScope.PROJECT:
             return { from: `FROM ${table} t INNER JOIN "project" p ON p."id" = t."projectId"`, where: 'p."platformId" = $1 AND p."deleted" IS NULL' }
         case ReadableEntityScope.PLATFORM_OR_PROJECT:
-            return { from: `FROM ${table} t LEFT JOIN "project" p ON p."id" = t."projectId"`, where: '(t."platformId" = $1 OR (t."platformId" IS NULL AND p."platformId" = $1 AND p."deleted" IS NULL))' }
+            return {
+                from: `FROM ${table} t LEFT JOIN "project" p ON p."id" = t."projectId"`,
+                where: '(t."platformId" = $1 OR (t."platformId" IS NULL AND p."platformId" = $1)) AND (t."projectId" IS NULL OR (p."id" IS NOT NULL AND p."deleted" IS NULL))',
+            }
     }
 }
 

@@ -11,6 +11,7 @@ services:
     env_file: .env
     environment:
       - AP_CONTAINER_TYPE=APP
+      - AP_INSTALL_METHOD=compose
     volumes:
       - ./cache:/usr/src/app/cache
     networks:
@@ -23,6 +24,7 @@ services:
     env_file: .env
     environment:
       - AP_CONTAINER_TYPE=WORKER
+      - AP_INSTALL_METHOD=compose
     # A stopping worker finishes its running flows first: AP_FLOW_TIMEOUT_SECONDS + 105 s.
     stop_grace_period: 705s
     deploy:

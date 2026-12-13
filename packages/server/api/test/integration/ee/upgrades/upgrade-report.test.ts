@@ -121,6 +121,21 @@ describe('Upgrade checks part 2', () => {
             expect(ids).not.toContain(otherServer.id)
         })
 
+        it('skips rows of a deleted project even when they carry the platformId', async () => {
+            const { platformId, projectId, ownerId } = await setupPlatform()
+            const removed = createMockProject({ platformId, ownerId })
+            await databaseConnection().getRepository('project').save(removed)
+            const live = variable({ platformId, projectId })
+            const inRemoved = variable({ platformId, projectId: removed.id })
+            await databaseConnection().getRepository('variable').save([live, inRemoved])
+            await databaseConnection().getRepository('project').update(removed.id, { deleted: dayjs().toISOString() })
+
+            const result = await evaluate({ platformId, check: { kind: 'rows', entity: 'variable', where: [{ op: 'eq', column: 'name', value: VARIABLE_NAME }], min: 1, subject: { field: 'connectionId', column: 'id' } } })
+
+            expect(result.findings.map((finding) => finding.subject.connectionId)).toEqual([live.id])
+            expect(result.findings[0].detail).toBe('1 variable row matches this check')
+        })
+
         it('runs in a read-only transaction with a 5 s statement timeout', async () => {
             const { platformId, ownerId } = await setupPlatform()
             const connection = createMockConnection({ platformId, pieceName: SLACK, displayName: 'before' }, ownerId)
@@ -286,6 +301,10 @@ function mcpServer({ platformId, projectId, type }: { platformId: string | null,
     return { id: apId(), created: dayjs().toISOString(), updated: dayjs().toISOString(), platformId, projectId, type, token: apId(), disabledTools: [] }
 }
 
+function variable({ platformId, projectId }: { platformId: string, projectId: string }): Record<string, unknown> {
+    return { id: apId(), created: dayjs().toISOString(), updated: dayjs().toISOString(), name: VARIABLE_NAME, platformId, projectId, ownerId: null, value: { iv: 'iv', data: 'data' }, metadata: null }
+}
+
 async function setupPlatform(): Promise<{ platformId: string, projectId: string, ownerId: string }> {
     const { mockPlatform, mockProject, mockOwner } = await mockAndSaveBasicSetup()
     return { platformId: mockPlatform.id, projectId: mockProject.id, ownerId: mockOwner.id }
@@ -345,5 +364,6 @@ const TEST_ENV = 'AP_UPGRADE_REPORT_TEST_FLAG'
 const ENV_MARKERS = ['KUBERNETES_SERVICE_HOST', 'ECS_CONTAINER_METADATA_URI', 'ECS_CONTAINER_METADATA_URI_V4', 'NOMAD_ALLOC_ID', 'AP_INSTALL_METHOD']
 const SLACK = '@activepieces/piece-slack'
 const GMAIL = '@activepieces/piece-gmail'
+const VARIABLE_NAME = 'UPGRADE_CHECK_TOKEN'
 const SEED_CHUNK = 500
 const envPresent = { schemaVersion: 1, kind: 'env', name: TEST_ENV, op: 'present', on: 'app' }
