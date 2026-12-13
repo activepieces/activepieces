@@ -102,6 +102,7 @@ export const intercom = createPiece({
 		'abuaboud',
 		'AdamSelene',
 		'HeleneGaspar',
+		'Talaljaber',
 	],
 	actions: [
 		addNoteToUserAction,
