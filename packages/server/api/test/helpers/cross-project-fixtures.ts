@@ -5,15 +5,6 @@ import { db } from './db'
 import { createMockField, createMockFlow, createMockFlowVersion, createMockPieceTrigger, createMockProject, createMockProjectMember, createMockProjectRole, createMockRecord, createMockTable, mockBasicUser } from './mocks'
 import { TestContext } from './test-context'
 
-export const crossProjectFixtures = {
-    saveProject,
-    saveFlow,
-    saveTable,
-    saveRecords,
-    saveFields,
-    userToken,
-}
-
 async function saveProject({ ctx, displayName, type, ownerId }: SaveProjectParams): Promise<Project> {
     const project = createMockProject({
         platformId: ctx.platform.id,
@@ -78,6 +69,15 @@ async function userToken({ ctx, embedded, permissions, projectId }: UserTokenPar
         type: PrincipalType.USER,
         platform: { id: ctx.platform.id },
     })
+}
+
+export const crossProjectFixtures = {
+    saveProject,
+    saveFlow,
+    saveTable,
+    saveRecords,
+    saveFields,
+    userToken,
 }
 
 type SaveProjectParams = {
