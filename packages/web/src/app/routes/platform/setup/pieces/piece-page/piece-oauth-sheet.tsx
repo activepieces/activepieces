@@ -248,6 +248,13 @@ function PieceOAuthEditor({
   const onSubmit = (values: OAuthAppFormValues) => {
     if (disabled) return;
     if (values.choice === 'own') {
+      const clientIdChanged =
+        hasPlatformApp && values.clientId.trim() !== oauth2App.clientId;
+      if (clientIdChanged && !values.replaceSecret) {
+        form.setValue('replaceSecret', true, { shouldDirty: true });
+        form.setError('clientSecret', { message: formErrors.required });
+        return;
+      }
       upsert({
         pieceName: piece.name,
         clientId: values.clientId.trim(),
