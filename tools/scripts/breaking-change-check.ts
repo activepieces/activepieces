@@ -7,6 +7,8 @@ import { breakingChangesRender, ENTRIES_DIR, PUBLISHED_DOC, UNRELEASED_DOC } fro
 
 const BREAKING_LABEL = '⛓️‍💥 breaking-change'
 const ENTRIES_REQUIRING_IMPACT_FROM = '2026-11-25'
+const MAX_ADDED_AGE_DAYS = 14
+const DAY_MS = 24 * 60 * 60 * 1000
 const LOCKFILE = 'bun.lock'
 
 type TemplateChoice = 'yes' | 'no' | 'unset' | 'multiple'
@@ -55,24 +57,48 @@ function missingFields({ meta }: { meta: BreakingChangeEntry }): string[] {
 function readEntry({ file }: { file: string }): CheckedEntry {
     try {
         const entry = breakingChangesRender.parseEntryFile({ fileName: basename(file), text: readFileSync(file, 'utf-8') })
-        return { file, title: entry.meta.title, isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM, missing: missingFields({ meta: entry.meta }), error: undefined }
+        return {
+            file,
+            meta: entry.meta,
+            isCurrent: !entry.meta.legacy && entry.meta.added >= ENTRIES_REQUIRING_IMPACT_FROM,
+            missing: missingFields({ meta: entry.meta }),
+            error: undefined,
+        }
     }
     catch (error) {
-        return { file, title: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
+        return { file, meta: undefined, isCurrent: true, missing: [], error: error instanceof Error ? error.message : String(error) }
     }
 }
 
-function basePageAt({ baseRef }: { baseRef: string }): string {
+function baseHasEntries({ baseRef }: { baseRef: string }): boolean {
     try {
-        return execFileSync('git', ['show', `origin/${baseRef}:${UNRELEASED_DOC}`], { encoding: 'utf-8' })
+        return execFileSync('git', ['ls-tree', '--name-only', `origin/${baseRef}`, `${ENTRIES_DIR}/`], { encoding: 'utf-8' }).trim().length > 0
     }
     catch {
-        return ''
+        return false
     }
 }
 
-function isConvertedFromPage({ title, basePage }: { title: string | undefined, basePage: string }): boolean {
-    return title !== undefined && basePage.split('\n').includes(`#### ${title}`)
+function basePagesAt({ baseRef }: { baseRef: string }): string {
+    return [UNRELEASED_DOC, PUBLISHED_DOC].map((doc) => {
+        try {
+            return execFileSync('git', ['show', `origin/${baseRef}:${doc}`], { encoding: 'utf-8' })
+        }
+        catch {
+            return ''
+        }
+    }).join('\n')
+}
+
+function isConvertedFromPage({ meta, basePage, baseHasEntryFiles }: { meta: BreakingChangeEntry | undefined, basePage: string, baseHasEntryFiles: boolean }): boolean {
+    if (meta === undefined || baseHasEntryFiles) {
+        return false
+    }
+    return meta.legacy === true || meta.release !== undefined || basePage.split('\n').includes(`#### ${meta.title}`)
+}
+
+function isAddedTooLongAgo({ added, today }: { added: string, today: string }): boolean {
+    return Date.parse(today) - Date.parse(added) > MAX_ADDED_AGE_DAYS * DAY_MS
 }
 
 function stalePages(): string[] {
@@ -93,8 +119,10 @@ function main(): void {
     const securityChoice = sectionChoice({ body, heading: /^#{2,3}\s*Security impact\?/im })
     const addedFiles = changedFiles({ baseRef, filter: 'A', path: `${ENTRIES_DIR}/` }).filter((file) => file.endsWith('.md'))
     const touchedEntries = changedFiles({ baseRef, filter: 'AM', path: `${ENTRIES_DIR}/` }).filter((file) => file.endsWith('.md') && existsSync(file)).map((file) => readEntry({ file }))
-    const basePage = basePageAt({ baseRef })
-    const addedEntries = touchedEntries.filter((entry) => addedFiles.includes(entry.file) && entry.isCurrent && !isConvertedFromPage({ title: entry.title, basePage }))
+    const basePage = basePagesAt({ baseRef })
+    const baseHasEntryFiles = baseHasEntries({ baseRef })
+    const today = new Date().toISOString().slice(0, 10)
+    const addedEntries = touchedEntries.filter((entry) => addedFiles.includes(entry.file) && !isConvertedFromPage({ meta: entry.meta, basePage, baseHasEntryFiles }))
     const pieceOnly = isPieceOnly({ files: changedFiles({ baseRef, filter: 'ACDMR' }) })
 
     const errors: string[] = []
@@ -131,8 +159,14 @@ function main(): void {
         }
     }
     for (const entry of touchedEntries) {
-        if (entry.isCurrent && !entry.error && entry.missing.length > 0) {
-            errors.push(`${entry.file}: an entry added on or after ${ENTRIES_REQUIRING_IMPACT_FROM} needs ${entry.missing.join(' and ')}. affects.installMethods is optional: set it only when the change affects specific install methods.`)
+        const isNew = addedEntries.includes(entry)
+        if ((entry.isCurrent || isNew) && !entry.error && entry.missing.length > 0) {
+            errors.push(`${entry.file}: a new entry needs ${entry.missing.join(' and ')}. affects.installMethods is optional: set it only when the change affects specific install methods.`)
+        }
+    }
+    for (const entry of addedEntries) {
+        if (entry.meta !== undefined && isAddedTooLongAgo({ added: entry.meta.added, today })) {
+            errors.push(`${entry.file}: added: is ${entry.meta.added}, more than ${MAX_ADDED_AGE_DAYS} days ago. A new entry is dated the day it is written: set added: to today (${today}).`)
         }
     }
     if (errors.length === 0) {
@@ -166,15 +200,22 @@ function runSelfCheck(): void {
     assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06', impact: BreakingChangeImpact.FLOWS_FAIL, affects: { editions: [BreakingChangeEdition.CE] } } }).length === 0, 'an entry without installMethods is complete, since leaving it out means every install method')
     assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06' } }).join(',') === 'impact,affects.editions', 'a current entry needs impact and affects.editions')
     assert(missingFields({ meta: { id: 'a', title: 'A', added: '2026-12-06', affects: { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] } } }).join(',') === 'impact', 'installMethods never stands in for impact')
-    assert(isConvertedFromPage({ title: '`AP_X` is removed', basePage: '## What has changed?\n\n#### `AP_X` is removed\n\nBody.' }) === true, 'an entry whose heading the base page already had is a conversion, not a new breaking change')
-    assert(isConvertedFromPage({ title: 'New change', basePage: '## What has changed?\n\n#### Old change\n' }) === false, 'a new entry still needs the label')
-    assert(isConvertedFromPage({ title: undefined, basePage: '#### x' }) === false, 'an entry that does not parse is never a conversion')
+    const basePage = '## What has changed?\n\n#### `AP_X` is removed\n\nBody.'
+    assert(isConvertedFromPage({ meta: { id: 'a', title: '`AP_X` is removed', added: '2026-11-30' }, basePage, baseHasEntryFiles: false }) === true, 'while the base has no entry files, an entry whose heading the base page already had is a conversion, not a new breaking change')
+    assert(isConvertedFromPage({ meta: { id: 'a', title: '`AP_X` is removed', added: '2026-11-30' }, basePage, baseHasEntryFiles: true }) === false, 'once the base has entry files, an entry titled like one on the page still needs the label')
+    assert(isConvertedFromPage({ meta: { id: 'a', title: 'New change', added: '2026-12-10' }, basePage, baseHasEntryFiles: false }) === false, 'a new entry still needs the label')
+    assert(isConvertedFromPage({ meta: { id: 'a', title: '0.70.0', added: '2026-09-07', release: '0.70.0', legacy: true }, basePage, baseHasEntryFiles: false }) === true, 'a released entry split from the published page is a conversion')
+    assert(isConvertedFromPage({ meta: { id: 'a', title: 'Copied', added: '2026-09-07', release: '0.70.0' }, basePage, baseHasEntryFiles: true }) === false, 'a released entry copied after the split is a new entry')
+    assert(isConvertedFromPage({ meta: undefined, basePage: '#### x', baseHasEntryFiles: false }) === false, 'an entry that does not parse is never a conversion')
+    assert(isAddedTooLongAgo({ added: '2026-09-07', today: '2026-12-13' }) === true, 'a new entry dated months ago was copied from another entry')
+    assert(isAddedTooLongAgo({ added: '2026-11-29', today: '2026-12-13' }) === false, 'a new entry written two weeks ago is fine')
+    assert(isAddedTooLongAgo({ added: '2026-12-13', today: '2026-12-13' }) === false, 'a new entry dated today is fine')
     console.log('breaking-change-check self-check passed')
 }
 
 type CheckedEntry = {
     file: string
-    title: string | undefined
+    meta: BreakingChangeEntry | undefined
     isCurrent: boolean
     missing: string[]
     error: string | undefined

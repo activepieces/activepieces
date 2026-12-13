@@ -10,7 +10,7 @@ describe('rollover', () => {
     it('sets the release on unreleased entries that exist at the tag', () => {
         const result = breakingChangesRollover.rollover({
             files: [entryFile({ id: 'alpha' }), entryFile({ id: 'gamma' })],
-            idsAtTag: new Set(['alpha']),
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
             tag: '0.94.0',
         })
         expect(result.moved).toEqual(['alpha changed'])
@@ -22,7 +22,7 @@ describe('rollover', () => {
     it('leaves entries merged after the tag untouched', () => {
         const result = breakingChangesRollover.rollover({
             files: [entryFile({ id: 'gamma' })],
-            idsAtTag: new Set(['alpha']),
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
             tag: '0.94.0',
         })
         expect(result.moved).toEqual([])
@@ -32,7 +32,7 @@ describe('rollover', () => {
     it('never moves an entry that already shipped in an earlier release', () => {
         const result = breakingChangesRollover.rollover({
             files: [entryFile({ id: 'alpha', release: '0.93.0' })],
-            idsAtTag: new Set(['alpha']),
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
             tag: '0.94.0',
         })
         expect(result.moved).toEqual([])
@@ -41,9 +41,42 @@ describe('rollover', () => {
     it('files a hotfix entry under the hotfix tag', () => {
         const result = breakingChangesRollover.rollover({
             files: [entryFile({ id: 'beta' })],
-            idsAtTag: new Set(['beta']),
+            atTag: { ids: new Set(['beta']), titles: new Set() },
             tag: '0.93.0-hotfix.1',
         })
         expect(result.updated[0].text).toContain('release: 0.93.0-hotfix.1\n')
+    })
+
+    it('matches entries by title when the tag predates the entry files', () => {
+        const result = breakingChangesRollover.rollover({
+            files: [entryFile({ id: 'alpha' }), entryFile({ id: 'gamma' })],
+            atTag: breakingChangesRollover.entriesAtTag({
+                listing: '',
+                unreleasedPage: '---\ntitle: Unreleased\n---\n\n## What has changed?\n\n#### alpha changed\n\nBody.\n\n#### What you need to do\n\nNothing.\n',
+            }),
+            tag: '0.94.0',
+        })
+        expect(result.moved).toEqual(['alpha changed'])
+        expect(result.updated[0].fileName).toBe('alpha.md')
+    })
+})
+
+describe('entriesAtTag', () => {
+    it('uses the entry ids when the tag has entry files and ignores the page', () => {
+        const atTag = breakingChangesRollover.entriesAtTag({
+            listing: 'docs/install/reference/breaking-changes/entries/alpha.md\n',
+            unreleasedPage: '#### gamma changed\n',
+        })
+        expect([...atTag.ids]).toEqual(['alpha'])
+        expect(atTag.titles.size).toBe(0)
+    })
+
+    it('reads the entry headings of the unreleased page when the tag has no entry files', () => {
+        const atTag = breakingChangesRollover.entriesAtTag({
+            listing: '',
+            unreleasedPage: '#### alpha changed\n\n#### What you need to do\n\n#### `AP_X` is removed\n',
+        })
+        expect(atTag.ids.size).toBe(0)
+        expect([...atTag.titles]).toEqual(['alpha changed', '`AP_X` is removed'])
     })
 })
