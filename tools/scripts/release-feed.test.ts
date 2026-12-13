@@ -169,6 +169,13 @@ describe('buildEntry', () => {
         expect(parsed.notes[0].check).toEqual({ schemaVersion: 2, kind: 'egress', host: 'example.com' })
     })
 
+    it('carries the piece moves of the flow migrations the tag adds, and none by default', () => {
+        const moves = [{ piece: '@activepieces/piece-google-drive', from: '>=0.7.0 <0.7.10', to: '0.7.10' }, { piece: '@activepieces/piece-ai', from: '<0.15.0', to: '0.15.0', actions: ['askAi'] }]
+        expect(releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, pieceMigrations: moves, entries: [] }).pieceMigrations).toEqual(moves)
+        expect(releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [] }).pieceMigrations).toEqual([])
+        expect(() => releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, pieceMigrations: [{ piece: '', from: '1', to: '2' }], entries: [] })).toThrow()
+    })
+
     it('rejects a digest that is not a sha256 digest', () => {
         expect(() => releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: 'latest', migrations: MIGRATIONS, entries: [] })).toThrow()
     })

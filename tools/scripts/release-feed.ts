@@ -5,7 +5,7 @@ import { join } from 'path'
 import { parseArgs } from 'util'
 import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
 import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/server/api/src/app/release-feed/release-feed-keys'
-import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
+import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleasePieceMigration, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 import { breakingChangesRollover } from './breaking-changes-rollover'
 import { releaseBody, ReleaseBodyOps } from './release-body'
@@ -50,7 +50,7 @@ function isInRelease({ entry, tag, idsAtTag }: { entry: Entry, tag: string, idsA
     return (entry.meta.release === undefined || entry.meta.release === tag) && idsAtTag?.has(entry.meta.id) === true
 }
 
-function buildEntry({ tag, releasedAt, imageDigest, migrations, entries, idsAtTag }: BuildEntryParams): ReleaseFeedEntry {
+function buildEntry({ tag, releasedAt, imageDigest, migrations, pieceMigrations = [], entries, idsAtTag }: BuildEntryParams): ReleaseFeedEntry {
     return ReleaseFeedEntry.parse({
         tag: ReleaseTag.parse(tag),
         releasedAt,
@@ -59,7 +59,7 @@ function buildEntry({ tag, releasedAt, imageDigest, migrations, entries, idsAtTa
         imageDigest,
         migrations,
         notes: notesFor({ entries, tag, idsAtTag }),
-        pieceMigrations: [],
+        pieceMigrations,
         supportedUntil: null,
     })
 }
@@ -286,6 +286,7 @@ async function main(): Promise<void> {
             'released-at': { type: 'string' },
             'digest': { type: 'string' },
             'migrations': { type: 'string' },
+            'piece-migrations': { type: 'string', default: '[]' },
             'cdn': { type: 'string' },
             'out': { type: 'string' },
             'notes-dir': { type: 'string', default: RELEASE_NOTES_DIR },
@@ -313,13 +314,14 @@ async function main(): Promise<void> {
             releasedAt,
             imageDigest: digest,
             migrations: ReleaseMigrations.parse(JSON.parse(migrations)),
+            pieceMigrations: ReleasePieceMigration.array().parse(JSON.parse(values['piece-migrations'])),
             entries: breakingChangesRender.readEntries({ dir: ENTRIES_DIR }),
             idsAtTag: kindOf({ tag }) === ReleaseKind.RC ? breakingChangesRollover.readIdsAtTag({ tag }) : undefined,
         })
         const feed = append({ feed: readFeed({ file }), entry, releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
         writeFileSync(file, serialize({ feed }))
         const written = feed.find((candidate) => candidate.tag === entry.tag)
-        console.log(`${file}: ${entry.tag} (${entry.kind}, line ${entry.line}) with ${entry.notes.length} note(s), ${entry.migrations.blocking} blocking and ${entry.migrations.background} background migration(s), ${written?.releaseNotes === undefined ? 'no' : 'with'} written release notes${written?.avoid === undefined ? '' : ', marked avoid'}.`)
+        console.log(`${file}: ${entry.tag} (${entry.kind}, line ${entry.line}) with ${entry.notes.length} note(s), ${entry.migrations.blocking} blocking and ${entry.migrations.background} background migration(s), ${entry.pieceMigrations.length} piece migration(s), ${written?.releaseNotes === undefined ? 'no' : 'with'} written release notes${written?.avoid === undefined ? '' : ', marked avoid'}.`)
         return
     }
     if (command === 'merge') {
@@ -410,7 +412,7 @@ const PUBLIC_KEYS_FILE_ENV = 'RELEASE_FEED_PUBLIC_KEYS_FILE'
 
 const USAGE = [
     'usage:',
-    '  bun tools/scripts/release-feed.ts append --tag <tag> --released-at <iso> --digest <sha256:...> --migrations <json> [--file releases.json] [--notes-dir <dir>]',
+    '  bun tools/scripts/release-feed.ts append --tag <tag> --released-at <iso> --digest <sha256:...> --migrations <json> [--piece-migrations <json from release-piece-migrations.ts>] [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts merge --cdn <cdn copy> --out <merged file> [--file releases.json] [--notes-dir <dir>]',
     '  bun tools/scripts/release-feed.ts check [--file releases.json]',
     '  bun tools/scripts/release-feed.ts check-notes [--notes-dir <dir>]',
@@ -439,6 +441,7 @@ type BuildEntryParams = {
     releasedAt: string
     imageDigest: string
     migrations: ReleaseMigrations
+    pieceMigrations?: ReleasePieceMigration[]
     entries: Entry[]
     idsAtTag?: Set<string>
 }
