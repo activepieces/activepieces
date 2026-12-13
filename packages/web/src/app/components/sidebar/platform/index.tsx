@@ -28,7 +28,10 @@ import {
   SidebarMenu,
 } from '@/components/ui/sidebar-shadcn';
 import { PLATFORM_FEATURES } from '@/features/billing';
-import { workerGroupsLock } from '@/features/platform-admin';
+import {
+  UpgradeAvailableDot,
+  workerGroupsLock,
+} from '@/features/platform-admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 
@@ -242,6 +245,7 @@ export function PlatformNav() {
                 to: '/platform/upgrades',
                 label: t('Upgrades'),
                 icon: ArrowUpIcon,
+                badge: <UpgradeAvailableDot />,
               },
             ]
           : []),
@@ -302,6 +306,7 @@ export function PlatformNav() {
                   locked={item.locked}
                   featureKey={item.featureKey}
                   subItems={item.subItems}
+                  badge={item.badge}
                 />
               ))}
             </SidebarMenu>
@@ -314,5 +319,5 @@ export function PlatformNav() {
 
 type PlatformNavItem = Pick<
   SidebarItemType,
-  'to' | 'label' | 'icon' | 'locked' | 'featureKey' | 'subItems'
+  'to' | 'label' | 'icon' | 'locked' | 'featureKey' | 'subItems' | 'badge'
 >;

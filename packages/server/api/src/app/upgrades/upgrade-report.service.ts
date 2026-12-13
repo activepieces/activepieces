@@ -8,7 +8,6 @@ import {
     upgradeBuiltInItemId,
     UpgradeCheckResult,
     UpgradeCheckStatus,
-    UpgradeFeedFreshness,
     UpgradeFindingLevel,
     UpgradeItemStatusRecord,
     UpgradeReport,
@@ -24,6 +23,7 @@ import { releaseFeedService } from '../release-feed/release-feed.service'
 import { pieceMigrationsCheck } from './built-in/piece-migrations-check'
 import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams, StatementTimeout } from './built-in-checks'
 import { upgradeCheckEngine } from './checks/upgrade-check-engine'
+import { feedFreshness } from './feed-freshness'
 import { installMethod } from './install-method'
 import { UpgradeCheckRunResults } from './store/upgrade-check-run.entity'
 import { upgradeCheckRunService } from './store/upgrade-check-run.service'
@@ -68,7 +68,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             checkedAt: dayjs(run.checkedAt).toISOString(),
             installMethod: installMethod.detect({ env: process.env }),
             feedStatus: feed.status,
-            feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }),
+            feedFreshness: feedFreshness.of({ fetchedAt: feed.fetchedAt, now: Date.now() }),
             items,
             releases: newerReleases({ entries: feed.entries, runningTag }),
         }
@@ -169,14 +169,6 @@ function breakingChangesOf({ entries }: { entries: ReleaseFeedEntry[] }): Report
     return breakingChanges.filter((breakingChange, index) => breakingChanges.findIndex((other) => other.id === breakingChange.id) === index)
 }
 
-function freshness({ fetchedAt, now }: { fetchedAt: string | null, now: number }): UpgradeFeedFreshness {
-    if (isNil(fetchedAt)) {
-        return { fetchedAt: null, ageSeconds: null, stale: true }
-    }
-    const ageSeconds = Math.max(0, Math.floor((now - Date.parse(fetchedAt)) / 1000))
-    return { fetchedAt, ageSeconds, stale: ageSeconds > FEED_STALE_AFTER_SECONDS }
-}
-
 function leafCount({ node }: { node: unknown }): number {
     if (typeof node !== 'object' || node === null || !('checks' in node) || !Array.isArray(node.checks)) {
         return 1
@@ -215,8 +207,6 @@ async function runBuiltIn({ builtIn, params }: { builtIn: BuiltInUpgradeCheck, p
 }
 
 const MAX_CHECKS_PER_REPORT = 200
-
-const FEED_STALE_AFTER_SECONDS = 24 * 60 * 60
 
 const STATUS_OF_RESULT: Record<Exclude<UpgradeCheckStatus, UpgradeCheckStatus.UNSUPPORTED>, UpgradeReportItemStatus> = {
     [UpgradeCheckStatus.PASS]: UpgradeReportItemStatus.PASS,
