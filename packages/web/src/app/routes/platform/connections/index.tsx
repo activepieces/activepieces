@@ -87,6 +87,8 @@ const FILTER_PARAMS = [
   'status',
   PLATFORM_CONNECTIONS_WHERE_PARAM,
   'ownerIds',
+  'pieceName',
+  'projectIds',
 ];
 const STATUS_FILTER_ORDER = [
   AppConnectionStatus.ACTIVE,
@@ -564,13 +566,13 @@ function WhereCell({
 }: {
   connection: PlatformAppConnectionsListItem;
 }) {
-  const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
+  const { data: projects } = projectCollectionUtils.useAll();
   if (connectionLabels.isGlobal(connection)) {
     const count = connection.projects.length;
     const sharedWithAll = globalConnectionAccessUtils.isSharedWithAllProjects({
       projectIds: connection.projectIds,
       preSelectForNewProjects: connection.preSelectForNewProjects ?? false,
-      allProjectIds: (projects ?? []).map((project) => project.id),
+      allProjectIds: globalConnectionAccessUtils.teamProjectIds(projects ?? []),
     });
     return (
       <span className="flex min-w-0 items-center gap-1.5 text-gray-12">

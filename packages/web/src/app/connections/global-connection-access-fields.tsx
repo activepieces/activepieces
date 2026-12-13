@@ -1,3 +1,4 @@
+import { ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ReactNode, useState } from 'react';
 
@@ -16,8 +17,8 @@ export function GlobalConnectionAccessFields({
   error,
   hint,
 }: GlobalConnectionAccessFieldsProps) {
-  const { data: projects } = projectCollectionUtils.useAllPlatformProjects();
-  const allProjectIds = (projects ?? []).map((project) => project.id);
+  const { data: projects } = projectCollectionUtils.useAll();
+  const allProjectIds = teamProjectIds(projects ?? []);
   const [scope, setScope] = useState<AccessScope>(
     isSharedWithAllProjects({
       projectIds,
@@ -129,7 +130,16 @@ function isSharedWithAllProjects({
   );
 }
 
-export const globalConnectionAccessUtils = { isSharedWithAllProjects };
+function teamProjectIds(projects: { id: string; type: ProjectType }[]) {
+  return projects
+    .filter((project) => project.type === ProjectType.TEAM)
+    .map((project) => project.id);
+}
+
+export const globalConnectionAccessUtils = {
+  isSharedWithAllProjects,
+  teamProjectIds,
+};
 
 type AccessScope = 'all' | 'some';
 

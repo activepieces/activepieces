@@ -26,7 +26,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -165,9 +164,6 @@ function CreateOrEditConnectionSection({
       {!isInline && isGlobalCreate && (
         <DialogHeader className="mb-0 px-5">
           <DialogTitle>{t('Add a global connection')}</DialogTitle>
-          <DialogDescription>
-            {t('Projects you pick never see the password.')}
-          </DialogDescription>
         </DialogHeader>
       )}
       {!isInline && !isGlobalCreate && (
