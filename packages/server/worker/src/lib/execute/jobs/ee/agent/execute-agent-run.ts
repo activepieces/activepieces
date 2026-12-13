@@ -466,10 +466,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
 
             const missingOutput = (data.structuredOutput ?? []).length > 0 && isNil(structured.output)
             const failure = incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput })
-            answer = {
-                ...stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure }),
-                ...spreadIfDefined('failure', failure),
-            }
+            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure })
 
             if (autoTitle) {
                 await sendEventWithRetry({
