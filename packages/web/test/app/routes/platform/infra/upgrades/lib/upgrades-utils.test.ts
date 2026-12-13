@@ -15,7 +15,7 @@ import {
   UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   BeforeRowKind,
@@ -246,8 +246,14 @@ describe('upgradesUtils.releasesInRange', () => {
 });
 
 describe('upgradesUtils.checkedAgo', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('says just now under a minute, then the relative time', () => {
     const now = new Date('2026-12-08T09:00:30.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
 
     expect(
       upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now }),
