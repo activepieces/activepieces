@@ -46,7 +46,7 @@ export default createAction({
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     team_id: clockodoCommon.team_id(false),
     team_status: Property.StaticDropdown<string, false>({
@@ -79,7 +79,7 @@ export default createAction({
     }),
     can_generally_see_absences_status: clockodoCommon.keepYesNo({
       displayName: 'Can See Absences Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above. Clockodo may grant this through the user\'s access group (e.g. Worker); then it can\'t be turned off per user — change the access group in Clockodo instead.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged. Clockodo may grant this through the user\'s access group (e.g. Worker); then it can\'t be turned off per user — change the access group in Clockodo instead.',
     }),
     can_generally_manage_absences: Property.Checkbox({
       displayName: 'Can Manage Absences',
@@ -88,7 +88,7 @@ export default createAction({
     }),
     can_generally_manage_absences_status: clockodoCommon.keepYesNo({
       displayName: 'Can Manage Absences Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     can_add_customers: Property.Checkbox({
       displayName: 'Can Add Customers',
@@ -97,7 +97,7 @@ export default createAction({
     }),
     can_add_customers_status: clockodoCommon.keepYesNo({
       displayName: 'Can Add Customers Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -110,7 +110,7 @@ export default createAction({
         role: clockodoRequests.parseRole({ value: propsValue.role, required: false }),
         number: emptyToNull(propsValue.number),
         active: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.active, status: propsValue.active_status, field: 'Active Status' }),
-        teams_id: clockodoRequests.parseTeamForUpdate({ value: propsValue.team_id, remove: propsValue.team_status === 'remove' }),
+        teams_id: clockodoRequests.parseTeamForUpdate({ value: propsValue.team_id, remove: clockodoRequests.parseTeamStatus(propsValue.team_status) }),
         language: propsValue.language || undefined,
         wage_type: propsValue.wage_type ?? undefined,
         can_generally_see_absences: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.can_generally_see_absences, status: propsValue.can_generally_see_absences_status, field: 'Can See Absences Status' }),

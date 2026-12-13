@@ -47,17 +47,19 @@ export default createAction({
   },
   async run({ auth, propsValue }) {
     const id = clockodoRequests.parseId({ value: propsValue.entry_id, field: 'Entry ID' });
-    return makeClient(auth.props).updateEntry({
-      id,
-      request: clockodoRequests.entryUpdateBody({
-        customers_id: clockodoRequests.parseOptionalId({ value: propsValue.customer_id, field: 'Customer' }),
-        projects_id: clockodoRequests.parseOptionalId({ value: propsValue.project_id, field: 'Project' }),
-        services_id: clockodoRequests.parseOptionalId({ value: propsValue.service_id, field: 'Service' }),
-        users_id: clockodoRequests.parseOptionalId({ value: propsValue.user_id, field: 'User' }),
-        text: propsValue.text || undefined,
-        time_since: reformatDateTime(propsValue.time_since),
-        time_until: reformatDateTime(propsValue.time_until),
-      }),
+    const client = makeClient(auth.props);
+    const request = clockodoRequests.entryUpdateFields({
+      customers_id: clockodoRequests.parseOptionalId({ value: propsValue.customer_id, field: 'Customer' }),
+      projects_id: clockodoRequests.parseOptionalId({ value: propsValue.project_id, field: 'Project' }),
+      services_id: clockodoRequests.parseOptionalId({ value: propsValue.service_id, field: 'Service' }),
+      users_id: clockodoRequests.parseOptionalId({ value: propsValue.user_id, field: 'User' }),
+      text: propsValue.text ?? undefined,
+      time_since: reformatDateTime(propsValue.time_since),
+      time_until: reformatDateTime(propsValue.time_until),
     });
+    if (Object.keys(request).length === 0) {
+      return client.getEntry(id);
+    }
+    return client.updateEntry({ id, request });
   },
 });

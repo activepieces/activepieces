@@ -30,7 +30,7 @@ export default createAction({
     }),
   },
   async run({ auth, propsValue }) {
-    const name = clockodoRequests.requireValue({ value: propsValue.name.trim(), field: 'Name' });
+    const name = clockodoRequests.requireValue({ value: (propsValue.name ?? '').trim(), field: 'Name' });
     const leader = clockodoRequests.parseOptionalId({ value: propsValue.leader_id, field: 'Leader User ID' });
     return makeClient(auth.props).createTeam(leader === undefined ? { name } : { name, leader });
   },

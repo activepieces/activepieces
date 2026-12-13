@@ -25,12 +25,12 @@ export default createAction({
   props: {
     date_since: Property.DateTime({
       displayName: 'Start Date',
-      description: 'First day of the absence.',
+      description: 'First day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
       required: true,
     }),
     date_until: Property.DateTime({
       displayName: 'End Date',
-      description: 'Last day of the absence.',
+      description: 'Last day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
       required: true,
     }),
     type: clockodoCommon.absenceType(true),
@@ -67,7 +67,7 @@ export default createAction({
         date_until,
         type,
         users_id: clockodoRequests.parseOptionalId({ value: propsValue.user_id, field: 'User' }),
-        half_days: propsValue.half_days,
+        half_days: propsValue.half_days ? true : undefined,
         approved: propsValue.approved,
         note: emptyToNull(propsValue.note),
         sick_note: propsValue.sick_note ? true : undefined,

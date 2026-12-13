@@ -39,7 +39,7 @@ export const aiCreateProject = createAction({
   async run({ auth, propsValue }) {
     return makeClient(auth.props).createProject(
       clockodoRequests.projectCreateBody({
-        name: clockodoRequests.requireValue({ value: propsValue.name.trim(), field: 'Name' }),
+        name: clockodoRequests.requireValue({ value: (propsValue.name ?? '').trim(), field: 'Name' }),
         customers_id: clockodoRequests.parseId({ value: propsValue.customer_id, field: 'Customer ID' }),
         number: clockodoRequests.optionalText(propsValue.number),
         active: clockodoRequests.parseYesNo({ value: propsValue.active, field: 'Active' }),

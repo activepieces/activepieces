@@ -34,7 +34,7 @@ export default createAction({
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     note: Property.LongText({
       displayName: 'Note',

@@ -19,6 +19,9 @@ const customerFields: OutputSchemaField[] = [
   { key: 'billable_default', label: 'Billable by Default', format: 'boolean' },
   { key: 'note', label: 'Note' },
   { key: 'color', label: 'Color (1-9)', format: 'number' },
+  { key: 'bill_service_id', label: 'Bill Service ID', description: 'ID of the customer in the connected billing service, if any.' },
+  { key: 'service_assignments', label: 'Service Assignments', description: 'Services assigned to the customer and their settings.' },
+  { key: 'test_data', label: 'Test Data', format: 'boolean', description: 'Whether the record is Clockodo sample data.' },
 ];
 
 const projectFields: OutputSchemaField[] = [
@@ -37,6 +40,8 @@ const projectFields: OutputSchemaField[] = [
       { key: 'monetary', label: 'Monetary (false = hours)', format: 'boolean' },
       { key: 'hard', label: 'Hard Budget', format: 'boolean' },
       { key: 'from_subprojects', label: 'From Subprojects', format: 'boolean' },
+      { key: 'interval', label: 'Interval', description: 'Period the budget applies to, if it repeats.' },
+      { key: 'notification_thresholds', label: 'Notification Thresholds', description: 'Budget usage levels (percent) that send a notification.' },
     ],
   },
   { key: 'completed', label: 'Completed', format: 'boolean' },
@@ -46,6 +51,11 @@ const projectFields: OutputSchemaField[] = [
   { key: 'deadline', label: 'Deadline', format: 'date' },
   { key: 'count_subprojects', label: 'Subproject Count', format: 'number' },
   { key: 'revenue_factor', label: 'Revenue Factor', format: 'number' },
+  { key: 'automatic_completion', label: 'Automatic Completion', format: 'boolean', description: 'Whether Clockodo completes the project automatically.' },
+  { key: 'bill_service_id', label: 'Bill Service ID', description: 'ID of the project in the connected billing service, if any.' },
+  { key: 'billed_money', label: 'Billed Money', format: 'number', description: 'Amount already billed, if Clockodo returns it.' },
+  { key: 'service_assignments', label: 'Service Assignments', description: 'Services assigned to the project and their settings.' },
+  { key: 'test_data', label: 'Test Data', format: 'boolean', description: 'Whether the record is Clockodo sample data.' },
 ];
 
 const serviceFields: OutputSchemaField[] = [
@@ -54,6 +64,7 @@ const serviceFields: OutputSchemaField[] = [
   { key: 'number', label: 'Number' },
   { key: 'active', label: 'Active', format: 'boolean' },
   { key: 'note', label: 'Note' },
+  { key: 'bill_service_id', label: 'Bill Service ID', description: 'ID of the service in the connected billing service, if any.' },
 ];
 
 const lumpSumServiceFields: OutputSchemaField[] = [
@@ -73,6 +84,19 @@ const subprojectFields: OutputSchemaField[] = [
   { key: 'number', label: 'Number' },
   { key: 'active', label: 'Active', format: 'boolean' },
   { key: 'completed', label: 'Completed', format: 'boolean' },
+  { key: 'automatic_completion', label: 'Automatic Completion', format: 'boolean', description: 'Whether Clockodo completes the subproject automatically.' },
+  { key: 'bill_service_id', label: 'Bill Service ID', description: 'ID of the subproject in the connected billing service, if any.' },
+  { key: 'billable_default', label: 'Billable by Default', format: 'boolean' },
+  { key: 'billed', label: 'Billed', format: 'boolean', description: 'Whether the subproject is marked billed.' },
+  { key: 'billed_completely', label: 'Billed Completely', format: 'boolean' },
+  { key: 'billed_money', label: 'Billed Money', format: 'number', description: 'Amount already billed, if Clockodo returns it.' },
+  { key: 'budget', label: 'Budget', description: 'Budget of the subproject (amount, monetary, hard).' },
+  { key: 'completed_at', label: 'Completed At', format: 'datetime' },
+  { key: 'deadline', label: 'Deadline', format: 'date' },
+  { key: 'note', label: 'Note' },
+  { key: 'revenue_factor', label: 'Revenue Factor', format: 'number' },
+  { key: 'service_assignments', label: 'Service Assignments', description: 'Services assigned to the subproject and their settings.' },
+  { key: 'start_date', label: 'Start Date', format: 'date' },
 ];
 
 const userFields: OutputSchemaField[] = [
@@ -91,6 +115,28 @@ const userFields: OutputSchemaField[] = [
   { key: 'can_generally_see_absences', label: 'Can See Absences', format: 'boolean' },
   { key: 'can_generally_manage_absences', label: 'Can Manage Absences', format: 'boolean' },
   { key: 'can_add_customers', label: 'Can Add Customers', format: 'boolean' },
+  { key: 'absence_managers_id', label: 'Absence Manager IDs', description: 'User IDs that manage this user\'s absences.' },
+  { key: 'access_groups_ids', label: 'Access Group IDs', description: 'IDs of the access groups the user belongs to.' },
+  { key: 'bill_service_id', label: 'Bill Service ID', description: 'ID of the user in the connected billing service, if any.' },
+  { key: 'boss', label: 'Boss User ID', format: 'number', description: 'User ID of the user\'s supervisor, if set.' },
+  { key: 'budget_notifications', label: 'Budget Notifications', description: 'Budget notification settings of the user.' },
+  { key: 'created_at', label: 'Created At', format: 'datetime' },
+  { key: 'creator', label: 'Creator User ID', format: 'number', description: 'User ID of the user who created this user.' },
+  { key: 'default_holidays_count', label: 'Default Holidays Count', description: 'Whether the default number of holidays applies.' },
+  { key: 'default_target_hours', label: 'Default Target Hours', description: 'Whether the default target hours apply.' },
+  { key: 'default_work_time_regulation', label: 'Default Work Time Regulation', description: 'Whether the default work time regulation applies.' },
+  { key: 'edit_lock', label: 'Edit Lock', description: 'Date or time up to which the user\'s entries are locked.' },
+  { key: 'exempt_from_flextime', label: 'Exempt From Flextime', format: 'boolean' },
+  { key: 'exit_date', label: 'Exit Date', format: 'date', description: 'Last working day, if set.' },
+  { key: 'future_coworker', label: 'Future Coworker', format: 'boolean', description: 'Whether the user starts in the future.' },
+  { key: 'nonbusiness_groups_id', label: 'Non-Business Group ID', format: 'number', description: 'ID of the user\'s group of non-business days.' },
+  { key: 'nonbusinessgroups_id', label: 'Non-Business Group ID (legacy)', format: 'number', description: 'Older name of Non-Business Group ID.' },
+  { key: 'support_pin', label: 'Support PIN', description: 'PIN for Clockodo support.' },
+  { key: 'timeformat_12h', label: '12-Hour Time Format', format: 'boolean' },
+  { key: 'weekend_friday', label: 'Weekend Starts Friday', format: 'boolean' },
+  { key: 'weekstart_monday', label: 'Week Starts Monday', format: 'boolean' },
+  { key: 'work_time_regulations_id', label: 'Work Time Regulation ID', format: 'number' },
+  { key: 'worktime_regulation_id', label: 'Work Time Regulation ID (legacy)', format: 'number', description: 'Older name of Work Time Regulation ID.' },
 ];
 
 const teamFields: OutputSchemaField[] = [
@@ -119,6 +165,14 @@ const entryFields: OutputSchemaField[] = [
   { key: 'hourly_rate', label: 'Hourly Rate', format: 'number' },
   { key: 'time_insert', label: 'Created At', format: 'datetime' },
   { key: 'time_last_change', label: 'Last Changed At', format: 'datetime' },
+  { key: 'customers_name', label: 'Customer Name' },
+  { key: 'projects_name', label: 'Project Name' },
+  { key: 'subprojects_name', label: 'Subproject Name' },
+  { key: 'services_name', label: 'Service Name' },
+  { key: 'users_name', label: 'User Name' },
+  { key: 'lumpsum', label: 'Lump Sum', format: 'number', description: 'Lump-sum amount for lump-sum entries.' },
+  { key: 'revenue', label: 'Revenue', format: 'number', description: 'Revenue of the entry, if the connection user may see it.' },
+  { key: 'test_data', label: 'Test Data', format: 'boolean', description: 'Whether the record is Clockodo sample data.' },
 ];
 
 const absenceFields: OutputSchemaField[] = [
@@ -142,14 +196,6 @@ const absenceFields: OutputSchemaField[] = [
   { key: 'date_enquired', label: 'Requested On', format: 'date' },
   { key: 'date_approved', label: 'Approved On', format: 'date' },
   { key: 'approved_by', label: 'Approved By User ID', format: 'number' },
-];
-
-const enhancedEntryFields: OutputSchemaField[] = [
-  ...entryFields,
-  { key: 'customers_name', label: 'Customer Name (Enhanced List only)', description: 'Returned only when Enhanced List is on (Enhanced List only).' },
-  { key: 'projects_name', label: 'Project Name (Enhanced List only)', description: 'Returned only when Enhanced List is on (Enhanced List only).' },
-  { key: 'services_name', label: 'Service Name (Enhanced List only)', description: 'Returned only when Enhanced List is on (Enhanced List only).' },
-  { key: 'users_name', label: 'User Name (Enhanced List only)', description: 'Returned only when Enhanced List is on (Enhanced List only).' },
 ];
 
 function listOf({
@@ -188,7 +234,7 @@ export const clockodoOutputSchemas: Record<string, OutputSchema> = {
   services: listOf({ key: 'services', label: 'Services', fields: serviceFields, labelKey: 'name' }),
   users: listOf({ key: 'users', label: 'Users', fields: userFields, labelKey: 'name' }),
   teams: listOf({ key: 'teams', label: 'Teams', fields: teamFields, labelKey: 'name' }),
-  entries: listOf({ key: 'entries', label: 'Entries', fields: enhancedEntryFields, labelKey: 'text', paged: true }),
+  entries: listOf({ key: 'entries', label: 'Entries', fields: entryFields, labelKey: 'text', paged: true }),
   absences: listOf({ key: 'absences', label: 'Absences', fields: absenceFields, labelKey: 'date_since' }),
   lumpSumServices: listOf({
     key: 'lump_sum_services',

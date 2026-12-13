@@ -194,7 +194,7 @@ export const clockodoCommon = {
       description: 'Display color of the customer in Clockodo.',
       required,
       options: {
-        options: COLOR_OPTIONS.map((o) => ({ label: o.label, value: o.index })),
+        options: COLOR_OPTIONS.map((o) => ({ label: o.label, value: o.hex })),
       },
     }),
 };
@@ -220,13 +220,15 @@ export function reformatDate(s?: string | null): string | undefined {
   return s.split('T', 2)[0];
 }
 
-export function normalizeColor(value: number | null | undefined): number | undefined {
-  if (value === undefined || value === null) {
+export function normalizeColor(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  const match = COLOR_OPTIONS.find((o) => o.index === value || o.hex === value);
+  const text = typeof value === 'number' ? String(value) : typeof value === 'string' ? value.trim() : '';
+  const numeric = /^\d+$/.test(text) ? Number(text) : undefined;
+  const match = COLOR_OPTIONS.find((o) => numeric !== undefined && (o.index === numeric || o.hex === numeric));
   if (!match) {
-    throw new Error(`Color must be one of the listed colors (Clockodo index 1-9), got ${value}.`);
+    throw new Error(`Color must be one of the listed colors (Clockodo index 1-9), got ${String(value)}.`);
   }
   return match.index;
 }
@@ -250,7 +252,13 @@ export async function pollNewById<T extends { id: number }>({
     await store.put(storeKey, maxId);
     return [];
   }
-  const fresh = items.filter((item) => item.id > checkpoint).sort((a, b) => a.id - b.id);
+  const unique = new Map<number, T>();
+  for (const item of items) {
+    if (item.id > checkpoint && !unique.has(item.id)) {
+      unique.set(item.id, item);
+    }
+  }
+  const fresh = [...unique.values()].sort((a, b) => a.id - b.id);
   if (maxId > checkpoint) {
     await store.put(storeKey, maxId);
   }

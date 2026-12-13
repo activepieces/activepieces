@@ -27,12 +27,12 @@ export default createAction({
     }),
     billable: Property.Checkbox({
       displayName: 'Billable',
-      description: 'Tick to start a billable entry. Unticked uses the customer/service default.',
+      description: 'Tick to start a billable entry. Unticked uses the default of the project or customer. Clockodo ignores this for a connection user without the right "Set billability of time entries", unless they may edit the entries of the customer or project.',
       required: false,
     }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Yes or No forces billable; Keep or empty uses the customer/service default.',
+      description: 'Yes starts a billable entry and No a non-billable one, overriding the checkbox above; Keep or empty follows the checkbox. Clockodo ignores this for a connection user without the right "Set billability of time entries", unless they may edit the entries of the customer or project.',
     }),
   },
   async run({ auth, propsValue }) {

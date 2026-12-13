@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { makeClient, newestFirst, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoRequests } from '../common/requests';
@@ -22,6 +22,8 @@ async function fetchWindow(client: ClockodoClient): Promise<Entry[]> {
       value: new Date(now + LOOKAHEAD_DAYS * DAY_MS).toISOString(),
       field: 'time_until',
     }),
+    tooManyPagesHint:
+      'New Entry reads every entry dated in the last 90 days and the next 30 days, and this account has more than 100,000 entries in that window, which the trigger cannot read. Use a Clockodo user that sees fewer entries for the connection.',
   });
 }
 
@@ -31,7 +33,7 @@ export default createTrigger({
   classification: 'READ',
   displayName: 'New Entry',
   description:
-    'Triggers when a new time entry is created (entries dated within the last 90 days or the next 30 days)',
+    'Triggers when a new time entry is created (entries dated within the last 90 days or the next 30 days). Only entries of users the connection user can see in Clockodo are included.',
   aiMetadata: {
     description:
       'Fires once for each new time entry created in Clockodo, including back-dated entries whose start time is within the last 90 days and running clock entries. Emits the entry record with its customer, project, service, user, start/end time and billing flag.',
@@ -61,12 +63,15 @@ export default createTrigger({
     users_name: 'Jane Doe',
   },
   onEnable: async (context) => {
+    if (context.isRepublish && !isNil(await context.store.get<number>(STORE_KEY))) {
+      return;
+    }
     const items = await fetchWindow(makeClient(context.auth.props));
     await context.store.delete(STORE_KEY);
     await pollNewById({ store: context.store, storeKey: STORE_KEY, items });
   },
-  onDisable: async (context) => {
-    await context.store.delete(STORE_KEY);
+  onDisable: async () => {
+    return;
   },
   run: async (context) => {
     const items = await fetchWindow(makeClient(context.auth.props));

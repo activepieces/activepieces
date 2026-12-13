@@ -29,6 +29,7 @@ export default createAction({
       displayName: 'Active',
       description: 'Whether the record is active. Inactive records are hidden from time tracking.',
       required: false,
+      defaultValue: true,
     }),
     note: Property.LongText({
       displayName: 'Note',
@@ -41,7 +42,7 @@ export default createAction({
     return makeClient(auth.props).createService({
       name: propsValue.name,
       number: emptyToNull(propsValue.number),
-      active: propsValue.active,
+      active: propsValue.active ?? undefined,
       note: emptyToNull(propsValue.note),
     });
   },

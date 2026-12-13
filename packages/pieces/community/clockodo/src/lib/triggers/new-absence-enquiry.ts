@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { currentYear, makeClient, newestFirst, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoOutputSchemas } from '../common/output-schemas';
@@ -24,7 +24,8 @@ export default createTrigger({
   name: 'new_absence_enquiry',
   classification: 'READ',
   displayName: 'New Absence Enquiry',
-  description: 'Triggers when a new absence is created in Clockodo (any status)',
+  description:
+    'Triggers when a new absence is created in Clockodo (any status). Only absences of users the connection user can see in Clockodo are included.',
   aiMetadata: {
     description:
       'Fires once for each new absence (vacation, sick day or other time off) of any status (requested or already approved) created in Clockodo whose dates fall in the previous, current or next calendar year, so requests across the year boundary are included. Emits the absence record with its type, status, date range and user.',
@@ -49,12 +50,15 @@ export default createTrigger({
     approved_by: null,
   },
   onEnable: async (context) => {
+    if (context.isRepublish && !isNil(await context.store.get<number>(STORE_KEY))) {
+      return;
+    }
     const items = await fetchAbsences(makeClient(context.auth.props));
     await context.store.delete(STORE_KEY);
     await pollNewById({ store: context.store, storeKey: STORE_KEY, items });
   },
-  onDisable: async (context) => {
-    await context.store.delete(STORE_KEY);
+  onDisable: async () => {
+    return;
   },
   run: async (context) => {
     const items = await fetchAbsences(makeClient(context.auth.props));

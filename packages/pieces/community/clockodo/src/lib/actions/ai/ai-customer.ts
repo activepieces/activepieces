@@ -36,7 +36,7 @@ export const aiCreateCustomer = createAction({
   async run({ auth, propsValue }) {
     return makeClient(auth.props).createCustomer(
       clockodoRequests.customerBody({
-        name: clockodoRequests.requireValue({ value: propsValue.name.trim(), field: 'Name' }),
+        name: clockodoRequests.requireValue({ value: (propsValue.name ?? '').trim(), field: 'Name' }),
         number: clockodoRequests.optionalText(propsValue.number),
         active: clockodoRequests.parseYesNo({ value: propsValue.active, field: 'Active' }),
         billable_default: clockodoRequests.parseYesNo({ value: propsValue.billable, field: 'Billable by Default' }),

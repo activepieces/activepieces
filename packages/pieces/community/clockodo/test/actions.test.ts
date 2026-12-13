@@ -149,7 +149,7 @@ describe('human action requests', () => {
     const req = lastRequest();
     expect(req.method).toBe(HttpMethod.POST);
     expect(req.url).toBe(BASE + '/v3/customers');
-    expect(req.body).toEqual({ name: 'Acme', number: null, active: true, billable_default: false, note: 'n', color: 1 });
+    expect(req.body).toEqual({ name: 'Acme', number: null, active: true, note: 'n', color: 1 });
   });
 
   it('create customer maps a saved RGB color and a new index to Clockodo 1-9', async () => {
@@ -242,9 +242,17 @@ describe('human action requests', () => {
     ).rejects.toThrow(/after Start Time/);
   });
 
-  it('update entry refuses an empty update', async () => {
-    await expect(runAction({ action: updateEntry, propsValue: { entry_id: 1 } })).rejects.toThrow(/at least one field/);
-    expect(sendRequest).not.toHaveBeenCalled();
+  it('update entry with no fields returns the current entry without a PUT', async () => {
+    sendRequest.mockResolvedValue(ok({ entry: { id: 1, text: 'old' } }));
+    await expect(runAction({ action: updateEntry, propsValue: { entry_id: 1 } })).resolves.toEqual({ id: 1, text: 'old' });
+    expect(sendRequest).toHaveBeenCalledTimes(1);
+    expect(lastRequest()).toMatchObject({ method: HttpMethod.GET, url: BASE + '/v2/entries/1' });
+  });
+
+  it('update entry keeps an empty description so Clockodo clears it', async () => {
+    sendRequest.mockResolvedValue(ok({ entry: { id: 1 } }));
+    await runAction({ action: updateEntry, propsValue: { entry_id: 1, text: '' } });
+    expect(lastRequest()).toMatchObject({ method: HttpMethod.PUT, body: { text: '' } });
   });
 
   it('list entries uses the user filter key and passes enhanced_list in all-pages mode', async () => {
@@ -264,6 +272,7 @@ describe('human action requests', () => {
       time_since: '2026-01-01T00:00:00Z',
       time_until: '2026-02-01T00:00:00Z',
       enhanced_list: 'true',
+      items_per_page: '1000',
       'filter[users_id]': '7',
       page: '1',
     });
@@ -299,8 +308,9 @@ describe('list entries billable filter', () => {
   const base = { time_since: '2026-01-01T00:00:00Z', time_until: '2026-02-01T00:00:00Z' };
   it.each([
     [{}, undefined],
-    [{ billable_filter: false }, '0'],
-    [{ billable_filter: false, billed_filter: false }, '0'],
+    [{ billable_filter: false }, undefined],
+    [{ billable_filter: false, billed_filter: false }, undefined],
+    [{ billable_status: 'not_billable' }, '0'],
     [{ billable_filter: true }, '1'],
     [{ billed_filter: true }, '2'],
     [{ billable_filter: true, billable_status: 'all' }, undefined],
@@ -361,21 +371,56 @@ describe('untouched checkboxes keep saved state', () => {
     expect(lastRequest().body.billable).toBe(expected);
   });
 
-  it('budget amount only keeps the stored hours/soft flags', async () => {
+  it('budget with both boxes unticked is a hard money budget and keeps from_subprojects', async () => {
     sendRequest
       .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: false, hard: false, from_subprojects: true } } }))
       .mockResolvedValueOnce(ok({ data: { id: 7 } }));
     await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 99, budget_is_hours: false, budget_is_not_strict: false } });
     expect(sendRequest.mock.calls[0][0]).toMatchObject({ method: HttpMethod.GET, url: BASE + '/v4/projects/7' });
-    expect(lastRequest().body).toEqual({ budget: { amount: 99, monetary: false, hard: false, from_subprojects: true } });
+    expect(lastRequest().body).toEqual({ budget: { amount: 99, monetary: true, hard: true, from_subprojects: true } });
   });
 
-  it('budget amount with one flag set overrides only that flag', async () => {
+  it('budget with both boxes ticked still keeps the stored from_subprojects', async () => {
     sendRequest
-      .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: true, hard: false, from_subprojects: false } } }))
+      .mockResolvedValueOnce(ok({ data: { id: 7, budget: { amount: 10, monetary: true, hard: true, from_subprojects: true } } }))
       .mockResolvedValueOnce(ok({ data: { id: 7 } }));
-    await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 5, budget_is_hours: true } });
-    expect(lastRequest().body).toEqual({ budget: { amount: 5, monetary: false, hard: false, from_subprojects: false } });
+    await runAction({ action: updateProject, propsValue: { project_id: 7, budget: 5, budget_is_hours: true, budget_is_not_strict: true } });
+    expect(lastRequest().body).toEqual({ budget: { amount: 5, monetary: false, hard: false, from_subprojects: true } });
+  });
+
+  it('budget flags without a budget send nothing about the budget', async () => {
+    sendRequest.mockResolvedValue(ok({ data: { id: 7 } }));
+    await runAction({ action: updateProject, propsValue: { project_id: 7, name: 'N', budget_is_hours: false, budget_is_not_strict: false } });
+    expect(sendRequest).toHaveBeenCalledTimes(1);
+    expect(lastRequest().body).toEqual({ name: 'N' });
+  });
+
+  it.each([
+    [{ completed: true }, true],
+    [{ completed: false, completed_status: 'no' }, false],
+    [{ completed: true, completed_status: 'no' }, false],
+    [{ completed: false, completed_status: 'yes' }, true],
+  ])('update project %j sends completed %s to the complete endpoint', async (props, expected) => {
+    sendRequest.mockResolvedValue(ok({ data: { id: 7 } }));
+    await runAction({ action: updateProject, propsValue: { project_id: 7, ...props } });
+    expect(lastRequest()).toMatchObject({ method: HttpMethod.PUT, url: BASE + '/v4/projects/7/complete', body: { completed: expected } });
+  });
+
+  it('update project with Completed unticked and no status does not touch completion', async () => {
+    sendRequest.mockResolvedValue(ok({ data: { id: 7 } }));
+    await runAction({ action: updateProject, propsValue: { project_id: 7, name: 'N', completed: false } });
+    expect(sendRequest.mock.calls.map((c) => c[0].url)).toEqual([BASE + '/v4/projects/7']);
+  });
+
+  it.each([
+    [{ sick_note: false }, undefined],
+    [{ sick_note: true }, true],
+    [{ sick_note: true, sick_note_status: 'no' }, false],
+    [{ sick_note: false, sick_note_status: 'keep' }, undefined],
+  ])('update absence %j sends sick_note %s', async (props, expected) => {
+    sendRequest.mockResolvedValue(ok({ data: { id: 4 } }));
+    await runAction({ action: updateAbsence, propsValue: { absence_id: 4, note: 'n', ...props } });
+    expect(lastRequest().body.sick_note).toBe(expected);
   });
 
   it('reports that fields were saved when completing fails', async () => {

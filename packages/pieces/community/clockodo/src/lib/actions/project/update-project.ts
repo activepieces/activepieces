@@ -35,7 +35,7 @@ export default createAction({
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     billable: Property.Checkbox({
       displayName: 'Billable',
@@ -44,7 +44,7 @@ export default createAction({
     }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     budget: Property.Number({
       displayName: 'Budget',
@@ -54,12 +54,12 @@ export default createAction({
     }),
     budget_is_hours: Property.Checkbox({
       displayName: 'Budget in hours?',
-      description: 'Tick if the budget is in hours instead of money (needs Budget).',
+      description: 'Tick if the budget is in hours instead of money (needs Budget). Unticked with a Budget sets it in money.',
       required: false,
     }),
     budget_is_not_strict: Property.Checkbox({
       displayName: 'Soft Budget',
-      description: 'Tick if the budget may be exceeded (needs Budget).',
+      description: 'Tick if the budget may be exceeded (needs Budget). Unticked with a Budget sets a hard budget.',
       required: false,
     }),
     note: Property.LongText({
@@ -70,8 +70,12 @@ export default createAction({
     }),
     completed: Property.Checkbox({
       displayName: 'Completed',
-      description: 'Tick to mark the project completed (Clockodo needs at least one billable entry on it). Leaving it unticked does not reopen a completed project.',
+      description: 'Tick to mark the project completed (Clockodo needs at least one billable entry on it). Leaving it unticked changes nothing — use Completed Status = No to reopen it.',
       required: false,
+    }),
+    completed_status: clockodoCommon.keepYesNo({
+      displayName: 'Completed Status',
+      description: 'Yes marks the project completed and No reopens it, overriding the checkbox above. Keep or empty follows the checkbox: ticked marks it completed, unticked leaves it unchanged.',
     }),
     billed_amount: Property.Number({
       displayName: 'Billed Amount',
@@ -85,16 +89,17 @@ export default createAction({
     }),
     billing_complete_status: clockodoCommon.keepYesNo({
       displayName: 'Billing Complete Status',
-      description: 'Marks all entries of this project as billed (Yes) or not billed (No). Keep or empty leaves them unchanged; overrides the checkbox above.',
+      description: 'Marks all entries of this project as billed (Yes) or not billed (No); overrides the checkbox above. Keep or empty follows the checkbox: ticked marks them billed, unticked leaves them unchanged.',
     }),
   },
   async run({ auth, propsValue }) {
     const id = clockodoRequests.parseId({ value: propsValue.project_id, field: 'Project' });
     const client = makeClient(auth.props);
+    const budgetGiven = propsValue.budget !== undefined && propsValue.budget !== null;
     const budget_input = {
       amount: propsValue.budget,
-      is_hours: propsValue.budget_is_hours || undefined,
-      is_not_strict: propsValue.budget_is_not_strict || undefined,
+      is_hours: budgetGiven ? propsValue.budget_is_hours === true : undefined,
+      is_not_strict: budgetGiven ? propsValue.budget_is_not_strict === true : undefined,
     };
     const stored_budget = clockodoRequests.needsStoredBudget(budget_input) ? (await client.getProject(id)).budget : undefined;
     return client.updateProjectAndCompletion({
@@ -109,7 +114,7 @@ export default createAction({
         budget_input,
         stored_budget,
       }),
-      completed: propsValue.completed ? true : undefined,
+      completed: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.completed, status: propsValue.completed_status, field: 'Completed Status' }),
       billing: clockodoRequests.projectBilling({
         billed: clockodoRequests.checkboxOrStatus({
           checkbox: propsValue.billing_complete,

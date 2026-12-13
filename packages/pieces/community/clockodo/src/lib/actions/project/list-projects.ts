@@ -22,7 +22,7 @@ export default createAction({
     }),
     active_filter: Property.Checkbox({
       displayName: 'Active Filter',
-      description: 'Filter projects by their active status',
+      description: 'Tick to list only active projects; leave unticked to list active and inactive projects.',
       required: false,
       defaultValue: true,
     }),
@@ -36,7 +36,7 @@ export default createAction({
     const client = makeClient(auth.props);
     const filter: ProjectListFilter = {
       customers_id: clockodoRequests.parseOptionalId({ value: propsValue.customer_id_filter, field: 'Customer ID Filter' }),
-      active: propsValue.active_filter ?? undefined,
+      active: propsValue.active_filter ? true : undefined,
     };
     if (propsValue.page !== undefined && propsValue.page !== null) {
       const res = await client.listProjects({

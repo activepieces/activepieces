@@ -18,7 +18,7 @@ export default createAction({
     idempotent: true,
   },
   props: {
-    customer_id: clockodoCommon.customer_id(true, undefined),
+    customer_id: clockodoCommon.customer_id(true, null),
   },
   async run({ auth, propsValue }) {
     const id = clockodoRequests.parseId({ value: propsValue.customer_id, field: 'Customer' });

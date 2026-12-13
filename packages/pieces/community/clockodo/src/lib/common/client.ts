@@ -42,6 +42,7 @@ const MAX_PAGES = 100;
 const MAX_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 1000;
 const TRANSIENT_STATUSES = [0, 429, 500, 502, 503, 504];
+const ENTRIES_PER_PAGE = 1000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,7 +50,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function extractVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string') {
-    return body.trim().length > 0 ? body.trim().slice(0, 500) : undefined;
+    const text = body.trim();
+    if (text.length === 0 || /^</.test(text)) {
+      return undefined;
+    }
+    return text.slice(0, 500);
   }
   if (!isRecord(body)) {
     return undefined;
@@ -57,7 +62,8 @@ function extractVendorMessage(body: unknown): string | undefined {
   const parts: string[] = [];
   const errors = body['errors'];
   if (Array.isArray(errors)) {
-    for (const entry of errors) {
+    for (const item of errors) {
+      const entry = isRecord(item) && isRecord(item['error']) ? item['error'] : item;
       if (isRecord(entry) && typeof entry['message'] === 'string') {
         const path = typeof entry['path'] === 'string' && entry['path'].length > 0 ? ` (${entry['path']})` : '';
         parts.push(stripPeriod(entry['message']) + path);
@@ -123,11 +129,13 @@ function toClockodoError({
     const body = error.response.body;
     const vendorMessage = extractVendorMessage(body);
     const hint =
-      status === 429
-        ? ' Wait a minute and retry.'
-        : status === 403
-          ? ' The Clockodo user on this connection does not have permission for this action (check the user\'s role or access group in Clockodo).'
-          : '';
+      vendorMessage === undefined
+        ? ''
+        : status === 429
+          ? ' Wait a minute and retry.'
+          : status === 403
+            ? ' The Clockodo user on this connection does not have permission for this action (check the user\'s role or access group in Clockodo).'
+            : '';
     return new ClockodoError({
       message: `Clockodo ${operation} failed (${status}): ${vendorMessage ?? describeStatus(status)}.${hint}`,
       httpStatus: status,
@@ -135,6 +143,13 @@ function toClockodoError({
     });
   }
   const reason = error instanceof Error ? error.message : String(error);
+  if (isLocalError(error)) {
+    return new ClockodoError({
+      message: `Clockodo ${operation} could not be sent: ${reason}. Nothing was sent to Clockodo; check the connection settings.`,
+      httpStatus: 0,
+      responseBody: null,
+    });
+  }
   const mayHaveApplied =
     method === HttpMethod.GET
       ? ''
@@ -150,10 +165,24 @@ function statusOf(error: unknown): number | undefined {
   if (error instanceof HttpError) {
     return error.response.status;
   }
-  if (error instanceof Error) {
+  if (error instanceof Error && !isLocalError(error)) {
     return 0;
   }
   return undefined;
+}
+
+function isLocalError(error: unknown): boolean {
+  return error instanceof TypeError && error.cause === undefined && error.message !== 'fetch failed';
+}
+
+function headerSafe(text: string): string {
+  return text.replace(/[^\x20-\x7E\xA0-\xFF]/gu, (char) =>
+    /^[\uD800-\uDFFF]$/.test(char) ? '?' : encodeURIComponent(char)
+  );
+}
+
+function identification({ name, email }: { name: string; email: string }): string {
+  return headerSafe(name.trim() + ';' + email.trim());
 }
 
 function sleep(ms: number): Promise<void> {
@@ -224,7 +253,7 @@ export class ClockodoClient {
   constructor({ email, token, clientName, clientEmail }: ClockodoClientParams) {
     this.email = email.trim();
     this.token = token.trim();
-    this.clientIdentification = clientName.trim() + ';' + clientEmail.trim();
+    this.clientIdentification = identification({ name: clientName, email: clientEmail });
   }
 
   async request<T>({
@@ -309,7 +338,8 @@ export class ClockodoClient {
     legacyKey,
     operation,
     query,
-  }: PageParams<L>): Promise<T[]> {
+    tooManyPagesHint,
+  }: PageParams<L> & { tooManyPagesHint?: string }): Promise<T[]> {
     const items: T[] = [];
     for (let page = 1; page <= MAX_PAGES; page++) {
       const res = await this.page<T, L>({
@@ -326,7 +356,7 @@ export class ClockodoClient {
       }
     }
     throw new ClockodoError({
-      message: `Clockodo ${operation} stopped after ${MAX_PAGES} pages. Narrow the filters (for example a shorter date range) and try again.`,
+      message: `Clockodo ${operation} stopped after ${MAX_PAGES} pages. ${tooManyPagesHint ?? 'Narrow the filters (for example a shorter date range) and try again.'}`,
       httpStatus: 0,
       responseBody: null,
     });
@@ -651,20 +681,23 @@ export class ClockodoClient {
     time_until,
     filter,
     enhanced_list,
+    tooManyPagesHint,
   }: {
     time_since: string;
     time_until: string;
     filter?: EntryListFilter;
     enhanced_list?: boolean;
+    tooManyPagesHint?: string;
   }): Promise<Entry[]> {
     return this.all<Entry, 'entries'>({
       path: '/v2/entries',
       legacyKey: 'entries',
       operation: 'list entries',
       query: buildListQuery({
-        params: { time_since, time_until, enhanced_list },
+        params: { time_since, time_until, enhanced_list, items_per_page: ENTRIES_PER_PAGE },
         filter,
       }),
+      tooManyPagesHint,
     });
   }
 
@@ -825,4 +858,8 @@ export type ClockodoRequestParams = {
   operation: string;
   query?: Record<string, string>;
   body?: object;
+};
+
+export const clockodoHeaders = {
+  identification,
 };

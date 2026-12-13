@@ -30,6 +30,7 @@ export default createAction({
       displayName: 'Active',
       description: 'Whether the record is active. Inactive records are hidden from time tracking.',
       required: false,
+      defaultValue: true,
     }),
     billable: Property.Checkbox({
       displayName: 'Billable',
@@ -50,8 +51,8 @@ export default createAction({
       clockodoRequests.customerBody({
         name: propsValue.name,
         number: emptyToNull(propsValue.number),
-        active: propsValue.active,
-        billable_default: propsValue.billable,
+        active: propsValue.active ?? undefined,
+        billable_default: propsValue.billable ? true : undefined,
         note: emptyToNull(propsValue.note),
         color: normalizeColor(propsValue.color),
       })

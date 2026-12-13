@@ -9,6 +9,7 @@ import clockActions from './clock';
 import aiActions from './ai';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { clockodoAuth } from '../auth';
+import { clockodoHeaders } from '../common/client';
 
 export default [
   ...entryActions,
@@ -26,8 +27,10 @@ export default [
     authMapping: async (auth) => ({
       'X-ClockodoApiUser': auth?.props?.email || '',
       'X-ClockodoApiKey': auth?.props?.token || '',
-      'X-Clockodo-External-Application':
-        (auth?.props?.company_name ?? '').trim() + ';' + (auth?.props?.company_email ?? '').trim(),
+      'X-Clockodo-External-Application': clockodoHeaders.identification({
+        name: auth?.props?.company_name ?? '',
+        email: auth?.props?.company_email ?? '',
+      }),
       'Accept-Language': 'en',
     }),
   }),

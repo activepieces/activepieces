@@ -12,13 +12,10 @@ function calculateBillable({
   billable?: boolean | null;
   billed?: boolean | null;
 }): BillableType | undefined {
-  if ((billable === undefined || billable === null) && (billed === undefined || billed === null)) {
-    return undefined;
-  }
   if (billed) {
     return BillableType.BILLED;
   }
-  return billable ? BillableType.BILLABLE : BillableType.NOT_BILLABLE;
+  return billable ? BillableType.BILLABLE : undefined;
 }
 
 function billableFromStatus(status: string | undefined | null): BillableType | undefined | 'unset' {
@@ -51,7 +48,7 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.entries,
   aiMetadata: {
     description:
-      'Fetches Clockodo time-record entries within a required start/end date range, optionally narrowed by user, customer, project, service, and billable status. Prefer billable_status (all, billable, not_billable, billed); it overrides the billable/billed checkboxes, where billable=false alone means only non-billable entries. Use to find or report on entries by time period; supports two modes: leave page empty to retrieve all matching entries across pages, or set a page number to read just that single page. Read-only and idempotent.',
+      'Fetches Clockodo time-record entries within a required start/end date range, optionally narrowed by user, customer, project, service, and billable status. Prefer billable_status (all, billable, not_billable, billed); it overrides the billable/billed checkboxes, and leaving both checkboxes unticked applies no billable filter. Use to find or report on entries by time period; supports two modes: leave page empty to retrieve all matching entries across pages, or set a page number to read just that single page. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -85,12 +82,12 @@ export default createAction({
     }),
     billable_filter: Property.Checkbox({
       displayName: 'Billable',
-      description: 'Only show entries that are billable',
+      description: 'Tick to show only billable entries. Unticked applies no billable filter; use Billable Status for not billable.',
       required: false,
     }),
     billed_filter: Property.Checkbox({
       displayName: 'Billed',
-      description: 'Only show entries that are already billed',
+      description: 'Tick to show only entries that are already billed. Unticked applies no billed filter.',
       required: false,
     }),
     billable_status: Property.StaticDropdown<string, false>({
@@ -133,7 +130,7 @@ export default createAction({
         : fromStatus;
     const time_since = clockodoRequests.requireValue({ value: reformatDateTime(propsValue.time_since), field: 'Start Date' });
     const time_until = clockodoRequests.requireValue({ value: reformatDateTime(propsValue.time_until), field: 'End Date' });
-    const enhanced_list = propsValue.enhanced_list ?? undefined;
+    const enhanced_list = propsValue.enhanced_list ? true : undefined;
     if (propsValue.page !== undefined && propsValue.page !== null) {
       const res = await client.listEntries({
         time_since,

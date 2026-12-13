@@ -187,7 +187,8 @@ describe('errors', () => {
     const promise = client().getCustomer(1).catch((e: unknown) => e);
     await vi.runAllTimersAsync();
     const err = await promise;
-    expect(String(err)).toMatch(/429.*Wait a minute and retry/);
+    expect(String(err)).toMatch(/429.*wait a minute and retry/i);
+    expect(String(err).match(/wait a minute and retry/gi)?.length).toBe(1);
     expect(sendRequest).toHaveBeenCalledTimes(3);
   });
 

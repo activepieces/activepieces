@@ -31,12 +31,12 @@ export default createAction({
     }),
     date_since: Property.DateTime({
       displayName: 'Start Date',
-      description: 'First day of the absence.',
+      description: 'First day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
       required: false,
     }),
     date_until: Property.DateTime({
       displayName: 'End Date',
-      description: 'Last day of the absence.',
+      description: 'Last day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
       required: false,
     }),
     type: clockodoCommon.absenceType(false),
@@ -61,7 +61,7 @@ export default createAction({
     }),
     half_days_status: clockodoCommon.keepYesNo({
       displayName: 'Half Days Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     note: Property.LongText({
       displayName: 'Note',
@@ -71,8 +71,12 @@ export default createAction({
     }),
     sick_note: Property.Checkbox({
       displayName: 'Sick Note',
-      description: 'Whether a sick note exists (not allowed for every absence type).',
+      description: 'Tick to record that a sick note exists (not allowed for every absence type). Leaving it unticked changes nothing — use Sick Note Status to set no.',
       required: false,
+    }),
+    sick_note_status: clockodoCommon.keepYesNo({
+      displayName: 'Sick Note Status',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -88,7 +92,7 @@ export default createAction({
         status: propsValue.status ?? undefined,
         half_days,
         note: emptyToNull(propsValue.note),
-        sick_note: propsValue.sick_note ? true : undefined,
+        sick_note: clockodoRequests.checkboxOrStatus({ checkbox: propsValue.sick_note, status: propsValue.sick_note_status, field: 'Sick Note Status' }),
       }),
     });
   },

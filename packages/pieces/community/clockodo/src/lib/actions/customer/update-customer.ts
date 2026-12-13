@@ -14,7 +14,7 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.customer,
   aiMetadata: { description: 'Update an existing Clockodo customer identified by their numeric customer ID, changing only the fields you supply (name, number, active flag, billable default, note, color). Idempotent: re-sending the same values leaves the customer unchanged. Requires a customer ID; use Create Customer to add a new one.', idempotent: true },
   props: {
-    customer_id: clockodoCommon.customer_id(true, undefined),
+    customer_id: clockodoCommon.customer_id(true, null),
     name: Property.ShortText({
       displayName: 'Name',
       description: 'The name as shown in Clockodo.',
@@ -34,7 +34,7 @@ export default createAction({
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     billable: Property.Checkbox({
       displayName: 'Billable',
@@ -43,7 +43,7 @@ export default createAction({
     }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Set to Yes or No. Keep or empty leaves it unchanged; overrides the checkbox above.',
+      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
     note: Property.LongText({
       displayName: 'Note',

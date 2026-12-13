@@ -16,7 +16,7 @@ export default createAction({
   props: {
     active_filter: Property.Checkbox({
       displayName: 'Active Filter',
-      description: 'Filter customers by their active status',
+      description: 'Tick to list only active customers; leave unticked to list active and inactive customers.',
       required: false,
       defaultValue: true,
     }),
@@ -29,7 +29,7 @@ export default createAction({
   async run({ auth, propsValue }) {
     const client = makeClient(auth.props);
     const filter: CustomerListFilter = {
-      active: propsValue.active_filter ?? undefined,
+      active: propsValue.active_filter ? true : undefined,
     };
     if (propsValue.page !== undefined && propsValue.page !== null) {
       const res = await client.listCustomers({

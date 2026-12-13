@@ -25,15 +25,22 @@ function parseOptionalId({ value, field }: { value: unknown; field: string }): n
 
 function parseIsoDate({ value, field }: { value: string | undefined | null; field: string }): string {
   const text = requireValue({ value, field }).trim();
-  const match = ISO_DATE.exec(text);
-  if (!match) {
+  if (!ISO_DATE.test(text)) {
     throw new Error(`${field} must be an ISO-8601 date like 2026-03-31, got "${value}".`);
   }
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  if (date.toISOString().slice(0, 10) !== text) {
+  if (!isCalendarDate(text)) {
     throw new Error(`${field} is not a real calendar date: "${value}".`);
   }
   return text;
+}
+
+function isCalendarDate(text: string): boolean {
+  const match = ISO_DATE.exec(text);
+  if (!match) {
+    return false;
+  }
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
 function parseIsoDateTime({ value, field }: { value: string | undefined | null; field: string }): string {
@@ -42,6 +49,9 @@ function parseIsoDateTime({ value, field }: { value: string | undefined | null; 
     throw new Error(
       `${field} must be an ISO-8601 date-time with a timezone, like 2026-03-31T09:00:00Z, got "${value}".`
     );
+  }
+  if (!isCalendarDate(text.slice(0, 10))) {
+    throw new Error(`${field} is not a real calendar date: "${value}".`);
   }
   return toClockodoDateTime({ value: text, field });
 }
@@ -181,6 +191,17 @@ function parseRole({ value, required }: { value: string | undefined | null; requ
   return text;
 }
 
+function parseTeamStatus(value: string | undefined | null): boolean {
+  const text = (value ?? '').trim().toLowerCase();
+  if (text === '' || text === 'keep') {
+    return false;
+  }
+  if (text === 'remove' || text === 'remove from team') {
+    return true;
+  }
+  throw new Error(`Team Status must be keep or remove, got "${value}".`);
+}
+
 function parseTeamForUpdate({ value, remove }: { value: unknown; remove: boolean }): number | null | undefined {
   if (remove) {
     return null;
@@ -192,7 +213,7 @@ function parseTeamForUpdate({ value, remove }: { value: unknown; remove: boolean
 }
 
 function needsStoredBudget(input: ProjectBudgetInput): boolean {
-  return input.amount !== undefined && input.amount !== null && (!isSet(input.is_hours) || !isSet(input.is_not_strict));
+  return input.amount !== undefined && input.amount !== null;
 }
 
 function isSet(value: boolean | null | undefined): value is boolean {
@@ -274,7 +295,15 @@ function entryCreateBody(input: TimeRecordEntryCreateRequest): TimeRecordEntryCr
 }
 
 function entryUpdateBody(input: EntryUpdateRequest): EntryUpdateRequest {
-  const body = dropUndefined({
+  const body = entryUpdateFields(input);
+  if (Object.keys(body).length === 0) {
+    throw new Error('Provide at least one field to update.');
+  }
+  return body;
+}
+
+function entryUpdateFields(input: EntryUpdateRequest): EntryUpdateRequest {
+  return dropUndefined({
     customers_id: input.customers_id,
     projects_id: input.projects_id,
     services_id: input.services_id,
@@ -283,10 +312,6 @@ function entryUpdateBody(input: EntryUpdateRequest): EntryUpdateRequest {
     time_since: input.time_since,
     time_until: input.time_until,
   });
-  if (Object.keys(body).length === 0) {
-    throw new Error('Provide at least one field to update.');
-  }
-  return body;
 }
 
 function absenceCreateBody({
@@ -397,11 +422,13 @@ export const clockodoRequests = {
   needsStoredBudget,
   parseRole,
   parseTeamForUpdate,
+  parseTeamStatus,
   projectBilling,
   userCreateBody,
   userUpdateBody,
   entryCreateBody,
   entryUpdateBody,
+  entryUpdateFields,
   absenceCreateBody,
   absenceUpdateBody,
   clockStartBody,

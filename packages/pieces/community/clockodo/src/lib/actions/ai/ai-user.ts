@@ -51,8 +51,8 @@ export const aiCreateUser = createAction({
   async run({ auth, propsValue }) {
     return makeClient(auth.props).createUser(
       clockodoRequests.userCreateBody({
-        name: clockodoRequests.requireValue({ value: propsValue.name.trim(), field: 'Name' }),
-        email: clockodoRequests.requireValue({ value: propsValue.email.trim(), field: 'E-Mail' }),
+        name: clockodoRequests.requireValue({ value: (propsValue.name ?? '').trim(), field: 'Name' }),
+        email: clockodoRequests.requireValue({ value: (propsValue.email ?? '').trim(), field: 'E-Mail' }),
         role: clockodoRequests.requireValue({ value: clockodoRequests.parseRole({ value: propsValue.role, required: true }), field: 'Role' }),
         number: clockodoRequests.optionalText(propsValue.number),
         teams_id: clockodoRequests.parseOptionalId({ value: propsValue.team_id, field: 'Team ID' }),

@@ -77,9 +77,9 @@ export default createAction({
         teams_id: clockodoRequests.parseOptionalId({ value: propsValue.team_id, field: 'Team' }),
         language: propsValue.language || undefined,
         wage_type: propsValue.wage_type ?? undefined,
-        can_generally_see_absences: propsValue.can_generally_see_absences,
-        can_generally_manage_absences: propsValue.can_generally_manage_absences,
-        can_add_customers: propsValue.can_add_customers,
+        can_generally_see_absences: propsValue.can_generally_see_absences ? true : undefined,
+        can_generally_manage_absences: propsValue.can_generally_manage_absences ? true : undefined,
+        can_add_customers: propsValue.can_add_customers ? true : undefined,
       })
     );
   },
