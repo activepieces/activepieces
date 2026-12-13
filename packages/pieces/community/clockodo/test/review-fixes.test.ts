@@ -313,6 +313,41 @@ describe('polling', () => {
     expect(next).toEqual([expect.objectContaining({ id: 51 })]);
   });
 
+  it('new entry re-reads the list when a record is removed between page reads, so the record that moved up is not skipped', async () => {
+    const { store, data } = memoryStore();
+    data.set('clockodo_new_entry_last_id', 10);
+    let firstRead = true;
+    sendRequest.mockImplementation(async (request: { queryParams: Record<string, string> }) => {
+      const page = request.queryParams.page;
+      if (firstRead) {
+        if (page === '1') {
+          return ok({ entries: [{ id: 11 }, { id: 12 }], paging: { count_pages: 2, count_items: 4 } });
+        }
+        firstRead = false;
+        return ok({ entries: [{ id: 14 }], paging: { count_pages: 2, count_items: 3 } });
+      }
+      if (page === '1') {
+        return ok({ entries: [{ id: 11 }, { id: 13 }], paging: { count_pages: 2, count_items: 3 } });
+      }
+      return ok({ entries: [{ id: 14 }], paging: { count_pages: 2, count_items: 3 } });
+    });
+    const fired = await call({ hook: newEntry.run, context: triggerContext({ store }) });
+    expect(fired.map((item: { id: number }) => item.id)).toEqual([11, 13, 14]);
+    expect(data.get('clockodo_new_entry_last_id')).toBe(14);
+  });
+
+  it('new entry fails the poll and keeps the checkpoint when the list keeps shrinking while it is read', async () => {
+    const { store, data } = memoryStore();
+    data.set('clockodo_new_entry_last_id', 10);
+    let count = 100;
+    sendRequest.mockImplementation(async (request: { queryParams: Record<string, string> }) => {
+      count -= 1;
+      return ok({ entries: [{ id: request.queryParams.page === '1' ? 11 : 12 }], paging: { count_pages: 2, count_items: count } });
+    });
+    await expect(call({ hook: newEntry.run, context: triggerContext({ store }) })).rejects.toThrow('removed from the list while it was being read');
+    expect(data.get('clockodo_new_entry_last_id')).toBe(10);
+  });
+
   it('new absence starts fresh on upgrade, since the old trigger called a route Clockodo removed', async () => {
     const { store, data } = memoryStore();
     data.set('lastItem', 40);

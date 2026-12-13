@@ -39,6 +39,7 @@ import { Subproject, SubprojectListFilter } from './models/subproject';
 
 const BASE_URL = 'https://my.clockodo.com/api';
 const MAX_PAGES = 100;
+const LIST_READ_ATTEMPTS = 3;
 const MAX_RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 1000;
 const TRANSIENT_STATUSES = [0, 429, 500, 502, 503, 504];
@@ -340,7 +341,28 @@ export class ClockodoClient {
     query,
     tooManyPagesHint,
   }: PageParams<L> & { tooManyPagesHint?: string }): Promise<T[]> {
+    for (let attempt = 1; attempt <= LIST_READ_ATTEMPTS; attempt++) {
+      const read = await this.readAllPages<T, L>({ path, legacyKey, operation, query, tooManyPagesHint });
+      if (!read.shrank) {
+        return read.items;
+      }
+    }
+    throw new ClockodoError({
+      message: `Clockodo ${operation}: records were removed from the list while it was being read, ${LIST_READ_ATTEMPTS} times in a row, so some records could be missed. Nothing was changed; try again.`,
+      httpStatus: 0,
+      responseBody: null,
+    });
+  }
+
+  private async readAllPages<T, L extends string>({
+    path,
+    legacyKey,
+    operation,
+    query,
+    tooManyPagesHint,
+  }: PageParams<L> & { tooManyPagesHint?: string }): Promise<{ items: T[]; shrank: boolean }> {
     const items: T[] = [];
+    let firstCount: number | undefined;
     for (let page = 1; page <= MAX_PAGES; page++) {
       const res = await this.page<T, L>({
         path,
@@ -351,8 +373,16 @@ export class ClockodoClient {
       for (const entry of res.items) {
         items.push(entry);
       }
+      const count = res.paging?.count_items;
+      if (typeof count === 'number') {
+        if (firstCount === undefined) {
+          firstCount = count;
+        } else if (count < firstCount) {
+          return { items, shrank: true };
+        }
+      }
       if (!res.paging || page >= res.paging.count_pages) {
-        return items;
+        return { items, shrank: false };
       }
     }
     throw new ClockodoError({
