@@ -189,7 +189,7 @@ describe('Custom API Call request building', () => {
       new HttpError('[redacted]', { status: 401, responseBody: { error: { code: 'X', message: { lang: 'en', value: 'Token expired' } } } }),
     );
     const error = await runWith({ propsValue: {} }).catch((e: unknown) => e);
-    expect(String(error)).toContain('Reconnect the SAP SuccessFactors connection');
+    expect(String(error)).toContain('Check the connection fields; for a saved connection, reconnect it');
     expect(String(error)).toContain('Token expired');
   });
 
