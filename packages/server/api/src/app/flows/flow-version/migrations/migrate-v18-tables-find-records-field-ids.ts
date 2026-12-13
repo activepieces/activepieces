@@ -9,6 +9,7 @@ import { In } from 'typeorm'
 import { repoFactory } from '../../../core/db/repo-factory'
 import { FieldEntity } from '../../../tables/field/field.entity'
 import { Migration } from '.'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 
 const fieldRepo = repoFactory<Field>(FieldEntity)
 
@@ -46,6 +47,7 @@ function collectFieldIdsFromFilters(flowVersion: FlowVersion): string[] {
 
 export const migrateV18TablesFieldIds: Migration = {
     targetSchemaVersion: '18',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const fieldIds = collectFieldIdsFromFilters(flowVersion)
         if (fieldIds.length === 0) {

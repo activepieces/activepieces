@@ -1,6 +1,7 @@
 import { FlowActionType, flowStructureUtil, FlowVersion, PropertyExecutionType } from '@activepieces/shared'
 import semver from 'semver'
 import { Migration } from '.'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 
 const HTTP_PIECE_NAME = '@activepieces/piece-http'
 const WEBHOOK_PIECE_NAME = '@activepieces/piece-webhook'
@@ -9,6 +10,7 @@ const WEBHOOK_RETURN_RESPONSE_ACTION = 'return_response'
 
 export const migrateHttpToWebhookV5: Migration = {
     targetSchemaVersion: '5',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (

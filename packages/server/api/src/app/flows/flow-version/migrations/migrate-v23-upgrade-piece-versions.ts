@@ -5,6 +5,9 @@ import type { Migration, MigrationContext } from '.'
 
 export const migrateV23UpgradePieceVersions: Migration = {
     targetSchemaVersion: '23',
+    movesPieces: {
+        exempt: 'Register-driven: moves every step on the piece upgrade register (730 pieces) to its target version, so it has no fixed list of moves. Every version that can show the Upgrades page already runs it, and a retarget ships as a new migration with its own declaration.',
+    },
     migrate: async (flowVersion: FlowVersion, context?: MigrationContext): Promise<FlowVersion> => {
         const log = context?.log ?? system.globalLogger()
         const result = await pieceUpgradeService(log).migrateFlowVersion({ flowVersion, projectId: context?.projectId, platformId: context?.platformId })

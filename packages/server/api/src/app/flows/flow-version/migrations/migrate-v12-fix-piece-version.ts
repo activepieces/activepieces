@@ -5,9 +5,11 @@ import { pieceMetadataService } from '../../../pieces/metadata/piece-metadata-se
 import { projectService } from '../../../project/project-service'
 import { flowService } from '../../flow/flow.service'
 import { Migration } from '.'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 
 export const migrateV12FixPieceVersion: Migration = {
     targetSchemaVersion: '12',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         if (flowVersion.state !== FlowVersionState.LOCKED) {
             return {
