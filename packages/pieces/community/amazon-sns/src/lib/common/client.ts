@@ -65,6 +65,7 @@ async function collectPages<T>({
   cap,
   onCap,
   capAdvice,
+  scanBudget,
 }: {
   operation: string;
   noun: string;
@@ -72,12 +73,23 @@ async function collectPages<T>({
   cap: number;
   onCap: 'throw' | 'truncate';
   capAdvice?: string;
-}): Promise<{ items: T[]; truncated: boolean }> {
+  scanBudget?: SnsScanBudget;
+}): Promise<SnsCollected<T>> {
   const items: T[] = [];
   const maxPages = cap + SNS_EXTRA_PAGES;
+  const now = scanBudget?.now ?? Date.now;
+  const startedAt = now();
   let nextToken: string | undefined = undefined;
   let pages = 0;
+  let scanned = 0;
   do {
+    if (
+      !isNil(scanBudget) &&
+      pages > 0 &&
+      (pages >= scanBudget.maxPages || now() - startedAt >= scanBudget.maxMs)
+    ) {
+      return { items, truncated: false, scanStopped: true, scanned };
+    }
     const previousToken: string | undefined = nextToken;
     const page: SnsPage<T> = await callSns({
       operation,
@@ -85,6 +97,7 @@ async function collectPages<T>({
       call: () => fetchPage(previousToken),
     });
     pages++;
+    scanned += page.scanned ?? page.items.length;
     for (const item of page.items) {
       items.push(item);
     }
@@ -95,7 +108,7 @@ async function collectPages<T>({
           `Amazon SNS ${operation} found more than ${cap} ${noun}. This action returns at most ${cap}; ${capAdvice ?? `clean up unused ${noun}`}.`
         );
       }
-      return { items: items.slice(0, cap), truncated: true };
+      return { items: items.slice(0, cap), truncated: true, scanStopped: false, scanned };
     }
     if (hasMore({ nextToken }) && page.items.length === 0 && nextToken === previousToken) {
       throw new Error(
@@ -108,7 +121,7 @@ async function collectPages<T>({
       );
     }
   } while (hasMore({ nextToken }));
-  return { items, truncated: false };
+  return { items, truncated: false, scanStopped: false, scanned };
 }
 
 function requireSubscriptionArn({ value }: { value: string | null | undefined }): string {
@@ -137,9 +150,15 @@ const SNS_EXTRA_PAGES = 50;
 
 const SNS_REQUEST_TIMEOUT_MS = 30000;
 
+const SNS_SEARCH_SCAN_BUDGET = { maxPages: 100, maxMs: 25000 };
+
 const SNS_CONNECTION_TIMEOUT_MS = 10000;
 
-type SnsPage<T> = { items: T[]; nextToken: string | undefined };
+type SnsPage<T> = { items: T[]; nextToken: string | undefined; scanned?: number };
+
+type SnsScanBudget = { maxPages: number; maxMs: number; now?: () => number };
+
+type SnsCollected<T> = { items: T[]; truncated: boolean; scanStopped: boolean; scanned: number };
 
 export type SnsAuthProps = {
   accessKeyId: string;
@@ -157,4 +176,5 @@ export {
   topicNameFromArn,
   accountIdFromArn,
   SNS_LIST_CAP,
+  SNS_SEARCH_SCAN_BUDGET,
 };

@@ -5,6 +5,7 @@ import {
   collectPages,
   createSnsClient,
   SNS_LIST_CAP,
+  SNS_SEARCH_SCAN_BUDGET,
   topicNameFromArn,
 } from './client';
 
@@ -58,6 +59,36 @@ function searchEmptyPlaceholder({ search, noun }: { search: string | undefined; 
   return trimmed === '' ? `No ${noun} found in this region` : `No ${noun} match "${trimmed}"`;
 }
 
+function hasSearch({ search }: { search: string | undefined }): boolean {
+  return !isNil(search) && search.trim() !== '';
+}
+
+function dropdownPlaceholder({
+  search,
+  noun,
+  emptyNoun,
+  optionCount,
+  truncated,
+  scanStopped,
+  scanned,
+}: {
+  search: string | undefined;
+  noun: string;
+  emptyNoun: string;
+  optionCount: number;
+  truncated: boolean;
+  scanStopped: boolean;
+  scanned: number;
+}): string | undefined {
+  if (scanStopped) {
+    return `Searched the first ${scanned} ${noun}; refine the search or enter an ARN in custom mode`;
+  }
+  if (optionCount === 0) {
+    return searchEmptyPlaceholder({ search, noun: emptyNoun });
+  }
+  return truncated ? `Showing the first ${SNS_LIST_CAP} ${noun}; enter an ARN in custom mode for others` : undefined;
+}
+
 function topicDropdown<R extends boolean>({
   displayName,
   description,
@@ -84,11 +115,12 @@ function topicDropdown<R extends boolean>({
       }
       try {
         const { client, sdk } = await createSnsClient({ auth: auth.props });
-        const { items, truncated } = await collectPages({
+        const { items, truncated, scanStopped, scanned } = await collectPages({
           operation: 'list topics',
           noun: 'topics',
           cap: SNS_LIST_CAP,
           onCap: 'truncate',
+          scanBudget: hasSearch({ search: searchValue }) ? SNS_SEARCH_SCAN_BUDGET : undefined,
           fetchPage: async (nextToken) => {
             const page = await client.send(new sdk.ListTopicsCommand({ NextToken: nextToken }));
             const matching = [];
@@ -100,19 +132,21 @@ function topicDropdown<R extends boolean>({
                 }
               }
             }
-            return { items: matching, nextToken: page.NextToken };
+            return { items: matching, nextToken: page.NextToken, scanned: (page.Topics ?? []).length };
           },
         });
-        const options = items;
         return {
           disabled: false,
-          options,
-          placeholder:
-            options.length === 0
-              ? searchEmptyPlaceholder({ search: searchValue, noun: 'topics' })
-              : truncated
-                ? `Showing the first ${SNS_LIST_CAP} topics; enter an ARN in custom mode for others`
-                : undefined,
+          options: items,
+          placeholder: dropdownPlaceholder({
+            search: searchValue,
+            noun: 'topics',
+            emptyNoun: 'topics',
+            optionCount: items.length,
+            truncated,
+            scanStopped,
+            scanned,
+          }),
         };
       } catch (e) {
         return {
@@ -143,11 +177,12 @@ function subscriptionDropdown({ description }: { description: string }) {
       }
       try {
         const { client, sdk } = await createSnsClient({ auth: auth.props });
-        const { items, truncated } = await collectPages({
+        const { items, truncated, scanStopped, scanned } = await collectPages({
           operation: 'list subscriptions',
           noun: 'subscriptions',
           cap: SNS_LIST_CAP,
           onCap: 'truncate',
+          scanBudget: hasSearch({ search: searchValue }) ? SNS_SEARCH_SCAN_BUDGET : undefined,
           fetchPage: async (nextToken) => {
             const page = await client.send(
               new sdk.ListSubscriptionsCommand({ NextToken: nextToken })
@@ -166,19 +201,21 @@ function subscriptionDropdown({ description }: { description: string }) {
                 }
               }
             }
-            return { items: matching, nextToken: page.NextToken };
+            return { items: matching, nextToken: page.NextToken, scanned: (page.Subscriptions ?? []).length };
           },
         });
-        const options = items;
         return {
           disabled: false,
-          options,
-          placeholder:
-            options.length === 0
-              ? searchEmptyPlaceholder({ search: searchValue, noun: 'confirmed subscriptions' })
-              : truncated
-                ? `Showing the first ${SNS_LIST_CAP} subscriptions; enter an ARN in custom mode for others`
-                : undefined,
+          options: items,
+          placeholder: dropdownPlaceholder({
+            search: searchValue,
+            noun: 'subscriptions',
+            emptyNoun: 'confirmed subscriptions',
+            optionCount: items.length,
+            truncated,
+            scanStopped,
+            scanned,
+          }),
         };
       } catch (e) {
         return {

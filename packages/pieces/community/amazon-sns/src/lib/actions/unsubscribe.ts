@@ -5,11 +5,15 @@ import { mapSnsError } from '../common/errors';
 import { subscriptionDropdown } from '../common/props';
 
 function assertConfirmedArn({ arn }: { arn: string }): void {
-  if (!arn.startsWith('arn:')) {
+  if (arn.startsWith('arn:')) {
+    return;
+  }
+  if (/^pending ?confirmation$/i.test(arn)) {
     throw new Error(
       'This subscription is still pending confirmation ("PendingConfirmation" is not an ARN), so it cannot be unsubscribed. AWS deletes unconfirmed subscriptions automatically after a while, or you can delete the topic.'
     );
   }
+  throw new Error('Subscription ARN must look like arn:aws:sns:<region>:<account>:<topic>:<id>.');
 }
 
 function mapUnsubscribeError({ error }: { error: unknown }): Error {

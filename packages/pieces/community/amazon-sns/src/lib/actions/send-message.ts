@@ -67,6 +67,23 @@ function buildMessageAttributes({
   return result;
 }
 
+function validateSubject({ subject }: { subject: string | undefined }): void {
+  if (isNil(subject)) {
+    return;
+  }
+  if (subject.length > SUBJECT_MAX_LENGTH) {
+    throw new Error(
+      `Subject must be less than 100 characters (at most ${SUBJECT_MAX_LENGTH}), but it has ${subject.length}.`
+    );
+  }
+  if (/[\r\n]/.test(subject)) {
+    throw new Error('Subject must be a single line: remove the line breaks.');
+  }
+  if (/[\u0000-\u001f\u007f]/.test(subject)) {
+    throw new Error('Subject must not contain control characters such as tabs.');
+  }
+}
+
 function validateFifoInput({
   topic,
   messageGroupId,
@@ -104,7 +121,7 @@ export const sendMessageAction = createAction({
   props: {
     topic: topicDropdown({
       displayName: 'Topic',
-      description: 'The topic to publish to.',
+      description: "The topic to publish to. It must be in the connection's AWS region; a topic ARN from another region is rejected.",
       required: true,
     }),
     message: Property.LongText({
@@ -114,7 +131,7 @@ export const sendMessageAction = createAction({
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Optional subject line used for email subscribers (up to 100 characters).',
+      description: 'Optional subject line used for email subscribers. Must be less than 100 characters, on one line, with no control characters.',
       required: false,
     }),
     message_group_id: Property.ShortText({
@@ -132,7 +149,7 @@ export const sendMessageAction = createAction({
     message_attributes: Property.Json({
       displayName: 'Message Attributes',
       description:
-        'Optional flat JSON object of attribute name to value, used by subscription filter policies, e.g. {"event_type": "order_placed", "priority": 2}. Numbers are sent as Number attributes, everything else as String. At most 10.',
+        'Optional flat JSON object of attribute name to value, used by subscription filter policies (unless the filter policy scope of a subscription is MessageBody, which filters on the message body instead), e.g. {"event_type": "order_placed", "priority": 2}. Numbers are sent as Number attributes, everything else as String. At most 10.',
       required: false,
     }),
   },
@@ -163,9 +180,7 @@ export const sendMessageAction = createAction({
     const subject = optionalText({ value: context.propsValue.subject });
     const messageGroupId = optionalText({ value: context.propsValue.message_group_id });
     const deduplicationId = optionalText({ value: context.propsValue.message_deduplication_id });
-    if (!isNil(subject) && subject.length > 100) {
-      throw new Error('Subject must be 100 characters or fewer.');
-    }
+    validateSubject({ subject });
     validateFifoInput({ topic, messageGroupId, deduplicationId });
     const messageAttributes = buildMessageAttributes({
       attributes: context.propsValue.message_attributes,
@@ -198,4 +213,6 @@ export const sendMessageAction = createAction({
 
 const RESERVED_ATTRIBUTE_KEYS = ['__proto__', 'constructor', 'prototype'];
 
-export { buildMessageAttributes, validateFifoInput };
+const SUBJECT_MAX_LENGTH = 99;
+
+export { buildMessageAttributes, validateFifoInput, validateSubject };

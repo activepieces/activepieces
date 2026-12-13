@@ -96,7 +96,7 @@ describe('collectPages', () => {
       onCap: 'throw',
       fetchPage: async () => pages.shift() ?? { items: [], nextToken: undefined },
     });
-    expect(result).toEqual({ items: [1, 2, 3], truncated: false });
+    expect(result).toEqual({ items: [1, 2, 3], truncated: false, scanStopped: false, scanned: 3 });
   });
 
   it('throws at the cap when more pages remain', async () => {
@@ -119,7 +119,7 @@ describe('collectPages', () => {
       onCap: 'truncate',
       fetchPage: async () => ({ items: [1, 2], nextToken: 'more' }),
     });
-    expect(result).toEqual({ items: [1, 2, 1], truncated: true });
+    expect(result).toEqual({ items: [1, 2, 1], truncated: true, scanStopped: false, scanned: 4 });
   });
 
   it('does not throw when the cap is hit on the last page', async () => {
@@ -142,7 +142,7 @@ describe('mapSnsError', () => {
       error: awsError({ name: 'NotFoundException', message: 'Topic does not exist' }),
     });
     expect(error.message).toBe(
-      'Amazon SNS publish failed: the topic or subscription was not found (check the ARN and region) (NotFoundException: Topic does not exist)'
+      'Amazon SNS publish failed: the topic or subscription was not found (check the ARN, and that it is in the connection region) (NotFoundException: Topic does not exist)'
     );
   });
 

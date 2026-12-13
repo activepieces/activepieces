@@ -12,6 +12,15 @@ function normalizePhoneNumber({ value }: { value: string }): string {
   return cleaned;
 }
 
+function validateSmsMessage({ message }: { message: string }): string {
+  if (message.length > SMS_MAX_LENGTH) {
+    throw new Error(
+      `Message is ${message.length} characters; Amazon SNS accepts at most ${SMS_MAX_LENGTH} characters per SMS publish. Shorten it or split it into several Send SMS steps.`
+    );
+  }
+  return message;
+}
+
 function validateSenderId({ value }: { value: string }): string {
   if (!/^[A-Za-z0-9]{1,11}$/.test(value) || !/[A-Za-z]/.test(value)) {
     throw new Error(
@@ -41,7 +50,7 @@ export const sendSmsAction = createAction({
     }),
     message: Property.LongText({
       displayName: 'Message',
-      description: 'The text to send. Long messages are split into several billed SMS parts.',
+      description: 'The text to send, at most 1,600 characters. Long messages are split into several billed SMS parts.',
       required: true,
     }),
     sms_type: Property.StaticDropdown({
@@ -71,6 +80,7 @@ export const sendSmsAction = createAction({
   },
   async run(context) {
     const phoneNumber = normalizePhoneNumber({ value: context.propsValue.phone_number });
+    const message = validateSmsMessage({ message: context.propsValue.message });
     const smsType = context.propsValue.sms_type;
     if (smsType !== 'Transactional' && smsType !== 'Promotional') {
       throw new Error('SMS Type must be Transactional or Promotional.');
@@ -92,7 +102,7 @@ export const sendSmsAction = createAction({
         client.send(
           new sdk.PublishCommand({
             PhoneNumber: phoneNumber,
-            Message: context.propsValue.message,
+            Message: message,
             MessageAttributes: attributes,
           })
         ),
@@ -104,4 +114,6 @@ export const sendSmsAction = createAction({
   },
 });
 
-export { normalizePhoneNumber, validateSenderId };
+const SMS_MAX_LENGTH = 1600;
+
+export { normalizePhoneNumber, validateSenderId, validateSmsMessage };

@@ -50,11 +50,12 @@ import {
   normalizeAttributeValue,
   setSubscriptionAttributeAction,
 } from '../src/lib/actions/set-subscription-attribute';
-import { unsubscribeAction } from '../src/lib/actions/unsubscribe';
-import { buildMessageAttributes, sendMessageAction } from '../src/lib/actions/send-message';
-import { collectPages, requireSubscriptionArn } from '../src/lib/common/client';
+import { assertConfirmedArn, unsubscribeAction } from '../src/lib/actions/unsubscribe';
+import { buildMessageAttributes, sendMessageAction, validateSubject } from '../src/lib/actions/send-message';
+import { validateSmsMessage } from '../src/lib/actions/send-sms';
+import { collectPages, requireSubscriptionArn, SNS_SEARCH_SCAN_BUDGET } from '../src/lib/common/client';
 import { mapSnsError } from '../src/lib/common/errors';
-import { parseYesNo, subscriptionDropdown, topicDropdown } from '../src/lib/common/props';
+import { matchesSearch, parseYesNo, subscriptionDropdown, topicDropdown } from '../src/lib/common/props';
 import { amazonSnsAuth } from '../src/lib/auth';
 
 const auth = {
@@ -143,6 +144,7 @@ describe('subscribe run', () => {
     expect(output).toEqual({
       subscription_arn: SUB,
       pending_confirmation: true,
+      pending_confirmation_error: null,
       topic_arn: TOPIC,
       protocol: 'sqs',
       endpoint: 'arn:aws:sqs:us-east-1:999999999999:q',
@@ -166,8 +168,26 @@ describe('subscribe run', () => {
     const output = await subscribeAction.run(
       runContext({ propsValue: { topic_arn: TOPIC, protocol: 'email', endpoint: 'a@b.c' } })
     );
-    expect(output).toMatchObject({ subscription_arn: SUB, pending_confirmation: null });
+    expect(output).toMatchObject({
+      subscription_arn: SUB,
+      pending_confirmation: null,
+      pending_confirmation_error:
+        'Amazon SNS get subscription attributes failed: the IAM user is not allowed to perform this operation (AuthorizationErrorException: denied)',
+    });
     expect(snsMock.sent).toHaveLength(2);
+  });
+
+  it('returns a null pending confirmation error when the lookup succeeds', async () => {
+    snsMock.responses.push({ SubscriptionArn: SUB }, { Attributes: { PendingConfirmation: 'true' } });
+    const output = await subscribeAction.run(
+      runContext({ propsValue: { topic_arn: TOPIC, protocol: 'email', endpoint: 'a@b.c' } })
+    );
+    expect(output).toMatchObject({ pending_confirmation: true, pending_confirmation_error: null });
+  });
+
+  it('describes the pending confirmation error in the output schema', () => {
+    const field = (subscribeAction.outputSchema?.fields ?? []).find((f) => f.key === 'pending_confirmation_error');
+    expect(field?.description).toContain('sns:GetSubscriptionAttributes');
   });
 
   it('reads a mapped boolean true as Raw Message Delivery yes', async () => {
@@ -565,5 +585,205 @@ describe('auth description', () => {
   it('names sns:ListTopics as needed by the connection check', () => {
     expect(amazonSnsAuth.description).toContain('The connection check calls sns:ListTopics');
     expect(amazonSnsAuth.description).toContain('needs sns:ListTopics plus');
+  });
+});
+
+describe('dropdown search scan budget', () => {
+  const TOTAL_PAGES = 1100;
+
+  function subscriptionPage({ page }: { page: number }) {
+    return {
+      Subscriptions: Array.from({ length: 100 }, (_, i) => ({
+        SubscriptionArn: `arn:aws:sns:us-east-1:111122223333:alerts:${page}-${i}`,
+        TopicArn: 'arn:aws:sns:us-east-1:111122223333:alerts',
+        Protocol: 'sms',
+        Endpoint: page === 1060 && i === 0 ? 'ops@acme.com' : `+1415555${String(page * 100 + i).padStart(6, '0')}`,
+      })),
+      NextToken: page + 1 < TOTAL_PAGES ? String(page + 1) : undefined,
+    };
+  }
+
+  function fetchPageFor({ search, counter }: { search: string; counter: { calls: number } }) {
+    return async (nextToken: string | undefined) => {
+      counter.calls++;
+      const page = nextToken === undefined ? 0 : Number(nextToken);
+      const raw = subscriptionPage({ page });
+      const items = raw.Subscriptions.filter((s) => matchesSearch({ search, texts: [s.Endpoint, s.SubscriptionArn] })).map(
+        (s) => ({ label: s.Endpoint, value: s.SubscriptionArn })
+      );
+      return { items, nextToken: raw.NextToken, scanned: raw.Subscriptions.length };
+    };
+  }
+
+  it('stops a search for a subscription on page 1061 of 1100 at the page budget without throwing', async () => {
+    const counter = { calls: 0 };
+    const result = await collectPages({
+      operation: 'list subscriptions',
+      noun: 'subscriptions',
+      cap: 1000,
+      onCap: 'truncate',
+      scanBudget: SNS_SEARCH_SCAN_BUDGET,
+      fetchPage: fetchPageFor({ search: 'ops@acme.com', counter }),
+    });
+    expect(counter.calls).toBe(100);
+    expect(result).toEqual({ items: [], truncated: false, scanStopped: true, scanned: 10000 });
+  });
+
+  it('stops a search when the time budget runs out', async () => {
+    const counter = { calls: 0 };
+    let clock = 0;
+    const result = await collectPages({
+      operation: 'list subscriptions',
+      noun: 'subscriptions',
+      cap: 1000,
+      onCap: 'truncate',
+      scanBudget: { maxPages: 100, maxMs: 25000, now: () => clock },
+      fetchPage: async (nextToken) => {
+        clock += 10000;
+        return fetchPageFor({ search: 'nothing', counter })(nextToken);
+      },
+    });
+    expect(counter.calls).toBe(3);
+    expect(result.scanStopped).toBe(true);
+    expect(result.scanned).toBe(300);
+  });
+
+  it('keeps the 10-page cap without a search (control)', async () => {
+    const counter = { calls: 0 };
+    const result = await collectPages({
+      operation: 'list subscriptions',
+      noun: 'subscriptions',
+      cap: 1000,
+      onCap: 'truncate',
+      fetchPage: fetchPageFor({ search: '', counter }),
+    });
+    expect(result.truncated).toBe(true);
+    expect(counter.calls).toBe(10);
+  });
+
+  it('returns exactly 1000 topics when the 10th page has no NextToken, with onCap throw', async () => {
+    let n = 0;
+    const result = await collectPages({
+      operation: 'list topics',
+      noun: 'topics',
+      cap: 1000,
+      onCap: 'throw',
+      fetchPage: async () => {
+        n++;
+        return { items: Array.from({ length: 100 }, (_, i) => `t${n}-${i}`), nextToken: n < 10 ? String(n) : undefined };
+      },
+    });
+    expect(result.items).toHaveLength(1000);
+  });
+
+  it('shows the searched placeholder in the subscription dropdown instead of an error', async () => {
+    for (let page = 0; page < 101; page++) {
+      snsMock.responses.push(subscriptionPage({ page }));
+    }
+    const subscription = subscriptionDropdown({ description: 'd' });
+    const result = await subscription.options({ auth }, dropdownContext({ searchValue: 'ops@acme.com' }));
+    expect(result).toEqual({
+      disabled: false,
+      options: [],
+      placeholder: 'Searched the first 10000 subscriptions; refine the search or enter an ARN in custom mode',
+    });
+    expect(snsMock.sent).toHaveLength(100);
+  });
+
+  it('shows the searched placeholder in the topic dropdown instead of an error', async () => {
+    for (let page = 0; page < 101; page++) {
+      snsMock.responses.push({
+        Topics: Array.from({ length: 100 }, (_, i) => ({ TopicArn: `arn:aws:sns:us-east-1:1:t${page}-${i}` })),
+        NextToken: `p${page}`,
+      });
+    }
+    const topic = topicDropdown({ displayName: 'Topic', description: 'd', required: true });
+    const result = await topic.options({ auth }, dropdownContext({ searchValue: 'billing' }));
+    expect(result).toEqual({
+      disabled: false,
+      options: [],
+      placeholder: 'Searched the first 10000 topics; refine the search or enter an ARN in custom mode',
+    });
+    expect(snsMock.sent).toHaveLength(100);
+  });
+});
+
+describe('assertConfirmedArn', () => {
+  it('does not report a subscription id pasted without the arn prefix as pending', () => {
+    expect(() => assertConfirmedArn({ arn: '80289ba6-0fd4-4079-afb4-ce8c8260f0ca' })).toThrow(
+      'Subscription ARN must look like arn:aws:sns:<region>:<account>:<topic>:<id>.'
+    );
+  });
+
+  it.each(['PendingConfirmation', 'pending confirmation', 'PENDINGCONFIRMATION'])('reports %s as pending', (arn) => {
+    expect(() => assertConfirmedArn({ arn })).toThrow('still pending confirmation');
+  });
+
+  it('accepts a subscription ARN', () => {
+    expect(() => assertConfirmedArn({ arn: SUB })).not.toThrow();
+  });
+
+  it('rejects a non-ARN in the unsubscribe run before calling AWS', async () => {
+    await expect(unsubscribeAction.run(runContext({ propsValue: { subscription_arn: 'not-an-arn' } }))).rejects.toThrow(
+      'Subscription ARN must look like'
+    );
+    expect(snsMock.sent).toHaveLength(0);
+  });
+});
+
+describe('send message subject', () => {
+  it('accepts 99 characters', () => {
+    expect(() => validateSubject({ subject: 'a'.repeat(99) })).not.toThrow();
+  });
+
+  it('rejects 100 characters before publishing', async () => {
+    await expect(
+      sendMessageAction.run(runContext({ propsValue: { topic: TOPIC, message: 'hi', subject: 'a'.repeat(100) } }))
+    ).rejects.toThrow('Subject must be less than 100 characters (at most 99), but it has 100.');
+    expect(snsMock.sent).toHaveLength(0);
+  });
+
+  it.each(['a\nb', 'a\rb', 'a\r\nb'])('rejects line breaks in %j', (subject) => {
+    expect(() => validateSubject({ subject })).toThrow('Subject must be a single line');
+  });
+
+  it.each(['a\tb', 'a\u0007b', 'a\u007fb'])('rejects control characters in %j', (subject) => {
+    expect(() => validateSubject({ subject })).toThrow('Subject must not contain control characters');
+  });
+
+  it('states the limit in the help text', () => {
+    expect(sendMessageAction.props.subject.description).toContain('less than 100 characters');
+  });
+});
+
+describe('send sms length', () => {
+  it('accepts 1600 characters', () => {
+    expect(validateSmsMessage({ message: 'a'.repeat(1600) })).toHaveLength(1600);
+  });
+
+  it('rejects 1601 characters before sending', async () => {
+    await expect(
+      sendSmsAction.run(
+        runContext({ propsValue: { phone_number: '+14155550123', message: 'a'.repeat(1601), sms_type: 'Transactional' } })
+      )
+    ).rejects.toThrow('Message is 1601 characters; Amazon SNS accepts at most 1600 characters per SMS publish.');
+    expect(snsMock.sent).toHaveLength(0);
+  });
+
+  it('states the limit in the help text', () => {
+    expect(sendSmsAction.props.message.description).toContain('1,600 characters');
+  });
+});
+
+describe('send message help text', () => {
+  it('says message attributes do not filter when the scope is MessageBody', () => {
+    expect(sendMessageAction.props.message_attributes.description).toContain('MessageBody');
+  });
+
+  it('says the topic must be in the connection region', () => {
+    expect(sendMessageAction.props.topic.description).toContain("connection's AWS region");
+    expect(
+      mapSnsError({ operation: 'publish', write: true, error: awsError({ name: 'NotFound', message: 'x' }) }).message
+    ).toContain('in the connection region');
   });
 });

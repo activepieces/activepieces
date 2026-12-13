@@ -1,6 +1,7 @@
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { amazonSnsAuth } from '../auth';
 import { callSns, createSnsClient } from '../common/client';
+import { mapSnsError } from '../common/errors';
 import { parseYesNo, topicDropdown, yesNoOptions } from '../common/props';
 
 const PROTOCOLS = [
@@ -121,7 +122,13 @@ export const subscribeAction = createAction({
         key: 'pending_confirmation',
         label: 'Pending Confirmation',
         format: 'boolean',
-        description: 'True until the endpoint confirms (email, http/s, or an endpoint in another AWS account). Null if SNS did not report the status.',
+        description: 'True until the endpoint confirms (email, http/s, or an endpoint in another AWS account). Null if SNS did not report the status; see Pending Confirmation Error.',
+      },
+      {
+        key: 'pending_confirmation_error',
+        label: 'Pending Confirmation Error',
+        description:
+          'Why the confirmation status could not be read, e.g. the IAM user lacks sns:GetSubscriptionAttributes. The subscription itself was created. Null when the status was read.',
       },
       { key: 'topic_arn', label: 'Topic ARN' },
       { key: 'protocol', label: 'Protocol' },
@@ -158,6 +165,7 @@ export const subscribeAction = createAction({
     });
     const subscriptionArn = response.SubscriptionArn ?? null;
     let pendingConfirmation: boolean | null = null;
+    let pendingConfirmationError: string | null = null;
     if (!isNil(subscriptionArn)) {
       try {
         const details = await client.send(
@@ -165,13 +173,19 @@ export const subscribeAction = createAction({
         );
         const pending = details.Attributes?.['PendingConfirmation'];
         pendingConfirmation = isNil(pending) ? null : pending === 'true';
-      } catch {
+      } catch (error) {
         pendingConfirmation = null;
+        pendingConfirmationError = mapSnsError({
+          operation: 'get subscription attributes',
+          write: false,
+          error,
+        }).message;
       }
     }
     return {
       subscription_arn: subscriptionArn,
       pending_confirmation: pendingConfirmation,
+      pending_confirmation_error: pendingConfirmationError,
       topic_arn: topicArn,
       protocol,
       endpoint,
