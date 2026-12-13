@@ -2,7 +2,7 @@ import { SeekPage } from '@activepieces/core-utils';
 import {
   PopulatedFlow,
   ProjectWithLimits,
-  TableWithRowCount,
+  TableListItem,
 } from '@activepieces/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -89,7 +89,7 @@ function toTableItem({
   item,
   project,
 }: {
-  item: TableWithRowCount;
+  item: TableListItem;
   project: ProjectWithLimits;
 }): TableItem {
   return { table: item, project };
@@ -119,6 +119,6 @@ export const allItemsHooks = { useAllFlows, useAllTables, useSyncFlowStatus };
 
 export type FlowItem = { flow: PopulatedFlow; project: ProjectWithLimits };
 export type TableItem = {
-  table: TableWithRowCount;
+  table: TableListItem;
   project: ProjectWithLimits;
 };

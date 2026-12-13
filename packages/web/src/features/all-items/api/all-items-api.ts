@@ -3,7 +3,7 @@ import {
   ListFlowsRequest,
   ListTablesRequest,
   PopulatedFlow,
-  TableWithRowCount,
+  TableListItem,
 } from '@activepieces/shared';
 
 import { api } from '@/lib/api';
@@ -13,6 +13,6 @@ export const allItemsApi = {
     return api.get<SeekPage<PopulatedFlow>>('/v1/flows', request);
   },
   listTables(request: Omit<ListTablesRequest, 'projectId'>) {
-    return api.get<SeekPage<TableWithRowCount>>('/v1/tables', request);
+    return api.get<SeekPage<TableListItem>>('/v1/tables', request);
   },
 };
