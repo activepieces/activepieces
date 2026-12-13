@@ -9,6 +9,7 @@ import {
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Shortcut } from '@/components/custom/shortcut';
 import {
   ChevronLeftIcon,
   ChevronLeftIconHandle,
@@ -100,7 +101,6 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
 
 function AppHeader() {
   const branding = flagsHooks.useWebsiteBranding();
-  const { setOpen: setSearchOpen } = useGlobalSearch();
   const { embedState } = useEmbedding();
   const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
@@ -109,10 +109,7 @@ function AppHeader() {
       setOpenMobile(false);
     }
   };
-  const openSearch = () => {
-    closeMobileSheet();
-    setSearchOpen(true);
-  };
+  const openSearch = useOpenSearch();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { platform: currentPlatform } = platformHooks.useCurrentPlatform();
   const showSwitcher = edition === ApEdition.CLOUD && !embedState.isEmbedded;
@@ -149,7 +146,10 @@ function AppHeader() {
     ) : collapsed ? (
       <SidebarMenuButton
         className={BRAND_BUTTON}
-        tooltip={t('Open sidebar')}
+        tooltip={tooltipWithShortcut({
+          label: t('Open sidebar'),
+          shortcutKey: 'B',
+        })}
         aria-label={t('Open sidebar')}
         aria-expanded={false}
         onClick={toggleSidebar}
@@ -180,24 +180,14 @@ function AppHeader() {
       <SidebarMenu>
         <SidebarMenuItem>
           {brandButton}
-          <HeaderActions>
-            <HeaderIconButton
-              label={t('Search')}
-              tooltip={searchTooltip()}
-              icon={Search}
-              onClick={openSearch}
-            />
-            <HeaderIconButton
-              label={t('Close sidebar')}
-              icon={PanelLeftClose}
-              onClick={toggleSidebar}
-            />
-          </HeaderActions>
+          <HeaderActions openSearch={openSearch} />
         </SidebarMenuItem>
       </SidebarMenu>
-      <CollapsedOnlyRow>
-        <SearchRailButton onClick={openSearch} />
-      </CollapsedOnlyRow>
+      {openSearch && (
+        <CollapsedOnlyRow>
+          <SearchRailButton onClick={openSearch} />
+        </CollapsedOnlyRow>
+      )}
     </SidebarHeader>
   );
 }
@@ -205,16 +195,8 @@ function AppHeader() {
 function PlatformHeader() {
   const chatOn = useChatEnabled();
   const { checkAccess } = useAuthorization();
-  const { toggleSidebar, isMobile, setOpenMobile } = useSidebar();
-  const { setOpen: setSearchOpen } = useGlobalSearch();
-  const { embedState } = useEmbedding();
-  const showSearch = !embedState.hideGlobalSearch;
-  const openSearch = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-    setSearchOpen(true);
-  };
+  const { toggleSidebar } = useSidebar();
+  const openSearch = useOpenSearch();
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
   const defaultRoute = determineDefaultRoute({
     checkAccess,
@@ -224,11 +206,11 @@ function PlatformHeader() {
   return (
     <SidebarHeader className="gap-0">
       <SidebarMenu>
-        <SidebarMenuItem className="flex items-center gap-1">
+        <SidebarMenuItem>
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
-            className="min-w-0 flex-1"
+            className="pr-18 group-data-[collapsible=icon]:pr-2"
           >
             <Link
               to={defaultRoute}
@@ -241,25 +223,14 @@ function PlatformHeader() {
               </span>
             </Link>
           </SidebarMenuButton>
-          <div className="flex shrink-0 items-center gap-0.5 group-data-[collapsible=icon]:hidden">
-            {showSearch && (
-              <HeaderIconButton
-                label={t('Search')}
-                tooltip={searchTooltip()}
-                icon={Search}
-                onClick={openSearch}
-              />
-            )}
-            <HeaderIconButton
-              label={t('Close sidebar')}
-              icon={PanelLeftClose}
-              onClick={toggleSidebar}
-            />
-          </div>
+          <HeaderActions openSearch={openSearch} />
         </SidebarMenuItem>
         <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
           <SidebarMenuButton
-            tooltip={t('Open sidebar')}
+            tooltip={tooltipWithShortcut({
+              label: t('Open sidebar'),
+              shortcutKey: 'B',
+            })}
             aria-label={t('Open sidebar')}
             aria-expanded={false}
             className="text-gray-11"
@@ -269,7 +240,7 @@ function PlatformHeader() {
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
-      {showSearch && (
+      {openSearch && (
         <CollapsedOnlyRow>
           <SearchRailButton onClick={openSearch} />
         </CollapsedOnlyRow>
@@ -281,7 +252,7 @@ function PlatformHeader() {
 function SearchRailButton({ onClick }: { onClick: () => void }) {
   return (
     <SidebarMenuButton
-      tooltip={{ children: searchTooltip() }}
+      tooltip={tooltipWithShortcut({ label: t('Search'), shortcutKey: 'K' })}
       aria-label={t('Search')}
       className="text-gray-11"
       onClick={(event) => {
@@ -294,24 +265,74 @@ function SearchRailButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-function searchTooltip() {
-  return (
-    <>
-      {t('Search')}
-      <span className="ml-2 opacity-60">{SEARCH_SHORTCUT}</span>
-    </>
-  );
+function useOpenSearch() {
+  const { setOpen } = useGlobalSearch();
+  const { embedState } = useEmbedding();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  if (embedState.hideGlobalSearch) {
+    return null;
+  }
+
+  return () => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+    setOpen(true);
+  };
 }
 
-function HeaderActions({ children }: { children: React.ReactNode }) {
-  const { state, isMobile } = useSidebar();
+function tooltipWithShortcut({
+  label,
+  shortcutKey,
+}: {
+  label: string;
+  shortcutKey: string;
+}): React.ComponentProps<typeof TooltipContent> {
+  return {
+    className: 'flex items-center gap-2',
+    children: (
+      <>
+        {label}{' '}
+        <Shortcut
+          variant="compact"
+          shortcutKey={shortcutKey}
+          withCtrl
+          className="whitespace-nowrap"
+        />
+      </>
+    ),
+  };
+}
+
+function HeaderActions({ openSearch }: { openSearch: (() => void) | null }) {
+  const { state, isMobile, toggleSidebar } = useSidebar();
 
   return (
     <div
       inert={state === 'collapsed' && !isMobile}
       className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] items-center justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
     >
-      {children}
+      {openSearch && (
+        <HeaderIconButton
+          label={t('Search')}
+          tooltip={tooltipWithShortcut({
+            label: t('Search'),
+            shortcutKey: 'K',
+          })}
+          icon={Search}
+          onClick={openSearch}
+        />
+      )}
+      <HeaderIconButton
+        label={t('Close sidebar')}
+        tooltip={tooltipWithShortcut({
+          label: t('Close sidebar'),
+          shortcutKey: 'B',
+        })}
+        icon={PanelLeftClose}
+        onClick={toggleSidebar}
+      />
     </div>
   );
 }
@@ -373,7 +394,7 @@ function HeaderIconButton({
   onClick,
 }: {
   label: string;
-  tooltip?: React.ReactNode;
+  tooltip: React.ComponentProps<typeof TooltipContent>;
   icon: ComponentType<{ className?: string }>;
   onClick: () => void;
 }) {
@@ -397,18 +418,13 @@ function HeaderIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right">{tooltip ?? label}</TooltipContent>
+      <TooltipContent side="right" {...tooltip} />
     </Tooltip>
   );
 }
 
 const BRAND_BUTTON =
   'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
-
-const SEARCH_SHORTCUT =
-  typeof navigator !== 'undefined' && /(Mac)/i.test(navigator.userAgent)
-    ? '⌘K'
-    : 'Ctrl K';
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;
