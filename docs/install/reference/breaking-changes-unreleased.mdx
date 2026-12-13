@@ -16,13 +16,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 If an AI agent or MCP setup called Extract File Data as a tool, switch it to Create Extraction and Upload File. If an Extract File Data step has an Object or Array of Objects field whose properties are an empty list, add its properties or remove the field.
 
-#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret
+#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret and start one run per file
 
 Both triggers now have a required **Webhook Secret Key** field and check the signature of every delivery against it. Before, they accepted deliveries with no signature, and checked signed ones against the API key instead of the webhook secret.
 
+Each file in a delivery now starts its own run, and the run's output is that file (`extractionId`, `fileId`, `status`, `result`, …) instead of the delivery's list of files. A repeated delivery of the same file within 15 minutes is skipped.
+
 #### What you need to do
 
-Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries.
+Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries. In later steps, change fields mapped from the trigger's list (for example `trigger[0].fileId`) to the file's own fields (`trigger.fileId`).
 
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 

@@ -8,7 +8,7 @@ export const newDocumentProcessed = createTrigger({
   displayName: 'New Document Processed',
   description: 'Triggers when Extracta.ai finishes processing an uploaded batch of documents.',
   aiMetadata: {
-    description: 'Fires once per upload batch when Extracta.ai has processed every file in it, emitting the list of processed files (extraction, batch and file IDs, file name, status, extracted result, file URL). Only signed extraction.processed deliveries are accepted.',
+    description: 'Fires once for each file when Extracta.ai has processed an upload batch, emitting that file (extraction, batch and file IDs, file name, status, extracted result, file URL). A repeated delivery of the same file is skipped. Only signed extraction.processed deliveries are accepted.',
   },
   props: {
     webhookInstructions: Property.MarkDown({
@@ -21,17 +21,15 @@ export const newDocumentProcessed = createTrigger({
     }),
   },
   outputSchema: webhookResultSchema,
-  sampleData: [
-    {
-      extractionId: 'extraction_123',
-      batchId: 'batch_456',
-      fileId: 'file_789',
-      fileName: 'document.pdf',
-      status: 'processed',
-      result: { field1: 'value1', field2: 'value2' },
-      url: 'https://example.com/file.pdf',
-    },
-  ],
+  sampleData: {
+    extractionId: 'extraction_123',
+    batchId: 'batch_456',
+    fileId: 'file_789',
+    fileName: 'document.pdf',
+    status: 'processed',
+    result: { field1: 'value1', field2: 'value2' },
+    url: 'https://example.com/file.pdf',
+  },
   type: TriggerStrategy.WEBHOOK,
   async onEnable() {
     return;

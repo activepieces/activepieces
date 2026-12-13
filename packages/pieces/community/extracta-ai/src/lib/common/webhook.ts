@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { OutputSchema, Store } from '@activepieces/pieces-framework';
+import { DEDUPE_KEY_PROPERTY, OutputSchema, Store } from '@activepieces/pieces-framework';
 import { extractaHelpers } from './client';
 
 function readSignature(headers: Record<string, string>): string | undefined {
@@ -43,7 +43,10 @@ async function handleEvent({ webhookSecret, headers, body, event, store }: Handl
   const marked = fresh.map((entry) => deliveryKey({ entry, event })).filter((key): key is string => key !== undefined);
   const next = [...seen, ...marked.map((key) => ({ key, at: now }))].slice(-SEEN_MAX_ENTRIES);
   await store.put(SEEN_STORE_KEY, next);
-  return [fresh];
+  return fresh.map((entry) => {
+    const key = deliveryKey({ entry, event });
+    return key !== undefined && extractaHelpers.isRecord(entry) ? { ...entry, [DEDUPE_KEY_PROPERTY]: key } : entry;
+  });
 }
 
 function deliveryKey({ entry, event }: { entry: unknown; event: string }): string | undefined {
@@ -75,7 +78,7 @@ To use this trigger, set up a webhook endpoint in your Extracta.ai account. Extr
    \`\`\`
 6. Click **Save**.
 
-Copy the webhook secret key shown in **API → Webhook Settings** into the **Webhook Secret Key** field below. Every delivery is verified with the \`x-webhook-signature\` header and that secret; unsigned, wrongly signed, or unverifiable deliveries are ignored. Each run receives the whole \`result\` list of the delivery (one entry per file).
+Copy the webhook secret key shown in **API → Webhook Settings** into the **Webhook Secret Key** field below. Every delivery is verified with the \`x-webhook-signature\` header and that secret; unsigned, wrongly signed, or unverifiable deliveries are ignored. Each file in a delivery starts its own run, and a repeated delivery of the same file is skipped.
 `;
 
 const webhookResultSchema: OutputSchema = {

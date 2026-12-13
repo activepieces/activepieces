@@ -129,30 +129,30 @@ describe('webhook signature', () => {
 
   it('accepts a delivery signed with the webhook secret over the result list', async () => {
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual(withKeys(result));
   });
 
   it('starts no run for a delivery repeated within 15 minutes, and runs only the new files of a mixed one', async () => {
     const store = memoryStore();
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual(withKeys(result));
     expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([]);
     const newFile = { ...result[0], fileId: 'file-new', fileName: 'new.pdf' };
     const mixed = [result[0], newFile];
     const mixedHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: mixed }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: mixedHeaders, body: { event, result: mixed }, event })).toEqual([[newFile]]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: mixedHeaders, body: { event, result: mixed }, event })).toEqual(withKeys([newFile]));
   });
 
   it('runs a file again once it changes status or after 15 minutes', async () => {
     const store = memoryStore();
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
     const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual(withKeys(result));
     const failed = [{ ...result[0], status: 'failed' }];
     const failedHeaders = { 'x-webhook-signature': sign({ secret: webhookSecret, result: failed }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: failedHeaders, body: { event, result: failed }, event })).toEqual([failed]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: failedHeaders, body: { event, result: failed }, event })).toEqual(withKeys(failed));
     now.mockReturnValue(1_000_000 + 15 * 60 * 1000);
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual(withKeys(result));
     now.mockRestore();
   });
 
@@ -162,12 +162,12 @@ describe('webhook signature', () => {
     expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers: {}, body, event })).toEqual([]);
     warn.mockRestore();
     const headers = { 'x-webhook-signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store, webhookSecret, headers, body, event })).toEqual(withKeys(result));
   });
 
   it('reads the header case-insensitively', async () => {
     const headers = { 'X-Webhook-Signature': sign({ secret: webhookSecret, result }) };
-    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual([result]);
+    expect(await extractaWebhook.handleEvent({ store: memoryStore(), webhookSecret, headers, body, event })).toEqual(withKeys(result));
   });
 
   it('rejects missing, forged and wrong-secret signatures and logs once without secrets', async () => {
@@ -410,4 +410,11 @@ function memoryStore(): Store {
       data.delete(key);
     },
   };
+}
+
+function withKeys(files: Record<string, unknown>[]): Record<string, unknown>[] {
+  return files.map((file) => ({
+    ...file,
+    _dedupe_key: ['extraction.processed', file['extractionId'], file['batchId'], file['fileId'], file['status']].join(':'),
+  }));
 }

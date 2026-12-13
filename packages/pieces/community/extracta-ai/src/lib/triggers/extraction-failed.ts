@@ -8,7 +8,7 @@ export const extractionFailed = createTrigger({
   displayName: 'Extraction Failed',
   description: 'Triggers when a document extraction fails.',
   aiMetadata: {
-    description: 'Fires when Extracta.ai fails to process an uploaded batch, emitting the affected files (extraction, batch and file IDs, file name, status, result, file URL). Only signed extraction.failed deliveries are accepted.',
+    description: 'Fires once for each file Extracta.ai failed to process, emitting that file (extraction, batch and file IDs, file name, status, result, file URL). A repeated delivery of the same file is skipped. Only signed extraction.failed deliveries are accepted.',
   },
   props: {
     webhookInstructions: Property.MarkDown({
@@ -21,17 +21,15 @@ export const extractionFailed = createTrigger({
     }),
   },
   outputSchema: webhookResultSchema,
-  sampleData: [
-    {
-      extractionId: 'extraction_123',
-      batchId: 'batch_456',
-      fileId: 'file_789',
-      fileName: 'document.pdf',
-      status: 'failed',
-      error: 'Processing error occurred',
-      url: 'https://example.com/file.pdf',
-    },
-  ],
+  sampleData: {
+    extractionId: 'extraction_123',
+    batchId: 'batch_456',
+    fileId: 'file_789',
+    fileName: 'document.pdf',
+    status: 'failed',
+    error: 'Processing error occurred',
+    url: 'https://example.com/file.pdf',
+  },
   type: TriggerStrategy.WEBHOOK,
   async onEnable() {
     return;
