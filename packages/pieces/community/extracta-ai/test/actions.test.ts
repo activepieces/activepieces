@@ -6,6 +6,7 @@ import { extractaHelpers } from '../src/lib/common/client';
 import { extractFileData } from '../src/lib/actions/extract-file-data';
 import { getExtraction } from '../src/lib/actions/get-extraction';
 import { getExtractionResults } from '../src/lib/actions/get-extraction-results';
+import { updateExtraction } from '../src/lib/actions/update-extraction';
 import { uploadFile } from '../src/lib/actions/upload-file';
 
 const PDF_BASE64 = Buffer.from('%PDF-1.4 test').toString('base64');
@@ -74,6 +75,8 @@ describe('file type', () => {
   it('labels a ZIP as Word only when it holds a Word document', () => {
     const zip = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('xl/workbook.xml')]).toString('base64');
     const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('word/document.xml')]).toString('base64');
+    const keywords = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('keyword/list.txt')]).toString('base64');
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'archive', base64: keywords })).toThrow('does not support');
     expect(() => extractaHelpers.mimeTypeFor({ filename: 'book', base64: zip })).toThrow('does not support');
     expect(extractaHelpers.mimeTypeFor({ filename: 'letter', base64: docx })).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   });
@@ -84,7 +87,7 @@ describe('file type', () => {
     expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xff, 0xd8, 0xff, 0xe0] }) })).toBe('image/jpeg');
     expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x49, 0x49, 0x2a, 0x00] }) })).toBe('image/tiff');
     expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x4d, 0x4d, 0x00, 0x2a] }) })).toBe('image/tiff');
-    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x42, 0x4d, 0x00, 0x00] }) })).toBe('image/bmp');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0x42, 0x4d, 0x3a, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00] }) })).toBe('image/bmp');
     expect(extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xd0, 0xcf, 0x11, 0xe0], tail: 'WordDocument' }) })).toBe('application/msword');
     expect(() => extractaHelpers.mimeTypeFor({ filename: 'a', base64: file({ bytes: [0xd0, 0xcf, 0x11, 0xe0], tail: 'Workbook' }) })).toThrow('does not support');
   });
@@ -92,6 +95,23 @@ describe('file type', () => {
   it('adds the detected extension to the uploaded file name', () => {
     const sent = sentText(extractaHelpers.buildUploadForm({ file: { filename: 'scan.', base64: PDF_BASE64 }, extractionId: 'e1' }));
     expect(sent).toContain('filename="scan.pdf"');
+  });
+
+  it('names the uploaded file with its type in every case', () => {
+    const nameOf = (file: { filename: string; extension?: string; base64: string }) => {
+      const match = sentText(extractaHelpers.buildUploadForm({ file, extractionId: 'e1' })).match(/filename="([^"]+)"/);
+      return match ? match[1] : undefined;
+    };
+    expect(nameOf({ filename: 'unknown', extension: 'pdf', base64: PDF_BASE64 })).toBe('unknown.pdf');
+    expect(nameOf({ filename: 'unknown.bin', base64: PDF_BASE64 })).toBe('unknown.pdf');
+    expect(nameOf({ filename: 'scan..', base64: PDF_BASE64 })).toBe('scan.pdf');
+    expect(nameOf({ filename: 'invoice.v2', base64: PDF_BASE64 })).toBe('invoice.v2.pdf');
+    expect(nameOf({ filename: 'photo.jpeg', extension: 'jpg', base64: PDF_BASE64 })).toBe('photo.jpeg');
+  });
+
+  it('does not take text starting with BM for a bitmap, and reads BigTIFF', () => {
+    expect(() => extractaHelpers.mimeTypeFor({ filename: 'note', base64: Buffer.from('BMW invoice 2024').toString('base64') })).toThrow('does not support');
+    expect(extractaHelpers.mimeTypeFor({ filename: 'scan', base64: Buffer.from([0x49, 0x49, 0x2b, 0x00, 0x08, 0x00]).toString('base64') })).toBe('image/tiff');
   });
 
   it('refuses a nameless file whose content is not a supported type', () => {
@@ -158,10 +178,22 @@ describe('get extraction results', () => {
 });
 
 describe('get extraction', () => {
-  it('reads the extraction by ID', async () => {
-    const spy = mockVendor({ '/viewExtraction': { extractionId: 'e1', extractionDetails: { name: 'Invoices', fields: [] } } });
-    await runAction({ action: getExtraction, propsValue: { extractionId: 'e1' } });
+  it('reads the extraction by its trimmed ID', async () => {
+    const spy = mockVendor({ '/viewExtraction': { extractionDetails: { name: 'Invoices', fields: [] } } });
+    const result = await runAction({ action: getExtraction, propsValue: { extractionId: ' e1\n' } });
     expect(spy.mock.calls[0][0].method).toBe(HttpMethod.POST);
     expect(spy.mock.calls[0][0].url).toBe('https://api.extracta.ai/api/v1/viewExtraction');
+    expect(spy.mock.calls[0][0].body).toEqual({ extractionId: 'e1' });
+    expect(result).toMatchObject({ extractionId: 'e1' });
+  });
+});
+
+describe('update extraction', () => {
+  it('updates the extraction by its trimmed ID', async () => {
+    const spy = mockVendor({ '/updateExtraction': { status: 'updated', extractionId: 'e1' } });
+    await runAction({ action: updateExtraction, propsValue: { extractionId: ' e1\n', name: 'Renamed' } });
+    const [req] = spy.mock.calls[0];
+    expect(req.method).toBe(HttpMethod.PATCH);
+    expect(req.body).toEqual({ extractionId: 'e1', extractionDetails: { name: 'Renamed' } });
   });
 });

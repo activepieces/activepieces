@@ -104,17 +104,17 @@ function sniffExtension(base64: string): string | undefined {
   if (starts([0x25, 0x50, 0x44, 0x46])) return 'pdf';
   if (starts([0x89, 0x50, 0x4e, 0x47])) return 'png';
   if (starts([0xff, 0xd8, 0xff])) return 'jpg';
-  if (starts([0x49, 0x49, 0x2a, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2a])) return 'tiff';
-  if (starts([0x42, 0x4d])) return 'bmp';
+  if (starts([0x49, 0x49, 0x2a, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2a]) || starts([0x49, 0x49, 0x2b, 0x00]) || starts([0x4d, 0x4d, 0x00, 0x2b])) return 'tiff';
+  if (starts([0x42, 0x4d]) && head.length >= 10 && head.readUInt32LE(6) === 0) return 'bmp';
   if (starts([0xd0, 0xcf, 0x11, 0xe0]) && Buffer.from(base64, 'base64').includes(Buffer.from('WordDocument', 'utf16le'))) return 'doc';
-  if (starts([0x50, 0x4b, 0x03, 0x04]) && Buffer.from(base64, 'base64').includes('word/')) return 'docx';
+  if (starts([0x50, 0x4b, 0x03, 0x04]) && Buffer.from(base64, 'base64').includes('word/document.xml')) return 'docx';
   return undefined;
 }
 
 function resolveFileType(file: UploadFileInput): { extension: string; mimeType: string; filename: string } {
   const named = fileExtension({ filename: file.filename, extension: file.extension });
   if (named && Object.hasOwn(MIME_TYPES, named)) {
-    return { extension: named, mimeType: MIME_TYPES[named], filename: file.filename };
+    return { extension: named, mimeType: MIME_TYPES[named], filename: withExtension({ filename: file.filename, extension: named }) };
   }
   const sniffed = sniffExtension(file.base64);
   if (!sniffed) {
@@ -122,7 +122,18 @@ function resolveFileType(file: UploadFileInput): { extension: string; mimeType: 
       `Extracta.ai does not support the file "${file.filename}". Supported types: ${SUPPORTED_FILE_TYPES.join(', ')}.`
     );
   }
-  return { extension: sniffed, mimeType: MIME_TYPES[sniffed], filename: `${file.filename.replace(/\.$/, '')}.${sniffed}` };
+  return { extension: sniffed, mimeType: MIME_TYPES[sniffed], filename: withExtension({ filename: file.filename, extension: sniffed }) };
+}
+
+function withExtension({ filename, extension }: { filename: string; extension: string }): string {
+  const trimmed = filename.replace(/\.+$/, '');
+  const dot = trimmed.lastIndexOf('.');
+  const suffix = dot > 0 ? trimmed.slice(dot + 1).toLowerCase() : '';
+  if (Object.hasOwn(MIME_TYPES, suffix) && trimmed === filename) {
+    return filename;
+  }
+  const stem = suffix === 'bin' || suffix === 'octet-stream' ? trimmed.slice(0, dot) : trimmed;
+  return `${stem || 'file'}.${extension}`;
 }
 
 function mimeTypeFor(file: UploadFileInput): string {

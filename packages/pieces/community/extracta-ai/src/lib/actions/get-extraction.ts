@@ -31,7 +31,14 @@ export const getExtraction = createAction({
           { key: 'description', label: 'Description' },
           { key: 'type', label: 'Type' },
           { key: 'example', label: 'Example' },
-          { key: 'items', label: 'Items', dynamicKey: true },
+          {
+            key: 'items',
+            label: 'Items',
+            children: [
+              { key: 'type', label: 'Type' },
+              { key: 'example', label: 'Example' },
+            ],
+          },
           {
             key: 'properties',
             label: 'Properties',
@@ -77,7 +84,7 @@ export const getExtraction = createAction({
     const record = extractaHelpers.isRecord(response) ? response : {};
     const details = extractaHelpers.isRecord(record['extractionDetails']) ? record['extractionDetails'] : {};
     return {
-      extractionId: extractaHelpers.readText(record['extractionId']) ?? context.propsValue.extractionId,
+      extractionId: extractaHelpers.readText(record['extractionId']) ?? extractaHelpers.readText(context.propsValue.extractionId) ?? context.propsValue.extractionId,
       name: details['name'],
       description: details['description'],
       language: details['language'],
