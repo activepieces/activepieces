@@ -2,6 +2,7 @@ import assert from 'assert'
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
 import { basename } from 'path'
+import { isDeepStrictEqual } from 'util'
 import { BreakingChangeEdition, BreakingChangeEntry, BreakingChangeImpact, BreakingChangeInstallMethod } from '../../packages/core/shared/src/lib/core/breaking-change'
 import { ReleaseFeed } from '../../packages/core/shared/src/lib/core/release-feed'
 import { UpgradeCheckKind, UpgradeCheckNode, UpgradeRowsCheck } from '../../packages/core/shared/src/lib/core/upgrade-check/upgrade-check'
@@ -16,6 +17,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const LOCKFILE = 'bun.lock'
 const RELEASE_BOT_LOGIN = 'automated-commits-ap'
 const ROWS_CHECK_SCRIPT = 'tools/scripts/upgrade-rows-check.ts'
+const PUBLISHED_CHECKS_FIXTURE = 'packages/server/api/test/fixtures/upgrade-checks/published-checks.json'
+const SKILL = '.agents/skills/upgrade-check-author/SKILL.md'
 
 type TemplateChoice = 'yes' | 'no' | 'unset' | 'multiple'
 
@@ -265,11 +268,72 @@ function main(): void {
         for (const error of errors) {
             console.error(`   - ${error}`)
         }
-        console.error(`\nSee ${ENTRIES_DIR}/ and the PR template for guidance.`)
+        console.error(`\nSee ${ENTRIES_DIR}/ and the PR template for guidance. The upgrade-check-author skill (${SKILL}) writes the entry and its upgrade check, and bun tools/scripts/breaking-change-check.ts --entry <file> checks one entry the way this check does.`)
         process.exit(1)
     }
 
     console.log('✅ Breaking-change check passed.')
+}
+
+function entryFileProblems({ file }: { file: string }): string[] {
+    if (!existsSync(file)) {
+        return [`${file} does not exist`]
+    }
+    const entry = readEntry({ file })
+    if (entry.error !== undefined || entry.meta === undefined) {
+        return [entry.error ?? `${file} could not be read`]
+    }
+    const meta = entry.meta
+    const isNew = meta.legacy !== true && meta.release === undefined
+    const today = new Date().toISOString().slice(0, 10)
+    return [
+        ...((entry.isCurrent || isNew) && entry.missing.length > 0 ? [`${file}: a new entry needs ${entry.missing.join(' and ')}. affects.installMethods is optional: set it only when the change affects specific install methods.`] : []),
+        ...(isNew && isAddedTooLongAgo({ added: meta.added, today }) ? [`${file}: added: is ${meta.added}, more than ${MAX_ADDED_AGE_DAYS} days ago. A new entry is dated the day it is written: set added: to today (${today}).`] : []),
+        ...rowsCheckProblems({ checks: entry.rows }),
+        ...publishedCheckProblems({ fileName: basename(file), id: meta.id, check: meta.check, published: readPublishedChecks() }),
+    ]
+}
+
+function publishedCheckProblems({ fileName, id, check, published }: { fileName: string, id: string, check: unknown, published: PublishedCheck[] }): string[] {
+    if (check === undefined) {
+        return []
+    }
+    const found = published.find((item) => item.id === id)
+    const line = JSON.stringify({ id, check })
+    if (found === undefined) {
+        return [`${fileName}: its check is not in ${PUBLISHED_CHECKS_FIXTURE}. Append this line to the list so a later change to the check format cannot break it: ${line}`]
+    }
+    return isDeepStrictEqual(found.check, check) ? [] : [`${fileName}: the check under "${id}" in ${PUBLISHED_CHECKS_FIXTURE} differs from the entry's check. Make it: ${line}`]
+}
+
+function readPublishedChecks(): PublishedCheck[] {
+    const parsed: unknown = JSON.parse(readFileSync(PUBLISHED_CHECKS_FIXTURE, 'utf-8'))
+    return Array.isArray(parsed) ? parsed.flatMap((item: unknown) => isPublishedCheck(item) ? [item] : []) : []
+}
+
+function isPublishedCheck(item: unknown): item is PublishedCheck {
+    return typeof item === 'object' && item !== null && 'id' in item && typeof item.id === 'string' && 'check' in item
+}
+
+function runEntryCheck({ file }: { file: string | undefined }): void {
+    if (file === undefined || file.startsWith('--')) {
+        console.error('Usage: bun tools/scripts/breaking-change-check.ts --entry <path to the entry file>')
+        process.exit(2)
+    }
+    const problems = entryFileProblems({ file })
+    if (problems.length > 0) {
+        console.error(`❌ ${file} has problems:\n`)
+        for (const problem of problems) {
+            console.error(`   - ${problem}`)
+        }
+        console.error(`\nThe upgrade-check-author skill (${SKILL}) says how to fix each one.`)
+        process.exit(1)
+    }
+    const { meta } = breakingChangesRender.parseEntryFile({ fileName: basename(file), text: readFileSync(file, 'utf-8') })
+    console.log(`✅ ${file} passes the same schema, check and rows rules as CI.`)
+    if (meta.check === undefined) {
+        console.log('   It has no check: say in the PR description why no check kind fits.')
+    }
 }
 
 function runSelfCheck(): void {
@@ -315,6 +379,11 @@ function runSelfCheck(): void {
     assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: "flow; drop table flow", where: [], min: 1, subject: { field: flowId, column: id } }'), 'a rows entity must be an identifier')
     const withNote = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: `sha256:${'b'.repeat(64)}`, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [{ meta: { ...envEntry, release: '0.95.0' }, body: 'Body.' }] })
     assert.deepStrictEqual(withNote.notes[0].check, envEntry.check, 'the check reaches the feed note')
+    const published = [{ id: 'alpha', check: envEntry.check }]
+    assert.deepStrictEqual(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: envEntry.check, published }), [], 'a check already in the published-checks fixture passes')
+    assert.deepStrictEqual(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: undefined, published: [] }), [], 'an entry with no check needs no fixture line')
+    assert(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: envEntry.check, published: [] })[0].includes('Append'), 'a check missing from the fixture says what line to append')
+    assert(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: envEntry.check, published: [{ id: 'alpha', check: { ...envEntry.check, op: 'absent' } }] })[0].includes('differs'), 'a fixture line that differs from the entry fails')
     console.log('breaking-change-check self-check passed')
 }
 
@@ -332,8 +401,16 @@ type RowsCheckInput = {
     check: UpgradeRowsCheck
 }
 
+type PublishedCheck = {
+    id: string
+    check: unknown
+}
+
 if (process.argv.includes('--self-check')) {
     runSelfCheck()
+}
+else if (process.argv.includes('--entry')) {
+    runEntryCheck({ file: process.argv[process.argv.indexOf('--entry') + 1] })
 }
 else {
     main()

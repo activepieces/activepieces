@@ -1,7 +1,13 @@
-import { GetUpgradeReportRequest, PrincipalType, SetUpgradeNoteStatusParams, SetUpgradeNoteStatusRequest, UpgradeNoteStatusRecord, UpgradeReport } from '@activepieces/shared'
+import { apVersionUtil } from '@activepieces/server-utils'
+import { ApEnvironment, GetUpgradeReportRequest, PrincipalType, SetUpgradeNoteStatusParams, SetUpgradeNoteStatusRequest, UpgradeCheckResult, UpgradeNoteStatusRecord, UpgradeReport } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
+import { StatusCodes } from 'http-status-codes'
+import { z } from 'zod'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 import { networkUtils } from '../helper/network-utils'
+import { system } from '../helper/system/system'
+import { AppSystemProp } from '../helper/system/system-props'
+import { upgradeCheckEngine } from './checks/upgrade-check-engine'
 import { upgradeNoteStatusService } from './store/upgrade-note-status.service'
 import { upgradeReportService } from './upgrade-report.service'
 
@@ -28,7 +34,23 @@ const upgradesController: FastifyPluginAsyncZod = async (app) => {
             ip: networkUtils.clientIp(request),
         })
     })
+
+    app.post('/checks/try', TryUpgradeCheckRouteConfig, async (request, reply) => {
+        if (system.get(AppSystemProp.ENVIRONMENT) !== ApEnvironment.DEVELOPMENT) {
+            return reply.status(StatusCodes.NOT_FOUND).send({ message: 'Trying an upgrade check is only available when AP_ENVIRONMENT is dev' })
+        }
+        return upgradeCheckEngine(request.log).evaluate({
+            platformId: request.principal.platform.id,
+            note: { id: TRY_NOTE_ID, release: apVersionUtil.getRunningTag(), check: request.body.check },
+        })
+    })
 }
+
+const TRY_NOTE_ID = 'try'
+
+const TryUpgradeCheckRequest = z.object({
+    check: z.unknown(),
+})
 
 const GetUpgradeReportRouteConfig = {
     config: {
@@ -69,6 +91,21 @@ const SetUpgradeNoteStatusRouteConfig = {
         body: SetUpgradeNoteStatusRequest,
         response: {
             200: UpgradeNoteStatusRecord.nullable(),
+        },
+    },
+}
+
+const TryUpgradeCheckRouteConfig = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+    },
+    schema: {
+        hide: true,
+        tags: ['upgrades'],
+        description: 'Development only: runs one upgrade check against this platform and returns what it matched, so the author of a breaking-change entry can try its check on a local instance',
+        body: TryUpgradeCheckRequest,
+        response: {
+            200: UpgradeCheckResult,
         },
     },
 }
