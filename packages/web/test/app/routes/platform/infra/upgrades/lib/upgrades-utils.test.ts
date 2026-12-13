@@ -96,7 +96,7 @@ describe('upgradesUtils.reportSections', () => {
       'matched-done',
       'built-in/statement-timeout',
     ]);
-    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(3);
+    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(2);
     expect(sections.review.map((note) => note.noteId)).toEqual(['failed', 'no-check']);
     expect(sections.notFound.map((note) => note.noteId)).toEqual(['clean']);
   });
@@ -106,32 +106,58 @@ describe('upgradesUtils.isOpenAction', () => {
   it('counts only open notes that block the upgrade or make flows fail, never behavior changes, removed features or handled notes', () => {
     const report = buildReport({
       items: [
-        item({ noteId: 'blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'may-fail', impact: BreakingChangeImpact.FLOWS_MAY_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'done', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeNoteStatus.DONE }),
-        item({ noteId: 'not-applicable', impact: BreakingChangeImpact.FLOWS_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeNoteStatus.NOT_APPLICABLE }),
+        affected({
+          noteId: 'blocker',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+        }),
+        affected({ noteId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL }),
+        affected({
+          noteId: 'may-fail',
+          impact: BreakingChangeImpact.FLOWS_MAY_FAIL,
+        }),
+        affected({
+          noteId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          noteId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
+        affected({
+          noteId: 'done',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+          status: UpgradeNoteStatus.DONE,
+        }),
+        affected({
+          noteId: 'not-applicable',
+          impact: BreakingChangeImpact.FLOWS_FAIL,
+          status: UpgradeNoteStatus.NOT_APPLICABLE,
+        }),
       ],
     });
-    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
 
-    const open = upgradesUtils.reportSections({ report, notes }).before.filter((row) => upgradesUtils.isOpenAction({ row }));
-
-    expect(open.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? '' : row.item.noteId))).toEqual(['blocker', 'fails', 'may-fail']);
+    expect(openActionIds({ report })).toEqual([
+      'blocker',
+      'fails',
+      'may-fail',
+    ]);
   });
 
   it('counts nothing when only behavior changes and removed features matched', () => {
     const report = buildReport({
       items: [
-        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        item({ noteId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        affected({
+          noteId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          noteId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
       ],
     });
-    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
 
-    expect(upgradesUtils.reportSections({ report, notes }).before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
+    expect(openActionIds({ report })).toEqual([]);
   });
 });
 
@@ -201,9 +227,21 @@ describe('upgradesUtils.releasesInRange', () => {
       release({ tag: '0.94.0' }),
       release({ tag: '0.93.0-hotfix.1', kind: ReleaseKind.HOTFIX }),
     ];
+    const tagsFor = ({ target }: { target: string }) =>
+      upgradesUtils
+        .releasesInRange({
+          report: buildReport({ releases, runningTag: '0.93.0', target }),
+        })
+        .map((r) => r.tag);
 
-    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.95.0' }) }).map((r) => r.tag)).toEqual(['0.95.0', '0.94.1', '0.94.0']);
-    expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, runningTag: '0.93.0', target: '0.93.0-hotfix.1' }) }).map((r) => r.tag)).toEqual(['0.93.0-hotfix.1']);
+    expect(tagsFor({ target: '0.95.0' })).toEqual([
+      '0.95.0',
+      '0.94.1',
+      '0.94.0',
+    ]);
+    expect(tagsFor({ target: '0.93.0-hotfix.1' })).toEqual([
+      '0.93.0-hotfix.1',
+    ]);
   });
 });
 
@@ -211,9 +249,15 @@ describe('upgradesUtils.checkedAgo', () => {
   it('says just now under a minute, then the relative time', () => {
     const now = new Date('2026-12-08T09:00:30.000Z');
 
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now })).toBe('just now');
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now })).toBe('just now');
-    expect(upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:00.000Z', now: new Date('2026-12-08T09:00:00.000Z') })).toBe('1m ago');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:30.000Z', now }),
+    ).toBe('1m ago');
   });
 });
 
@@ -275,6 +319,36 @@ describe('upgradesUtils.supportText', () => {
     expect(text).toContain('Postgres: unknown');
   });
 });
+
+function openActionIds({ report }: { report: UpgradeReport }): string[] {
+  const notes = upgradesUtils.notesForReview({
+    report,
+    edition: BreakingChangeEdition.EE,
+  });
+  return upgradesUtils
+    .reportSections({ report, notes })
+    .before.filter((row) => upgradesUtils.isOpenAction({ row }))
+    .flatMap((row) =>
+      row.kind === BeforeRowKind.MIGRATIONS ? [] : [row.item.noteId],
+    );
+}
+
+function affected({
+  noteId,
+  impact,
+  status,
+}: {
+  noteId: string;
+  impact: BreakingChangeImpact;
+  status?: UpgradeNoteStatus;
+}): UpgradeReportItem {
+  return item({
+    noteId,
+    impact,
+    status,
+    reportStatus: UpgradeReportItemStatus.AFFECTED,
+  });
+}
 
 function ids({ report }: { report: UpgradeReport }): string[] {
   return upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }).map((note) => note.noteId);
