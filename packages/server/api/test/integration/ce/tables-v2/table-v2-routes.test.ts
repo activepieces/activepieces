@@ -165,6 +165,26 @@ describe('Tables v2 routes', () => {
             expect(deleted.json()).toEqual({ records: [{ id: record.id, deleted: true }] })
         })
 
+        it('refuses a record request outside 1 to 200 items with a validation error', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const tooMany = Array.from({ length: 201 }, () => ({ fields: { [name]: 'Ann' } }))
+
+            const responses = [
+                await ctx.post('/v1/tables-v2/orders/records', { records: [] }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records', { records: tooMany }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/update', { records: [] }, { query }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '0' }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '2.5' }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '201' }),
+                await app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids: [] } }),
+            ]
+
+            expect(responses.map((response) => response.statusCode)).toEqual(Array(responses.length).fill(StatusCodes.BAD_REQUEST))
+            expect(responses.map((response) => response.json().code)).toEqual(Array(responses.length).fill('FST_ERR_VALIDATION'))
+        })
+
         it('gives 409 with the Field and the record index for a value that does not fit', async () => {
             const ctx = await createTestContext(app!)
             const { amount } = await setupTable(ctx)
