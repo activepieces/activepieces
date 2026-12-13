@@ -176,9 +176,9 @@ describe('Tables v2 routes', () => {
                 await ctx.post('/v1/tables-v2/orders/records', { records: [] }, { query }),
                 await ctx.post('/v1/tables-v2/orders/records', { records: tooMany }, { query }),
                 await ctx.post('/v1/tables-v2/orders/records/update', { records: [] }, { query }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '0' }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '2.5' }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '201' }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 0 }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 2.5 }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 201 }, { query }),
                 await app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids: [] } }),
             ]
 
