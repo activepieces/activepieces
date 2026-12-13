@@ -2,6 +2,8 @@
   "$schema": "https://turbo.build/schema.json",
   "globalPassThroughEnv": [
     "AP_EDITION",
+    "AP_RELEASE_FEED_URL",
+    "AP_RELEASE_TAG",
     "AP_DB_TYPE",
     "AP_REDIS_HOST",
     "AP_REDIS_PORT",
