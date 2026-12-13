@@ -1,75 +1,25 @@
-# SAP SuccessFactors SAML2 OAuth piece for Activepieces
+# SAP SuccessFactors SAML2 OAuth
 
-SAP SuccessFactors OData V2 integration for Activepieces using **OAuth 2.0 SAML 2.0 Bearer Assertion authentication only**.
+SAP SuccessFactors OData V2 piece that connects with the OAuth 2.0 SAML 2.0 Bearer Assertion grant (`urn:ietf:params:oauth:grant-type:saml2-bearer`). Basic Auth, OIDC and other SuccessFactors authentication methods are not supported.
 
-## Authentication scope
+## How the connection works
 
-Supported grant:
+1. The piece builds a SAML 2.0 assertion (Issuer, Subject/NameID = user ID, Recipient = `<API server>/oauth/token`, Audience `www.successfactors.com`, a 10-minute validity window, and the `api_key` attribute) and signs it locally with the connection's private key (RSA-SHA256, exclusive canonicalization, enveloped signature).
+2. It posts the assertion to `<API server>/oauth/token` with `company_id`, `client_id` and `grant_type`.
+3. The returned access token (valid for about 24 hours) is cached and refreshed by the platform.
 
-`urn:ietf:params:oauth:grant-type:saml2-bearer`
+The private key never leaves the Activepieces engine. The deprecated `/oauth/idp` endpoint, which needs the private key in the request and which SAP deletes on May 14, 2027, is not used.
 
-The piece intentionally does not support password authentication, Basic Auth, OIDC, or other SuccessFactors authentication methods.
+## Connection fields
 
-Authentication URL fields have no default values or placeholders. They render blank and users must provide the server origins for their own SuccessFactors tenant.
-
-### Required connection fields
-
-- Authentication Base URL — HTTPS origin only; the piece appends `/oauth/idp` and `/oauth/token`.
-- OData API Base URL — HTTPS origin only; the piece appends `/odata/v2`.
-- Client ID / API Key.
-- User ID.
-- Company ID.
-- Private Key — stored as an Activepieces secret field.
-
-## Security notice
-
-The current compatibility flow calls SuccessFactors `/oauth/idp` to generate the SAML assertion and then exchanges it at `/oauth/token`.
-
-SAP has deprecated `/oauth/idp` because the private key is sent in an API request and currently plans to delete the endpoint on May 14, 2027. A long-term upstream implementation should generate the assertion with a trusted IdP or offline signer instead.
+- **API Server URL**: the API server of your data center, for example `https://api4.successfactors.com`. Only SAP SuccessFactors API hosts are accepted.
+- **Company ID**
+- **API Key (Client ID)**: from Admin Center → API Center → OAuth Configuration for OData.
+- **User ID**: the API user the assertion represents.
+- **Private Key**: the RSA private key of the X.509 certificate registered for the OAuth client, as PEM or Base64.
+- **X.509 Certificate** (optional): added to the assertion's KeyInfo when set.
 
 ## Actions
 
-### Get User
-
-Retrieves one `User` entity by `userId` and returns a flat set of commonly used fields:
-
-- `user_id`
-- `username`
-- `first_name`
-- `last_name`
-- `email`
-- `status`
-- `person_id_external`
-- `department`
-- `division`
-- `title`
-
-The action is read-only and safe to retry.
-
-### Custom API Call
-
-Uses the Activepieces standard Custom API Call action with the base URL restricted to the configured SuccessFactors OData V2 API root and automatically adds the cached bearer token.
-
-## Repository placement
-
-Place the piece at:
-
-`packages/pieces/community/sap-successfactors-saml2-oauth`
-
-Register it alphabetically in the root `tsconfig.base.json`:
-
-```json
-"@activepieces/piece-sap-successfactors-saml2-oauth": [
-  "packages/pieces/community/sap-successfactors-saml2-oauth/src/index.ts"
-]
-```
-
-## Verification
-
-From the Activepieces repository root:
-
-```bash
-bun install
-npx turbo run build --filter=@activepieces/piece-sap-successfactors-saml2-oauth
-npx turbo run lint --filter=@activepieces/piece-sap-successfactors-saml2-oauth
-```
+- **Get User**: reads one `User` entity by `userId` (`$select` of userId, username, firstName, lastName, defaultFullName, email, status, empId, department, division, title).
+- **Custom API Call**: any OData V2 request under `<API server>/odata/v2`. URLs outside that base are rejected before the token is attached.
