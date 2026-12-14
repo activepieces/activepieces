@@ -21,7 +21,7 @@ import {
   isFlowRunStateTerminal,
 } from '@activepieces/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useReactFlow, useStoreApi, Viewport } from '@xyflow/react';
+import { useReactFlow, useStoreApi } from '@xyflow/react';
 import { t } from 'i18next';
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -52,7 +52,7 @@ import { loopIterationUtils } from '../run-details/loop-iteration-utils';
 import { PANELS_THE_USER_OPENED } from '../state/run-state';
 
 import { flowCanvasConsts } from './utils/consts';
-import { flowCanvasUtils } from './utils/flow-canvas-utils';
+import { revealViewportUtils } from './utils/reveal-viewport';
 
 const useSetSocketListener = (refetchPiece: () => void) => {
   const socket = useSocket();
@@ -536,7 +536,8 @@ const useRevealStep = () => {
         if (!node) {
           return;
         }
-        const { flowVersion, canvasOrientation, run } = builderStore.getState();
+        const { flowVersion, canvasOrientation, run, isRunStepsPanelOpen } =
+          builderStore.getState();
         const isHorizontal = canvasOrientation === 'horizontal';
         const stepSize = flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation];
         const loopCards = flowStructureUtil
@@ -559,9 +560,9 @@ const useRevealStep = () => {
                 ]
               : [];
           });
-        const { width, height, domNode } = flowStore.getState();
+        const { width, height } = flowStore.getState();
         const viewport = getViewport();
-        const next = revealViewport({
+        const next = revealViewportUtils.revealViewport({
           step: {
             left: node.position.x,
             top: node.position.y,
@@ -574,9 +575,9 @@ const useRevealStep = () => {
           ),
           viewport,
           view: {
-            left: flowCanvasUtils.stepsPanelInset({
-              pane: domNode,
-              stepTop: node.position.y * viewport.zoom + viewport.y,
+            left: revealViewportUtils.stepsPanelInset({
+              hasRun: !isNil(run),
+              isPanelOpen: isRunStepsPanelOpen,
             }),
             width,
             height,
@@ -618,89 +619,9 @@ const useShowFailure = () => {
   );
 };
 
-function revealViewport({
-  step,
-  cardsLeft,
-  viewport,
-  view,
-  zoomOutToFit,
-}: {
-  step: { left: number; top: number; width: number; height: number };
-  cardsLeft: number;
-  viewport: Viewport;
-  view: { left: number; width: number; height: number };
-  zoomOutToFit: boolean;
-}): Viewport | null {
-  const viewWidth = view.width - view.left;
-  const zoom = zoomOutToFit
-    ? Math.max(
-        MIN_ZOOM_TO_FIT,
-        Math.min(
-          viewport.zoom,
-          (viewWidth - 2 * SIDE_MARGIN) / (step.left + step.width - cardsLeft),
-        ),
-      )
-    : viewport.zoom;
-  const x = viewport.x + step.left * (viewport.zoom - zoom);
-  const y = viewport.y + step.top * (viewport.zoom - zoom);
-  const stepLeft = step.left * zoom + x - view.left;
-  const stepWidth = step.width * zoom;
-  const contentLeft = cardsLeft * zoom + x - view.left;
-  const contentWidth = stepLeft + stepWidth - contentLeft;
-  const fitsWithCards = contentWidth <= viewWidth - 2 * SIDE_MARGIN;
-  const deltaX = fitsWithCards
-    ? distanceIntoView({
-        start: contentLeft,
-        size: contentWidth,
-        viewSize: viewWidth,
-        margin: SIDE_MARGIN,
-      })
-    : distanceIntoView({
-        start: stepLeft,
-        size: stepWidth,
-        viewSize: viewWidth,
-        margin: SIDE_MARGIN,
-      });
-  const deltaY = distanceIntoView({
-    start: step.top * zoom + y,
-    size: step.height * zoom,
-    viewSize: view.height,
-    margin: VERTICAL_MARGIN,
-  });
-  if (deltaX === 0 && deltaY === 0 && zoom === viewport.zoom) {
-    return null;
-  }
-  return { x: x + deltaX, y: y + deltaY, zoom };
-}
-
 function afterLayoutSettles(callback: () => void) {
   requestAnimationFrame(() => requestAnimationFrame(callback));
 }
-
-function distanceIntoView({
-  start,
-  size,
-  viewSize,
-  margin,
-}: {
-  start: number;
-  size: number;
-  viewSize: number;
-  margin: number;
-}): number {
-  if (start < margin) {
-    return margin - start;
-  }
-  const end = start + size;
-  if (end > viewSize - margin) {
-    return Math.max(viewSize - margin - end, margin - start);
-  }
-  return 0;
-}
-
-const SIDE_MARGIN = 32;
-const MIN_ZOOM_TO_FIT = 0.6;
-const VERTICAL_MARGIN = 100;
 
 export const useResizeCanvas = (
   containerRef: React.RefObject<HTMLDivElement | null>,

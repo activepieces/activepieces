@@ -16,7 +16,7 @@ const LargeWidgetWrapper = ({
       className={cn(
         'absolute top-[12px] z-40 w-full px-2 flex',
         footer
-          ? 'pointer-events-none flex-col items-start gap-2'
+          ? 'pointer-events-none bottom-22 flex-col items-start gap-2'
           : 'justify-center',
       )}
     >
@@ -29,7 +29,11 @@ const LargeWidgetWrapper = ({
       >
         {children}
       </div>
-      {footer && <div className="pointer-events-auto">{footer}</div>}
+      {footer && (
+        <div className="pointer-events-auto flex min-h-0 flex-col">
+          {footer}
+        </div>
+      )}
     </div>
   );
 };

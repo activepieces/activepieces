@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 interface TextWithTooltipProps {
   tooltipMessage: string;
   delayDuration?: number;
+  side?: React.ComponentProps<typeof TooltipContent>['side'];
   children: React.ReactElement<
     React.HTMLAttributes<HTMLDivElement> & { ref?: React.Ref<HTMLDivElement> }
   >;
@@ -18,6 +19,7 @@ interface TextWithTooltipProps {
 export const TextWithTooltip = ({
   tooltipMessage,
   delayDuration,
+  side,
   children,
 }: TextWithTooltipProps) => {
   const textRef = useRef<HTMLDivElement>(null);
@@ -69,7 +71,10 @@ export const TextWithTooltip = ({
     <TooltipProvider>
       <Tooltip delayDuration={delayDuration}>
         <TooltipTrigger asChild>{childWithRef}</TooltipTrigger>
-        <TooltipContent className="max-w-md wrap-break-word whitespace-normal">
+        <TooltipContent
+          side={side}
+          className="max-w-md wrap-break-word whitespace-normal"
+        >
           <p>{tooltipMessage}</p>
         </TooltipContent>
       </Tooltip>

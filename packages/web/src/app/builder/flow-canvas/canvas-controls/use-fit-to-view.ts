@@ -1,10 +1,12 @@
-import { useReactFlow, useStoreApi } from '@xyflow/react';
+import { isNil } from '@activepieces/core-utils';
+import { useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
 import { useBuilderStateContext } from '../../builder-hooks';
 import { flowCanvasHooks } from '../hooks';
 import { flowCanvasConsts } from '../utils/consts';
 import { flowCanvasUtils } from '../utils/flow-canvas-utils';
+import { revealViewportUtils } from '../utils/reveal-viewport';
 import { ApNode, CanvasOrientation } from '../utils/types';
 
 const verticalPaddingOnFitView = 100;
@@ -21,10 +23,9 @@ const useFitToView = ({
   selectedStep: string | null;
 }) => {
   const { setViewport, getNodes } = useReactFlow();
-  const flowStore = useStoreApi();
   const revealStep = flowCanvasHooks.useRevealStep();
-  const canvasOrientation = useBuilderStateContext(
-    (state) => state.canvasOrientation,
+  const [canvasOrientation, run, isRunStepsPanelOpen] = useBuilderStateContext(
+    (state) => [state.canvasOrientation, state.run, state.isRunStepsPanelOpen],
   );
 
   const handleFitToView = useCallback(
@@ -61,9 +62,9 @@ const useFitToView = ({
               -minX * zoomRatio +
               verticalPaddingOnFitView * zoomRatio +
               stepNodeSize.width +
-              flowCanvasUtils.stepsPanelInset({
-                pane: flowStore.getState().domNode,
-                stepTop: canvasHeight / 2,
+              revealViewportUtils.stepsPanelInset({
+                hasRun: !isNil(run),
+                isPanelOpen: isRunStepsPanelOpen,
               }),
             y: canvasHeight / 2 - ((minY + maxY) / 2) * zoomRatio,
             zoom: zoomRatio,
@@ -108,7 +109,8 @@ const useFitToView = ({
       setViewport,
       canvasWidth,
       canvasOrientation,
-      flowStore,
+      run,
+      isRunStepsPanelOpen,
     ],
   );
 

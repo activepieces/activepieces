@@ -1,3 +1,4 @@
+import { tryCatchSync } from '@activepieces/core-utils';
 import {
   FlowActionType,
   Step,
@@ -124,9 +125,7 @@ function loopRows({
     (first, second) => first - second,
   );
   const statusOf = (index: number) =>
-    failed[index]
-      ? StepOutputStatus.FAILED
-      : loopIterationUtils.getIterationStatus(iterations[index]);
+    loopIterationUtils.getIterationStatus(iterations[index]);
   const iterationRows = shown.flatMap((index) => {
     const iterationPath = [...path, { loopName: step.name, index }];
     const iterationKey = pathKey({ path: iterationPath, name: '' });
@@ -191,7 +190,29 @@ function pathKey({ path, name }: { path: LoopPosition[]; name: string }) {
   return `${path.map((p) => `${p.loopName}[${p.index}]`).join('/')}/${name}`;
 }
 
-export const runStepsUtils = { buildRows };
+function readPreference(key: string): string | null {
+  return tryCatchSync(() => localStorage.getItem(key)).data ?? null;
+}
+
+function savePreference({ key, value }: { key: string; value: string }) {
+  tryCatchSync(() => localStorage.setItem(key, value));
+}
+
+const OPEN_KEY = 'ap.builder.runStepsPanelOpen';
+const FAILED_ONLY_KEY = 'ap.builder.runStepsFailedOnly';
+
+const preferences = {
+  readOpen: () => readPreference(OPEN_KEY) !== 'closed',
+  saveOpen: (open: boolean) =>
+    savePreference({ key: OPEN_KEY, value: open ? 'open' : 'closed' }),
+  readFailedOnly: () => readPreference(FAILED_ONLY_KEY) === 'true',
+  saveFailedOnly: (failedOnly: boolean) =>
+    savePreference({ key: FAILED_ONLY_KEY, value: String(failedOnly) }),
+};
+
+export const runStepsUtils = { buildRows, preferences };
+
+export const RUN_STEPS_PANEL = { left: 8, width: 272 } as const;
 
 type RowsContext = Omit<BuildRowsParams, 'steps'>;
 

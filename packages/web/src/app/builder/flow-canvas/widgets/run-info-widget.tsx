@@ -115,7 +115,7 @@ const RunInfoWidget = () => {
         { '@container': failedIterations > 0 },
       )}
       contentKey={run.id + run.status}
-      footer={<RunStepsPanel />}
+      footer={<RunStepsPanel key={run.id} />}
     >
       <div
         className={cn('flex items-center justify-between w-full flex-wrap', {

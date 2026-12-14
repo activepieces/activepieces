@@ -576,6 +576,7 @@
   "{count, plural, =1 {1 other iteration} other {# other iterations}}": "{count, plural, =1 {1 other iteration} other {# other iterations}}",
   "No failed steps yet": "No failed steps yet",
   "No steps to show": "No steps to show",
+  "The run stopped without a failed step.": "The run stopped without a failed step.",
   "This run didn't record any step output.": "This run didn't record any step output.",
   "{count, plural, =1 {1 more iteration} other {# more iterations}}": "{count, plural, =1 {1 more iteration} other {# more iterations}}",
   "{count, plural, =1 {1 iteration} other {# iterations}}": "{count, plural, =1 {1 iteration} other {# iterations}}",

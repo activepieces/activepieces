@@ -8,6 +8,7 @@ import { flowRunUtils } from '@/features/flow-runs';
 import { BuilderState } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { CanvasOrientation } from '../flow-canvas/utils/types';
+import { runStepsUtils } from '../run-details/run-steps-utils';
 
 export type StepDataPanelView = 'drawer' | 'split';
 
@@ -50,6 +51,8 @@ export type CanvasState = {
   setStepDataPanelView: (view: StepDataPanelView) => void;
   isStepDataPanelOpen: boolean;
   setStepDataPanelOpen: (open: boolean) => void;
+  isRunStepsPanelOpen: boolean;
+  setRunStepsPanelOpen: (open: boolean) => void;
 };
 
 type CanvasStateInitialState = Pick<
@@ -225,6 +228,11 @@ export const createCanvasState = (
       return set(() => ({
         isStepDataPanelOpen: open,
       }));
+    },
+    isRunStepsPanelOpen: runStepsUtils.preferences.readOpen(),
+    setRunStepsPanelOpen: (open: boolean) => {
+      runStepsUtils.preferences.saveOpen(open);
+      return set(() => ({ isRunStepsPanelOpen: open }));
     },
   };
 };
