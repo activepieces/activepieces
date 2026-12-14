@@ -68,7 +68,7 @@ describe('projectCollectionUtils.delete', () => {
     expect(projectCollection.has('p3')).toBe(false);
   });
 
-  it('deletes a project missing from the list through the API, and a 404 for it is a failure', async () => {
+  it('deletes an unlisted project through the API; its 404 is a failure', async () => {
     vi.mocked(api.get).mockResolvedValue({
       data: [],
       next: null,
