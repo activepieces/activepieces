@@ -186,7 +186,7 @@ function fakeVendor({ rows, onRequest }: { rows: FakeConversation[]; onRequest?:
     }
     if (body.cursor !== undefined) {
       const at = Date.parse(body.cursor);
-      list = list.filter((row) => (body.sortOrder === 'desc' ? row[field] <= at : row[field] >= at));
+      list = list.filter((row) => (body.sortOrder === 'desc' ? row[field] < at : row[field] > at));
     }
     const page = list.slice(0, body.limit);
     const last = page[page.length - 1];
@@ -282,5 +282,60 @@ describe('backlogs are delivered across polls', () => {
     expect(delivered).toContain(`u0|${new Date(base + 9000).toISOString()}`);
     expect(delivered).toContain(`u2999|${new Date(base + 9001).toISOString()}`);
     expect(state).toMatchObject({ watermark: base + 9001 });
+  });
+});
+
+function withClock<T>({ step, run }: { step: number; run: () => Promise<T> }): Promise<T> {
+  const realNow = Date.now;
+  let clock = realNow();
+  Date.now = () => (clock += step);
+  return run().finally(() => {
+    Date.now = realNow;
+  });
+}
+
+describe('page boundaries inside ties and slow pages', () => {
+  const base = Date.parse('2026-11-10T00:00:00.000Z');
+
+  it('forward: a page ending inside a tie of 3 delivers all 3', async () => {
+    const rows = Array.from({ length: 99 }, (_, i) => ({ id: `a${String(i).padStart(3, '0')}`, createdAt: base + i, updatedAt: base }));
+    rows.push({ id: 't1', createdAt: base + 500, updatedAt: base }, { id: 't2', createdAt: base + 500, updatedAt: base }, { id: 't3', createdAt: base + 500, updatedAt: base });
+    rows.push({ id: 'z', createdAt: base + 600, updatedAt: base });
+    fakeVendor({ rows });
+    const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base - 1, seenIds: [] } });
+    const ids = result.items.map((c) => c.id);
+    expect(ids).toHaveLength(103);
+    expect(ids).toEqual(expect.arrayContaining(['t1', 't2', 't3', 'z']));
+  });
+
+  it('descending: a resumed backfill whose page ends inside a tie of 3 delivers all 3', async () => {
+    const { pollUpdatedConversations } = await import('../src/lib/triggers/conversation-updated');
+    const options = { includeMessages: false, status: 'any' };
+    const rows = Array.from({ length: 99 }, (_, i) => ({ id: `b${String(i).padStart(3, '0')}`, createdAt: base, updatedAt: base + 1000 - i }));
+    rows.push({ id: 't1', createdAt: base, updatedAt: base + 500 }, { id: 't2', createdAt: base, updatedAt: base + 500 }, { id: 't3', createdAt: base, updatedAt: base + 500 });
+    rows.push({ id: 'low', createdAt: base, updatedAt: base + 10 });
+    fakeVendor({ rows });
+    const first = await withClock({ step: 30_000, run: () => pollUpdatedConversations({ auth, options, storedState: { watermark: base, seenIds: [] } }) });
+    expect(first.state.backfill).toBeDefined();
+    const second = await pollUpdatedConversations({ auth, options, storedState: first.state });
+    const ids = [...first.items, ...second.items].map((c) => c.id);
+    expect(ids).toHaveLength(103);
+    expect(new Set(ids).size).toBe(103);
+    expect(ids).toEqual(expect.arrayContaining(['t1', 't2', 't3', 'low']));
+    expect(second.state).toMatchObject({ watermark: base + 1000, seenIds: [`b000|${new Date(base + 1000).toISOString()}`] });
+    expect(second.state.backfill).toBeUndefined();
+  });
+
+  it('forward: a slow-page poll stops at the budget and the next poll continues with no loss', async () => {
+    const rows = Array.from({ length: 450 }, (_, i) => ({ id: `s${i}`, createdAt: base + i, updatedAt: base }));
+    const { requests } = fakeVendor({ rows });
+    const first = await withClock({ step: 30_000, run: () => pollNewConversations({ auth, storedState: { lastCreatedAt: base - 1, seenIds: [] } }) });
+    expect(requests).toHaveLength(1);
+    expect(first.items).toHaveLength(100);
+    expect(first.state).toEqual({ lastCreatedAt: base + 99, seenIds: ['s99'] });
+    const second = await pollNewConversations({ auth, storedState: first.state });
+    const ids = [...first.items, ...second.items].map((c) => c.id);
+    expect(new Set(ids).size).toBe(450);
+    expect(ids).toHaveLength(450);
   });
 });
