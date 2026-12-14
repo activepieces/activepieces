@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  chatPanelUtils,
+  useChatPanel,
+} from '@/features/workspace/lib/chat-panel-open';
+import { authenticationSession } from '@/lib/authentication-session';
+
+const signIn = (userId: string) => {
+  vi.spyOn(authenticationSession, 'getToken').mockReturnValue('token');
+  vi.spyOn(authenticationSession, 'getPlatformId').mockReturnValue('p1');
+  vi.spyOn(authenticationSession, 'getCurrentUserId').mockReturnValue(userId);
+  window.dispatchEvent(new Event('storage'));
+};
+
+const visit = (area: 'flows' | 'agents' | 'admin') =>
+  chatPanelUtils.applyDefault({
+    area,
+    railOpen: false,
+    canAnswer: async () => true,
+  });
+
+describe('side chat open by default, remembered per user', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    window.innerWidth = 2400;
+    useChatPanel.setState({ open: false, byDefault: false });
+  });
+
+  it('keeps a close in one area to that area and that user', async () => {
+    signIn('alice');
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+    useChatPanel.getState().setOpen(false);
+
+    await visit('agents');
+    expect(useChatPanel.getState().open).toBe(true);
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(false);
+
+    signIn('bob');
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+  });
+
+  it('counts a close in an area the dock was already open in', async () => {
+    signIn('alice');
+    await visit('flows');
+    await visit('agents');
+    useChatPanel.getState().setOpen(false);
+
+    await visit('flows');
+    useChatPanel.getState().setOpen(false);
+    await visit('admin');
+    expect(useChatPanel.getState().open).toBe(false);
+
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().setDefaultOpen(false);
+    await visit('agents');
+    expect(useChatPanel.getState().open).toBe(true);
+  });
+});

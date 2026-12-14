@@ -90,6 +90,7 @@ const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
+const BUILDER_CARD_CHROME = 14;
 const PANEL_ID = 'ap-chat-panel';
 const FULL_TOAST_TOP = 80;
 
@@ -144,6 +145,7 @@ const chatLayoutUtils = {
   DOCK_MIN_WIDTH,
   DOCK_MAX_WIDTH,
   DOCK_DEFAULT_WIDTH,
+  BUILDER_CARD_CHROME,
   PANEL_ID,
 };
 

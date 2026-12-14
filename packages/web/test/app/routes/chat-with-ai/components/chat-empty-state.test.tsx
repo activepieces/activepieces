@@ -82,15 +82,19 @@ describe('ChatEmptyState suggestions', () => {
   it('suggests admin questions on a platform admin page for an admin', () => {
     renderEmptyState({ onboarding: false, path: '/platform/users' });
 
-    expect(screen.getByText('What can an operator do?')).toBeTruthy();
-    expect(screen.queryByText('Build me a flow for new leads')).toBeNull();
+    expect(screen.getByText('Show me what each role can do')).toBeTruthy();
+    expect(
+      screen.queryByText('Build a flow that alerts Slack on new leads'),
+    ).toBeNull();
   });
 
   it('keeps the general suggestions on a project page', () => {
     renderEmptyState({ onboarding: false, path: '/projects/p1/automations' });
 
-    expect(screen.getByText('Build me a flow for new leads')).toBeTruthy();
-    expect(screen.queryByText('What can an operator do?')).toBeNull();
+    expect(
+      screen.getByText('Build a flow that alerts Slack on new leads'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Show me what each role can do')).toBeNull();
   });
 });
 

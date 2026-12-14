@@ -4,7 +4,6 @@ import {
   AgentPageContext,
   ChatPersonalizationStatus,
   ModelChoice,
-  ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,7 +26,7 @@ import { ScrollButton } from '@/components/prompt-kit/scroll-button';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
-import { aiModelHooks } from '@/features/agents/ai-model/hooks';
+import { aiModelHooks, aiModelUtils } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
 import { useHasConversations } from '@/features/chat/lib/chat-conversations';
 import { chatDom } from '@/features/chat/lib/chat-dom';
@@ -682,16 +681,9 @@ function useModelGate({
     enabled: gated,
   });
   if (gated && isLoading) return 'loading';
-  if (gated && !isNil(options) && !hasAnyModel({ options })) return 'setup';
+  if (gated && !isNil(options) && !aiModelUtils.hasAnyModel({ options }))
+    return 'setup';
   return 'ready';
-}
-
-function hasAnyModel({ options }: { options: ModelOptions }): boolean {
-  return (
-    options.tiers.length > 0 ||
-    !isNil(options.credits) ||
-    options.keys.length > 0
-  );
 }
 
 // A build's plan is replayed across many messages; assign each build to the

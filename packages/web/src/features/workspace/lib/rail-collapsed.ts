@@ -123,7 +123,9 @@ function foldForDock() {
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
+  if (chat.open && !prev.open && chat.byDefault) {
+    update({ foldedForChat: false });
+  } else if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
     foldForDock();
   } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
     update({ foldedForChat: false });

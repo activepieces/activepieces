@@ -1,4 +1,4 @@
-import { isNil, isObject } from '@activepieces/core-utils';
+import { isNil, isObject, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { create } from 'zustand';
 
@@ -9,6 +9,7 @@ import { CHAT_ROUTE } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 import { parseHandle } from '@/lib/shell-handle';
 
+import { ChatArea, chatAutoOpen } from './chat-auto-open';
 import { chatLayoutUtils } from './chat-layout';
 import { layoutMove } from './layout-move';
 import { windowSizeHooks } from './window-size-hooks';
@@ -177,10 +178,13 @@ function createChatPanelStore() {
 
 function readSaved(): SavedChatPanel {
   const prefs = safeStorage.readJson({ area: 'local', key: STORAGE_KEY });
-  const open = readOpen();
-  if (!isObject(prefs)) return { ...DEFAULTS, open };
+  const view = safeStorage.readJson({ area: 'session', key: TAB_VIEW_KEY });
+  const open = isObject(view) && view.open === true;
+  const byDefault = isObject(view) && view.byDefault === true;
+  if (!isObject(prefs)) return { ...DEFAULTS, open, byDefault };
   return {
     open,
+    byDefault,
     mode: prefs.mode === 'right' ? 'right' : 'left',
     dockWidth:
       typeof prefs.dockWidth === 'number'
@@ -189,12 +193,7 @@ function readSaved(): SavedChatPanel {
   };
 }
 
-function readOpen(): boolean {
-  const view = safeStorage.readJson({ area: 'session', key: TAB_VIEW_KEY });
-  return isObject(view) && view.open === true;
-}
-
-function save({ open, mode, dockWidth }: SavedChatPanel) {
+function save({ open, byDefault, mode, dockWidth }: SavedChatPanel) {
   safeStorage.writeJson({
     area: 'local',
     key: STORAGE_KEY,
@@ -203,7 +202,7 @@ function save({ open, mode, dockWidth }: SavedChatPanel) {
   safeStorage.writeJson({
     area: 'session',
     key: TAB_VIEW_KEY,
-    value: { open },
+    value: { open, byDefault },
   });
 }
 
@@ -262,6 +261,73 @@ function keyFor({ base, owner }: { base: string; owner: string }): string {
   return `${base}:${owner}`;
 }
 
+function readClosedIn(owner: string): ChatArea[] {
+  return chatAutoOpen.parseClosedIn(
+    safeStorage.readJson({
+      area: 'local',
+      key: keyFor({ base: CLOSED_IN_KEY, owner }),
+    }),
+  );
+}
+
+function writeClosedIn(change: (closedIn: ChatArea[]) => ChatArea[]): void {
+  const owner = sessionOwner();
+  if (isNil(owner)) return;
+  safeStorage.writeJson({
+    area: 'local',
+    key: keyFor({ base: CLOSED_IN_KEY, owner }),
+    value: { closedIn: change(readClosedIn(owner)) },
+  });
+}
+
+async function applyDefault({
+  area,
+  railOpen,
+  canAnswer,
+}: {
+  area: ChatArea | null;
+  railOpen: boolean;
+  canAnswer: () => Promise<boolean>;
+}): Promise<void> {
+  currentArea = area;
+  const attempt = ++defaultAttempt;
+  if (windowSizeHooks.isPhone() || userOpened()) return;
+  const answers = await tryCatch(canAnswer);
+  const owner = sessionOwner();
+  if (attempt !== defaultAttempt || isNil(owner) || userOpened()) return;
+  if (layerOpen()) return;
+  const panel = useChatPanel.getState();
+  const open = chatAutoOpen.opensByDefault({
+    area,
+    closedIn: readClosedIn(owner),
+    canAnswer: answers.data === true,
+    viewportWidth: window.innerWidth,
+    railOpen,
+    dockWidth: panel.dockWidth,
+  });
+  if (open === panel.open) return;
+  panel.setDefaultOpen(open);
+  if (open) panel.announce(t('Chat opened beside the page.'));
+}
+
+function userOpened(): boolean {
+  const { open, byDefault } = useChatPanel.getState();
+  return open && !byDefault;
+}
+
+function layerOpen(): boolean {
+  return Array.from(document.querySelectorAll(LAYER_SELECTOR)).some(
+    (layer) => layer.closest(`#${chatLayoutUtils.PANEL_ID}`) === null,
+  );
+}
+
+function withCurrentArea(closedIn: ChatArea[]): ChatArea[] {
+  const area = currentArea;
+  return area === null || closedIn.includes(area)
+    ? closedIn
+    : [...closedIn, area];
+}
+
 function readAutoFollow(): boolean {
   return safeStorage.read({ area: 'local', key: AUTO_FOLLOW_KEY }) !== 'false';
 }
@@ -299,6 +365,8 @@ function syncWithSession(): void {
 }
 
 let router: ChatRouter | null = null;
+let currentArea: ChatArea | null = null;
+let defaultAttempt = 0;
 
 const STORAGE_KEY = 'chat-panel';
 const TAB_VIEW_KEY = 'chat:view';
@@ -307,11 +375,14 @@ const LAST_CONVERSATION_KEY = 'chat:last-conv';
 const TAB_LAST_PAGE_KEY = 'chat:last-page';
 const EXPANDED_STATE = 'chatExpanded';
 const AUTO_FOLLOW_KEY = 'chat:auto-follow';
+const CLOSED_IN_KEY = 'chat:closed-in';
+const LAYER_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 const SHEET_HASH = '#chat';
 const SHEET_STATE = 'chatSheet';
 
 const DEFAULTS: SavedChatPanel = {
   open: false,
+  byDefault: false,
   mode: 'left',
   dockWidth: chatLayoutUtils.DOCK_DEFAULT_WIDTH,
 };
@@ -324,6 +395,11 @@ const initChatPanel = (
     set(patch);
     save(get());
   };
+  const show = (open: boolean) =>
+    layoutMove.run({
+      waitForRoute: false,
+      update: () => update({ open, byDefault: false }),
+    });
   const setConversation = (
     patch: Pick<ChatPanelState, 'conversationId'> &
       Partial<Pick<ChatPanelState, 'newChatToken' | 'pendingPrompt'>>,
@@ -346,14 +422,17 @@ const initChatPanel = (
     pendingPrompt: undefined,
     setOpen: (open) => {
       if (open === get().open) return;
-      layoutMove.run({ waitForRoute: false, update: () => update({ open }) });
+      writeClosedIn((closedIn) => (open ? [] : withCurrentArea(closedIn)));
+      show(open);
     },
+    setDefaultOpen: (open) => update({ open, byDefault: true }),
+    closeAfterError: () => show(false),
     dock: (side) =>
       layoutMove.run({
         waitForRoute: false,
         update: () => {
           set({ docks: get().docks + 1 });
-          update({ open: true, mode: side });
+          update({ open: true, byDefault: false, mode: side });
         },
       }),
     setDockWidth: (width) =>
@@ -422,6 +501,7 @@ export const chatPanelUtils = {
   expand,
   collapse,
   startNewChat,
+  applyDefault,
   showOnFullPage,
   forgetConversation,
   followRouter,
@@ -464,6 +544,7 @@ type SetChatPanel = (patch: Partial<ChatPanelState>) => void;
 
 type SavedChatPanel = {
   open: boolean;
+  byDefault: boolean;
   mode: ChatPanelSide;
   dockWidth: number;
 };
@@ -480,6 +561,8 @@ type ChatPanelState = SavedChatPanel & {
   newChatToken: number;
   pendingPrompt?: string;
   setOpen: (open: boolean) => void;
+  setDefaultOpen: (open: boolean) => void;
+  closeAfterError: () => void;
   dock: (side: ChatPanelSide) => void;
   setDockWidth: (width: number) => void;
   newChat: (prompt?: string) => void;

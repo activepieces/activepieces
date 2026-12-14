@@ -94,13 +94,11 @@ function NarrowEmptyState({
 }) {
   const { data: user } = userHooks.useCurrentUser();
   const { pathname } = useLocation();
-  const onResource = RESOURCE_PAGES.some(
-    (pattern) => matchPath({ path: pattern, end: false }, pathname) !== null,
-  );
   const name = user?.firstName;
   const isAdmin = useIsPlatformAdmin();
-  const onAdminPage = isAdmin && adminPageUtils.match(pathname) !== null;
-  const suggestions = narrowSuggestions({ onResource, onAdminPage });
+  const suggestions = narrowSuggestions({
+    family: familyFor({ pathname, isAdmin }),
+  });
   return (
     <div className="flex h-full flex-col justify-end gap-3 px-3 pb-3 @chat-sm/chat:px-6">
       <p className="text-base font-semibold text-gray-12">
@@ -695,38 +693,88 @@ function resolveCards({
   }));
 }
 
-function narrowSuggestions({
-  onResource,
-  onAdminPage,
+function familyFor({
+  pathname,
+  isAdmin,
 }: {
-  onResource: boolean;
-  onAdminPage: boolean;
+  pathname: string;
+  isAdmin: boolean;
+}): SuggestionFamily {
+  if (isAdmin && adminPageUtils.match(pathname) !== null) return 'admin';
+  const page = FAMILY_PAGES.find(({ patterns }) =>
+    patterns.some((path) => matchPath({ path, end: true }, pathname) !== null),
+  );
+  return page?.family ?? 'flows';
+}
+
+function narrowSuggestions({
+  family,
+}: {
+  family: SuggestionFamily;
 }): Suggestion[] {
-  if (onAdminPage) {
-    return [
-      { text: t("Who hasn't signed in for 30 days?"), kind: 'ask' },
-      { text: t('Rename the Marketing project'), kind: 'ask' },
-      { text: t('What can an operator do?'), kind: 'ask' },
-    ];
+  switch (family) {
+    case 'admin':
+      return [
+        { text: t('Show me users inactive for 30 days'), kind: 'ask' },
+        { text: t('Show me the projects with the most flows'), kind: 'ask' },
+        { text: t('Show me what each role can do'), kind: 'ask' },
+      ];
+    case 'agents':
+      return [
+        {
+          text: t('Create an agent that answers support emails'),
+          kind: 'build',
+        },
+        { text: t('Create an agent that summarizes meetings'), kind: 'build' },
+        {
+          text: t('Create an agent that drafts weekly reports'),
+          kind: 'build',
+        },
+      ];
+    case 'flow':
+      return [
+        { text: t('Explain what this flow does'), kind: 'ask' },
+        { text: t('Add a step that posts to Slack'), kind: 'build' },
+        { text: t('Find out why the last run failed'), kind: 'ask' },
+      ];
+    case 'table':
+      return [
+        { text: t('Summarize this table'), kind: 'ask' },
+        { text: t('Find duplicate rows in this table'), kind: 'ask' },
+        { text: t('Explain what I can do on this page'), kind: 'ask' },
+      ];
+    case 'flows':
+      return [
+        {
+          text: t('Build a flow that alerts Slack on new leads'),
+          kind: 'build',
+        },
+        {
+          text: t('Build a flow that saves attachments to Drive'),
+          kind: 'build',
+        },
+        {
+          text: t('Build a flow that sends a daily sales summary'),
+          kind: 'build',
+        },
+      ];
   }
-  const general: Suggestion[] = [
-    { text: t('Build me a flow for new leads'), kind: 'build' },
-    { text: t('Which flows saved the most time this month?'), kind: 'ask' },
-    { text: t('Why did my last run fail?'), kind: 'ask' },
-  ];
-  const all: Suggestion[] = onResource
-    ? [{ text: t('What can I do on this page?'), kind: 'ask' }, ...general]
-    : general;
-  return all.slice(0, NARROW_SUGGESTION_COUNT);
 }
 
 const COLLAPSED_CARD_COUNT = 4;
-const NARROW_SUGGESTION_COUNT = 3;
 const CARD_STAGGER_S = 0.03;
 
-const RESOURCE_PAGES = [
-  `/projects/:projectId${routesThatRequireProjectId.singleFlow}`,
-  `/projects/:projectId${routesThatRequireProjectId.singleTable}`,
+const FAMILY_PAGES: { family: SuggestionFamily; patterns: string[] }[] = [
+  {
+    family: 'flow',
+    patterns: [`/projects/:projectId${routesThatRequireProjectId.singleFlow}`],
+  },
+  {
+    family: 'table',
+    patterns: [`/projects/:projectId${routesThatRequireProjectId.singleTable}`],
+  },
+  { family: 'agents', patterns: ['/agents', '/projects/:projectId/agents'] },
 ];
 
 type Suggestion = { text: string; kind: 'build' | 'ask' };
+type SuggestionFamily = 'admin' | 'agents' | 'flow' | 'table' | 'flows';

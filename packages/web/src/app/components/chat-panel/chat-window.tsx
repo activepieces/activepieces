@@ -10,9 +10,12 @@ import {
 } from 'react';
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
+import { queryClient } from '@/app/query-client';
+import { aiModelUtils } from '@/features/agents/ai-model/hooks';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { ChatDropZoneProvider } from '@/features/chat/lib/chat-drop-zone';
 import { chatScrollAnchor } from '@/features/chat/lib/chat-scroll-anchor';
+import { chatAutoOpen } from '@/features/workspace/lib/chat-auto-open';
 import {
   ChatWidth,
   chatLayoutUtils,
@@ -24,6 +27,7 @@ import {
 import { useRailOpen } from '@/features/workspace/lib/rail-collapsed';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
+import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
@@ -43,7 +47,7 @@ function useCardWidth(): number {
   return chatLayoutUtils.cardInnerWidth({
     viewportWidth,
     railOpen,
-    chrome: builder ? BUILDER_CARD_CHROME : undefined,
+    chrome: builder ? chatLayoutUtils.BUILDER_CARD_CHROME : undefined,
   });
 }
 
@@ -423,11 +427,28 @@ function stateObject(state: unknown): Record<string, unknown> {
 function ChatRouterBinding() {
   const navigate = useNavigate();
   const location = useLocation();
-  const fullPage = useShellHandle().chat === 'full';
-  const latest = useRef({ location, fullPage });
-  latest.current = { location, fullPage };
+  const handle = useShellHandle();
+  const railOpen = useRailOpen();
+  const projectId = useSessionProjectId();
+  const fullPage = handle.chat === 'full';
+  const latest = useRef({ location, fullPage, handle, railOpen, projectId });
+  latest.current = { location, fullPage, handle, railOpen, projectId };
 
   useLayoutEffect(() => chatPanelUtils.routeCommitted(), [location.key]);
+
+  useEffect(() => {
+    const current = latest.current;
+    chatPanelUtils
+      .applyDefault({
+        area: chatAutoOpen.areaFor({
+          pathname: location.pathname,
+          handle: current.handle,
+        }),
+        railOpen: current.railOpen,
+        canAnswer: () => chatCanAnswer(current.projectId),
+      })
+      .catch(() => undefined);
+  }, [location.pathname]);
 
   useEffect(
     () =>
@@ -448,6 +469,16 @@ function ChatRouterBinding() {
   return null;
 }
 
+async function chatCanAnswer(projectId: string | null): Promise<boolean> {
+  const options = await queryClient.ensureQueryData(
+    aiModelUtils.modelOptionsQuery({
+      projectId: projectId ?? undefined,
+      surface: 'chat',
+    }),
+  );
+  return aiModelUtils.hasAnyModel({ options });
+}
+
 function useComposerFocus({
   panelRef,
   visible,
@@ -463,6 +494,7 @@ function useComposerFocus({
     wasVisible.current = visible;
     const panel = panelRef.current;
     if (visible) {
+      if (useChatPanel.getState().byDefault) return;
       const active = document.activeElement;
       returnTo.current =
         active instanceof HTMLElement && active !== document.body
@@ -514,5 +546,4 @@ function focusComposerWhenReady(panel: HTMLElement): (() => void) | undefined {
 const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
-const BUILDER_CARD_CHROME = 14;
 let pendingCapture: string | null = null;

@@ -177,7 +177,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                       <ChatPanelError
                         onRetry={resetErrorBoundary}
                         onClose={() => {
-                          useChatPanel.getState().setOpen(false);
+                          useChatPanel.getState().closeAfterError();
                           resetErrorBoundary();
                         }}
                       />
