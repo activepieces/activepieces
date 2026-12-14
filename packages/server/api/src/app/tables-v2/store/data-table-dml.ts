@@ -98,12 +98,15 @@ async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Pr
     return rows.map((row) => row.id)
 }
 
-async function clearRows({ manager, tableId }: DataTableParams): Promise<number> {
+async function clearRows({ manager, tableId }: DataTableParams): Promise<ClearRowsResult> {
     await setLockTimeout({ manager, timeout: TRUNCATE_LOCK_TIMEOUT })
     const recordCount = await lockRecordCount({ manager, tableId })
+    if (isNil(recordCount)) {
+        return { outcome: ClearRowsOutcome.TABLE_NOT_FOUND }
+    }
     await manager.query(`TRUNCATE ${sqlNames.dataTable(tableId)}`)
     await manager.query('UPDATE "table_v2" SET "recordCount" = 0 WHERE "id" = $1', [tableId])
-    return recordCount ?? 0
+    return { outcome: ClearRowsOutcome.CLEARED, deletedCount: recordCount }
 }
 
 async function recountRecords({ manager, tableId }: DataTableParams): Promise<RecountResult | null> {
@@ -212,6 +215,15 @@ export enum RecordCountIncrease {
     INCREASED = 'INCREASED',
     TABLE_NOT_FOUND = 'TABLE_NOT_FOUND',
 }
+
+export enum ClearRowsOutcome {
+    CLEARED = 'CLEARED',
+    TABLE_NOT_FOUND = 'TABLE_NOT_FOUND',
+}
+
+export type ClearRowsResult =
+    | { outcome: ClearRowsOutcome.CLEARED, deletedCount: number }
+    | { outcome: ClearRowsOutcome.TABLE_NOT_FOUND }
 
 type DataField = {
     id: string
