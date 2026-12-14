@@ -12,6 +12,7 @@ import { useState } from 'react';
 
 import { RightSideBarType } from '@/app/builder/types';
 import { LoadingSpinner } from '@/components/custom/spinner';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -151,16 +152,19 @@ const PublishFlowReminderWidget = () => {
     isPublishing,
     isSaving,
   });
+  const message = showLoading ? loadingText : t('You have unpublished changes');
   return (
-    <LargeWidgetWrapper>
+    <LargeWidgetWrapper containerClassName="flex-nowrap">
       <div className="flex min-w-0 items-center gap-2">
         <Info className="size-5 shrink-0" />
-        {showLoading ? loadingText : t('You have unpublished changes')}
+        <TextWithTooltip tooltipMessage={message}>
+          <span className="truncate">{message}</span>
+        </TextWithTooltip>
       </div>
       {showLoading ? (
         <LoadingSpinner className="size-5 stroke-gray-12" />
       ) : (
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-2">
           {!isNil(flow.publishedVersionId) && !isSaving && (
             <Button
               size="sm"

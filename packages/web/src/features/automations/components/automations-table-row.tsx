@@ -55,6 +55,7 @@ import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-
 import { FlowStatusToggle } from '@/features/flows/components/flow-status-toggle';
 import { ShareTemplateDialog } from '@/features/flows/components/share-template-dialog';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
 import { TreeItem } from '../lib/types';
@@ -117,6 +118,7 @@ export const AutomationsTableRow = ({
   onLoadMore,
 }: AutomationsTableRowProps) => {
   const { embedState } = useEmbedding();
+  const fit = automationsColumns.fit(useChatPanel((state) => state.open));
   const [isMoveOpen, setIsMoveOpen] = useState(false);
   const [moveFolderId, setMoveFolderId] = useState('');
   const [isCreateTooltipOpen, setIsCreateTooltipOpen] = useState(false);
@@ -201,7 +203,7 @@ export const AutomationsTableRow = ({
           </TextWithTooltip>
         </div>
       </div>
-      <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center">
+      <div className={cn('w-[230px] shrink-0 px-2 items-center', fit.details)}>
         <RowItemDetails item={item} />
       </div>
       <div className="w-[200px] shrink-0 px-2 flex items-center">
@@ -213,7 +215,12 @@ export const AutomationsTableRow = ({
         )}
       </div>
       {!embedState.isEmbedded && (
-        <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center overflow-hidden">
+        <div
+          className={cn(
+            'w-[250px] shrink-0 px-2 items-center overflow-hidden',
+            fit.owner,
+          )}
+        >
           <RowItemOwner item={item} />
         </div>
       )}
@@ -497,3 +504,14 @@ function isAgentItem(
 ): item is Omit<TreeItem, 'data'> & { data: AgentSummary } {
   return item.type === 'agent';
 }
+
+function columnFit(dockOpen: boolean): { details: string; owner: string } {
+  return dockOpen
+    ? {
+        details: 'hidden @min-[1200px]/automations:flex',
+        owner: 'hidden @min-[970px]/automations:flex',
+      }
+    : { details: 'flex', owner: 'flex' };
+}
+
+export const automationsColumns = { fit: columnFit };

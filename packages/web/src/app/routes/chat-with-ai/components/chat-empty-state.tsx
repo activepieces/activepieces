@@ -14,7 +14,6 @@ import {
 import { matchPath, useLocation } from 'react-router-dom';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
   Empty,
@@ -113,11 +112,9 @@ function NarrowEmptyState({
               key={text}
               variant="ghost"
               onClick={() => (kind === 'build' ? onFill(text) : onSend(text))}
-              className="h-auto max-w-full justify-start rounded-full border px-3 py-1.5 text-gray-11 hover:bg-gray-3 active:bg-gray-4"
+              className="h-auto max-w-full justify-start whitespace-normal rounded-2xl border px-3 py-1.5 text-left text-gray-11 hover:bg-gray-3 active:bg-gray-4"
             >
-              <TextWithTooltip tooltipMessage={text}>
-                <span className="min-w-0">{text}</span>
-              </TextWithTooltip>
+              {text}
             </Button>
           );
         })}
@@ -702,7 +699,7 @@ function familyFor({
 }): SuggestionFamily {
   if (isAdmin && adminPageUtils.match(pathname) !== null) return 'admin';
   const page = FAMILY_PAGES.find(({ patterns }) =>
-    patterns.some((path) => matchPath({ path, end: true }, pathname) !== null),
+    patterns.some((path) => matchPath({ path, end: false }, pathname) !== null),
   );
   return page?.family ?? 'flows';
 }
@@ -767,7 +764,10 @@ const CARD_STAGGER_S = 0.03;
 const FAMILY_PAGES: { family: SuggestionFamily; patterns: string[] }[] = [
   {
     family: 'flow',
-    patterns: [`/projects/:projectId${routesThatRequireProjectId.singleFlow}`],
+    patterns: [
+      `/projects/:projectId${routesThatRequireProjectId.singleFlow}`,
+      `/projects/:projectId${routesThatRequireProjectId.singleRun}`,
+    ],
   },
   {
     family: 'table',

@@ -196,6 +196,17 @@ function AppHeader() {
       </SidebarMenu>
       <CollapsedOnlyRow>
         <SidebarMenuButton
+          tooltip={t('Open sidebar')}
+          aria-label={t('Open sidebar')}
+          aria-expanded={false}
+          className="text-gray-11"
+          onClick={toggleSidebar}
+        >
+          <PanelLeftOpen />
+        </SidebarMenuButton>
+      </CollapsedOnlyRow>
+      <CollapsedOnlyRow>
+        <SidebarMenuButton
           tooltip={t('Search')}
           aria-label={t('Search')}
           className="text-gray-11"

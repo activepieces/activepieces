@@ -1440,6 +1440,7 @@
   "Build a flow that saves attachments to Drive": "Build a flow that saves attachments to Drive",
   "Build a flow that sends a daily sales summary": "Build a flow that sends a daily sales summary",
   "Chat opened beside the page.": "Chat opened beside the page.",
+  "Chat closed.": "Chat closed.",
   "Sends when the reply ends": "Sends when the reply ends",
   "Cancel queued message": "Cancel queued message",
   "One message is already waiting. Cancel it to change it.": "One message is already waiting. Cancel it to change it.",

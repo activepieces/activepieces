@@ -261,6 +261,11 @@ function keyFor({ base, owner }: { base: string; owner: string }): string {
   return `${base}:${owner}`;
 }
 
+function userKey(base: string): string | null {
+  const owner = sessionOwner();
+  return isNil(owner) ? null : keyFor({ base, owner });
+}
+
 function readClosedIn(owner: string): ChatArea[] {
   return chatAutoOpen.parseClosedIn(
     safeStorage.readJson({
@@ -305,9 +310,22 @@ async function applyDefault({
     railOpen,
     dockWidth: panel.dockWidth,
   });
-  if (open === panel.open) return;
+  if (open === panel.open || (open && autoClosedThisLoad)) return;
+  if (!open) autoClosedThisLoad = true;
   panel.setDefaultOpen(open);
-  if (open) panel.announce(t('Chat opened beside the page.'));
+  if (open && !announcedThisLoad) {
+    announcedThisLoad = true;
+    panel.announce(t('Chat opened beside the page.'));
+  }
+}
+
+function userOpens(): void {
+  autoClosedThisLoad = false;
+  writeClosedIn(() => []);
+}
+
+function recordClose(): void {
+  if (!windowSizeHooks.isPhone()) writeClosedIn(withCurrentArea);
 }
 
 function userOpened(): boolean {
@@ -317,7 +335,9 @@ function userOpened(): boolean {
 
 function layerOpen(): boolean {
   return Array.from(document.querySelectorAll(LAYER_SELECTOR)).some(
-    (layer) => layer.closest(`#${chatLayoutUtils.PANEL_ID}`) === null,
+    (layer) =>
+      layer.getAttribute('data-state') !== 'closed' &&
+      layer.closest(`#${chatLayoutUtils.PANEL_ID}`) === null,
   );
 }
 
@@ -345,6 +365,7 @@ function syncWithSession(): void {
   const owner = sessionOwner();
   const previous = useChatPanel.getState().owner;
   if (owner === previous) return;
+  autoClosedThisLoad = false;
   if (!isNil(previous) && isNil(authenticationSession.getToken())) {
     safeStorage.remove({
       area: 'session',
@@ -367,6 +388,8 @@ function syncWithSession(): void {
 let router: ChatRouter | null = null;
 let currentArea: ChatArea | null = null;
 let defaultAttempt = 0;
+let autoClosedThisLoad = false;
+let announcedThisLoad = false;
 
 const STORAGE_KEY = 'chat-panel';
 const TAB_VIEW_KEY = 'chat:view';
@@ -421,20 +444,34 @@ const initChatPanel = (
     newChatToken: 0,
     pendingPrompt: undefined,
     setOpen: (open) => {
-      if (open === get().open) return;
-      writeClosedIn((closedIn) => (open ? [] : withCurrentArea(closedIn)));
+      if (open) userOpens();
+      if (open === get().open) {
+        if (open && get().byDefault) update({ byDefault: false });
+        return;
+      }
+      if (!open) recordClose();
       show(open);
     },
     setDefaultOpen: (open) => update({ open, byDefault: true }),
-    closeAfterError: () => show(false),
-    dock: (side) =>
+    claim: () => {
+      if (!get().open || !get().byDefault) return;
+      userOpens();
+      update({ byDefault: false });
+    },
+    closeAfterError: () => {
+      recordClose();
+      show(false);
+    },
+    dock: (side) => {
+      userOpens();
       layoutMove.run({
         waitForRoute: false,
         update: () => {
           set({ docks: get().docks + 1 });
           update({ open: true, byDefault: false, mode: side });
         },
-      }),
+      });
+    },
     setDockWidth: (width) =>
       update({ dockWidth: chatLayoutUtils.dockWidthFor(width) }),
     newChat: (prompt) => {
@@ -502,6 +539,7 @@ export const chatPanelUtils = {
   collapse,
   startNewChat,
   applyDefault,
+  userKey,
   showOnFullPage,
   forgetConversation,
   followRouter,
@@ -562,6 +600,7 @@ type ChatPanelState = SavedChatPanel & {
   pendingPrompt?: string;
   setOpen: (open: boolean) => void;
   setDefaultOpen: (open: boolean) => void;
+  claim: () => void;
   closeAfterError: () => void;
   dock: (side: ChatPanelSide) => void;
   setDockWidth: (width: number) => void;

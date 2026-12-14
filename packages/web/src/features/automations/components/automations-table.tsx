@@ -21,12 +21,16 @@ import {
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { cn } from '@/lib/utils';
 
 import { AutomationsSort, SelectedItemsMap, TreeItem } from '../lib/types';
 import { groupTreeItemsByFolder, nextSort } from '../lib/utils';
 
-import { AutomationsTableRow } from './automations-table-row';
+import {
+  AutomationsTableRow,
+  automationsColumns,
+} from './automations-table-row';
 import { CreateInFolderKind } from './create-new-menu';
 
 type AutomationsTableProps = {
@@ -74,6 +78,7 @@ function AutomationsSkeletonRow({
   indent?: number;
   isEmbedded: boolean;
 }) {
+  const fit = automationsColumns.fit(useChatPanel((state) => state.open));
   return (
     <div className="flex items-center py-2.5 border-b">
       <div className="w-10 shrink-0" />
@@ -84,14 +89,14 @@ function AutomationsSkeletonRow({
       >
         <Skeleton className="h-4 w-48" />
       </div>
-      <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center">
+      <div className={cn('w-[230px] shrink-0 px-2 items-center', fit.details)}>
         <Skeleton className="h-4 w-24" />
       </div>
       <div className="w-[200px] shrink-0 px-2 flex items-center">
         <Skeleton className="h-4 w-28" />
       </div>
       {!isEmbedded && (
-        <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center">
+        <div className={cn('w-[250px] shrink-0 px-2 items-center', fit.owner)}>
           <Skeleton className="h-4 w-32" />
         </div>
       )}
@@ -138,12 +143,22 @@ export const AutomationsTable = ({
   onSortChange,
 }: AutomationsTableProps) => {
   const { embedState } = useEmbedding();
+  const dockOpen = useChatPanel((state) => state.open);
+  const fit = automationsColumns.fit(dockOpen);
   const groups = groupTreeItemsByFolder(items);
   const SortIcon = sortIcons[sort];
 
   return (
     <div className="@container/automations overflow-x-auto">
-      <div className="min-w-[720px]">
+      <div
+        className={
+          dockOpen
+            ? 'min-w-[720px]'
+            : embedState.isEmbedded
+            ? 'min-w-[950px]'
+            : 'min-w-[1200px]'
+        }
+      >
         <div className="flex items-center h-8 text-xs border-b font-medium text-gray-12 bg-gray-3/50">
           <div className="w-10 shrink-0 pl-4 pr-1">
             <Checkbox
@@ -172,7 +187,12 @@ export const AutomationsTable = ({
             </button>
           </div>
 
-          <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center gap-1.5">
+          <div
+            className={cn(
+              'w-[230px] shrink-0 px-2 items-center gap-1.5',
+              fit.details,
+            )}
+          >
             <Info className="h-3.5 w-3.5" />
             {t('Details')}
           </div>
@@ -182,7 +202,12 @@ export const AutomationsTable = ({
             {t('Last modified')}
           </div>
           {!embedState.isEmbedded && (
-            <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center gap-1.5">
+            <div
+              className={cn(
+                'w-[250px] shrink-0 px-2 items-center gap-1.5',
+                fit.owner,
+              )}
+            >
               <User className="h-3.5 w-3.5" />
               {t('Owner')}
             </div>

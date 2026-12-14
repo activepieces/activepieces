@@ -157,7 +157,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
       asChild
       isActive={isRowHighlighted}
       tooltip={collapsedTooltip}
-      className={cn(hasSubItems && 'pr-8')}
+      className={cn(hasSubItems && 'pr-8 group-data-[collapsible=icon]:pr-2!')}
     >
       <Link
         to={keepSearchWithinSection(item.to)}

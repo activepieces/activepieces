@@ -113,6 +113,7 @@ const AgentsPage = () => {
 const AgentsPageContent = () => {
   const [search, setSearch] = useState('');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const dockOpen = useChatPanel((state) => state.open);
   const [sort, setSort] = useState<AgentListSort>(AgentListSort.UPDATED);
   const [prompt, setPrompt] = useState('');
   const [viewProjectId, setViewProjectId] = useState<string>(ALL_PROJECTS);
@@ -479,7 +480,7 @@ const AgentsPageContent = () => {
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-6 @min-[40rem]/agents:grid-cols-2 @min-[55rem]/agents:grid-cols-3">
+            <div className={agentGridClass(dockOpen)}>
               {[0, 1, 2].map((index) => (
                 <Skeleton key={index} className="h-[151px] rounded-xl" />
               ))}
@@ -504,7 +505,7 @@ const AgentsPageContent = () => {
               onOpen={openAgent}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 @min-[40rem]/agents:grid-cols-2 @min-[55rem]/agents:grid-cols-3">
+            <div className={agentGridClass(dockOpen)}>
               {agents.map((agent: AgentSummary) => (
                 <AgentCard
                   key={agent.id}
@@ -565,5 +566,14 @@ type TemplateStarter = {
   dot: string;
   prompt: string;
 };
+
+function agentGridClass(dockOpen: boolean): string {
+  return cn(
+    'grid grid-cols-1 gap-6',
+    dockOpen
+      ? '@min-[40rem]/agents:grid-cols-2 @min-[62.5rem]/agents:grid-cols-3'
+      : 'md:grid-cols-2 xl:grid-cols-3',
+  );
+}
 
 export { AgentsPage };

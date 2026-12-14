@@ -1,4 +1,4 @@
-import { isObject } from '@activepieces/core-utils';
+import { isObject, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import {
   Suspense,
@@ -173,7 +173,7 @@ export function ChatPanel({
 
   const dragAt = (event: React.PointerEvent<HTMLDivElement>): DockDrag => {
     const card = panelRef.current?.parentElement?.getBoundingClientRect();
-    if (!card) return { width, closes: false };
+    if (!card) return { width, overshoot: 0, closes: false };
     return chatLayoutUtils.dragOutcome({
       rawWidth:
         side === 'left'
@@ -230,6 +230,8 @@ export function ChatPanel({
         aria-modal={phone && sheetOpen ? true : undefined}
         inert={!visible}
         onPointerDown={phone ? swipe.onPointerDown : undefined}
+        onPointerDownCapture={claimPanel}
+        onKeyDownCapture={claimPanel}
         style={
           phone
             ? { bottom: keyboardInset }
@@ -256,7 +258,16 @@ export function ChatPanel({
         <FollowAlongController chatVisible={visible} />
         <ChatAnnouncer />
         <div
-          style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
+          style={
+            phone
+              ? undefined
+              : {
+                  width: full ? '100%' : `${width}px`,
+                  translate: drag?.overshoot
+                    ? `${side === 'left' ? -drag.overshoot : drag.overshoot}px`
+                    : undefined,
+                }
+          }
           className={cn(
             '@container/chat flex flex-col transition-opacity duration-(--dur-fast) ease-(--ease-ap-out)',
             drag?.closes && 'opacity-40',
@@ -287,7 +298,7 @@ export function ChatPanel({
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
               cancelOnEscape(event);
-              setDrag({ width, closes: false });
+              setDrag({ width, overshoot: 0, closes: false });
             }}
             onPointerMove={(event) => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -301,6 +312,7 @@ export function ChatPanel({
               setDrag(null);
               if (outcome.closes) {
                 useChatPanel.getState().setOpen(false);
+                useChatPanel.getState().announce(t('Chat closed.'));
                 return;
               }
               useChatPanel.getState().setDockWidth(outcome.width);
@@ -480,13 +492,26 @@ function ChatRouterBinding() {
 }
 
 async function chatCanAnswer(projectId: string | null): Promise<boolean> {
-  const options = await queryClient.ensureQueryData(
-    aiModelUtils.modelOptionsQuery({
-      projectId: projectId ?? undefined,
-      surface: 'chat',
+  const key = projectId ?? '';
+  if (failedModelChecks.has(key)) return false;
+  const options = await tryCatch(() =>
+    queryClient.ensureQueryData({
+      ...aiModelUtils.modelOptionsQuery({
+        projectId: projectId ?? undefined,
+        surface: 'chat',
+      }),
+      revalidateIfStale: true,
     }),
   );
-  return aiModelUtils.hasAnyModel({ options });
+  if (options.error) {
+    failedModelChecks.add(key);
+    return false;
+  }
+  return aiModelUtils.hasAnyModel({ options: options.data });
+}
+
+function claimPanel(): void {
+  useChatPanel.getState().claim();
 }
 
 function useComposerFocus({
@@ -557,3 +582,4 @@ const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 let pendingCapture: string | null = null;
+const failedModelChecks = new Set<string>();

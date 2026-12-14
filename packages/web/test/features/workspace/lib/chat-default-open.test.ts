@@ -61,4 +61,45 @@ describe('side chat open by default, remembered per user', () => {
     await visit('agents');
     expect(useChatPanel.getState().open).toBe(true);
   });
+
+  it('records a close from the error screen and resets on dock', async () => {
+    signIn('alice');
+    await visit('flows');
+    useChatPanel.getState().closeAfterError();
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(false);
+
+    useChatPanel.getState().dock('right');
+    useChatPanel.setState({ open: false, byDefault: false });
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+  });
+
+  it('keeps an auto-opened chat once the user uses it', async () => {
+    signIn('alice');
+    window.innerWidth = 1366;
+    await visit('flows');
+    useChatPanel.getState().claim();
+    await visit('admin');
+    expect(useChatPanel.getState()).toMatchObject({
+      open: true,
+      byDefault: false,
+    });
+  });
+
+  it('changes at most once per load when pages do not fit', async () => {
+    signIn('alice');
+    window.innerWidth = 1366;
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+    await visit('admin');
+    expect(useChatPanel.getState().open).toBe(false);
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(false);
+
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().setDefaultOpen(false);
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+  });
 });

@@ -9,13 +9,13 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
 
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { railUtils } from '@/features/workspace/lib/rail-collapsed';
+import { authenticationSession } from '@/lib/authentication-session';
 
 const pathname = '/projects/p1/flows';
 const base = {
   state: {
     preference: false,
     foldedForChat: false,
-    openWithChat: false,
     openedOn: null,
   },
   pathname,
@@ -58,7 +58,6 @@ describe('folding the rail for the dock', () => {
     railUtils.store.setState({
       preference: false,
       foldedForChat: false,
-      openWithChat: false,
       openedOn: null,
     });
   });
@@ -72,11 +71,17 @@ describe('folding the rail for the dock', () => {
   it('keeps the rail open once the user expands it beside the chat', () => {
     window.innerWidth = 1440;
     useChatPanel.getState().setOpen(true);
-    railUtils.store.setState({ foldedForChat: false, openWithChat: true });
+    vi.spyOn(authenticationSession, 'getCurrentUserId').mockReturnValue('u1');
+    vi.spyOn(authenticationSession, 'getPlatformId').mockReturnValue('p1');
+    railUtils.store.setState({ foldedForChat: false });
+    sessionStorage.setItem('primary-rail-open-with-chat:p1:u1', 'true');
     useChatPanel.getState().setOpen(false);
     useChatPanel.getState().setDefaultOpen(true);
     expect(railUtils.store.getState().foldedForChat).toBe(false);
     expect(railUtils.railOpenWithDock(true)).toBe(true);
+
+    vi.spyOn(authenticationSession, 'getCurrentUserId').mockReturnValue('u2');
+    expect(railUtils.railOpenWithDock(true)).toBe(false);
   });
 
   it.each([800, 1440, 1920])('folds when the chat docks at %ipx', (width) => {

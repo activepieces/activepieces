@@ -80,6 +80,10 @@ function dragOutcome({
 }): DockDrag {
   return {
     width: shownDockWidth({ savedWidth: rawWidth, cardWidth }),
+    overshoot: Math.round(
+      Math.min(Math.max(DOCK_MIN_WIDTH - rawWidth, 0), CLOSE_SNAP_WIDTH * 2) /
+        2,
+    ),
     closes: rawWidth < DOCK_MIN_WIDTH - CLOSE_SNAP_WIDTH,
   };
 }
@@ -168,7 +172,7 @@ export { chatLayoutUtils, MOTION };
 
 type CubicBezier = [number, number, number, number];
 
-export type DockDrag = { width: number; closes: boolean };
+export type DockDrag = { width: number; overshoot: number; closes: boolean };
 export type ChatWidth = ChatPanelSide | 'sheet' | 'full' | 'closed';
 type ToastPlacement = {
   position: NonNullable<ToasterProps['position']>;
