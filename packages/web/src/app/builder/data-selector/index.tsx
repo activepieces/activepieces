@@ -450,7 +450,15 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
         <Tabs
           key={defaultTab}
           value={activeTab}
-          onValueChange={(value) => setActiveTab(toDataSelectorTab(value))}
+          onValueChange={(value) =>
+            setActiveTab(
+              dataSelectorUtils.pickOrDefault({
+                value,
+                options: DATA_SELECTOR_TABS,
+                fallback: defaultTab,
+              }),
+            )
+          }
           className="h-full flex flex-col gap-0"
         >
           <TabsList
@@ -542,10 +550,6 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
     </div>
   );
 };
-
-function toDataSelectorTab(value: string): DataSelectorTab {
-  return DATA_SELECTOR_TABS.find((tab) => tab === value) ?? 'data';
-}
 
 DataSelector.displayName = 'DataSelector';
 

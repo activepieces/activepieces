@@ -95,6 +95,10 @@ describe('FunctionSearchPopover Enter key', () => {
     { query: 'api', inserted: 'nothing' },
     { query: 'items', inserted: 'nothing' },
     { query: 'tr', inserted: 'trim' },
+    { query: 'add', inserted: 'add' },
+    { query: 'and', inserted: 'and' },
+    { query: 'not', inserted: 'not' },
+    { query: 'count', inserted: 'count' },
   ])('typing /$query then Enter inserts $inserted', ({ query, inserted }) => {
     const onSelect = vi.fn();
     renderPopover({ query, onSelect });

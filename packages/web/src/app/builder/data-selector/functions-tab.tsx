@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useBuilderStateContext } from '../builder-hooks';
 
 import { NoSearchResults } from './no-search-results';
+import { dataSelectorUtils } from './utils';
 
 const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
   const functionInsertTarget = useBuilderStateContext(
@@ -66,14 +67,22 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
           role="combobox"
           aria-expanded={groups.length > 0}
           aria-autocomplete="list"
-          aria-controls={navigation.listId}
+          aria-controls={groups.length > 0 ? navigation.listId : undefined}
           aria-activedescendant={navigation.activeOptionId}
         />
       </div>
       <div className="px-5">
         <Tabs
           value={category}
-          onValueChange={(value) => setCategory(toCategoryFilter(value))}
+          onValueChange={(value) =>
+            setCategory(
+              dataSelectorUtils.pickOrDefault<CategoryFilter>({
+                value,
+                options: CATEGORY_FILTERS,
+                fallback: 'all',
+              }),
+            )
+          }
         >
           <TabsList size="sm">
             {CATEGORY_FILTERS.map((filter) => (
@@ -103,10 +112,6 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
     </div>
   );
 };
-
-function toCategoryFilter(value: string): CategoryFilter {
-  return CATEGORY_FILTERS.find((filter) => filter === value) ?? 'all';
-}
 
 const CATEGORY_FILTERS: CategoryFilter[] = [
   'all',

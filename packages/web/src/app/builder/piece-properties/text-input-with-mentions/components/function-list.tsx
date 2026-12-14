@@ -86,18 +86,16 @@ export function FunctionList({
           </div>
         ))}
       </div>
-      {activeFunction &&
-        cardAnchor &&
-        cardLeft({ anchor: cardAnchor }) !== null && (
-          <FunctionTooltipCard
-            fnDef={activeFunction}
-            errorMessage={null}
-            centered={true}
-            anchorTop={cardAnchor.top}
-            anchorBottom={cardAnchor.bottom}
-            anchorLeft={cardLeft({ anchor: cardAnchor }) ?? 0}
-          />
-        )}
+      {activeFunction && cardAnchor && (
+        <FunctionTooltipCard
+          fnDef={activeFunction}
+          errorMessage={null}
+          centered={true}
+          anchorTop={cardAnchor.top}
+          anchorBottom={cardAnchor.bottom}
+          anchorLeft={cardLeft({ anchor: cardAnchor })}
+        />
+      )}
     </>
   );
 }
@@ -138,7 +136,10 @@ export function useFunctionListNavigation({
       `[data-idx="${index}"]`,
     );
     row?.scrollIntoView({ block: 'nearest' });
-    activate({ index, anchor: row?.getBoundingClientRect() ?? null });
+    activate({ index, anchor: current.anchor });
+    requestAnimationFrame(() =>
+      activate({ index, anchor: row?.getBoundingClientRect() ?? null }),
+    );
   };
 
   const hideCard = () => {
@@ -189,24 +190,28 @@ function search({ query, category }: SearchParams): FunctionGroup[] {
   const inCategory = AP_FUNCTIONS.filter(
     (fn) => category === 'all' || fn.category === category,
   );
-  const nameMatches = inCategory.filter((fn) =>
-    fn.name.toLowerCase().includes(normalized),
-  );
-  const descriptionMatches =
-    normalized.length >= DESCRIPTION_SEARCH_MIN_LENGTH
-      ? inCategory.filter(
-          (fn) =>
-            !nameMatches.includes(fn) &&
-            fn.description.toLowerCase().includes(normalized),
-        )
-      : [];
-  const matches = [...nameMatches, ...descriptionMatches];
-  return categories()
-    .map((groupCategory) => ({
-      category: groupCategory,
-      functions: matches.filter((fn) => fn.category === groupCategory),
-    }))
-    .filter((group) => group.functions.length > 0);
+  const matches = inCategory
+    .map((fn) => ({ fn, rank: matchRank({ fn, query: normalized }) }))
+    .filter(({ rank }) => rank !== null)
+    .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+    .map(({ fn }) => fn);
+  const groupOrder = [...new Set(matches.map((fn) => fn.category))];
+  return groupOrder.map((groupCategory) => ({
+    category: groupCategory,
+    functions: matches.filter((fn) => fn.category === groupCategory),
+  }));
+}
+
+function matchRank({ fn, query }: { fn: ApFunction; query: string }) {
+  const name = fn.name.toLowerCase();
+  if (name === query) return 0;
+  if (name.startsWith(query)) return 1;
+  if (name.includes(query)) return 2;
+  const searchesDescription = query.length >= DESCRIPTION_SEARCH_MIN_LENGTH;
+  if (searchesDescription && fn.description.toLowerCase().includes(query)) {
+    return 3;
+  }
+  return null;
 }
 
 function preselectIndex({
@@ -221,21 +226,17 @@ function preselectIndex({
   if (!nameMatchOnly) {
     return 0;
   }
-  return groups
-    .flatMap((group) => group.functions)
-    .findIndex((fn) => fn.name.toLowerCase().includes(normalized));
+  const first = groups.at(0)?.functions.at(0);
+  return first?.name.toLowerCase().includes(normalized) ? 0 : NO_ACTIVE_INDEX;
 }
 
-function cardLeft({ anchor }: { anchor: DOMRect }): number | null {
+function cardLeft({ anchor }: { anchor: DOMRect }): number {
   const leftOfRow = anchor.left - CARD_WIDTH - CARD_GAP;
   if (leftOfRow >= CARD_GAP) {
     return leftOfRow;
   }
   const rightOfRow = anchor.right + CARD_GAP;
-  if (rightOfRow + CARD_WIDTH + CARD_GAP <= window.innerWidth) {
-    return rightOfRow;
-  }
-  return null;
+  return rightOfRow;
 }
 
 function categories(): FunctionCategory[] {

@@ -91,7 +91,7 @@ export function FunctionSearchPopover({
   return createPortal(
     <div
       ref={popoverRef}
-      className="fixed z-999 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
+      className="fixed z-9998 bg-panel border border-gray-6 rounded-xl shadow-lg overflow-hidden"
       style={{ top: popoverTop, left: popoverLeft, width: popoverWidth }}
     >
       {groups.length === 0 ? (
