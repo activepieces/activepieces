@@ -92,6 +92,19 @@ describe('catchWebhook.run authentication', () => {
       ).rejects.toThrow('Webhook authentication failed');
     }
   );
+
+  test('rejects every request when no authentication type is chosen', async () => {
+    await expect(
+      runCatchWebhook({ authType: undefined, authFields: {}, payload: buildPayload({}) })
+    ).rejects.toThrow('Authentication type is required');
+  });
+});
+
+describe('catchWebhook authentication setting', () => {
+  test('is required and has no default, so a reset trigger cannot be published without a choice', () => {
+    expect(catchWebhook.props.authType.required).toBe(true);
+    expect(catchWebhook.props.authType.defaultValue).toBeUndefined();
+  });
 });
 
 function buildPayload(headers: Record<string, string>) {
@@ -103,7 +116,7 @@ function runCatchWebhook({
   authFields,
   payload,
 }: {
-  authType: AuthType;
+  authType: AuthType | undefined;
   authFields: Record<string, string>;
   payload: ReturnType<typeof buildPayload>;
 }) {

@@ -55,7 +55,6 @@ export const catchWebhook = createTrigger({
       description: 'Requests that fail the check end as a failed run.',
       display: 'cards',
       required: true,
-      defaultValue: 'none',
       options: {
         disabled: false,
         options: [
