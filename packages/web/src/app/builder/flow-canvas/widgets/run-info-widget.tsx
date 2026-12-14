@@ -9,6 +9,7 @@ import { t } from 'i18next';
 import { ArrowRight, Info, Magnet } from 'lucide-react';
 import { useMemo } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
   HoverCard,
@@ -28,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { EditFlowOrViewDraftButton } from '../../builder-header/flow-status/view-draft-or-edit-flow-button';
 import { useBuilderStateContext } from '../../builder-hooks';
 import { flowCanvasHooks } from '../hooks';
+import { flowCanvasConsts } from '../utils/consts';
 
 import LargeWidgetWrapper from './large-widget-wrapper';
 
@@ -106,58 +108,43 @@ const RunInfoWidget = () => {
     status: run.status,
     ignoreInternalError: false,
   });
+  const statusText = getStatusText({
+    status: run.status,
+    timeout: timeoutSeconds ?? -1,
+    memoryLimit: memoryLimit ?? -1,
+    logSizeLimit: logSizeLimit ?? -1,
+  });
+  const details = isRunTerminal ? runTimes(run) : '';
+  const fullText = details ? `${statusText} - ${details}` : statusText;
   return (
     <LargeWidgetWrapper
       containerClassName={cn(
-        'text-xs leading-tight rounded-md bg-gray-1 border border-gray-6',
+        'flex-nowrap text-xs leading-tight rounded-md bg-gray-1 border border-gray-6',
         statusColors.of(run.status).text,
-        { '@container': failedIterations > 0 },
       )}
       key={run.id + run.status}
     >
-      <div
-        className={cn('flex items-center justify-between w-full flex-wrap', {
-          '@max-[720px]:grid @max-[720px]:grid-cols-[1fr_auto] @max-[720px]:items-end':
-            failedIterations > 0,
-        })}
-      >
-        <div className="flex items-center text-sm shrink-0 @max-[720px]:col-span-2">
-          <Icon className="size-5 mr-2" />
-          <span className="text-gray-12 font-medium">
-            {getStatusText({
-              status: run.status,
-              timeout: timeoutSeconds ?? -1,
-              memoryLimit: memoryLimit ?? -1,
-              logSizeLimit: logSizeLimit ?? -1,
-            })}
-          </span>
-
-          <div className="shrink-0 text-gray-12">
-            {isRunTerminal && (
-              <>
-                &nbsp;-&nbsp;
-                {run.startTime && (
-                  <DateSection
-                    text={t('Started')}
-                    dateOrDuration={formatUtils.formatDateWithTime(
-                      new Date(run.startTime),
-                      true,
-                    )}
-                  />
-                )}
-                {', '}
-                {run.finishTime && run.startTime && (
-                  <DateSection
-                    text={t('Took')}
-                    dateOrDuration={formatUtils.formatDuration(
-                      new Date(run.finishTime).getTime() -
-                        new Date(run.startTime).getTime(),
-                    )}
-                  />
-                )}
-              </>
-            )}
-          </div>
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center text-sm">
+          <Icon className="size-5 mr-2 shrink-0" />
+          <TextWithTooltip tooltipMessage={fullText}>
+            <span className="font-medium text-gray-12">{statusText}</span>
+          </TextWithTooltip>
+          {failedIterations > 0 && (
+            <>
+              <span aria-hidden className="shrink-0 px-1.5 text-gray-11">
+                ·
+              </span>
+              <FailedIterationsButton count={failedIterations} />
+            </>
+          )}
+          {details && (
+            <TextWithTooltip tooltipMessage={fullText}>
+              <span className="min-w-0 flex-1 text-gray-12">
+                {`\u00a0- ${details}`}
+              </span>
+            </TextWithTooltip>
+          )}
           {isRunTerminal && !isTimelineEmpty(run.timeline) && (
             <HoverCard openDelay={200} closeDelay={100}>
               <HoverCardTrigger className="ml-1 inline-flex cursor-default items-center">
@@ -169,13 +156,8 @@ const RunInfoWidget = () => {
             </HoverCard>
           )}
         </div>
-        {failedIterations > 0 && (
-          <div className="ms-3 me-auto flex items-center text-sm @max-[720px]:ms-7">
-            <FailedIterationsButton count={failedIterations} />
-          </div>
-        )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />
           {run.failedStep && (
             <JumpToFailedStepButton failedStepName={run.failedStep.name} />
@@ -191,20 +173,21 @@ const RunInfoWidget = () => {
 RunInfoWidget.displayName = 'RunInfoWidget';
 export { RunInfoWidget };
 
-const DateSection = ({
-  text,
-  dateOrDuration,
-}: {
-  text: string;
-  dateOrDuration: string;
-}) => {
-  return (
-    <>
-      <span>{`${text}: `}</span>
-      <span>{`${dateOrDuration}`}</span>
-    </>
-  );
-};
+function runTimes(run: {
+  startTime?: string | null;
+  finishTime?: string | null;
+}): string {
+  if (!run.startTime) return '';
+  const started = `${t('Started')}: ${formatUtils.formatDateWithTime(
+    new Date(run.startTime),
+    true,
+  )}`;
+  if (!run.finishTime) return started;
+  const took = `${t('Took')}: ${formatUtils.formatDuration(
+    new Date(run.finishTime).getTime() - new Date(run.startTime).getTime(),
+  )}`;
+  return `${started}, ${took}`;
+}
 
 const ResumeLiveFollowButton = ({
   isRunTerminal,
@@ -228,20 +211,27 @@ const ResumeLiveFollowButton = ({
 };
 
 const FailedIterationsButton = ({ count }: { count: number }) => {
-  const run = useBuilderStateContext((state) => state.run);
+  const [run, setStepDataPanelOpen] = useBuilderStateContext((state) => [
+    state.run,
+    state.setStepDataPanelOpen,
+  ]);
   const showFailure = flowCanvasHooks.useShowFailure();
   const handleClick = () => {
     const steps = run?.steps ?? {};
     const failure = flowRunUtils.findFirstIterationFailure(steps);
-    if (failure) {
-      showFailure({ failure, steps });
+    if (!failure) {
+      return;
     }
+    showFailure({ failure, steps });
+    setStepDataPanelOpen(true);
+    flashStep(failure.stepName);
   };
   return (
     <button
       type="button"
       onClick={handleClick}
-      className="rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
+      data-test-panel-trigger
+      className="shrink-0 whitespace-nowrap rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
     >
       {t(
         '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
@@ -250,6 +240,21 @@ const FailedIterationsButton = ({ count }: { count: number }) => {
     </button>
   );
 };
+
+function flashStep(stepName: string) {
+  const card = document.querySelector(
+    `.react-flow__node[data-id="${CSS.escape(stepName)}"] [data-${
+      flowCanvasConsts.STEP_CONTEXT_MENU_ATTRIBUTE
+    }]`,
+  );
+  card?.animate(
+    [
+      { boxShadow: '0 0 0 0 var(--danger-9)' },
+      { boxShadow: '0 0 0 6px transparent' },
+    ],
+    { duration: 700, iterations: 2, easing: 'ease-out' },
+  );
+}
 
 const JumpToFailedStepButton = ({
   failedStepName,
