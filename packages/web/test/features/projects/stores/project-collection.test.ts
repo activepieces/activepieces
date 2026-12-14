@@ -32,7 +32,7 @@ function httpError(status: number): AxiosError {
 }
 
 describe('projectCollectionUtils.delete', () => {
-  it('reports failed projects, skips ones already gone, treats 404 as deleted, and refetches', async () => {
+  it('reports failed projects, treats 404 of a listed project as deleted, and refetches', async () => {
     const [kept, failing, gone] = ['p1', 'p2', 'p3'].map(makeProject);
     const missing = makeProject('p4');
     vi.mocked(api.get).mockResolvedValue({
@@ -66,5 +66,25 @@ describe('projectCollectionUtils.delete', () => {
     expect(projectCollection.has('p1')).toBe(false);
     expect(projectCollection.has('p2')).toBe(true);
     expect(projectCollection.has('p3')).toBe(false);
+  });
+
+  it('deletes an unlisted project through the API; its 404 is a failure', async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      data: [],
+      next: null,
+      previous: null,
+    });
+    await projectCollection.preload();
+    const created = makeProject('p5');
+    const foreign = makeProject('p6');
+    vi.mocked(api.delete).mockImplementation(async (url: string) => {
+      if (url.endsWith('/p6')) throw httpError(404);
+      return undefined;
+    });
+
+    const failures = await projectCollectionUtils.delete([created, foreign]);
+
+    expect(vi.mocked(api.delete)).toHaveBeenCalledWith('/v1/projects/p5');
+    expect(failures.map(({ project }) => project.id)).toEqual(['p6']);
   });
 });

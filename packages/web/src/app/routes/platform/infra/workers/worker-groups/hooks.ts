@@ -30,13 +30,14 @@ import { apiErrors } from '@/lib/api-errors';
 import { workerGroupsApi } from './api';
 
 export const workerGroupsQueries = {
-  useOverview() {
+  useOverview({ poll = true }: { poll?: boolean } = {}) {
     const { platform } = platformHooks.useCurrentPlatform();
     return useQuery({
       queryKey: [...KEYS.root, 'overview'],
       queryFn: () => workerGroupsApi.overview(),
       refetchInterval: (query) =>
-        query.state.status === 'error' && query.state.data === undefined
+        !poll ||
+        (query.state.status === 'error' && query.state.data === undefined)
           ? false
           : 15000,
       enabled: platform.plan.workerGroupsEnabled,

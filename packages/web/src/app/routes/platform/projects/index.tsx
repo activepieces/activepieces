@@ -1,11 +1,22 @@
 import { isNil } from '@activepieces/core-utils';
-import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
+import {
+  ApEdition,
+  ApFlagId,
+  ProjectType,
+  ProjectWithLimits,
+} from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { CheckIcon, Package, Trash } from 'lucide-react';
+import { useMemo } from 'react';
 import { Trans } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -14,7 +25,13 @@ import {
   AdminPageHeader,
   adminPageResources,
 } from '@/app/components/admin';
-import { RowDataWithActions, BulkAction } from '@/components/custom/data-table';
+import {
+  CURSOR_QUERY_PARAM,
+  LIMIT_QUERY_PARAM,
+  RowDataWithActions,
+  BulkAction,
+} from '@/components/custom/data-table';
+import { dataTableFilterUtils } from '@/components/custom/data-table/data-table-filter-utils';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -24,26 +41,32 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { LockedFeatureUsage } from '@/features/billing';
-import { globalConnectionsQueries } from '@/features/connections';
+import { workerGroupsLock } from '@/features/platform-admin';
 import {
   CreateProjectButton,
-  EditProjectDialog,
   projectCollectionUtils,
 } from '@/features/projects';
 import { PlatformAdminProjectAlertSubscriptionBulkActions } from '@/features/projects/components/platform-admin-project-alert-subscription-bulk-actions';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
 import { projectsTableColumns } from './columns';
+import {
+  platformProjectQueries,
+  projectsListSearch,
+} from './project/platform-project-queries';
 import { projectDeleteUtils } from './project-delete-utils';
 
 export default function ProjectsPage() {
   const { platform } = platformHooks.useCurrentPlatform();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { project: currentProject } =
-    projectCollectionUtils.useCurrentProject();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const currentProjectId = authenticationSession.getProjectId();
   const defaultProjectIds = useMemo(
     () =>
       new Set(
@@ -52,70 +75,43 @@ export default function ProjectsPage() {
     [platform.plan.projectRolesEnabled, platform.defaultProjectIds],
   );
 
-  useEffect(() => {
-    if (!searchParams.has('type')) {
-      setSearchParams(
-        (prev) => {
-          const newParams = new URLSearchParams(prev);
-          newParams.set('type', ProjectType.TEAM);
-          return newParams;
-        },
-        { replace: true },
-      );
-    }
-  }, []);
+  const typeFilter = dataTableFilterUtils.getSelectedValues({
+    searchParams,
+    key: 'type',
+    allowedValues: PROJECT_TYPES,
+    defaultValues: DEFAULT_TYPES,
+  }) as ProjectType[];
+  const {
+    data: projectsPage,
+    isLoading,
+    isError,
+    refetch,
+  } = platformProjectQueries.usePage({
+    cursor: searchParams.get(CURSOR_QUERY_PARAM) ?? undefined,
+    limit: Number(searchParams.get(LIMIT_QUERY_PARAM)) || 10,
+    displayName: searchParams.get('displayName') || undefined,
+    types: typeFilter.length > 0 ? typeFilter : undefined,
+  });
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const showWorkerGroups =
+    workerGroupsLock.reason({ edition, plan: platform.plan }) === null;
 
-  const displayNameFilter = searchParams.get('displayName') || undefined;
-  const typeFilter = searchParams.getAll('type');
-
-  const filters = useMemo(
-    () => ({
-      displayName: displayNameFilter,
-      type:
-        typeFilter.length > 0
-          ? typeFilter.map((t) => t as ProjectType)
-          : undefined,
-    }),
-    [displayNameFilter, typeFilter.join(',')],
-  );
-
-  const { data: allProjects } =
-    projectCollectionUtils.useAllPlatformProjects(filters);
-
-  const [selectedRows, setSelectedRows] = useState<ProjectWithLimits[]>([]);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [editDialogProjectId, setEditDialogProjectId] = useState<string>('');
-  const editDialogProject = allProjects.find(
-    (project) => project.id === editDialogProjectId,
-  );
-  const { data: allGlobalConnectionsPage } =
-    globalConnectionsQueries.useGlobalConnections({
-      request: { limit: 9999 },
-      extraKeys: [],
-    });
+  const { data: allProjects } = projectCollectionUtils.useAllPlatformProjects();
   const teamProjectsCount = allProjects.filter(
     (project) => project.type === ProjectType.TEAM,
   ).length;
 
-  const allProjectsWithGlobalConnectionsCount = useMemo(() => {
-    return allProjects.map((project) => ({
-      ...project,
-      globalConnectionsCount:
-        allGlobalConnectionsPage?.data?.filter((connection) =>
-          connection.projectIds.includes(project.id),
-        ).length ?? 0,
-    }));
-  }, [allProjects, allGlobalConnectionsPage?.data]);
   const columns = useMemo(
     () =>
       projectsTableColumns({
         platform,
+        showWorkerGroups,
       }),
-    [platform],
+    [platform, showWorkerGroups],
   );
 
   const columnsWithCheckbox: ColumnDef<
-    RowDataWithActions<ProjectWithLimits & { globalConnectionsCount: number }>
+    RowDataWithActions<ProjectWithLimits>
   >[] = [
     {
       id: 'select',
@@ -123,59 +119,18 @@ export default function ProjectsPage() {
       size: 40,
       minSize: 40,
       maxSize: 40,
-      header: ({ table }) => {
-        const selectableRows = table
-          .getRowModel()
-          .rows.filter((row) => row.original.id !== currentProject?.id);
-        const allSelectableSelected =
-          selectableRows.length > 0 &&
-          selectableRows.every((row) => row.getIsSelected());
-        const someSelectableSelected = selectableRows.some((row) =>
-          row.getIsSelected(),
-        );
-
-        return (
-          <Checkbox
-            checked={
-              allSelectableSelected ||
-              (someSelectableSelected && 'indeterminate')
-            }
-            onCheckedChange={(value) => {
-              const isChecked = !!value;
-              selectableRows.forEach((row) => row.toggleSelected(isChecked));
-
-              if (isChecked) {
-                const selectableProjects = selectableRows.map(
-                  (row) => row.original,
-                );
-                const newSelectedRows = [
-                  ...selectableProjects,
-                  ...selectedRows,
-                ];
-                const uniqueRows = Array.from(
-                  new Map(
-                    newSelectedRows.map((item) => [item.id, item]),
-                  ).values(),
-                );
-                setSelectedRows(uniqueRows);
-              } else {
-                const filteredRows = selectedRows.filter(
-                  (row) =>
-                    !selectableRows.some((r) => r.original.id === row.id),
-                );
-                setSelectedRows(filteredRows);
-              }
-            }}
-          />
-        );
-      },
+      header: ({ table }) => (
+        <Checkbox
+          aria-label={t('Select all')}
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && 'indeterminate')
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        />
+      ),
       cell: ({ row }) => {
-        const isCurrentProject = row.original.id === currentProject?.id;
-        const isDisabled = isCurrentProject;
-        const isChecked = selectedRows.some(
-          (selectedRow) => selectedRow.id === row.original.id,
-        );
-
+        const isDisabled = !row.getCanSelect();
         return (
           <Tooltip>
             <TooltipTrigger>
@@ -184,40 +139,17 @@ export default function ProjectsPage() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <Checkbox
-                  checked={isChecked}
+                  checked={row.getIsSelected()}
                   disabled={isDisabled}
-                  onCheckedChange={(value) => {
-                    if (isDisabled) return;
-
-                    const isChecked = !!value;
-                    let newSelectedRows = [...selectedRows];
-                    if (isChecked) {
-                      const exists = newSelectedRows.some(
-                        (selectedRow) => selectedRow.id === row.original.id,
-                      );
-                      if (!exists) {
-                        newSelectedRows.push(row.original);
-                      }
-                    } else {
-                      newSelectedRows = newSelectedRows.filter(
-                        (selectedRow) => selectedRow.id !== row.original.id,
-                      );
-                    }
-                    setSelectedRows(newSelectedRows);
-                    row.toggleSelected(!!value);
-                  }}
+                  onCheckedChange={(value) => row.toggleSelected(!!value)}
                 />
               </div>
             </TooltipTrigger>
             {isDisabled && (
               <TooltipContent side="right">
-                {isCurrentProject
-                  ? t(
-                      'Cannot delete active project, switch to another project first',
-                    )
-                  : t(
-                      "Personal projects cannot be deleted, and you can't subscribe to their alerts",
-                    )}
+                {t(
+                  'Cannot delete active project, switch to another project first',
+                )}
               </TooltipContent>
             )}
           </Tooltip>
@@ -231,15 +163,12 @@ export default function ProjectsPage() {
     () => [
       {
         render: (
-          _: RowDataWithActions<ProjectWithLimits>[],
+          tableSelection: RowDataWithActions<ProjectWithLimits>[],
           resetSelection: () => void,
         ) => (
           <PlatformAdminProjectAlertSubscriptionBulkActions
-            selectedProjects={selectedRows}
-            resetSelection={() => {
-              resetSelection();
-              setSelectedRows([]);
-            }}
+            selectedProjects={tableSelection}
+            resetSelection={resetSelection}
           />
         ),
       },
@@ -250,7 +179,7 @@ export default function ProjectsPage() {
         ) => {
           const deletableProjects = tableSelection.filter(
             (row) =>
-              row.id !== currentProject?.id && !defaultProjectIds.has(row.id),
+              row.id !== currentProjectId && !defaultProjectIds.has(row.id),
           );
           const selectedDefaultProjects = tableSelection.filter((row) =>
             defaultProjectIds.has(row.id),
@@ -309,26 +238,13 @@ export default function ProjectsPage() {
                         const failures = await projectCollectionUtils.delete(
                           deletableProjects,
                         );
+                        await queryClient.invalidateQueries({
+                          queryKey: platformProjectQueries.keys.all,
+                        });
                         if (failures.length === 0) {
                           resetSelection();
-                          setSelectedRows([]);
                           return;
                         }
-                        // Deleted rows leave the table; the table keeps the
-                        // rest selected, so mirror that here.
-                        const failedIds = new Set(
-                          failures.map(({ project }) => project.id),
-                        );
-                        const deletedIds = new Set(
-                          deletableProjects
-                            .filter((project) => !failedIds.has(project.id))
-                            .map((project) => project.id),
-                        );
-                        setSelectedRows(
-                          tableSelection.filter(
-                            (row) => !deletedIds.has(row.id),
-                          ),
-                        );
                         toast.error(
                           deletableProjects.length === 1 ? (
                             t("Couldn't delete the project")
@@ -383,35 +299,8 @@ export default function ProjectsPage() {
         },
       },
     ],
-    [selectedRows, currentProject, defaultProjectIds],
+    [currentProjectId, defaultProjectIds, queryClient],
   );
-
-  const actions = [
-    (row: ProjectWithLimits) => {
-      return (
-        <div className="flex items-end justify-end">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                {...adminControl(AdminControl.PROJECTS_EDIT_OPEN)}
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  e.preventDefault();
-                  setEditDialogProjectId(row.id);
-                  setEditDialogOpen(true);
-                }}
-              >
-                <Pencil className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{t('Edit project')}</TooltipContent>
-          </Tooltip>
-        </div>
-      );
-    },
-  ];
 
   return (
     <AdminPage>
@@ -430,11 +319,22 @@ export default function ProjectsPage() {
           limit={platform.plan.billedTeamProjectsLimit}
           label={t('team projects')}
         >
-          <CreateProjectButton variant="full" projects={allProjects} />
+          <CreateProjectButton
+            variant="full"
+            projects={allProjects}
+            onCreate={() =>
+              queryClient.invalidateQueries({
+                queryKey: platformProjectQueries.keys.pages,
+              })
+            }
+          />
         </LockedFeatureUsage>
       </AdminPageHeader>
       <AdminDataTable
+        getRowClassName={() => 'h-12 hover:bg-gray-3'}
         getRowId={(project) => project.id}
+        isRowSelectionDisabled={(project) => project.id === currentProjectId}
+        hideFooterUntilNeeded
         emptyStateTextTitle={t('No projects found')}
         emptyStateTextDescription={t(
           'Start by creating projects to manage your automation teams',
@@ -442,6 +342,7 @@ export default function ProjectsPage() {
         emptyStateIcon={<Package />}
         onRowClick={(project, newWindow) => {
           const path = `/platform/projects/${project.id}`;
+          projectsListSearch.remember(location.search);
           if (newWindow) {
             window.open(path, '_blank', 'noopener');
             return;
@@ -459,6 +360,7 @@ export default function ProjectsPage() {
             type: 'select',
             title: t('Type'),
             accessorKey: 'type',
+            defaultValues: DEFAULT_TYPES,
             options: Object.values(ProjectType).map((type) => {
               return {
                 label:
@@ -470,32 +372,16 @@ export default function ProjectsPage() {
           },
         ]}
         columns={columnsWithCheckbox}
-        page={{
-          data: allProjectsWithGlobalConnectionsCount,
-          next: null,
-          previous: null,
-        }}
-        isLoading={false}
-        isError={false}
+        page={projectsPage}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
         errorStateEntity={t('projects')}
-        clientPagination={true}
         bulkActions={bulkActions}
-        actions={actions}
-      />
-      <EditProjectDialog
-        open={editDialogOpen}
-        onClose={() => {
-          setEditDialogOpen(false);
-        }}
-        initialValues={
-          editDialogProject && {
-            projectName: editDialogProject.displayName,
-            externalId: editDialogProject.externalId ?? undefined,
-            sensitive: editDialogProject.sensitive,
-          }
-        }
-        projectId={editDialogProjectId}
       />
     </AdminPage>
   );
 }
+
+const PROJECT_TYPES: string[] = Object.values(ProjectType);
+const DEFAULT_TYPES = [ProjectType.TEAM];

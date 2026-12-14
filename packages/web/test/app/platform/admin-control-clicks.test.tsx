@@ -47,7 +47,7 @@ vi.mock('@/app/routes/platform/projects', () => ({
         New Project
       </button>
       <button>Plain button</button>
-      <div {...adminControl(AdminControl.PROJECTS_EDIT_OPEN)}>
+      <div {...adminControl(AdminControl.PROJECTS_OPEN_RUN)}>
         <button {...adminControl(AdminControl.PROJECTS_DELETE_OPEN)}>
           Row action
         </button>

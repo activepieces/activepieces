@@ -139,8 +139,6 @@ export enum AdminControl {
   PROJECTS_AUTO_PERSONAL_TOGGLE = 'projects.auto-personal.toggle',
   PROJECTS_DELETE_CONFIRM = 'projects.delete.confirm',
   PROJECTS_DELETE_OPEN = 'projects.delete.open',
-  PROJECTS_EDIT_OPEN = 'projects.edit.open',
-  PROJECTS_EDIT_SUBMIT = 'projects.edit.submit',
   PROJECTS_NEW_OPEN = 'projects.new.open',
   PROJECTS_NEW_SUBMIT = 'projects.new.submit',
   PROJECTS_OPEN_RUN = 'projects.open.run',
