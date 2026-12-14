@@ -186,6 +186,8 @@ export enum AdminControl {
   SSO_SAML_DOMAIN_SUBMIT = 'sso.saml-domain.submit',
   SSO_SAML_ENTITY_ID_COPY = 'sso.saml-entity-id.copy',
   SSO_SAML_OPEN = 'sso.saml.open',
+  SSO_SAML_TOGGLE = 'sso.saml.toggle',
+  SSO_SAML_TOGGLE_CONFIRM = 'sso.saml-toggle.confirm',
   TELEMETRY_DOCS_LINK = 'telemetry.docs.link',
   TELEMETRY_EVENTS_OPEN = 'telemetry.events.open',
   TEMPLATES_DELETE_CONFIRM = 'templates.delete.confirm',

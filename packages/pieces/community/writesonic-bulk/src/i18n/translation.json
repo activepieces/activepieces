@@ -1,5 +1,6 @@
 {
   "Writesonic AI-powered writing assistant": "Writesonic AI-powered writing assistant",
+  "Writesonic Bulk API Key": "Writesonic Bulk API Key",
   "\nTo get your API Key:\n\n1. Go to [app.writesonic.com](https://app.writesonic.com/)\n2. Login to your Writesonic account\n3. Hover over your display picture on the top-right corner to open the profile menu\n4. Click on \"API Dashboard\"\n5. Click on the switch to activate the API\n6. Click on \"Reveal API Key\"\n7. Copy and save your API key securely (never commit to public repositories)\n": "\nTo get your API Key:\n\n1. Go to [app.writesonic.com](https://app.writesonic.com/)\n2. Login to your Writesonic account\n3. Hover over your display picture on the top-right corner to open the profile menu\n4. Click on \"API Dashboard\"\n5. Click on the switch to activate the API\n6. Click on \"Reveal API Key\"\n7. Copy and save your API key securely (never commit to public repositories)\n",
   "Blog Ideas": "Blog Ideas",
   "Blog Intros": "Blog Intros",

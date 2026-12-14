@@ -30,7 +30,7 @@ import { jobQueue } from '../../../../../src/app/workers/job-queue/job-queue'
 import { db } from '../../../../helpers/db'
 import { createMockFlow, createMockFlowRun, createMockFlowVersion } from '../../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../../helpers/test-context'
-import { setupTestEnvironment, teardownTestEnvironment } from '../../../../helpers/test-setup'
+import { setupTestEnvironment } from '../../../../helpers/test-setup'
 
 let app: FastifyInstance
 let ctx: TestContext
@@ -44,7 +44,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-    await teardownTestEnvironment()
+    await app.close()
 })
 
 beforeEach(async () => {

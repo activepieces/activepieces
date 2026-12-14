@@ -92,20 +92,27 @@ async function run({ create, query, settings: limits, report = async () => undef
       return created;
     }, deadline, expired });
     const taskId = latest.task_id;
-    if (latest.completed) return { task: latest, poll_attempts: attempts, elapsed_seconds: elapsed() };
-    await progress();
-    while (true) {
-      if (performance.now() >= deadline) throw expired();
-      if (attempts >= limits.maxQueries) throw fail({ code: 'QUERY_LIMIT', detail: `Maximum Queries of ${limits.maxQueries} reached.` });
-      const result = await within({ operation: () => { attempts++; return query(taskId); }, deadline, expired });
-      if (result.task_id !== taskId) throw new Error('The result task ID does not match the created task.');
-      latest = result;
-      if (latest.completed) return { task: latest, poll_attempts: attempts, elapsed_seconds: elapsed() };
+    while (!latest.completed) {
       if (performance.now() >= deadline) throw expired();
       if (attempts >= limits.maxQueries) throw fail({ code: 'QUERY_LIMIT', detail: `Maximum Queries of ${limits.maxQueries} reached.` });
       await progress();
-      await new Promise<void>(resolve => setTimeout(resolve, Math.min(limits.pollIntervalSeconds * 1000, Math.max(0, deadline - performance.now()))));
+      if (attempts > 0) {
+        const delay = Math.min(limits.pollIntervalSeconds * 1000, deadline - performance.now());
+        if (delay <= 0) throw expired();
+        await new Promise<void>(resolve => setTimeout(resolve, delay));
+      }
+      const result = await within({
+        operation: () => {
+          attempts++;
+          return query(taskId);
+        },
+        deadline,
+        expired,
+      });
+      if (result.task_id !== taskId) throw new Error('The result task ID does not match the created task.');
+      latest = result;
     }
+    return { task: latest, poll_attempts: attempts, elapsed_seconds: elapsed() };
   } catch (error) {
     if (error instanceof Error && 'code' in error && (error.code === 'WAIT_TIMEOUT' || error.code === 'QUERY_LIMIT')) throw error;
     throw fail({ code: 'WAIT_FAILED', detail: sanitize(error instanceof Error ? error.message : 'AI Scraper request failed.') });

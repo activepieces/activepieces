@@ -255,7 +255,7 @@ function listPage(body: unknown): { items: unknown[]; hasMore: boolean; totalRec
   return { items, hasMore, totalRecords: typeof total === 'number' ? total : null };
 }
 
-export const emailitClient = { request, send, seg, isRecord, rethrowWithHint, statusOf, clampLimit, page, listPage, apiKeyOf, toApiError };
+export const emailitClient = { request, send, seg, isRecord, rethrowWithHint, statusOf, clampLimit, page, listPage, apiKeyOf, toApiError, verifiedTls };
 
 type QueryValue = string | number | boolean | undefined | null;
 export type EmailitAuthInput = string | { secret_text: string } | undefined;

@@ -89,7 +89,7 @@ export const lookupTableColumnAction = createAction({
     const rows = rowsResponse.value;
     const matchedRows = rows.filter((row: { values: unknown[][] }) => {
       const cell = row.values[0][columnIndex];
-      return cell === lookupValue || String(cell) === lookupValue;
+      return String(cell) === lookupValue || (typeof cell === 'boolean' && String(cell) === lookupValue.toLowerCase());
     });
 
     const matchedValues = matchedRows.map(

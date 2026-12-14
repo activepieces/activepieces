@@ -1,16 +1,15 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike } from '@activepieces/server-utils'
-import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
+import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, READ_RESULT_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
+import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CARD_TITLE_KEYS, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
-import { cardTitleFields, isMissingConnectionResult } from './tools/tool-primitives'
+import { isMissingConnectionResult, SHAPED_OUTPUT_TOOL_NAMES } from './tools/tool-primitives'
 
 const MAX_AUTO_CONTINUATIONS = 3
 const MAX_EMPTY_CONTINUATIONS = 2
 const MAX_STREAM_RETRIES = 1
 const MAX_IDENTICAL_TOOL_FAILURES = 2
 const MAX_ERROR_CAUSE_DEPTH = 3
-const IN_LOOP_COMPACTION_THRESHOLD = 0.6
 const RUNAWAY_TURN_CONTEXT_MULTIPLE = 90
 const STREAM_RETRY_BASE_DELAY_MS = 1_000
 const SDK_RETRIES = 3
@@ -26,6 +25,7 @@ const FINAL_STEP_NOTE = '[system note — not from the user] This is the last st
 const EMPTY_OUTPUT_NUDGE = '[system note — not from the user] Your previous step produced no visible reply to the user. Continue the task now: either call the next tool, or write your reply to the user. Do not stop silently.'
 
 const FINAL_STEP_MESSAGE: ModelMessage = { role: 'user', content: FINAL_STEP_NOTE }
+const FINAL_COMPLETION_STEP_MESSAGE: ModelMessage = { role: 'user', content: `[system note — not from the user] This is the last step of this run. Call ${TASK_COMPLETION_TOOL_NAME} now with what you have, including what is still left to do. Do not mention steps, tools or this note.` }
 
 export function decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations }: {
     finishReason: string
@@ -70,10 +70,13 @@ export function drainOf({ state }: { state: StepContentState }): StreamDrain {
     return { lastStepSentContent: state.sentWhenFailed ?? state.sentInStep }
 }
 
-export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills }: RunAgentTurnParams): Promise<AgentTurnResult> {
+export async function runAgentTurn({ models, fastModel, systemPrompt, messages, tools, allToolNames, phaseState, abortSignal, log, sinks, stopWhen, stepCeiling, creditsLeft, priorToolCalls, onModelOutcome, onStepModel, skills, saveFullOutput }: RunAgentTurnParams): Promise<AgentTurnResult> {
     const drainStream = sinks?.drainStream ?? ((result: ReturnType<typeof streamText>) => result.consumeStream())
     const onProgress = sinks?.onProgress ?? (() => {})
     const baseStopCondition = stopWhen ?? isLoopFinished()
+    const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
+    let reportRequested = false
+    const reportAttemptDone: StopCondition<ToolSet> = ({ steps }) => reportRequested && steps.length >= 1
     let creditsExhausted = false
     let paidToolsAffordable = true
     let earlierAttemptToolCalls: ChatToolCall[] = priorToolCalls ?? []
@@ -101,10 +104,17 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         ...(isNil(stepCeiling) ? [] : [isStepCount(stepCeiling)]),
         creditsRanOut,
         tokenBudgetSpent,
+        reportAttemptDone,
     ]
     const reroutedCallIds = new Set<string>()
-    const skillSurface = isNil(skills) ? null : buildSkillSurface({
+    const rawToolOutputs = new Map<string, unknown>()
+    const boundedTools = boundToolOutputs({
         tools,
+        saveFullOutput,
+        onCut: ({ toolCallId, rawOutput }) => rawToolOutputs.set(toolCallId, rawOutput),
+    })
+    const skillSurface = isNil(skills) ? null : buildSkillSurface({
+        tools: boundedTools,
         surface: skills.surface,
         guides: skills.guides,
         preloadedSkills: skills.preloaded,
@@ -117,7 +127,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         wasRerouted: (toolCallId) => reroutedCallIds.has(toolCallId),
     })
     const turnSystemPrompt = systemPrompt + (skillSurface?.catalogNote ?? '')
-    const guardedTools = wrapToolsWithFailureGuard({ tools: skillSurface?.tools ?? tools, log })
+    const guardedTools = wrapToolsWithFailureGuard({ tools: skillSurface?.tools ?? boundedTools, log })
     const runsATier = models.some((candidate) => !isNil(candidate.key))
     const peers = [...models, ...(isNil(fastModel) ? [] : [fastModel])]
     const ranked = await Promise.all(models.map((turnModel) => withOutputBudget({ turnModel, peers })))
@@ -143,6 +153,9 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     let usage: LanguageModelUsage | undefined
     let lastFinishReason = ''
     let budgetExceeded = false
+    let clearBefore = 0
+
+    const toolListPerStep: string[] = []
 
     const runStreamAttempt = (attemptMessages: ModelMessage[]): ReturnType<typeof streamText> => streamText({
         model: current().model,
@@ -174,11 +187,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             // read-only lookups that should run as one parallel burst. Once a build-only tool
             // flips the phase to 'build', thinking comes back on for planning depth.
             const isLastAllowedStep = !isNil(stepCeiling) && steps.length >= stepCeiling - 1
-            const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
-            const forcesCompletion = isLastAllowedStep && reportsStructuredOutput
-            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep
-                ? (forcesCompletion ? { type: 'tool', toolName: TASK_COMPLETION_TOOL_NAME } : 'none')
-                : undefined
+            const forcesCompletion = (isLastAllowedStep || reportRequested) && reportsStructuredOutput
+            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep && !forcesCompletion ? 'none' : undefined
             const disableThinking = isFirstStep || phaseState.phase === 'discovery' || forcesCompletion
             const stepModel = isFirstStep && !isNil(fast) ? fast : current()
             const usesFastModel = stepModel !== current()
@@ -186,10 +196,14 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const visibleTools = skillSurface?.attachedToolNames() ?? agentToolPhases.activeToolsForPhase({ phase: phaseState.phase, allToolNames })
             const phaseTools = isNil(skillSurface) ? visibleTools.filter((name) => paidToolsAffordable || !chatBilling.isPaidTool(name)) : visibleTools
             const activeTools = forcesCompletion ? [TASK_COMPLETION_TOOL_NAME] : phaseTools
-            const boundedContext = boundContextForStep({ baseMessages: attemptMessages, steps, systemPrompt: turnSystemPrompt, provider: stepModel.provider })
-            const stepContext = isLastAllowedStep
-                ? { messages: [...(boundedContext.messages ?? currentMessages), FINAL_STEP_MESSAGE] }
-                : boundedContext
+            const { clearBefore: nextClearBefore, ...boundedContext } = boundContextForStep({ baseMessages: attemptMessages, steps, systemPrompt: turnSystemPrompt, provider: stepModel.provider, maxContextTokens: stepModel.maxContextTokens, clearBefore })
+            clearBefore = nextClearBefore
+            const toolList = [...activeTools].sort().join()
+            toolListPerStep[steps.length] = toolList
+            const stepMessages = boundedContext.messages ?? withoutThinkingSignedForOtherTools({ baseMessages: attemptMessages, steps, toolListPerStep, toolList, provider: stepModel.provider })
+            const stepContext = isLastAllowedStep || forcesCompletion
+                ? { messages: [...(stepMessages ?? currentMessages), forcesCompletion ? FINAL_COMPLETION_STEP_MESSAGE : FINAL_STEP_MESSAGE] }
+                : spreadIfDefined('messages', stepMessages)
             lastStepUsedFast = usesFastModel
             onStepModel?.(stepModel)
             const thinkingOff = disableThinking || stepBudget.thinkingBudget === 0
@@ -262,7 +276,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             totalOutputTokens += stepUsage.outputTokens ?? 0
             toolDurationMs += stepToolMs
             stepToolMs = 0
-            uiParts.push(...agentAiUtils.buildStepParts({ content: content as ContentPartLike[] }))
+            uiParts.push(...agentAiUtils.buildStepParts({ content: content as ContentPartLike[], rawOutputs: rawToolOutputs }))
+            rawToolOutputs.clear()
             currentAttemptMessages = [...currentAttemptMessages, ...agentAiUtils.collectStepMessages([{ response }])]
             const responseMessages = [...accumulatedResponseMessages, ...currentAttemptMessages]
             onProgress({ uiParts: [...uiParts], responseMessages })
@@ -353,6 +368,16 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         const endedWithReply = stepEndsWithReply({ text: finalStep.text, toolCallCount: finalStep.toolCalls.length })
         const decision = decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations })
 
+        const reported = toolCalls.some((call) => call.toolName === TASK_COMPLETION_TOOL_NAME)
+        const owesReport = decision === 'finish' && finishReason !== 'length' && reportsStructuredOutput && !reportRequested && !reported && !abortSignal.aborted
+        if (owesReport) {
+            reportRequested = true
+            log.warn({ finishReason }, 'Agent finished without reporting its output fields — asking it to report')
+            accumulatedResponseMessages.push(...stepMessages)
+            llmMessages = [...llmMessages, ...stepMessages]
+            continue
+        }
+
         if (decision === 'finish') {
             accumulatedResponseMessages.push(...stepMessages)
             if (finishReason === 'length') {
@@ -410,6 +435,7 @@ async function withOutputBudget({ turnModel, peers }: { turnModel: TurnModel, pe
     const thinkingBudget = isNil(turnModel.key) ? turnModel.thinkingBudget : roomForThinking < MIN_THINKING_BUDGET ? 0 : roomForThinking
     return {
         ...turnModel,
+        maxContextTokens: await agentAiUtils.maxContextTokens({ provider: turnModel.provider, modelId: turnModel.modelId }),
         budget: {
             maxOutputTokens,
             maxOutputTokensWithoutThinking: agentAiUtils.clampOutputTokens({ thinkingBudget: 0, ceilings: [maxOutputTokens] }),
@@ -465,7 +491,7 @@ export function wrapToolsWithFailureGuard({ tools, log }: { tools: ToolSet, log:
         }
         guarded[name] = {
             ...toolDef,
-            execute: async (input: unknown, options: ToolExecutionOptions<undefined>) => {
+            execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
                 const key = `${name}::${fingerprintInput({ toolName: name, input })}`
                 if ((failureCounts.get(key) ?? 0) >= MAX_IDENTICAL_TOOL_FAILURES) {
                     log.warn({ tool: { name } }, 'Short-circuited repeated unproductive tool call')
@@ -510,7 +536,7 @@ function withoutCardTitles({ toolName, input }: { toolName: string, input: unkno
 }
 
 function withoutTitleKeys(record: Record<string, unknown>): Record<string, unknown> {
-    return Object.fromEntries(Object.entries(record).filter(([key]) => !Object.hasOwn(cardTitleFields, key)))
+    return Object.fromEntries(Object.entries(record).filter(([key]) => !CARD_TITLE_KEYS.includes(key)))
 }
 
 export function jsonInputFrom(text: string): string | undefined {
@@ -611,28 +637,64 @@ function runawayTokenCeiling(provider: AIProviderName): number {
     return aiProviderUtils.getMaxContextTokens({ provider }) * RUNAWAY_TURN_CONTEXT_MULTIPLE
 }
 
-/**
- * Within a single streamText call the SDK appends every tool result and re-sends
- * the full history each step, with no built-in size cap — a turn with many or
- * large results can overflow the context window mid-loop. Above a soft threshold,
- * override the step's messages with a collapsed copy (stale oversized tool outputs
- * replaced by a marker, pairing preserved). Below threshold we emit no override so
- * the SDK keeps its own history and Anthropic prompt caching stays warm.
- */
-function boundContextForStep({ baseMessages, steps, systemPrompt, provider }: {
+function withoutThinkingSignedForOtherTools({ baseMessages, steps, toolListPerStep, toolList, provider }: {
+    baseMessages: ModelMessage[]
+    steps: Array<{ response: { messages: ModelMessage[] } }>
+    toolListPerStep: string[]
+    toolList: string
+    provider: AIProviderName
+}): ModelMessage[] | undefined {
+    const signedForOtherTools = steps.map((_, index) => toolListPerStep[index] !== toolList)
+    if (!signedForOtherTools.some(Boolean)) {
+        return undefined
+    }
+    const resent = steps.flatMap((step, index) => signedForOtherTools[index] ? agentAiUtils.stripThinkingBlocks(step.response.messages, provider) : step.response.messages)
+    return [...agentAiUtils.stripThinkingBlocks(baseMessages, provider), ...resent]
+}
+
+function boundContextForStep({ baseMessages, steps, systemPrompt, provider, maxContextTokens, clearBefore }: {
     baseMessages: ModelMessage[]
     steps: Array<{ response: { messages: ModelMessage[] } }>
     systemPrompt: string
     provider: AIProviderName
-}): { messages?: ModelMessage[] } {
-    const candidate = [...baseMessages, ...agentAiUtils.collectStepMessages(steps)]
-    const estimatedTokens = agentAiUtils.estimateTokenCount({ messages: candidate, systemPromptLength: systemPrompt.length })
-    const maxContext = aiProviderUtils.getMaxContextTokens({ provider })
-    if (estimatedTokens <= maxContext * IN_LOOP_COMPACTION_THRESHOLD) {
-        return {}
+    maxContextTokens: number
+    clearBefore: number
+}): { messages?: ModelMessage[], clearBefore: number } {
+    const cleared = agentAiUtils.clearStaleToolOutputs({
+        messages: [...baseMessages, ...agentAiUtils.collectStepMessages(steps)],
+        clearBefore,
+        maxContextTokens,
+        systemPromptLength: systemPrompt.length,
+    })
+    if (cleared.clearBefore === 0) {
+        return { clearBefore: 0 }
     }
-    const collapsed = agentAiUtils.collapseStaleToolOutputs({ messages: candidate })
-    return { messages: agentAiUtils.stripThinkingBlocks(collapsed, provider) }
+    return { messages: agentAiUtils.stripThinkingBlocks(cleared.messages, provider), clearBefore: cleared.clearBefore }
+}
+
+export function boundToolOutputs({ tools, saveFullOutput, onCut }: {
+    tools: ToolSet
+    saveFullOutput: RunAgentTurnParams['saveFullOutput']
+    onCut: (cut: { toolCallId: string, rawOutput: unknown }) => void
+}): ToolSet {
+    const canSave = Object.hasOwn(tools, READ_RESULT_TOOL_NAME)
+    return Object.fromEntries(Object.entries(tools).map(([name, toolDef]) => {
+        const execute = toolDef.execute
+        if (isNil(execute) || SHAPED_OUTPUT_TOOL_NAMES.includes(name)) {
+            return [name, toolDef]
+        }
+        return [name, {
+            ...toolDef,
+            execute: async (input: unknown, options: ToolExecutionOptions<undefined>): Promise<unknown> => {
+                const rawOutput = await execute(input, options)
+                const bounded = await largeResultUtils.boundToolResult({ result: rawOutput, toolName: name, ...(canSave ? spreadIfDefined('saveFullOutput', saveFullOutput) : {}) })
+                if (bounded !== rawOutput) {
+                    onCut({ toolCallId: options.toolCallId, rawOutput })
+                }
+                return bounded
+            },
+        }]
+    }))
 }
 
 function extractResultText(result: unknown): string {
@@ -698,6 +760,7 @@ export type TurnModel = {
 }
 
 type BudgetedTurnModel = TurnModel & {
+    maxContextTokens: number
     budget: {
         maxOutputTokens: number
         maxOutputTokensWithoutThinking: number
@@ -724,6 +787,7 @@ export type RunAgentTurnParams = {
     onModelOutcome?: (outcome: { turnModel: TurnModel, signal: ProviderOutcomeSignal }) => void
     onStepModel?: (turnModel: TurnModel) => void
     skills?: { surface: SkillSurface, guides: Record<string, string>, preloaded?: string[] }
+    saveFullOutput?: SaveFullOutput
 }
 
 export type AgentTurnResult = {

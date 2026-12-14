@@ -12,6 +12,11 @@ const VIEW_ID = 'viwReadyQueue000'
 beforeAll(async () => {
     provider = http.createServer((req, res) => {
         const url = new URL(req.url ?? '/', 'http://x')
+        if (url.pathname === '/v0/meta/bases/appTEST/tables') {
+            res.writeHead(200, { 'content-type': 'application/json' })
+            res.end(JSON.stringify({ tables: [{ id: 'tblTEST', name: 'Test', primaryFieldId: 'fldName', fields: [], views: [] }] }))
+            return
+        }
         if (!url.pathname.startsWith('/v0/appTEST/tblTEST')) {
             res.writeHead(404, { 'content-type': 'application/json' })
             res.end(JSON.stringify({ error: 'NOT_FOUND' }))
@@ -23,10 +28,14 @@ beforeAll(async () => {
         res.end(JSON.stringify({ records: rows }))
     })
     await new Promise<void>((r) => provider.listen(0, '127.0.0.1', () => r()))
-    process.env.AIRTABLE_ENDPOINT_URL = `http://127.0.0.1:${portOf({ server: provider })}`
+    const baseUrl = `http://127.0.0.1:${portOf({ server: provider })}`
+    process.env.AIRTABLE_ENDPOINT_URL = baseUrl
+    const realFetch = globalThis.fetch
+    vi.stubGlobal('fetch', (input: string | URL, init?: RequestInit) => realFetch(String(input).replace('https://api.airtable.com', baseUrl), init))
 })
 
 afterAll(async () => {
+    vi.unstubAllGlobals()
     provider.closeAllConnections()
     await new Promise<void>((r) => provider.close(() => r()))
 })

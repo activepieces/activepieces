@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatPieceError } from '../src/lib/friendly-piece-error'
+import { formatPieceError, friendlyPieceErrorMessage } from '../src/lib/friendly-piece-error'
+import { truncateString } from '../src/lib/utils'
 
 function httpError({ status, responseBody }: { status: number, responseBody: unknown }): unknown {
     return {
@@ -164,5 +165,26 @@ describe('formatPieceError never throws while formatting', () => {
         const formatted = formatPieceError(httpError({ status: 500, responseBody: { count: BigInt(9) } }))
 
         expect(() => JSON.stringify(formatted)).not.toThrow()
+    })
+})
+
+describe('friendlyPieceErrorMessage', () => {
+    it('reads the message of a stored error that was cut before its stack ends', () => {
+        const error = new Error('Customer "42" not found')
+        const stored = JSON.stringify(formatPieceError(error, { raw: `${error.stack}\n${'    at frame\n'.repeat(80)}` }))
+        const cut = truncateString({ value: stored, maxLength: 700 })
+
+        expect(JSON.parse.bind(JSON, cut)).toThrow()
+        expect(friendlyPieceErrorMessage(cut)).toBe('Customer "42" not found')
+    })
+
+    it('reads the message of a stored error that is whole', () => {
+        expect(friendlyPieceErrorMessage(JSON.stringify(formatPieceError(new Error('Timed out'))))).toBe('Timed out')
+    })
+
+    it('keeps text that is not a stored error, and gives null for no text', () => {
+        expect(friendlyPieceErrorMessage('Connection refused')).toBe('Connection refused')
+        expect(friendlyPieceErrorMessage('')).toBeNull()
+        expect(friendlyPieceErrorMessage(undefined)).toBeNull()
     })
 })

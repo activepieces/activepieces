@@ -1,4 +1,5 @@
 {
+  "Connection": "Conexión",
   "Chatbot ID": "ID del Chatbot",
   "API key": "Clave API",
   "The Chatbot ID is available on the [main dashboard of Denser Chatbot](https://denser.ai/u/chatbots). Simply choose the ID of the chatbot you want": "El ID del Chatbot está disponible en el [panel principal de Denser Chatbot](https://denser.ai/u/chatbots). Simplemente elige el ID del chatbot que quieras",

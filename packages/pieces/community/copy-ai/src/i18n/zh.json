@@ -1,5 +1,6 @@
 {
   "AI-powered content generation and copywriting platform": "AI驱动的内容生成和复制平台",
+  "API Key": "API 密钥",
   "\nTo use Copy AI, you need to get an API key:\n1. Login to your account at https://copy.ai.\n2. Click on Workflows in the left sidebar.\n3. Click on any Workflow you have. You need to create a new Workflow, if you don't have one.\n4. Click on the API tab.\n5. Click the Copy button below WORKSPACE API KEY.\n": "\n要使用 Copy AI，您需要获取一个 API 密钥：\n1. 登录到您在 https://copy.ai 的账户。\n2. 点击左侧边栏中的 Workflows。\n3. 点击您拥有的任意 Workflow。如果您还没有 Workflow，需要先创建一个新的 Workflow。\n4. 点击 API 选项卡。\n5. 点击 WORKSPACE API KEY 下方的 Copy 按钮。\n",
   "Run Workflow": "运行工作流",
   "Get Workflow Run Status": "获取工作流运行状态",

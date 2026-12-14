@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "NoSQL documentdatabase voor moderne applicaties",
+  "Connection": "Koppeling",
   "Connection String": "Connectie String",
   "Username": "Gebruikersnaam",
   "Password": "Wachtwoord",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "Meerderheid en volharding op Meester",
   "Persist to Majority (Safest)": "Persisteer tegen de meerderheid (Safest)",
   "Not Bounded (Fastest)": "Niet begrensd (snelste)",
-  "Request Plus (Consistent)": "Verzoek Plus (Consisten)"
+  "Request Plus (Consistent)": "Verzoek Plus (Consisten)",
+  "Vector Expression": "Vector-expressie",
+  "Target Vector": "Doelvector",
+  "Similarity Metric": "Gelijkenismetriek",
+  "Max Distance": "Maximale afstand",
+  "Use Precise Distance": "Nauwkeurige afstand gebruiken",
+  "Field path returning a vector (e.g., data.embedding)": "Veldpad dat een vector retourneert (bijv. data.embedding)",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "Array met getallen om mee te vergelijken (bijv. [0.1, 0.2, ...])",
+  "Maximum distance threshold": "Maximale afstandsdrempel",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "Gebruik VECTOR_DISTANCE in plaats van APPROX_VECTOR_DISTANCE (langzamer maar nauwkeuriger)",
+  "Cosine": "Cosinus",
+  "Dot Product": "Dot-product",
+  "Euclidean (L2)": "Euclidisch (L2)",
+  "Squared Euclidean": "Geëquarreerd Euclidisch"
 }

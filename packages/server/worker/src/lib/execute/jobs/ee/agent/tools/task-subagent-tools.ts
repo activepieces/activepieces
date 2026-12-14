@@ -1,11 +1,12 @@
 import { isNil, isObject, omit, parseToJsonIfPossible, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { largeResultUtils, READ_RESULT_TOOL_NAME } from '@activepieces/server-utils'
 import { AGENT_SURFACE_TOOLS, AgentPhase, BeginAgentTaskResponse, chatBilling, FinishAgentTaskRequest, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus, SkillSurface, SubagentActivity, SubagentLink, subagentProgressId, SubagentTaskArtifact, SubagentTimelineEntry, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { hasToolCall, isLoopFinished, ModelMessage, tool, ToolSet } from 'ai'
 import pLimit from 'p-limit'
 import { z } from 'zod'
 import { AgentTurnResult, runAgentTurn, RunAgentTurnParams } from '../run-agent-turn'
 import { taskContext } from './task-context'
-import { AgentEventEmitter, extractResultText } from './tool-primitives'
+import { AgentEventEmitter, RESEARCH_TOOL_NAME, TASK_TOOL_NAME } from './tool-primitives'
 
 export function createTaskSubagentTools({ tools, taskPrompt, ...rest }: Omit<TaskDeps, 'workerTools' | 'taskPrompt'> & {
     tools: ToolSet
@@ -95,6 +96,7 @@ async function runTask({ deps, title, brief, taskId, progressId, kind = 'task' }
         creditsLeft: creditsLeftFor(progressId),
         stopWhen: [isLoopFinished(), hasToolCall(TASK_COMPLETION_TOOL_NAME)],
         ...spreadIfDefined('skills', profile.skills),
+        ...spreadIfDefined('saveFullOutput', deps.saveFullOutput),
         sinks: {
             drainStream: async (result) => {
                 await result.consumeStream()
@@ -276,27 +278,7 @@ function finalActivity({ title, turn, result, startedAt }: { title: string, turn
 }
 
 function researchTools(workerTools: ToolSet): ToolSet {
-    return Object.fromEntries(Object.entries(workerTools)
-        .filter(([name]) => RESEARCH_TOOLS.includes(name))
-        .map(([name, researchTool]) => [name, PAGE_READ_TOOLS.includes(name) ? withPageBudget(researchTool) : researchTool]))
-}
-
-function withPageBudget(pageTool: ToolSet[string]): ToolSet[string] {
-    const execute = pageTool.execute
-    if (isNil(execute)) {
-        return pageTool
-    }
-    return { ...pageTool, execute: async (input, options) => capPageText(await execute(input, options)) }
-}
-
-function capPageText(result: unknown): unknown {
-    if (!isObject(result)) {
-        return result
-    }
-    return Object.fromEntries(Object.entries(result).map(([key, value]) => {
-        const isLongPageText = PAGE_TEXT_KEYS.includes(key) && typeof value === 'string' && value.length > RESEARCH_PAGE_CHARS
-        return isLongPageText ? [key, `${value.slice(0, RESEARCH_PAGE_CHARS)}\n…[page cut at ${RESEARCH_PAGE_CHARS} characters]`] : [key, value]
-    }))
+    return Object.fromEntries(Object.entries(workerTools).filter(([name]) => RESEARCH_TOOLS.includes(name)))
 }
 
 function isTitledToolCall(part: PersistedAgentPart): part is Extract<PersistedAgentPart, { type: PersistedAgentPartType.TOOL_CALL }> & { title: string } {
@@ -341,38 +323,32 @@ function timelineFrom(parts: PersistedAgentPart[]): SubagentTimelineEntry[] {
     })
 }
 
-function unwrapLargeResponse(value: unknown): unknown {
-    if (isNil(value)) {
-        return value
-    }
-    const text = extractResultText(value)
-    if (!text.startsWith(LARGE_RESPONSE_MARKER)) {
-        return value
-    }
-    return parseToJsonIfPossible(text.slice(text.indexOf('\n\n') + 2))
-}
-
 function returnedPage(output: unknown): boolean {
     if (isNil(output)) {
         return false
     }
     const parsed = parseToJsonIfPossible(output)
     const hasPageText = isObject(parsed) && (typeof parsed['content'] === 'string' || typeof parsed['markdown'] === 'string')
-    return hasPageText || extractResultText(parsed).startsWith(LARGE_RESPONSE_MARKER)
+    return hasPageText || largeResultUtils.wasCut(parsed)
 }
 
 function searchResults(output: unknown): SubagentLink[] {
-    const parsed = unwrapLargeResponse(parseToJsonIfPossible(output))
-    if (!isObject(parsed) || !Array.isArray(parsed['results'])) {
+    const parsed = parseToJsonIfPossible(output)
+    const results = resultsOf(parsed) ?? resultsOf(largeResultUtils.cutBodyOf(parsed))
+    if (isNil(results)) {
         return []
     }
-    return parsed['results'].flatMap((result): SubagentLink[] => {
+    return results.flatMap((result): SubagentLink[] => {
         if (!isObject(result) || typeof result['url'] !== 'string' || result['url'].length === 0) {
             return []
         }
         const title = typeof result['title'] === 'string' && result['title'].length > 0 ? result['title'] : undefined
         return [{ url: result['url'], ...(isNil(title) ? {} : { title }) }]
     })
+}
+
+function resultsOf(value: unknown): unknown[] | null {
+    return isObject(value) && Array.isArray(value['results']) ? value['results'] : null
 }
 
 function sumTokens(tokens: TaskTokens[]): TaskTokens {
@@ -442,8 +418,6 @@ const STATUS_BY_RESULT: Record<TaskResult['status'], FinishAgentTaskRequest['sta
     failed: 'FAILED',
 }
 
-const TASK_TOOL_NAME = 'ap_run_task'
-const RESEARCH_TOOL_NAME = 'ap_deep_research'
 const SUB_AGENT_TOOL_NAMES = [TASK_TOOL_NAME, RESEARCH_TOOL_NAME]
 const NO_TOKENS: TaskTokens = { input: 0, output: 0 }
 const RESEARCHERS_AT_ONCE = 4
@@ -454,10 +428,7 @@ const MAX_CONTINUATIONS = 2
 const REPORT_STEPS = 2
 const WEB_SEARCH_TOOL = 'ap_web_search'
 const PAGE_READ_TOOLS = ['ap_fetch_url', 'ap_scrape_url']
-const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS]
-const RESEARCH_PAGE_CHARS = 32_000
-const PAGE_TEXT_KEYS = ['content', 'markdown']
-const LARGE_RESPONSE_MARKER = '[LARGE RESPONSE'
+const RESEARCH_TOOLS = [WEB_SEARCH_TOOL, ...PAGE_READ_TOOLS, READ_RESULT_TOOL_NAME]
 
 const TASK_PROFILES: Record<TaskKind, (deps: TaskDeps) => TaskProfile> = {
     task: ({ workerTools, models, guides }) => ({ tools: workerTools, models, skills: { surface: TASK_SKILL_SURFACE, guides } }),
@@ -504,6 +475,7 @@ type TaskDeps = {
     eventEmitter: AgentEventEmitter
     abortSignal: AbortSignal
     log: RunAgentTurnParams['log']
+    saveFullOutput?: RunAgentTurnParams['saveFullOutput']
 }
 
 type TaskKind = 'task' | 'research'

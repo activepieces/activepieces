@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "Gerencie com segurança segredos e dados confidenciais com o HashiCorp Vault",
+  "Connection": "Conexão",
   "Vault URL": "URL do Cofre",
   "Authentication Method": "Método de autenticação",
   "Vault Token": "Token de cofre",
@@ -42,8 +43,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The name of the secrets engine (mount path)": "O nome do mecanismo de segredos (caminho de montagem)",
   "The path to the secret (e.g., myapp/database)": "O caminho para o segredo (por exemplo, meuapp/banco de dados)",

@@ -1,9 +1,11 @@
+import { largeResultUtils } from '@activepieces/server-utils'
 import { tool, ToolSet } from 'ai'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { replay } from './replay'
+import { boundToolOutputs } from '../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
+import { replay, Replay, ReplayMode } from './replay'
 import { scriptedUser, ScriptedUser } from './scripted-user'
-import { evalToolSet } from './tool-set'
+import { EvalResultStore, evalToolSet } from './tool-set'
 
 describe('evalToolSet.build', () => {
     afterEach(() => {
@@ -100,15 +102,42 @@ describe('evalToolSet.build', () => {
         await search('s4')
         expect(runs()).toBe(3)
     })
+    it('cuts a large recorded result, saves it in the run store and reads it back with ap_read_result', async () => {
+        const flows = Array.from({ length: 400 }, (_, index) => ({ id: `flow-${index}`, displayName: `Flow ${index}`, notes: 'x'.repeat(200) }))
+        const recorded = { content: [{ type: 'text', text: JSON.stringify(flows) }] }
+        const resultStore = evalToolSet.createResultStore()
+        const built = buildWith({
+            mcpTools: {
+                ap_list_flows: tool({
+                    inputSchema: z.object({}),
+                    execute: async () => ({ content: [] }),
+                }),
+            },
+            mode: 'replay',
+            caseReplay: replay.create({ recordedToolCalls: [{ toolName: 'ap_list_flows', input: {}, output: recorded }] }),
+            resultStore,
+        })
+        const tools = boundToolOutputs({ tools: built, saveFullOutput: resultStore.saveFullOutput, onCut: () => {} })
+
+        const cut = await tools['ap_list_flows']?.execute?.({}, { toolCallId: 'call-1', messages: [], context: undefined })
+        const fileId = largeResultUtils.savedFileIdOf(cut)
+        expect(JSON.stringify(cut).length).toBeLessThan(JSON.stringify(recorded).length)
+        expect(fileId).toBe('evalfile_1')
+        expect((await resultStore.readFile('evalfile_1')).toString('utf8')).toContain('flow-399')
+
+        const read = await tools['ap_read_result']?.execute?.({ fileId, where: { id: 'flow-399' }, fields: ['displayName'] }, { toolCallId: 'call-2', messages: [], context: undefined })
+        expect(JSON.stringify(read)).toContain('Flow 399')
+    })
 })
 
-function buildWith({ mcpTools, user = null, onNote }: { mcpTools: ToolSet, user?: ScriptedUser | null, onNote?: (note: string) => void }): ToolSet {
+function buildWith({ mcpTools, user = null, onNote, mode = 'live', caseReplay = replay.create({ recordedToolCalls: [] }), resultStore = evalToolSet.createResultStore() }: { mcpTools: ToolSet, user?: ScriptedUser | null, onNote?: (note: string) => void, mode?: ReplayMode, caseReplay?: Replay, resultStore?: EvalResultStore }): ToolSet {
     return evalToolSet.build({
         mcp: { toolSet: mcpTools, close: async () => {}, projectId: EVAL_PROJECT_ID, projectName: 'Eval project', conversationId: 'eval-conversation' },
-        caseReplay: replay.create({ recordedToolCalls: [] }),
+        caseReplay,
         auth: {},
-        mode: 'live',
+        mode,
         user,
+        resultStore,
         onNote,
     })
 }

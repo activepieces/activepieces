@@ -1,5 +1,6 @@
 {
   "AI-powered engineering assistant for automating development tasks, code generation, and technical conversations.": "AI驱动的工程助理，用于实现发展任务、代码生成和技术对话的自动化。",
+  "API Key": "API 密钥",
   "Your Devin API key (used in the Authorization header).": "您的Devin API 密钥(用于授权头)。",
   "Create Session": "创建会话",
   "Get Session Details": "获取会话详细信息",

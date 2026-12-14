@@ -55,6 +55,10 @@ export const findWorksheetAction = createAction({
     }
     const drivePath = getDrivePath(storageSource, siteId as string, documentId as string);
 
+    if (sheetName.trim() === '') {
+      return { found: false, data: [] };
+    }
+
     const cloud = (context.auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
     const client = Client.initWithMiddleware({
       authProvider: {

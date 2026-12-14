@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ActivepiecesAiBilling, ActivepiecesError, AIProviderName, ErrorCode } from '@activepieces/core-utils'
-import { agentAiUtils } from '@activepieces/server-utils'
-import { aiProviderUtils } from '@activepieces/shared'
+import { ActivepiecesAiBilling, ActivepiecesError, AIProviderName, ErrorCode, isNil, unique } from '@activepieces/core-utils'
+import { agentAiUtils, largeResultUtils, READ_RESULT_TOOL_NAME } from '@activepieces/server-utils'
 import { generateText, LanguageModel, ModelMessage } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentPageContextNote } from './prompt/agent-page-context-note'
@@ -32,8 +31,8 @@ function estimateTokenCount({ messages, summary, summarizedUpToIndex, systemProm
     return summaryTokens + messageTokens(unsummarized) + Math.ceil(systemPromptLength / CHARS_PER_TOKEN_ESTIMATE)
 }
 
-function contextBudget({ provider, reservedTokens }: { provider: AIProviderName, reservedTokens: number }): number {
-    return Math.max(0, aiProviderUtils.getMaxContextTokens({ provider }) - reservedTokens)
+function contextBudget({ maxContextTokens, reservedTokens }: { maxContextTokens: number, reservedTokens: number }): number {
+    return Math.max(0, maxContextTokens - reservedTokens)
 }
 
 function recentWindowSizeFor({ messages, targetTokens }: { messages: ModelMessage[], targetTokens: number }): number {
@@ -46,16 +45,16 @@ function recentWindowSizeFor({ messages, targetTokens }: { messages: ModelMessag
     return Math.min(Math.max(2, size), messages.length - 1)
 }
 
-function shouldCompact({ estimatedTokens, provider, messageCount, reservedTokens }: {
+function shouldCompact({ estimatedTokens, maxContextTokens, messageCount, reservedTokens }: {
     estimatedTokens: number
-    provider: AIProviderName
+    maxContextTokens: number
     messageCount: number
     reservedTokens: number
 }): boolean {
     if (messageCount < MIN_MESSAGES_BEFORE_COMPACTION) {
         return false
     }
-    return estimatedTokens > contextBudget({ provider, reservedTokens }) * COMPACTION_THRESHOLD
+    return estimatedTokens > contextBudget({ maxContextTokens, reservedTokens }) * COMPACTION_THRESHOLD
 }
 
 /**
@@ -75,11 +74,11 @@ function snapToSafeMessageBoundary({ messages, rawCutoff }: {
     return idx
 }
 
-async function compactMessages({ messages, existingSummary, summarizedUpToIndex, provider, reservedTokens, model, summarizer, log, billing, deadline = startDeadline() }: {
+async function compactMessages({ messages, existingSummary, summarizedUpToIndex, maxContextTokens, reservedTokens, model, summarizer, log, billing, deadline = startDeadline() }: {
     messages: ModelMessage[]
     existingSummary: string | null
     summarizedUpToIndex: number | null
-    provider: AIProviderName
+    maxContextTokens: number
     reservedTokens: number
     model: LanguageModel
     summarizer: { provider: AIProviderName, modelId: string }
@@ -89,7 +88,7 @@ async function compactMessages({ messages, existingSummary, summarizedUpToIndex,
 }): Promise<{ summary: string, summarizedUpToIndex: number }> {
     const recentWindowSize = recentWindowSizeFor({
         messages,
-        targetTokens: contextBudget({ provider, reservedTokens }) * RECENT_WINDOW_RATIO,
+        targetTokens: contextBudget({ maxContextTokens, reservedTokens }) * RECENT_WINDOW_RATIO,
     })
     const rawCutoff = messages.length - recentWindowSize
     const windowCutoffIndex = snapToSafeMessageBoundary({ messages, rawCutoff })
@@ -107,7 +106,7 @@ async function compactMessages({ messages, existingSummary, summarizedUpToIndex,
     }
 
     const summaryInputTokens = Math.min(
-        contextBudget({ provider, reservedTokens: SUMMARY_OUTPUT_RESERVE_TOKENS }) * COMPACTION_THRESHOLD,
+        contextBudget({ maxContextTokens, reservedTokens: SUMMARY_OUTPUT_RESERVE_TOKENS }) * COMPACTION_THRESHOLD,
         MAX_SUMMARY_INPUT_TOKENS_PER_PASS,
     )
         - tokensIn(COMPACTION_SYSTEM_PROMPT)
@@ -139,7 +138,24 @@ async function compactMessages({ messages, existingSummary, summarizedUpToIndex,
         abortSignal: deadline,
     })
 
-    return { summary: text, summarizedUpToIndex: newCutoffIndex }
+    return { summary: withSavedFiles({ summary: text, messages: messagesToSummarize }), summarizedUpToIndex: newCutoffIndex }
+}
+
+function withSavedFiles({ summary, messages }: { summary: string, messages: ModelMessage[] }): string {
+    const saved = unique(messages.flatMap(savedFilesIn))
+    if (saved.length === 0) {
+        return summary
+    }
+    return `${summary}\n- Saved tool results, still readable with ${READ_RESULT_TOOL_NAME}: ${saved.join('; ')}`
+}
+
+function savedFilesIn(message: ModelMessage): string[] {
+    if (message.role !== 'tool' || !Array.isArray(message.content)) return []
+    return message.content.flatMap((part) => {
+        if (part.type !== 'tool-result') return []
+        const fileId = largeResultUtils.savedFileIdOf(part.output)
+        return isNil(fileId) ? [] : [`file ${fileId} (${part.toolName} result)`]
+    })
 }
 
 function startDeadline(): AbortSignal {
@@ -167,17 +183,17 @@ function cutoffForOnePass({ messages, startIndex, windowCutoffIndex }: {
     return { end, texts }
 }
 
-function buildCompactedPayload({ messages, summary, summarizedUpToIndex, provider, reservedTokens }: {
+function buildCompactedPayload({ messages, summary, summarizedUpToIndex, maxContextTokens, reservedTokens }: {
     messages: ModelMessage[]
     summary: string | null
     summarizedUpToIndex: number | null
-    provider: AIProviderName
+    maxContextTokens: number
     reservedTokens: number
 }): ModelMessage[] {
     const recentMessages = summary ? messages.slice(summarizedUpToIndex ?? 0) : messages
     const summaryBlock = summary ? summaryBlockFor({ summary }) : ''
 
-    const budget = contextBudget({ provider, reservedTokens })
+    const budget = contextBudget({ maxContextTokens, reservedTokens })
     const threshold = budget * COMPACTION_THRESHOLD
     const recentTokens = recentMessages.map((m) => messageTokens(m))
 
@@ -292,7 +308,8 @@ function extractTextContent(message: ModelMessage): string {
             }
             else if (part.type === 'tool-result' && 'output' in part) {
                 const output = typeof part.output === 'string' ? part.output : JSON.stringify(part.output)
-                text += `[Tool result: ${truncateForSummary({ output, limit: MAX_TOOL_RESULT_CHARS_FOR_SUMMARY })}]`
+                const fileId = largeResultUtils.savedFileIdOf(part.output)
+                text += `[Tool result: ${truncateForSummary({ output, limit: MAX_TOOL_RESULT_CHARS_FOR_SUMMARY })}]${isNil(fileId) ? '' : ` [Full output saved as file ${fileId}]`}`
             }
         }
     }
