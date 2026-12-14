@@ -668,7 +668,10 @@ function useLiveFlowCountsByComponent({
   pieceName: string;
   pieceSet: PieceSet;
 }): Record<string, number> {
-  const { data: usage } = pieceUsageQueries.usePieceUsage(pieceName, true);
+  const { data: usage } = pieceUsageQueries.usePieceUsage({
+    pieceName,
+    enabled: true,
+  });
   const { projects } = pieceSetQueries.usePlatformProjects();
   const setProjectIds = new Set(
     projects
