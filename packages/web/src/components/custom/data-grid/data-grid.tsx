@@ -322,6 +322,7 @@ function DataGridViewport<TData extends RowData>({
               <div
                 role="gridcell"
                 tabIndex={0}
+                data-testid="data-grid-add-row"
                 className="sticky inset-s-0 flex h-full items-center gap-2 px-3 text-gray-11 transition-colors hover:bg-gray-3 focus:bg-gray-3 focus:outline-none"
                 onClick={onRowAdd}
                 onKeyDown={onFooterCellKeyDown}

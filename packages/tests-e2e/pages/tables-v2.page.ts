@@ -1,4 +1,5 @@
 import { expect, Locator, Response } from '@playwright/test';
+import { e2eApi } from '../fixtures/api';
 import { BasePage } from './base';
 
 export class TablesV2Page extends BasePage {
@@ -8,6 +9,69 @@ export class TablesV2Page extends BasePage {
     const listed = this.page.waitForResponse(isRecordsList);
     await this.page.goto(`${this.url}/${tableExternalId}`);
     return listed;
+  }
+
+  async createTableFromAutomations({ onCreated }: { onCreated: (tableExternalId: string) => void }): Promise<string> {
+    await this.page.goto(`/automations?search=${encodeURIComponent(e2eApi.uniqueName('table'))}`);
+    await this.page.getByRole('button', { name: 'Create New' }).click();
+    const created = this.page.waitForResponse(isTableCreate);
+    const listed = this.page.waitForResponse(isRecordsList);
+    await this.page.getByRole('menuitem', { name: 'New Table' }).click();
+    const { externalId }: { externalId: string } = await (await created).json();
+    onCreated(externalId);
+    await this.page.waitForURL(new RegExp(`/tables-v2/${externalId}`));
+    await listed;
+    return externalId;
+  }
+
+  async addField({ name, type }: { name: string; type: string }): Promise<string> {
+    await this.page.getByTestId('table-v2-add-field-button').click();
+    const popover = this.page.getByTestId('table-v2-new-field-popover');
+    await popover.getByTestId('table-v2-new-field-name-input').fill(name);
+    const created = this.page.waitForResponse(isFieldCreate);
+    await popover.getByTestId(`table-v2-new-field-type-${type}`).click();
+    const { externalId }: { externalId: string } = await (await created).json();
+    await expect(this.page.getByRole('columnheader', { name })).toBeVisible();
+    return externalId;
+  }
+
+  async addRecord(): Promise<string> {
+    const inserted = this.page.waitForResponse(isRecordsInsert);
+    await this.page.getByTestId('data-grid-add-row').click();
+    const { records }: { records: { id: string }[] } = await (await inserted).json();
+    await this.page.keyboard.press('Escape');
+    return records[0].id;
+  }
+
+  async editDateCell({ at, date }: { at: CellRef; date: string }): Promise<Response> {
+    await this.cell(at).dblclick();
+    await this.page.getByRole('textbox', { name: 'Date', exact: true }).fill(date);
+    const saved = this.page.waitForResponse(isRecordsUpdate);
+    await this.page.keyboard.press('Enter');
+    await expect(this.cell(at)).not.toHaveAttribute('data-editing');
+    return saved;
+  }
+
+  async createOption({ at, option }: { at: CellRef; option: string }): Promise<Response> {
+    await this.cell(at).dblclick();
+    await this.page.getByTestId('table-v2-option-search').fill(option);
+    const saved = this.page.waitForResponse(isRecordsUpdate);
+    await this.page.getByTestId('table-v2-create-option').click();
+    await expect(this.cell(at)).not.toHaveAttribute('data-editing');
+    return saved;
+  }
+
+  async filterByOption({ fieldName, option }: { fieldName: string; option: string }): Promise<Response> {
+    await this.page.getByTestId('table-v2-filter-button').click();
+    await this.page.getByRole('option', { name: fieldName }).click();
+    const listed = this.page.waitForResponse(isFilteredRecordsList);
+    await this.page.getByRole('option', { name: option }).click();
+    await this.page.keyboard.press('Escape');
+    return listed;
+  }
+
+  recordRows(): Locator {
+    return this.rows().filter({ has: this.page.getByTestId('table-v2-select-record') });
   }
 
   async reload(): Promise<Response> {
@@ -75,7 +139,7 @@ export class TablesV2Page extends BasePage {
     const saved = this.page.waitForResponse(isRecordsUpdate);
     await this.page.keyboard.press('Enter');
     await this.page.keyboard.press('Escape');
-    await expect(this.page.locator('[data-slot="data-grid-cell"][data-editing]')).toHaveCount(0);
+    await expect(this.cell(at)).not.toHaveAttribute('data-editing');
     return saved;
   }
 
@@ -127,6 +191,18 @@ function isFieldDelete(response: Response): boolean {
 
 function isRecordsDelete(response: Response): boolean {
   return response.request().method() === 'DELETE' && /\/api\/v1\/tables-v2\/[^/]+\/records(\?|$)/.test(response.url());
+}
+
+function isTableCreate(response: Response): boolean {
+  return response.request().method() === 'POST' && /\/api\/v1\/tables-v2(\?|$)/.test(response.url());
+}
+
+function isFieldCreate(response: Response): boolean {
+  return response.request().method() === 'POST' && /\/api\/v1\/tables-v2\/[^/]+\/fields(\?|$)/.test(response.url());
+}
+
+function isFilteredRecordsList(response: Response): boolean {
+  return isRecordsList(response) && response.request().postDataJSON()?.filters !== undefined;
 }
 
 export function isRecordsList(response: Response): boolean {
