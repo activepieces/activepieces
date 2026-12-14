@@ -12,7 +12,7 @@ export default createAction({
   description: 'Creates a user in Clockodo',
   audience: 'human',
   outputSchema: clockodoOutputSchemas.user,
-  aiMetadata: { description: 'Create a new Clockodo user with required name, email, and role, plus optional team, language, wage type, and permissions. Not idempotent: each call adds another user even with the same email, so guard against duplicates. To change an existing user use Update User.', idempotent: false },
+  aiMetadata: { description: 'Create a new Clockodo user with required name, email, and role, plus optional team, language, wage type, and permissions. Not idempotent: each call adds another user even with the same email, so guard against duplicates. Clockodo does not email the new user; send the invitation from Clockodo if needed. To change an existing user use Update User.', idempotent: false },
   props: {
     name: Property.ShortText({
       displayName: 'Name',

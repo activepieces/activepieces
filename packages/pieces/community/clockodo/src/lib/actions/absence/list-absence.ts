@@ -14,7 +14,7 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.absences,
   aiMetadata: {
     description:
-      'Fetches Clockodo absence records for a required calendar year, optionally filtered to a single user. Use to list or report on time off within a year; to read one absence by id instead, use Get Absence. Read-only and idempotent.',
+      'Fetches Clockodo absence records for a required year, optionally filtered to a single user. An absence is included when it starts or ends in that year, so one that spans New Year shows up in both years. Use to list or report on time off; to read one absence by id instead, use Get Absence. Read-only and idempotent.',
     idempotent: true,
   },
   props: {

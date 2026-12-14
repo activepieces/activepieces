@@ -105,7 +105,7 @@ export default createAction({
     }),
     enhanced_list: Property.Checkbox({
       displayName: 'Enhanced List',
-      description: 'Retrieves additional information about the entries',
+      description: 'Adds the customer, project, service, subproject and user names to each entry. Clockodo counts these requests more heavily against its rate limit, so leave it off when reading many pages.',
       required: false,
     }),
     page: Property.Number({
