@@ -132,8 +132,7 @@ describe('testStepHooks.useSimulateTrigger', () => {
     act(() => result.current.mutate(abortController.signal));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(setErrorMessage).toHaveBeenNthCalledWith(1, undefined);
-    expect(setErrorMessage).toHaveBeenLastCalledWith('earlier error');
+    expect(setErrorMessage).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
@@ -143,6 +142,7 @@ describe('testStepHooks.useSimulateTrigger', () => {
     waitMock.mockImplementation(async () => {
       if (waitMock.mock.calls.length === 1000) {
         abortController.abort();
+        expect(setErrorMessage).toHaveBeenLastCalledWith('earlier error');
       }
     });
     const { result, setErrorMessage, onSuccess } =

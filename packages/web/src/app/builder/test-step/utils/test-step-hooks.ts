@@ -45,52 +45,62 @@ export const testStepHooks = {
 
     return useMutation<TriggerEventWithPayload[], Error, AbortSignal>({
       mutationFn: async (abortSignal: AbortSignal) => {
-        const previousErrorMessage = errorMessage;
-        setErrorMessage?.(undefined);
-        const ids = (
-          await triggerEventsApi.list({
-            projectId: authenticationSession.getProjectId()!,
-            flowId,
-            cursor: undefined,
-            limit: 5,
-          })
-        ).data.map((triggerEvent) => triggerEvent.id);
-        await triggerEventsApi.test({
-          projectId: authenticationSession.getProjectId()!,
-          flowId,
-          flowVersionId,
-          testStrategy: TriggerTestStrategy.SIMULATION,
-        });
-        let attempt = 0;
-        while (attempt < 1000) {
-          if (abortSignal.aborted) {
-            setErrorMessage?.(previousErrorMessage);
-            return [];
-          }
-          const newData = await triggerEventsApi.list({
-            projectId: authenticationSession.getProjectId()!,
-            flowId,
-            cursor: undefined,
-            limit: 5,
-          });
-          const newIds = newData.data.map((triggerEvent) => triggerEvent.id);
-          if (!deepEqual(ids, newIds)) {
-            if (newData.data.length > 0) {
-              builderState.updateSampleData({
-                stepName,
-                output: newData.data[0].payload,
-              });
-            }
-            return newData.data;
-          }
-          await wait(2000);
-          attempt++;
-        }
         if (abortSignal.aborted) {
-          setErrorMessage?.(previousErrorMessage);
           return [];
         }
-        throw new Error('No sample data received');
+        const previousErrorMessage = errorMessage;
+        setErrorMessage?.(undefined);
+        const restorePreviousError = () =>
+          setErrorMessage?.(previousErrorMessage);
+        abortSignal.addEventListener('abort', restorePreviousError, {
+          once: true,
+        });
+        try {
+          const ids = (
+            await triggerEventsApi.list({
+              projectId: authenticationSession.getProjectId()!,
+              flowId,
+              cursor: undefined,
+              limit: 5,
+            })
+          ).data.map((triggerEvent) => triggerEvent.id);
+          await triggerEventsApi.test({
+            projectId: authenticationSession.getProjectId()!,
+            flowId,
+            flowVersionId,
+            testStrategy: TriggerTestStrategy.SIMULATION,
+          });
+          let attempt = 0;
+          while (attempt < 1000) {
+            if (abortSignal.aborted) {
+              return [];
+            }
+            const newData = await triggerEventsApi.list({
+              projectId: authenticationSession.getProjectId()!,
+              flowId,
+              cursor: undefined,
+              limit: 5,
+            });
+            const newIds = newData.data.map((triggerEvent) => triggerEvent.id);
+            if (!deepEqual(ids, newIds)) {
+              if (newData.data.length > 0) {
+                builderState.updateSampleData({
+                  stepName,
+                  output: newData.data[0].payload,
+                });
+              }
+              return newData.data;
+            }
+            await wait(2000);
+            attempt++;
+          }
+          if (abortSignal.aborted) {
+            return [];
+          }
+          throw new Error('No sample data received');
+        } finally {
+          abortSignal.removeEventListener('abort', restorePreviousError);
+        }
       },
       onSuccess: async (results) => {
         if (results.length > 0) {
