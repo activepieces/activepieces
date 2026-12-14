@@ -5,15 +5,30 @@ import { totalcmsApi, totalcmsHelpers, TotalCmsConnection } from './client';
 const OBJECT_PAGE_SIZE = 100;
 const OBJECT_DROPDOWN_MAX = 2000;
 const LABEL_KEYS = ['title', 'name', 'label', 'email'];
+const AUTOMATIONS_COLLECTION = 'automations';
 
 export const totalcmsProps = {
   collection,
+  collections,
   object,
   objectIdText,
   collectionIdText,
   collectionForSchema,
   schemaField,
+  automation,
+  automationIdText,
+  sendThroughJobQueue,
 };
+
+function sendThroughJobQueue() {
+  return Property.Checkbox({
+    displayName: 'Send Through Job Queue',
+    description:
+      'Off: Total CMS sends the event at once, as part of the request that caused it; that request waits up to 2 seconds for this flow to answer. On: Total CMS sends it when its job queue next runs, so a save never waits. The job queue must then run on a schedule, and the event arrives later.',
+    required: false,
+    defaultValue: false,
+  });
+}
 
 function collection({
   displayName = 'Collection',
@@ -30,33 +45,28 @@ function collection({
     description,
     required: true,
     refreshers: [],
-    options: async ({ auth }) => {
-      if (!auth) {
-        return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
-      }
-      try {
-        const collections = await totalcmsApi.listCollections({ auth });
-        const matching = schemas ? collections.filter((item) => schemas.includes(item.schema)) : collections;
-        if (matching.length === 0) {
-          return {
-            disabled: true,
-            placeholder: schemas
-              ? `No collection uses the ${schemas.join(' or ')} schema. Create one in Total CMS first.`
-              : 'This site has no collections yet.',
-            options: [],
-          };
-        }
-        return {
-          disabled: false,
-          options: matching.map((item) => ({
-            label: item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id,
-            value: item.id,
-          })),
-        };
-      } catch (error) {
-        return { disabled: true, placeholder: errorPlaceholder({ error, what: 'collections' }), options: [] };
-      }
-    },
+    options: async ({ auth }) => collectionOptions({ auth, schemas }),
+  });
+}
+
+function collections({
+  displayName = 'Collections',
+  description,
+  required,
+  schemas,
+}: {
+  displayName?: string;
+  description: string;
+  required: boolean;
+  schemas?: string[];
+}) {
+  return Property.MultiSelectDropdown({
+    auth: cmsAuth,
+    displayName,
+    description,
+    required,
+    refreshers: [],
+    options: async ({ auth }) => collectionOptions({ auth, schemas }),
   });
 }
 
@@ -102,11 +112,13 @@ function schemaField({
   description,
   fieldTypes,
   numeric,
+  emptyPlaceholder = 'This collection has no file or image fields.',
 }: {
   displayName: string;
   description: string;
   fieldTypes?: string[];
   numeric?: boolean;
+  emptyPlaceholder?: string;
 }) {
   return Property.Dropdown({
     auth: cmsAuth,
@@ -142,7 +154,7 @@ function schemaField({
         if (options.length === 0) {
           return {
             disabled: true,
-            placeholder: numeric ? 'This collection has no number fields.' : 'This collection has no file or image fields.',
+            placeholder: numeric ? 'This collection has no number fields.' : emptyPlaceholder,
             options: [],
           };
         }
@@ -151,6 +163,41 @@ function schemaField({
         return { disabled: true, placeholder: errorPlaceholder({ error, what: 'fields' }), options: [] };
       }
     },
+  });
+}
+
+function automation() {
+  return Property.Dropdown({
+    auth: cmsAuth,
+    displayName: 'Automation',
+    description: 'The automation to run. It must be turned on and have a Webhook trigger.',
+    required: true,
+    refreshers: [],
+    options: async ({ auth }) => {
+      if (!auth) {
+        return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
+      }
+      try {
+        const { options } = await objectOptions({ auth, collection: AUTOMATIONS_COLLECTION });
+        if (options.length === 0) {
+          return { disabled: true, placeholder: 'This site has no automations yet. Create one in Total CMS first.', options: [] };
+        }
+        return { disabled: false, options };
+      } catch (error) {
+        if (totalcmsHelpers.statusOf(error) === 404) {
+          return { disabled: true, placeholder: 'This site has no automations yet. Create one in Total CMS first.', options: [] };
+        }
+        return { disabled: true, placeholder: errorPlaceholder({ error, what: 'automations' }), options: [] };
+      }
+    },
+  });
+}
+
+function automationIdText() {
+  return Property.ShortText({
+    displayName: 'Automation ID',
+    description: 'The ID of the automation, for example order-sync. It is the last part of its webhook address, /automations/order-sync.',
+    required: true,
   });
 }
 
@@ -181,6 +228,34 @@ function objectIdText({
   required?: boolean;
 } = {}) {
   return Property.ShortText({ displayName, description, required });
+}
+
+async function collectionOptions({ auth, schemas }: { auth: TotalCmsConnection | undefined; schemas: string[] | undefined }) {
+  if (!auth) {
+    return { disabled: true, placeholder: 'Connect your Total CMS site first.', options: [] };
+  }
+  try {
+    const all = await totalcmsApi.listCollections({ auth });
+    const matching = schemas ? all.filter((item) => schemas.includes(item.schema)) : all;
+    if (matching.length === 0) {
+      return {
+        disabled: true,
+        placeholder: schemas
+          ? `No collection uses the ${schemas.join(' or ')} schema. Create one in Total CMS first.`
+          : 'This site has no collections yet.',
+        options: [],
+      };
+    }
+    return {
+      disabled: false,
+      options: matching.map((item) => ({
+        label: item.name && item.name !== item.id ? `${item.name} (${item.id})` : item.id,
+        value: item.id,
+      })),
+    };
+  } catch (error) {
+    return { disabled: true, placeholder: errorPlaceholder({ error, what: 'collections' }), options: [] };
+  }
 }
 
 async function objectOptions({
@@ -214,8 +289,11 @@ function objectLabel(item: Record<string, unknown>): string {
 
 function errorPlaceholder({ error, what }: { error: unknown; what: string }): string {
   const status = totalcmsHelpers.statusOf(error);
-  if (status === 401 || status === 403) {
-    return `Total CMS refused to list ${what}. Check the API key and its allowed endpoints.`;
+  if (status === 401) {
+    return `Total CMS does not know the API key. Check the key of the connection.`;
+  }
+  if (status === 403) {
+    return `Total CMS refused to list ${what}. Check the methods and endpoints the API key allows.`;
   }
   if (status === 404) {
     return `Could not find ${what}. Check the collection still exists.`;

@@ -36,6 +36,9 @@ function vendorMessage(responseBody: unknown): string {
     if (typeof responseBody['message'] === 'string') {
       return responseBody['message'].slice(0, MAX_ERROR_TEXT);
     }
+    if (typeof responseBody['exception'] === 'string' && responseBody['exception'].length > 0) {
+      return responseBody['exception'].slice(0, MAX_ERROR_TEXT);
+    }
     return JSON.stringify(responseBody).slice(0, MAX_ERROR_TEXT);
   }
   return 'no details returned';
@@ -93,7 +96,7 @@ function seg({ value, label }: { value: unknown; label: string }): string {
   return encodeURIComponent(text);
 }
 
-function apiBase(auth: TotalCmsConnection): string {
+function siteBase(auth: TotalCmsConnection): string {
   const base = totalcmsBaseUrl(auth.props.domain);
   let url: URL;
   try {
@@ -104,11 +107,11 @@ function apiBase(auth: TotalCmsConnection): string {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('The connection Site URL must start with http:// or https://.');
   }
-  return `${base}/api`;
+  return base;
 }
 
-function siteBase(auth: TotalCmsConnection): string {
-  return totalcmsBaseUrl(auth.props.domain);
+function apiBase(auth: TotalCmsConnection): string {
+  return `${siteBase(auth)}/api`;
 }
 
 async function request<T>({
@@ -118,6 +121,7 @@ async function request<T>({
   queryParams,
   body,
   operation,
+  base,
 }: {
   auth: TotalCmsConnection;
   method: HttpMethod;
@@ -125,8 +129,9 @@ async function request<T>({
   queryParams?: QueryParams;
   body?: unknown;
   operation: string;
+  base?: string;
 }): Promise<T> {
-  const url = `${apiBase(auth)}/${path.join('/')}`;
+  const url = `${base ?? apiBase(auth)}/${path.join('/')}`;
   const isForm = body instanceof FormData;
   try {
     const response = await httpClient.sendRequest<T>({
@@ -414,8 +419,143 @@ async function uploadFile({
   const preview = typeof meta['preview'] === 'string' ? meta['preview'] : null;
   return {
     object: unwrap(response),
-    preview_url: preview ? `${siteBase(auth)}${preview.startsWith('/') ? '' : '/'}${preview}` : null,
+    preview_url: preview ? new URL(preview, `${siteBase(auth)}/`).toString() : null,
   };
+}
+
+async function createDeckItem({
+  auth,
+  collection,
+  id,
+  property,
+  fields,
+}: {
+  auth: TotalCmsConnection;
+  collection: string;
+  id: string;
+  property: string;
+  fields: Record<string, unknown>;
+}): Promise<Record<string, unknown>> {
+  const body = await request<unknown>({
+    auth,
+    method: HttpMethod.POST,
+    path: [
+      'collections',
+      seg({ value: collection, label: 'Collection' }),
+      seg({ value: id, label: 'Object ID' }),
+      seg({ value: property, label: 'Deck Field' }),
+      'deck',
+    ],
+    body: fields,
+    operation: `add an item to deck "${property}" of object "${id}"`,
+  });
+  return unwrap(body);
+}
+
+async function runAutomation({
+  auth,
+  id,
+  payload,
+}: {
+  auth: TotalCmsConnection;
+  id: string;
+  payload: Record<string, unknown>;
+}): Promise<AutomationRun> {
+  try {
+    const body = await request<unknown>({
+      auth,
+      method: HttpMethod.POST,
+      base: siteBase(auth),
+      path: ['automations', seg({ value: id, label: 'Automation ID' })],
+      body: payload,
+      operation: `run automation "${id}"`,
+    });
+    const run = isRecord(body) ? body : {};
+    const status = typeof run['status'] === 'string' ? run['status'] : 'unknown';
+    return {
+      run_id: typeof run['runId'] === 'string' ? run['runId'] : null,
+      status,
+      queued: status === 'queued',
+      result: run['return'] ?? null,
+    };
+  } catch (error) {
+    if (statusOf(error) === 404) {
+      throw new Error(
+        `Automation "${id}" has no webhook to call. In Total CMS, open the automation, check that it is turned on and add a Webhook trigger.`,
+      );
+    }
+    throw error;
+  }
+}
+
+async function createWebhook({
+  auth,
+  name,
+  url,
+  events,
+  collections,
+  instant,
+}: {
+  auth: TotalCmsConnection;
+  name: string;
+  url: string;
+  events: string[];
+  collections: string[];
+  instant: boolean;
+}): Promise<WebhookSubscription> {
+  try {
+    const body = await request<unknown>({
+      auth,
+      method: HttpMethod.POST,
+      path: ['webhooks'],
+      body: { name, url, events, collections, instant },
+      operation: collections.length > 0 ? `watch ${collections.join(', ')}` : `watch for ${events.join(', ')}`,
+    });
+    const webhook = unwrap(body);
+    if (typeof webhook['id'] !== 'string' || typeof webhook['secret'] !== 'string') {
+      throw new Error('Total CMS returned an unexpected webhook response.');
+    }
+    return { id: webhook['id'], secret: webhook['secret'] };
+  } catch (error) {
+    const status = statusOf(error);
+    const detail = error instanceof TotalCmsApiError ? vendorMessage(error.responseBody) : '';
+    if (status === 404 || status === 405) {
+      throw new Error(
+        'This Total CMS site does not support event webhooks. They require Total CMS Pro, 3.7.0 or later. Update Total CMS; until then, the New Object, Updated Object and New Blog Post triggers check on a schedule and work without them.',
+      );
+    }
+    if (status === 401) {
+      throw new Error(
+        'Total CMS does not know this API key. Check that the key of the connection was copied in full and has not been deleted (Utilities > API Keys).',
+      );
+    }
+    if (status === 403) {
+      throw new Error(
+        `Total CMS refused to register the webhook: ${detail} The API key must allow the Webhooks endpoint with the GET, POST and DELETE methods and GET on each collection it watches (Utilities > API Keys), and the site needs the Pro edition.`,
+      );
+    }
+    if (status === 400 && /public internet|cannot be reached/.test(detail)) {
+      throw new Error(
+        `Total CMS cannot send events to this Activepieces address: ${detail}. Total CMS only calls addresses on the public internet. When Activepieces runs on your own network, the site owner can allow its host with webhooks.allowHosts in the Total CMS configuration file.`,
+      );
+    }
+    throw error;
+  }
+}
+
+async function deleteWebhook({ auth, id }: { auth: TotalCmsConnection; id: string }): Promise<void> {
+  try {
+    await request<unknown>({
+      auth,
+      method: HttpMethod.DELETE,
+      path: ['webhooks', seg({ value: id, label: 'Webhook ID' })],
+      operation: 'stop watching the collection',
+    });
+  } catch (error) {
+    if (statusOf(error) !== 404) {
+      throw error;
+    }
+  }
 }
 
 async function patchFileMeta({
@@ -512,6 +652,10 @@ export const totalcmsApi = {
   cloneObject,
   adjustNumber,
   uploadFile,
+  createDeckItem,
+  runAutomation,
+  createWebhook,
+  deleteWebhook,
   patchFileMeta,
 };
 
@@ -540,5 +684,9 @@ export type TotalCmsCollection = {
 export type QueryPage = { objects: Record<string, unknown>[]; total: number };
 
 export type UploadSource = { kind: 'file'; data: Buffer; filename: string } | { kind: 'url'; url: string };
+
+export type AutomationRun = { run_id: string | null; status: string; queued: boolean; result: unknown };
+
+export type WebhookSubscription = { id: string; secret: string };
 
 export type UploadResult = { object: Record<string, unknown>; preview_url: string | null };

@@ -6,10 +6,30 @@ const nonCustom = actions.filter((action) => action.name !== 'custom_api_call');
 const triggers = Object.values(totalcms.triggers());
 
 describe('piece metadata', () => {
-  test('30 actions plus custom API call, 3 triggers', () => {
-    expect(nonCustom).toHaveLength(30);
-    expect(actions).toHaveLength(31);
-    expect(triggers.map((trigger) => trigger.name).sort()).toEqual(['new_blog_post', 'new_object', 'updated_object']);
+  test('34 actions plus custom API call, 19 triggers', () => {
+    expect(nonCustom).toHaveLength(34);
+    expect(actions).toHaveLength(35);
+    expect(triggers.map((trigger) => trigger.name).sort()).toEqual([
+      'deleted_object_instant',
+      'import_completed',
+      'new_blog_post',
+      'new_object',
+      'new_object_instant',
+      'order_created',
+      'order_disputed',
+      'order_fulfilled',
+      'order_paid',
+      'order_refunded',
+      'published_blog_post_instant',
+      'stock_low',
+      'stock_out',
+      'subscription_canceled',
+      'subscription_created',
+      'subscription_past_due',
+      'subscription_renewed',
+      'updated_object',
+      'updated_object_instant',
+    ]);
   });
 
   test('legacy action names are kept', () => {
