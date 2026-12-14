@@ -5,6 +5,7 @@ import { tableV2FieldService } from '../field/table-v2-field.service'
 import { ClearRowsOutcome, DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
 import { TablesAccess, tablesV2TransactionsHelper } from '../store/tables-v2-transactions-helper'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
+import { tableV2WebhookService } from '../table/table-v2-webhook.service'
 import { tableV2Service } from '../table/table-v2.service'
 import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
@@ -172,18 +173,20 @@ export const tableV2RecordService = {
 
     async delete({ projectId, tableExternalId, recordIds, log }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
-        const { tableId, deleted } = await tablesV2TransactionsHelper.transaction({
+        const { tableId, deleted, deleteWebhooks } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields, recordIds })
+                const deleteWebhooks = await tableV2WebhookService.listForEvent({ tableId: table.id, event: TableWebhookEventType.RECORD_DELETED, manager })
+                const returnedFields = deleteWebhooks.length > 0 ? fields : []
+                const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields: returnedFields, recordIds })
                 if (rows.length > 0) {
                     await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
                 }
-                return { tableId: table.id, deleted: recordValues.keyByExternalId({ rows, fields }) }
+                return { tableId: table.id, deleted: recordValues.keyFieldValuesByFieldExternalId({ rows, fields: returnedFields }), deleteWebhooks }
             },
         })
-        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, log })
+        await tableV2RecordEvents.sendToWebhooks({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, webhooks: deleteWebhooks, log })
         return deleted.map((record) => record.id)
     },
 

@@ -1,6 +1,6 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, TableV2Webhook, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
-import { ArrayContains } from 'typeorm'
+import { ArrayContains, EntityManager } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { flowService } from '../../flows/flow/flow.service'
 import { TableV2WebhookEntity } from './table-v2-webhook.entity'
@@ -27,8 +27,8 @@ export const tableV2WebhookService = {
         await webhookRepo().delete({ id: webhook.id, tableId: table.id })
     },
 
-    async listForEvent({ tableId, event }: ListForEventParams): Promise<TableV2Webhook[]> {
-        return webhookRepo().find({ where: { tableId, events: ArrayContains([event]) } })
+    async listForEvent({ tableId, event, manager }: ListForEventParams): Promise<TableV2Webhook[]> {
+        return webhookRepo(manager).find({ where: { tableId, events: ArrayContains([event]) } })
     },
 }
 
@@ -49,4 +49,5 @@ type DeleteParams = {
 type ListForEventParams = {
     tableId: string
     event: TableWebhookEventType
+    manager?: EntityManager
 }
