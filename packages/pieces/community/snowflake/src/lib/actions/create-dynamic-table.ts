@@ -9,10 +9,9 @@ const TARGET_LAG = /^(DOWNSTREAM|\d{1,6}\s+(seconds?|minutes?|hours?|days?))$/i;
 export const createDynamicTableAction = createAction({
   name: 'create_dynamic_table',
   classification: 'WRITE',
-  displayName: 'Create / Refresh Dynamic Table',
+  displayName: 'Create Dynamic Table',
   description:
-    'Create or replace a Snowflake Dynamic Table that automatically refreshes based on a query. ' +
-    'Dynamic Tables are a declarative way to define a table whose content is derived from a query, updated on a schedule.',
+    'Create a dynamic table, replacing any dynamic table with the same name.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,28 +20,53 @@ export const createDynamicTableAction = createAction({
   },
   outputSchema: dynamicTableOutputSchema,
   auth: snowflakeAuth,
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'inbox',
+      props: ['database', 'schema', 'table_name'],
+    },
+    {
+      key: 'refresh',
+      display: 'section',
+      label: 'Refresh',
+      icon: 'sliders',
+      props: ['target_lag', 'warehouse'],
+    },
+    {
+      key: 'definition',
+      display: 'section',
+      label: 'Definition',
+      icon: 'code',
+      props: ['query'],
+    },
+  ],
   props: {
     database: snowflakeCommonProps.database,
     schema: snowflakeCommonProps.schema,
     table_name: Property.ShortText({
-      displayName: 'Dynamic Table Name',
+      displayName: 'Table Name',
       description:
-        'The name for the new dynamic table (e.g. `DAILY_SALES_SUMMARY`). Only letters, digits, underscores, and `$` are allowed.',
+        'Letter or _ first, then letters, digits, _ or $. Saved in upper case.',
+      placeholder: 'DAILY_SALES_SUMMARY',
       required: true,
     }),
     target_lag: Property.ShortText({
       displayName: 'Refresh Interval',
+      width: 'half',
       description:
-        'How up-to-date the dynamic table data should be (called **Target Lag** in Snowflake). Examples: `1 minute`, `5 minutes`, `1 hour`. Use `DOWNSTREAM` to only refresh when a downstream object explicitly requests it.',
+        'How stale the data may get, like 30 minutes, 1 hour or DOWNSTREAM.',
       required: true,
       defaultValue: '1 hour',
     }),
     warehouse: snowflakeCommonProps.warehouse,
     query: Property.LongText({
       displayName: 'Source Query',
-      description:
-        'The SELECT statement that defines the content of the dynamic table. ' +
-        'Example: `SELECT user_id, SUM(amount) AS total FROM orders GROUP BY user_id`',
+      description: 'The SELECT that fills the table.',
+      placeholder:
+        'SELECT user_id, SUM(amount) AS total FROM orders GROUP BY user_id',
       required: true,
     }),
   },
