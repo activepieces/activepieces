@@ -1,4 +1,4 @@
-import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   AddPieceRequestBody,
   ApFlagId,
@@ -51,18 +51,21 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { piecesApi } from '../api/pieces-api';
 
 const FormSchema = z.object({
-  packageType: z.nativeEnum(PackageType),
+  packageType: z.enum(PackageType),
   pieceName: z.string().optional(),
-  scope: z.nativeEnum(PieceScope),
+  scope: z.enum(PieceScope),
   pieceVersion: z.string().optional(),
   pieceArchive: z.unknown().optional(),
 });
+
+const PackageTypeSchema = z.enum(PackageType);
 
 type InstallPieceDialogProps = {
   onInstallPiece: () => void;
   scope: PieceScope;
   pieceName?: string;
   currentVersion?: string;
+  currentPackageType?: PackageType;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -72,6 +75,7 @@ const InstallPieceDialog = ({
   scope,
   pieceName,
   currentVersion,
+  currentPackageType,
   open,
   onOpenChange,
 }: InstallPieceDialogProps) => {
@@ -81,31 +85,39 @@ const InstallPieceDialog = ({
   const lockedReason = t(
     'Installing custom pieces is not available on your plan.',
   );
-  const isControlled = open !== undefined;
-  const [internalOpen, setInternalOpen] = useState(false);
-  const isOpen = isControlled ? open : internalOpen;
-  const setOpen = (value: boolean) => {
-    if (!isControlled) {
-      setInternalOpen(value);
-    }
-    onOpenChange?.(value);
-  };
   const isNewVersion = pieceName !== undefined;
+  const defaultValues = buildDefaultValues({
+    scope,
+    pieceName,
+    currentPackageType,
+  });
 
   const { data: privatePiecesEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.PRIVATE_PIECES_ENABLED,
   );
   const archiveDisabled = !isEnabled || !privatePiecesEnabled;
+  const archiveLockedReason = privatePiecesEnabled
+    ? t('Uploading a piece file is not available on your plan.')
+    : t('Uploading a piece file is not available on your edition.');
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
-    defaultValues: {
-      scope,
-      packageType: PackageType.REGISTRY,
-      pieceName,
-    },
+    defaultValues,
   });
   const packageType = form.watch('packageType');
+
+  const isControlled = open !== undefined;
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = isControlled ? open : internalOpen;
+  const setOpen = (value: boolean) => {
+    if (!value) {
+      form.reset(defaultValues);
+    }
+    if (!isControlled) {
+      setInternalOpen(value);
+    }
+    onOpenChange?.(value);
+  };
 
   const handleArchiveUpload = async (file: File) => {
     if (file && file.name.endsWith('.tgz')) {
@@ -113,14 +125,20 @@ const InstallPieceDialog = ({
         const fileBuffer = await file.arrayBuffer();
         const decompressedData = pako.ungzip(new Uint8Array(fileBuffer));
         const text = new TextDecoder().decode(decompressedData);
-
-        // Look for package.json content in the decompressed data
         const packageJsonMatch = text.match(
           /package\.json.*?{[^}]*"name"\s*:\s*"([^"]+)".*?"version"\s*:\s*"([^"]+)"/s,
         );
         if (packageJsonMatch) {
           form.setValue('pieceName', packageJsonMatch[1]);
           form.setValue('pieceVersion', packageJsonMatch[2]);
+          if (isNewVersion && packageJsonMatch[1] !== pieceName) {
+            form.setError('pieceArchive', {
+              message: archiveMismatchMessage({
+                archiveName: packageJsonMatch[1],
+                pieceName,
+              }),
+            });
+          }
         } else {
           form.setError('pieceArchive', {
             message: t('package.json not found in archive'),
@@ -143,22 +161,31 @@ const InstallPieceDialog = ({
     mutationFn: async (data) => {
       form.clearErrors();
 
-      if (data.packageType === PackageType.REGISTRY) {
-        if (!data.pieceName) {
-          form.setError('pieceName', {
-            message: t('Package name is required'),
-          });
-        }
-        if (!data.pieceName) {
-          throw new Error('Validation failed');
-        }
+      if (data.packageType === PackageType.REGISTRY && !data.pieceName) {
+        form.setError('pieceName', {
+          message: t('Package name is required'),
+        });
+        throw new Error('Validation failed');
+      }
+
+      if (
+        data.packageType === PackageType.ARCHIVE &&
+        isNewVersion &&
+        data.pieceName !== pieceName
+      ) {
+        form.setError('pieceArchive', {
+          message: archiveMismatchMessage({
+            archiveName: data.pieceName,
+            pieceName,
+          }),
+        });
+        throw new Error('Validation failed');
       }
 
       await piecesApi.install(data);
     },
     onSuccess: () => {
       setOpen(false);
-      form.reset();
       onInstallPiece();
       toast.success(t('Piece installed'), {
         duration: 3000,
@@ -174,14 +201,14 @@ const InstallPieceDialog = ({
           });
           return;
         }
-        const responseData = error.response?.data as ApErrorParams | undefined;
-        if (
-          (responseData?.code === ErrorCode.ENGINE_OPERATION_FAILURE ||
-            responseData?.code === ErrorCode.VALIDATION) &&
-          responseData.params.message
-        ) {
+        const serverMessage =
+          api.isApError(error, ErrorCode.ENGINE_OPERATION_FAILURE) ||
+          api.isApError(error, ErrorCode.VALIDATION)
+            ? api.serverErrorMessage(error)
+            : undefined;
+        if (serverMessage) {
           form.setError('root.serverError', {
-            message: responseData.params.message,
+            message: serverMessage,
           });
           return;
         }
@@ -193,7 +220,11 @@ const InstallPieceDialog = ({
   });
 
   const handlePackageTypeChange = (value: string) => {
-    const next = value as PackageType;
+    const parsed = PackageTypeSchema.safeParse(value);
+    if (!parsed.success) {
+      return;
+    }
+    const next = parsed.data;
     form.setValue('packageType', next);
     if (next === PackageType.ARCHIVE) {
       form.setValue('pieceName', undefined);
@@ -284,11 +315,7 @@ const InstallPieceDialog = ({
                         {archiveTrigger}
                       </span>
                     </TooltipTrigger>
-                    <TooltipContent>
-                      {t(
-                        'Uploading a piece file is not available on your edition.',
-                      )}
-                    </TooltipContent>
+                    <TooltipContent>{archiveLockedReason}</TooltipContent>
                   </Tooltip>
                 ) : (
                   archiveTrigger
@@ -412,5 +439,33 @@ const InstallPieceDialog = ({
     </Dialog>
   );
 };
+
+function buildDefaultValues({
+  scope,
+  pieceName,
+  currentPackageType,
+}: {
+  scope: PieceScope;
+  pieceName: string | undefined;
+  currentPackageType: PackageType | undefined;
+}): z.infer<typeof FormSchema> {
+  if (currentPackageType === PackageType.ARCHIVE) {
+    return { scope, packageType: PackageType.ARCHIVE };
+  }
+  return { scope, packageType: PackageType.REGISTRY, pieceName };
+}
+
+function archiveMismatchMessage({
+  archiveName,
+  pieceName,
+}: {
+  archiveName: string | undefined;
+  pieceName: string | undefined;
+}): string {
+  return t('This file is {archiveName}. Upload a version of {pieceName}.', {
+    archiveName,
+    pieceName,
+  });
+}
 
 export { InstallPieceDialog };

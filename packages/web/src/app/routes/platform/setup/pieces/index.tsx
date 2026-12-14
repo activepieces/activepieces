@@ -1,10 +1,12 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import { PieceScope, PieceSet, PieceType } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { ChevronRight, Package, Search } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useDebouncedCallback } from 'use-debounce';
 
 import {
   AdminDataTable,
@@ -13,12 +15,20 @@ import {
   AdminPageHeader,
   adminPageResources,
 } from '@/app/components/admin';
-import { RowDataWithActions } from '@/components/custom/data-table';
+import {
+  CURSOR_QUERY_PARAM,
+  RowDataWithActions,
+} from '@/components/custom/data-table';
 import { SearchInput } from '@/components/custom/search-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LockedFeatureRow } from '@/features/billing';
-import { InstallPieceDialog, PieceIcon, piecesHooks } from '@/features/pieces';
+import {
+  InstallPieceDialog,
+  pieceCacheUtils,
+  PieceIcon,
+  piecesHooks,
+} from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 
 import { PieceConnectionsCount } from './piece-connections-count';
@@ -29,8 +39,15 @@ export const PiecesListTab = () => {
   const { platform } = platformHooks.useCurrentPlatform();
   const isEnabled = platform.plan.managePiecesEnabled;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const searchQuery = searchParams.get('name') ?? '';
+  const searchQuery = searchParams.get(SEARCH_PARAM) ?? '';
+  const [searchInput, setSearchInput] = useState(searchQuery);
+  useEffect(() => {
+    if (searchQuery === '') {
+      setSearchInput('');
+    }
+  }, [searchQuery]);
   const {
     pieces,
     refetch: refetchPieces,
@@ -40,27 +57,41 @@ export const PiecesListTab = () => {
     searchQuery,
     includeHidden: true,
     isTableQuery: true,
+    keepPreviousResults: true,
   });
   const { pieces: allPieces } = piecesHooks.usePieces({
     searchQuery: '',
     includeHidden: true,
     isTableQuery: true,
   });
-  const { data: connectionCounts } = piecesV5Queries.useConnectionCounts();
+  const { data: connectionCounts, isError: connectionCountsFailed } =
+    piecesV5Queries.useConnectionCounts();
   const { data: pieceSets } = piecesV5Queries.useAllPieceSets();
 
-  const setSearch = (value: string) => {
+  const applySearch = useDebouncedCallback((value: string) => {
     setSearchParams(
-      (params) => {
-        if (value === '') {
-          params.delete('name');
-        } else {
-          params.set('name', value);
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.delete(SEARCH_PARAM);
+        params.delete(CURSOR_QUERY_PARAM);
+        if (value.trim().length > 0) {
+          params.set(SEARCH_PARAM, value.trim());
         }
         return params;
       },
       { replace: true },
     );
+  }, SEARCH_DEBOUNCE_MS);
+
+  const setSearch = (value: string) => {
+    setSearchInput(value);
+    applySearch(value);
+  };
+
+  const clearSearch = () => {
+    setSearchInput('');
+    applySearch('');
+    applySearch.flush();
   };
 
   const columns: PieceColumn[] = useMemo(() => {
@@ -94,6 +125,10 @@ export const PiecesListTab = () => {
         cell: ({ row }) => (
           <PieceConnectionsCount
             count={connectionCounts?.get(row.original.name)}
+            isLoading={
+              connectionCounts === undefined && !connectionCountsFailed
+            }
+            isError={connectionCountsFailed}
           />
         ),
       },
@@ -120,7 +155,7 @@ export const PiecesListTab = () => {
     return all.filter(
       (column) => showAvailableTo || column.id !== 'availableTo',
     );
-  }, [isEnabled, connectionCounts, pieceSets]);
+  }, [isEnabled, connectionCounts, connectionCountsFailed, pieceSets]);
 
   const noSearchResults =
     !isLoading && !isError && searchQuery !== '' && (pieces ?? []).length === 0;
@@ -133,7 +168,11 @@ export const PiecesListTab = () => {
         resources={adminPageResources.pieces}
       >
         <InstallPieceDialog
-          onInstallPiece={() => refetchPieces()}
+          onInstallPiece={() => {
+            pieceCacheUtils
+              .invalidatePieceCaches(queryClient)
+              .catch(() => undefined);
+          }}
           scope={PieceScope.PLATFORM}
         />
         <PiecesMoreMenu />
@@ -146,7 +185,7 @@ export const PiecesListTab = () => {
       <div className="flex flex-col">
         <div className="w-full max-w-72 pb-4">
           <SearchInput
-            value={searchQuery}
+            value={searchInput}
             onChange={setSearch}
             placeholder={
               allPieces
@@ -165,7 +204,7 @@ export const PiecesListTab = () => {
                 : t('Check the spelling.')
             }
             action={
-              <Button variant="outline" size="sm" onClick={() => setSearch('')}>
+              <Button variant="outline" size="sm" onClick={clearSearch}>
                 {t('Clear search')}
               </Button>
             }
@@ -196,7 +235,7 @@ export const PiecesListTab = () => {
             isError={isError}
             errorStateEntity={t('pieces')}
             onRetry={refetchPieces}
-            clientPagination={true}
+            pageInBrowser
           />
         )}
       </div>
@@ -221,7 +260,18 @@ function AvailableToCell({
   if (included.length === sets.length) {
     return <span>{t('All sets')}</span>;
   }
-  const shown = included.slice(0, 3).map((set) => set.name);
+  const { shared, projectSpecific } = piecesV5Utils.splitSets(included);
+  if (shared.length === 0) {
+    return (
+      <span className="block truncate">
+        {t(
+          '{count, plural, one {# project-specific set} other {# project-specific sets}}',
+          { count: projectSpecific.length },
+        )}
+      </span>
+    );
+  }
+  const shown = shared.slice(0, 3).map((set) => set.name);
   const rest = included.length - shown.length;
   return (
     <span className="block truncate">
@@ -231,5 +281,8 @@ function AvailableToCell({
     </span>
   );
 }
+
+const SEARCH_PARAM = 'name';
+const SEARCH_DEBOUNCE_MS = 300;
 
 type PieceColumn = ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>;

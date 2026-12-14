@@ -1,7 +1,7 @@
+import { tryCatch } from '@activepieces/core-utils';
 import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import {
   isNil,
-  PieceSelectionMode,
   PieceSet,
   PieceUsageFlow,
   ProjectWithLimits,
@@ -28,10 +28,16 @@ import {
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { LockedFeatureRow } from '@/features/billing';
-import { pieceSetMutations, pieceUsageQueries } from '@/features/piece-sets';
-import { getProjectName, projectHooks } from '@/features/projects';
+import {
+  pieceSetMutations,
+  pieceSetQueries,
+  pieceSetsApi,
+  pieceUsageQueries,
+} from '@/features/piece-sets';
+import { getProjectName } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 
+import { pieceSetInclusionUtils } from '../piece-sets/piece-set-inclusion-utils';
 import { piecesV5Queries, piecesV5Utils } from '../pieces-v5-api';
 
 import { PiecePageAddRow, PiecePageRow } from './piece-page-rows';
@@ -46,27 +52,33 @@ export function PieceSetsSection({ piece }: { piece: PieceMetadataModel }) {
     isError,
     refetch,
   } = piecesV5Queries.useAllPieceSets();
-  const { data: platformsData } = projectHooks.useProjectsForPlatforms();
-  const { data: usage } = pieceUsageQueries.usePieceUsage(
-    piece.name,
-    isEnabled,
-  );
-  const projects = useMemo(
-    () => platformsData?.flatMap((p) => p.projects) ?? [],
-    [platformsData],
-  );
+  const { projects } = pieceSetQueries.usePlatformProjects();
+  const { data: usage } = pieceUsageQueries.usePieceUsage({
+    pieceName: piece.name,
+    enabled: isEnabled,
+    staleTime: USAGE_STALE_TIME_MS,
+  });
 
   const included = useMemo(
     () =>
-      sets
-        ? piecesV5Utils.setsIncludingPiece({ sets, pieceName: piece.name })
-        : [],
+      piecesV5Utils.splitSets(
+        sets
+          ? piecesV5Utils.setsIncludingPiece({ sets, pieceName: piece.name })
+          : [],
+      ),
     [sets, piece.name],
   );
-  const notIncluded = useMemo(
-    () => (sets ?? []).filter((set) => !included.includes(set)),
-    [sets, included],
+  const addableSets = useMemo(
+    () =>
+      (sets ?? []).filter(
+        (set) =>
+          piecesV5Utils.isSharedSet(set) &&
+          !piecesV5Utils.isPieceInSet({ set, pieceName: piece.name }),
+      ),
+    [sets, piece.name],
   );
+  const isInNoSet =
+    included.shared.length === 0 && included.projectSpecific.length === 0;
 
   const hasSingleSet =
     isEnabled && !isLoading && !isError && sets?.length === 1;
@@ -92,7 +104,7 @@ export function PieceSetsSection({ piece }: { piece: PieceMetadataModel }) {
               <Skeleton className="h-4 w-32" />
             </div>
           )}
-          {!isLoading && included.length === 0 && (
+          {!isLoading && isInNoSet && (
             <PiecePageRow
               title={t('Not in any set')}
               meta={t('No project can use {piece} yet.', {
@@ -100,13 +112,13 @@ export function PieceSetsSection({ piece }: { piece: PieceMetadataModel }) {
               })}
             />
           )}
-          {included.map((set) => (
+          {included.shared.map((set) => (
             <PiecePageRow
               key={set.id}
               title={
                 <>
                   <span className="truncate">{set.name}</span>
-                  {set.isDefault && set.name !== 'Default' && (
+                  {set.isDefault && set.name !== t('Default') && (
                     <Badge variant="secondary">{t('Default')}</Badge>
                   )}
                 </>
@@ -118,9 +130,23 @@ export function PieceSetsSection({ piece }: { piece: PieceMetadataModel }) {
               <span>{actionsSummary({ set, piece })}</span>
             </PiecePageRow>
           ))}
+          {included.projectSpecific.length > 0 && (
+            <PiecePageRow
+              title={t(
+                '{count, plural, one {# project-specific set} other {# project-specific sets}}',
+                { count: included.projectSpecific.length },
+              )}
+              meta={summarizeNames(
+                projectsInSets({
+                  sets: included.projectSpecific,
+                  projects,
+                }).map((project) => getProjectName(project)),
+              )}
+            />
+          )}
           <AddToSetPopover
             piece={piece}
-            sets={notIncluded}
+            sets={addableSets}
             projects={projects}
             disabled={isLoading}
           />
@@ -144,20 +170,18 @@ function AddToSetPopover({
   const [open, setOpen] = useState(false);
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
 
-  const addToSet = (set: PieceSet) => {
+  const addToSet = async (set: PieceSet) => {
     setOpen(false);
+    const { data: latest } = await tryCatch(() => pieceSetsApi.get(set.id));
+    const current = latest ?? set;
     updateSet({
       id: set.id,
       request: {
-        pieces: {
-          mode: set.config.pieces.mode,
-          exceptions:
-            set.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL
-              ? set.config.pieces.exceptions.filter(
-                  (name) => name !== piece.name,
-                )
-              : [...set.config.pieces.exceptions, piece.name],
-        },
+        pieces: pieceSetInclusionUtils.setPiecesIncluded({
+          pieces: current.config.pieces,
+          pieceNames: [piece.name],
+          included: true,
+        }),
         actions: { [piece.name]: { mode: 'all' } },
         triggers: { [piece.name]: { mode: 'all' } },
       },
@@ -188,12 +212,18 @@ function AddToSetPopover({
                   <CommandItem
                     key={set.id}
                     value={set.name}
-                    onSelect={() => addToSet(set)}
+                    onSelect={() => {
+                      addToSet(set).catch(() => undefined);
+                    }}
                     className="flex-col items-start gap-0.5"
                   >
                     <span>{set.name}</span>
                     <span className="text-xs text-gray-11">
-                      {projectsSummary({ set, projects })}
+                      {summarizeNames(
+                        projectsInSets({ sets: [set], projects }).map(
+                          (project) => getProjectName(project),
+                        ),
+                      )}
                     </span>
                   </CommandItem>
                 ))}
@@ -261,7 +291,7 @@ function setMeta({
   projects: ProjectWithLimits[];
   flows: PieceUsageFlow[] | undefined;
 }): string {
-  const setProjects = projectsInSet({ set, projects });
+  const setProjects = projectsInSets({ sets: [set], projects });
   if (setProjects.length === 0) {
     return t('No projects yet');
   }
@@ -269,7 +299,7 @@ function setMeta({
     ? t('{count, plural, one {# other project} other {# other projects}}', {
         count: setProjects.length,
       })
-    : projectsSummary({ set, projects });
+    : summarizeNames(setProjects.map((project) => getProjectName(project)));
   if (flows === undefined) {
     return projectsPart;
   }
@@ -283,30 +313,23 @@ function setMeta({
   )}`;
 }
 
-function projectsInSet({
-  set,
+function projectsInSets({
+  sets,
   projects,
 }: {
-  set: PieceSet;
+  sets: PieceSet[];
   projects: ProjectWithLimits[];
 }): ProjectWithLimits[] {
+  const setIds = new Set(sets.map((set) => set.id));
+  const includesDefault = sets.some((set) => set.isDefault);
   return projects.filter((project) =>
-    set.isDefault
-      ? project.pieceSetId === set.id || isNil(project.pieceSetId)
-      : project.pieceSetId === set.id,
+    isNil(project.pieceSetId)
+      ? includesDefault
+      : setIds.has(project.pieceSetId),
   );
 }
 
-function projectsSummary({
-  set,
-  projects,
-}: {
-  set: PieceSet;
-  projects: ProjectWithLimits[];
-}): string {
-  const names = projectsInSet({ set, projects }).map((project) =>
-    getProjectName(project),
-  );
+function summarizeNames(names: string[]): string {
   if (names.length === 0) {
     return t('No projects yet');
   }
@@ -316,3 +339,5 @@ function projectsSummary({
     ? t('{names} +{count}', { names: shown, count: rest })
     : shown;
 }
+
+const USAGE_STALE_TIME_MS = 60_000;
