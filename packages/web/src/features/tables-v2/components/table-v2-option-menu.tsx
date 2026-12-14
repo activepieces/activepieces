@@ -52,7 +52,12 @@ export function TableV2OptionMenu({
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" className="w-56">
+      <DropdownMenuContent
+        side="right"
+        align="start"
+        className="w-56"
+        onClick={(event) => event.stopPropagation()}
+      >
         <div className="p-1" onKeyDown={(event) => event.stopPropagation()}>
           <Input
             autoFocus
