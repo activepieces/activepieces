@@ -15,6 +15,7 @@ import { distributedLock } from '../database/redis-connections'
 import { fileService } from '../file/file.service'
 import { KnowledgeBaseChunkEntity } from './knowledge-base-chunk.entity'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
+import { knowledgeBaseChunker } from './knowledge-base-chunker'
 import { knowledgeBaseKeywordSearch } from './knowledge-base-keyword-search'
 import { knowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
@@ -22,8 +23,6 @@ const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
 const kbChunkRepo = repoFactory(KnowledgeBaseChunkEntity)
 
 const INSERT_BATCH_SIZE = 100
-const CHUNK_SIZE_CHARS = 2000
-const CHUNK_OVERLAP_CHARS = 200
 const EMBED_BATCH_SIZE = 50
 const KNOWLEDGE_BASE_BILLING_CONVERSATION = 'knowledge-base'
 const SUPPLIED_EMBEDDING = 'supplied'
@@ -32,19 +31,7 @@ const CANDIDATE_MULTIPLIER = 4
 const MIN_CANDIDATES = 20
 const MAX_CANDIDATES = 100
 
-function chunkText(text: string): string[] {
-    const chunks: string[] = []
-    let start = 0
-    while (start < text.length) {
-        const end = Math.min(start + CHUNK_SIZE_CHARS, text.length)
-        chunks.push(text.slice(start, end))
-        if (end >= text.length) break
-        start = end - CHUNK_OVERLAP_CHARS
-    }
-    return chunks
-}
-
-function chunkCsvText(csvText: string): string[] {
+function chunkCsvText({ csvText, maxChunkSize }: { csvText: string, maxChunkSize: number }): string[] {
     const records: string[][] = parseCsv(csvText, { relax_column_count: true })
     if (records.length === 0) return []
 
@@ -55,7 +42,7 @@ function chunkCsvText(csvText: string): string[] {
 
     for (let i = 1; i < records.length; i++) {
         const rowLine = records[i].join(',')
-        if (currentLength + rowLine.length + 1 > CHUNK_SIZE_CHARS && currentRows.length > 0) {
+        if (currentLength + rowLine.length + 1 > maxChunkSize && currentRows.length > 0) {
             chunks.push(headerLine + '\n' + currentRows.join('\n'))
             currentRows = []
             currentLength = headerLine.length + 1
@@ -70,10 +57,11 @@ function chunkCsvText(csvText: string): string[] {
 }
 
 async function chunksOf({ data, fileName }: { data: Buffer, fileName: string }): Promise<string[]> {
+    const settings = knowledgeBaseChunker.settings()
     if (fileName.toLowerCase().endsWith('.csv')) {
-        return chunkCsvText(data.toString('utf-8'))
+        return chunkCsvText({ csvText: data.toString('utf-8'), maxChunkSize: settings.size })
     }
-    return chunkText(await extractTextFromFile(data, fileName))
+    return knowledgeBaseChunker.chunkText({ text: await extractTextFromFile(data, fileName), settings })
 }
 
 async function embedAll({ texts, embedFn }: { texts: string[], embedFn: EmbedFn }): Promise<number[][]> {
