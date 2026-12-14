@@ -2,7 +2,7 @@ import * as React from 'react';
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(
-    undefined,
+    () => window.innerWidth < MOBILE_BREAKPOINT,
   );
 
   React.useEffect(() => {
