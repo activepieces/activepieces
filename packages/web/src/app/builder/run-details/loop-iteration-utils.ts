@@ -82,7 +82,7 @@ function cardSpan({
   isHorizontal: boolean;
 }): { left: number; right: number } {
   if (isHorizontal) {
-    const center = x + width / 2;
+    const center = x + width / 2 - CARD.shiftLeft;
     return { left: center - CARD.width / 2, right: center + CARD.width / 2 };
   }
   return { left: x - CARD.gap - CARD.width, right: x - CARD.gap };
@@ -94,6 +94,7 @@ const STATUS_PRIORITY: IterationStatus[] = [
   StepOutputStatus.FAILED,
   StepOutputStatus.RUNNING,
   StepOutputStatus.PAUSED,
+  StepOutputStatus.STOPPED,
 ];
 
 const STEP_LABEL_GAP = 6;
@@ -101,6 +102,7 @@ const STEP_LABEL_LINE_HEIGHT = 20;
 const CARD = {
   width: 182,
   gap: 6,
+  shiftLeft: 10,
   belowLabel: STEP_LABEL_GAP + 2 * STEP_LABEL_LINE_HEIGHT + 10,
 };
 

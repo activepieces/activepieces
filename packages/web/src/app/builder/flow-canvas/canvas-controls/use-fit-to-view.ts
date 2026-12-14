@@ -2,7 +2,7 @@ import { useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
 import { useBuilderStateContext } from '../../builder-hooks';
-import { useRevealStep } from '../use-reveal-step';
+import { flowCanvasHooks } from '../hooks';
 import { flowCanvasConsts } from '../utils/consts';
 import { flowCanvasUtils } from '../utils/flow-canvas-utils';
 import { ApNode, CanvasOrientation } from '../utils/types';
@@ -21,7 +21,7 @@ const useFitToView = ({
   selectedStep: string | null;
 }) => {
   const { setViewport, getNodes } = useReactFlow();
-  const revealStep = useRevealStep();
+  const revealStep = flowCanvasHooks.useRevealStep();
   const canvasOrientation = useBuilderStateContext(
     (state) => state.canvasOrientation,
   );

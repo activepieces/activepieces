@@ -21,6 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { BuilderStore, createBuilderStore } from '@/app/builder/builder-hooks';
 import { RightSideBarType } from '@/app/builder/types';
+import { flowRunUtils } from '@/features/flow-runs';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
@@ -29,13 +30,27 @@ describe('live test run', () => {
     const store = createStore();
     store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
 
-    const focused = store
-      .getState()
-      .setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+    store.getState().setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
 
-    expect(focused).toBe('email');
     expect(store.getState().loopsIndexes.loop).toBe(0);
     expect(store.getState().selectedStep).toBe('email');
+  });
+
+  it('keeps the delayed auto-focus on the first failure once the run ends', () => {
+    const store = createStore();
+    store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
+    store.getState().setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+    const { status, steps } = store.getState().run!;
+
+    expect(
+      flowRunUtils.findStepToFocus({
+        status: FlowRunStatus.RUNNING,
+        steps: steps ?? {},
+      }),
+    ).toBe('notify');
+    expect(flowRunUtils.findStepToFocus({ status, steps: steps ?? {} })).toBe(
+      'email',
+    );
   });
 
   it('leaves the Runs panel open when the run finishes', () => {
@@ -43,11 +58,9 @@ describe('live test run', () => {
     store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
     store.setState({ rightSidebar: RightSideBarType.RUNS });
 
-    const focused = store
-      .getState()
-      .setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+    store.getState().setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
 
-    expect(focused).toBeNull();
+    expect(store.getState().selectedStep).not.toBe('email');
     expect(store.getState().loopsIndexes.loop).toBe(0);
     expect(store.getState().rightSidebar).toBe(RightSideBarType.RUNS);
   });
@@ -121,6 +134,7 @@ const flow: PopulatedFlow = {
         type: FlowActionType.LOOP_ON_ITEMS,
         settings: { items: '{{ trigger.rows }}' },
         firstLoopAction: email,
+        nextAction: { ...email, name: 'notify', displayName: 'notify' },
       },
     },
   },
@@ -154,6 +168,13 @@ function run(status: FlowRunStatus, iterationCount: number): FlowRun {
             ? StepOutputStatus.RUNNING
             : StepOutputStatus.SUCCEEDED,
         ),
+      ...(status === FlowRunStatus.SUCCEEDED && {
+        notify: GenericStepOutput.create({
+          type: FlowActionType.CODE,
+          status: StepOutputStatus.SUCCEEDED,
+          input: {},
+        }),
+      }),
     },
   } as FlowRun;
 }
