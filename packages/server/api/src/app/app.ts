@@ -120,6 +120,7 @@ import { systemSnapshot } from './helper/system-snapshot'
 import { validateEnvPropsOnStartup } from './helper/system-validator'
 import { shutdownTelemetry } from './helper/telemetry.utils'
 import { knowledgeBaseReembedJob } from './knowledge-base/knowledge-base-reembed.job'
+import { knowledgeBaseVectorOutboxJob } from './knowledge-base/knowledge-base-vector-outbox.job'
 import { knowledgeBaseModule } from './knowledge-base/knowledge-base.module'
 import { mcpActivityController } from './mcp/activity/mcp-activity-controller'
 import { mcpServerModule } from './mcp/mcp-module'
@@ -265,7 +266,8 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     rejectedPromiseHandler(toolSearchReindexJob(app.log).backfillIfNeeded(), app.log)
     await toolSearchReindexJob(app.log).scheduleRecurringReconcile()
     knowledgeBaseReembedJob(app.log).register()
-    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).adoptUnstampedChunks(), app.log)
+    await knowledgeBaseVectorOutboxJob.register(app.log)
+    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).enqueueChunksToEmbed(), app.log)
     await pieceMetadataService(app.log).setup()
     await app.register(pieceModule)
     await app.register(collaborativeModule)

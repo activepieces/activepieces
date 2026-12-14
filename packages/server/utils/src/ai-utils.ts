@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, EMBEDDING_DIMENSIONS, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
+import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
 import { ACTIVEPIECES_IMAGE_TIERS, AI_PROVIDER_CAPABILITIES, AiProviderCredentials, aiProviderUtils, getEffectiveProviderAndModel } from '@activepieces/shared';
 import { anthropic } from '@ai-sdk/anthropic'
 import { google } from '@ai-sdk/google'
@@ -293,24 +293,25 @@ function createModelForImages({ credentials, modelId, flowStep, adminChosenImage
     })
 }
 
-function toStorageEmbedding(embedding: number[]): number[] {
-    if (embedding.length < EMBEDDING_DIMENSIONS) {
-        throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${EMBEDDING_DIMENSIONS} a knowledge base stores`)
+function fitEmbedding({ embedding, dimensions }: { embedding: number[], dimensions: number }): number[] {
+    if (embedding.length < dimensions) {
+        throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${dimensions} a knowledge base stores`)
     }
-    const truncated = embedding.slice(0, EMBEDDING_DIMENSIONS)
+    const truncated = embedding.slice(0, dimensions)
     const magnitude = Math.sqrt(truncated.reduce((sum, value) => sum + value * value, 0))
     return magnitude === 0 ? truncated : truncated.map((value) => value / magnitude)
 }
 
-function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId }: {
+function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId, dimensions }: {
     credentials: AiProviderCredentials
     modelId: string
     billing: ActivepiecesAiBilling | null
     platformId?: string
     providerConfigId?: string
+    dimensions?: number
 }): ProviderEmbeddingModel {
     const onOutcome = keyHealthReporterFor({ platformId, providerConfigId })
-    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome) } })
+    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome), ...spreadIfDefined('dimensions', dimensions) } })
     if (isNil(built)) {
         throw new Error(`${credentials.provider} cannot embed with ${modelId}`)
     }
@@ -338,7 +339,7 @@ export const aiUtils = {
     createModel,
     createModelForImages,
     createEmbeddingModel,
-    toStorageEmbedding,
+    fitEmbedding,
     supportsWebSearch,
     buildWebSearchTools,
     buildWebSearchToolsOrThrow,

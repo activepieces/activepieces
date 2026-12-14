@@ -25,6 +25,22 @@ describe('createEmbeddingModel', () => {
         expect(sent.body).toMatchObject({ model: 'text-embedding-3-small', input: ['hello'], dimensions: 768 })
     })
 
+    it.each([
+        { provider: AIProviderName.CUSTOM, modelId: 'text-embedding-3-small', sentSize: (body: Record<string, unknown>) => body.dimensions },
+        { provider: AIProviderName.LITELLM, modelId: 'text-embedding-3-small', sentSize: (body: Record<string, unknown>) => body.dimensions },
+        { provider: AIProviderName.GOOGLE, modelId: 'text-embedding-004', sentSize: (body: Record<string, unknown>) => body.outputDimensionality ?? (Array.isArray(body.requests) ? body.requests[0]?.outputDimensionality : undefined) },
+    ])('asks $provider for a configured embedding size, and leaves the default request unchanged', async ({ provider, modelId, sentSize }) => {
+        const credentials = aiProviderCredentials({ provider, auth: { apiKey: 'key' }, config: { baseUrl: 'https://example.test/v1', models: [] } })
+        const resized = createEmbeddingModel({ credentials, modelId, options: { dimensions: 1024 } })
+        const standard = createEmbeddingModel({ credentials, modelId, options: { dimensions: 768 } })
+
+        const resizedRequest = await captureRequest({ send: async () => resized && embed({ model: resized.model, value: 'hello', providerOptions: resized.providerOptions }) })
+        const standardRequest = await captureRequest({ send: async () => standard && embed({ model: standard.model, value: 'hello', providerOptions: standard.providerOptions }) })
+
+        expect(sentSize(resizedRequest.body)).toBe(1024)
+        expect(sentSize(standardRequest.body)).toBeUndefined()
+    })
+
     it.each(['anthropic/claude-sonnet-4', 'google-ai-studio/text-embedding-004', 'workers-ai/@cf/baai/bge-base-en-v1.5'])('has no cloudflare gateway embedding model for %s', (modelId) => {
         expect(createEmbeddingModel({ credentials: gatewayCredentials, modelId })).toBeUndefined()
     })

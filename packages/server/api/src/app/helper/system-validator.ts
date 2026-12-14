@@ -365,6 +365,13 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     // On-call
     [AppSystemProp.PAGE_ONCALL_WEBHOOK]: urlValidator,
 
+    [AppSystemProp.QDRANT_URL]: urlValidator,
+    [AppSystemProp.QDRANT_API_KEY]: stringValidator,
+    [AppSystemProp.QDRANT_SCALAR_QUANTIZATION]: booleanValidator,
+    [AppSystemProp.KNOWLEDGE_BASE_CHUNK_SIZE]: envValidators.integer({ min: 200, max: 20_000 }),
+    [AppSystemProp.KNOWLEDGE_BASE_CHUNK_OVERLAP]: envValidators.integer({ min: 0, max: 10_000 }),
+    [AppSystemProp.KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS]: envValidators.integer({ min: 64, max: 4096 }),
+
     // evlog sampling / slow-event threshold
     [AppSystemProp.LOG_SAMPLE_RATE_INFO]: envValidators.integer({ min: 0, max: 100 }),
     [AppSystemProp.MODEL_CATALOG_URL]: urlValidator,
@@ -507,7 +514,7 @@ const S3_PROPS: SystemProp[] = [
     AppSystemProp.S3_USE_IRSA,
 ]
 
-const SECRET_PROPS: SystemProp[] = [AppSystemProp.API_KEY, AppSystemProp.APP_WEBHOOK_SECRETS, AppSystemProp.ENCRYPTION_KEY, AppSystemProp.JWT_SECRET, AppSystemProp.POSTGRES_PASSWORD, AppSystemProp.POSTGRES_URL, AppSystemProp.POSTGRES_MIGRATION_URL, AppSystemProp.POSTGRES_SSL_CA, AppSystemProp.REDIS_PASSWORD, AppSystemProp.REDIS_URL, AppSystemProp.SENTRY_DSN, AppSystemProp.LOKI_URL, AppSystemProp.PAGE_ONCALL_WEBHOOK]
+const SECRET_PROPS: SystemProp[] = [AppSystemProp.API_KEY, AppSystemProp.APP_WEBHOOK_SECRETS, AppSystemProp.ENCRYPTION_KEY, AppSystemProp.JWT_SECRET, AppSystemProp.POSTGRES_PASSWORD, AppSystemProp.POSTGRES_URL, AppSystemProp.POSTGRES_MIGRATION_URL, AppSystemProp.POSTGRES_SSL_CA, AppSystemProp.REDIS_PASSWORD, AppSystemProp.REDIS_URL, AppSystemProp.SENTRY_DSN, AppSystemProp.LOKI_URL, AppSystemProp.PAGE_ONCALL_WEBHOOK, AppSystemProp.QDRANT_API_KEY]
 
 type ConditionalPropsParams = {
     props: SystemProp[]

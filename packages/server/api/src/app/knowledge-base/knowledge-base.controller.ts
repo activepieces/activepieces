@@ -1,5 +1,4 @@
 import { ActivepiecesError, ApMultipartFile, ErrorCode, isMultipartFile, Permission } from '@activepieces/core-utils'
-import { EMBEDDING_DIMENSIONS } from '@activepieces/server-utils'
 import { KnowledgeBaseEmbeddingSource, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -7,6 +6,7 @@ import { z } from 'zod'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 import { attachMultipartFieldsToBody } from '../helper/multipart-body'
+import { knowledgeBaseSchema } from './knowledge-base-schema'
 import { knowledgeBaseService } from './knowledge-base.service'
 
 const KB_PRINCIPALS = [PrincipalType.USER, PrincipalType.ENGINE, PrincipalType.SERVICE] as const
@@ -111,6 +111,8 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
             queryEmbedding: request.body.queryEmbedding,
             limit: request.body.limit ?? 5,
             similarityThreshold: request.body.similarityThreshold,
+            metadataFilter: request.body.metadataFilter,
+            queryText: request.body.query,
         })
     })
 }
@@ -266,7 +268,7 @@ const StoreChunksRequest = {
             chunks: z.array(z.object({
                 id: z.string().optional(),
                 content: z.string().optional(),
-                embedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS).optional(),
+                embedding: z.array(z.number()).length(knowledgeBaseSchema.embeddingDimensions()).optional(),
                 chunkIndex: z.number().optional(),
                 metadata: z.record(z.string(), z.unknown()).optional(),
             })),
@@ -293,6 +295,9 @@ const ListChunksRequest = {
     },
 }
 
+const METADATA_KEY_PATTERN = /^[A-Za-z0-9_-]+$/
+const MAX_QUERY_LENGTH = 2000
+
 const SearchKnowledgeBaseRequest = {
     config: {
         security: securityAccess.project(KB_PRINCIPALS, Permission.READ_KNOWLEDGE_BASE, {
@@ -306,9 +311,11 @@ const SearchKnowledgeBaseRequest = {
         body: z.object({
             projectId: z.string().optional(),
             knowledgeBaseFileIds: z.array(z.string()),
-            queryEmbedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
+            queryEmbedding: z.array(z.number()).length(knowledgeBaseSchema.embeddingDimensions()),
             limit: z.number().int().min(1).max(100).optional().default(5),
             similarityThreshold: z.number().min(0).max(1).optional(),
+            query: z.string().max(MAX_QUERY_LENGTH).optional(),
+            metadataFilter: z.record(z.string().regex(METADATA_KEY_PATTERN), z.union([z.string(), z.number(), z.boolean()])).optional(),
         }),
     },
 }

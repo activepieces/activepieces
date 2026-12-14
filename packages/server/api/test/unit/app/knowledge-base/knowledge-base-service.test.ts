@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const mockEmbeddingStorage = vi.fn().mockResolvedValue('VECTOR')
 const mockFindOneBy = vi.fn()
 const mockDelete = vi.fn()
 const mockCount = vi.fn()
@@ -60,6 +61,20 @@ vi.mock('../../../../src/app/database/database-connection', () => ({
 
 const mockFileServiceDelete = vi.fn().mockResolvedValue(undefined)
 const mockFileServiceGetDataOrThrow = vi.fn()
+
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-schema', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../../src/app/knowledge-base/knowledge-base-schema')>()
+    return { ...actual, knowledgeBaseSchema: { ...actual.knowledgeBaseSchema, embeddingStorage: () => mockEmbeddingStorage() } }
+})
+
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-vector-index', async () => {
+    const { pgvectorKnowledgeBaseIndex } = await import('../../../../src/app/knowledge-base/knowledge-base-pgvector-index')
+    return { knowledgeBaseVectorIndex: () => pgvectorKnowledgeBaseIndex }
+})
+
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-vector-outbox', () => ({
+    knowledgeBaseVectorOutbox: { markStale: async () => undefined },
+}))
 
 vi.mock('../../../../src/app/file/file.service', () => ({
     fileService: vi.fn(() => ({

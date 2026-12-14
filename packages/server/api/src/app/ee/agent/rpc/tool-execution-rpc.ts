@@ -13,6 +13,7 @@ import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { rejectedPromiseHandler } from '../../../helper/promise-handler'
 import { knowledgeBaseReembedJob } from '../../../knowledge-base/knowledge-base-reembed.job'
+import { knowledgeBaseSchema } from '../../../knowledge-base/knowledge-base-schema'
 import { KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
 import { PLATFORM_WRITE_TOOL_NAME, platformAdminWrites } from '../../../mcp/platform-admin/platform-admin-tools'
@@ -115,10 +116,11 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
         const results = await knowledgeBaseService(log).search({
             projectId,
             knowledgeBaseFileIds: [input.knowledgeBaseFileId],
-            queryEmbedding: aiUtils.toStorageEmbedding(embedding),
+            queryEmbedding: aiUtils.fitEmbedding({ embedding, dimensions: knowledgeBaseSchema.embeddingDimensions() }),
             limit: KNOWLEDGE_BASE_SEARCH_LIMIT,
             similarityThreshold: KNOWLEDGE_BASE_SIMILARITY_THRESHOLD,
             embeddedWith,
+            queryText: input.query,
         })
         log.info({ conversation: { id: input.conversationId }, tool: { name: input.toolName }, project: { id: projectId }, resultCount: results.length }, '[agentRpc#executeKnowledgeBaseTool] Ran a knowledge base search')
         if (results.length === 0) {

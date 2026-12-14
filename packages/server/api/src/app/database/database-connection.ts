@@ -46,6 +46,7 @@ import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { KnowledgeBaseChunkEntity } from '../knowledge-base/knowledge-base-chunk.entity'
 import { KnowledgeBaseFileEntity } from '../knowledge-base/knowledge-base-file.entity'
+import { KnowledgeBaseVectorOutboxEntity } from '../knowledge-base/knowledge-base-vector-outbox.entity'
 import { McpActivityEntity } from '../mcp/activity/mcp-activity-entity'
 import { McpServerEntity } from '../mcp/mcp-entity'
 import { McpOAuthClientEntity } from '../mcp/oauth/client/mcp-oauth-client.entity'
@@ -121,6 +122,7 @@ function getEntities(): EntitySchema<unknown>[] {
         McpOAuthTokenEntity,
         KnowledgeBaseFileEntity,
         KnowledgeBaseChunkEntity,
+        KnowledgeBaseVectorOutboxEntity,
         ToolSearchIndexEntity,
         AgentEntity,
         AgentConversationEntity,
