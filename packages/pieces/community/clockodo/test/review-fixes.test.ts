@@ -359,11 +359,11 @@ describe('polling', () => {
     expect(data.has('lastItem')).toBe(false);
     expect(data.get('clockodo_new_absence_skip_ids')).toEqual([41]);
     const fired = await call({ hook: newAbsence.run, context: triggerContext({ store }) });
-    expect((fired as Array<{ id: number }>).map((item) => item.id)).toEqual([50]);
+    expect(idsOf(fired)).toEqual([50]);
     expect(data.has('clockodo_new_absence_skip_ids')).toBe(false);
     sendRequest.mockResolvedValue(ok({ data: [{ id: 41, date_enquired: old }, { id: 50, date_enquired: today }, { id: 51, date_enquired: old }] }));
     const next = await call({ hook: newAbsence.run, context: triggerContext({ store }) });
-    expect((next as Array<{ id: number }>).map((item) => item.id)).toEqual([51]);
+    expect(idsOf(next)).toEqual([51]);
   });
 
   it('new absence enabled for the first time starts from the newest absence', async () => {
@@ -565,3 +565,7 @@ describe('output schemas', () => {
 });
 
 type Runnable = { run: (...args: unknown[]) => unknown };
+
+function idsOf(items: unknown): unknown[] {
+  return Array.isArray(items) ? items.map((item: unknown) => (typeof item === 'object' && item !== null ? Reflect.get(item, 'id') : undefined)) : [];
+}
