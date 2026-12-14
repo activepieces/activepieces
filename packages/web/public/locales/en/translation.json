@@ -578,6 +578,7 @@
   "Previous failed · #{index}": "Previous failed · #{index}",
   "Next failed · #{index}": "Next failed · #{index}",
   "Didn't run": "Didn't run",
+  "Partly ran": "Partly ran",
   "Iterations {first}–{last}": "Iterations {first}–{last}",
   "{count, plural, =1 {1 iteration failed} other {# iterations failed}}": "{count, plural, =1 {1 iteration failed} other {# iterations failed}}",
   "Paused": "Paused",

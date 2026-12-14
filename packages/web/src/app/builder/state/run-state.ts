@@ -7,6 +7,8 @@ import {
   flowOperations,
   flowStructureUtil,
   FlowVersion,
+  isFailedState,
+  isFlowRunStateTerminal,
   LoopStepOutput,
   SampleDataFileType,
   StepOutput,
@@ -116,7 +118,14 @@ export const createRunState = (
       initialState.run && initialState.run.steps
         ? flowRunUtils.pinLoopsToIterationsWithFailedStep(initialState.run, {})
         : {},
-    setRun: async (run: FlowRun, flowVersion: FlowVersion) =>
+    setRun: async (run: FlowRun, flowVersion: FlowVersion) => {
+      const previous = get();
+      const firstFailureOnFinish =
+        previous.run?.id === run.id &&
+        !previous.userManuallySelectedStepDuringRun &&
+        justSucceeded({ previous: previous.run, next: run })
+          ? flowRunUtils.findFirstFailure(run.steps ?? {})
+          : null;
       set((state) => {
         get().removeAllStepTestsListeners();
         const isNewRun = state.run?.id !== run.id;
@@ -129,7 +138,9 @@ export const createRunState = (
           },
         );
         return {
-          loopsIndexes,
+          loopsIndexes: firstFailureOnFinish
+            ? { ...loopsIndexes, ...firstFailureOnFinish.loopsIndexes }
+            : loopsIndexes,
           batchesIndexes: isNewRun ? {} : state.batchesIndexes,
           run,
           flowVersion,
@@ -139,7 +150,13 @@ export const createRunState = (
             : state.userManuallySelectedStepDuringRun,
           isStepDataPanelOpen: isNewRun ? true : state.isStepDataPanelOpen,
         };
-      }),
+      });
+      if (firstFailureOnFinish) {
+        get().selectStepByName(firstFailureOnFinish.stepName, {
+          fromAutoFocus: true,
+        });
+      }
+    },
     selectFailedStep: () => {
       const { run, selectStepByName } = get();
       if (isNil(run) || isNil(run.failedStep)) {
@@ -487,3 +504,24 @@ export const createRunState = (
     },
   };
 };
+
+function justSucceeded({
+  previous,
+  next,
+}: {
+  previous: FlowRun | null;
+  next: FlowRun;
+}): boolean {
+  return (
+    !isNil(previous) &&
+    !isFlowRunStateTerminal({
+      status: previous.status,
+      ignoreInternalError: false,
+    }) &&
+    isFlowRunStateTerminal({
+      status: next.status,
+      ignoreInternalError: false,
+    }) &&
+    !isFailedState(next.status)
+  );
+}
