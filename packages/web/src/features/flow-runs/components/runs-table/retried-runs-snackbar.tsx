@@ -6,7 +6,7 @@ import { LIMIT_QUERY_PARAM } from '@/components/custom/data-table';
 import { Button } from '@/components/ui/button';
 import { authenticationSession } from '@/lib/authentication-session';
 
-export const RUN_IDS_QUERY_PARAM = 'flowRunIds';
+import { RUN_IDS_QUERY_PARAM } from './bulk-runs-filter';
 
 export const RetriedRunsSnackbar = ({
   retriedRunsIds,

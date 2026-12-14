@@ -87,6 +87,9 @@ export const flowRunController: FastifyPluginAsyncZod = async (app) => {
             flowId: req.body.flowId,
             createdAfter: req.body.createdAfter,
             createdBefore: req.body.createdBefore,
+            failedStepName: req.body.failedStepName,
+            failedStepMessage: req.body.failedStepMessage,
+            archived: req.body.includeArchived === false ? false : undefined,
         })
     })
 
@@ -102,6 +105,7 @@ export const flowRunController: FastifyPluginAsyncZod = async (app) => {
             createdBefore: req.body.createdBefore,
             failedStepName: req.body.failedStepName,
             failedStepMessage: req.body.failedStepMessage,
+            archived: req.body.includeArchived === false ? false : undefined,
         })
     })
 
@@ -116,6 +120,7 @@ export const flowRunController: FastifyPluginAsyncZod = async (app) => {
             createdBefore: req.body.createdBefore,
             failedStepName: req.body.failedStepName,
             failedStepMessage: req.body.failedStepMessage,
+            archived: req.body.includeArchived === false ? false : undefined,
         })
     })
 

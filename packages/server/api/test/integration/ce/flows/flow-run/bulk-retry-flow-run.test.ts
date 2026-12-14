@@ -156,6 +156,26 @@ describe('Bulk retry flow runs (POST /v1/flow-runs/retry)', () => {
         await waitForRunCountForFlow({ flowId: matching.id, expected: 2 })
         expect(await countRunsForFlow(other.id)).toBe(1)
     })
+
+    it('skips archived runs when includeArchived is false', async () => {
+        const projectId = ctx.project.id
+        const { flow: live } = await createFailedRun({ projectId })
+        const { flow: archived, run: archivedRun } = await createFailedRun({ projectId })
+        await databaseConnection().query(
+            'UPDATE flow_run SET "archivedAt" = NOW() WHERE id = $1',
+            [archivedRun.id],
+        )
+
+        const response = await ctx.post('/v1/flow-runs/retry', {
+            projectId,
+            strategy: FlowRetryStrategy.ON_LATEST_VERSION,
+            includeArchived: false,
+        })
+
+        expect(response.statusCode).toBe(200)
+        await waitForRunCountForFlow({ flowId: live.id, expected: 2 })
+        expect(await countRunsForFlow(archived.id)).toBe(1)
+    })
 })
 
 describe('Bulk archive flow runs (POST /v1/flow-runs/archive)', () => {

@@ -28,6 +28,7 @@ export const BulkActionOnRunsRequestBody = z.object({
     createdBefore: z.string().optional(),
     failedStepName: z.string().optional(),
     failedStepMessage: z.string().optional(),
+    includeArchived: z.boolean().optional(),
 })
 
 export type BulkActionOnRunsRequestBody = z.infer<typeof BulkActionOnRunsRequestBody>
@@ -43,6 +44,9 @@ export const BulkCancelFlowRequestBody = z.object({
     flowId: z.array(ApId).optional(),
     createdAfter: z.string().optional(),
     createdBefore: z.string().optional(),
+    failedStepName: z.string().optional(),
+    failedStepMessage: z.string().optional(),
+    includeArchived: z.boolean().optional(),
 })
 
 export type BulkCancelFlowRequestBody = z.infer<typeof BulkCancelFlowRequestBody>
@@ -57,6 +61,7 @@ export const BulkArchiveActionOnRunsRequestBody = z.object({
     createdBefore: z.string().optional(),
     failedStepName: z.string().optional(),
     failedStepMessage: z.string().optional(),
+    includeArchived: z.boolean().optional(),
 })
 
 export type BulkArchiveActionOnRunsRequestBody = z.infer<typeof BulkArchiveActionOnRunsRequestBody>

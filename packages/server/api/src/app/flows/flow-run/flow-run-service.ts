@@ -246,16 +246,11 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             }
         }
     },
-    async cancel({ projectId, platformId, flowRunIds, excludeFlowRunIds, status, flowId, createdAfter, createdBefore }: CancelParams): Promise<void> {
-        const filteredStatus = status ?? CANCELLABLE_STATUSES
+    async cancel({ projectId, platformId, status, ...filters }: CancelParams): Promise<void> {
         const flowRuns = await filterFlowRunsAndApplyFilters({
+            ...filters,
             projectId,
-            flowRunIds,
-            status: filteredStatus,
-            flowId,
-            createdAfter,
-            createdBefore,
-            excludeFlowRunIds,
+            status: status ?? CANCELLABLE_STATUSES,
         })
         const limit = pLimit(10)
         const cancelParentFlowRuns = await Promise.allSettled(flowRuns.map(flowRun => limit(() => cancelSingleRun(log, flowRun, platformId))))
@@ -1009,6 +1004,9 @@ type CancelParams = {
     flowId?: FlowId[]
     createdAfter?: string
     createdBefore?: string
+    failedStepName?: string
+    failedStepMessage?: string
+    archived?: boolean
 }
 
 type BulkRetryParams = {

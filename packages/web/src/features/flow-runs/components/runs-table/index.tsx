@@ -57,13 +57,15 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 import { useNewWindow } from '@/lib/navigation-utils';
 
+import {
+  bulkRunsFilter,
+  bulkSelectionCount,
+  RUN_IDS_QUERY_PARAM,
+} from './bulk-runs-filter';
 import { runsTableColumns, SelectedRow } from './columns';
 import { FailedRetryRunsDialog } from './failed-retry-runs-dialog';
 import { FailedStepDialog } from './failed-step-dialog';
-import {
-  RetriedRunsSnackbar,
-  RUN_IDS_QUERY_PARAM,
-} from './retried-runs-snackbar';
+import { RetriedRunsSnackbar } from './retried-runs-snackbar';
 import { RunsStatusChart } from './runs-status-chart';
 
 export const RunsTable = () => {
@@ -276,44 +278,52 @@ export const RunsTable = () => {
     enabled: selectedRows.length > 0,
   });
 
+  const selectionFilter = useMemo(
+    () =>
+      bulkRunsFilter({
+        searchParams,
+        selectedAll,
+        selectedRunIds: selectedRows.map((row) => row.id),
+        excludedRunIds: excludedRows,
+      }),
+    [searchParams, selectedAll, selectedRows, excludedRows],
+  );
+  const selectionCount = bulkSelectionCount({
+    searchParams,
+    selectedAll,
+    selectedCount: selectedRows.length,
+    excludedCount: excludedRows.size,
+  });
+  const selectionLabel =
+    selectionCount !== null
+      ? `(${selectionCount})`
+      : excludedRows.size > 0
+      ? `${t('all except')} ${excludedRows.size}`
+      : t('all');
+
   const retryFromFailedStep = useCallback(
     (resetSelection: () => void) => {
       retryRuns.mutate({
+        ...selectionFilter,
         projectId,
-        flowRunIds: selectedAll ? undefined : selectedRows.map((row) => row.id),
         strategy: FlowRetryStrategy.FROM_FAILED_STEP,
-        excludeFlowRunIds: selectedAll ? Array.from(excludedRows) : undefined,
-        status: searchParams.getAll('status') as FlowRunStatus[],
-        flowId: searchParams.getAll('flowId'),
-        createdAfter: searchParams.get('createdAfter') || undefined,
-        createdBefore: searchParams.get('createdBefore') || undefined,
-        failedStepName: searchParams.get('failedStepName') || undefined,
-        failedStepMessage: searchParams.get('failedStepMessage') || undefined,
       });
       resetSelection();
       setSelectedRows([]);
       setSelectedAll(false);
       setExcludedRows(new Set());
     },
-    [
-      retryRuns,
-      projectId,
-      selectedAll,
-      selectedRows,
-      excludedRows,
-      searchParams,
-    ],
+    [retryRuns, projectId, selectionFilter],
   );
 
   const cancelSelectedRuns = useCallback(
     (resetSelection: () => void) => {
-      const status = searchParams.getAll('status') as FlowRunStatus[];
+      const { status } = selectionFilter;
       cancelRuns.mutate({
+        ...selectionFilter,
         projectId,
-        flowRunIds: selectedAll ? undefined : selectedRows.map((row) => row.id),
-        excludeFlowRunIds: selectedAll ? Array.from(excludedRows) : undefined,
         status:
-          status.length > 0
+          status !== undefined
             ? status.filter(
                 (
                   s,
@@ -323,20 +333,10 @@ export const RunsTable = () => {
                   s === FlowRunStatus.PAUSED || s === FlowRunStatus.QUEUED,
               )
             : undefined,
-        flowId: searchParams.getAll('flowId'),
-        createdAfter: searchParams.get('createdAfter') || undefined,
-        createdBefore: searchParams.get('createdBefore') || undefined,
       });
       resetSelection();
     },
-    [
-      cancelRuns,
-      projectId,
-      selectedAll,
-      selectedRows,
-      excludedRows,
-      searchParams,
-    ],
+    [cancelRuns, projectId, selectionFilter],
   );
 
   const archiveRuns = flowRunMutations.useBulkArchiveRuns({
@@ -360,41 +360,14 @@ export const RunsTable = () => {
                 size="sm"
                 loading={archiveRuns.isPending}
                 onClick={() => {
-                  const runIds = selectedRows.map((row) => row.id);
-                  archiveRuns.mutate({
-                    projectId,
-                    flowRunIds: selectedAll ? undefined : runIds,
-                    excludeFlowRunIds: selectedAll
-                      ? Array.from(excludedRows)
-                      : undefined,
-                    status:
-                      searchParams.getAll('status').length > 0
-                        ? (searchParams.getAll('status') as FlowRunStatus[])
-                        : undefined,
-                    flowId: searchParams.getAll('flowId'),
-                    createdAfter: searchParams.get('createdAfter') || undefined,
-                    createdBefore:
-                      searchParams.get('createdBefore') || undefined,
-                    failedStepName:
-                      searchParams.get('failedStepName') || undefined,
-                    failedStepMessage:
-                      searchParams.get('failedStepMessage') || undefined,
-                  });
+                  archiveRuns.mutate({ ...selectionFilter, projectId });
                   resetSelection();
                   setSelectedRows([]);
                 }}
               >
                 <Archive className="size-4 mr-1" />
                 {selectedRows.length > 0
-                  ? `${t('Archive')} ${
-                      !isDisabled
-                        ? selectedAll
-                          ? excludedRows.size > 0
-                            ? `${t('all except')} ${excludedRows.size}`
-                            : t('all')
-                          : `(${selectedRows.length})`
-                        : ''
-                    }`
+                  ? `${t('Archive')} ${!isDisabled ? selectionLabel : ''}`
                   : t('Archive')}
               </Button>
             </div>
@@ -440,13 +413,7 @@ export const RunsTable = () => {
                   >
                     <X className="h-3 w-4 mr-1" />
                     {selectedRows.length > 0
-                      ? `${t('Cancel')} ${
-                          selectedAll
-                            ? excludedRows.size > 0
-                              ? `${t('all except')} ${excludedRows.size}`
-                              : t('all')
-                            : `(${selectedRows.length})`
-                        }`
+                      ? `${t('Cancel')} ${selectionLabel}`
                       : t('Cancel')}
                   </Button>
                 </MessageTooltip>
@@ -478,15 +445,7 @@ export const RunsTable = () => {
                     >
                       <RotateCw className="size-4 mr-1" />
                       {selectedRows.length > 0
-                        ? `${t('Retry')} ${
-                            !isDisabled
-                              ? selectedAll
-                                ? excludedRows.size > 0
-                                  ? `${t('all except')} ${excludedRows.size}`
-                                  : t('all')
-                                : `(${selectedRows.length})`
-                              : ''
-                          }`
+                        ? `${t('Retry')} ${!isDisabled ? selectionLabel : ''}`
                         : t('Retry')}
                       <ChevronDown className="h-3 w-4 ml-1" />
                     </Button>
@@ -498,27 +457,10 @@ export const RunsTable = () => {
                       <DropdownMenuItem
                         disabled={!userHasPermissionToRetryRun}
                         onClick={() => {
-                          const runIds = selectedRows.map((row) => row.id);
                           retryRuns.mutate({
+                            ...selectionFilter,
                             projectId,
-                            flowRunIds: selectedAll ? undefined : runIds,
                             strategy: FlowRetryStrategy.ON_LATEST_VERSION,
-                            excludeFlowRunIds: selectedAll
-                              ? Array.from(excludedRows)
-                              : undefined,
-                            status: searchParams.getAll(
-                              'status',
-                            ) as FlowRunStatus[],
-                            flowId: searchParams.getAll('flowId'),
-                            createdAfter:
-                              searchParams.get('createdAfter') || undefined,
-                            createdBefore:
-                              searchParams.get('createdBefore') || undefined,
-                            failedStepName:
-                              searchParams.get('failedStepName') || undefined,
-                            failedStepMessage:
-                              searchParams.get('failedStepMessage') ||
-                              undefined,
                           });
                           resetSelection();
                           setSelectedRows([]);
@@ -573,8 +515,8 @@ export const RunsTable = () => {
       archiveRuns,
       userHasPermissionToRetryRun,
       selectedRows,
-      selectedAll,
-      excludedRows,
+      selectionFilter,
+      selectionLabel,
       cancelRuns,
       selectionMayProcessInBatches,
       retryFromFailedStep,
@@ -671,9 +613,9 @@ export const RunsTable = () => {
               {t(
                 'If a batch step failed, retrying can run its batches again, including the ones that already succeeded. Anything they sent to other apps can be sent twice.',
               )}
-              {!selectedAll &&
+              {selectionCount !== null &&
                 ` ${t('batchRetryRunCount', {
-                  count: selectedRows.length,
+                  count: selectionCount,
                 })}`}
             </>
           )
