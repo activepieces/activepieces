@@ -535,8 +535,12 @@ export const piecesHooks = {
     pieceName: string;
     connectionExternalId: string;
   }) => {
+    const { i18n } = useTranslation();
+    const locale = Object.values(LocalesEnum).find(
+      (candidate) => candidate === i18n.language,
+    );
     return useQuery<PieceMetadataModel, Error>({
-      queryKey: ['piece', pieceName, connectionExternalId],
+      queryKey: ['piece', pieceName, connectionExternalId, locale],
       queryFn: async () => {
         const appConnection = (
           await appConnectionsApi.list({
@@ -548,11 +552,12 @@ export const piecesHooks = {
           (connection) => connection.externalId === connectionExternalId,
         );
         if (!appConnection) {
-          return piecesApi.get({ name: pieceName });
+          return piecesApi.get({ name: pieceName, locale });
         }
         return piecesApi.get({
           name: appConnection.pieceName,
           version: appConnection.pieceVersion,
+          locale,
         });
       },
       staleTime: Infinity,
