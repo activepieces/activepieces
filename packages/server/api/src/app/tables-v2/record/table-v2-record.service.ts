@@ -85,7 +85,7 @@ export const tableV2RecordService = {
                 const insertedRowsById = new Map(insertedRows.map((row) => [row.id, row]))
                 const insertedRecordsInRequestOrder = rowsToInsert.flatMap(({ id }) => {
                     const insertedRow = insertedRowsById.get(id)
-                    return isNil(insertedRow) ? [] : recordValues.keyByExternalId({ rows: [insertedRow], fields })
+                    return isNil(insertedRow) ? [] : recordValues.keyFieldValuesByFieldExternalId({ rows: [insertedRow], fields })
                 })
                 return insertedRecordsInRequestOrder
             },
@@ -101,7 +101,7 @@ export const tableV2RecordService = {
                 if (isNil(row)) {
                     throw recordNotFound(recordId)
                 }
-                const [record] = recordValues.keyByExternalId({ rows: [row], fields })
+                const [record] = recordValues.keyFieldValuesByFieldExternalId({ rows: [row], fields })
                 return record
             },
         })
@@ -114,7 +114,7 @@ export const tableV2RecordService = {
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const rows = await dataTableDml.listRows({ manager, tableId: table.id, fields, limit })
-                return { data: recordValues.keyByExternalId({ rows, fields }), next: null, previous: null }
+                return { data: recordValues.keyFieldValuesByFieldExternalId({ rows, fields }), next: null, previous: null }
             },
         })
     },
@@ -142,7 +142,7 @@ export const tableV2RecordService = {
                 })
                 const updatedRows = [...changedRows, ...unchangedRows]
                 assertEveryRecordFound({ recordIds: records.map((record) => record.id), rows: updatedRows })
-                const updatedRecords = recordValues.keyByExternalId({ rows: updatedRows, fields })
+                const updatedRecords = recordValues.keyFieldValuesByFieldExternalId({ rows: updatedRows, fields })
                 return {
                     records: updatedRecords,
                     changedRecords: updatedRecords.filter((record) => changedRecordIds.has(record.id)),
