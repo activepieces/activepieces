@@ -249,14 +249,6 @@ describe('worker settings override', () => {
         expect(stored.SANDBOX_MEMORY_LIMIT).toBe('2097152')
     }, 10_000)
 
-    it.each(['invalid', '0', '101', '50%', '-1'])('invalid AP_SANDBOX_MEMORY_LIMIT_PERCENT %s throws', async (value) => {
-        process.env.AP_SANDBOX_MEMORY_LIMIT_PERCENT = value
-
-        const err = await connectAndExpectCrash(buildWorkerSettingsResponse())
-        expect(err.message).toMatch(/AP_SANDBOX_MEMORY_LIMIT_PERCENT must be an integer percentage/)
-        expect(mockWorkerSettingsSet).not.toHaveBeenCalled()
-    }, 10_000)
-
     it.each(['invalid', '2097152KB', '0', '-1'])('invalid local AP_SANDBOX_MEMORY_LIMIT %s throws', async (value) => {
         process.env.AP_SANDBOX_MEMORY_LIMIT = value
         const serverSettings = buildWorkerSettingsResponse()

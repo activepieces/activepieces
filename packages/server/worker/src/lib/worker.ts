@@ -478,9 +478,6 @@ async function resolvePercentMemoryLimitKb(): Promise<number | null> {
     if (isNil(percent) || percent === '') {
         return null
     }
-    if (!/^([1-9]\d?|100)$/.test(percent)) {
-        throw new Error(`AP_SANDBOX_MEMORY_LIMIT_PERCENT must be an integer percentage from 1 to 100. Got: ${percent}`)
-    }
     const cgroupLimitBytes = await systemUsage.getCgroupMemoryLimitBytes()
     if (isNil(cgroupLimitBytes)) {
         logger.warn('AP_SANDBOX_MEMORY_LIMIT_PERCENT is set but the container has no cgroup memory limit, falling back to AP_SANDBOX_MEMORY_LIMIT')
