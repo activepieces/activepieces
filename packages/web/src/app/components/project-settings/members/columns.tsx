@@ -86,21 +86,15 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
   const person = personOf(row);
   return (
     <div role="cell" className="flex min-w-0 flex-1 items-center gap-3">
-      {row.type === 'invitation' ? (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-5 text-[13px] font-semibold text-gray-11">
-          {person.email.charAt(0).toUpperCase()}
-        </div>
-      ) : (
-        <UserAvatar
-          name={person.name}
-          email={person.email}
-          size={32}
-          disableTooltip={true}
-          imageUrl={
-            row.type === 'platform-admin-operator' ? row.data.imageUrl : null
-          }
-        />
-      )}
+      <UserAvatar
+        name={person.name}
+        email={person.email}
+        size={32}
+        disableTooltip={true}
+        imageUrl={
+          row.type === 'platform-admin-operator' ? row.data.imageUrl : null
+        }
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 items-center gap-2">
           <TextWithTooltip tooltipMessage={person.name}>
@@ -147,9 +141,7 @@ const RoleCell = ({ row }: { row: MemberRowData }) => {
           const role = rolesData?.data.find(
             (projectRole) => projectRole.name === variables.role,
           );
-          if (role) {
-            cache.setRole({ memberId: row.data.id, role });
-          }
+          cache.setRole({ memberId: row.data.id, role });
         }
       },
       onError: (error) => {
@@ -335,14 +327,18 @@ function personOf(row: MemberRowData) {
   switch (row.type) {
     case 'member':
       return {
-        name: `${row.data.user.firstName} ${row.data.user.lastName}`,
+        name: nameOrEmail({
+          firstName: row.data.user.firstName,
+          lastName: row.data.user.lastName,
+          email: row.data.user.email,
+        }),
         email: row.data.user.email,
         subtitle: row.data.user.email,
         userId: row.data.userId,
       };
     case 'platform-admin-operator':
       return {
-        name: `${row.data.firstName} ${row.data.lastName}`,
+        name: nameOrEmail(row.data),
         email: row.data.email,
         subtitle: row.data.email,
         userId: row.data.id,
@@ -355,6 +351,18 @@ function personOf(row: MemberRowData) {
         userId: null,
       };
   }
+}
+
+function nameOrEmail({
+  firstName,
+  lastName,
+  email,
+}: {
+  firstName: string;
+  lastName: string;
+  email: string;
+}) {
+  return `${firstName} ${lastName}`.trim() || email;
 }
 
 export type MemberRowData =

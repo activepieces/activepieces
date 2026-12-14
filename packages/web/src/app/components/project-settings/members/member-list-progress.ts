@@ -1,4 +1,4 @@
-export function memberListProgress<Q extends PagedSource>({
+export function memberListProgress<Q extends PagedQueryState>({
   sources,
   admins,
 }: {
@@ -24,7 +24,7 @@ export function isSourceDone({
   query,
   enabled,
 }: {
-  query: PagedSource;
+  query: PagedQueryState;
   enabled: boolean;
 }) {
   return (
@@ -33,7 +33,17 @@ export function isSourceDone({
   );
 }
 
-type PagedSource = {
+export function hasAllPages({
+  query,
+  enabled,
+}: {
+  query: PagedQueryState;
+  enabled: boolean;
+}) {
+  return !enabled || (query.isSuccess && !query.hasNextPage);
+}
+
+type PagedQueryState = {
   isSuccess: boolean;
   isError: boolean;
   isFetching: boolean;
