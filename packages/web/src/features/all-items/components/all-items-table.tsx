@@ -187,6 +187,7 @@ function EntryDetails({ entry }: { entry: AllItemsEntry }) {
         trigger={entry.item.flow.version.trigger}
         maxNumberOfIconsToShow={3}
         size="xs"
+        skipProjectFilter
       />
     );
   }
@@ -207,7 +208,7 @@ function EntryStatus({ entry }: { entry: AllItemsEntry }) {
 }
 
 function ItemIcon({ entry }: { entry: AllItemsEntry }) {
-  const { pieces } = piecesHooks.usePieces({});
+  const { pieces } = piecesHooks.usePieces({ skipProjectFilter: true });
   if (entry.kind === 'table') {
     return (
       <span
