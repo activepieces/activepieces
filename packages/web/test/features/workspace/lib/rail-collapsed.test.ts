@@ -12,7 +12,12 @@ import { railUtils } from '@/features/workspace/lib/rail-collapsed';
 
 const pathname = '/projects/p1/flows';
 const base = {
-  state: { preference: false, foldedForChat: false, openedOn: null },
+  state: {
+    preference: false,
+    foldedForChat: false,
+    openWithChat: false,
+    openedOn: null,
+  },
   pathname,
   chatPage: false,
   chatOn: true,
@@ -53,8 +58,25 @@ describe('folding the rail for the dock', () => {
     railUtils.store.setState({
       preference: false,
       foldedForChat: false,
+      openWithChat: false,
       openedOn: null,
     });
+  });
+
+  it('folds when the chat opens by default', () => {
+    window.innerWidth = 1440;
+    useChatPanel.getState().setDefaultOpen(true);
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('keeps the rail open once the user expands it beside the chat', () => {
+    window.innerWidth = 1440;
+    useChatPanel.getState().setOpen(true);
+    railUtils.store.setState({ foldedForChat: false, openWithChat: true });
+    useChatPanel.getState().setOpen(false);
+    useChatPanel.getState().setDefaultOpen(true);
+    expect(railUtils.store.getState().foldedForChat).toBe(false);
+    expect(railUtils.railOpenWithDock(true)).toBe(true);
   });
 
   it.each([800, 1440, 1920])('folds when the chat docks at %ipx', (width) => {

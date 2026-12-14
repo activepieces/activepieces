@@ -29,6 +29,7 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
 
 vi.mock('@/features/workspace/lib/rail-collapsed', () => ({
   useRailOpen: () => true,
+  railUtils: { railOpenWithDock: () => false },
 }));
 
 vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({

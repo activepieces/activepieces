@@ -50,8 +50,8 @@ describe('chatAutoOpen.opensByDefault', () => {
       true,
     ],
     [
-      'closed on agents at 1440 with the labelled sidebar',
-      'agents',
+      'closed on admin at 1440 with the labelled sidebar',
+      'admin',
       [],
       true,
       1440,
@@ -64,6 +64,30 @@ describe('chatAutoOpen.opensByDefault', () => {
         area,
         closedIn,
         canAnswer,
+        viewportWidth,
+      }),
+    ).toBe(expected);
+  });
+});
+
+describe('chatAutoOpen.opensByDefault with the sidebar folded for the dock', () => {
+  it.each<[ChatArea, number, boolean]>([
+    ['flows', 1280, true],
+    ['agents', 1280, true],
+    ['tables', 1280, true],
+    ['builder', 1280, true],
+    ['admin', 1280, false],
+    ['admin', 1440, true],
+    ['other', 1440, true],
+    ['builder', 1200, false],
+  ])('%s at %ipx opens: %s', (area, viewportWidth, expected) => {
+    expect(
+      chatAutoOpen.opensByDefault({
+        ...wide,
+        railOpen: false,
+        area,
+        closedIn: [],
+        canAnswer: true,
         viewportWidth,
       }),
     ).toBe(expected);

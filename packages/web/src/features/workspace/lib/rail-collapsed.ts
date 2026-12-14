@@ -12,6 +12,7 @@ import { windowSizeHooks } from './window-size-hooks';
 
 const PREFERENCE_KEY = 'primary-rail-collapsed';
 const FOLDED_FOR_CHAT_KEY = 'primary-rail-folded-for-chat';
+const OPEN_WITH_CHAT_KEY = 'primary-rail-open-with-chat';
 
 const AGENT_ROUTES = [
   routesThatRequireProjectId.singleAgent,
@@ -28,7 +29,11 @@ function readFlag({ area, key }: { area: 'local' | 'session'; key: string }) {
 }
 
 function readFoldedForChat(): boolean {
-  if (!useChatPanel.getState().open) return false;
+  if (
+    !useChatPanel.getState().open ||
+    readFlag({ area: 'local', key: OPEN_WITH_CHAT_KEY })
+  )
+    return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
   return saved === null ? desktop() : saved === 'true';
 }
@@ -40,6 +45,7 @@ function desktop(): boolean {
 const useRail = create<RailState>(() => ({
   preference: readFlag({ area: 'local', key: PREFERENCE_KEY }),
   foldedForChat: readFoldedForChat(),
+  openWithChat: readFlag({ area: 'local', key: OPEN_WITH_CHAT_KEY }),
   openedOn: null,
 }));
 
@@ -55,6 +61,11 @@ function update(patch: Partial<RailState>) {
     area: 'session',
     key: FOLDED_FOR_CHAT_KEY,
     value: String(state.foldedForChat),
+  });
+  safeStorage.write({
+    area: 'local',
+    key: OPEN_WITH_CHAT_KEY,
+    value: String(state.openWithChat),
   });
 }
 
@@ -97,6 +108,9 @@ export function useRailOpenState() {
           update({
             preference: !next,
             foldedForChat: false,
+            openWithChat:
+              next &&
+              (useChatPanel.getState().open || useRail.getState().openWithChat),
             openedOn: pathname,
           }),
       });
@@ -105,6 +119,10 @@ export function useRailOpenState() {
   );
 
   return { open, onOpenChange };
+}
+
+function railOpenWithDock(railOpen: boolean): boolean {
+  return railOpen && useRail.getState().openWithChat;
 }
 
 function railOpenNow(): boolean {
@@ -117,15 +135,13 @@ function railOpenNow(): boolean {
 }
 
 function foldForDock() {
-  if (desktop() && railOpenNow()) {
+  if (desktop() && railOpenNow() && !useRail.getState().openWithChat) {
     update({ foldedForChat: true });
   }
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  if (chat.open && !prev.open && chat.byDefault) {
-    update({ foldedForChat: false });
-  } else if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
+  if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
     foldForDock();
   } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
     update({ foldedForChat: false });
@@ -153,7 +169,8 @@ function isChatPageHandle(handle: unknown): boolean {
 type RailState = {
   preference: boolean;
   foldedForChat: boolean;
+  openWithChat: boolean;
   openedOn: string | null;
 };
 
-export const railUtils = { railIsOpen, store: useRail };
+export const railUtils = { railIsOpen, railOpenWithDock, store: useRail };

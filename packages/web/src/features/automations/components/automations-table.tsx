@@ -84,14 +84,14 @@ function AutomationsSkeletonRow({
       >
         <Skeleton className="h-4 w-48" />
       </div>
-      <div className="w-[230px] shrink-0 px-2 flex items-center">
+      <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center">
         <Skeleton className="h-4 w-24" />
       </div>
       <div className="w-[200px] shrink-0 px-2 flex items-center">
         <Skeleton className="h-4 w-28" />
       </div>
       {!isEmbedded && (
-        <div className="w-[250px] shrink-0 px-2 flex items-center">
+        <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center">
           <Skeleton className="h-4 w-32" />
         </div>
       )}
@@ -142,10 +142,8 @@ export const AutomationsTable = ({
   const SortIcon = sortIcons[sort];
 
   return (
-    <div className="overflow-x-auto">
-      <div
-        className={embedState.isEmbedded ? 'min-w-[950px]' : 'min-w-[1200px]'}
-      >
+    <div className="@container/automations overflow-x-auto">
+      <div className="min-w-[720px]">
         <div className="flex items-center h-8 text-xs border-b font-medium text-gray-12 bg-gray-3/50">
           <div className="w-10 shrink-0 pl-4 pr-1">
             <Checkbox
@@ -174,7 +172,7 @@ export const AutomationsTable = ({
             </button>
           </div>
 
-          <div className="w-[230px] shrink-0 px-2 flex items-center gap-1.5">
+          <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center gap-1.5">
             <Info className="h-3.5 w-3.5" />
             {t('Details')}
           </div>
@@ -184,7 +182,7 @@ export const AutomationsTable = ({
             {t('Last modified')}
           </div>
           {!embedState.isEmbedded && (
-            <div className="w-[250px] shrink-0 px-2 flex items-center gap-1.5">
+            <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center gap-1.5">
               <User className="h-3.5 w-3.5" />
               {t('Owner')}
             </div>

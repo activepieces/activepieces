@@ -372,7 +372,7 @@ const AgentsPageContent = () => {
       }) && (
         <section
           className={cn(
-            'flex w-full flex-col gap-5 px-12 pb-12 pt-11',
+            '@container/agents flex w-full flex-col gap-5 px-12 pb-12 pt-11',
             !chatEnabled && 'pt-8',
           )}
         >
@@ -479,7 +479,7 @@ const AgentsPageContent = () => {
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 @min-[40rem]/agents:grid-cols-2 @min-[55rem]/agents:grid-cols-3">
               {[0, 1, 2].map((index) => (
                 <Skeleton key={index} className="h-[151px] rounded-xl" />
               ))}
@@ -504,7 +504,7 @@ const AgentsPageContent = () => {
               onOpen={openAgent}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 @min-[40rem]/agents:grid-cols-2 @min-[55rem]/agents:grid-cols-3">
               {agents.map((agent: AgentSummary) => (
                 <AgentCard
                   key={agent.id}

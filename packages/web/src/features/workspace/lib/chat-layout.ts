@@ -71,6 +71,19 @@ function shownDockWidth({
   );
 }
 
+function dragOutcome({
+  rawWidth,
+  cardWidth,
+}: {
+  rawWidth: number;
+  cardWidth: number;
+}): DockDrag {
+  return {
+    width: shownDockWidth({ savedWidth: rawWidth, cardWidth }),
+    closes: rawWidth < DOCK_MIN_WIDTH - CLOSE_SNAP_WIDTH,
+  };
+}
+
 function overlaysPage({ cardWidth }: { cardWidth: number }): boolean {
   return cardWidth - DOCK_MIN_WIDTH < PAGE_COMFORT_WIDTH;
 }
@@ -86,6 +99,7 @@ function rootFontSize(): number {
 const DOCK_MIN_WIDTH = 320;
 const DOCK_MAX_WIDTH = 640;
 const DOCK_DEFAULT_WIDTH = 372;
+const CLOSE_SNAP_WIDTH = 72;
 const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
@@ -137,6 +151,7 @@ const chatLayoutUtils = {
   dockWidthFor,
   cardInnerWidth,
   shownDockWidth,
+  dragOutcome,
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
@@ -153,6 +168,7 @@ export { chatLayoutUtils, MOTION };
 
 type CubicBezier = [number, number, number, number];
 
+export type DockDrag = { width: number; closes: boolean };
 export type ChatWidth = ChatPanelSide | 'sheet' | 'full' | 'closed';
 type ToastPlacement = {
   position: NonNullable<ToasterProps['position']>;

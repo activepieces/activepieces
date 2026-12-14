@@ -201,7 +201,7 @@ export const AutomationsTableRow = ({
           </TextWithTooltip>
         </div>
       </div>
-      <div className="w-[230px] shrink-0 px-2 flex items-center">
+      <div className="w-[230px] shrink-0 px-2 hidden @min-[1200px]/automations:flex items-center">
         <RowItemDetails item={item} />
       </div>
       <div className="w-[200px] shrink-0 px-2 flex items-center">
@@ -213,7 +213,7 @@ export const AutomationsTableRow = ({
         )}
       </div>
       {!embedState.isEmbedded && (
-        <div className="w-[250px] shrink-0 px-2 flex items-center overflow-hidden">
+        <div className="w-[250px] shrink-0 px-2 hidden @min-[970px]/automations:flex items-center overflow-hidden">
           <RowItemOwner item={item} />
         </div>
       )}

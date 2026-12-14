@@ -76,10 +76,10 @@ const AREA_BY_SEGMENT: Record<string, ChatArea | undefined> = {
 };
 
 const PAGE_MIN_WIDTH: Record<ChatArea, number> = {
-  flows: 1210,
-  builder: 920,
-  agents: 970,
-  tables: 1210,
+  flows: 740,
+  builder: 845,
+  agents: 740,
+  tables: 850,
   admin: 1010,
   other: 1010,
 };

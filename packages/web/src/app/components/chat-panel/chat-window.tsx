@@ -18,13 +18,17 @@ import { chatScrollAnchor } from '@/features/chat/lib/chat-scroll-anchor';
 import { chatAutoOpen } from '@/features/workspace/lib/chat-auto-open';
 import {
   ChatWidth,
+  DockDrag,
   chatLayoutUtils,
 } from '@/features/workspace/lib/chat-layout';
 import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
-import { useRailOpen } from '@/features/workspace/lib/rail-collapsed';
+import {
+  railUtils,
+  useRailOpen,
+} from '@/features/workspace/lib/rail-collapsed';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { useSessionProjectId } from '@/hooks/use-session-project-id';
@@ -111,7 +115,7 @@ export function ChatPanel({
 }) {
   const chatWidth = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const [drag, setDrag] = useState<DockDrag | null>(null);
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +125,7 @@ export function ChatPanel({
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
   const side = full ? 'left' : mode;
-  const width = useDockWidth(dragWidth);
+  const width = useDockWidth(drag?.width ?? null);
   const cardWidth = useCardWidth();
   const overlay =
     useShellHandle().shell === 'builder' &&
@@ -167,11 +171,11 @@ export function ChatPanel({
 
   useComposerFocus({ panelRef, visible });
 
-  const widthAt = (event: React.PointerEvent<HTMLDivElement>) => {
+  const dragAt = (event: React.PointerEvent<HTMLDivElement>): DockDrag => {
     const card = panelRef.current?.parentElement?.getBoundingClientRect();
-    if (!card) return width;
-    return chatLayoutUtils.shownDockWidth({
-      savedWidth:
+    if (!card) return { width, closes: false };
+    return chatLayoutUtils.dragOutcome({
+      rawWidth:
         side === 'left'
           ? event.clientX - card.left
           : card.right - event.clientX,
@@ -254,7 +258,8 @@ export function ChatPanel({
         <div
           style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
           className={cn(
-            '@container/chat flex flex-col',
+            '@container/chat flex flex-col transition-opacity duration-(--dur-fast) ease-(--ease-ap-out)',
+            drag?.closes && 'opacity-40',
             phone
               ? 'min-h-0 flex-1'
               : ['absolute inset-y-0', side === 'left' ? 'left-0' : 'right-0'],
@@ -282,20 +287,25 @@ export function ChatPanel({
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
               cancelOnEscape(event);
-              setDragWidth(width);
+              setDrag({ width, closes: false });
             }}
             onPointerMove={(event) => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                setDragWidth(widthAt(event));
+                setDrag(dragAt(event));
               }
             }}
             onPointerUp={(event) => {
               if (!event.currentTarget.hasPointerCapture(event.pointerId))
                 return;
-              useChatPanel.getState().setDockWidth(widthAt(event));
-              setDragWidth(null);
+              const outcome = dragAt(event);
+              setDrag(null);
+              if (outcome.closes) {
+                useChatPanel.getState().setOpen(false);
+                return;
+              }
+              useChatPanel.getState().setDockWidth(outcome.width);
             }}
-            onLostPointerCapture={() => setDragWidth(null)}
+            onLostPointerCapture={() => setDrag(null)}
             onKeyDown={resizeByKey}
             onDoubleClick={() =>
               useChatPanel
@@ -311,7 +321,7 @@ export function ChatPanel({
               className={cn(
                 'absolute inset-y-0 w-0.5 bg-gray-8 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100',
                 side === 'left' ? 'right-0' : 'left-0',
-                dragWidth === null ? 'opacity-0' : 'opacity-100',
+                drag === null ? 'opacity-0' : 'opacity-100',
               )}
             />
           </div>
@@ -444,7 +454,7 @@ function ChatRouterBinding() {
           pathname: location.pathname,
           handle: current.handle,
         }),
-        railOpen: current.railOpen,
+        railOpen: railUtils.railOpenWithDock(current.railOpen),
         canAnswer: () => chatCanAnswer(current.projectId),
       })
       .catch(() => undefined);

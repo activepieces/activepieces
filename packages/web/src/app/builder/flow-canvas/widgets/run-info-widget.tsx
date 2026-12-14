@@ -107,7 +107,7 @@ const RunInfoWidget = () => {
       key={run.id + run.status}
     >
       <div className="flex items-center justify-between w-full flex-wrap">
-        <div className="flex items-center text-sm shrink-0">
+        <div className="flex min-w-0 flex-wrap items-center text-sm">
           <Icon className="size-5 mr-2" />
           <span className="text-gray-12 font-medium">
             {getStatusText({

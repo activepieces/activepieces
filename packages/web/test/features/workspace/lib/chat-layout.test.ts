@@ -18,9 +18,7 @@ describe('chatLayoutUtils.widthFor', () => {
 
   it('docks on the saved side off phones', () => {
     expect(chatLayoutUtils.widthFor(base)).toBe('right');
-    expect(
-      chatLayoutUtils.widthFor({ ...base, mode: 'left' }),
-    ).toBe('left');
+    expect(chatLayoutUtils.widthFor({ ...base, mode: 'left' })).toBe('left');
   });
 
   it('uses the bottom sheet on phones', () => {
@@ -80,4 +78,20 @@ describe('chatLayoutUtils.overlaysPage', () => {
   it('sits beside the page exactly at the comfort width', () => {
     expect(chatLayoutUtils.overlaysPage({ cardWidth: 1080 })).toBe(false);
   });
+});
+
+describe('chatLayoutUtils.dragOutcome', () => {
+  it.each([
+    { rawWidth: 400, width: 400, closes: false },
+    { rawWidth: 250, width: 320, closes: false },
+    { rawWidth: 240, width: 320, closes: true },
+    { rawWidth: -20, width: 320, closes: true },
+  ])(
+    'dragging to $rawWidth px shows $width px and closes: $closes',
+    ({ rawWidth, width, closes }) => {
+      expect(
+        chatLayoutUtils.dragOutcome({ rawWidth, cardWidth: 1400 }),
+      ).toEqual({ width, closes });
+    },
+  );
 });
