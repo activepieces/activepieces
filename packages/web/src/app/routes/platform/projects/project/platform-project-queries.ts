@@ -1,5 +1,9 @@
-import { ProjectWithLimits } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
+import { SeekPage } from '@activepieces/core-utils';
+import {
+  ListProjectRequestForPlatformQueryParams,
+  ProjectWithLimits,
+} from '@activepieces/shared';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 
 import { api } from '@/lib/api';
@@ -7,8 +11,19 @@ import { api } from '@/lib/api';
 export const platformProjectQueries = {
   keys: {
     all: ['platform-projects'] as const,
+    pages: ['platform-projects', 'page'] as const,
+    page: (params: ListProjectRequestForPlatformQueryParams) =>
+      ['platform-projects', 'page', params] as const,
     one: (projectId: string) =>
       ['platform-projects', 'one', projectId] as const,
+  },
+  usePage(params: ListProjectRequestForPlatformQueryParams) {
+    return useQuery({
+      queryKey: platformProjectQueries.keys.page(params),
+      queryFn: () =>
+        api.get<SeekPage<ProjectWithLimits>>('/v1/projects', params),
+      placeholderData: keepPreviousData,
+    });
   },
   useProject(projectId: string) {
     return useQuery({
@@ -26,4 +41,15 @@ export const platformProjectQueries = {
   },
 };
 
+export const projectsListSearch = {
+  remember(search: string) {
+    localStorage.setItem(PROJECTS_SEARCH_KEY, search);
+  },
+  read(): string {
+    return localStorage.getItem(PROJECTS_SEARCH_KEY) ?? '';
+  },
+};
+
 export const PIECE_SETS_LIMIT = 100;
+
+const PROJECTS_SEARCH_KEY = 'ap-platform-projects-search';

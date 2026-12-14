@@ -11,7 +11,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Lock } from 'lucide-react';
-import { ReactNode } from 'react';
+import { ReactNode, useRef } from 'react';
 import {
   ControllerFieldState,
   ControllerProps,
@@ -19,6 +19,7 @@ import {
   FieldPath,
   useForm,
 } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -57,6 +58,7 @@ import {
   WorkerGroupSelect,
 } from '../../infra/workers/worker-groups/parts';
 
+import { DeleteProjectButton } from './delete-project-button';
 import { PieceSetSelect, PickerTrigger } from './piece-set-select';
 import { PIECE_SETS_LIMIT } from './platform-project-queries';
 import {
@@ -64,10 +66,17 @@ import {
   projectSettingsForm,
 } from './project-settings-form';
 
-export function ProjectSettings({ project, header }: ProjectSettingsProps) {
+export function ProjectSettings({
+  project,
+  header,
+  backTo,
+}: ProjectSettingsProps) {
   const pieceSetsQuery = pieceSetQueries.usePieceSets({
     limit: PIECE_SETS_LIMIT,
   });
+  const assignedPieceSet = pieceSetQueries.usePieceSet(
+    project.pieceSetId ?? '',
+  );
   const connectionsQuery = globalConnectionsQueries.useGlobalConnections({
     request: { limit: 9999 },
     extraKeys: [],
@@ -100,7 +109,11 @@ export function ProjectSettings({ project, header }: ProjectSettingsProps) {
     <ProjectSettingsForm
       project={project}
       header={header}
-      pieceSets={pieceSetsQuery.data?.data ?? []}
+      backTo={backTo}
+      pieceSets={withAssigned({
+        pieceSets: pieceSetsQuery.data?.data ?? [],
+        assigned: assignedPieceSet.data,
+      })}
       globalConnections={connectionsQuery.data?.data ?? []}
     />
   );
@@ -133,11 +146,13 @@ export function ProjectSettingsSkeleton() {
 function ProjectSettingsForm({
   project,
   header,
+  backTo,
   pieceSets,
   globalConnections,
 }: ProjectSettingsFormProps) {
   const { platform } = platformHooks.useCurrentPlatform();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const concurrentJobs = projectConcurrentJobs.useSetting();
   const { data: workerGroupsOverview } = workerGroupsQueries.useOverview();
@@ -157,6 +172,7 @@ function ProjectSettingsForm({
     }),
     mode: 'onBlur',
   });
+  const leaving = useRef(false);
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: (values: ProjectSettingsValues) =>
@@ -207,6 +223,7 @@ function ProjectSettingsForm({
   const leaveGuard = useSaveBarGuard({
     dirty: form.formState.isDirty,
     saving: isPending,
+    standDown: leaving,
   });
 
   const hasErrors = Object.keys(form.formState.errors).some(
@@ -428,6 +445,25 @@ function ProjectSettingsForm({
               />
             </SettingsPanel>
           )}
+          {isTeam && (
+            <SettingsPanel flush>
+              <SettingsRow
+                title={t('Delete project')}
+                description={t(
+                  'This project and all its data will be permanently deleted.',
+                )}
+              >
+                <DeleteProjectButton
+                  project={project}
+                  isDefaultProject={isDefaultProject}
+                  onDeleted={() => {
+                    leaving.current = true;
+                    navigate(backTo);
+                  }}
+                />
+              </SettingsRow>
+            </SettingsPanel>
+          )}
         </AdminPage>
       </form>
     </Form>
@@ -512,6 +548,19 @@ function SwitchRow({
   );
 }
 
+function withAssigned({
+  pieceSets,
+  assigned,
+}: {
+  pieceSets: PieceSet[];
+  assigned: PieceSet | undefined;
+}): PieceSet[] {
+  if (!assigned || pieceSets.some((pieceSet) => pieceSet.id === assigned.id)) {
+    return pieceSets;
+  }
+  return [...pieceSets, assigned];
+}
+
 function Description({ children }: { children: ReactNode }) {
   return <span className="block max-w-md text-balance">{children}</span>;
 }
@@ -587,6 +636,7 @@ function NumberInput({
 type ProjectSettingsProps = {
   project: ProjectWithLimits;
   header: ReactNode;
+  backTo: string;
 };
 
 type ProjectSettingsFormProps = ProjectSettingsProps & {
