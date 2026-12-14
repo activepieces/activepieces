@@ -26,7 +26,7 @@ export const projectConcurrentJobs = {
     const fallback = planLimit ?? defaultLimit;
     return {
       shown: workerGroupsLock.reason({ edition, plan: platform.plan }) !== null,
-      disabled: rateLimiterEnabled === false,
+      disabled: !rateLimiterEnabled,
       max: planLimit,
       placeholder: fallback
         ? t('Default ({value})', { value: fallback })

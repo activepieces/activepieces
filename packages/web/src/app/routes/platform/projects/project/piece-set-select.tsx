@@ -35,9 +35,9 @@ export function PieceSetSelect({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <SelectTrigger title={selected?.name}>
+        <PickerTrigger title={selected?.name}>
           {selected?.name ?? '-'}
-        </SelectTrigger>
+        </PickerTrigger>
       </PopoverTrigger>
       <PopoverContent
         className="w-(--radix-popover-trigger-width) min-w-72 p-1"
@@ -87,7 +87,7 @@ export function PieceSetSelect({
   );
 }
 
-export function SelectTrigger({
+export function PickerTrigger({
   children,
   ...props
 }: React.ComponentProps<typeof Button>) {

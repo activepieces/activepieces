@@ -57,7 +57,7 @@ import {
   WorkerGroupSelect,
 } from '../../infra/workers/worker-groups/parts';
 
-import { PieceSetSelect, SelectTrigger } from './piece-set-select';
+import { PieceSetSelect, PickerTrigger } from './piece-set-select';
 import { PIECE_SETS_LIMIT } from './platform-project-queries';
 import {
   ProjectSettingsValues,
@@ -231,7 +231,7 @@ function ProjectSettingsForm({
               error={form.formState.errors.root?.serverError?.message}
               leaveGuard={leaveGuard}
               saveControl={AdminControl.PROJECTS_SETTINGS_SUBMIT}
-              className="md:pl-16"
+              width="content"
               onDiscard={() => form.reset()}
             />
           }
@@ -330,7 +330,7 @@ function ProjectSettingsForm({
                     onChange={field.onChange}
                   />
                 ) : (
-                  <SelectTrigger disabled>{t('All pieces')}</SelectTrigger>
+                  <PickerTrigger disabled>{t('All pieces')}</PickerTrigger>
                 )
               }
             />
@@ -344,9 +344,9 @@ function ProjectSettingsForm({
                 locked={workersLocked}
                 render={(field) =>
                   workersLocked ? (
-                    <SelectTrigger disabled>
+                    <PickerTrigger disabled>
                       {t('Shared workers')}
-                    </SelectTrigger>
+                    </PickerTrigger>
                   ) : (
                     <WorkerGroupSelect
                       kind="project"
@@ -355,13 +355,13 @@ function ProjectSettingsForm({
                       subject={project.displayName}
                       onChange={field.onChange}
                       trigger={
-                        <SelectTrigger>
+                        <PickerTrigger>
                           <SelectedLabel
                             kind="project"
                             value={field.value}
                             overview={workerGroupsOverview}
                           />
-                        </SelectTrigger>
+                        </PickerTrigger>
                       }
                     />
                   )
