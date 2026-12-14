@@ -43,11 +43,10 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { pieceSetMutations } from '@/features/piece-sets';
-import { PieceIcon, piecesHooks } from '@/features/pieces';
+import { PieceIcon, PieceSelect, piecesHooks } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
 import { ModeRadioCards } from './mode-radio-cards';
-import { PieceSelect } from './piece-select';
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 import {
   RequiredActionGroup,

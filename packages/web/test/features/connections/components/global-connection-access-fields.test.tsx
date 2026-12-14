@@ -6,7 +6,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GlobalConnectionAccessFields } from '@/app/connections/global-connection-access-fields';
+import { GlobalConnectionAccessFields } from '@/features/connections/components/global-connection-access-fields';
 
 const state = vi.hoisted(() => {
   const teamAndOwnPersonal = [

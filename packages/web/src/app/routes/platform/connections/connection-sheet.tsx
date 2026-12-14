@@ -9,7 +9,6 @@ import { ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
-import { GlobalConnectionAccessFields } from '@/app/connections/global-connection-access-fields';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -23,7 +22,10 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { internalErrorToast } from '@/components/ui/sonner';
-import { appConnectionsQueries } from '@/features/connections';
+import {
+  GlobalConnectionAccessFields,
+  appConnectionsQueries,
+} from '@/features/connections';
 import { globalConnectionsApi } from '@/features/connections/api/global-connections';
 import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';

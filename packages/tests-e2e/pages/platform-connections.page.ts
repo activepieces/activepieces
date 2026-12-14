@@ -14,7 +14,7 @@ export class PlatformConnectionsPage extends BasePage {
     const dialog = this.page.getByRole('dialog', { name: 'Add a global connection' });
     await dialog.getByRole('combobox', { name: 'Piece' }).click();
     await this.page.getByPlaceholder('Search pieces').fill(pieceName);
-    await this.page.getByRole('option', { name: pieceName, exact: true }).click();
+    await this.page.getByRole('button', { name: new RegExp(`^${pieceName}`) }).click();
     await dialog.getByLabel('Name', { exact: true }).fill(name);
     for (const [label, value] of Object.entries(fields)) {
       await dialog.getByLabel(label).fill(value);

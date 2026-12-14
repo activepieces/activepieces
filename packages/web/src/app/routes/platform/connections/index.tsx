@@ -32,7 +32,7 @@ import {
   StatusDot,
   adminPageResources,
 } from '@/app/components/admin';
-import { globalConnectionAccessUtils } from '@/app/connections/global-connection-access-fields';
+import { ReconnectConnectionDialog } from '@/app/connections/reconnect-button-dialog';
 import {
   CURSOR_QUERY_PARAM,
   RowDataWithActions,
@@ -56,6 +56,10 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { LockedFeatureRow } from '@/features/billing';
+import {
+  RenameConnectionDialog,
+  globalConnectionAccessUtils,
+} from '@/features/connections';
 import { PieceIconWithPieceName } from '@/features/pieces';
 import {
   PLATFORM_CONNECTIONS_WHERE_GLOBAL,
@@ -67,16 +71,11 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { statusColors } from '@/lib/status-colors';
 import { connectionHealthUtils } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import { AddGlobalConnectionDialog } from './add-global-connection-dialog';
-import {
-  DeletePlatformConnectionDialog,
-  ReconnectPlatformConnectionDialog,
-  RenamePlatformConnectionDialog,
-} from './connection-dialogs';
+import { DeletePlatformConnectionDialog } from './connection-dialogs';
 import { connectionLabels } from './connection-labels';
 import { ConnectionSheet } from './connection-sheet';
 
@@ -400,13 +399,13 @@ export default function PlatformConnectionsPage() {
       />
       {active && (
         <>
-          <ReconnectPlatformConnectionDialog
+          <ReconnectConnectionDialog
             connection={active}
             open={dialog === 'reconnect'}
             onOpenChange={(open) => setDialog(open ? 'reconnect' : null)}
             onReconnected={refresh}
           />
-          <RenamePlatformConnectionDialog
+          <RenameConnectionDialog
             connection={active}
             open={dialog === 'rename'}
             onOpenChange={(open) => setDialog(open ? 'rename' : null)}
@@ -536,17 +535,10 @@ function WhereFilter({ includeGlobal }: { includeGlobal: boolean }) {
 function statusDotIcon(status: AppConnectionStatus) {
   function StatusOptionDot({ className }: { className?: string }) {
     return (
-      <span
-        aria-hidden
-        className={cn('flex shrink-0 items-center justify-center', className)}
-      >
-        <span
-          className={cn(
-            'size-2 rounded-full',
-            statusColors.of(connectionHealthUtils.ofConnection(status)).dot,
-          )}
-        />
-      </span>
+      <StatusDot
+        status={connectionHealthUtils.ofConnection(status)}
+        className={cn('justify-center', className)}
+      />
     );
   }
   return StatusOptionDot;
