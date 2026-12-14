@@ -53,6 +53,13 @@ function tableBusy(): ActivepiecesError {
     })
 }
 
+function tableNotFound(externalId: string): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.ENTITY_NOT_FOUND,
+        params: { entityType: 'table', entityId: externalId },
+    })
+}
+
 function conflict(message: string): ActivepiecesError {
     return new ActivepiecesError({
         code: ErrorCode.VALIDATION,
@@ -69,6 +76,7 @@ export const tableV2Errors = {
     toTableV2Error,
     toRecordsError,
     isLockNotAvailable,
+    tableNotFound,
 }
 
 type ToTableV2ErrorParams = {
