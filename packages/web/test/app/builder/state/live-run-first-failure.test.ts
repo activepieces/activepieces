@@ -196,6 +196,9 @@ function run(status: FlowRunStatus, iterationCount: number): FlowRun {
     flowVersionId: 'version-1',
     status,
     environment: RunEnvironment.TESTING,
+    failParentOnFailure: false,
+    tags: [],
+    logsFileId: null,
     steps: {
       loop: LoopStepOutput.init({ input: {} })
         .setIterations(iterations)
@@ -212,7 +215,7 @@ function run(status: FlowRunStatus, iterationCount: number): FlowRun {
         }),
       }),
     },
-  } as FlowRun;
+  } satisfies FlowRun;
 }
 
 function createStore(): BuilderStore {
