@@ -4,7 +4,7 @@ import {
   ProjectIcon,
   ProjectType,
 } from '@activepieces/shared';
-import { User } from 'lucide-react';
+import { Lock, User } from 'lucide-react';
 import { useContext } from 'react';
 
 import { Avatar } from '@/components/ui/avatar';
@@ -67,7 +67,7 @@ export const ApProjectDisplay = ({
         iconClassName,
       )}
     >
-      <User className="size-5" />
+      <Lock className="size-3.5" />
     </span>
   ) : (
     <User

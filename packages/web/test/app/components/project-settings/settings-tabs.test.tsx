@@ -11,7 +11,10 @@ import { ProjectSettingsDialog } from '@/app/components/project-settings';
 const access = vi.hoisted(() => ({ granted: new Set<string>() }));
 const project = vi.hoisted(() => ({ type: 'PERSONAL' }));
 
-vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('i18next', () => ({
+  t: (key: string) => key,
+  default: { language: 'en' },
+}));
 
 vi.mock('@/hooks/authorization-hooks', () => ({
   useAuthorization: () => ({
@@ -42,7 +45,7 @@ vi.mock('@/features/projects', () => ({
         id: 'p1',
         type: project.type,
         displayName: 'Northwind',
-        icon: { color: 'blue' },
+        icon: { color: 'BLUE' },
         plan: null,
       },
     }),
@@ -50,13 +53,15 @@ vi.mock('@/features/projects', () => ({
   },
 }));
 
+vi.mock('@/features/alerts', () => ({
+  alertQueries: { useAlertsEmailList: () => ({ data: [] }) },
+}));
+
 vi.mock('@/features/projects/components/ap-project-display', () => ({
   ApProjectDisplay: () => null,
 }));
 
-vi.mock('@/app/components/project-avatar', () => ({
-  ProjectAvatar: () => null,
-}));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 
 vi.mock('@/components/ui/sonner', () => ({
   internalErrorMessage: () => 'error',
