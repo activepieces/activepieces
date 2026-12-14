@@ -32,9 +32,9 @@ import {
   userInvitationApi,
   RoleSelector,
   projectMembersMutations,
+  membersProject,
 } from '@/features/members';
 import { projectRoleQueries } from '@/features/platform-admin';
-import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -76,7 +76,7 @@ const RoleCell = ({
 
   const roles = rolesData?.data ?? [];
   const { checkAccess } = useAuthorization();
-  const { project } = projectCollectionUtils.useCurrentProject();
+  const project = membersProject.useProject();
   const userHasPermissionToUpdateRole =
     checkAccess(Permission.WRITE_PROJECT_MEMBER) &&
     row.original.type === 'member';
@@ -175,7 +175,7 @@ const ActionsCell = ({
   refetch: () => void;
 }) => {
   const { checkAccess } = useAuthorization();
-  const { project } = projectCollectionUtils.useCurrentProject();
+  const project = membersProject.useProject();
   const { activeDefaultProjectIds, personalProjectsActive } =
     platformHooks.useNewMemberSettings();
   const { data: currentUser } = userHooks.useCurrentUser();

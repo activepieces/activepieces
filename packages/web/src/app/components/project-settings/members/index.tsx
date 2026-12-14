@@ -10,12 +10,12 @@ import { DataTableInputPopover } from '@/components/custom/data-table/data-table
 import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import {
   InviteUserDialog,
+  membersProject,
   projectMembersHooks,
   userInvitationsHooks,
 } from '@/features/members';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { authenticationSession } from '@/lib/authentication-session';
 
 import { membersTableColumns, MemberRowData } from './columns';
 
@@ -26,7 +26,7 @@ export const MembersSettings = () => {
     isError: projectMembersFailed,
     refetch: refetchProjectMembers,
   } = projectMembersHooks.useProjectMembers();
-  const currentProjectId = authenticationSession.getProjectId();
+  const currentProjectId = membersProject.useProjectId();
   const {
     invitations,
     isLoading: invitationsIsPending,

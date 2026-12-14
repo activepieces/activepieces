@@ -1,4 +1,9 @@
-import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
+import { isNil } from '@activepieces/core-utils';
+import {
+  ProjectType,
+  ProjectWithLimits,
+  UserStatus,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, SearchX, User } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -10,17 +15,23 @@ import {
   adminSurface,
 } from '@/app/components/admin';
 import { PageTitle } from '@/app/components/page-title';
+import { MembersSettings } from '@/app/components/project-settings/members';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import {
+  MembersProjectProvider,
+  projectMembersHooks,
+} from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -32,10 +43,12 @@ import {
   platformProjectQueries,
   projectsListSearch,
 } from './platform-project-queries';
+import { ProjectOverview } from './project-overview';
 import { ProjectSettings, ProjectSettingsSkeleton } from './project-settings';
 
 export function PlatformProjectPage() {
-  const { projectId = '' } = useParams<{ projectId: string }>();
+  const { projectId = '', '*': splat = '' } = useParams();
+  const navigate = useNavigate();
   const { platform } = platformHooks.useCurrentPlatform();
   const {
     data: project,
@@ -99,26 +112,77 @@ export function PlatformProjectPage() {
     platform.plan.projectRolesEnabled &&
     platform.defaultProjectIds.includes(project.id);
 
+  const showMembers =
+    project.type === ProjectType.TEAM && platform.plan.projectRolesEnabled;
+  const requestedTab = PROJECT_TABS.find((tab) => tab === splat) ?? 'overview';
+  const tab =
+    requestedTab === 'members' && !showMembers ? 'overview' : requestedTab;
+  const header = (
+    <>
+      <AdminPageHeader
+        back={back}
+        title={<ProjectTitle project={project} />}
+        badge={isDefault && <Badge variant="secondary">{t('Default')}</Badge>}
+        description={<ProjectDescription project={project} />}
+      >
+        <OpenProjectButton projectId={project.id} />
+      </AdminPageHeader>
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          navigate(projectTabPath({ projectId: project.id, tab: value }))
+        }
+      >
+        <TabsList
+          variant="outline"
+          className="w-full shrink-0 justify-start border-b border-gray-6"
+        >
+          <TabsTrigger variant="outline" value="overview">
+            {t('Overview')}
+          </TabsTrigger>
+          {showMembers && (
+            <TabsTrigger variant="outline" value="members">
+              {t('Members')}
+              <MembersCount />
+            </TabsTrigger>
+          )}
+          <TabsTrigger variant="outline" value="settings">
+            {t('Settings')}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </>
+  );
+
   return (
     <PageTitle title={project.displayName}>
-      <ProjectSettings
-        project={project}
-        backTo={back.to}
-        header={
-          <AdminPageHeader
-            back={back}
-            title={<ProjectTitle project={project} />}
-            badge={
-              isDefault && <Badge variant="secondary">{t('Default')}</Badge>
-            }
-            description={<ProjectDescription project={project} />}
-          >
-            <OpenProjectButton projectId={project.id} />
-          </AdminPageHeader>
-        }
-      />
+      <MembersProjectProvider project={project}>
+        {tab === 'settings' ? (
+          <ProjectSettings project={project} backTo={back.to} header={header} />
+        ) : (
+          <AdminPage>
+            {header}
+            {tab === 'members' ? (
+              <MembersSettings />
+            ) : (
+              <ProjectOverview project={project} showMembers={showMembers} />
+            )}
+          </AdminPage>
+        )}
+      </MembersProjectProvider>
     </PageTitle>
   );
+}
+
+function projectTabPath({
+  projectId,
+  tab,
+}: {
+  projectId: string;
+  tab: string;
+}): string {
+  const base = `/platform/projects/${projectId}`;
+  return tab === 'overview' ? base : `${base}/${tab}`;
 }
 
 function ProjectTitle({ project }: { project: ProjectWithLimits }) {
@@ -187,3 +251,21 @@ function OpenProjectButton({ projectId }: { projectId: string | null }) {
     </Tooltip>
   );
 }
+
+function MembersCount() {
+  const { projectMembers } = projectMembersHooks.useProjectMembers();
+  if (isNil(projectMembers)) {
+    return null;
+  }
+  return (
+    <Badge variant="secondary" className="ml-1.5 px-1.5">
+      {
+        projectMembers.filter(
+          (member) => member.user.status === UserStatus.ACTIVE,
+        ).length
+      }
+    </Badge>
+  );
+}
+
+const PROJECT_TABS = ['overview', 'members', 'settings'] as const;

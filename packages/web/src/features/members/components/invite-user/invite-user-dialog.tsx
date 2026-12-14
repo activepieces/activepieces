@@ -39,6 +39,7 @@ import { useSeatLimitGuard } from '@/features/billing';
 import { userInvitationApi } from '@/features/members/api/user-invitation';
 import { PlatformRoleSelect } from '@/features/members/components/platform-role-select';
 import { ProjectRoleSelect } from '@/features/members/components/project-role-select';
+import { membersProject } from '@/features/members/hooks/members-project';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { inviteDefaults } from '@/features/members/lib/invite-defaults';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
@@ -149,13 +150,15 @@ const InviteUserDialogInternal = ({
   const { data: isSmtpConfigured } = flagsHooks.useFlag<boolean>(
     ApFlagId.SMTP_CONFIGURED,
   );
-  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const project = membersProject.useProjectOrNull();
+  const scopedProject = membersProject.useScoped();
   const { refetch } = userInvitationsHooks.useInvitations({
     projectId: project?.type === ProjectType.TEAM ? project.id : null,
   });
   const { checkAccess } = useAuthorization();
   const location = useLocation();
-  const isPlatformPage = location.pathname.includes('/platform/');
+  const isPlatformPage =
+    scopedProject === null && location.pathname.includes('/platform/');
   const userHasPermissionToInviteUser = checkAccess(
     Permission.WRITE_INVITATION,
   );

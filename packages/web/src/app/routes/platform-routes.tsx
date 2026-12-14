@@ -147,7 +147,7 @@ export const platformRoutes = [
     ),
   },
   {
-    path: '/platform/projects/:projectId',
+    path: '/platform/projects/:projectId/*',
     element: (
       <PlatformAdminGuard>
         <SuspenseWrapper>
