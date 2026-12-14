@@ -211,7 +211,7 @@ describe('Tables v2 records', () => {
 
 async function setupTable(): Promise<TableSetup> {
     const { project } = await createTestContext(app!)
-    const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, name: 'Orders', log: app!.log })
+    const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
     const create = (name: string, type: FieldType, options?: string[]) => tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name, type, options })
     const name = await create('Name', FieldType.TEXT)
     const amount = await create('Amount', FieldType.NUMBER)

@@ -53,6 +53,20 @@ function recordNotFound(recordId: string): ActivepiecesError {
     })
 }
 
+async function assertWithinTableRecordsLimit({ manager, platformId, recordsToAddCount, log }: AssertWithinTableRecordsLimitParams): Promise<void> {
+    const limit = await tableV2LimitsHooks.get(log).getTableRecordsLimit({ platformId, manager })
+    if (isNil(limit)) {
+        return
+    }
+    const usage = await tableV2Service.countRecordsByPlatform({ platformId, manager })
+    if (usage + recordsToAddCount > limit) {
+        throw new ActivepiecesError({
+            code: ErrorCode.QUOTA_EXCEEDED,
+            params: { metric: PlatformUsageMetric.TABLE_RECORDS, usage, limit, message: `Your Tables can hold at most ${limit} records in total.` },
+        })
+    }
+}
+
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
@@ -61,16 +75,11 @@ export const tableV2RecordService = {
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const castValuesPerRecordToInsert = await recordValues.validateAndCast({ manager, fields, records: recordsToInsert.map((record) => record.fields), typecast })
-                const limit = await tableV2LimitsHooks.get(log).getRecordsPerTableLimit({ platformId, manager })
-                const recordCountIncrease = await dataTableDml.increaseRecordCount({ manager, tableId: table.id, count: recordsToInsert.length, limit })
+                await assertWithinTableRecordsLimit({ manager, platformId, recordsToAddCount: recordsToInsert.length, log })
+                const recordCountIncrease = await dataTableDml.increaseRecordCount({ manager, tableId: table.id, count: recordsToInsert.length })
                 switch (recordCountIncrease) {
                     case RecordCountIncrease.TABLE_NOT_FOUND:
                         throw tableV2Errors.tableNotFound(tableExternalId)
-                    case RecordCountIncrease.LIMIT_REACHED:
-                        throw new ActivepiecesError({
-                            code: ErrorCode.QUOTA_EXCEEDED,
-                            params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: limit ?? undefined, message: `This Table can hold at most ${limit} records.` },
-                        })
                     case RecordCountIncrease.INCREASED:
                         break
                 }
@@ -168,6 +177,13 @@ export const tableV2RecordService = {
 }
 
 type RecordFields = Record<string, unknown>
+
+type AssertWithinTableRecordsLimitParams = {
+    manager: EntityManager
+    platformId: string
+    recordsToAddCount: number
+    log: FastifyBaseLogger
+}
 
 type InsertParams = {
     projectId: string
