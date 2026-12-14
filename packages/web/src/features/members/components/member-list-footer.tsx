@@ -1,18 +1,44 @@
+import { t } from 'i18next';
+
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
 
-export const MemberListFooter = ({
-  sentinelRef,
-  isLoadingMore,
-}: {
-  sentinelRef: (node: HTMLDivElement | null) => void;
-  isLoadingMore: boolean;
-}) => (
+import { MemberPicker } from '../hooks/project-members-hooks';
+
+export const MemberListFooter = ({ picker }: { picker: MemberPicker }) => (
   <>
-    <div ref={sentinelRef} />
-    {isLoadingMore && (
-      <div className="flex justify-center py-2">
-        <LoadingSpinner className="size-4" />
-      </div>
+    <div ref={picker.sentinelRef} />
+    {picker.isLoadingMore && <MemberListSpinner />}
+    {picker.loadMoreFailed && (
+      <DataFetchErrorState
+        entity={t('more members')}
+        onRetry={picker.retry}
+        variant="inline"
+        className="justify-center px-2"
+      />
     )}
   </>
+);
+
+export function memberListOverride(picker: MemberPicker) {
+  if (picker.isError) {
+    return (
+      <DataFetchErrorState
+        entity={t('members')}
+        onRetry={picker.retry}
+        variant="inline"
+        className="justify-center p-2"
+      />
+    );
+  }
+  if (picker.isLoading) {
+    return <MemberListSpinner />;
+  }
+  return undefined;
+}
+
+const MemberListSpinner = () => (
+  <div className="flex justify-center py-3">
+    <LoadingSpinner className="size-4" />
+  </div>
 );

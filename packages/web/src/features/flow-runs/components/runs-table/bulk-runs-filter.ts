@@ -1,4 +1,4 @@
-import { FlowRunStatus } from '@activepieces/shared';
+import { FlowRunStatus, isFailedState } from '@activepieces/shared';
 
 export function bulkRunsFilter({
   searchParams,
@@ -35,19 +35,27 @@ export function bulkSelectionCount({
   selectedAll,
   selectedCount,
   excludedCount,
+  page,
 }: {
   searchParams: URLSearchParams;
   selectedAll: boolean;
   selectedCount: number;
   excludedCount: number;
+  page: { rowCount: number; hasMore: boolean } | undefined;
 }) {
   if (!selectedAll) {
     return selectedCount;
   }
-  const filteredRunIds = searchParams.getAll(RUN_IDS_QUERY_PARAM);
-  return filteredRunIds.length > 0
-    ? filteredRunIds.length - excludedCount
+  const isRunIdsView = searchParams.getAll(RUN_IDS_QUERY_PARAM).length > 0;
+  return isRunIdsView && page && !page.hasMore
+    ? page.rowCount - excludedCount
     : null;
+}
+
+export function onlyFailedStatuses(status: FlowRunStatus[] | undefined) {
+  return (status ?? Object.values(FlowRunStatus)).filter((value) =>
+    isFailedState(value),
+  );
 }
 
 export const RUN_IDS_QUERY_PARAM = 'flowRunIds';

@@ -19,7 +19,10 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { FormField, FormItem, FormMessage } from '@/components/ui/form';
-import { MemberListFooter } from '@/features/members/components/member-list-footer';
+import {
+  MemberListFooter,
+  memberListOverride,
+} from '@/features/members/components/member-list-footer';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 
@@ -42,10 +45,14 @@ const ChangeOwnerDialog = ({
   flow,
   onOwnerChange,
 }: ChangeOwnerDialogProps) => {
-  const { members, setSearch, isLoading, isLoadingMore, sentinelRef } =
-    projectMembersHooks.useMemberPicker();
+  const picker = projectMembersHooks.useMemberPicker();
   const { data: currentOwner } = userHooks.useUserById(flow.ownerId ?? null);
+  const [pickedOwner, setPickedOwner] = useState<OwnerOption | null>(null);
   const [isDialogOpened, setIsDialogOpened] = useState(false);
+  const options = picker.members.map((member) => ({
+    value: member.userId,
+    label: ownerLabel(member.user),
+  }));
 
   const form = useForm<ChangeOwnerFormSchema>({
     resolver: zodResolver(ChangeOwnerFormSchema),
@@ -100,30 +107,30 @@ const ChangeOwnerDialog = ({
                 <FormItem>
                   <SearchableSelect<string>
                     value={field.value || undefined}
-                    onChange={(value) => field.onChange(value ?? '')}
+                    onChange={(value) => {
+                      field.onChange(value ?? '');
+                      setPickedOwner(
+                        options.find((option) => option.value === value) ??
+                          null,
+                      );
+                    }}
                     placeholder={t('Select Owner')}
-                    loading={isLoading}
-                    options={members.map((member) => ({
-                      value: member.userId,
-                      label: ownerLabel(member.user),
-                    }))}
-                    cachedOptions={
-                      currentOwner
+                    disabled={!picker.isEnabled}
+                    options={options}
+                    cachedOptions={[
+                      ...(currentOwner
                         ? [
                             {
                               value: currentOwner.id,
                               label: ownerLabel(currentOwner),
                             },
                           ]
-                        : []
-                    }
-                    refreshOnSearch={setSearch}
-                    listFooter={
-                      <MemberListFooter
-                        sentinelRef={sentinelRef}
-                        isLoadingMore={isLoadingMore}
-                      />
-                    }
+                        : []),
+                      ...(pickedOwner ? [pickedOwner] : []),
+                    ]}
+                    refreshOnSearch={picker.setSearch}
+                    listOverride={memberListOverride(picker)}
+                    listFooter={<MemberListFooter picker={picker} />}
                   />
                   <FormMessage />
                 </FormItem>
@@ -153,5 +160,7 @@ function ownerLabel(user: {
 }) {
   return `${user.firstName} ${user.lastName} (${user.email})`;
 }
+
+type OwnerOption = { value: string; label: string };
 
 export { ChangeOwnerDialog };

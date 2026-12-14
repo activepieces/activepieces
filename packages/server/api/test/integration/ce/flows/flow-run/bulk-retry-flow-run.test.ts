@@ -195,6 +195,32 @@ describe('Bulk archive flow runs (POST /v1/flow-runs/archive)', () => {
     })
 })
 
+describe('Bulk cancel flow runs (POST /v1/flow-runs/cancel)', () => {
+    it('cancels only cancellable runs when the status list is empty', async () => {
+        const projectId = ctx.project.id
+        const { run: queued } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED })
+        const { run: succeeded } = await createFailedRun({ projectId, status: FlowRunStatus.SUCCEEDED })
+
+        const response = await ctx.post('/v1/flow-runs/cancel', { projectId, status: [] })
+
+        expect(response.statusCode).toBe(200)
+        await waitForStatus({ runId: queued.id, expected: FlowRunStatus.CANCELED })
+        expect(await readStatus(succeeded.id)).toBe(FlowRunStatus.SUCCEEDED)
+    })
+
+    it('scopes cancel to the failedStepName filter', async () => {
+        const projectId = ctx.project.id
+        const { run: matching } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED, failedStepName: 'step_1' })
+        const { run: other } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED, failedStepName: 'step_2' })
+
+        const response = await ctx.post('/v1/flow-runs/cancel', { projectId, failedStepName: 'step_1' })
+
+        expect(response.statusCode).toBe(200)
+        await waitForStatus({ runId: matching.id, expected: FlowRunStatus.CANCELED })
+        expect(await readStatus(other.id)).toBe(FlowRunStatus.QUEUED)
+    })
+})
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 async function createFailedRun({
@@ -281,4 +307,8 @@ async function waitForRunCountForProject({ projectId, expected }: { projectId: s
 
 async function waitForRunCountForFlow({ flowId, expected }: { flowId: string, expected: number }): Promise<void> {
     await waitForCount({ read: async () => countRunsForFlow(flowId), expected })
+}
+
+async function waitForStatus({ runId, expected }: { runId: string, expected: FlowRunStatus }): Promise<void> {
+    await waitForCount({ read: async () => (await readStatus(runId)) === expected ? 1 : 0, expected: 1 })
 }

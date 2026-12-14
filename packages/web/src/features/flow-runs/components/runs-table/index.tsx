@@ -60,6 +60,7 @@ import { useNewWindow } from '@/lib/navigation-utils';
 import {
   bulkRunsFilter,
   bulkSelectionCount,
+  onlyFailedStatuses,
   RUN_IDS_QUERY_PARAM,
 } from './bulk-runs-filter';
 import { runsTableColumns, SelectedRow } from './columns';
@@ -293,6 +294,7 @@ export const RunsTable = () => {
     selectedAll,
     selectedCount: selectedRows.length,
     excludedCount: excludedRows.size,
+    page: data && { rowCount: data.data.length, hasMore: !isNil(data.next) },
   });
   const selectionLabel =
     selectionCount !== null
@@ -303,17 +305,23 @@ export const RunsTable = () => {
 
   const retryFromFailedStep = useCallback(
     (resetSelection: () => void) => {
-      retryRuns.mutate({
-        ...selectionFilter,
-        projectId,
-        strategy: FlowRetryStrategy.FROM_FAILED_STEP,
-      });
+      const status = selectedAll
+        ? onlyFailedStatuses(selectionFilter.status)
+        : selectionFilter.status;
+      if (status === undefined || status.length > 0) {
+        retryRuns.mutate({
+          ...selectionFilter,
+          projectId,
+          strategy: FlowRetryStrategy.FROM_FAILED_STEP,
+          status,
+        });
+      }
       resetSelection();
       setSelectedRows([]);
       setSelectedAll(false);
       setExcludedRows(new Set());
     },
-    [retryRuns, projectId, selectionFilter],
+    [retryRuns, projectId, selectionFilter, selectedAll],
   );
 
   const cancelSelectedRuns = useCallback(

@@ -41,17 +41,8 @@ export const userHooks = {
   },
   useUserById: (id: string | null) => {
     return useQuery({
-      queryKey: ['user', id],
-      queryFn: async () => {
-        try {
-          return await userApi.getUserById(id!);
-        } catch (error) {
-          console.error(error);
-          return null;
-        }
-      },
+      ...userByIdQuery(id ?? ''),
       enabled: !isNil(id),
-      staleTime: Infinity,
     });
   },
   invalidateCurrentUser: (queryClient: QueryClient) => {
@@ -90,3 +81,16 @@ export const userMutations = {
     });
   },
 };
+
+export const userByIdQuery = (id: string) => ({
+  queryKey: ['user', id],
+  queryFn: async () => {
+    try {
+      return await userApi.getUserById(id);
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  },
+  staleTime: Infinity,
+});

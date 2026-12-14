@@ -23,6 +23,7 @@ type MultiSelectFilterProps = {
   serverSearch?: {
     onSearchChange: (search: string) => void;
     selectedOptions: FilterOption[];
+    listOverride: React.ReactNode;
     listFooter: React.ReactNode;
   };
 };
@@ -56,12 +57,21 @@ export const MultiSelectFilter = ({
     .map((v) => knownOptions.find((o) => o.value === v)?.label)
     .filter(Boolean);
 
-  const filteredOptions =
-    searchable && search && !serverSearch
-      ? options.filter((o) =>
-          o.label.toLowerCase().includes(search.toLowerCase()),
-        )
-      : options;
+  const filteredOptions = serverSearch
+    ? [
+        ...(search
+          ? []
+          : serverSearch.selectedOptions.filter(
+              (selected) =>
+                !options.some((option) => option.value === selected.value),
+            )),
+        ...options,
+      ]
+    : searchable && search
+    ? options.filter((o) =>
+        o.label.toLowerCase().includes(search.toLowerCase()),
+      )
+    : options;
 
   return (
     <Popover
@@ -117,7 +127,9 @@ export const MultiSelectFilter = ({
         )}
         <ScrollArea className="max-h-[300px]">
           <div className="p-2 space-y-1">
-            {filteredOptions.length === 0 ? (
+            {serverSearch?.listOverride ? (
+              serverSearch.listOverride
+            ) : filteredOptions.length === 0 ? (
               <div className="px-2 py-4 text-sm text-center text-gray-11">
                 {t('No results')}
               </div>
@@ -140,7 +152,7 @@ export const MultiSelectFilter = ({
                 </div>
               ))
             )}
-            {serverSearch?.listFooter}
+            {!serverSearch?.listOverride && serverSearch?.listFooter}
           </div>
         </ScrollArea>
         {selectedValues.length > 0 && (

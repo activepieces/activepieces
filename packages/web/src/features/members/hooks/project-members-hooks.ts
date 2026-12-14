@@ -44,10 +44,7 @@ export const projectMembersHooks = {
   },
   useMemberPages: ({ search }: { search: string | undefined }) => {
     const projectId = authenticationSession.getProjectId();
-    const { data: showProjectMembers } = flagsHooks.useFlag<boolean>(
-      ApFlagId.SHOW_PROJECT_MEMBERS,
-    );
-    const { platform } = platformHooks.useCurrentPlatform();
+    const enabled = useMemberListEnabled();
     return useInfiniteQuery({
       queryKey: [...MEMBER_PAGES_KEY(projectId), search],
       queryFn: ({ pageParam }) => {
@@ -62,7 +59,7 @@ export const projectMembersHooks = {
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       placeholderData: keepPreviousData,
-      enabled: !!showProjectMembers && platform.plan.projectRolesEnabled,
+      enabled,
     });
   },
   useMemberPicker: () => {
@@ -74,6 +71,7 @@ export const projectMembersHooks = {
     const query = projectMembersHooks.useMemberPages({
       search: debouncedSearch.length > 0 ? debouncedSearch : undefined,
     });
+    const isEnabled = useMemberListEnabled();
     const { hasNextPage, isFetching, isError, fetchNextPage } = query;
     const loadMore = useCallback(() => {
       if (hasNextPage && !isFetching) {
@@ -88,8 +86,18 @@ export const projectMembersHooks = {
       members: query.data?.pages.flatMap((page) => page.data) ?? [],
       search,
       setSearch,
-      isLoading: query.isLoading,
+      isEnabled,
+      isLoading:
+        query.isLoading || (query.isPlaceholderData && query.isFetching),
+      isError: isError && !query.isFetchNextPageError,
+      loadMoreFailed: query.isFetchNextPageError,
       isLoadingMore: query.isFetchingNextPage,
+      retry: () => {
+        const retried = query.isFetchNextPageError
+          ? fetchNextPage()
+          : query.refetch();
+        return retried.then(() => undefined);
+      },
       sentinelRef,
     };
   },
@@ -114,6 +122,14 @@ export const projectMembersMutations = {
   },
 };
 
+function useMemberListEnabled() {
+  const { data: showProjectMembers } = flagsHooks.useFlag<boolean>(
+    ApFlagId.SHOW_PROJECT_MEMBERS,
+  );
+  const { platform } = platformHooks.useCurrentPlatform();
+  return !!showProjectMembers && platform.plan.projectRolesEnabled;
+}
+
 export const MEMBER_PAGES_KEY = (projectId: string | null) => [
   'project-members',
   projectId,
@@ -121,3 +137,7 @@ export const MEMBER_PAGES_KEY = (projectId: string | null) => [
 ];
 const MEMBER_PAGE_SIZE = 50;
 const MEMBER_SEARCH_DEBOUNCE_MS = 300;
+
+export type MemberPicker = ReturnType<
+  typeof projectMembersHooks.useMemberPicker
+>;

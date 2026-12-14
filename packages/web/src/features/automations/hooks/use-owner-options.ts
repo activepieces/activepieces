@@ -1,11 +1,13 @@
 import { useQueries } from '@tanstack/react-query';
 import React from 'react';
 
-import { userApi } from '@/api/user-api';
 import { UserAvatar } from '@/components/custom/user-avatar';
-import { MemberListFooter } from '@/features/members/components/member-list-footer';
+import {
+  MemberListFooter,
+  memberListOverride,
+} from '@/features/members/components/member-list-footer';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
-import { userHooks } from '@/hooks/user-hooks';
+import { userByIdQuery, userHooks } from '@/hooks/user-hooks';
 
 function ownerOption(user: OwnerUser) {
   const name = `${user.firstName} ${user.lastName}`;
@@ -27,18 +29,21 @@ export function useOwnerOptions({
 }: {
   selectedOwnerIds: string[];
 }) {
-  const { members, search, setSearch, isLoadingMore, sentinelRef } =
-    projectMembersHooks.useMemberPicker();
+  const picker = projectMembersHooks.useMemberPicker();
   const { data: currentUser } = userHooks.useCurrentUser();
-  const selectedUsers = useQueries({
-    queries: selectedOwnerIds.map((id) => ({
-      queryKey: ['user', id],
-      queryFn: () => userApi.getUserById(id),
-      staleTime: Infinity,
-    })),
-  });
+  const memberUsers: OwnerUser[] = picker.members
+    .filter((member) => member.userId !== currentUser?.id)
+    .map((member) => ({ ...member.user, id: member.userId }));
+  const loadedUsers = [...(currentUser ? [currentUser] : []), ...memberUsers];
+  const missingIds = selectedOwnerIds.filter(
+    (id) => !loadedUsers.some((user) => user.id === id),
+  );
+  const fetchedUsers = useQueries({
+    queries: missingIds.map((id) => userByIdQuery(id)),
+  }).flatMap((query) => (query.data ? [query.data] : []));
+  const knownUsers = [...loadedUsers, ...fetchedUsers];
 
-  const loweredSearch = search.trim().toLowerCase();
+  const loweredSearch = picker.search.trim().toLowerCase();
   const showCurrentUser =
     currentUser &&
     `${currentUser.firstName} ${currentUser.lastName} ${currentUser.email}`
@@ -46,22 +51,19 @@ export function useOwnerOptions({
       .includes(loweredSearch);
   const users: OwnerUser[] = [
     ...(showCurrentUser ? [currentUser] : []),
-    ...members
-      .filter((member) => member.userId !== currentUser?.id)
-      .map((member) => ({ ...member.user, id: member.userId })),
+    ...memberUsers,
   ];
 
   return {
     options: users.map(ownerOption),
     serverSearch: {
-      onSearchChange: setSearch,
-      selectedOptions: selectedUsers.flatMap((query) =>
-        query.data ? [ownerOption(query.data)] : [],
-      ),
-      listFooter: React.createElement(MemberListFooter, {
-        sentinelRef,
-        isLoadingMore,
+      onSearchChange: picker.setSearch,
+      selectedOptions: selectedOwnerIds.flatMap((id) => {
+        const user = knownUsers.find((known) => known.id === id);
+        return user ? [ownerOption(user)] : [];
       }),
+      listOverride: memberListOverride(picker),
+      listFooter: React.createElement(MemberListFooter, { picker }),
     },
   };
 }

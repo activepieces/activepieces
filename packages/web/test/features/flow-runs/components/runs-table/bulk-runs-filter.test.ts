@@ -1,6 +1,11 @@
+import { FlowRunStatus } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
-import { bulkRunsFilter } from '@/features/flow-runs/components/runs-table/bulk-runs-filter';
+import {
+  bulkRunsFilter,
+  bulkSelectionCount,
+  onlyFailedStatuses,
+} from '@/features/flow-runs/components/runs-table/bulk-runs-filter';
 
 describe('bulkRunsFilter', () => {
   it('keeps every table filter when select all is on', () => {
@@ -51,4 +56,52 @@ describe('bulkRunsFilter', () => {
       ).toEqual(expected);
     },
   );
+
+  it('keeps archived runs in scope when the table shows them', () => {
+    expect(
+      bulkRunsFilter({
+        searchParams: new URLSearchParams('archivedAt=true'),
+        selectedAll: true,
+        selectedRunIds: [],
+        excludedRunIds: new Set(),
+      }).includeArchived,
+    ).toBe(true);
+  });
+});
+
+describe('bulkSelectionCount', () => {
+  it.each([
+    {
+      params: 'flowRunIds=a&flowRunIds=b&flowRunIds=c',
+      hasMore: false,
+      expected: 1,
+    },
+    {
+      params: 'flowRunIds=a&flowRunIds=b&flowRunIds=c',
+      hasMore: true,
+      expected: null,
+    },
+    { params: 'status=FAILED', hasMore: false, expected: null },
+  ])(
+    'counts $params (more pages: $hasMore) as $expected',
+    ({ params, hasMore, expected }) => {
+      expect(
+        bulkSelectionCount({
+          searchParams: new URLSearchParams(params),
+          selectedAll: true,
+          selectedCount: 2,
+          excludedCount: 1,
+          page: { rowCount: 2, hasMore },
+        }),
+      ).toBe(expected);
+    },
+  );
+});
+
+describe('onlyFailedStatuses', () => {
+  it('drops statuses a failed-step retry cannot touch', () => {
+    expect(
+      onlyFailedStatuses([FlowRunStatus.FAILED, FlowRunStatus.SUCCEEDED]),
+    ).toEqual([FlowRunStatus.FAILED]);
+  });
 });

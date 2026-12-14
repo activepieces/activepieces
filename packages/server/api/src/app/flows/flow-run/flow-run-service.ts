@@ -250,7 +250,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         const flowRuns = await filterFlowRunsAndApplyFilters({
             ...filters,
             projectId,
-            status: status ?? CANCELLABLE_STATUSES,
+            status: isEmpty(status) ? CANCELLABLE_STATUSES : status,
         })
         const limit = pLimit(10)
         const cancelParentFlowRuns = await Promise.allSettled(flowRuns.map(flowRun => limit(() => cancelSingleRun(log, flowRun, platformId))))
