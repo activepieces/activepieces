@@ -23,6 +23,7 @@ type MultiSelectFilterProps = {
   serverSearch?: {
     onSearchChange: (search: string) => void;
     selectedOptions: FilterOption[];
+    pinnedOptions: FilterOption[];
     listOverride: React.ReactNode;
     listFooter: React.ReactNode;
   };
@@ -53,19 +54,23 @@ export const MultiSelectFilter = ({
   };
 
   const knownOptions = [...options, ...(serverSearch?.selectedOptions ?? [])];
-  const selectedLabels = selectedValues
-    .map((v) => knownOptions.find((o) => o.value === v)?.label)
-    .filter(Boolean);
+  const selectedLabels = selectedValues.map((value) => ({
+    value,
+    label:
+      knownOptions.find((o) => o.value === value)?.label ?? t('Loading...'),
+  }));
 
   const filteredOptions = serverSearch
     ? [
-        ...(search
+        ...serverSearch.pinnedOptions,
+        ...(serverSearch.listOverride
           ? []
-          : serverSearch.selectedOptions.filter(
-              (selected) =>
-                !options.some((option) => option.value === selected.value),
+          : options.filter(
+              (option) =>
+                !serverSearch.pinnedOptions.some(
+                  (pinned) => pinned.value === option.value,
+                ),
             )),
-        ...options,
       ]
     : searchable && search
     ? options.filter((o) =>
@@ -93,9 +98,9 @@ export const MultiSelectFilter = ({
             <div className="flex items-center gap-1 ml-1">
               <div className="h-4 w-px bg-gray-6" />
               {selectedValues.length <= 2 ? (
-                selectedLabels.map((labelText, idx) => (
+                selectedLabels.map(({ value, label: labelText }) => (
                   <Badge
-                    key={selectedValues[idx]}
+                    key={value}
                     variant="outline"
                     className="font-normal bg-gray-3 max-w-[15vw] min-w-0"
                   >
@@ -127,30 +132,26 @@ export const MultiSelectFilter = ({
         )}
         <ScrollArea className="max-h-[300px]">
           <div className="p-2 space-y-1">
-            {serverSearch?.listOverride ? (
-              serverSearch.listOverride
-            ) : filteredOptions.length === 0 ? (
+            {filteredOptions.map((option) => (
+              <div
+                key={option.value}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-4 cursor-pointer"
+                onClick={() => toggleValue(option.value)}
+              >
+                <Checkbox
+                  aria-label={option.label}
+                  checked={selectedValues.includes(option.value)}
+                  onCheckedChange={() => toggleValue(option.value)}
+                />
+                {option.icon}
+                <span className="text-sm flex-1 truncate">{option.label}</span>
+              </div>
+            ))}
+            {serverSearch?.listOverride}
+            {!serverSearch?.listOverride && filteredOptions.length === 0 && (
               <div className="px-2 py-4 text-sm text-center text-gray-11">
                 {t('No results')}
               </div>
-            ) : (
-              filteredOptions.map((option) => (
-                <div
-                  key={option.value}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-4 cursor-pointer"
-                  onClick={() => toggleValue(option.value)}
-                >
-                  <Checkbox
-                    aria-label={option.label}
-                    checked={selectedValues.includes(option.value)}
-                    onCheckedChange={() => toggleValue(option.value)}
-                  />
-                  {option.icon}
-                  <span className="text-sm flex-1 truncate">
-                    {option.label}
-                  </span>
-                </div>
-              ))
             )}
             {!serverSearch?.listOverride && serverSearch?.listFooter}
           </div>

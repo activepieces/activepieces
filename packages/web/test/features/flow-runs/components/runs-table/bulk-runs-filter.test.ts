@@ -73,25 +73,25 @@ describe('bulkSelectionCount', () => {
   it.each([
     {
       params: 'flowRunIds=a&flowRunIds=b&flowRunIds=c',
-      hasMore: false,
+      isOnlyPage: true,
       expected: 1,
     },
     {
       params: 'flowRunIds=a&flowRunIds=b&flowRunIds=c',
-      hasMore: true,
+      isOnlyPage: false,
       expected: null,
     },
-    { params: 'status=FAILED', hasMore: false, expected: null },
+    { params: 'status=FAILED', isOnlyPage: true, expected: null },
   ])(
-    'counts $params (more pages: $hasMore) as $expected',
-    ({ params, hasMore, expected }) => {
+    'counts $params (only page: $isOnlyPage) as $expected',
+    ({ params, isOnlyPage, expected }) => {
       expect(
         bulkSelectionCount({
           searchParams: new URLSearchParams(params),
           selectedAll: true,
           selectedCount: 2,
           excludedCount: 1,
-          page: { rowCount: 2, hasMore },
+          page: { rowCount: 2, isOnlyPage },
         }),
       ).toBe(expected);
     },

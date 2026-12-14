@@ -49,19 +49,24 @@ export function useOwnerOptions({
     `${currentUser.firstName} ${currentUser.lastName} ${currentUser.email}`
       .toLowerCase()
       .includes(loweredSearch);
-  const users: OwnerUser[] = [
-    ...(showCurrentUser ? [currentUser] : []),
-    ...memberUsers,
-  ];
+  const selectedOptions = selectedOwnerIds.flatMap((id) => {
+    const user = knownUsers.find((known) => known.id === id);
+    return user ? [ownerOption(user)] : [];
+  });
+  const pinnedOptions = [
+    ...(loweredSearch ? [] : selectedOptions),
+    ...(showCurrentUser ? [ownerOption(currentUser)] : []),
+  ].filter(
+    (option, index, all) =>
+      all.findIndex((other) => other.value === option.value) === index,
+  );
 
   return {
-    options: users.map(ownerOption),
+    options: memberUsers.map(ownerOption),
     serverSearch: {
       onSearchChange: picker.setSearch,
-      selectedOptions: selectedOwnerIds.flatMap((id) => {
-        const user = knownUsers.find((known) => known.id === id);
-        return user ? [ownerOption(user)] : [];
-      }),
+      selectedOptions,
+      pinnedOptions,
       listOverride: memberListOverride(picker),
       listFooter: React.createElement(MemberListFooter, { picker }),
     },

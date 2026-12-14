@@ -41,13 +41,13 @@ export function bulkSelectionCount({
   selectedAll: boolean;
   selectedCount: number;
   excludedCount: number;
-  page: { rowCount: number; hasMore: boolean } | undefined;
+  page: { rowCount: number; isOnlyPage: boolean } | undefined;
 }) {
   if (!selectedAll) {
     return selectedCount;
   }
   const isRunIdsView = searchParams.getAll(RUN_IDS_QUERY_PARAM).length > 0;
-  return isRunIdsView && page && !page.hasMore
+  return isRunIdsView && page?.isOnlyPage
     ? page.rowCount - excludedCount
     : null;
 }

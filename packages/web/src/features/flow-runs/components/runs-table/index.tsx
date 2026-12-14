@@ -294,7 +294,10 @@ export const RunsTable = () => {
     selectedAll,
     selectedCount: selectedRows.length,
     excludedCount: excludedRows.size,
-    page: data && { rowCount: data.data.length, hasMore: !isNil(data.next) },
+    page: data && {
+      rowCount: data.data.length,
+      isOnlyPage: isNil(data.next) && isNil(data.previous),
+    },
   });
   const selectionLabel =
     selectionCount !== null
@@ -308,14 +311,16 @@ export const RunsTable = () => {
       const status = selectedAll
         ? onlyFailedStatuses(selectionFilter.status)
         : selectionFilter.status;
-      if (status === undefined || status.length > 0) {
-        retryRuns.mutate({
-          ...selectionFilter,
-          projectId,
-          strategy: FlowRetryStrategy.FROM_FAILED_STEP,
-          status,
-        });
+      if (status?.length === 0) {
+        toast(t('No failed runs match the filters'));
+        return;
       }
+      retryRuns.mutate({
+        ...selectionFilter,
+        projectId,
+        strategy: FlowRetryStrategy.FROM_FAILED_STEP,
+        status,
+      });
       resetSelection();
       setSelectedRows([]);
       setSelectedAll(false);

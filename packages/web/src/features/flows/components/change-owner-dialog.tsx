@@ -89,7 +89,13 @@ const ChangeOwnerDialog = ({
   });
 
   return (
-    <Dialog onOpenChange={setIsDialogOpened} open={isDialogOpened}>
+    <Dialog
+      onOpenChange={(open) => {
+        setIsDialogOpened(open);
+        setPickedOwner(null);
+      }}
+      open={isDialogOpened}
+    >
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -109,6 +115,7 @@ const ChangeOwnerDialog = ({
                     value={field.value || undefined}
                     onChange={(value) => {
                       field.onChange(value ?? '');
+                      picker.setSearch('');
                       setPickedOwner(
                         options.find((option) => option.value === value) ??
                           null,

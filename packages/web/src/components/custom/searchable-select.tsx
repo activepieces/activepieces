@@ -135,9 +135,6 @@ export const SearchableSelect = <T,>({
         ? parseInt(index)
         : -1;
     setSearchTerm('');
-    if (refreshOnSearch && searchTerm.length > 0) {
-      refreshOnSearch('');
-    }
 
     if (optionIndex === -1) {
       return;
@@ -258,7 +255,8 @@ export const SearchableSelect = <T,>({
                 viewPortClassName={'max-h-[200px]'}
               >
                 {listOverride}
-                {!listOverride &&
+                {filterOptionsIndices &&
+                  !listOverride &&
                   !loading &&
                   filterOptionsIndices.map((filterIndex) => {
                     const option = options[filterIndex];
