@@ -1,6 +1,7 @@
 import { FileCompression, FileType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { knowledgeBaseReembedJob } from '../../../../src/app/knowledge-base/knowledge-base-reembed.job'
 import { knowledgeBaseSchema } from '../../../../src/app/knowledge-base/knowledge-base-schema'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
@@ -12,13 +13,16 @@ let app: FastifyInstance
 
 describe('knowledge base embedding dimensions', () => {
     beforeAll(async () => {
-        process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS = '256'
         app = await setupTestEnvironment()
+        await databaseConnection().query('DELETE FROM knowledge_base_file')
+        process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS = '256'
         await knowledgeBaseSchema.ensure(app.log)
     })
 
     afterAll(async () => {
+        await databaseConnection().query('DELETE FROM knowledge_base_file')
         delete process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS
+        await knowledgeBaseSchema.ensure(app.log)
         await teardownTestEnvironment()
     })
 
@@ -54,6 +58,23 @@ describe('knowledge base embedding dimensions', () => {
         expect(disabled).toBe(false)
         expect(kept).toHaveLength(1)
         expect(await knowledgeBaseSchema.isAvailable()).toBe(true)
+    })
+})
+
+describe('queueing knowledge base chunks to embed on boot', () => {
+    it('queues chunks a size change cleared and unstamped embeddings, but not files that were never embedded', async () => {
+        const resized = await createTestContext(app)
+        const neverEmbedded = await createTestContext(app)
+        const resizedFile = await fileWithChunks({ ctx: resized, dimensions: Number(process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS ?? '768') })
+        const legacyFile = await fileWithChunks({ ctx: neverEmbedded, dimensions: Number(process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS ?? '768') })
+        await databaseConnection().query('UPDATE knowledge_base_chunk SET embedding = NULL, "embeddedWith" = $1 WHERE "knowledgeBaseFileId" = $2', ['key:model', resizedFile.id])
+        await databaseConnection().query('UPDATE knowledge_base_chunk SET embedding = NULL, "embeddedWith" = NULL WHERE "knowledgeBaseFileId" = $1', [legacyFile.id])
+        const job = knowledgeBaseReembedJob(app.log)
+        const enqueue = vi.spyOn(job, 'enqueue').mockResolvedValue(undefined)
+
+        await job.enqueueChunksToEmbed()
+
+        expect(enqueue.mock.calls.map(([params]) => params.platformId)).toEqual([resized.platform.id])
     })
 })
 

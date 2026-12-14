@@ -15,14 +15,23 @@ let app: FastifyInstance
 const pgvectorSearch = vi.spyOn(pgvectorKnowledgeBaseIndex, 'search')
 
 describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant with embeddings stored as real[]', () => {
+    let startedOnPgvector = false
+
     beforeAll(async () => {
         app = await setupTestEnvironment()
-        await databaseConnection().query('DROP INDEX IF EXISTS "idx_kb_chunk_embedding"')
-        await databaseConnection().query('ALTER TABLE knowledge_base_chunk ALTER COLUMN embedding TYPE real[] USING translate(embedding::text, \'[]\', \'{}\')::real[]')
+        startedOnPgvector = await knowledgeBaseSchema.embeddingStorage() === EmbeddingStorage.VECTOR
+        if (startedOnPgvector) {
+            await databaseConnection().query('DROP INDEX IF EXISTS "idx_kb_chunk_embedding"')
+            await databaseConnection().query('ALTER TABLE knowledge_base_chunk ALTER COLUMN embedding TYPE real[] USING translate(embedding::text, \'[]\', \'{}\')::real[]')
+        }
         await knowledgeBaseSchema.ensure(app.log)
     })
 
     afterAll(async () => {
+        if (startedOnPgvector) {
+            await databaseConnection().query('ALTER TABLE knowledge_base_chunk ALTER COLUMN embedding TYPE vector(768) USING translate(embedding::text, \'{}\', \'[]\')::vector')
+            await knowledgeBaseSchema.ensure(app.log)
+        }
         await teardownTestEnvironment()
     })
 
