@@ -1,4 +1,3 @@
-export const TABLES_V2_LOCK_TIMEOUT = '3s'
 import { tryCatch } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { databaseConnection } from '../../database/database-connection'
