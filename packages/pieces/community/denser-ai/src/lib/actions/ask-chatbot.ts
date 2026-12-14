@@ -42,12 +42,12 @@ export const askChatbot = createAction({
   name: 'ask_chatbot',
   displayName: 'Ask Chatbot',
   description:
-    'Asks your Denser.ai knowledge-base chatbot a question and returns the answer with its source passages.',
+    'Asks your Denser.ai knowledge-base chatbot a question and returns the answer, with its source passages when citations are on.',
   audience: 'ai',
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Asks the connected Denser.ai chatbot one question and returns its answer grounded in the chatbot knowledge base, plus the conversation_id and message_id and the source passages. To give earlier messages without a stored conversation, pass context as a list of {role: "user" or "assistant", content} in order; it replaces the stored history for this question. Omit context to use the stored conversation. To continue a conversation, pass a conversation_id from an earlier answer or from List Conversations together with the same user ID. Each call uses one query from the Denser.ai plan quota and generates a new answer, so it is not idempotent; do not repeat a call to re-read an answer.',
+      'Asks the connected Denser.ai chatbot one question and returns its answer grounded in the chatbot knowledge base, plus the conversation_id and message_id, and the source passages when citations are on. To give earlier messages without a stored conversation, pass context as a list of {role: "user" or "assistant", content} in order; it replaces the stored history for this question. Omit context to use the stored conversation. To continue a conversation, pass a conversation_id from an earlier answer or from List Conversations together with the same user ID. Each call uses one query from the Denser.ai plan quota and generates a new answer, so it is not idempotent; do not repeat a call to re-read an answer.',
     idempotent: false,
   },
   props: {
