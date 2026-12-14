@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { matrixAuth } from '../auth';
 import { matrixClient } from '../common/client';
 import { matrixCommon } from '../common/common';
@@ -10,7 +10,7 @@ const MAX_DROPDOWN_ROOMS = 200;
 const roomDropdown = Property.Dropdown({
   auth: matrixAuth,
   displayName: 'Room',
-  description: 'Pick one of the rooms this account has joined, or fill Room Alias instead.',
+  description: 'A mapped value must be a room ID like !abc123:example.org.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -50,17 +50,26 @@ export const sendMessage = createAction({
   description: 'Send a message to a room',
   audience: 'human',
   outputSchema: matrixOutputSchemas.sent,
+  propertyGroups: [
+    { key: 'destination', display: 'section', label: 'Send to', icon: 'send', props: ['room_info', 'room', 'room_alias'] },
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['message'] },
+  ],
   props: {
+    room_info: Property.MarkDown({
+      value: 'Pick a joined room, or enter its Room Alias. Room wins if both are set.',
+      variant: MarkdownVariant.INFO,
+    }),
     room: roomDropdown,
     room_alias: Property.ShortText({
       displayName: 'Room Alias',
-      description:
-        'Used when no Room is picked, e.g. #room:example.org',
+      description: 'Used when no Room is picked.',
+      placeholder: '#room:example.org',
       required: false,
     }),
     message: Property.LongText({
       displayName: 'Message',
-      description: 'The message to send (markdown)',
+      description: 'Markdown is rendered.',
+      placeholder: 'Hello **team**, the build is ready.',
       required: true,
     }),
   },
