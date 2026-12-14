@@ -348,13 +348,30 @@ describe('polling', () => {
     expect(data.get('clockodo_new_entry_last_id')).toBe(10);
   });
 
-  it('new absence starts fresh on upgrade, since the old trigger called a route Clockodo removed', async () => {
+  it('new absence on upgrade takes over the old checkpoint, fires absences enquired since yesterday and skips older ones once', async () => {
     const { store, data } = memoryStore();
     data.set('lastItem', 40);
-    sendRequest.mockResolvedValue(ok({ data: [{ id: 41 }, { id: 50 }] }));
+    const today = new Date().toISOString().slice(0, 10);
+    const old = '2026-01-05';
+    sendRequest.mockResolvedValue(ok({ data: [{ id: 41, date_enquired: old }, { id: 50, date_enquired: today }] }));
     await call({ hook: newAbsence.onEnable, context: triggerContext({ store, isRepublish: true }) });
-    expect(data.get('clockodo_new_absence_last_id')).toBe(50);
+    expect(data.get('clockodo_new_absence_last_id')).toBe(40);
     expect(data.has('lastItem')).toBe(false);
+    expect(data.get('clockodo_new_absence_skip_ids')).toEqual([41]);
+    const fired = await call({ hook: newAbsence.run, context: triggerContext({ store }) });
+    expect((fired as Array<{ id: number }>).map((item) => item.id)).toEqual([50]);
+    expect(data.has('clockodo_new_absence_skip_ids')).toBe(false);
+    sendRequest.mockResolvedValue(ok({ data: [{ id: 41, date_enquired: old }, { id: 50, date_enquired: today }, { id: 51, date_enquired: old }] }));
+    const next = await call({ hook: newAbsence.run, context: triggerContext({ store }) });
+    expect((next as Array<{ id: number }>).map((item) => item.id)).toEqual([51]);
+  });
+
+  it('new absence enabled for the first time starts from the newest absence', async () => {
+    const { store, data } = memoryStore();
+    sendRequest.mockResolvedValue(ok({ data: [{ id: 41 }, { id: 50 }] }));
+    await call({ hook: newAbsence.onEnable, context: triggerContext({ store }) });
+    expect(data.get('clockodo_new_absence_last_id')).toBe(50);
+    expect(data.has('clockodo_new_absence_skip_ids')).toBe(false);
   });
 
   it('new entry reads 1000 entries per page and explains a window that is too large', async () => {

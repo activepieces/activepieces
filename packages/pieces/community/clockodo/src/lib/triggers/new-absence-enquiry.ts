@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { currentYear, makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoOutputSchemas } from '../common/output-schemas';
@@ -6,6 +6,14 @@ import { Absence } from '../common/models/absence';
 import { clockodoAuth } from '../auth';
 
 const STORE_KEY = 'clockodo_new_absence_last_id';
+const SKIP_KEY = 'clockodo_new_absence_skip_ids';
+const LEGACY_KEY = 'lastItem';
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function enquiredBefore({ absence, cutoffDay }: { absence: Absence; cutoffDay: string }): boolean {
+  const day = absence.date_enquired ?? '';
+  return /^\d{4}-\d{2}-\d{2}/.test(day) && day.slice(0, 10) < cutoffDay;
+}
 
 async function fetchAbsences(client: ClockodoClient): Promise<Absence[]> {
   const year = currentYear();
@@ -50,7 +58,22 @@ export default createTrigger({
     approved_by: null,
   },
   onEnable: async (context) => {
-    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish, adoptLegacy: false })) {
+    const adopting =
+      context.isRepublish === true &&
+      isNil(await context.store.get<number>(STORE_KEY)) &&
+      typeof (await context.store.get<unknown>(LEGACY_KEY)) === 'number';
+    if (await keepStoredCheckpoint({ store: context.store, storeKey: STORE_KEY, isRepublish: context.isRepublish, adoptLegacy: true })) {
+      const checkpoint = await context.store.get<number>(STORE_KEY);
+      if (adopting && !isNil(checkpoint)) {
+        const items = await fetchAbsences(makeClient(context.auth.props));
+        const cutoffDay = new Date(Date.now() - DAY_MS).toISOString().slice(0, 10);
+        const skip = items
+          .filter((item) => item.id > checkpoint && enquiredBefore({ absence: item, cutoffDay }))
+          .map((item) => item.id);
+        if (skip.length > 0) {
+          await context.store.put(SKIP_KEY, skip);
+        }
+      }
       return;
     }
     const items = await fetchAbsences(makeClient(context.auth.props));
@@ -62,7 +85,14 @@ export default createTrigger({
   },
   run: async (context) => {
     const items = await fetchAbsences(makeClient(context.auth.props));
-    return pollNewById({ store: context.store, storeKey: STORE_KEY, items });
+    const skip = await context.store.get<number[]>(SKIP_KEY);
+    const fresh = await pollNewById({ store: context.store, storeKey: STORE_KEY, items });
+    if (isNil(skip)) {
+      return fresh;
+    }
+    await context.store.delete(SKIP_KEY);
+    const skipped = new Set(skip);
+    return fresh.filter((item) => !skipped.has(item.id));
   },
   test: async (context) => {
     const items = await fetchAbsences(makeClient(context.auth.props));
