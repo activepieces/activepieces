@@ -152,14 +152,24 @@ const PublishFlowReminderWidget = () => {
     isPublishing,
     isSaving,
   });
-  const message = showLoading ? loadingText : t('You have unpublished changes');
   return (
-    <LargeWidgetWrapper containerClassName="flex-nowrap">
+    <LargeWidgetWrapper containerClassName="@container/banner flex-nowrap">
       <div className="flex min-w-0 items-center gap-2">
         <Info className="size-5 shrink-0" />
-        <TextWithTooltip tooltipMessage={message}>
-          <span className="truncate">{message}</span>
-        </TextWithTooltip>
+        {showLoading ? (
+          <TextWithTooltip tooltipMessage={loadingText}>
+            <span className="truncate">{loadingText}</span>
+          </TextWithTooltip>
+        ) : (
+          <>
+            <span className="truncate @min-[30rem]/banner:hidden">
+              {t('Unpublished changes')}
+            </span>
+            <span className="hidden truncate @min-[30rem]/banner:inline">
+              {t('You have unpublished changes')}
+            </span>
+          </>
+        )}
       </div>
       {showLoading ? (
         <LoadingSpinner className="size-5 stroke-gray-12" />
@@ -172,7 +182,10 @@ const PublishFlowReminderWidget = () => {
               className="hover:bg-gray-4 text-gray-12"
               onClick={() => discardChange()}
             >
-              {t('Discard changes')}
+              <span className="@min-[30rem]/banner:hidden">{t('Discard')}</span>
+              <span className="hidden @min-[30rem]/banner:inline">
+                {t('Discard changes')}
+              </span>
             </Button>
           )}
 

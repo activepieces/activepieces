@@ -9,7 +9,7 @@ import { CHAT_ROUTE } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 import { parseHandle } from '@/lib/shell-handle';
 
-import { ChatArea, chatAutoOpen } from './chat-auto-open';
+import { ChatArea, ChatPage, chatAutoOpen } from './chat-auto-open';
 import { chatLayoutUtils } from './chat-layout';
 import { layoutMove } from './layout-move';
 import { windowSizeHooks } from './window-size-hooks';
@@ -286,15 +286,15 @@ function writeClosedIn(change: (closedIn: ChatArea[]) => ChatArea[]): void {
 }
 
 async function applyDefault({
-  area,
+  page,
   railOpen,
   canAnswer,
 }: {
-  area: ChatArea | null;
+  page: ChatPage;
   railOpen: boolean;
   canAnswer: () => Promise<boolean>;
 }): Promise<void> {
-  currentArea = area;
+  currentArea = page.area;
   const attempt = ++defaultAttempt;
   if (windowSizeHooks.isPhone() || userOpened()) return;
   const answers = await tryCatch(canAnswer);
@@ -303,7 +303,7 @@ async function applyDefault({
   if (layerOpen()) return;
   const panel = useChatPanel.getState();
   const open = chatAutoOpen.opensByDefault({
-    area,
+    page,
     closedIn: readClosedIn(owner),
     canAnswer: answers.data === true,
     viewportWidth: window.innerWidth,
@@ -382,7 +382,9 @@ function syncWithSession(): void {
     lastPage: readLastPage(),
     newChatToken: state.newChatToken + 1,
     pendingPrompt: undefined,
+    ...(isNil(previous) ? {} : { open: false, byDefault: false }),
   }));
+  if (!isNil(previous)) save(useChatPanel.getState());
 }
 
 let router: ChatRouter | null = null;
@@ -444,18 +446,17 @@ const initChatPanel = (
     newChatToken: 0,
     pendingPrompt: undefined,
     setOpen: (open) => {
-      if (open) userOpens();
       if (open === get().open) {
         if (open && get().byDefault) update({ byDefault: false });
         return;
       }
-      if (!open) recordClose();
+      if (open) userOpens();
+      else recordClose();
       show(open);
     },
     setDefaultOpen: (open) => update({ open, byDefault: true }),
     claim: () => {
       if (!get().open || !get().byDefault) return;
-      userOpens();
       update({ byDefault: false });
     },
     closeAfterError: () => {

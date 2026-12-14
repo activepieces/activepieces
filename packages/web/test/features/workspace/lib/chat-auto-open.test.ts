@@ -10,6 +10,26 @@ import {
 
 const wide = { viewportWidth: 2400, railOpen: true, dockWidth: 372 };
 
+const PAGES = {
+  automations: ['/projects/p1/automations', { shell: 'project' }],
+  agents: ['/agents', { shell: 'project' }],
+  tables: ['/projects/p1/tables', { shell: 'project' }],
+  connections: ['/projects/p1/connections', { shell: 'project' }],
+  releases: ['/projects/p1/releases', { shell: 'project' }],
+  runs: ['/projects/p1/runs', { shell: 'project' }],
+  users: ['/platform/users', { shell: 'platform' }],
+  builder: ['/projects/p1/flows/f1', { shell: 'builder' }],
+} as const;
+
+function page(name: keyof typeof PAGES) {
+  const [pathname, handle] = PAGES[name];
+  return chatAutoOpen.pageFor({ pathname, handle });
+}
+
+function areaPage(area: ChatArea | null) {
+  return { area, minWidth: area === 'builder' ? 845 : 740 };
+}
+
 describe('chatAutoOpen.opensByDefault', () => {
   it.each<[string, ChatArea | null, ChatArea[], boolean, number, boolean]>([
     ['open on a wide window', 'flows', [], true, 2400, true],
@@ -49,52 +69,60 @@ describe('chatAutoOpen.opensByDefault', () => {
       1600,
       true,
     ],
-    [
-      'closed on admin at 1440 with the labelled sidebar',
-      'admin',
-      [],
-      true,
-      1440,
-      false,
-    ],
   ])('%s', (_, area, closedIn, canAnswer, viewportWidth, expected) => {
     expect(
       chatAutoOpen.opensByDefault({
         ...wide,
-        area,
+        page: areaPage(area),
         closedIn,
         canAnswer,
         viewportWidth,
-      }),
+      })
     ).toBe(expected);
   });
 });
 
 describe('chatAutoOpen.opensByDefault with the sidebar folded for the dock', () => {
-  it.each<[ChatArea, number, boolean]>([
-    ['flows', 1280, true],
-    ['agents', 1280, true],
+  it.each<[keyof typeof PAGES, number, boolean]>([
+    ['automations', 1170, true],
+    ['agents', 1170, true],
     ['tables', 1280, true],
     ['builder', 1280, true],
-    ['admin', 1280, false],
-    ['admin', 1440, true],
-    ['other', 1440, true],
     ['builder', 1200, false],
-  ])('%s at %ipx opens: %s', (area, viewportWidth, expected) => {
+    ['releases', 1280, true],
+    ['runs', 1170, false],
+    ['runs', 1280, true],
+    ['connections', 1280, false],
+    ['connections', 1366, true],
+    ['users', 1366, false],
+    ['users', 1440, true],
+  ])('%s at %ipx opens: %s', (name, viewportWidth, expected) => {
     expect(
       chatAutoOpen.opensByDefault({
         ...wide,
         railOpen: false,
-        area,
+        page: page(name),
         closedIn: [],
         canAnswer: true,
         viewportWidth,
-      }),
+      })
     ).toBe(expected);
   });
 });
 
-describe('chatAutoOpen.areaFor', () => {
+it('keeps admin closed at 1440 with the labelled sidebar', () => {
+  expect(
+    chatAutoOpen.opensByDefault({
+      ...wide,
+      page: page('users'),
+      closedIn: [],
+      canAnswer: true,
+      viewportWidth: 1440,
+    })
+  ).toBe(false);
+});
+
+describe('chatAutoOpen.pageFor', () => {
   it.each([
     ['/projects/p1/automations', { shell: 'project' }, 'flows'],
     ['/projects/p1/runs', { shell: 'project' }, 'flows'],
@@ -106,6 +134,6 @@ describe('chatAutoOpen.areaFor', () => {
     ['/chat', { shell: 'project', chat: 'full' }, null],
     ['/', { shell: 'project', redirectOnly: true }, null],
   ] as const)('%s -> %s', (pathname, handle, expected) => {
-    expect(chatAutoOpen.areaFor({ pathname, handle })).toBe(expected);
+    expect(chatAutoOpen.pageFor({ pathname, handle }).area).toBe(expected);
   });
 });

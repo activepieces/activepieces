@@ -4,6 +4,19 @@ import type { RouteHandle } from '@/lib/shell-handle';
 
 import { chatLayoutUtils } from './chat-layout';
 
+function pageFor({
+  pathname,
+  handle,
+}: {
+  pathname: string;
+  handle: RouteHandle;
+}): ChatPage {
+  const area = areaFor({ pathname, handle });
+  const segment = pathname.replace(/^\/projects\/[^/]+/, '').split('/')[1];
+  const pageMin = area === 'builder' ? undefined : SEGMENT_MIN_WIDTH[segment];
+  return { area, minWidth: pageMin ?? (area ? PAGE_MIN_WIDTH[area] : 0) };
+}
+
 function areaFor({
   pathname,
   handle,
@@ -19,14 +32,14 @@ function areaFor({
 }
 
 function opensByDefault({
-  area,
+  page: { area, minWidth },
   closedIn,
   canAnswer,
   viewportWidth,
   railOpen,
   dockWidth,
 }: {
-  area: ChatArea | null;
+  page: ChatPage;
   closedIn: ChatArea[];
   canAnswer: boolean;
   viewportWidth: number;
@@ -47,7 +60,7 @@ function opensByDefault({
     savedWidth: dockWidth,
     cardWidth,
   });
-  return cardWidth - shownDock >= PAGE_MIN_WIDTH[area];
+  return cardWidth - shownDock >= minWidth;
 }
 
 function parseClosedIn(value: unknown): ChatArea[] {
@@ -81,10 +94,15 @@ const PAGE_MIN_WIDTH: Record<ChatArea, number> = {
   agents: 740,
   tables: 850,
   admin: 1010,
-  other: 1010,
+  other: 850,
 };
 
-export const chatAutoOpen = { areaFor, opensByDefault, parseClosedIn };
+const SEGMENT_MIN_WIDTH: Record<string, number | undefined> = {
+  connections: 930,
+  runs: 790,
+};
+
+export const chatAutoOpen = { pageFor, opensByDefault, parseClosedIn };
 
 export type ChatArea =
   | 'flows'
@@ -93,3 +111,5 @@ export type ChatArea =
   | 'tables'
   | 'admin'
   | 'other';
+
+export type ChatPage = { area: ChatArea | null; minWidth: number };

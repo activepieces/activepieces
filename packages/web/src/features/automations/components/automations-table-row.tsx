@@ -55,7 +55,7 @@ import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-
 import { FlowStatusToggle } from '@/features/flows/components/flow-status-toggle';
 import { ShareTemplateDialog } from '@/features/flows/components/share-template-dialog';
 import { PieceIconList } from '@/features/pieces/components/piece-icon-list';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useDockShown } from '@/features/workspace/lib/use-dock-shown';
 import { cn } from '@/lib/utils';
 
 import { TreeItem } from '../lib/types';
@@ -118,7 +118,7 @@ export const AutomationsTableRow = ({
   onLoadMore,
 }: AutomationsTableRowProps) => {
   const { embedState } = useEmbedding();
-  const fit = automationsColumns.fit(useChatPanel((state) => state.open));
+  const fit = automationsColumns.fit(useDockShown());
   const [isMoveOpen, setIsMoveOpen] = useState(false);
   const [moveFolderId, setMoveFolderId] = useState('');
   const [isCreateTooltipOpen, setIsCreateTooltipOpen] = useState(false);

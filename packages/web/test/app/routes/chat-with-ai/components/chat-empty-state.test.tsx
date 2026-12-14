@@ -84,7 +84,7 @@ describe('ChatEmptyState suggestions', () => {
 
     expect(screen.getByText('Show me what each role can do')).toBeTruthy();
     expect(
-      screen.queryByText('Build a flow that alerts Slack on new leads'),
+      screen.queryByText('Build a Slack alert for new leads'),
     ).toBeNull();
   });
 
@@ -92,7 +92,7 @@ describe('ChatEmptyState suggestions', () => {
     renderEmptyState({ onboarding: false, path: '/projects/p1/automations' });
 
     expect(
-      screen.getByText('Build a flow that alerts Slack on new leads'),
+      screen.getByText('Build a Slack alert for new leads'),
     ).toBeTruthy();
     expect(screen.queryByText('Show me what each role can do')).toBeNull();
   });

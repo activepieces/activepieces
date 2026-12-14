@@ -222,6 +222,7 @@ export function ChatPanel({
           )}
         />
       )}
+      <ChatAnnouncer />
       <aside
         ref={panelRef}
         id={chatLayoutUtils.PANEL_ID}
@@ -256,7 +257,6 @@ export function ChatPanel({
       >
         <ChatRouterBinding />
         <FollowAlongController chatVisible={visible} />
-        <ChatAnnouncer />
         <div
           style={
             phone
@@ -462,7 +462,7 @@ function ChatRouterBinding() {
     const current = latest.current;
     chatPanelUtils
       .applyDefault({
-        area: chatAutoOpen.areaFor({
+        page: chatAutoOpen.pageFor({
           pathname: location.pathname,
           handle: current.handle,
         }),
@@ -493,18 +493,22 @@ function ChatRouterBinding() {
 
 async function chatCanAnswer(projectId: string | null): Promise<boolean> {
   const key = projectId ?? '';
-  if (failedModelChecks.has(key)) return false;
+  const failedAt = failedModelChecks.get(key);
+  if (failedAt !== undefined && Date.now() - failedAt < MODEL_RETRY_MS) {
+    return false;
+  }
   const options = await tryCatch(() =>
     queryClient.ensureQueryData({
       ...aiModelUtils.modelOptionsQuery({
         projectId: projectId ?? undefined,
         surface: 'chat',
       }),
+      staleTime: MODEL_STALE_MS,
       revalidateIfStale: true,
     }),
   );
   if (options.error) {
-    failedModelChecks.add(key);
+    failedModelChecks.set(key, Date.now());
     return false;
   }
   return aiModelUtils.hasAnyModel({ options: options.data });
@@ -582,4 +586,6 @@ const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 let pendingCapture: string | null = null;
-const failedModelChecks = new Set<string>();
+const failedModelChecks = new Map<string, number>();
+const MODEL_RETRY_MS = 60_000;
+const MODEL_STALE_MS = 5 * 60_000;

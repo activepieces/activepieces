@@ -56,6 +56,7 @@ import {
   appConnectionUtils,
 } from '@/features/connections';
 import { PieceIconWithPieceName, piecesHooks } from '@/features/pieces';
+import { useDockShown } from '@/features/workspace/lib/use-dock-shown';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -63,6 +64,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
 function AppConnectionsPage() {
+  const dockShown = useDockShown();
   const navigate = useNavigate();
   const [refresh, setRefresh] = useState(0);
   const [selectedRows, setSelectedRows] = useState<
@@ -172,7 +174,7 @@ function AppConnectionsPage() {
     [
       {
         accessorKey: 'displayName',
-        size: 280,
+        size: dockShown ? 260 : 280,
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}

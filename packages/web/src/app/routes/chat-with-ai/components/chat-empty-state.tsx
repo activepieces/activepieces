@@ -112,7 +112,7 @@ function NarrowEmptyState({
               key={text}
               variant="ghost"
               onClick={() => (kind === 'build' ? onFill(text) : onSend(text))}
-              className="h-auto max-w-full justify-start whitespace-normal rounded-2xl border px-3 py-1.5 text-left text-gray-11 hover:bg-gray-3 active:bg-gray-4"
+              className="h-auto max-w-full justify-start whitespace-normal text-pretty rounded-2xl border px-3 py-1.5 text-left text-gray-11 hover:bg-gray-3 active:bg-gray-4"
             >
               {text}
             </Button>
@@ -713,18 +713,18 @@ function narrowSuggestions({
     case 'admin':
       return [
         { text: t('Show me users inactive for 30 days'), kind: 'ask' },
-        { text: t('Show me the projects with the most flows'), kind: 'ask' },
+        { text: t('Show me the busiest projects'), kind: 'ask' },
         { text: t('Show me what each role can do'), kind: 'ask' },
       ];
     case 'agents':
       return [
         {
-          text: t('Create an agent that answers support emails'),
+          text: t('Create a support email agent'),
           kind: 'build',
         },
-        { text: t('Create an agent that summarizes meetings'), kind: 'build' },
+        { text: t('Create a meeting notes agent'), kind: 'build' },
         {
-          text: t('Create an agent that drafts weekly reports'),
+          text: t('Create a weekly report agent'),
           kind: 'build',
         },
       ];
@@ -743,15 +743,15 @@ function narrowSuggestions({
     case 'flows':
       return [
         {
-          text: t('Build a flow that alerts Slack on new leads'),
+          text: t('Build a Slack alert for new leads'),
           kind: 'build',
         },
         {
-          text: t('Build a flow that saves attachments to Drive'),
+          text: t('Build a Drive backup for attachments'),
           kind: 'build',
         },
         {
-          text: t('Build a flow that sends a daily sales summary'),
+          text: t('Build a daily sales summary'),
           kind: 'build',
         },
       ];

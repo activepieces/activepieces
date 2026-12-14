@@ -16,7 +16,7 @@ const signIn = (userId: string) => {
 
 const visit = (area: 'flows' | 'agents' | 'admin') =>
   chatPanelUtils.applyDefault({
-    area,
+    page: { area, minWidth: area === 'admin' ? 1010 : 740 },
     railOpen: false,
     canAnswer: async () => true,
   });
@@ -85,6 +85,18 @@ describe('side chat open by default, remembered per user', () => {
       open: true,
       byDefault: false,
     });
+  });
+
+  it('keeps earlier closes when the user uses the chat before closing it', async () => {
+    signIn('alice');
+    await visit('flows');
+    useChatPanel.getState().setOpen(false);
+    await visit('agents');
+    useChatPanel.getState().claim();
+    useChatPanel.getState().setOpen(false);
+
+    await visit('admin');
+    expect(useChatPanel.getState().open).toBe(false);
   });
 
   it('changes at most once per load when pages do not fit', async () => {

@@ -21,7 +21,7 @@ import {
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useDockShown } from '@/features/workspace/lib/use-dock-shown';
 import { cn } from '@/lib/utils';
 
 import { AutomationsSort, SelectedItemsMap, TreeItem } from '../lib/types';
@@ -78,7 +78,7 @@ function AutomationsSkeletonRow({
   indent?: number;
   isEmbedded: boolean;
 }) {
-  const fit = automationsColumns.fit(useChatPanel((state) => state.open));
+  const fit = automationsColumns.fit(useDockShown());
   return (
     <div className="flex items-center py-2.5 border-b">
       <div className="w-10 shrink-0" />
@@ -143,7 +143,7 @@ export const AutomationsTable = ({
   onSortChange,
 }: AutomationsTableProps) => {
   const { embedState } = useEmbedding();
-  const dockOpen = useChatPanel((state) => state.open);
+  const dockOpen = useDockShown();
   const fit = automationsColumns.fit(dockOpen);
   const groups = groupTreeItemsByFolder(items);
   const SortIcon = sortIcons[sort];

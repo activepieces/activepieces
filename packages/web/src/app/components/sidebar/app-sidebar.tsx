@@ -146,17 +146,6 @@ function AppHeader() {
           <ChevronsUpDown className="text-gray-9" />
         </SidebarMenuButton>
       </PlatformSwitcher>
-    ) : collapsed ? (
-      <SidebarMenuButton
-        className={BRAND_BUTTON}
-        tooltip={t('Open sidebar')}
-        aria-label={t('Open sidebar')}
-        aria-expanded={false}
-        onClick={toggleSidebar}
-      >
-        {logo}
-        {brandName}
-      </SidebarMenuButton>
     ) : (
       <SidebarMenuButton asChild className={BRAND_BUTTON}>
         <Link

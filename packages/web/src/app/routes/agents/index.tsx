@@ -49,6 +49,7 @@ import { blankAgentUtils } from '@/features/agents/lib/blank-agent';
 import { NewBlankAgentButton } from '@/features/agents/new-blank-agent-button';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useDockShown } from '@/features/workspace/lib/use-dock-shown';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { CHAT_ROUTE } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
@@ -113,7 +114,7 @@ const AgentsPage = () => {
 const AgentsPageContent = () => {
   const [search, setSearch] = useState('');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
-  const dockOpen = useChatPanel((state) => state.open);
+  const dockOpen = useDockShown();
   const [sort, setSort] = useState<AgentListSort>(AgentListSort.UPDATED);
   const [prompt, setPrompt] = useState('');
   const [viewProjectId, setViewProjectId] = useState<string>(ALL_PROJECTS);
