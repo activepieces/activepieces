@@ -86,10 +86,17 @@ export const flowRunUtils = {
       ? flowRunUtils.findLastStepWithStatus(run.status, run.steps)
       : null;
     const result = { ...currentLoopsState };
-    let firstFailure: StepFailure | null | undefined;
+    let failureIndexes: Record<string, number> | null = null;
     const firstFailureIndex = (loopName: string) => {
-      firstFailure ??= flowRunUtils.findFirstIterationFailure(run.steps ?? {});
-      return firstFailure?.loopsIndexes[loopName];
+      failureIndexes ??= Object.assign(
+        {},
+        ...Object.entries(run.steps ?? {}).map(
+          ([stepName, stepOutput]) =>
+            flowRunUtils.findFirstIterationFailure({ [stepName]: stepOutput })
+              ?.loopsIndexes,
+        ),
+      ) as Record<string, number>;
+      return failureIndexes[loopName];
     };
 
     Object.entries(loopsOutputs).forEach(([loopName, loopOutput]) => {
