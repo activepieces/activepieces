@@ -244,11 +244,7 @@ export function ProjectSettingsDialog({
               >
                 <tab.icon className="size-4 shrink-0" strokeWidth={1.75} />
                 <span className="flex-1 truncate text-left">{tab.label}</span>
-                {tab.count && (
-                  <span className="text-[13px] font-normal text-gray-10">
-                    {tab.count}
-                  </span>
-                )}
+                {tab.count}
                 {isMobile && (
                   <ChevronRight className="size-4 shrink-0 text-gray-9" />
                 )}
@@ -287,7 +283,7 @@ export function ProjectSettingsDialog({
                 {t('Only project admins can change these settings.')}
               </div>
             )}
-            {activeTab.id === 'general' && hasUnsavedChanges && saveBar}
+            {hasUnsavedChanges && saveBar}
           </div>
         )}
       </DialogContent>
@@ -309,7 +305,14 @@ const CloseButton = ({ onClose }: { onClose: () => void }) => (
 const AlertEmailsCount = () => {
   const { data } = alertQueries.useAlertsEmailList();
   const count = data?.length ?? 0;
-  return count > 0 ? formatUtils.formatNumber(count) : null;
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <span className="text-[13px] font-normal text-gray-10">
+      {formatUtils.formatNumber(count)}
+    </span>
+  );
 };
 
 type TabId = 'general' | 'members' | 'alerts' | 'pieces' | 'environment';
