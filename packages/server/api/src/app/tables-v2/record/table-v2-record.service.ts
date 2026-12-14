@@ -2,7 +2,7 @@ import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPag
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
-import { DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
+import { ClearRowsOutcome, DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
 import { TablesAccess, tablesV2TransactionsHelper } from '../store/tables-v2-transactions-helper'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
@@ -176,11 +176,17 @@ export const tableV2RecordService = {
     },
 
     async clear({ projectId, tableExternalId }: ClearParams): Promise<number> {
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
-                return dataTableDml.clearRows({ manager, tableId: table.id })
+                const clearRowsResult = await dataTableDml.clearRows({ manager, tableId: table.id })
+                switch (clearRowsResult.outcome) {
+                    case ClearRowsOutcome.TABLE_NOT_FOUND:
+                        throw tableV2Errors.tableNotFound(tableExternalId)
+                    case ClearRowsOutcome.CLEARED:
+                        return clearRowsResult.deletedCount
+                }
             },
         })
     },
