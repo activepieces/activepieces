@@ -275,6 +275,50 @@ export const pieceSetUtils = {
   },
   showsDefaultBadge: (pieceSet: Pick<PieceSet, 'isDefault' | 'name'>) =>
     pieceSet.isDefault && pieceSet.name.trim().toLowerCase() !== 'default',
+  summarizeProjectNames: (names: string[]): string => {
+    if (names.length === 0) {
+      return t('No projects yet');
+    }
+    const shown = names.slice(0, 3).join(', ');
+    const rest = names.length - 3;
+    return rest > 0
+      ? t('{names} +{count}', { names: shown, count: rest })
+      : shown;
+  },
+  saveProjectsFailure: ({
+    failedIds,
+    total,
+    reason,
+    projects,
+  }: {
+    failedIds: string[];
+    total: number;
+    reason: string | undefined;
+    projects: ProjectWithLimits[];
+  }): SaveProjectsFailure => {
+    const onlyFailed =
+      failedIds.length === 1
+        ? projects.find((project) => project.id === failedIds[0])
+        : undefined;
+    if (onlyFailed) {
+      return {
+        title: t("Couldn't update {project}", {
+          project: onlyFailed.displayName,
+        }),
+        reason,
+      };
+    }
+    if (failedIds.length === total) {
+      return { title: t("Couldn't update projects"), reason };
+    }
+    return {
+      title: t("Couldn't update {failed} of {total} projects", {
+        failed: failedIds.length,
+        total,
+      }),
+      reason,
+    };
+  },
 };
 
 function applyPendingRequests({
@@ -314,4 +358,9 @@ type SaveProjectsParams = {
   id: string;
   added: string[];
   removed: string[];
+};
+
+export type SaveProjectsFailure = {
+  title: string;
+  reason: string | undefined;
 };

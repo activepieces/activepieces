@@ -32,7 +32,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
+import {
+  pieceSetMutations,
+  pieceSetQueries,
+  pieceSetUtils,
+  SaveProjectsFailure,
+} from '@/features/piece-sets';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { sharedFailureReason } from '@/lib/bulk-delete-failure-toast';
 
@@ -84,7 +89,7 @@ const AssignProjectsForm = ({
     (id) => !serverAssignedIds.includes(id),
   ).length;
   const saveMutation = pieceSetMutations.useSaveProjects();
-  const [failure, setFailure] = useState<SaveFailure | null>(null);
+  const [failure, setFailure] = useState<SaveProjectsFailure | null>(null);
 
   const toggleProject = (projectId: string) => {
     setSelected((prev) =>
@@ -116,11 +121,11 @@ const AssignProjectsForm = ({
     }
     if (result.failed.length > 0) {
       setFailure(
-        saveFailure({
+        pieceSetUtils.saveProjectsFailure({
           failedIds: result.failed.flatMap(({ item }) => item.projectIds),
           total: added.length + removed.length,
           reason: sharedFailureReason(result.failed),
-          allProjects,
+          projects: allProjects,
         }),
       );
       return;
@@ -199,46 +204,6 @@ const AssignProjectsForm = ({
       </DialogFooter>
     </>
   );
-};
-
-function saveFailure({
-  failedIds,
-  total,
-  reason,
-  allProjects,
-}: {
-  failedIds: string[];
-  total: number;
-  reason: string | undefined;
-  allProjects: ProjectWithLimits[];
-}): SaveFailure {
-  const onlyFailed =
-    failedIds.length === 1
-      ? allProjects.find((project) => project.id === failedIds[0])
-      : undefined;
-  if (onlyFailed) {
-    return {
-      title: t("Couldn't update {project}", {
-        project: onlyFailed.displayName,
-      }),
-      reason,
-    };
-  }
-  if (failedIds.length === total) {
-    return { title: t("Couldn't update projects"), reason };
-  }
-  return {
-    title: t("Couldn't update {failed} of {total} projects", {
-      failed: failedIds.length,
-      total,
-    }),
-    reason,
-  };
-}
-
-type SaveFailure = {
-  title: string;
-  reason: string | undefined;
 };
 
 export const PieceSetProjectsDialog = ({

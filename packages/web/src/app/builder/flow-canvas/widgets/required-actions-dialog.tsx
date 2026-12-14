@@ -236,7 +236,7 @@ function RequiredActionsDialogContent({
           {t('Cancel')}
         </Button>
         <Button type="button" onClick={addSteps}>
-          {addStepsLabel({
+          {formatAddStepsLabel({
             firstStepNumber,
             count: missingRequiredActionsToAdd.length,
           })}
@@ -246,7 +246,7 @@ function RequiredActionsDialogContent({
   );
 }
 
-function addStepsLabel({
+function formatAddStepsLabel({
   firstStepNumber,
   count,
 }: {

@@ -150,7 +150,9 @@ export function AddRequiredActionsStep({
                       {piece.displayName}
                     </span>
                     <span className="shrink-0 text-xs text-gray-11">
-                      {t('actionsCount', { count: piece.actions })}
+                      {t('{count, plural, one {# action} other {# actions}}', {
+                        count: piece.actions,
+                      })}
                     </span>
                     {isExpanded ? (
                       <ChevronDown className="size-4 shrink-0 text-gray-9" />
