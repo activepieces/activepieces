@@ -64,7 +64,9 @@ export const ApProjectDisplay = ({
         color: PROJECT_COLOR_PALETTE[icon.color].textColor,
       }}
     >
-      {title.charAt(0).toUpperCase()}
+      <span className="[text-box:trim-both_cap_alphabetic]">
+        {title.charAt(0).toUpperCase()}
+      </span>
     </Avatar>
   ) : framePersonalIcon ? (
     <span
