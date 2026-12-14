@@ -9,20 +9,31 @@ async function settleAll(tasks: Promise<unknown>[]): Promise<void> {
 }
 
 function uniqueExportNames(tables: ExportedTableName[]): string[] {
-  const withProject = tables.map((table) =>
-    countOf({ values: tables.map(({ name }) => name), value: table.name }) > 1
+  const flat = tables.map((table) => ({
+    ...table,
+    name: flatFileName(table.name),
+    projectName: flatFileName(table.projectName),
+  }));
+  const plain = flat.map(({ name }) => name);
+  const withProject = flat.map((table) =>
+    countOf({ values: plain, value: table.name }) > 1
       ? `${table.name} (${table.projectName})`
       : table.name,
   );
-  return tables.map((table, index) =>
+  return flat.map((table, index) =>
     countOf({ values: withProject, value: withProject[index] }) > 1
       ? `${table.name} (${table.projectName}, ${table.id})`
       : withProject[index],
   );
 }
 
+function flatFileName(name: string): string {
+  return name.replace(/[/\\]/g, '-');
+}
+
 function countOf({ values, value }: { values: string[]; value: string }) {
-  return values.filter((candidate) => candidate === value).length;
+  const key = value.toLowerCase();
+  return values.filter((candidate) => candidate.toLowerCase() === key).length;
 }
 
 export const bulkUtils = { settleAll, uniqueExportNames };
