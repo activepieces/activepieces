@@ -46,38 +46,31 @@ export function PlatformProjectPage() {
     to: `/platform/projects${projectsSearch}`,
   };
 
-  if (error && platformProjectQueries.isNotFound(error)) {
-    return (
-      <PageTitle title={t('Project not found')}>
-        <AdminPage>
-          <AdminPageHeader back={back} title={null} />
-          <AdminEmpty
-            framed={false}
-            className="flex-1"
-            icon={<SearchX />}
-            title={t('Project not found')}
-            description={t('It was deleted, or the link is wrong.')}
-            action={
-              <Button variant="outline" size="sm" asChild>
-                <Link to={back.to}>{t('Back to projects')}</Link>
-              </Button>
-            }
-          />
-        </AdminPage>
-      </PageTitle>
-    );
-  }
-
   if (error) {
     return (
       <PageTitle title={t('Project')}>
         <AdminPage>
           <AdminPageHeader back={back} title={null} />
-          <DataFetchErrorState
-            entity={t('project')}
-            onRetry={refetch}
-            className={adminSurface.card}
-          />
+          {platformProjectQueries.isNotFound(error) ? (
+            <AdminEmpty
+              framed={false}
+              className="flex-1"
+              icon={<SearchX />}
+              title={t('Project not found')}
+              description={t('It was deleted, or the link is wrong.')}
+              action={
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={back.to}>{t('Back to projects')}</Link>
+                </Button>
+              }
+            />
+          ) : (
+            <DataFetchErrorState
+              entity={t('project')}
+              onRetry={refetch}
+              className={adminSurface.card}
+            />
+          )}
         </AdminPage>
       </PageTitle>
     );
