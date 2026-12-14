@@ -39,6 +39,7 @@ const TRIGGER_RATE_LIMIT_RETRIES = 0;
 const VENDOR_REASON_MAX_LENGTH = 300;
 const FIELD_ID_PATTERN = /^fld[A-Za-z0-9]{14}$/;
 const TRIGGER_REQUEST_TIMEOUT_MS = 30000;
+const ATTACHMENT_HINT = 'A file URL, a list of URLs, or attachments mapped from another record.';
 const COLLABORATOR_HINT = 'A user ID (starts with usr) or the email of a collaborator on the base.';
 const DROPDOWN_PLACEHOLDERS: Record<TableLookupFailure, string> = {
   not_found:
@@ -861,6 +862,8 @@ function recordFieldsProp({ forUpdate }: { forUpdate: boolean }) {
           });
         } else if (field.type === 'singleCollaborator') {
           acc[field.id] = Property.ShortText({ ...params, description: params.description ?? COLLABORATOR_HINT, placeholder: 'usrXXXXXXXXXXXXXX or name@example.com' });
+        } else if (field.type === 'multipleAttachments') {
+          acc[field.id] = Property.ShortText({ ...params, description: params.description ?? ATTACHMENT_HINT });
         } else if (field.type === 'multipleCollaborators') {
           acc[field.id] = Property.Array({ ...params, description: params.description ?? COLLABORATOR_HINT });
         } else if (isNil(AirtableFieldMapping[field.type])) {
