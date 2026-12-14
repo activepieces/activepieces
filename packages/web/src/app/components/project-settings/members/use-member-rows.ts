@@ -1,6 +1,7 @@
 import { assertNotNullOrUndefined, SeekPage } from '@activepieces/core-utils';
 import {
   ApFlagId,
+  InvitationStatus,
   InvitationType,
   PlatformRole,
   ProjectMemberWithUser,
@@ -26,7 +27,7 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { MemberRowData } from './columns';
-import { isSourceDone, memberListProgress } from './member-list-progress';
+import { hasAllPages, memberListProgress } from './member-list-progress';
 
 export function useMemberRows({ search }: { search: string }) {
   const projectId = authenticationSession.getProjectId();
@@ -76,8 +77,8 @@ export function useMemberRows({ search }: { search: string }) {
     query: members,
     enabled: membersEnabled,
   };
-  const invitationsDone = invitationSources.every(isSourceDone);
-  const membersDone = invitationsDone && isSourceDone(memberSource);
+  const invitationsShown = invitationSources.every(hasAllPages);
+  const membersShown = invitationsShown && hasAllPages(memberSource);
   const progress = memberListProgress({
     sources: [...invitationSources, memberSource],
     admins: {
@@ -93,7 +94,7 @@ export function useMemberRows({ search }: { search: string }) {
     members.isPlaceholderData ||
     projectInvitations.isPlaceholderData ||
     platformInvitations.isPlaceholderData;
-  const memberRows = invitationsDone
+  const memberRows = invitationsShown
     ? pagesOf(members).filter(
         (member) => member.user.status === UserStatus.ACTIVE,
       )
@@ -102,7 +103,7 @@ export function useMemberRows({ search }: { search: string }) {
     memberRows.map((member) => member.user.email.toLowerCase()),
   );
   const loweredSearch = search.toLowerCase();
-  const adminRows = membersDone
+  const adminRows = membersShown
     ? (platformUsers.data ?? []).filter(
         (user) =>
           user.status === UserStatus.ACTIVE &&
@@ -187,7 +188,19 @@ export function useMemberListCache() {
   const queryClient = useQueryClient();
   const projectId = authenticationSession.getProjectId();
   return {
-    setRole: ({ memberId, role }: { memberId: string; role: ProjectRole }) => {
+    setRole: ({
+      memberId,
+      role,
+    }: {
+      memberId: string;
+      role: ProjectRole | undefined;
+    }) => {
+      if (!role) {
+        void queryClient.invalidateQueries({
+          queryKey: ['project-members', projectId],
+        });
+        return;
+      }
       updateMemberPages({
         queryClient,
         projectId,
@@ -238,6 +251,7 @@ function useInvitationPages({
         cursor: pageParam,
         limit: PAGE_SIZE,
         search,
+        status: InvitationStatus.PENDING,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.next ?? undefined,

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { memberListProgress } from '@/app/components/project-settings/members/member-list-progress';
+import {
+  hasAllPages,
+  memberListProgress,
+} from '@/app/components/project-settings/members/member-list-progress';
 
 describe('memberListProgress', () => {
   it('ends the list when the user cannot list platform admins', () => {
@@ -75,6 +78,26 @@ describe('memberListProgress', () => {
         admins: admins({ needed: true, isSuccess: false, isError: true }),
       }).loadMoreFailed,
     ).toBe(true);
+  });
+});
+
+describe('hasAllPages', () => {
+  it('keeps showing old search results while new ones load', () => {
+    expect(
+      hasAllPages({
+        query: source({ name: 'invites', isPlaceholderData: true }),
+        enabled: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('waits while a source has more pages', () => {
+    expect(
+      hasAllPages({
+        query: source({ name: 'invites', hasNextPage: true }),
+        enabled: true,
+      }),
+    ).toBe(false);
   });
 });
 
