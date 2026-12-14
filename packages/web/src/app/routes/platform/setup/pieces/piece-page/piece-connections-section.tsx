@@ -12,12 +12,12 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { AdminSection, SettingsPanel, StatusDot } from '@/app/components/admin';
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
-import { globalConnectionAccessUtils } from '@/app/connections/global-connection-access-fields';
-import { ReconnectPlatformConnectionDialog } from '@/app/routes/platform/connections/connection-dialogs';
+import { ReconnectConnectionDialog } from '@/app/connections/reconnect-button-dialog';
 import { connectionLabels } from '@/app/routes/platform/connections/connection-labels';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { globalConnectionAccessUtils } from '@/features/connections';
 import { platformAppConnectionsApi } from '@/features/platform-admin/api/platform-app-connections-api';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -131,7 +131,7 @@ export function PieceConnectionsSection({
         </SettingsPanel>
       )}
       {reconnecting && (
-        <ReconnectPlatformConnectionDialog
+        <ReconnectConnectionDialog
           connection={reconnecting}
           open={true}
           onOpenChange={(open) => {
