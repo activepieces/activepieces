@@ -10,5 +10,5 @@
   "New or Updated Event": "Evento nuevo o actualizado",
   "On Changed Data": "Al cambiar los datos",
   "Triggers when an event is added or updated.": "Dispara cuando se agrega o actualiza un evento.",
-  "Triggers when anything was added, updated or deleted since last request.": "Dispara cuando algo fue añadido, actualizado o eliminado desde la última petición."
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "Se activa cuando se agregaron, actualizaron o eliminaron registros, o cambiaron las definiciones de campos o la configuración, desde la última comprobación. Las comprobaciones sin cambios no activan el disparador."
 }

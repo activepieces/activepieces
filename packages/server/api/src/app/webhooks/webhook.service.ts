@@ -209,6 +209,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
     const { flow, logger, webhookRequestId, payload, flowVersionIdToRun, webhookHeader, saveSampleData, execute, runEnvironment, parentRunId, failParentOnFailure, platformId } = params
 
     const jobPayload = await payloadOffloader.offloadPayload(logger, payload, flow.projectId, platformId)
+    const reservedRunId = !isNil(parentRunId) && execute ? apId() : undefined
 
     await wideEvent.timed({
         name: 'webhookQueueAdd',
@@ -229,6 +230,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
                 execute,
                 parentRunId,
                 failParentOnFailure,
+                reservedRunId,
             },
         }),
     })
@@ -236,7 +238,7 @@ async function handleAsync(params: AsyncWebhookParams): Promise<EngineHttpRespon
     wideEvent.set({ webhook: { queuedSuccessfully: true } })
     return {
         status: StatusCodes.OK,
-        body: {},
+        body: isNil(reservedRunId) ? {} : { runId: reservedRunId },
         headers: {
             [webhookHeader]: webhookRequestId,
         },

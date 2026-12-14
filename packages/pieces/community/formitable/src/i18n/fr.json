@@ -1,5 +1,6 @@
 {
   "Restaurant reservation and guest management platform": "Plateforme de réservation de restaurant et de gestion des invités",
+  "API Key": "Clé API",
   "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n": "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n",
   "Booking Created": "Réservation créée",
   "Booking Accepted": "Réservation acceptée",

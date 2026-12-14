@@ -2,6 +2,7 @@ import {
   AuthenticationType,
   HttpMethod,
   HttpRequest,
+  HttpError,
   HttpResponse,
   httpClient,
 } from '@activepieces/pieces-common';
@@ -34,8 +35,37 @@ const RATE_LIMIT_STATUS = 429;
 const RATE_LIMIT_PAUSE_MS = 30000;
 const RATE_LIMIT_RETRIES = 2;
 const DROPDOWN_RATE_LIMIT_RETRIES = 0;
+const TRIGGER_RATE_LIMIT_RETRIES = 0;
+const VENDOR_REASON_MAX_LENGTH = 300;
 const FIELD_ID_PATTERN = /^fld[A-Za-z0-9]{14}$/;
 const TRIGGER_REQUEST_TIMEOUT_MS = 30000;
+const DROPDOWN_PLACEHOLDERS: Record<TableLookupFailure, string> = {
+  not_found:
+    'Table not found in this base. It may have been deleted: pick the table again.',
+  unauthorized:
+    'Airtable rejected the token. It may have expired or been revoked: reconnect the Airtable connection.',
+  access_denied:
+    "Access denied. Check the token's scopes and that it can access this base.",
+  base_not_found:
+    'Base not found. It may have been deleted: pick the base again.',
+  failed: 'Could not load from Airtable. Try again later.',
+};
+
+class AirtableTableLookupError extends Error {
+  readonly reason: TableLookupFailure;
+
+  constructor({
+    reason,
+    message,
+  }: {
+    reason: TableLookupFailure;
+    message: string;
+  }) {
+    super(message);
+    this.name = 'AirtableTableLookupError';
+    this.reason = reason;
+  }
+}
 
 function isRateLimited(error: unknown): boolean {
   return (
@@ -180,54 +210,225 @@ async function listRecords({
 async function fetchTableList({
   token,
   baseId,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
 }: {
   token: string;
   baseId: string;
+  rateLimitRetries?: number;
 }): Promise<AirtableTable[]> {
-  const response = await httpClient.sendRequest<{ tables: AirtableTable[] }>({
-    method: HttpMethod.GET,
-    url: `https://api.airtable.com/v0/meta/bases/${baseId}/tables`,
-    authentication: {
-      type: AuthenticationType.BEARER_TOKEN,
-      token,
+  const response = await sendPage<{ tables: AirtableTable[] }>(
+    {
+      method: HttpMethod.GET,
+      url: `https://api.airtable.com/v0/meta/bases/${baseId}/tables`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token,
+      },
+      timeout: TRIGGER_REQUEST_TIMEOUT_MS,
     },
-    timeout: TRIGGER_REQUEST_TIMEOUT_MS,
-  });
-
-  if (response.status === 200) {
-    return response.body.tables;
-  }
-
-  return [];
+    rateLimitRetries
+  );
+  return response.body.tables;
 }
 
 async function fetchTable({
   token,
   baseId,
   tableId,
+  matchName = false,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
 }: {
   token: string;
   baseId: string;
   tableId: string;
+  matchName?: boolean;
+  rateLimitRetries?: number;
 }): Promise<AirtableTable> {
-  const tables = await fetchTableList({ token, baseId });
-  return tables.find((t) => t.id === tableId)!;
+  let tables: AirtableTable[];
+  try {
+    tables = await fetchTableList({ token, baseId, rateLimitRetries });
+  } catch (error) {
+    throw tableListError({ error, baseId });
+  }
+  const table =
+    tables.find((t) => t.id === tableId) ??
+    (matchName ? tables.find((t) => t.name === tableId) : undefined);
+  if (isNil(table)) {
+    throw new AirtableTableLookupError({
+      reason: 'not_found',
+      message: `Table ${tableId} not found in base ${baseId}. It may have been deleted. Open the step and pick the table again.`,
+    });
+  }
+  return table;
+}
+
+async function explainTableFailure({
+  error,
+  token,
+  baseId,
+  tableId,
+  action,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
+}: {
+  error: unknown;
+  token: string;
+  baseId: string;
+  tableId: string;
+  action: string;
+  rateLimitRetries?: number;
+}): Promise<never> {
+  const status = httpStatus(error);
+  if (status !== 401 && status !== 403 && status !== 404) {
+    throw error;
+  }
+  try {
+    await fetchTable({ token, baseId, tableId, matchName: true, rateLimitRetries });
+  } catch (lookupError) {
+    if (
+      lookupError instanceof AirtableTableLookupError &&
+      (lookupError.reason === 'not_found' ||
+        lookupError.reason === 'base_not_found')
+    ) {
+      throw lookupError;
+    }
+  }
+  const reason = vendorReason(error);
+  const detail = isNil(reason) ? `status ${status}` : `${status} ${reason}`;
+  if (status === 401) {
+    throw new Error(
+      `Airtable rejected the token while trying to ${action} (${detail}). The token may have expired or been revoked: reconnect the Airtable connection.`
+    );
+  }
+  throw new Error(
+    status === 404
+      ? `Airtable could not ${action} (${detail}). Check the base, table and record IDs.`
+      : `Airtable refused to ${action} (${detail}). Check that the token has the needed scopes and access to base ${baseId}.`
+  );
+}
+
+function vendorReason(error: unknown): string | undefined {
+  const body = error instanceof HttpError ? parseBody(error.response.body) : error;
+  if (typeof body !== 'object' || body === null || !('error' in body)) {
+    return undefined;
+  }
+  const vendorError = body.error;
+  const type =
+    typeof vendorError === 'string'
+      ? vendorError
+      : typeof vendorError === 'object' &&
+        vendorError !== null &&
+        'type' in vendorError &&
+        typeof vendorError.type === 'string'
+      ? vendorError.type
+      : undefined;
+  const messageSource =
+    typeof vendorError === 'object' && vendorError !== null ? vendorError : body;
+  const message =
+    'message' in messageSource && typeof messageSource.message === 'string'
+      ? messageSource.message
+      : undefined;
+  const text = [type, message].filter((part) => !isNil(part) && part !== '').join(': ');
+  return text === '' ? undefined : text.slice(0, VENDOR_REASON_MAX_LENGTH);
+}
+
+function parseBody(body: unknown): unknown {
+  if (typeof body !== 'string') {
+    return body;
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+function httpStatus(error: unknown): number | undefined {
+  if (error instanceof HttpError) {
+    return error.response.status;
+  }
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'statusCode' in error &&
+    typeof error.statusCode === 'number'
+  ) {
+    return error.statusCode;
+  }
+  return undefined;
+}
+
+function tableListError({
+  error,
+  baseId,
+}: {
+  error: unknown;
+  baseId: string;
+}): Error {
+  const status = httpStatus(error);
+  if (status === 401) {
+    return new AirtableTableLookupError({
+      reason: 'unauthorized',
+      message: `Airtable rejected the token while loading the tables of base ${baseId} (status 401). The token may have expired or been revoked: reconnect the Airtable connection.`,
+    });
+  }
+  if (status === 403) {
+    return new AirtableTableLookupError({
+      reason: 'access_denied',
+      message: `Airtable denied access to the tables of base ${baseId}. Check that the token has the schema.bases:read scope and access to this base.`,
+    });
+  }
+  if (status === 404) {
+    return new AirtableTableLookupError({
+      reason: 'base_not_found',
+      message: `Base ${baseId} not found. It may have been deleted, or the token cannot access it. Open the step and pick the base again.`,
+    });
+  }
+  if (status === RATE_LIMIT_STATUS) {
+    return new AirtableTableLookupError({
+      reason: 'failed',
+      message: `Airtable rate limit reached while loading the tables of base ${baseId} (status 429). Try again in a minute.`,
+    });
+  }
+  if (!isNil(status)) {
+    return new AirtableTableLookupError({
+      reason: 'failed',
+      message: `Could not load the tables of base ${baseId} from Airtable (status ${status}). Try again later.`,
+    });
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+function dropdownErrorPlaceholder(error: unknown): string {
+  console.debug(error);
+  if (error instanceof AirtableTableLookupError) {
+    return DROPDOWN_PLACEHOLDERS[error.reason];
+  }
+  const status = httpStatus(error);
+  if (status === 401) {
+    return DROPDOWN_PLACEHOLDERS.unauthorized;
+  }
+  if (status === 403) {
+    return DROPDOWN_PLACEHOLDERS.access_denied;
+  }
+  if (status === 404) {
+    return 'Not found in Airtable. It may have been deleted: pick it again.';
+  }
+  return DROPDOWN_PLACEHOLDERS.failed;
 }
 
 async function fetchViews({
   token,
   baseId,
   tableId,
+  rateLimitRetries,
 }: {
   token: string;
   baseId: string;
   tableId: string;
+  rateLimitRetries?: number;
 }): Promise<AirtableView[]> {
-  const table = await fetchTable({ token, baseId, tableId });
-  if (table) {
-    return table.views;
-  }
-  return [];
+  const table = await fetchTable({ token, baseId, tableId, rateLimitRetries });
+  return table.views;
 }
 
 
@@ -265,6 +466,7 @@ async function resolveField({
   idOrName,
   label,
   rememberedFieldId,
+  rateLimitRetries = RATE_LIMIT_RETRIES,
 }: {
   token: string;
   baseId: string;
@@ -272,22 +474,27 @@ async function resolveField({
   idOrName: string;
   label: string;
   rememberedFieldId?: string;
+  rateLimitRetries?: number;
 }): Promise<ResolvedField> {
-  let table: AirtableTable | undefined;
+  let table: AirtableTable;
   try {
-    table = await fetchTable({ token, baseId, tableId });
+    table = await fetchTable({ token, baseId, tableId, rateLimitRetries });
   } catch (error) {
-    if (FIELD_ID_PATTERN.test(idOrName)) {
-      throw new Error(
-        `Could not read the table's fields to find ${label} "${idOrName}". Check that the token has the schema.bases:read scope.`
-      );
+    if (
+      error instanceof AirtableTableLookupError &&
+      (error.reason === 'not_found' || error.reason === 'base_not_found')
+    ) {
+      throw error;
     }
-    return { name: idOrName };
-  }
-  if (isNil(table)) {
     if (FIELD_ID_PATTERN.test(idOrName)) {
       throw new Error(
-        `Could not find the selected table to look up ${label} "${idOrName}". Open the step and pick the table again.`
+        error instanceof AirtableTableLookupError &&
+        error.reason === 'unauthorized'
+          ? `Could not read the table's fields to find ${label} "${idOrName}". Airtable rejected the token: reconnect the Airtable connection.`
+          : error instanceof AirtableTableLookupError &&
+            error.reason === 'access_denied'
+          ? `Could not read the table's fields to find ${label} "${idOrName}". Check that the token has the schema.bases:read scope.`
+          : `Could not read the table's fields to find ${label} "${idOrName}". Try again later.`
       );
     }
     return { name: idOrName };
@@ -436,7 +643,18 @@ async function deleteRecord({
     },
   };
 
-  const response = await httpClient.sendRequest<AirtableRecord>(request);
+  let response: HttpResponse<AirtableRecord>;
+  try {
+    response = await httpClient.sendRequest<AirtableRecord>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'delete the record',
+    });
+  }
 
   if (response.status === 200) {
     return response.body;
@@ -460,7 +678,18 @@ async function getRecordById({
     },
   };
 
-  const response = await httpClient.sendRequest<AirtableRecord>(request);
+  let response: HttpResponse<AirtableRecord>;
+  try {
+    response = await httpClient.sendRequest<AirtableRecord>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'get the record',
+    });
+  }
 
   if (response.status === 200) {
     return response.body;
@@ -494,7 +723,18 @@ async function addCommentToRecord({
     body: body,
   };
 
-  const response = await httpClient.sendRequest<AirtableComment>(request);
+  let response: HttpResponse<AirtableComment>;
+  try {
+    response = await httpClient.sendRequest<AirtableComment>(request);
+  } catch (error) {
+    return explainTableFailure({
+      error,
+      token,
+      baseId,
+      tableId,
+      action: 'add the comment',
+    });
+  }
 
   if (response.status === 200 || response.status === 201) {
     return response.body;
@@ -603,11 +843,10 @@ export const airtableCommon = {
           }),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -654,11 +893,10 @@ export const airtableCommon = {
           })),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -687,6 +925,7 @@ export const airtableCommon = {
 
       try {
         const tables: AirtableTable[] = await fetchTableList({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
           token: auth.secret_text,
           baseId: base as string,
         });
@@ -699,11 +938,10 @@ export const airtableCommon = {
           })),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -740,6 +978,7 @@ export const airtableCommon = {
 
       try {
         const views: AirtableView[] = await fetchViews({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
           token: auth.secret_text,
           baseId: base as string,
           tableId: tableId as string,
@@ -753,11 +992,10 @@ export const airtableCommon = {
           })),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -783,6 +1021,7 @@ export const airtableCommon = {
       if (!tableId) return {};
 
       const airtable: AirtableTable = await fetchTable({
+        rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
         token: auth.secret_text,
         baseId: base as unknown as string,
         tableId: tableId as unknown as string,
@@ -866,6 +1105,7 @@ export const airtableCommon = {
 
         try {
           const table = await fetchTable({
+            rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
             token: auth.secret_text,
             baseId: base as string,
             tableId: tableId as string,
@@ -897,11 +1137,10 @@ export const airtableCommon = {
             options: options,
           };
         } catch (e) {
-          console.debug(e);
           return {
             disabled: true,
             options: [],
-            placeholder: "Could not load. Check the token's scopes.",
+            placeholder: dropdownErrorPlaceholder(e),
           };
         }
       },
@@ -937,6 +1176,7 @@ export const airtableCommon = {
 
       try {
         const airtable: AirtableTable = await fetchTable({
+          rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
           token: auth.secret_text,
           baseId: base as string,
           tableId: tableId as string,
@@ -949,11 +1189,10 @@ export const airtableCommon = {
           })),
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -1028,9 +1267,22 @@ export const airtableCommon = {
   fetchTableList,
   fetchTable,
   fetchViews,
+  dropdownErrorPlaceholder,
+  explainTableFailure,
+  dropdownRateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+  triggerRateLimitRetries: TRIGGER_RATE_LIMIT_RETRIES,
   addCommentToRecord,
   createBase,
   createTable,
   listRecords,
   fetchBase,
 };
+
+type TableLookupFailure =
+  | 'not_found'
+  | 'unauthorized'
+  | 'access_denied'
+  | 'base_not_found'
+  | 'failed';
+
+export { AirtableTableLookupError };

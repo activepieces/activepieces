@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ArrowUp, ArrowUpDown } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -25,12 +25,14 @@ import {
 import { piecesHooks } from '@/features/pieces';
 
 import { useBuilderStateContext } from '../../builder-hooks';
+import { useStepSettingsContext } from '../step-settings-context';
 
 import {
   changeVersionUtils,
   MinorOrMajorSelectionAlert,
   PatchDowngradeInfoAlert,
   PatchUpgradeInfoAlert,
+  UpdateOtherStepsCheckbox,
   VersionChangeType,
 } from './update-piece-version-utils';
 import { UpgradePieceVersionContent } from './upgrade-piece-version-dialog';
@@ -44,6 +46,7 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
   const [view, setView] = useState<DialogView | null>(null);
   const pieceName = step.settings.pieceName;
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
+  const { pieceModelLoading } = useStepSettingsContext();
   const latestVersion = changeVersionUtils.getLatestVersion({
     currentVersion,
     versions: pieceVersions ?? [],
@@ -56,9 +59,30 @@ const UpdatePieceVersionDialog: React.FC<UpdatePieceVersionDialogProps> = ({
       selectedVersion: latestVersion,
     }) === VersionChangeType.MINOR_OR_MAJOR;
 
+  const [requestedStepName, setPieceVersionDialogStepName] =
+    useBuilderStateContext((state) => [
+      state.pieceVersionDialogStepName,
+      state.setPieceVersionDialogStepName,
+    ]);
+
   const handleOpen = () => {
     setView(hasNewerVersion ? 'upgrade' : 'advanced');
   };
+
+  useEffect(() => {
+    if (requestedStepName !== step.name || isLoading || pieceModelLoading) {
+      return;
+    }
+    setView(hasNewerVersion ? 'upgrade' : 'advanced');
+    setPieceVersionDialogStepName(null);
+  }, [
+    requestedStepName,
+    step.name,
+    isLoading,
+    pieceModelLoading,
+    hasNewerVersion,
+    setPieceVersionDialogStepName,
+  ]);
 
   return (
     <>
@@ -137,10 +161,14 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
   const pieceName = step.settings.pieceName;
 
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
-  const applyOperation = useBuilderStateContext(
-    (state) => state.applyOperation,
-  );
+  const [applyOperation, flowVersion, savePendingEdits] =
+    useBuilderStateContext((state) => [
+      state.applyOperation,
+      state.flowVersion,
+      state.savePendingEdits,
+    ]);
   const [showAllVersions, setShowAllVersions] = useState(false);
+  const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
   const [versionSelectOpen, setVersionSelectOpen] = useState(false);
 
   const patchVersions = (pieceVersions ?? []).filter((p) => {
@@ -199,18 +227,27 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
   const isPatchUpgrade =
     versionChangeType === VersionChangeType.PATCH_UPGRADE &&
     selectedVersion !== currentVersion;
+  const otherSteps = isPatchUpgrade
+    ? changeVersionUtils.getOtherStepsToUpdate({
+        flowVersion,
+        step,
+        targetVersion: selectedVersion,
+      })
+    : [];
+  const otherStepsToUpdate = updateOtherSteps ? otherSteps : [];
 
   const { mutate: applyVersionChange, isPending: isApplyPending } = useMutation(
     {
-      mutationFn: async ({ version }: FormSchema) => {
-        await changeVersionUtils.applyPieceVersionChange({
+      mutationFn: ({ version }: FormSchema) =>
+        changeVersionUtils.applyPieceVersionChange({
           step,
           targetVersion: version,
           currentVersion,
           applyOperation,
-        });
-      },
-      onSuccess: () => {
+          otherSteps: otherStepsToUpdate,
+        }),
+      onSuccess: (result) => {
+        changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
         onClose();
       },
       onError: (error) => {
@@ -273,6 +310,12 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
         {isMinorOrMajor && <MinorOrMajorSelectionAlert />}
 
         {isPatchUpgrade && <PatchUpgradeInfoAlert />}
+
+        <UpdateOtherStepsCheckbox
+          steps={otherSteps}
+          checked={updateOtherSteps}
+          onCheckedChange={setUpdateOtherSteps}
+        />
 
         {isPatchDowngrade && <PatchDowngradeInfoAlert />}
 

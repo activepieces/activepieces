@@ -1,5 +1,9 @@
 {
   "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.": "订阅业务分析和计量平台。创建客户、计划和订阅以跟踪您的收入和客户数据。",
+  "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.": "使用 OAuth2 连接你的 Baremetrics 账户。需要 Baremetrics 支持批准才能获取 Client ID 和 Client Secret。",
+  "API key found in Baremetrics Settings area": "在 Baremetrics 设置区域中找到的 API key",
+  "Connection": "连接",
+  "API Key": "API 密钥",
   "Create Customer": "创建客户",
   "Create Plan": "创建计划",
   "Create Subscription": "创建订阅",
@@ -57,5 +61,9 @@
   "Unix timestamp of when this customer was created": "创建客户时Unix 时间戳",
   "Day": "日",
   "Month": "月",
-  "Year": "年份"
+  "Year": "年份",
+  "Addon ID": "附加组件 ID",
+  "Your unique ID for this addon": "此 addon 的唯一 ID",
+  "Addon amount (in cents)": "Addon 金额（以美分计）",
+  "Addon quantity": "Addon 数量"
 }

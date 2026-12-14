@@ -144,7 +144,7 @@
   ".xlsx is added if missing.": ".xlsx se añade si falta.",
   "1 is column A, 2 is column B.": "1 es la columna A, 2 es la columna B.",
   "Cleared cells cannot be restored.": "Las celdas borradas no se pueden restaurar.",
-  "Cells in A1 notation, in capitals.": "Celdas en notación A1, en mayúsculas.",
+  "Cells in A1 notation, such as A1:C10, A:C or 2:5.": "Celdas en notación A1, como A1:C10, A:C o 2:5.",
   "Rows below move up. This cannot be undone.": "Las filas de abajo se desplazan hacia arriba. Esto no se puede deshacer.",
   "Empty lets Excel pick a name.": "Vacío permite que Excel elija un nombre.",
   "Written to row 1 and turned into a table.": "Escrito en la fila 1 y convertido en una tabla.",

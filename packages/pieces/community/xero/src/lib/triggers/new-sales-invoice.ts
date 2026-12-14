@@ -10,24 +10,29 @@ export const xeroNewSalesInvoice = createTrigger({
   name: 'xero_new_sales_invoice',
   classification: 'READ',
   displayName: 'New Sales Invoice',
-  description: 'Fires when a new sales invoice (Accounts Receivable) is created.',
+  description: 'Fires when a sales invoice is created in Xero.',
   aiMetadata: {
     description:
       'Fires once per sales invoice (Type ACCREC) created in the connected Xero organisation, delivered by a Xero webhook (INVOICE category, CREATE events) that you set up on your own Xero app; bills (ACCPAY) are skipped when Fetch Full Invoice is on, and duplicates are dropped. Each item is the full invoice, or the raw webhook event when Fetch Full Invoice is off.',
   },
+  propertyGroups: [
+    { key: 'setup', display: 'section', label: 'Webhook Setup', icon: 'send', props: ['tenant_id', 'webhookInstructions', 'webhook_key'] },
+  ],
   type: TriggerStrategy.WEBHOOK,
   props: {
     webhookInstructions: Property.MarkDown({ value: xeroWebhook.instructions({ category: 'Invoice' }) }),
     tenant_id: props.tenant_id,
     webhook_key: Property.ShortText({
       displayName: 'Webhook Key',
-      description: 'From Xero Developer portal > Your App > Webhooks. Used to verify x-xero-signature.',
+      description: "From your app's Webhooks page in the Xero Developer portal.",
+      placeholder: 'Paste the webhook key',
       required: true,
     }),
     fetch_full_invoice: Property.Checkbox({
       displayName: 'Fetch Full Invoice',
-      description: 'Fetch the full invoice and ensure Type is ACCREC (recommended). If disabled, the output is the raw webhook event and bills are not filtered out.',
+      description: 'Off: sends the raw event, and bills are not filtered out.',
       required: false,
+      advanced: true,
       defaultValue: true,
     }),
   },
