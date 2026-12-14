@@ -4,7 +4,7 @@ import { QueryFailedError } from 'typeorm'
 function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unknown {
     switch (postgresCodeOf(error)) {
         case LOCK_NOT_AVAILABLE:
-            return conflict('This Table is busy with another change. Try again in a few seconds.')
+            return tableBusy()
         case TOO_MANY_COLUMNS:
             return new ActivepiecesError({
                 code: ErrorCode.TABLES_LIMIT_EXCEEDED,
@@ -26,6 +26,13 @@ function postgresCodeOf(error: unknown): string | undefined {
         return driverError.code
     }
     return undefined
+}
+
+function tableBusy(): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.TABLES_BUSY,
+        params: { message: 'This Table is busy with another change. Try again in a few seconds.' },
+    })
 }
 
 function conflict(message: string): ActivepiecesError {

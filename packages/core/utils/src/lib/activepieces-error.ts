@@ -58,6 +58,7 @@ export type ApErrorParams =
     | TriggerFailedErrorParams
     | ValidationErrorParams
     | TablesLimitExceededErrorParams
+    | TablesBusyErrorParams
     | AgentRunSupersededErrorParams
     | AgentRunBusyErrorParams
     | RequiredActionsMissingErrorParams
@@ -356,6 +357,13 @@ ErrorCode.VALIDATION,
 
 export type TablesLimitExceededErrorParams = BaseErrorParams<
 ErrorCode.TABLES_LIMIT_EXCEEDED,
+{
+    message: string
+}
+>
+
+export type TablesBusyErrorParams = BaseErrorParams<
+ErrorCode.TABLES_BUSY,
 {
     message: string
 }
@@ -712,6 +720,7 @@ export enum ErrorCode {
     USER_NOT_FOUND_ON_PLATFORM = 'USER_NOT_FOUND_ON_PLATFORM',
     VALIDATION = 'VALIDATION',
     TABLES_LIMIT_EXCEEDED = 'TABLES_LIMIT_EXCEEDED',
+    TABLES_BUSY = 'TABLES_BUSY',
     AGENT_RUN_SUPERSEDED = 'AGENT_RUN_SUPERSEDED',
     AGENT_RUN_BUSY = 'AGENT_RUN_BUSY',
     REQUIRED_ACTIONS_MISSING = 'REQUIRED_ACTIONS_MISSING',

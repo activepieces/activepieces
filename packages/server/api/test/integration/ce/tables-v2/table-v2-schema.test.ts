@@ -1,8 +1,10 @@
 import { apId, ErrorCode, FieldType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
+import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
+import { tableV2Errors } from '../../../../src/app/tables-v2/table-v2-errors'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -130,6 +132,13 @@ describe('Tables v2 schema', () => {
         it('throws on an empty Table id when listing Fields', async () => {
             await expect(tableV2FieldService.getAll({ tableId: '' })).rejects.toThrow('tenant check refused empty values')
         })
+    })
+
+    it('reports a lock wait past its limit as "Table is busy", not as a validation error', () => {
+        const driverError = Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+
+        expect(tableV2Errors.toTableV2Error({ error: new QueryFailedError('ALTER TABLE', [], driverError), duplicateMessage: 'unused' }))
+            .toMatchObject({ error: { code: ErrorCode.TABLES_BUSY } })
     })
 })
 
