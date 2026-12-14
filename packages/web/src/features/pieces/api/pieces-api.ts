@@ -15,7 +15,7 @@ import {
   PackageType,
   PieceOptionRequest,
 } from '@activepieces/shared';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 
 import { internalErrorToast } from '@/components/ui/sonner';
 import { api } from '@/lib/api';
@@ -29,7 +29,7 @@ export const piecesApi = {
   ): Promise<PieceMetadataModel> {
     return api.get<PieceMetadataModel>(`/v1/pieces/${request.name}`, {
       version: request.version ?? undefined,
-      locale: request.locale ?? LocalesEnum.ENGLISH,
+      locale: request.locale ?? i18next.language ?? LocalesEnum.ENGLISH,
       projectId: request.projectId ?? undefined,
       audience: request.audience ?? undefined,
     });

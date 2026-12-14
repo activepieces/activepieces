@@ -4,6 +4,7 @@ import {
   type ToolCallContentBlock,
 } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { piecesApi } from '../pieces/api/pieces-api';
 
@@ -15,11 +16,13 @@ type ToolMetadata = {
 
 export const agentToolHooks = {
   useToolMetadata(contentBlock: ToolCallContentBlock) {
+    const { i18n } = useTranslation();
     return useQuery<ToolMetadata, Error>({
       queryKey: [
         'mcp-tool-metadata',
         contentBlock.toolName,
         contentBlock.toolCallType,
+        i18n.language,
       ],
       queryFn: async () => {
         switch (contentBlock.toolCallType) {
