@@ -3,7 +3,7 @@ import { EntityManager } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { dataTableDdl } from '../store/data-table-ddl'
-import { tablesV2LockTimeouts } from '../store/tables-v2-transactions-helper'
+import { TABLES_V2_LOCK_TIMEOUT } from '../store/tables-v2-transactions-helper'
 import { tableV2Errors } from '../table-v2-errors'
 import { TableV2Entity } from './table-v2.entity'
 
@@ -43,15 +43,15 @@ export const tableV2Service = {
 
     async lockOneByExternalIdOrThrow({ projectId, externalId, manager }: LockOneByExternalIdParams): Promise<TableV2> {
         assertNotEmpty({ projectId, externalId })
-        const table = await tableV2Service.lockOne({ where: { projectId, externalId }, manager, lockTimeout: tablesV2LockTimeouts.fieldChange })
+        const table = await tableV2Service.lockOne({ where: { projectId, externalId }, manager })
         if (isNil(table)) {
             throw tableNotFound(externalId)
         }
         return table
     },
 
-    async lockOne({ where, manager, lockTimeout }: LockOneParams): Promise<TableV2 | null> {
-        await manager.query(`SET LOCAL lock_timeout = '${lockTimeout}'`)
+    async lockOne({ where, manager }: LockOneParams): Promise<TableV2 | null> {
+        await manager.query(`SET LOCAL lock_timeout = '${TABLES_V2_LOCK_TIMEOUT}'`)
         return tableRepo(manager).findOne({ where, lock: { mode: 'pessimistic_write' } })
     },
 
@@ -97,7 +97,6 @@ type LockOneByExternalIdParams = {
 type LockOneParams = {
     where: { id: string } | { projectId: string, externalId: string }
     manager: EntityManager
-    lockTimeout: string
 }
 
 type DeleteParams = {
