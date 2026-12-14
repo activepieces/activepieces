@@ -11,7 +11,7 @@ import {
 } from '@activepieces/shared'
 import semver from 'semver'
 import { describe, expect, it } from 'vitest'
-import { migrateV28AiPieceModelPicker } from '../../../../../src/app/flows/flow-version/migrations/migrate-v28-ai-piece-model-picker'
+import { migrateV29AiPieceModelPicker } from '../../../../../src/app/flows/flow-version/migrations/migrate-v29-ai-piece-model-picker'
 
 const baseVersion = (trigger: FlowVersion['trigger']): FlowVersion => ({
     id: 'fv-1',
@@ -23,7 +23,7 @@ const baseVersion = (trigger: FlowVersion['trigger']): FlowVersion => ({
     valid: true,
     trigger,
     state: FlowVersionState.DRAFT,
-    schemaVersion: '28',
+    schemaVersion: '29',
     connectionIds: [],
     agentIds: [],
     notes: [],
@@ -66,7 +66,7 @@ const withAiStep = ({ pieceVersion = '0.11.0', actionName = 'askAi', pieceName =
 })
 
 async function migratedStep(version: FlowVersion): Promise<MigratedStep> {
-    const result = await migrateV28AiPieceModelPicker.migrate(version)
+    const result = await migrateV29AiPieceModelPicker.migrate(version)
     const settings = result.trigger.nextAction?.settings
     return {
         schemaVersion: result.schemaVersion,
@@ -76,7 +76,7 @@ async function migratedStep(version: FlowVersion): Promise<MigratedStep> {
     }
 }
 
-describe('migrateV28AiPieceModelPicker', () => {
+describe('migrateV29AiPieceModelPicker', () => {
     it('moves a Credits tier pick into the picker value and moves the step to 0.15.0', async () => {
         const step = await migratedStep(withAiStep({
             pieceVersion: '0.12.0',
@@ -87,7 +87,7 @@ describe('migrateV28AiPieceModelPicker', () => {
         expect(step.pieceVersion).toBe('0.15.0')
         expect(step.input).toEqual({ prompt: 'hi', aiProviderModel: { provider: 'activepieces', model: 'smart' } })
         expect(step.propertySettings).toEqual({ prompt: { type: PropertyExecutionType.MANUAL } })
-        expect(step.schemaVersion).toBe('29')
+        expect(step.schemaVersion).toBe('30')
     })
 
     it('turns an old pinned Credits model into the tier it was picked as', async () => {

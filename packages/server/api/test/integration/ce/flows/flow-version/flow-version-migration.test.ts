@@ -1,4 +1,4 @@
-import { FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION } from '@activepieces/shared'
+import { FlowActionType, flowStructureUtil, FlowTriggerType, FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { flowVersionMigrationService } from '../../../../../src/app/flows/flow-version/flow-version-migration.service'
 import { db } from '../../../../helpers/db'
@@ -46,5 +46,47 @@ describe('flowVersionMigrationService.migrate', () => {
         const persisted = await db.findOneByOrFail<FlowVersion>('flow_version', { id: staleVersion.id })
         expect(persisted.trigger.displayName).toBe('user-edit')
         expect(result.schemaVersion).toBe(LATEST_FLOW_SCHEMA_VERSION)
+    })
+
+    it('moves a step off a pre-fix register target and keeps a backup of the old version', async () => {
+        const ctx = await createTestContext(app!)
+        const mockFlow = createMockFlow({ projectId: ctx.project.id })
+        await db.save('flow', mockFlow)
+        const staleVersion = createMockFlowVersion({
+            flowId: mockFlow.id,
+            state: FlowVersionState.DRAFT,
+            schemaVersion: '28',
+            trigger: {
+                type: FlowTriggerType.EMPTY,
+                name: 'trigger',
+                settings: {},
+                valid: false,
+                displayName: 'Select Trigger',
+                lastUpdatedDate: '2024-01-01T00:00:00Z',
+                nextAction: {
+                    name: 'upload',
+                    valid: true,
+                    displayName: 'Upload file',
+                    lastUpdatedDate: '2024-01-01T00:00:00Z',
+                    type: FlowActionType.PIECE,
+                    settings: {
+                        pieceName: '@activepieces/piece-google-drive',
+                        pieceVersion: '0.7.9',
+                        actionName: 'upload_gdrive_file',
+                        input: {},
+                        propertySettings: {},
+                    },
+                },
+            },
+        })
+        await db.save('flow_version', staleVersion)
+
+        await flowVersionMigrationService(app!.log).migrate(staleVersion, ctx.project.id)
+
+        const persisted = await db.findOneByOrFail<FlowVersion>('flow_version', { id: staleVersion.id })
+        const upload = flowStructureUtil.getActionOrThrow('upload', persisted.trigger)
+        expect(persisted.schemaVersion).toBe(LATEST_FLOW_SCHEMA_VERSION)
+        expect(upload.type === FlowActionType.PIECE && upload.settings.pieceVersion).toBe('0.7.10')
+        expect(Object.keys(persisted.backupFiles ?? {})).toContain('28')
     })
 })
