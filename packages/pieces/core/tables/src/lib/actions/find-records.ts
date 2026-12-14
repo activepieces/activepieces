@@ -1,7 +1,7 @@
 import { createAction, DynamicPropsValue, MarkdownVariant, PieceAuth, Property } from '@activepieces/pieces-framework';
 import { tablesCommon } from '../common';
 import { AuthenticationType, httpClient, HttpMethod, propsValidation } from '@activepieces/pieces-common';
-import { FieldType, Filter, FilterOperator, ListRecordsRequest, PopulatedRecord, SeekPage } from '@activepieces/pieces-framework';
+import { Field, FieldType, Filter, FilterOperator, ListRecordsRequest, PopulatedRecord, SeekPage } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import qs from 'qs';
 import { findRecordsActionOutputSchema } from '../output-schemas';
@@ -68,6 +68,7 @@ export const findRecords = createAction({
             properties: {
               field: Property.StaticDropdown({
                 displayName: 'Field',
+                description: 'The column to filter on (column name).',
                 required: true,
                 options: {
                   options: fields.map((field) => ({
@@ -78,6 +79,7 @@ export const findRecords = createAction({
               }),
               operator: Property.StaticDropdown({
                 displayName: 'Operator',
+                description: 'One of: eq, neq, gt, gte, lt, lte, co (contains), exists, not_exists.',
                 required: true,
                 options: {
                   options: [
@@ -114,7 +116,13 @@ export const findRecords = createAction({
   async run(context) {
     const { table_id: tableExternalId, limit, filters } = context.propsValue;
     const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
-    const filtersArray: { field: FieldInfo; operator: FilterOperator; value: unknown }[] = filters?.['filters'] ?? [];
+    const tableFields = await tablesCommon.getTableFields({ tableId, context });
+    const rawFilters: { field: unknown; operator: unknown; value: unknown }[] = filters?.['filters'] ?? [];
+    const filtersArray = rawFilters.map((filter) => ({
+      field: resolveFilterField({ field: filter.field, tableFields }),
+      operator: resolveFilterOperator(filter.operator),
+      value: filter.value,
+    }));
 
     for (const filter of filtersArray) {
       if (filter.operator === FilterOperator.EXISTS || filter.operator === FilterOperator.NOT_EXISTS) {
@@ -154,8 +162,6 @@ export const findRecords = createAction({
       await propsValidation.validateZod({ value }, schema);
     }
 
-    const tableFields = await tablesCommon.getTableFields({ tableId, context });
-
     const parsedFilters: Filter[] = filtersArray.map((filter) => {
       const fieldId = tableFields.find((f) => f.externalId === filter.field.id)?.id ?? filter.field.id;
       if (filter.operator === FilterOperator.EXISTS || filter.operator === FilterOperator.NOT_EXISTS) {
@@ -192,3 +198,51 @@ export const findRecords = createAction({
     return response.body.data.map(tablesCommon.formatRecord);
   },
 });
+
+const OPERATOR_ALIASES: Record<string, FilterOperator> = {
+  eq: FilterOperator.EQ,
+  equals: FilterOperator.EQ,
+  neq: FilterOperator.NEQ,
+  notequals: FilterOperator.NEQ,
+  gt: FilterOperator.GT,
+  greaterthan: FilterOperator.GT,
+  gte: FilterOperator.GTE,
+  greaterthanorequal: FilterOperator.GTE,
+  lt: FilterOperator.LT,
+  lessthan: FilterOperator.LT,
+  lte: FilterOperator.LTE,
+  lessthanorequal: FilterOperator.LTE,
+  co: FilterOperator.CO,
+  contains: FilterOperator.CO,
+  exists: FilterOperator.EXISTS,
+  notexists: FilterOperator.NOT_EXISTS,
+  doesnotexist: FilterOperator.NOT_EXISTS,
+};
+
+function resolveFilterOperator(operator: unknown): FilterOperator {
+  const key = typeof operator === 'string' ? operator.toLowerCase().replace(/[^a-z]/g, '') : '';
+  const resolved = OPERATOR_ALIASES[key];
+  if (!resolved) {
+    throw new Error(`Unknown filter operator "${String(operator)}". Use one of: ${Object.values(FilterOperator).join(', ')}.`);
+  }
+  return resolved;
+}
+
+function resolveFilterField({ field, tableFields }: { field: unknown; tableFields: Field[] }): FieldInfo {
+  if (typeof field === 'object' && field !== null && 'id' in field && typeof field.id === 'string') {
+    const id = field.id;
+    const match = tableFields.find((f) => f.externalId === id);
+    return match ? { id: match.externalId, type: match.type, name: match.name } : (field as FieldInfo);
+  }
+  if (typeof field === 'string') {
+    const wanted = field.trim();
+    const match =
+      tableFields.find((f) => f.externalId === wanted) ??
+      tableFields.find((f) => f.name === wanted) ??
+      tableFields.find((f) => f.name.toLowerCase() === wanted.toLowerCase());
+    if (match) {
+      return { id: match.externalId, type: match.type, name: match.name };
+    }
+  }
+  throw new Error(`Unknown filter field ${JSON.stringify(field)}. Use a column name: ${tableFields.map((f) => f.name).join(', ')}.`);
+}

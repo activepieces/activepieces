@@ -121,7 +121,7 @@ export const tablesCommon = {
       }
 
       for (const field of tableFields) {
-        const description = getFieldTypeText(field.type);
+        const description = `${field.name} (${getFieldTypeText(field.type)})`;
 
         switch (field.type) {
           case FieldType.NUMBER:
