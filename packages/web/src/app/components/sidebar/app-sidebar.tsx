@@ -77,7 +77,7 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
       className="contents"
       style={SIDEBAR_STYLE}
     >
-      <TooltipProvider delayDuration={300} disableHoverableContent>
+      <TooltipProvider delayDuration={300}>
         <MobileSidebarBar />
         <Sidebar collapsible="icon" className="border-r-0">
           {mode === 'app' ? <AppHeader /> : <PlatformHeader />}
