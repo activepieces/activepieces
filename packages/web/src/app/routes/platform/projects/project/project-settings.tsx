@@ -125,7 +125,9 @@ function ProjectSettingsForm({
     ? planConcurrentJobsLimit
     : defaultConcurrentJobsLimit;
   const workersLock = workerGroupsLock.reason({ edition, plan: platform.plan });
-  const isDefaultProject = platform.defaultProjectIds.includes(project.id);
+  const isDefaultProject =
+    platform.plan.projectRolesEnabled &&
+    platform.defaultProjectIds.includes(project.id);
 
   const form = useForm<ProjectSettingsValues>({
     defaultValues: projectSettingsForm.toValues({
