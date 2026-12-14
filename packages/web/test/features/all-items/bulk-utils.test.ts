@@ -47,6 +47,40 @@ describe('bulkUtils.uniqueExportNames', () => {
     ).toEqual(['Customers (Sales)', 'Customers (Support)', 'Leads']);
   });
 
+  it('treats names that differ only in case as the same file name', () => {
+    expect(
+      bulkUtils.uniqueExportNames([
+        { id: 't1', name: 'Customers', projectName: 'Sales' },
+        { id: 't2', name: 'customers', projectName: 'Support' },
+      ]),
+    ).toEqual(['Customers (Sales)', 'customers (Support)']);
+  });
+
+  it('keeps every entry at the top of the archive when a name has slashes', () => {
+    expect(
+      bulkUtils.uniqueExportNames([
+        { id: 't1', name: 'Sales/Customers', projectName: 'Sales' },
+        { id: 't2', name: 'Sales-Customers', projectName: 'Support' },
+        { id: 't3', name: 'Back\\up', projectName: 'Sales' },
+      ]),
+    ).toEqual([
+      'Sales-Customers (Sales)',
+      'Sales-Customers (Support)',
+      'Back-up',
+    ]);
+  });
+
+  it('never returns two names that collide, even when a renamed name matches an existing one', () => {
+    const names = bulkUtils.uniqueExportNames([
+      { id: 't1', name: 'Customers', projectName: 'Sales' },
+      { id: 't2', name: 'Customers', projectName: 'Support' },
+      { id: 't3', name: 'Customers (Sales)', projectName: 'Ops' },
+      { id: 't4', name: 'CUSTOMERS (sales)', projectName: 'Ops' },
+    ]);
+
+    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(4);
+  });
+
   it('adds the table id when the same name repeats inside one project', () => {
     expect(
       bulkUtils.uniqueExportNames([
