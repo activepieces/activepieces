@@ -13,7 +13,7 @@ export const makeQuickCall = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Posts a paid quest for a real person to call one phone number and find out an answer (for example store hours, stock, a price, or the right contact). Costs $1.00 from the SideQuest balance. Not idempotent: each run posts and pays for a new call.',
+      'Posts a paid quest for a real person to call one phone number and find out an answer (for example store hours, stock, a price, or the right contact). Costs $1.00 from the SideQuest balance. Each run posts and pays for a new call; retrying the same step in the same run never posts twice.',
     idempotent: false,
   },
   props: {
@@ -75,6 +75,14 @@ export const makeQuickCall = createAction({
     if (!p.confirm_accurate) {
       throw new Error('Check "The Number and Questions Are Correct" before placing the call.');
     }
+    const step = (context as { step?: { name?: string } }).step?.name ?? 'make_quick_call';
+    const content = [p.phone_number, p.business_name, p.question, p.on_behalf_of ?? ''].join('|');
+    let h = 0x811c9dc5;
+    for (let n = 0; n < content.length; n++) {
+      h ^= content.charCodeAt(n);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const idempotencyKey = `ap-${context.run.id}-${step}-${h.toString(36)}`.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 128);
     const who = p.on_behalf_of ? ` If asked, you are calling on behalf of ${p.on_behalf_of}.` : '';
     return sideQuestCommon.request({
       apiKey: context.auth.secret_text,
@@ -87,6 +95,7 @@ export const makeQuickCall = createAction({
         reward_usd: 0.8,
         funding: 'balance',
         confirm_accurate: true,
+        idempotency_key: idempotencyKey,
         brief: {
           what: `Call ${p.business_name} and find out:\n${p.question}${who}`,
           how: 'Write every answer in your notes, plus who you spoke to.',
