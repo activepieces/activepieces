@@ -15,7 +15,7 @@ import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
 import { useBuilderStateContext } from '../builder-hooks';
-import { useShowFailure } from '../flow-canvas/use-reveal-step';
+import { flowCanvasHooks } from '../flow-canvas/hooks';
 
 import {
   IterationDot as Dot,
@@ -32,7 +32,7 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
       state.canvasOrientation === 'horizontal',
     ],
   );
-  const showFailureOnCanvas = useShowFailure();
+  const showFailureOnCanvas = flowCanvasHooks.useShowFailure();
   const { stepOutput, steps } = useStepOutputInRun(stepName);
   const dotLimits = isHorizontal ? HORIZONTAL_DOT_LIMITS : VERTICAL_DOT_LIMITS;
   const [typedNumber, setTypedNumber] = useState<string | null>(null);
@@ -80,18 +80,16 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
   }
 
   function showFailure(index: number) {
-    const failure = flowRunUtils.findFirstFailure(iterations[index]);
+    const failure = flowRunUtils.findIterationFailure({
+      loopName: stepName,
+      index,
+      iteration: iterations[index],
+    });
     if (!failure) {
       showIteration(index);
       return;
     }
-    showFailureOnCanvas({
-      failure: {
-        stepName: failure.stepName,
-        loopsIndexes: { [stepName]: index, ...failure.loopsIndexes },
-      },
-      steps: steps ?? {},
-    });
+    showFailureOnCanvas({ failure, steps: steps ?? {} });
   }
 
   function commitTypedNumber() {
@@ -114,14 +112,15 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
       data-loop-control
       className={cn(
         'absolute flex cursor-default flex-col gap-2.5 rounded-md border border-gray-6 bg-gray-1 p-2.5 text-xs shadow-xs',
-        isHorizontal
-          ? 'top-full left-1/2 -translate-x-1/2'
-          : 'top-1 right-full',
+        isHorizontal ? 'top-full -translate-x-1/2' : 'top-1 right-full',
       )}
       style={{
         width: loopIterationUtils.CARD.width,
         ...(isHorizontal
-          ? { marginTop: loopIterationUtils.CARD.belowLabel }
+          ? {
+              marginTop: loopIterationUtils.CARD.belowLabel,
+              left: `calc(50% - ${loopIterationUtils.CARD.shiftLeft}px)`,
+            }
           : { marginRight: loopIterationUtils.CARD.gap }),
       }}
       onClick={(e) => e.stopPropagation()}

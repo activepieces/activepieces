@@ -16,11 +16,12 @@ import {
   PopulatedFlow,
   flowStructureUtil,
   ResourceChangeOp,
+  StepOutput,
   WebsocketClientEvent,
   isFlowRunStateTerminal,
 } from '@activepieces/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useReactFlow } from '@xyflow/react';
+import { useReactFlow, useStoreApi, Viewport } from '@xyflow/react';
 import { t } from 'i18next';
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -38,6 +39,7 @@ import {
 import { aiHighlight } from '@/features/chat/lib/follow/use-ai-highlight';
 import { appConnectionsQueries } from '@/features/connections';
 import { flowRunsApi, flowRunUtils } from '@/features/flow-runs';
+import { StepFailure } from '@/features/flow-runs/utils/flow-run-utils';
 import { flowsApi } from '@/features/flows';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -46,9 +48,10 @@ import { editorSession } from '@/lib/editor-session';
 
 import { useBuilderStateContext, useBuilderStore } from '../builder-hooks';
 import { textMentionUtils } from '../piece-properties/text-input-with-mentions/text-input-utils';
+import { loopIterationUtils } from '../run-details/loop-iteration-utils';
 import { PANELS_THE_USER_OPENED } from '../state/run-state';
 
-import { flowCanvasUtils } from './utils/flow-canvas-utils';
+import { flowCanvasConsts } from './utils/consts';
 
 const useSetSocketListener = (refetchPiece: () => void) => {
   const socket = useSocket();
@@ -345,7 +348,7 @@ function neighbours({ place, kept }: { place: StepPlace; kept: Set<string> }): {
 }
 
 const usePanToFlashedStep = () => {
-  const { fitView, getViewport } = useReactFlow();
+  const revealStep = useRevealStep();
   const flashes = useFollowAlong((state) => state.flashes);
   const seen = useRef(flashes);
   useEffect(() => {
@@ -357,14 +360,8 @@ const usePanToFlashedStep = () => {
       .filter((stepName) => stepName !== null)
       .at(-1);
     if (!last || isStepVisible(last) || !aiHighlight.claimScroll()) return;
-    const { zoom } = getViewport();
-    fitView({
-      nodes: [{ id: last }],
-      duration: chatLayoutUtils.prefersReducedMotion() ? 0 : PAN_DURATION_MS,
-      minZoom: zoom,
-      maxZoom: zoom,
-    }).catch(() => undefined);
-  }, [flashes, fitView, getViewport]);
+    revealStep({ stepName: last, animate: true });
+  }, [flashes, revealStep]);
 };
 
 function isStepVisible(stepName: string): boolean {
@@ -485,37 +482,189 @@ const useIsFocusInsideListMapperModeInput = ({
   );
 };
 export const useFocusOnStep = () => {
-  const [currentRun, selectStep, userManuallySelectedStepDuringRun] =
-    useBuilderStateContext((state) => [
-      state.run,
-      state.selectStepByName,
-      state.userManuallySelectedStepDuringRun,
-    ]);
-
-  const previousStatus = usePrevious(currentRun?.status);
-  const currentStep = flowRunUtils.findLastStepWithStatus(
-    previousStatus ?? FlowRunStatus.RUNNING,
-    currentRun?.steps ?? {},
-  );
-
+  const run = useBuilderStateContext((state) => state.run);
+  const previousStatus = usePrevious(run?.status);
+  const stepToFocus = flowRunUtils.findStepToFocus({
+    status: previousStatus ?? FlowRunStatus.RUNNING,
+    steps: run?.steps ?? {},
+  });
   const store = useBuilderStore();
-  const { fitView } = useReactFlow();
-  const focusCurrentStep = useDebouncedCallback(() => {
-    if (userManuallySelectedStepDuringRun) {
+  const revealStep = useRevealStep();
+  const focusStep = useDebouncedCallback(() => {
+    const state = store.getState();
+    const stepName = isNil(state.run)
+      ? null
+      : flowRunUtils.findStepToFocus({
+          status: state.run.status,
+          steps: state.run.steps ?? {},
+        });
+    if (state.userManuallySelectedStepDuringRun || isNil(stepName)) {
       return;
     }
-    if (!isNil(currentStep)) {
-      fitView(flowCanvasUtils.createFocusStepInGraphParams(currentStep));
-      if (!PANELS_THE_USER_OPENED.includes(store.getState().rightSidebar)) {
-        selectStep(currentStep, { fromAutoFocus: true });
-      }
+    if (!PANELS_THE_USER_OPENED.includes(state.rightSidebar)) {
+      state.selectStepByName(stepName, { fromAutoFocus: true });
     }
+    revealStep({ stepName, animate: true });
   }, 500);
 
   useEffect(() => {
-    focusCurrentStep();
-  }, [currentStep, selectStep, fitView, userManuallySelectedStepDuringRun]);
+    focusStep();
+  }, [stepToFocus, focusStep]);
 };
+
+const useRevealStep = () => {
+  const { getNode, getViewport, setViewport } = useReactFlow();
+  const flowStore = useStoreApi();
+  const builderStore = useBuilderStore();
+  return useCallback(
+    ({ stepName, animate }: { stepName: string; animate: boolean }) =>
+      afterLayoutSettles(() => {
+        const node = getNode(stepName);
+        if (!node) {
+          return;
+        }
+        const { flowVersion, canvasOrientation } = builderStore.getState();
+        const isHorizontal = canvasOrientation === 'horizontal';
+        const stepSize = flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation];
+        const loopCards = flowStructureUtil
+          .getAllSteps(flowVersion.trigger)
+          .filter(
+            (step) =>
+              step.type === FlowActionType.LOOP_ON_ITEMS &&
+              flowStructureUtil.isChildOf(step, stepName),
+          )
+          .flatMap((loop) => {
+            const loopNode = getNode(loop.name);
+            return loopNode
+              ? [
+                  loopIterationUtils.cardSpan({
+                    x: loopNode.position.x,
+                    width: loopNode.measured?.width ?? stepSize.width,
+                    isHorizontal,
+                  }),
+                ]
+              : [];
+          });
+        const { width, height } = flowStore.getState();
+        const viewport = getViewport();
+        const next = revealViewport({
+          step: {
+            left: node.position.x,
+            top: node.position.y,
+            width: node.measured?.width ?? stepSize.width,
+            height: node.measured?.height ?? stepSize.height,
+          },
+          cardsLeft: Math.min(
+            node.position.x,
+            ...loopCards.map((card) => card.left),
+          ),
+          viewport,
+          view: { width, height },
+        });
+        if (next) {
+          setViewport(next, {
+            duration:
+              animate && !chatLayoutUtils.prefersReducedMotion()
+                ? PAN_DURATION_MS
+                : 0,
+          });
+        }
+      }),
+    [getNode, getViewport, setViewport, flowStore, builderStore],
+  );
+};
+
+const useShowFailure = () => {
+  const builderStore = useBuilderStore();
+  const revealStep = useRevealStep();
+  return useCallback(
+    ({
+      failure,
+      steps,
+    }: {
+      failure: StepFailure;
+      steps: Record<string, StepOutput>;
+    }) => {
+      const shown = builderStore
+        .getState()
+        .showFailure({ failure, steps, fromAutoFocus: false });
+      if (shown) {
+        revealStep({ stepName: failure.stepName, animate: true });
+      }
+    },
+    [builderStore, revealStep],
+  );
+};
+
+function revealViewport({
+  step,
+  cardsLeft,
+  viewport,
+  view,
+}: {
+  step: { left: number; top: number; width: number; height: number };
+  cardsLeft: number;
+  viewport: Viewport;
+  view: { width: number; height: number };
+}): Viewport | null {
+  const { zoom } = viewport;
+  const stepLeft = step.left * zoom + viewport.x;
+  const stepWidth = step.width * zoom;
+  const contentLeft = cardsLeft * zoom + viewport.x;
+  const contentWidth = stepLeft + stepWidth - contentLeft;
+  const fitsWithCards = contentWidth <= view.width - 2 * SIDE_MARGIN;
+  const deltaX = fitsWithCards
+    ? distanceIntoView({
+        start: contentLeft,
+        size: contentWidth,
+        viewSize: view.width,
+        margin: SIDE_MARGIN,
+      })
+    : distanceIntoView({
+        start: stepLeft,
+        size: stepWidth,
+        viewSize: view.width,
+        margin: SIDE_MARGIN,
+      });
+  const deltaY = distanceIntoView({
+    start: step.top * zoom + viewport.y,
+    size: step.height * zoom,
+    viewSize: view.height,
+    margin: VERTICAL_MARGIN,
+  });
+  if (deltaX === 0 && deltaY === 0) {
+    return null;
+  }
+  return { x: viewport.x + deltaX, y: viewport.y + deltaY, zoom };
+}
+
+function afterLayoutSettles(callback: () => void) {
+  requestAnimationFrame(() => requestAnimationFrame(callback));
+}
+
+function distanceIntoView({
+  start,
+  size,
+  viewSize,
+  margin,
+}: {
+  start: number;
+  size: number;
+  viewSize: number;
+  margin: number;
+}): number {
+  if (start < margin) {
+    return margin - start;
+  }
+  const end = start + size;
+  if (end > viewSize - margin) {
+    return Math.max(viewSize - margin - end, margin - start);
+  }
+  return 0;
+}
+
+const SIDE_MARGIN = 32;
+const VERTICAL_MARGIN = 100;
 
 export const useResizeCanvas = (
   containerRef: React.RefObject<HTMLDivElement | null>,
@@ -595,6 +744,8 @@ export const flowCanvasHooks = {
   useIsFocusInsideListMapperModeInput,
   useFocusOnStep,
   usePanToFlashedStep,
+  useRevealStep,
+  useShowFailure,
   useResizeCanvas,
   useSwitchToDraft,
   useListenToExistingRun,

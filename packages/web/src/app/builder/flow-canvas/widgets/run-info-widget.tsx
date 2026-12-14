@@ -5,7 +5,6 @@ import {
   isFlowRunStateTerminal,
   StepOutputStatus,
 } from '@activepieces/shared';
-import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
 import { ArrowRight, Info, Magnet } from 'lucide-react';
 import { useMemo } from 'react';
@@ -28,8 +27,7 @@ import { cn } from '@/lib/utils';
 
 import { EditFlowOrViewDraftButton } from '../../builder-header/flow-status/view-draft-or-edit-flow-button';
 import { useBuilderStateContext } from '../../builder-hooks';
-import { useShowFailure } from '../use-reveal-step';
-import { flowCanvasUtils } from '../utils/flow-canvas-utils';
+import { flowCanvasHooks } from '../hooks';
 
 import LargeWidgetWrapper from './large-widget-wrapper';
 
@@ -231,7 +229,7 @@ const ResumeLiveFollowButton = ({
 
 const FailedIterationsButton = ({ count }: { count: number }) => {
   const run = useBuilderStateContext((state) => state.run);
-  const showFailure = useShowFailure();
+  const showFailure = flowCanvasHooks.useShowFailure();
   const handleClick = () => {
     const steps = run?.steps ?? {};
     const failure = flowRunUtils.findFirstIterationFailure(steps);
@@ -265,7 +263,7 @@ const JumpToFailedStepButton = ({
       state.run,
       state.loopsIndexes,
     ]);
-  const { fitView } = useReactFlow();
+  const revealStep = flowCanvasHooks.useRevealStep();
   const selectedStepOutput =
     run && selectedStep
       ? flowRunUtils.extractStepOutput(
@@ -282,7 +280,7 @@ const JumpToFailedStepButton = ({
   }
   const handleClick = () => {
     selectFailedStep();
-    fitView(flowCanvasUtils.createFocusStepInGraphParams(failedStepName));
+    revealStep({ stepName: failedStepName, animate: true });
   };
   return (
     <Button

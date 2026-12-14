@@ -35,7 +35,7 @@ export type UpdateSampleDataParams = {
 
 export type RunState = {
   run: FlowRun | null;
-  setRun: (run: FlowRun, flowVersion: FlowVersion) => string | null;
+  setRun: (run: FlowRun, flowVersion: FlowVersion) => void;
   showFailure: (params: {
     failure: StepFailure;
     steps: Record<string, StepOutput>;
@@ -155,17 +155,13 @@ export const createRunState = (
           isStepDataPanelOpen: isNewRun ? true : state.isStepDataPanelOpen,
         };
       });
-      if (
-        firstFailureOnFinish &&
+      if (firstFailureOnFinish) {
         get().showFailure({
           failure: firstFailureOnFinish,
           steps: run.steps ?? {},
           fromAutoFocus: true,
-        })
-      ) {
-        return firstFailureOnFinish.stepName;
+        });
       }
-      return null;
     },
     showFailure: ({ failure, steps, fromAutoFocus }) => {
       const [outerLoop, ...innerLoops] = Object.entries(failure.loopsIndexes);
