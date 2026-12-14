@@ -8,7 +8,6 @@ import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { FileText, MoreHorizontal, ShieldCheck, Trash } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import {
   AdminSection,
@@ -55,7 +54,6 @@ import {
   ssoProviderQueries,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 import { DomainVerificationStatus } from '@/lib/statuses';
 
 export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
@@ -66,7 +64,7 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
   const planIncludesSso = platform.plan.ssoEnabled;
   const {
     data: domains,
-    isError,
+    isLoadingError,
     refetch: refetchDomains,
   } = emailDomainQueries.useEmailDomains();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -108,7 +106,7 @@ export const DomainsSection = ({ platform, refetch }: DomainsSectionProps) => {
         />
       }
     >
-      {isError ? (
+      {isLoadingError ? (
         <DataFetchErrorState
           entity={t('domains')}
           onRetry={() => refetchDomains()}
@@ -260,6 +258,7 @@ const DomainRow = ({
             </>
           )}
           <ConfirmationDeleteDialog
+            errorTitle={t("Couldn't remove domain")}
             title={
               !verified
                 ? t('Cancel verifying {domain}?', { domain })
@@ -294,20 +293,13 @@ const DomainRow = ({
                 ? t('Remove and turn off')
                 : t('Remove domain')
             }
+            pendingText={t('Removing…')}
             controlId={AdminControl.SSO_DOMAIN_REMOVE_CONFIRM}
             confirmTestId="sso-domain-remove-confirm"
             contentClassName={adminLayout.dialog.md}
             keepOpenOnOutsideClick
             showToast={verified}
             mutationFn={() => removeDomain(emailDomain.id)}
-            onError={(error) => {
-              toast.error(
-                api.extractServerErrorMessage(
-                  error,
-                  t("Couldn't remove domain"),
-                ),
-              );
-            }}
           >
             <DropdownMenuItem
               {...adminControl(AdminControl.SSO_DOMAIN_REMOVE_OPEN)}

@@ -439,15 +439,19 @@ const BUILT_IN_EMBEDDING_MODELS: Partial<Record<AIProviderName, readonly string[
     [AIProviderName.OPENROUTER]: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
 }
 
-const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM])
+const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM, AIProviderName.CLOUDFLARE_GATEWAY])
 
 function builtInEmbeddingModels({ provider }: { provider: AIProviderName }): readonly string[] {
     return BUILT_IN_EMBEDDING_MODELS[provider] ?? []
 }
 
 function embeddingModelIds({ provider, config }: { provider: AIProviderName, config: AIProviderConfig | AiProviderCredentials['config'] }): string[] {
-    const typed = TYPED_EMBEDDING_PROVIDERS.has(provider) && 'models' in config ? (config.models ?? []).filter((model) => model.modelType === AIProviderModelType.EMBEDDING).map((model) => model.modelId) : []
+    const typed = TYPED_EMBEDDING_PROVIDERS.has(provider) && 'models' in config ? (config.models ?? []).filter((model) => model.modelType === AIProviderModelType.EMBEDDING && canEmbedTypedModel({ provider, modelId: model.modelId })).map((model) => model.modelId) : []
     return [...builtInEmbeddingModels({ provider }), ...typed]
+}
+
+function canEmbedTypedModel({ provider, modelId }: { provider: AIProviderName, modelId: string }): boolean {
+    return provider !== AIProviderName.CLOUDFLARE_GATEWAY || splitCloudflareGatewayModelId(modelId).provider === 'openai'
 }
 
 const WEB_SEARCH_MODE_BY_PROVIDER: Partial<Record<AIProviderName, AIWebSearchMode>> = {

@@ -87,7 +87,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const MAX_CATALOG_LINE_CHARS = 160
-const CARD_TITLE_KEYS = ['title', 'activeTitle', 'doneTitle']
+const CARD_TITLE_KEYS = ['title', 'activeTitle', 'doneTitle', 'resultTitle']
 const SKILLS_NOTE_HEADING = '## Skills and tools'
 const PLATFORM_ADMIN_SKILL_NAME = 'platform_admin'
 
@@ -239,7 +239,7 @@ export const agentToolSkills = {
     renderSkillsNote,
 }
 
-export { AGENT_SKILLS, CORE_TOOL_NAMES, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING }
+export { AGENT_SKILLS, CARD_TITLE_KEYS, CORE_TOOL_NAMES, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING }
 
 export type SkillSurface = 'CHAT' | 'AGENT'
 

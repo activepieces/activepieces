@@ -1,5 +1,6 @@
 {
   "Open-source social media scheduling tool supporting 30+ platforms": "Open-source social media scheduling tool supporting 30+ platforms",
+  "Postiz Connection": "Postiz Connection",
   "Base URL": "Base URL",
   "API Key": "API Key",
   "The API base URL. Use `https://api.postiz.com/public/v1` for Postiz Cloud, or `https://your-domain.com/api/public/v1` for self-hosted instances.": "The API base URL. Use `https://api.postiz.com/public/v1` for Postiz Cloud, or `https://your-domain.com/api/public/v1` for self-hosted instances.",

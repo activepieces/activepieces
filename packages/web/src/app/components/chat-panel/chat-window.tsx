@@ -11,6 +11,7 @@ import {
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { ChatDropZoneProvider } from '@/features/chat/lib/chat-drop-zone';
 import { chatScrollAnchor } from '@/features/chat/lib/chat-scroll-anchor';
 import {
   ChatWidth,
@@ -99,7 +100,11 @@ export function useChatSheet() {
   return { show, hide };
 }
 
-export function ChatPanel() {
+export function ChatPanel({
+  pageRootRef,
+}: {
+  pageRootRef?: React.RefObject<HTMLElement | null>;
+}) {
   const chatWidth = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
   const [dragWidth, setDragWidth] = useState<number | null>(null);
@@ -118,6 +123,10 @@ export function ChatPanel() {
     useShellHandle().shell === 'builder' &&
     !full &&
     chatLayoutUtils.overlaysPage({ cardWidth });
+  const dropZone = useCallback(
+    () => (full ? pageRootRef?.current : null) ?? panelRef.current,
+    [full, pageRootRef],
+  );
   const layoutKey = chatWidth;
   const committedLayout = useRef(layoutKey);
 
@@ -249,7 +258,9 @@ export function ChatPanel() {
         >
           {mounted && (
             <Suspense fallback={null}>
-              <ChatChrome />
+              <ChatDropZoneProvider value={dropZone}>
+                <ChatChrome />
+              </ChatDropZoneProvider>
             </Suspense>
           )}
         </div>

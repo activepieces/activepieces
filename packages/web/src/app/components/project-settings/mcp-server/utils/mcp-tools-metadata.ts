@@ -111,6 +111,14 @@ const TOOL_CATEGORIES: ToolCategory[] = [
         description:
           'Get instructions for setting up connections or AI providers',
       },
+      {
+        name: 'ap_list_agents',
+        description: 'List the saved agents you can see in the project',
+      },
+      {
+        name: 'ap_get_agent_run',
+        description: 'Get the reply of an agent run started over MCP',
+      },
     ],
   },
   {
@@ -256,6 +264,10 @@ const TOOL_CATEGORIES: ToolCategory[] = [
         description:
           'Run a single piece action once without saving a flow — for one-shot tasks like "check my inbox"',
       },
+      {
+        name: 'ap_run_agent',
+        description: 'Send a prompt to a published agent and get its reply',
+      },
     ],
   },
   {
@@ -276,24 +288,25 @@ const TOOL_CATEGORIES: ToolCategory[] = [
 ];
 
 const TOOL_SEARCH_TOOL_NAMES = ['ap_search_actions', 'ap_search_triggers'];
+const AGENT_TOOL_NAMES = ['ap_list_agents', 'ap_run_agent', 'ap_get_agent_run'];
 
 export function getToolCategories({
   toolSearchEnabled,
+  agentsEnabled,
   scope = 'project',
 }: {
   toolSearchEnabled: boolean;
+  agentsEnabled: boolean;
   scope?: 'platform' | 'project';
 }): ToolCategory[] {
-  const categories = TOOL_CATEGORIES.filter(
+  const hidden = [
+    ...(toolSearchEnabled ? [] : TOOL_SEARCH_TOOL_NAMES),
+    ...(agentsEnabled ? [] : AGENT_TOOL_NAMES),
+  ];
+  return TOOL_CATEGORIES.filter(
     (category) => scope === 'platform' || category.platformOnly !== true,
-  );
-  if (toolSearchEnabled) {
-    return categories;
-  }
-  return categories.map((category) => ({
+  ).map((category) => ({
     ...category,
-    tools: category.tools.filter(
-      (tool) => !TOOL_SEARCH_TOOL_NAMES.includes(tool.name),
-    ),
+    tools: category.tools.filter((tool) => !hidden.includes(tool.name)),
   }));
 }
