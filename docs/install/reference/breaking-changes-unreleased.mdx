@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
+
+LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.
+
+#### What you need to do
+
+- If piece sync is off (`AP_PIECES_SYNC_MODE=NONE`) or the instance has no internet access, install `@activepieces/piece-linkedin@0.6.7` before upgrading. Otherwise flows with a LinkedIn step are turned off on their next run and must be re-enabled after you install it.
+- If a **Custom API Call** step sets the `LinkedIn-Version: 202511` header itself, change it to `202611`.
+
 #### Denser.ai — Process Input Text is no longer an AI agent tool
 - **Piece:** `@activepieces/piece-denser-ai` 0.2.0
 - **Change:** **Process input text** is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action instead.
