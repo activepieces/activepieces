@@ -23,7 +23,7 @@ afterAll(async () => {
 describe('Tables v2 schema', () => {
     it('makes the data table when a Table is made', async () => {
         const { project } = await createTestContext(app!)
-        const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+        const table = await tableV2Service.create({ projectId: project.id, name: 'Orders', log: app!.log })
 
         expect(await dataTableColumns(table.id)).toEqual(['id', 'created', 'updated', 'seq'])
         expect(table.recordCount).toBe(0)
@@ -53,7 +53,7 @@ describe('Tables v2 schema', () => {
 
     it('saves the options of a Dropdown Field in the order given', async () => {
         const { project } = await createTestContext(app!)
-        const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+        const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets', log: app!.log })
         const status = await tableV2FieldService.create({
             projectId: project.id,
             tableExternalId: table.externalId,
@@ -73,9 +73,9 @@ describe('Tables v2 schema', () => {
 
     it('refuses a second Table with the same external id in one project', async () => {
         const { project } = await createTestContext(app!)
-        await tableV2Service.create({ projectId: project.id, name: 'One', externalId: 'orders' })
+        await tableV2Service.create({ projectId: project.id, name: 'One', externalId: 'orders', log: app!.log })
 
-        await expect(tableV2Service.create({ projectId: project.id, name: 'Two', externalId: 'orders' }))
+        await expect(tableV2Service.create({ projectId: project.id, name: 'Two', externalId: 'orders', log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
     })
 
