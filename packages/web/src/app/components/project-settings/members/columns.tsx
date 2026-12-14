@@ -7,15 +7,22 @@ import {
   UserWithMetaInformation,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Trash2 } from 'lucide-react';
+import { Check, ChevronDown, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
+import { LoadingSpinner } from '@/components/custom/spinner';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerTitle,
+} from '@/components/ui/drawer';
 import { internalErrorToast } from '@/components/ui/sonner';
 import {
   Tooltip,
@@ -32,9 +39,11 @@ import { projectRoleQueries } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { userHooks } from '@/hooks/user-hooks';
 import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
+import { cn } from '@/lib/utils';
 
 import { LastProjectDialog } from './last-project-dialog';
 import { useMemberListCache } from './use-member-rows';
@@ -46,6 +55,12 @@ export const MemberRow = ({
   row: MemberRowData;
   refetch: () => void;
 }) => {
+  const isMobile = useIsMobile();
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const roleChange = useRoleChange(row);
+  const canRemove = useCanRemove(row);
+  const opensSheet = isMobile && (roleChange.canChange || canRemove);
   return (
     <div
       role="row"
@@ -53,23 +68,127 @@ export const MemberRow = ({
       data-testid="project-member-row"
     >
       <PersonCell row={row} />
-      <div role="cell" className="w-42 shrink-0">
-        <RoleCell row={row} />
-      </div>
-      <div
-        role="cell"
-        className="flex size-8 shrink-0 items-center justify-center"
-      >
-        <ActionsCell row={row} refetch={refetch} />
-      </div>
+      {opensSheet ? (
+        <div role="cell" className="shrink-0">
+          <Button
+            variant="ghost"
+            className="h-11 gap-1 px-2 text-sm"
+            onClick={() => setIsSheetOpen(true)}
+          >
+            {roleNameOf(row)}
+            <ChevronDown className="size-4 text-gray-11" />
+          </Button>
+        </div>
+      ) : (
+        <div role="cell" className="shrink-0 md:w-42">
+          <RoleCell row={row} roleChange={roleChange} />
+        </div>
+      )}
+      {!isMobile && (
+        <div
+          role="cell"
+          className="flex size-8 shrink-0 items-center justify-center"
+        >
+          {canRemove && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t('Remove')}
+              data-testid="project-member-remove"
+              onClick={() => setIsConfirmOpen(true)}
+            >
+              <Trash2 className="size-4 text-gray-11" />
+            </Button>
+          )}
+        </div>
+      )}
+      {isConfirmOpen && row.type !== 'platform-admin-operator' && (
+        <RemoveDialog
+          row={row}
+          refetch={refetch}
+          onClose={() => setIsConfirmOpen(false)}
+        />
+      )}
+      {isSheetOpen && (
+        <MemberSheet
+          row={row}
+          roleChange={roleChange}
+          canRemove={canRemove}
+          onClose={() => setIsSheetOpen(false)}
+          onRemove={() => {
+            setIsSheetOpen(false);
+            setIsConfirmOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 };
 
+const MemberSheet = ({
+  row,
+  roleChange,
+  canRemove,
+  onClose,
+  onRemove,
+}: {
+  row: MemberRowData;
+  roleChange: ReturnType<typeof useRoleChange>;
+  canRemove: boolean;
+  onClose: () => void;
+  onRemove: () => void;
+}) => (
+  <Drawer open onOpenChange={(open) => !open && onClose()}>
+    <DrawerContent>
+      <div className="flex flex-col gap-0.5 px-5 pt-2 pb-3">
+        <DrawerTitle className="truncate">{personOf(row).name}</DrawerTitle>
+        <DrawerDescription>{personOf(row).email}</DrawerDescription>
+      </div>
+      <div className="flex flex-col px-2 pb-[max(16px,env(safe-area-inset-bottom))]">
+        {roleChange.canChange && roleChange.rolesLoading && (
+          <div className="flex h-12 items-center justify-center">
+            <LoadingSpinner className="size-5" />
+          </div>
+        )}
+        {roleChange.canChange &&
+          roleChange.roles.map((role) => (
+            <Button
+              key={role.id}
+              variant="ghost"
+              className="h-12 justify-between px-3 text-base font-normal"
+              disabled={roleChange.isPending}
+              onClick={() => {
+                if (role.name !== roleNameOf(row)) {
+                  roleChange.change(role.name);
+                }
+                onClose();
+              }}
+            >
+              {role.name}
+              {role.name === roleNameOf(row) && <Check className="size-4" />}
+            </Button>
+          ))}
+        {canRemove && (
+          <Button
+            variant="ghost"
+            className="h-12 justify-start gap-3 px-3 text-base font-normal"
+            onClick={onRemove}
+          >
+            <Trash2 className="size-4 text-gray-11" />
+            {row.type === 'invitation'
+              ? t('Revoke invitation')
+              : t('Remove from project')}
+          </Button>
+        )}
+      </div>
+    </DrawerContent>
+  </Drawer>
+);
+
 export const MembersListHeader = () => (
   <div
     role="row"
-    className="sticky top-12 z-10 flex h-9 shrink-0 items-center gap-3 border-b border-gray-6 bg-panel text-[13px] text-gray-11"
+    className="sticky top-12 z-10 flex h-9 shrink-0 items-center gap-3 border-b border-gray-6 bg-panel text-[13px] text-gray-11 max-md:hidden"
   >
     <div role="columnheader" className="flex-1 pl-11">
       {t('Name')}
@@ -120,93 +239,129 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
   );
 };
 
-const RoleCell = ({ row }: { row: MemberRowData }) => {
+function useRoleChange(row: MemberRowData) {
   const { data: rolesData, isPending: rolesLoading } =
     projectRoleQueries.useProjectRoles(true);
   const { checkAccess } = useAuthorization();
   const { project } = projectCollectionUtils.useCurrentProject();
   const cache = useMemberListCache();
-  const { mutate, isPending: isAssigningRole } =
-    projectMembersMutations.useUpdateMemberRole({
-      onSuccess: (variables) => {
-        if (row.type === 'member') {
-          const { user } = row.data;
-          toast.success(
-            t('{firstName} {lastName} role has become {roleName}', {
-              firstName: user.firstName,
-              lastName: user.lastName,
-              roleName: variables.role,
-            }),
-          );
-          const role = rolesData?.data.find(
-            (projectRole) => projectRole.name === variables.role,
-          );
-          cache.setRole({ memberId: row.data.id, role });
-        }
-      },
-      onError: (error) => {
-        internalErrorToast({ error });
-      },
-    });
+  const { mutate, isPending } = projectMembersMutations.useUpdateMemberRole({
+    onSuccess: (variables) => {
+      if (row.type === 'member') {
+        const { user } = row.data;
+        toast.success(
+          t('{firstName} {lastName} role has become {roleName}', {
+            firstName: user.firstName,
+            lastName: user.lastName,
+            roleName: variables.role,
+          }),
+        );
+        const role = rolesData?.data.find(
+          (projectRole) => projectRole.name === variables.role,
+        );
+        cache.setRole({ memberId: row.data.id, role });
+      }
+    },
+    onError: (error) => {
+      internalErrorToast({ error });
+    },
+  });
+  return {
+    roles: rolesData?.data ?? [],
+    rolesLoading,
+    isPending,
+    canChange:
+      row.type === 'member' &&
+      project.ownerId !== row.data.userId &&
+      checkAccess(Permission.WRITE_PROJECT_MEMBER),
+    change: (role: string) => {
+      if (row.type === 'member') {
+        mutate({ memberId: row.data.id, role });
+      }
+    },
+  };
+}
 
-  if (row.type === 'platform-admin-operator') {
+const RoleCell = ({
+  row,
+  roleChange,
+}: {
+  row: MemberRowData;
+  roleChange: ReturnType<typeof useRoleChange>;
+}) => {
+  if (!roleChange.canChange) {
     return (
-      <span className="pl-3 text-sm text-gray-11">
-        {formatUtils.convertEnumToHumanReadable(row.data.platformRole)}
+      <span
+        className={cn('pl-3 text-sm', {
+          'text-gray-11': row.type === 'platform-admin-operator',
+        })}
+      >
+        {roleNameOf(row)}
       </span>
     );
   }
-  if (row.type === 'invitation') {
-    return (
-      <span className="pl-3 text-sm">{row.data.projectRole?.name ?? ''}</span>
-    );
-  }
-
-  const roleName = row.data.projectRole.name;
-  const canUpdateRole = checkAccess(Permission.WRITE_PROJECT_MEMBER);
-  if (project.ownerId === row.data.userId || !canUpdateRole) {
-    return <span className="pl-3 text-sm">{roleName}</span>;
-  }
-
   return (
     <RoleSelector
       type="project"
-      value={roleName}
-      onValueChange={(role) => mutate({ memberId: row.data.id, role })}
-      roles={rolesData?.data ?? []}
-      isLoading={rolesLoading}
-      isAssigningRole={isAssigningRole}
+      value={roleNameOf(row)}
+      onValueChange={roleChange.change}
+      roles={roleChange.roles}
+      isLoading={roleChange.rolesLoading}
+      isAssigningRole={roleChange.isPending}
     />
   );
 };
 
-const ActionsCell = ({
+function roleNameOf(row: MemberRowData): string {
+  switch (row.type) {
+    case 'member':
+      return row.data.projectRole.name;
+    case 'invitation':
+      return (
+        row.data.projectRole?.name ??
+        formatUtils.convertEnumToHumanReadable(row.data.platformRole ?? '')
+      );
+    case 'platform-admin-operator':
+      return formatUtils.convertEnumToHumanReadable(row.data.platformRole);
+  }
+}
+
+function useCanRemove(row: MemberRowData): boolean {
+  const { checkAccess } = useAuthorization();
+  const { project } = projectCollectionUtils.useCurrentProject();
+  const { data: currentUser } = userHooks.useCurrentUser();
+  if (row.type === 'platform-admin-operator') {
+    return false;
+  }
+  if (row.type === 'invitation') {
+    return (
+      checkAccess(Permission.WRITE_INVITATION) &&
+      (row.data.type !== InvitationType.PLATFORM ||
+        currentUser?.platformRole === PlatformRole.ADMIN)
+    );
+  }
+  return (
+    checkAccess(Permission.WRITE_PROJECT_MEMBER) &&
+    project.ownerId !== row.data.userId
+  );
+}
+
+const RemoveDialog = ({
   row,
   refetch,
+  onClose,
 }: {
-  row: MemberRowData;
+  row: Exclude<MemberRowData, { type: 'platform-admin-operator' }>;
   refetch: () => void;
+  onClose: () => void;
 }) => {
-  const { checkAccess } = useAuthorization();
   const { project } = projectCollectionUtils.useCurrentProject();
   const { activeDefaultProjectIds, personalProjectsActive } =
     platformHooks.useNewMemberSettings();
-  const { data: currentUser } = userHooks.useCurrentUser();
-  const isPlatformAdmin = currentUser?.platformRole === PlatformRole.ADMIN;
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
-  const [isLastProjectOpen, setIsLastProjectOpen] = useState(false);
   const cache = useMemberListCache();
-
-  if (row.type === 'platform-admin-operator') {
-    return null;
-  }
-
-  const isLastProject = row.type === 'member' && row.data.isLastProject;
-  const userHasPermissionToDelete =
-    row.type === 'member'
-      ? checkAccess(Permission.WRITE_PROJECT_MEMBER)
-      : checkAccess(Permission.WRITE_INVITATION);
-  const isOwner = row.type === 'member' && project.ownerId === row.data.userId;
+  const [isLastProjectOpen, setIsLastProjectOpen] = useState(
+    row.type === 'member' && row.data.isLastProject === true,
+  );
   const isPlatformInvitation =
     row.type === 'invitation' && row.data.type === InvitationType.PLATFORM;
   const invitesPlatformMember =
@@ -217,14 +372,6 @@ const ActionsCell = ({
     invitesPlatformMember &&
     !personalProjectsActive &&
     activeDefaultProjectIds.length === 0;
-
-  if (
-    isOwner ||
-    !userHasPermissionToDelete ||
-    (isPlatformInvitation && !isPlatformAdmin)
-  ) {
-    return null;
-  }
 
   const deleteMember = async () => {
     if (row.type === 'member') {
@@ -245,21 +392,15 @@ const ActionsCell = ({
   return (
     <>
       <ConfirmationDeleteDialog
-        open={isConfirmOpen}
-        onOpenChange={(open) => {
-          if (open && isLastProject) {
-            setIsLastProjectOpen(true);
-            return;
-          }
-          setIsConfirmOpen(open);
-        }}
+        open={!isLastProjectOpen}
+        onOpenChange={(open) => !open && onClose()}
         onError={(error) => {
-          setIsConfirmOpen(false);
           if (api.isApError(error, ErrorCode.LAST_PROJECT)) {
             setIsLastProjectOpen(true);
             refetch();
             return;
           }
+          onClose();
           internalErrorToast({ error });
         }}
         title={
@@ -267,7 +408,7 @@ const ActionsCell = ({
             ? t('Remove from this project?')
             : row.type === 'invitation'
             ? t('Remove Invitation')
-            : t('Remove Member')
+            : t('Remove {name}?', { name: displayName })
         }
         message={
           stillJoinsAsDefaultProject
@@ -286,24 +427,17 @@ const ActionsCell = ({
               })
             : row.type === 'invitation'
             ? t('This invitation will be revoked immediately.')
-            : t('This member will lose access to the project immediately.')
+            : t('They lose access to {project} right away.', {
+                project: project.displayName,
+              })
         }
         mutationFn={() => deleteMember()}
         entityName={displayName}
         buttonText={revokesInvite ? t('Revoke invite') : undefined}
-      >
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t('Remove')}
-          data-testid="project-member-remove"
-        >
-          <Trash2 className="size-4 text-gray-11" />
-        </Button>
-      </ConfirmationDeleteDialog>
+      />
       <LastProjectDialog
         open={isLastProjectOpen}
-        onOpenChange={setIsLastProjectOpen}
+        onOpenChange={(open) => !open && onClose()}
         memberName={displayName}
       />
     </>

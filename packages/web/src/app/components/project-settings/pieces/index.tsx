@@ -1,150 +1,120 @@
 import { isNil } from '@activepieces/core-utils';
-import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Info, Package, Puzzle, Tag, Hash, GitBranch } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Lock } from 'lucide-react';
+import { useState } from 'react';
+import { Trans } from 'react-i18next';
+import { useDebounce } from 'use-debounce';
 
-import { DataTable, RowDataWithActions } from '@/components/custom/data-table';
-import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
-import { DataTableInputPopover } from '@/components/custom/data-table/data-table-input-popover';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { SearchInput } from '@/components/custom/search-input';
+import { LoadingSpinner } from '@/components/custom/spinner';
 import { LockedFeatureRow } from '@/features/billing';
 import { pieceSetQueries } from '@/features/piece-sets';
 import { PieceIcon, piecesHooks } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 
-const columns: ColumnDef<RowDataWithActions<PieceMetadataModelSummary>>[] = [
-  {
-    accessorKey: 'name',
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Piece')} icon={Puzzle} />
-    ),
-    cell: ({ row }) => {
-      return (
-        <div className="text-left">
-          <PieceIcon
-            size={'sm'}
-            border={true}
-            displayName={row.original.displayName}
-            logoUrl={row.original.logoUrl}
-            showTooltip={false}
-          />
-        </div>
-      );
-    },
-  },
-  {
-    accessorKey: 'displayName',
-    header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Display Name')}
-        icon={Tag}
-      />
-    ),
-    cell: ({ row }) => {
-      return <div className="text-left">{row.original.displayName}</div>;
-    },
-  },
-  {
-    accessorKey: 'packageName',
-    header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Package Name')}
-        icon={Hash}
-      />
-    ),
-    cell: ({ row }) => {
-      return <div className="text-left">{row.original.name}</div>;
-    },
-  },
-  {
-    accessorKey: 'version',
-    header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('Version')}
-        icon={GitBranch}
-      />
-    ),
-    cell: ({ row }) => {
-      return <div className="text-left">{row.original.version}</div>;
-    },
-  },
-];
-
 const PiecesSettings = () => {
   const { platform } = platformHooks.useCurrentPlatform();
   const { project } = projectCollectionUtils.useCurrentProject();
-  const [searchQuery, setSearchQuery] = useState('');
+  const [search, setSearch] = useState('');
+  const [searchQuery] = useDebounce(search, 300);
   const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
     searchQuery,
     isTableQuery: true,
+    keepPreviousResults: true,
   });
-
   const { data: pieceSet } = pieceSetQueries.useProjectPieceSet(project.id);
 
-  const customFilters = useMemo(
-    () => [
-      <DataTableInputPopover
-        key="search"
-        title={t('Piece Name')}
-        filterValue={searchQuery}
-        handleFilterChange={setSearchQuery}
-      />,
-    ],
-    [searchQuery],
-  );
-
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3 pb-6">
       <LockedFeatureRow
         unlocked={platform.plan.managePiecesEnabled}
         featureKey="PIECES"
         line={t('Choosing which pieces this project can use is locked.')}
       />
       {platform.plan.managePiecesEnabled && (
-        <Alert variant="primary">
-          <Info className="size-4" />
-          <AlertDescription className="flex items-center gap-2">
-            {t(
+        <div className="flex items-center gap-2.5 rounded-lg bg-gray-3 px-4 py-2.5 text-[13px] text-gray-11">
+          <Lock className="size-3.5 shrink-0" />
+          {isNil(pieceSet) ? (
+            t(
               "This project's pieces are controlled by a Piece Set. Contact a platform admin to change it.",
-            )}
-            {!isNil(pieceSet) && (
-              <Badge
-                variant="outline"
-                className="ml-1 font-medium"
-                data-testid="project-settings-piece-set"
-              >
-                {pieceSet.name}
-              </Badge>
-            )}
-          </AlertDescription>
-        </Alert>
+            )
+          ) : (
+            <span data-testid="project-settings-piece-set">
+              <Trans
+                i18nKey="Controlled by the piece set <b>{name}</b>. A platform admin can change it."
+                values={{ name: pieceSet.name }}
+                components={{ b: <b className="font-semibold text-gray-12" /> }}
+              />
+            </span>
+          )}
+        </div>
       )}
-      <DataTable
-        emptyStateTextTitle={t('No pieces found')}
-        emptyStateTextDescription={t(
-          'Add a piece to your project that you want to use in your automations',
+      <div className="flex items-center gap-2">
+        <div className="w-65 max-md:w-auto max-md:flex-1">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={t('Search pieces')}
+          />
+        </div>
+        <div className="flex-1 max-md:hidden" />
+        {pieces && (
+          <span className="text-[13px] text-gray-11">
+            {t('piecesCount', { count: pieces.length })}
+          </span>
         )}
-        emptyStateIcon={<Package className="size-14" />}
-        columns={columns}
-        customFilters={customFilters}
-        page={{
-          data: pieces ?? [],
-          next: null,
-          previous: null,
-        }}
-        isLoading={isLoading}
-        isError={isError}
-        errorStateEntity={t('pieces')}
-        onRetry={refetch}
-        hidePagination={true}
-      />
+      </div>
+      <div className="flex flex-col">
+        <div className="sticky top-0 z-10 flex h-9 items-center gap-3 border-b border-gray-6 bg-panel text-[13px] text-gray-11 max-md:hidden">
+          <span className="flex-1 pl-10.5">{t('Piece')}</span>
+          <span className="w-80">{t('Package')}</span>
+          <span className="w-20 text-right">{t('Version')}</span>
+        </div>
+        {isLoading ? (
+          <div className="flex justify-center py-10">
+            <LoadingSpinner className="size-5" />
+          </div>
+        ) : isError ? (
+          <DataFetchErrorState
+            entity={t('pieces')}
+            onRetry={refetch}
+            variant="section"
+          />
+        ) : pieces?.length === 0 ? (
+          <p className="py-10 text-center text-sm font-medium">
+            {t('No pieces found')}
+          </p>
+        ) : (
+          pieces?.map((piece) => (
+            <div
+              key={piece.name}
+              className="flex min-h-12 items-center gap-3 border-b border-gray-5 py-2"
+            >
+              <PieceIcon
+                size="sm"
+                border={false}
+                displayName={piece.displayName}
+                logoUrl={piece.logoUrl}
+                showTooltip={false}
+              />
+              <div className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-3">
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  {piece.displayName}
+                </span>
+                <span className="truncate font-mono text-xs text-gray-11 md:w-80">
+                  {piece.name}
+                  <span className="md:hidden"> · {piece.version}</span>
+                </span>
+              </div>
+              <span className="w-20 text-right font-mono text-xs text-gray-11 max-md:hidden">
+                {piece.version}
+              </span>
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 };
