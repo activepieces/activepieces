@@ -69,8 +69,9 @@ export const updateRow = createAction({
 
     const client = await pgClient(context.auth);
     try {
+      const bind = await postgresUtils.jsonListBinder({ client, relation: postgresUtils.qualifiedName(table) });
       const result = await client.query(query, [
-        ...await postgresUtils.bindValues({ client, table, columns, values }),
+        ...columns.map((column) => bind({ column, value: values[column] })),
         search_value,
       ]);
       return {

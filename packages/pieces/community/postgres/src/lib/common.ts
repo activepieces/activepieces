@@ -48,13 +48,14 @@ const namedColumns = (values: Record<string, unknown>): string[] => {
     return columns;
 }
 
-const bindValues = async ({ client, table, columns, values }: { client: Client, table: PostgresTable, columns: string[], values: Record<string, unknown> }): Promise<unknown[]> => {
-    const tableColumns = await listColumnDetails({ client, table });
-    const jsonColumns = new Set(tableColumns.filter((column) => JSON_TYPES.includes(column.data_type)).map((column) => column.column_name));
-    return columns.map((column) => jsonColumns.has(column) && Array.isArray(values[column]) ? JSON.stringify(values[column]) : values[column]);
+const jsonListBinder = async ({ client, relation }: { client: Client, relation: string }): Promise<(param: { column: string, value: unknown }) => unknown> => {
+    const result = await client.query<{ name: string }>(
+        `SELECT a.attname AS name FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid WHERE a.attrelid = to_regclass($1) AND a.attnum > 0 AND NOT a.attisdropped AND (CASE WHEN t.typtype = 'd' THEN t.typbasetype ELSE t.oid END) IN ('json'::regtype, 'jsonb'::regtype)`,
+        [relation]
+    );
+    const jsonColumns = new Set(result.rows.map((row) => row.name));
+    return ({ column, value }) => jsonColumns.has(column) && Array.isArray(value) ? JSON.stringify(value) : value;
 }
-
-const JSON_TYPES = ['json', 'jsonb'];
 
 export { pgClient };
 
@@ -180,7 +181,7 @@ export const postgresUtils = {
     qualifiedName,
     quoteIdentifier,
     namedColumns,
-    bindValues,
+    jsonListBinder,
 };
 
 export type PostgresTable = {

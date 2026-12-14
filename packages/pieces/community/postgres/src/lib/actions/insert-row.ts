@@ -48,7 +48,8 @@ export const insertRow = createAction({
 
     const client = await pgClient(context.auth);
     try {
-      const result = await client.query(query, await postgresUtils.bindValues({ client, table, columns, values }));
+      const bind = await postgresUtils.jsonListBinder({ client, relation: postgresUtils.qualifiedName(table) });
+      const result = await client.query(query, columns.map((column) => bind({ column, value: values[column] })));
       return {
         row: result.rows[0] ?? null,
         rowCount: result.rowCount,
