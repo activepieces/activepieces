@@ -63,7 +63,10 @@ function RemovePieceFromSetContent({
     pieceSetMutations.useUpdatePieceSet();
   const { projects, isLoading: isLoadingProjects } =
     usePieceSetAssignedProjects(pieceSet);
-  const usageQuery = pieceUsageQueries.usePieceUsage(pieceName, true);
+  const usageQuery = pieceUsageQueries.usePieceUsage({
+    pieceName,
+    enabled: true,
+  });
   const liveFlowsInSet = useMemo(() => {
     const projectIds = new Set(projects.map((project) => project.id));
     return (usageQuery.data?.flows ?? []).filter(
