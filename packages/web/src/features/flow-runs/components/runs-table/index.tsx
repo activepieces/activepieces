@@ -19,7 +19,7 @@ import {
   Archive,
   SearchIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useCallback, useState } from 'react';
+import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -60,6 +60,7 @@ import { useNewWindow } from '@/lib/navigation-utils';
 import {
   bulkRunsFilter,
   bulkSelectionCount,
+  selectionScopeKey,
   onlyFailedStatuses,
   RUN_IDS_QUERY_PARAM,
 } from './bulk-runs-filter';
@@ -74,6 +75,16 @@ export const RunsTable = () => {
   const [selectedRows, setSelectedRows] = useState<Array<SelectedRow>>([]);
   const [selectedAll, setSelectedAll] = useState(false);
   const [excludedRows, setExcludedRows] = useState<Set<string>>(new Set());
+
+  const scopeKey = selectionScopeKey(searchParams);
+  const previousScopeKey = useRef(scopeKey);
+  useEffect(() => {
+    if (previousScopeKey.current === scopeKey) return;
+    previousScopeKey.current = scopeKey;
+    setSelectedRows([]);
+    setSelectedAll(false);
+    setExcludedRows(new Set());
+  }, [scopeKey]);
 
   const projectId = authenticationSession.getProjectId()!;
   const [retriedRunsIds, setRetriedRunsIds] = useState<string[]>([]);

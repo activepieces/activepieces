@@ -5,6 +5,7 @@ import {
   bulkRunsFilter,
   bulkSelectionCount,
   onlyFailedStatuses,
+  selectionScopeKey,
 } from '@/features/flow-runs/components/runs-table/bulk-runs-filter';
 
 describe('bulkRunsFilter', () => {
@@ -103,5 +104,24 @@ describe('onlyFailedStatuses', () => {
     expect(
       onlyFailedStatuses([FlowRunStatus.FAILED, FlowRunStatus.SUCCEEDED]),
     ).toEqual([FlowRunStatus.FAILED]);
+  });
+});
+
+describe('selectionScopeKey', () => {
+  it('changes when the filter or view changes, so select all resets', () => {
+    const failed = new URLSearchParams([['status', 'FAILED']]);
+    const retried = new URLSearchParams([['flowRunIds', 'run-1']]);
+    expect(selectionScopeKey(failed)).not.toBe(selectionScopeKey(retried));
+    expect(selectionScopeKey(failed)).not.toBe(
+      selectionScopeKey(new URLSearchParams([['status', 'SUCCEEDED']])),
+    );
+  });
+
+  it('ignores paging and param order', () => {
+    const a = new URLSearchParams(
+      'status=FAILED&flowId=f1&cursor=abc&limit=10',
+    );
+    const b = new URLSearchParams('flowId=f1&limit=50&status=FAILED');
+    expect(selectionScopeKey(a)).toBe(selectionScopeKey(b));
   });
 });

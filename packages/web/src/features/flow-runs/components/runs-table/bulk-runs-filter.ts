@@ -58,4 +58,17 @@ export function onlyFailedStatuses(status: FlowRunStatus[] | undefined) {
   );
 }
 
+const PAGING_QUERY_PARAMS = ['cursor', 'limit'];
+
+export function selectionScopeKey(searchParams: URLSearchParams) {
+  const scoped = new URLSearchParams();
+  Array.from(new Set(searchParams.keys()))
+    .filter((key) => !PAGING_QUERY_PARAMS.includes(key))
+    .sort()
+    .forEach((key) => {
+      searchParams.getAll(key).forEach((value) => scoped.append(key, value));
+    });
+  return scoped.toString();
+}
+
 export const RUN_IDS_QUERY_PARAM = 'flowRunIds';
