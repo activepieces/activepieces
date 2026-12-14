@@ -942,8 +942,6 @@
   "Notify flow owners": "Notify flow owners",
   "Git Connection Removed": "Git Connection Removed",
   "Disconnect": "Disconnect",
-  "Disable": "Disable",
-  "Enable": "Enable",
   "Project Name": "Project Name",
   "Names can't contain a dot or slash": "Names can't contain a dot or slash",
   "External ID": "External ID",
@@ -4737,6 +4735,6 @@
   "They lose access to {project} right away.": "They lose access to {project} right away.",
   "Controlled by the piece set <b>{name}</b>. A platform admin can change it.": "Controlled by the piece set <b>{name}</b>. A platform admin can change it.",
   "Disconnect Git?": "Disconnect Git?",
-  "Flows stay in this project. Push and pull stop until you connect Git again.": "Flows stay in this project. Push and pull stop until you connect Git again.",
-  "Package": "Package"
+  "Package": "Package",
+  "Flows stay in this project. Push and pull stop until you reconnect.": "Flows stay in this project. Push and pull stop until you reconnect."
 }

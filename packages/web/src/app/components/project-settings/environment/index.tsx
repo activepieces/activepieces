@@ -83,7 +83,7 @@ const EnvironmentSettings = () => {
           <ConfirmationDeleteDialog
             title={t('Disconnect Git?')}
             message={t(
-              'Flows stay in this project. Push and pull stop until you connect Git again.',
+              'Flows stay in this project. Push and pull stop until you reconnect.',
             )}
             buttonText={t('Disconnect')}
             mutationFn={async () => {
