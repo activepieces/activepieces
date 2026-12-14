@@ -115,7 +115,7 @@ vi.mock('../../../../../src/app/mcp/mcp-server-builder', async (importOriginal) 
 
 vi.mock('@activepieces/server-utils', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    aiUtils: { createModel: () => ({}), toStorageEmbedding: (embedding: number[]) => embedding.slice(0, 768) },
+    aiUtils: { createModel: () => ({}), fitEmbedding: ({ embedding, dimensions }: { embedding: number[], dimensions: number }) => embedding.slice(0, dimensions) },
 }))
 
 type QueryBuilderMock = {

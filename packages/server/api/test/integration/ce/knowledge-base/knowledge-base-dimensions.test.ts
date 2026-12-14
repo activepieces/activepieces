@@ -1,5 +1,6 @@
 import { FileCompression, FileType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { knowledgeBaseSchema } from '../../../../src/app/knowledge-base/knowledge-base-schema'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
@@ -21,11 +22,12 @@ describe('knowledge base embedding dimensions', () => {
         await teardownTestEnvironment()
     })
 
-    it('stores and searches embeddings of the configured size, and clears them when the size changes', async () => {
+    it('stores and searches embeddings of the configured size, and clears generated ones when the size changes', async () => {
         const ctx = await createTestContext(app)
         const file = await fileWithChunks({ ctx, dimensions: 256 })
 
         const before = await search({ ctx, fileId: file.id, dimensions: 256 })
+        await databaseConnection().query('UPDATE knowledge_base_chunk SET "embeddedWith" = $1 WHERE "knowledgeBaseFileId" = $2', ['key:model', file.id])
         process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS = '512'
         await knowledgeBaseSchema.ensure(app.log)
         const cleared = await knowledgeBaseService(app.log).listChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, embedded: false })
@@ -35,6 +37,23 @@ describe('knowledge base embedding dimensions', () => {
         expect(before.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
         expect(cleared).toHaveLength(1)
         expect(after.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
+    })
+
+    it('keeps embeddings callers supplied and disables the knowledge base instead of resizing over them', async () => {
+        const ctx = await createTestContext(app)
+        const current = process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS ?? '512'
+        const file = await fileWithChunks({ ctx, dimensions: Number(current) })
+
+        process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS = '384'
+        await knowledgeBaseSchema.ensure(app.log)
+        const disabled = await knowledgeBaseSchema.isAvailable()
+        const kept = await knowledgeBaseService(app.log).listChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, embedded: true })
+        process.env.AP_KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS = current
+        await knowledgeBaseSchema.ensure(app.log)
+
+        expect(disabled).toBe(false)
+        expect(kept).toHaveLength(1)
+        expect(await knowledgeBaseSchema.isAvailable()).toBe(true)
     })
 })
 

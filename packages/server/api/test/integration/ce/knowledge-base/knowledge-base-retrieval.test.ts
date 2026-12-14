@@ -46,6 +46,17 @@ describe('knowledge base retrieval', () => {
         expect(vectorOnly.map((row) => row.content)).toEqual(['General invoice handling notes.'])
         expect(hybrid.map((row) => row.content).sort()).toEqual(['General invoice handling notes.', 'Part SKU-4471 ships from Berlin.'])
     })
+
+    it('does not let common words in the question pull unrelated chunks past the similarity threshold', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, chunks: [
+            { content: 'What is the shift schedule for the warehouse?', embedding: topicVector(3) },
+        ] })
+
+        const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: topicVector(0), limit: 2, similarityThreshold: 0.5, queryText: 'What is the refund policy?' })
+
+        expect(results).toEqual([])
+    })
 })
 
 function topicVector(topic: number): number[] {

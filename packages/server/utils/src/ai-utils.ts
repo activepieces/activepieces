@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, aiChargeFor, ActivepiecesError, AIProviderName, ErrorCode, isNil, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, EMBEDDING_DIMENSIONS, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
+import { CloudflareGatewayMetadata, createCloudflareGatewayModel, createEmbeddingModel as createProviderEmbeddingModel, createImageModel, createLanguageModel, ProviderEmbeddingModel, withAutoToolChoice } from '@activepieces/ai-providers';
 import { ACTIVEPIECES_IMAGE_TIERS, AI_PROVIDER_CAPABILITIES, AiProviderCredentials, aiProviderUtils, getEffectiveProviderAndModel } from '@activepieces/shared';
 import { anthropic } from '@ai-sdk/anthropic'
 import { google } from '@ai-sdk/google'
@@ -293,10 +293,6 @@ function createModelForImages({ credentials, modelId, flowStep, adminChosenImage
     })
 }
 
-function toStorageEmbedding(embedding: number[]): number[] {
-    return fitEmbedding({ embedding, dimensions: EMBEDDING_DIMENSIONS })
-}
-
 function fitEmbedding({ embedding, dimensions }: { embedding: number[], dimensions: number }): number[] {
     if (embedding.length < dimensions) {
         throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${dimensions} a knowledge base stores`)
@@ -343,7 +339,6 @@ export const aiUtils = {
     createModel,
     createModelForImages,
     createEmbeddingModel,
-    toStorageEmbedding,
     fitEmbedding,
     supportsWebSearch,
     buildWebSearchTools,

@@ -106,8 +106,8 @@ function isScalarQuantizationEnabled(): boolean {
 
 async function isBackfilled(): Promise<boolean> {
     if (!backfilled) {
-        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${collectionName()}`)
-        backfilled = data.result.config.metadata?.backfilled === true
+        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfillVersion?: number } } }>>(`/collections/${collectionName()}`)
+        backfilled = data.result.config.metadata?.backfillVersion === BACKFILL_VERSION
     }
     return backfilled
 }
@@ -130,7 +130,7 @@ async function backfill(log: FastifyBaseLogger): Promise<void> {
             for (const { projectId, knowledgeBaseFileId } of files) {
                 await pushFile({ projectId, knowledgeBaseFileId })
             }
-            await qdrant().patch(`/collections/${collectionName()}`, { metadata: { backfilled: true } })
+            await qdrant().patch(`/collections/${collectionName()}`, { metadata: { backfillVersion: BACKFILL_VERSION } })
             backfilled = true
             log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfill] Copied existing knowledge base embeddings into Qdrant')
         },
@@ -256,9 +256,12 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         if (knowledgeBaseFileIds.length === 0) {
             return []
         }
-        if (!backfilled && await knowledgeBaseSchema.embeddingStorage() === EmbeddingStorage.VECTOR) {
+        if (!backfilled) {
             startBackfill(system.globalLogger())
-            return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter })
+            if (await knowledgeBaseSchema.embeddingStorage() === EmbeddingStorage.VECTOR) {
+                return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter })
+            }
+            await ensureCollection()
         }
         const filter = fileFilter({ projectId, knowledgeBaseFileIds })
         const { data } = await qdrant().post<QdrantResponse<{ points: QdrantScoredPoint[] }>>(`/collections/${collectionName()}/points/query`, {
@@ -287,6 +290,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
 const COLLECTION_PREFIX = 'activepieces_knowledge_base_chunks'
 const UPSERT_BATCH_SIZE = 100
 const REQUEST_TIMEOUT_MS = 30_000
+const BACKFILL_VERSION = 2
 const BACKFILL_LOCK_KEY = 'knowledge_base_qdrant_backfill'
 const BACKFILL_LOCK_TIMEOUT_SECONDS = 600
 const CONFLICT = 409

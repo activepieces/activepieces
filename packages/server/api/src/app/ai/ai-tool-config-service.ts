@@ -7,6 +7,7 @@ import { EntityManager } from 'typeorm'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { encryptUtils } from '../helper/encryption'
+import { knowledgeBaseSchema } from '../knowledge-base/knowledge-base-schema'
 import { aiKeyScope } from './ai-key-scope'
 import { AIProviderEntity } from './ai-provider-entity'
 import { aiProviderService } from './ai-provider-service'
@@ -151,9 +152,10 @@ async function assertEmbeddingModelWorks({ platformId, aiProvider, modelId, log 
         return
     }
     const { error } = await tryCatch(async () => {
-        const { model, providerOptions } = aiUtils.createEmbeddingModel({ credentials, modelId: embeddingModelId, billing: null })
+        const dimensions = knowledgeBaseSchema.embeddingDimensions()
+        const { model, providerOptions } = aiUtils.createEmbeddingModel({ credentials, modelId: embeddingModelId, billing: null, dimensions })
         const { embedding } = await embed({ model, value: 'activepieces', providerOptions })
-        aiUtils.toStorageEmbedding(embedding)
+        aiUtils.fitEmbedding({ embedding, dimensions })
     })
     if (!isNil(error)) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `The embedding model ${embeddingModelId} did not work: ${error.message}` } })

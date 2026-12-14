@@ -8,7 +8,7 @@ export const knowledgeBaseKeywordSearch = {
             return []
         }
         const rows: KeywordSearchRow[] = await databaseConnection().query(
-            `WITH query AS (SELECT replace(plainto_tsquery('simple', $1)::text, '&', '|') AS text)
+            `WITH query AS (SELECT replace(plainto_tsquery('english', $1)::text, '&', '|') AS text)
              SELECT kbc.id, kbc.content, kbc.metadata, kbc."chunkIndex", kbc.embedding::text AS embedding
              FROM knowledge_base_chunk kbc, query
              WHERE query.text <> ''
@@ -17,8 +17,8 @@ export const knowledgeBaseKeywordSearch = {
                AND kbc.embedding IS NOT NULL
                AND ($5::varchar IS NULL OR kbc."embeddedWith" = $5 OR kbc."embeddedWith" IS NULL)
                AND ($6::jsonb IS NULL OR kbc.metadata @> $6::jsonb)
-               AND to_tsvector('simple', kbc.content) @@ query.text::tsquery
-             ORDER BY ts_rank_cd(to_tsvector('simple', kbc.content), query.text::tsquery) DESC
+               AND to_tsvector('english', kbc.content) @@ query.text::tsquery
+             ORDER BY ts_rank_cd(to_tsvector('english', kbc.content), query.text::tsquery) DESC
              LIMIT $4`,
             [queryText, projectId, knowledgeBaseFileIds, limit, embeddedWith ?? null, isNil(metadataFilter) ? null : JSON.stringify(metadataFilter)],
         )

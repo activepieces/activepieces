@@ -108,7 +108,7 @@ beforeEach(() => {
     mockQuantization.mockReset()
     mockQuantization.mockReturnValue(undefined)
     responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
-    responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
+    responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfillVersion: 2 } } } })
 })
 
 describe('qdrantKnowledgeBaseIndex.search', () => {
@@ -169,6 +169,21 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
         await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
 
         expect(requestsTo('/points/query')).toHaveLength(1)
+        expect(mockPgvectorSearch).not.toHaveBeenCalled()
+    })
+
+    it('recreates a missing collection before searching when Postgres has no pgvector', async () => {
+        mockEmbeddingStorage.mockResolvedValue('REAL_ARRAY')
+        responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
+        responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [] } })
+        mockDbQuery.mockResolvedValue([])
+        const index = await loadIndex()
+
+        await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
+
+        const calls = requestsTo('').map((request) => `${request.method} ${request.url}`)
+        expect(calls.indexOf(`PUT ${COLLECTION}`)).toBeGreaterThanOrEqual(0)
+        expect(calls.indexOf(`PUT ${COLLECTION}`)).toBeLessThan(calls.indexOf(`POST ${COLLECTION}/points/query`))
         expect(mockPgvectorSearch).not.toHaveBeenCalled()
     })
 
@@ -302,7 +317,7 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
         ])
         expect(requests[1].body).toEqual({ vectors: { size: 768, distance: 'Cosine' } })
         expect(requests[2].body).toEqual({ field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
-        expect(requests.at(-1)?.body).toEqual({ metadata: { backfilled: true } })
+        expect(requests.at(-1)?.body).toEqual({ metadata: { backfillVersion: 2 } })
     })
 
     it('treats a collection another server created first as ready', async () => {
@@ -349,12 +364,24 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
         vi.resetModules()
         requests.length = 0
         mockQuantization.mockReturnValue(false)
-        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true }, quantization_config: { scalar: { type: 'int8' } } } } })
+        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfillVersion: 2 }, quantization_config: { scalar: { type: 'int8' } } } } })
         const disabling = await loadIndex()
         await disabling.ensure(silentLog())
         expect(requestsTo('').filter((request) => request.method === 'PATCH').map((request) => request.body)).toEqual([
             { quantization_config: 'Disabled' },
         ])
+    })
+
+    it('copies every file again into a collection filled before points carried metadata', async () => {
+        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
+        mockDbQuery.mockImplementation(dbRouter({ staleSince: undefined, chunks: [{ id: 'chunk-a', embedding: '[1]', embeddedWith: null, metadata: { region: 'eu' } }], distinctFiles: [{ projectId: 'project-1', knowledgeBaseFileId: 'file-1' }] }))
+        const index = await loadIndex()
+
+        await index.ensure(silentLog())
+
+        await vi.waitFor(() => expect(requestsTo('').at(-1)?.method).toBe('PATCH'))
+        expect(pointsOf(requestsTo('/points?wait=true')[0])).toMatchObject([{ payload: { metadata: { region: 'eu' } } }])
+        expect(requests.at(-1)?.body).toEqual({ metadata: { backfillVersion: 2 } })
     })
 
     it('skips the copy when the collection was already filled', async () => {

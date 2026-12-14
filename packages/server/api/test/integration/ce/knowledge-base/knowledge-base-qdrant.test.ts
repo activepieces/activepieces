@@ -116,7 +116,7 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         await knowledgeBaseVectorIndex().ensure(app.log)
 
         await vi.waitFor(async () => expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(2), { timeout: 10_000 })
-        await vi.waitFor(async () => expect(await collectionMetadata()).toEqual({ backfilled: true }), { timeout: 10_000 })
+        await vi.waitFor(async () => expect(await collectionMetadata()).toEqual({ backfillVersion: 2 }), { timeout: 10_000 })
         await untilQdrantAnswers()
         const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 1 })
         expect(results.map((row) => row.content)).toEqual(['Every invoice is due in thirty days.'])
