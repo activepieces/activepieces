@@ -13,6 +13,22 @@ afterEach(() => {
 });
 
 describe('list_conversations', () => {
+  it('says Created After is in the future when Created Before is empty', async () => {
+    const fn = vi.fn();
+    vi.stubGlobal('fetch', fn);
+    await expect(runList({ propsValue: { createdAfter: '2999-01-01T00:00:00Z' } })).rejects.toThrow(
+      'Created After cannot be in the future.',
+    );
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('offers an API client type for conversations made through the API', async () => {
+    const { listConversations } = await import('../src/lib/actions/list-conversations');
+    const prop = listConversations.props['clientType'];
+    const values = prop && 'options' in prop ? prop.options.options.map((o: { value: string }) => o.value) : [];
+    expect(values).toContain('api');
+  });
+
   it('rejects a range over 90 days before calling', async () => {
     const fn = vi.fn();
     vi.stubGlobal('fetch', fn);
@@ -38,7 +54,7 @@ describe('list_conversations', () => {
     const fn = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data: { conversations: [], pagination: { hasMore: false } } })));
     vi.stubGlobal('fetch', fn);
     await runList({ propsValue: { status: 'any', clientType: 'lead', cursor: 'abc', limit: 10 } });
-    expect(JSON.parse(fn.mock.calls[0][1].body)).toEqual({ chatbotId: 'bot-1', clientType: 'lead', cursor: 'abc', limit: 10, includeMessages: false });
+    expect(JSON.parse(fn.mock.calls[0][1].body)).toEqual({ chatbotId: 'bot-1', clientType: 'lead', cursor: 'abc', limit: 10, includeMessages: true });
   });
 });
 

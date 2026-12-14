@@ -82,10 +82,24 @@ describe('denserAiClient.listConversations', () => {
     const result = await denserAiClient.listConversations({ auth, filters: { limit: 1, includeMessages: false } });
     const init = fn.mock.calls[0][1];
     expect(init.headers['x-api-key']).toBe('super-secret-key');
-    expect(JSON.parse(init.body)).toEqual({ chatbotId: 'bot-1', limit: 1, includeMessages: false });
+    expect(JSON.parse(init.body)).toEqual({ chatbotId: 'bot-1', limit: 1, includeMessages: true });
     expect(result.next_cursor).toBe('n');
     expect(result.has_more).toBe(true);
     expect(result.conversations[0].id).toBe('c1');
+  });
+
+  it('fills lastMessage from the history and drops the history when messages were not asked for', async () => {
+    mockFetch({ status: 200, body: { success: true, data: { conversations: [{ id: 'c1', messages: [{ id: 'm1', role: 'user', content: 'hi', createdAt: '2026-11-01T00:00:00Z' }, { id: 'm2', role: 'assistant', content: 'hello', createdAt: '2026-11-01T00:00:01Z' }] }], pagination: {} } } });
+    const result = await denserAiClient.listConversations({ auth, filters: { includeMessages: false } });
+    expect(result.conversations[0].lastMessage).toEqual({ content: 'hello', role: 'assistant', createdAt: '2026-11-01T00:00:01Z' });
+    expect(result.conversations[0].messages).toEqual([]);
+  });
+
+  it('keeps the history and the vendor lastMessage when messages were asked for', async () => {
+    mockFetch({ status: 200, body: { success: true, data: { conversations: [{ id: 'c1', lastMessage: { role: 'user', content: 'last', createdAt: 't' }, messages: [{ id: 'm1', role: 'user', content: 'last', createdAt: 't' }] }], pagination: {} } } });
+    const result = await denserAiClient.listConversations({ auth, filters: { includeMessages: true } });
+    expect(result.conversations[0].lastMessage).toEqual({ content: 'last', role: 'user', createdAt: 't' });
+    expect(result.conversations[0].messages).toHaveLength(1);
   });
 
   it('surfaces vendor error codes', async () => {
@@ -113,7 +127,7 @@ describe('secret handling and auth validate', () => {
     const fn = mockFetch({ status: 401, body: { success: false, error: { code: 'INVALID_API_KEY', message: 'x' } } });
     const r401 = await validate(validateArgs);
     expect(fn.mock.calls[0][0]).toBe('https://denser.ai/api/v2/conversations/api');
-    expect(JSON.parse(fn.mock.calls[0][1].body)).toMatchObject({ limit: 1, includeMessages: false });
+    expect(JSON.parse(fn.mock.calls[0][1].body)).toMatchObject({ limit: 1, includeMessages: true });
     mockFetch({ status: 403, body: { success: false, error: { code: 'CHANNEL_DISABLED', message: 'x' } } });
     const r403 = await validate(validateArgs);
     expect(r401).toMatchObject({ valid: false, error: expect.stringContaining('Invalid API key') });

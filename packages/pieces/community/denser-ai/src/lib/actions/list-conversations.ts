@@ -26,7 +26,11 @@ function checkRange({ after, before }: { after: string | undefined; before: stri
   const start = after === undefined ? undefined : Date.parse(after);
   const end = before === undefined ? Date.now() : Date.parse(before);
   if (start !== undefined && start > end) {
-    throw new Error('Created After must be earlier than Created Before.');
+    throw new Error(
+      before === undefined
+        ? 'Created After cannot be in the future.'
+        : 'Created After must be earlier than Created Before.',
+    );
   }
   if (start !== undefined && before !== undefined && end - start > MAX_RANGE_MS) {
     throw new Error('Denser.ai allows a date range of at most 90 days between Created After and Created Before.');
@@ -85,6 +89,7 @@ export const listConversations = createAction({
           { label: 'Anonymous', value: 'anonymous' },
           { label: 'Registered', value: 'registered' },
           { label: 'Lead', value: 'lead' },
+          { label: 'API (Process Input Text and Ask Chatbot)', value: 'api' },
         ],
       },
     }),

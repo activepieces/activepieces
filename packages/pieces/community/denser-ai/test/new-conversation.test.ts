@@ -110,7 +110,7 @@ describe('new_lead_conversation', () => {
     const fn = pages({ list: [{ conversations: [{ id: 'y', createdAt: T2 }, { id: 'x', createdAt: T2 }, { id: 'w', createdAt: T1 }] }] });
     const result = await pollNewLeadConversations({ auth, storedState: { watermark: Date.parse(T2), seenIds: ['x'] } });
     const sent = JSON.parse(fn.mock.calls[0][1].body);
-    expect(sent).toMatchObject({ clientType: 'lead', sortBy: 'createdAt', sortOrder: 'desc', includeMessages: false });
+    expect(sent).toMatchObject({ clientType: 'lead', sortBy: 'createdAt', sortOrder: 'desc', includeMessages: true });
     expect(result.items.map((c) => c.id)).toEqual(['y']);
     expect(result.state.seenIds.sort()).toEqual(['x', 'y']);
   });
@@ -159,7 +159,7 @@ describe('conversation_updated', () => {
     await pollUpdatedConversations({ auth, options, storedState: { watermark: 0, seenIds: [] } });
     const sent = JSON.parse(fn.mock.calls[0][1].body);
     expect(sent.status).toBeUndefined();
-    expect(sent.includeMessages).toBe(false);
+    expect(sent.includeMessages).toBe(true);
   });
 });
 

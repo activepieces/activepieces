@@ -198,9 +198,28 @@ function toMessage(value: Record<string, unknown>): DenserAiMessage {
   };
 }
 
+function toLastMessage({
+  last,
+  messages,
+}: {
+  last: unknown;
+  messages: DenserAiMessage[];
+}): DenserAiConversation['lastMessage'] {
+  if (isRecord(last)) {
+    return {
+      content: asString(last['content']) ?? null,
+      role: asString(last['role']) ?? null,
+      createdAt: asString(last['createdAt']) ?? null,
+    };
+  }
+  const newest = messages.at(-1);
+  return newest ? { content: newest.content, role: newest.role, createdAt: newest.createdAt } : null;
+}
+
 function toConversation(value: Record<string, unknown>): DenserAiConversation {
   const last = value['lastMessage'];
   const messages = value['messages'];
+  const parsedMessages = Array.isArray(messages) ? messages.filter(isRecord).map(toMessage) : [];
   return {
     id: asString(value['id']) ?? String(value['id'] ?? ''),
     title: asString(value['title']) ?? null,
@@ -210,14 +229,8 @@ function toConversation(value: Record<string, unknown>): DenserAiConversation {
     currentAgent: asString(value['currentAgent']) ?? null,
     createdAt: asString(value['createdAt']) ?? null,
     updatedAt: asString(value['updatedAt']) ?? null,
-    lastMessage: isRecord(last)
-      ? {
-          content: asString(last['content']) ?? null,
-          role: asString(last['role']) ?? null,
-          createdAt: asString(last['createdAt']) ?? null,
-        }
-      : null,
-    messages: Array.isArray(messages) ? messages.filter(isRecord).map(toMessage) : [],
+    lastMessage: toLastMessage({ last, messages: parsedMessages }),
+    messages: parsedMessages,
   };
 }
 
@@ -231,7 +244,7 @@ async function listConversations({
   const body = await send({
     url: CONVERSATIONS_URL,
     headers: { 'x-api-key': auth.apiKey.trim() },
-    body: compact({ chatbotId: auth.chatbotId.trim(), ...filters }),
+    body: compact({ chatbotId: auth.chatbotId.trim(), ...filters, includeMessages: true }),
     timeoutMs: LIST_TIMEOUT_MS,
     operation: 'list conversations',
     mayHaveApplied: false,
@@ -245,7 +258,10 @@ async function listConversations({
   }
   const data = body['data'];
   const conversations = Array.isArray(data['conversations'])
-    ? data['conversations'].filter(isRecord).map(toConversation)
+    ? data['conversations']
+        .filter(isRecord)
+        .map(toConversation)
+        .map((conversation) => (filters.includeMessages === true ? conversation : { ...conversation, messages: [] }))
     : [];
   const pagination = isRecord(data['pagination']) ? data['pagination'] : {};
   return {
