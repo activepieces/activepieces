@@ -48,7 +48,7 @@ import {
 } from '@/components/ui/tooltip';
 import {
   EditGlobalConnectionDialog,
-  RenameConnectionDialog,
+  RenameConnectionButton,
   RevalidateConnectionButton,
   appConnectionsHooks,
   appConnectionsMutations,
@@ -310,10 +310,9 @@ function AppConnectionsPage() {
                 <RevalidateConnectionButton connectionId={row.original.id} />
               )}
               {row.original.scope === AppConnectionScope.PROJECT ? (
-                <RenameConnectionDialog
-                  connectionId={row.original.id}
-                  currentName={row.original.displayName}
-                  onRename={() => {
+                <RenameConnectionButton
+                  connection={row.original}
+                  onRenamed={() => {
                     refetch();
                   }}
                   userHasPermissionToRename={userHasPermissionToRename}
