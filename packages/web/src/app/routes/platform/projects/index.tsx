@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { CheckIcon, Package, Trash } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Trans } from 'react-i18next';
 import {
   Link,
@@ -97,7 +97,6 @@ export default function ProjectsPage() {
     workerGroupsLock.reason({ edition, plan: platform.plan }) === null;
 
   const { data: allProjects } = projectCollectionUtils.useAllPlatformProjects();
-  const [selectedRows, setSelectedRows] = useState<ProjectWithLimits[]>([]);
   const teamProjectsCount = allProjects.filter(
     (project) => project.type === ProjectType.TEAM,
   ).length;
@@ -120,58 +119,18 @@ export default function ProjectsPage() {
       size: 40,
       minSize: 40,
       maxSize: 40,
-      header: ({ table }) => {
-        const selectableRows = table
-          .getRowModel()
-          .rows.filter((row) => row.original.id !== currentProjectId);
-        const allSelectableSelected =
-          selectableRows.length > 0 &&
-          selectableRows.every((row) => row.getIsSelected());
-        const someSelectableSelected = selectableRows.some((row) =>
-          row.getIsSelected(),
-        );
-
-        return (
-          <Checkbox
-            checked={
-              allSelectableSelected ||
-              (someSelectableSelected && 'indeterminate')
-            }
-            onCheckedChange={(value) => {
-              const isChecked = !!value;
-              selectableRows.forEach((row) => row.toggleSelected(isChecked));
-
-              if (isChecked) {
-                const selectableProjects = selectableRows.map(
-                  (row) => row.original,
-                );
-                const newSelectedRows = [
-                  ...selectableProjects,
-                  ...selectedRows,
-                ];
-                const uniqueRows = Array.from(
-                  new Map(
-                    newSelectedRows.map((item) => [item.id, item]),
-                  ).values(),
-                );
-                setSelectedRows(uniqueRows);
-              } else {
-                const filteredRows = selectedRows.filter(
-                  (row) =>
-                    !selectableRows.some((r) => r.original.id === row.id),
-                );
-                setSelectedRows(filteredRows);
-              }
-            }}
-          />
-        );
-      },
+      header: ({ table }) => (
+        <Checkbox
+          aria-label={t('Select all')}
+          checked={
+            table.getIsAllPageRowsSelected() ||
+            (table.getIsSomePageRowsSelected() && 'indeterminate')
+          }
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+        />
+      ),
       cell: ({ row }) => {
-        const isDisabled = row.original.id === currentProjectId;
-        const isChecked = selectedRows.some(
-          (selectedRow) => selectedRow.id === row.original.id,
-        );
-
+        const isDisabled = !row.getCanSelect();
         return (
           <Tooltip>
             <TooltipTrigger>
@@ -180,28 +139,9 @@ export default function ProjectsPage() {
                 onClick={(e) => e.stopPropagation()}
               >
                 <Checkbox
-                  checked={isChecked}
+                  checked={row.getIsSelected()}
                   disabled={isDisabled}
-                  onCheckedChange={(value) => {
-                    if (isDisabled) return;
-
-                    const isChecked = !!value;
-                    let newSelectedRows = [...selectedRows];
-                    if (isChecked) {
-                      const exists = newSelectedRows.some(
-                        (selectedRow) => selectedRow.id === row.original.id,
-                      );
-                      if (!exists) {
-                        newSelectedRows.push(row.original);
-                      }
-                    } else {
-                      newSelectedRows = newSelectedRows.filter(
-                        (selectedRow) => selectedRow.id !== row.original.id,
-                      );
-                    }
-                    setSelectedRows(newSelectedRows);
-                    row.toggleSelected(!!value);
-                  }}
+                  onCheckedChange={(value) => row.toggleSelected(!!value)}
                 />
               </div>
             </TooltipTrigger>
@@ -223,15 +163,12 @@ export default function ProjectsPage() {
     () => [
       {
         render: (
-          _: RowDataWithActions<ProjectWithLimits>[],
+          tableSelection: RowDataWithActions<ProjectWithLimits>[],
           resetSelection: () => void,
         ) => (
           <PlatformAdminProjectAlertSubscriptionBulkActions
-            selectedProjects={selectedRows}
-            resetSelection={() => {
-              resetSelection();
-              setSelectedRows([]);
-            }}
+            selectedProjects={tableSelection}
+            resetSelection={resetSelection}
           />
         ),
       },
@@ -306,22 +243,8 @@ export default function ProjectsPage() {
                         });
                         if (failures.length === 0) {
                           resetSelection();
-                          setSelectedRows([]);
                           return;
                         }
-                        const failedIds = new Set(
-                          failures.map(({ project }) => project.id),
-                        );
-                        const deletedIds = new Set(
-                          deletableProjects
-                            .filter((project) => !failedIds.has(project.id))
-                            .map((project) => project.id),
-                        );
-                        setSelectedRows(
-                          tableSelection.filter(
-                            (row) => !deletedIds.has(row.id),
-                          ),
-                        );
                         toast.error(
                           deletableProjects.length === 1 ? (
                             t("Couldn't delete the project")
@@ -376,7 +299,7 @@ export default function ProjectsPage() {
         },
       },
     ],
-    [selectedRows, currentProjectId, defaultProjectIds, queryClient],
+    [currentProjectId, defaultProjectIds, queryClient],
   );
 
   return (
@@ -410,6 +333,8 @@ export default function ProjectsPage() {
       <AdminDataTable
         getRowClassName={() => 'h-12 hover:bg-gray-3'}
         getRowId={(project) => project.id}
+        isRowSelectionDisabled={(project) => project.id === currentProjectId}
+        hideFooterUntilNeeded
         emptyStateTextTitle={t('No projects found')}
         emptyStateTextDescription={t(
           'Start by creating projects to manage your automation teams',

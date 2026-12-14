@@ -1,5 +1,4 @@
 import { isNil } from '@activepieces/core-utils';
-import { PieceSet } from '@activepieces/shared';
 import { t } from 'i18next';
 
 import { pieceSetQueries } from '@/features/piece-sets';
@@ -17,17 +16,19 @@ export const projectLookups = {
     const listed = list.data?.data.find((pieceSet) =>
       isNil(pieceSetId) ? pieceSet.isDefault : pieceSet.id === pieceSetId,
     );
-    const missing = !isNil(list.data) && isNil(listed) && !isNil(pieceSetId);
+    const missing =
+      (list.isError || !isNil(list.data)) &&
+      isNil(listed) &&
+      !isNil(pieceSetId);
     const byId = pieceSetQueries.usePieceSet(missing ? pieceSetId : '');
     const pieceSet = listed ?? (missing ? byId.data : undefined);
     return {
-      pieceSet,
       name: isNil(pieceSetId)
         ? pieceSet?.name ?? t('All pieces')
         : pieceSet?.name ?? null,
       isDefault: isNil(pieceSetId) || (pieceSet?.isDefault ?? false),
       isLoading: list.isLoading || byId.isLoading,
-      isError: list.isError || byId.isError,
+      isError: byId.isError || (list.isError && isNil(pieceSetId)),
     };
   },
   useWorkerGroupName(workerGroupId: string | null): WorkerGroupLookup {
@@ -47,7 +48,6 @@ export const projectLookups = {
 };
 
 type PieceSetLookup = {
-  pieceSet: PieceSet | undefined;
   name: string | null;
   isDefault: boolean;
   isLoading: boolean;

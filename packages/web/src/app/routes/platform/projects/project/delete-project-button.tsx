@@ -1,3 +1,4 @@
+import { SeekPage } from '@activepieces/core-utils';
 import { ProjectWithLimits } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
@@ -63,21 +64,35 @@ export function DeleteProjectButton({
       entityName={project.displayName}
       successVerb="deleted"
       errorTitle={t("Couldn't delete the project")}
-      controlId={AdminControl.PROJECTS_SETTINGS_DELETE_CONFIRM}
+      controlId={AdminControl.PROJECTS_DELETE_CONFIRM}
       mutationFn={async () => {
+        if (project.id === authenticationSession.getProjectId()) {
+          throw new Error(
+            t('Cannot delete active project, switch to another project first'),
+          );
+        }
         const failures = await projectCollectionUtils.delete([project]);
         if (failures.length > 0) {
           throw failures[0].error;
         }
+        queryClient.setQueriesData<SeekPage<ProjectWithLimits>>(
+          { queryKey: platformProjectQueries.keys.pages },
+          (page) =>
+            page && {
+              ...page,
+              data: page.data.filter(({ id }) => id !== project.id),
+            },
+        );
         onDeleted();
         await queryClient.invalidateQueries({
           queryKey: platformProjectQueries.keys.pages,
         });
+        queryClient.removeQueries({
+          queryKey: platformProjectQueries.keys.one(project.id),
+        });
       }}
     >
-      <DeleteButton
-        {...adminControl(AdminControl.PROJECTS_SETTINGS_DELETE_OPEN)}
-      />
+      <DeleteButton {...adminControl(AdminControl.PROJECTS_DELETE_OPEN)} />
     </ConfirmationDeleteDialog>
   );
 }

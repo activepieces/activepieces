@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import {
   AdminPage,
   adminSurface,
+  DangerZone,
   SaveBar,
   SettingsPanel,
   SettingsRow,
@@ -61,7 +62,6 @@ import {
 import { DeleteProjectButton } from './delete-project-button';
 import { PieceSetSelect, PickerTrigger } from './piece-set-select';
 import { PIECE_SETS_LIMIT } from './platform-project-queries';
-import { projectLookups } from './project-lookups';
 import {
   ProjectSettingsValues,
   projectSettingsForm,
@@ -75,12 +75,13 @@ export function ProjectSettings({
   const pieceSetsQuery = pieceSetQueries.usePieceSets({
     limit: PIECE_SETS_LIMIT,
   });
-  const assigned = projectLookups.usePieceSet(project.pieceSetId ?? null);
+  const assigned = pieceSetQueries.useProjectPieceSet(project.id);
   const connectionsQuery = globalConnectionsQueries.useGlobalConnections({
     request: { limit: 9999 },
     extraKeys: [],
   });
-  const failed = pieceSetsQuery.isError || connectionsQuery.isError;
+  const failed =
+    assigned.isError || pieceSetsQuery.isError || connectionsQuery.isError;
   const waiting =
     assigned.isLoading ||
     pieceSetsQuery.isLoading ||
@@ -114,7 +115,7 @@ export function ProjectSettings({
       backTo={backTo}
       pieceSets={withAssigned({
         pieceSets: pieceSetsQuery.data?.data ?? [],
-        assigned: assigned.pieceSet,
+        assigned: assigned.data,
       })}
       globalConnections={connectionsQuery.data?.data ?? []}
     />
@@ -449,7 +450,7 @@ function ProjectSettingsForm({
               />
             </SettingsPanel>
           )}
-          <SettingsPanel flush>
+          <DangerZone>
             <SettingsRow
               title={t('Delete project')}
               description={t(
@@ -465,7 +466,7 @@ function ProjectSettingsForm({
                 }}
               />
             </SettingsRow>
-          </SettingsPanel>
+          </DangerZone>
         </AdminPage>
       </form>
     </Form>

@@ -1,9 +1,8 @@
-import { SAFE_STRING_PATTERN } from '@activepieces/core-utils';
+import { isNil, SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
   ColorName,
-  getConcurrentJobsLimitForCloudPlan,
   PICKABLE_COLOR_NAMES,
   PlatformRole,
   PROJECT_COLOR_PALETTE,
@@ -34,7 +33,10 @@ import {
 } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { workerGroupsLock } from '@/features/platform-admin';
-import { projectCollectionUtils } from '@/features/projects';
+import {
+  projectCollectionUtils,
+  projectConcurrentJobs,
+} from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -58,20 +60,8 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
   const platformRole = userHooks.getCurrentUserPlatformRole();
   const [colorPickerOpen, setColorPickerOpen] = useState(false);
   const { project } = projectCollectionUtils.useCurrentProject();
-  const { data: isRateLimiterEnabled } = flagsHooks.useFlag<boolean>(
-    ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
-  );
-  const { data: defaultConcurrentJobsLimit } = flagsHooks.useFlag<number>(
-    ApFlagId.DEFAULT_CONCURRENT_JOBS_LIMIT,
-  );
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const isCloud = edition === ApEdition.CLOUD;
-  const planConcurrentJobsLimit = getConcurrentJobsLimitForCloudPlan(
-    platform.plan.plan,
-  );
-  const concurrentJobsPlaceholderValue = isCloud
-    ? planConcurrentJobsLimit
-    : defaultConcurrentJobsLimit;
+  const concurrentJobs = projectConcurrentJobs.useSetting();
   const showGeneralSettings = project.type === ProjectType.TEAM;
   const showExternalIdSettings =
     platform.plan.embeddingEnabled && platformRole === PlatformRole.ADMIN;
@@ -239,14 +229,8 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                     id="maxConcurrentJobs"
                     type="number"
                     min={1}
-                    max={isCloud ? planConcurrentJobsLimit : undefined}
-                    placeholder={
-                      concurrentJobsPlaceholderValue
-                        ? t('Default ({value})', {
-                            value: concurrentJobsPlaceholderValue,
-                          })
-                        : t('Default')
-                    }
+                    max={concurrentJobs.max ?? undefined}
+                    placeholder={concurrentJobs.placeholder}
                     value={field.value ?? ''}
                     onChange={(e) => {
                       if (!e.target.value) {
@@ -255,27 +239,18 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                       }
                       const value = Number(e.target.value);
                       field.onChange(
-                        isCloud
-                          ? Math.min(value, planConcurrentJobsLimit)
-                          : value,
+                        isNil(concurrentJobs.max)
+                          ? value
+                          : Math.min(value, concurrentJobs.max),
                       );
                     }}
                     onClear={() => field.onChange(null)}
-                    disabled={form.formState.disabled || !isRateLimiterEnabled}
+                    disabled={
+                      form.formState.disabled || concurrentJobs.disabled
+                    }
                   />
                   <FormDescription className="text-xs text-gray-11">
-                    {isRateLimiterEnabled === false
-                      ? t(
-                          'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
-                        )
-                      : isCloud
-                      ? t(
-                          'Maximum number of flows that can run at the same time for this project, up to the {value} allowed by your plan',
-                          { value: planConcurrentJobsLimit },
-                        )
-                      : t(
-                          'Maximum number of flows that can run at the same time for this project',
-                        )}
+                    {concurrentJobs.description}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
