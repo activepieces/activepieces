@@ -3,22 +3,18 @@ import { isNil, tryCatch } from '@activepieces/core-utils'
 import { EMBEDDING_DIMENSIONS, safeHttp } from '@activepieces/server-utils'
 import { AxiosInstance, isAxiosError } from 'axios'
 import { FastifyBaseLogger } from 'fastify'
-import { EntityManager } from 'typeorm'
-import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
 import { distributedLock } from '../database/redis-connections'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
-import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
 import { pgvectorKnowledgeBaseIndex } from './knowledge-base-pgvector-index'
-import type { KnowledgeBaseVectorIndex, MetadataFilter, SyncFileParams, VectorSearchHit } from './knowledge-base-vector-index'
+import type { IndexedFile, KnowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
 let httpClient: AxiosInstance | null = null
 let collectionReady: Promise<void> | null = null
 let backfilled = false
 let backfillRun: Promise<void> | null = null
 let lastBackfillStart = 0
-const filesBeingRepaired = new Set<string>()
 
 function qdrant(): AxiosInstance {
     if (isNil(httpClient)) {
@@ -105,7 +101,7 @@ async function backfill(log: FastifyBaseLogger): Promise<void> {
                 'SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE embedding IS NOT NULL',
             )
             for (const { projectId, knowledgeBaseFileId } of files) {
-                await transaction((entityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId }))
+                await pushFile({ projectId, knowledgeBaseFileId })
             }
             await qdrant().patch(`/collections/${COLLECTION}`, { metadata: { backfilled: true } })
             backfilled = true
@@ -149,13 +145,8 @@ function parseVector(embedding: string): number[] {
     return parsed
 }
 
-async function pushFile({ entityManager, projectId, knowledgeBaseFileId }: SyncFileParams): Promise<void> {
-    await entityManager.getRepository(KnowledgeBaseFileEntity)
-        .createQueryBuilder('file')
-        .setLock('pessimistic_write')
-        .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
-        .getOne()
-    const chunks: IndexedChunkRow[] = await entityManager.query(
+async function pushFile({ projectId, knowledgeBaseFileId }: IndexedFile): Promise<void> {
+    const chunks: IndexedChunkRow[] = await databaseConnection().query(
         `SELECT id, embedding::text AS embedding, "embeddedWith", metadata FROM knowledge_base_chunk
          WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND embedding IS NOT NULL`,
         [projectId, knowledgeBaseFileId],
@@ -175,26 +166,25 @@ async function pushFile({ entityManager, projectId, knowledgeBaseFileId }: SyncF
     })
 }
 
-async function syncFile(params: SyncFileParams): Promise<void> {
-    const { error } = await tryCatch(() => pushFile(params))
-    if (isNil(error)) {
-        return
-    }
-    const { projectId, knowledgeBaseFileId } = params
-    if (!filesBeingRepaired.has(knowledgeBaseFileId)) {
-        filesBeingRepaired.add(knowledgeBaseFileId)
-        const log = system.globalLogger()
-        setImmediate(() => {
-            transaction((entityManager: EntityManager) => pushFile({ entityManager, projectId, knowledgeBaseFileId }))
-                .catch((repairError: unknown) => {
-                    log.warn({ error: repairError, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[qdrantKnowledgeBaseIndex#syncFile] Could not bring Qdrant back in line with Postgres after a failed write')
-                })
-                .finally(() => {
-                    filesBeingRepaired.delete(knowledgeBaseFileId)
-                })
-        })
-    }
-    throw error
+async function refreshFile({ projectId, knowledgeBaseFileId, log }: IndexedFile & { log: FastifyBaseLogger }): Promise<void> {
+    await distributedLock(log).runExclusive({
+        key: `knowledge_base_qdrant_refresh_${knowledgeBaseFileId}`,
+        timeoutInSeconds: REFRESH_LOCK_TIMEOUT_SECONDS,
+        fn: async () => {
+            const rows: { staleSince: string }[] = await databaseConnection().query(
+                'SELECT "staleSince"::text AS "staleSince" FROM knowledge_base_vector_outbox WHERE "knowledgeBaseFileId" = $1 AND "projectId" = $2',
+                [knowledgeBaseFileId, projectId],
+            )
+            if (rows.length === 0) {
+                return
+            }
+            await pushFile({ projectId, knowledgeBaseFileId })
+            await databaseConnection().query(
+                'DELETE FROM knowledge_base_vector_outbox WHERE "knowledgeBaseFileId" = $1 AND "projectId" = $2 AND "staleSince" = $3::timestamptz',
+                [knowledgeBaseFileId, projectId, rows[0].staleSince],
+            )
+        },
+    })
 }
 
 export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
@@ -204,7 +194,29 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         startBackfill(log)
     },
 
-    syncFile,
+    async markFileStale({ entityManager, projectId, knowledgeBaseFileId }) {
+        await entityManager.query(
+            `INSERT INTO knowledge_base_vector_outbox ("knowledgeBaseFileId", "projectId", "staleSince") VALUES ($1, $2, clock_timestamp())
+             ON CONFLICT ("knowledgeBaseFileId") DO UPDATE SET "staleSince" = clock_timestamp()`,
+            [knowledgeBaseFileId, projectId],
+        )
+    },
+
+    refreshFile,
+
+    async refreshStaleFiles(log) {
+        const stale: IndexedFile[] = await databaseConnection().query(
+            `SELECT "projectId", "knowledgeBaseFileId" FROM knowledge_base_vector_outbox
+             WHERE "staleSince" < now() - make_interval(secs => $1) ORDER BY "staleSince" LIMIT $2`,
+            [REFRESH_GRACE_SECONDS, REFRESH_BATCH_SIZE],
+        )
+        for (const file of stale) {
+            const { error } = await tryCatch(() => refreshFile({ ...file, log }))
+            if (!isNil(error)) {
+                log.warn({ error, project: { id: file.projectId }, knowledgeBaseFile: { id: file.knowledgeBaseFileId } }, '[qdrantKnowledgeBaseIndex#refreshStaleFiles] Could not copy the file into Qdrant, retrying on the next run')
+            }
+        }
+    },
 
     async deleteFile({ projectId, knowledgeBaseFileId }) {
         await ensureCollection()
@@ -252,6 +264,9 @@ const BACKFILL_LOCK_TIMEOUT_SECONDS = 600
 const CONFLICT = 409
 const NOT_FOUND = 404
 const BACKFILL_RETRY_INTERVAL_MS = 60_000
+const REFRESH_LOCK_TIMEOUT_SECONDS = 120
+const REFRESH_GRACE_SECONDS = 30
+const REFRESH_BATCH_SIZE = 500
 
 type QdrantResponse<T> = {
     result: T

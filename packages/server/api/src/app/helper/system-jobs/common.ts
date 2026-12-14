@@ -16,6 +16,7 @@ export enum SystemJobName {
     RESUME_DELAY_WAITPOINT = 'resume-delay-waitpoint',
     TOOL_SEARCH_REINDEX = 'tool-search-reindex',
     KNOWLEDGE_BASE_REEMBED = 'knowledge-base-reembed',
+    KNOWLEDGE_BASE_VECTOR_OUTBOX = 'knowledge-base-vector-outbox',
     CHAT_STALE_SWEEP = 'chat-stale-sweep',
     AI_USAGE_COPY = 'ai-usage-copy',
     AI_USAGE_RETENTION = 'ai-usage-retention',
@@ -81,6 +82,7 @@ type SystemJobDataMap = {
     [SystemJobName.RESUME_DELAY_WAITPOINT]: ResumeDelayWaitpointSystemJobData
     [SystemJobName.TOOL_SEARCH_REINDEX]: ToolSearchReindexSystemJobData
     [SystemJobName.KNOWLEDGE_BASE_REEMBED]: KnowledgeBaseReembedSystemJobData
+    [SystemJobName.KNOWLEDGE_BASE_VECTOR_OUTBOX]: Record<string, never>
     [SystemJobName.CHAT_STALE_SWEEP]: Record<string, never>
     [SystemJobName.AI_USAGE_COPY]: Record<string, never>
     [SystemJobName.AI_USAGE_RETENTION]: Record<string, never>

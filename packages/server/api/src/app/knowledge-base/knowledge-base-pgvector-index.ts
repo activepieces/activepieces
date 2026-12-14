@@ -7,7 +7,15 @@ export const pgvectorKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         return
     },
 
-    async syncFile() {
+    async markFileStale() {
+        return
+    },
+
+    async refreshFile() {
+        return
+    },
+
+    async refreshStaleFiles() {
         return
     },
 

@@ -40,10 +40,6 @@ vi.mock('../../../../src/app/database/database-connection', () => ({
     databaseConnection: () => ({ query: mockDbQuery }),
 }))
 
-vi.mock('../../../../src/app/core/db/transaction', () => ({
-    transaction: (run: (manager: typeof entityManager) => Promise<unknown>) => run(entityManager),
-}))
-
 vi.mock('../../../../src/app/helper/system/system', () => ({
     system: {
         get: () => undefined,
@@ -61,8 +57,7 @@ vi.mock('../../../../src/app/knowledge-base/knowledge-base-pgvector-index', () =
 }))
 
 const COLLECTION = '/collections/activepieces_knowledge_base_chunks'
-const lockBuilder = { setLock: () => lockBuilder, where: () => lockBuilder, getOne: async () => ({ id: 'file-1' }) }
-const entityManager = { query: mockEntityQuery, getRepository: () => ({ createQueryBuilder: () => lockBuilder }) }
+const entityManager = { query: mockEntityQuery }
 
 async function loadIndex() {
     const { qdrantKnowledgeBaseIndex } = await import('../../../../src/app/knowledge-base/knowledge-base-qdrant-index')
@@ -173,22 +168,32 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
     })
 })
 
-describe('qdrantKnowledgeBaseIndex.syncFile', () => {
-    it('upserts every embedded chunk, then deletes the file\'s other points', async () => {
-        mockEntityQuery.mockResolvedValue([
-            { id: 'chunk-a', embedding: '[1,0]', embeddedWith: 'key:model' },
-            { id: 'chunk-b', embedding: '[0,1]', embeddedWith: null },
-        ])
+describe('qdrantKnowledgeBaseIndex outbox', () => {
+    it('writes the file into the outbox inside the caller\'s transaction', async () => {
         const index = await loadIndex()
 
-        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+        await index.markFileStale({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+
+        expect(mockEntityQuery.mock.calls[0][0]).toContain('INSERT INTO knowledge_base_vector_outbox')
+        expect(mockEntityQuery.mock.calls[0][1]).toEqual(['file-1', 'project-1'])
+        expect(requests).toEqual([])
+    })
+
+    it('upserts every embedded chunk, deletes the file\'s other points, then clears the outbox entry it copied', async () => {
+        routeDb({ staleSince: 't1', chunks: [
+            { id: 'chunk-a', embedding: '[1,0]', embeddedWith: 'key:model', metadata: { region: 'eu' } },
+            { id: 'chunk-b', embedding: '[0,1]', embeddedWith: null, metadata: null },
+        ] })
+        const index = await loadIndex()
+
+        await index.refreshFile({ projectId: 'project-1', knowledgeBaseFileId: 'file-1', log: silentLog() })
 
         const [upsert] = requestsTo('/points?wait=true')
         const [deletion] = requestsTo('/points/delete')
         const pointIds = pointsOf(upsert).map((point) => point.id)
         expect(upsert.body).toMatchObject({ points: [
-            { vector: [1, 0], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-a', embeddedWith: 'key:model' } },
-            { vector: [0, 1], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-b', embeddedWith: null } },
+            { vector: [1, 0], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-a', embeddedWith: 'key:model', metadata: { region: 'eu' } } },
+            { vector: [0, 1], payload: { projectId: 'project-1', knowledgeBaseFileId: 'file-1', chunkId: 'chunk-b', embeddedWith: null, metadata: {} } },
         ] })
         expect(pointIds.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))).toBe(true)
         expect(deletion.body).toEqual({ filter: {
@@ -196,28 +201,56 @@ describe('qdrantKnowledgeBaseIndex.syncFile', () => {
             must_not: [{ has_id: pointIds }],
         } })
         expect(requests.indexOf(upsert)).toBeLessThan(requests.indexOf(deletion))
+        expect(outboxDeletes()).toEqual([['file-1', 'project-1', 't1']])
+    })
+
+    it('does nothing for a file the outbox does not hold', async () => {
+        routeDb({ staleSince: undefined, chunks: [] })
+        const index = await loadIndex()
+
+        await index.refreshFile({ projectId: 'project-1', knowledgeBaseFileId: 'file-1', log: silentLog() })
+
+        expect(requests).toEqual([])
     })
 
     it('gives a chunk the same point id every time', async () => {
-        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
+        routeDb({ staleSince: 't1', chunks: [{ id: 'chunk-a', embedding: '[1]', embeddedWith: null, metadata: null }] })
         const index = await loadIndex()
 
-        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
-        await index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+        await index.refreshFile({ projectId: 'project-1', knowledgeBaseFileId: 'file-1', log: silentLog() })
+        await index.refreshFile({ projectId: 'project-1', knowledgeBaseFileId: 'file-1', log: silentLog() })
 
         const [first, second] = requestsTo('/points?wait=true').map((request) => pointsOf(request)[0].id)
         expect(first).toBe(second)
     })
 
-    it('fails the write when Qdrant fails, then copies the file again from Postgres', async () => {
-        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
+    it('keeps the outbox entry when Qdrant fails, so a later run copies the file again', async () => {
+        routeDb({ staleSince: 't1', chunks: [{ id: 'chunk-a', embedding: '[1]', embeddedWith: null, metadata: null }] })
         failures.set(`POST ${COLLECTION}/points/delete?wait=true`, new Error('qdrant is down'))
         const index = await loadIndex()
 
-        await expect(index.syncFile({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })).rejects.toThrow('qdrant is down')
-        failures.clear()
+        await expect(index.refreshFile({ projectId: 'project-1', knowledgeBaseFileId: 'file-1', log: silentLog() })).rejects.toThrow('qdrant is down')
 
-        await vi.waitFor(() => expect(requestsTo('/points/delete')).toHaveLength(2))
+        expect(outboxDeletes()).toEqual([])
+    })
+
+    it('refreshes every stale file and keeps going past one that fails', async () => {
+        let upserts = 0
+        failures.set(`PUT ${COLLECTION}/points?wait=true`, new Error('first upsert fails'))
+        mockDbQuery.mockImplementation(dbRouter({ staleSince: 't1', chunks: [{ id: 'chunk-a', embedding: '[1]', embeddedWith: null, metadata: null }], staleFiles: [
+            { projectId: 'project-1', knowledgeBaseFileId: 'file-broken' },
+            { projectId: 'project-1', knowledgeBaseFileId: 'file-1' },
+        ], onChunks: () => {
+            upserts += 1
+            if (upserts === 2) {
+                failures.clear()
+            }
+        } }))
+        const index = await loadIndex()
+
+        await index.refreshStaleFiles(silentLog())
+
+        expect(outboxDeletes()).toEqual([['file-1', 'project-1', 't1']])
     })
 })
 
@@ -225,8 +258,7 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
     it('creates a missing collection with tenant indexes, then copies every embedded file into it in the background', async () => {
         responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
         responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
-        mockDbQuery.mockResolvedValue([{ projectId: 'project-1', knowledgeBaseFileId: 'file-1' }])
-        mockEntityQuery.mockResolvedValue([{ id: 'chunk-a', embedding: '[1]', embeddedWith: null }])
+        mockDbQuery.mockImplementation(dbRouter({ staleSince: undefined, chunks: [{ id: 'chunk-a', embedding: '[1]', embeddedWith: null, metadata: null }], distinctFiles: [{ projectId: 'project-1', knowledgeBaseFileId: 'file-1' }] }))
         const index = await loadIndex()
 
         await index.ensure(silentLog())
@@ -268,7 +300,42 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
     })
 })
 
+function dbRouter({ staleSince, chunks, staleFiles = [], distinctFiles = [], onChunks }: DbFixture): (sql: string) => Promise<unknown[]> {
+    return async (sql: string) => {
+        if (sql.includes('SELECT "staleSince"')) {
+            return staleSince === undefined ? [] : [{ staleSince }]
+        }
+        if (sql.includes('embedding::text AS embedding')) {
+            onChunks?.()
+            return chunks
+        }
+        if (sql.includes('FROM knowledge_base_vector_outbox')) {
+            return sql.startsWith('DELETE') ? [] : staleFiles
+        }
+        if (sql.includes('SELECT DISTINCT')) {
+            return distinctFiles
+        }
+        return []
+    }
+}
+
+function routeDb(fixture: DbFixture): void {
+    mockDbQuery.mockImplementation(dbRouter(fixture))
+}
+
+function outboxDeletes(): unknown[] {
+    return mockDbQuery.mock.calls.filter(([sql]) => String(sql).startsWith('DELETE FROM knowledge_base_vector_outbox')).map(([, params]) => params)
+}
+
 function silentLog() {
     const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log }
     return log as never
+}
+
+type DbFixture = {
+    staleSince: string | undefined
+    chunks: unknown[]
+    staleFiles?: unknown[]
+    distinctFiles?: unknown[]
+    onChunks?: () => void
 }

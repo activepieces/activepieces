@@ -61,6 +61,19 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         expect(pgvectorSearch).not.toHaveBeenCalled()
     })
 
+    it('clears the outbox once a write reaches Qdrant, and the outbox job repairs a file whose copy was lost', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.'] })
+        expect(await db.findBy('knowledge_base_vector_outbox', { knowledgeBaseFileId: file.id })).toEqual([])
+
+        await fetch(`${QDRANT_URL}/collections/${COLLECTION}/points/delete?wait=true`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ filter: fileFilter({ projectId: ctx.project.id, knowledgeBaseFileId: file.id }) }) })
+        await db.save('knowledge_base_vector_outbox', { knowledgeBaseFileId: file.id, projectId: ctx.project.id, staleSince: new Date(Date.now() - 60_000).toISOString() })
+        await knowledgeBaseVectorIndex().refreshStaleFiles(app.log)
+
+        expect(await pointCount({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })).toBe(1)
+        expect(await db.findBy('knowledge_base_vector_outbox', { knowledgeBaseFileId: file.id })).toEqual([])
+    })
+
     it('drops the points of chunks a full restore removed', async () => {
         const ctx = await createTestContext(app)
         const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.', 'Parking is free.'] })
@@ -86,7 +99,8 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.'] })
         const [chunk] = await knowledgeBaseService(app.log).listChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })
         await db.update('knowledge_base_chunk', chunk.id, { embeddedWith: null })
-        await transaction((entityManager) => knowledgeBaseVectorIndex().syncFile({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+        await transaction((entityManager) => knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+        await knowledgeBaseVectorIndex().refreshFile({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, log: app.log })
 
         await knowledgeBaseService(app.log).reembedStaleChunks({ platformId: ctx.platform.id })
 

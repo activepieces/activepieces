@@ -138,6 +138,13 @@ function fuseByReciprocalRank({ rankings }: { rankings: VectorSearchHit[][] }): 
     return [...fused.values()].sort((a, b) => b.score - a.score).map((entry) => entry.hit)
 }
 
+async function refreshIndexedFile({ log, projectId, knowledgeBaseFileId }: { log: FastifyBaseLogger, projectId: string, knowledgeBaseFileId: string }): Promise<void> {
+    const { error } = await tryCatch(() => knowledgeBaseVectorIndex().refreshFile({ projectId, knowledgeBaseFileId, log }))
+    if (!isNil(error)) {
+        log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService] Could not copy the file into the vector index yet; the outbox job retries it')
+    }
+}
+
 async function lockFileRow({ entityManager, projectId, knowledgeBaseFileId }: { entityManager: EntityManager, projectId: string, knowledgeBaseFileId: string }): Promise<KnowledgeBaseFile | null> {
     return entityManager.getRepository(KnowledgeBaseFileEntity)
         .createQueryBuilder('file')
@@ -180,13 +187,14 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             for (let start = 0; start < rows.length; start += INSERT_BATCH_SIZE) {
                 await entityManager.getRepository(KnowledgeBaseChunkEntity).insert(rows.slice(start, start + INSERT_BATCH_SIZE))
             }
-            await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId: file.id })
+            await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId: file.id })
             return file
         }))
         if (error) {
             await fileService(log).delete({ projectId, fileId: savedFile.id })
             throw error
         }
+        await refreshIndexedFile({ log, projectId, knowledgeBaseFileId: kbFile.id })
         return kbFile
     },
 
@@ -277,8 +285,9 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                             [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map(toVector)],
                         )
                     }
-                    await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
+                    await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
                 })
+                await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
                 return pending.length
             },
         })
@@ -322,12 +331,14 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                     'UPDATE knowledge_base_chunk SET "embeddedWith" = $3 WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND "embeddedWith" IS NULL AND embedding IS NOT NULL',
                     [projectId, knowledgeBaseFileId, embedder.embeddedWith],
                 )
-                await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
+                await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
             }))
             if (!isNil(error)) {
                 log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not stamp the file with its embedding model')
                 stampFailures.push(knowledgeBaseFileId)
+                continue
             }
+            await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
         }
         const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
@@ -560,8 +571,9 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 }
                 await cleanup.execute()
             }
-            await knowledgeBaseVectorIndex().syncFile({ entityManager, projectId, knowledgeBaseFileId })
+            await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
         })
+        await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
     },
 
     async listChunks(params: ListChunksParams): Promise<ChunkListItem[]> {

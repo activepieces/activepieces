@@ -61,6 +61,11 @@ vi.mock('../../../../src/app/database/database-connection', () => ({
 const mockFileServiceDelete = vi.fn().mockResolvedValue(undefined)
 const mockFileServiceGetDataOrThrow = vi.fn()
 
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-vector-index', async () => {
+    const { pgvectorKnowledgeBaseIndex } = await import('../../../../src/app/knowledge-base/knowledge-base-pgvector-index')
+    return { knowledgeBaseVectorIndex: () => pgvectorKnowledgeBaseIndex }
+})
+
 vi.mock('../../../../src/app/file/file.service', () => ({
     fileService: vi.fn(() => ({
         delete: mockFileServiceDelete,

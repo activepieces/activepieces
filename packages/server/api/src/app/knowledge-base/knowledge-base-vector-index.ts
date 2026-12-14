@@ -11,18 +11,18 @@ export function knowledgeBaseVectorIndex(): KnowledgeBaseVectorIndex {
 
 export type KnowledgeBaseVectorIndex = {
     ensure(log: FastifyBaseLogger): Promise<void>
-    syncFile(params: SyncFileParams): Promise<void>
-    deleteFile(params: DeleteIndexedFileParams): Promise<void>
+    markFileStale(params: MarkFileStaleParams): Promise<void>
+    refreshFile(params: IndexedFile & { log: FastifyBaseLogger }): Promise<void>
+    refreshStaleFiles(log: FastifyBaseLogger): Promise<void>
+    deleteFile(params: IndexedFile): Promise<void>
     search(params: VectorSearchParams): Promise<VectorSearchHit[]>
 }
 
-export type SyncFileParams = {
+export type MarkFileStaleParams = IndexedFile & {
     entityManager: EntityManager
-    projectId: string
-    knowledgeBaseFileId: string
 }
 
-export type DeleteIndexedFileParams = {
+export type IndexedFile = {
     projectId: string
     knowledgeBaseFileId: string
 }

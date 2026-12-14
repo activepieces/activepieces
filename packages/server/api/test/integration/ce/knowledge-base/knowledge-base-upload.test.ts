@@ -322,7 +322,8 @@ async function fileWithChunks({ ctx, chunks }: { ctx: TestContext, chunks: { con
     for (const row of stored) {
         await db.update('knowledge_base_chunk', row.id, { embeddedWith: chunks[row.chunkIndex].embeddedWith })
     }
-    await transaction((entityManager) => knowledgeBaseVectorIndex().syncFile({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+    await transaction((entityManager) => knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+    await knowledgeBaseVectorIndex().refreshFile({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, log: app.log })
     return file
 }
 
