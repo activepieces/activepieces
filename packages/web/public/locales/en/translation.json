@@ -4751,5 +4751,11 @@
   "{name} and all its data will be permanently deleted: {count, plural, one {# flow} other {# flows}}, their runs, connections and tables.": "{name} and all its data will be permanently deleted: {count, plural, one {# flow} other {# flows}}, their runs, connections and tables.",
   "Piece sets and worker groups aren't in your plan.": "Piece sets and worker groups aren't in your plan.",
   "Piece sets aren't in your plan.": "Piece sets aren't in your plan.",
-  "Worker groups aren't in your plan.": "Worker groups aren't in your plan."
+  "Worker groups aren't in your plan.": "Worker groups aren't in your plan.",
+  "project settings": "project settings",
+  "{count, plural, =1 {1 waiting run moved with it.} other {# waiting runs moved with it.}}": "{count, plural, =1 {1 waiting run moved with it.} other {# waiting runs moved with it.}}",
+  "An external ID can't be removed once set.": "An external ID can't be removed once set.",
+  "External IDs and sensitive projects aren't in your plan.": "External IDs and sensitive projects aren't in your plan.",
+  "External IDs aren't in your plan.": "External IDs aren't in your plan.",
+  "Sensitive projects aren't in your plan.": "Sensitive projects aren't in your plan."
 }

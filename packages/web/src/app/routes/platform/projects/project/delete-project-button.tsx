@@ -1,5 +1,4 @@
 import { ProjectWithLimits } from '@activepieces/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Trash } from 'lucide-react';
 import React from 'react';
@@ -12,9 +11,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { projectCollectionUtils } from '@/features/projects';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
-
-import { platformProjectQueries } from './platform-project-queries';
 
 export function DeleteProjectButton({
   project,
@@ -25,7 +23,6 @@ export function DeleteProjectButton({
   isDefaultProject: boolean;
   onDeleted: () => void;
 }) {
-  const queryClient = useQueryClient();
   const blockedReason = isDefaultProject
     ? t(
         "Default projects can't be deleted. Remove them from default projects first.",
@@ -62,18 +59,18 @@ export function DeleteProjectButton({
       entityName={project.displayName}
       successVerb="deleted"
       errorTitle={t("Couldn't delete the project")}
+      controlId={AdminControl.PROJECTS_SETTINGS_DELETE_CONFIRM}
       mutationFn={async () => {
         const failures = await projectCollectionUtils.delete([project]);
         if (failures.length > 0) {
           throw failures[0].error;
         }
-        await queryClient.invalidateQueries({
-          queryKey: platformProjectQueries.keys.all,
-        });
         onDeleted();
       }}
     >
-      <DeleteButton />
+      <DeleteButton
+        {...adminControl(AdminControl.PROJECTS_SETTINGS_DELETE_OPEN)}
+      />
     </ConfirmationDeleteDialog>
   );
 }

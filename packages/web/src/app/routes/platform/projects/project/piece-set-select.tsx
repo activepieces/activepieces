@@ -59,16 +59,16 @@ export function PieceSetSelect({
                   }}
                   className="gap-2 py-2"
                 >
+                  <span className="flex-1 truncate">{pieceSet.name}</span>
+                  {pieceSet.isDefault && (
+                    <Badge variant="secondary">{t('Default')}</Badge>
+                  )}
                   <Check
                     className={cn(
                       'size-4 shrink-0',
                       pieceSet.id === value ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  <span className="flex-1 truncate">{pieceSet.name}</span>
-                  {pieceSet.isDefault && (
-                    <Badge variant="secondary">{t('Default')}</Badge>
-                  )}
                 </CommandItem>
               ))}
             </CommandGroup>

@@ -41,6 +41,7 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
 
 import { projectsTableColumns } from './columns';
+import { projectsListSearch } from './project/platform-project-queries';
 import { projectDeleteUtils } from './project-delete-utils';
 
 export default function ProjectsPage() {
@@ -448,11 +449,12 @@ export default function ProjectsPage() {
         emptyStateIcon={<Package />}
         onRowClick={(project, newWindow) => {
           const path = `/platform/projects/${project.id}`;
+          projectsListSearch.remember(location.search);
           if (newWindow) {
             window.open(path, '_blank', 'noopener');
             return;
           }
-          navigate(path, { state: { projectsSearch: location.search } });
+          navigate(path);
         }}
         filters={[
           {

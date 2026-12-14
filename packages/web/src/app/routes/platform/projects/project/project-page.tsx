@@ -1,7 +1,7 @@
 import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, SearchX } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import {
   AdminEmpty,
@@ -23,16 +23,19 @@ import {
 } from '@/components/ui/tooltip';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { ProjectBadge } from '../../infra/workers/worker-groups/parts';
 
-import { platformProjectQueries } from './platform-project-queries';
+import {
+  platformProjectQueries,
+  projectsListSearch,
+} from './platform-project-queries';
 import { ProjectSettings, ProjectSettingsSkeleton } from './project-settings';
 
 export function PlatformProjectPage() {
   const { projectId = '' } = useParams<{ projectId: string }>();
-  const location = useLocation();
   const { platform } = platformHooks.useCurrentPlatform();
   const {
     data: project,
@@ -40,7 +43,7 @@ export function PlatformProjectPage() {
     error,
     refetch,
   } = platformProjectQueries.useProject(projectId);
-  const projectsSearch = readProjectsSearch(location.state);
+  const projectsSearch = projectsListSearch.read();
   const back = {
     label: t('Projects'),
     to: `/platform/projects${projectsSearch}`,
@@ -101,6 +104,7 @@ export function PlatformProjectPage() {
     <PageTitle title={project.displayName}>
       <ProjectSettings
         project={project}
+        backTo={back.to}
         header={
           <AdminPageHeader
             back={back}
@@ -153,9 +157,10 @@ function OpenProjectButton({ projectId }: { projectId: string | null }) {
     <Button
       variant="outline"
       disabled={projectId === null}
-      onClick={async () => {
+      {...adminControl(AdminControl.PROJECTS_OPEN_RUN)}
+      onClick={() => {
         if (projectId === null) return;
-        await projectCollectionUtils.setCurrentProject(projectId);
+        projectCollectionUtils.setCurrentProject(projectId);
         navigate(
           authenticationSession.appendProjectRoutePrefix('/automations'),
         );
@@ -171,21 +176,9 @@ function OpenProjectButton({ projectId }: { projectId: string | null }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-56">
+      <TooltipContent side="bottom" align="end" className="max-w-56">
         {t('Leaves admin and makes this your current project.')}
       </TooltipContent>
     </Tooltip>
   );
-}
-
-function readProjectsSearch(state: unknown): string {
-  if (
-    typeof state === 'object' &&
-    state !== null &&
-    'projectsSearch' in state &&
-    typeof state.projectsSearch === 'string'
-  ) {
-    return state.projectsSearch;
-  }
-  return '';
 }

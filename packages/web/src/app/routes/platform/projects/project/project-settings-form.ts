@@ -11,6 +11,7 @@ import { FieldNamesMarkedBoolean } from 'react-hook-form';
 
 import { globalConnectionsQueries } from '@/features/connections';
 import { pieceSetKeys, pieceSetsApi } from '@/features/piece-sets';
+import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { api } from '@/lib/api';
 
@@ -55,7 +56,7 @@ export const projectSettingsForm = {
     projectId: string;
     values: ProjectSettingsValues;
     dirty: Partial<Readonly<FieldNamesMarkedBoolean<ProjectSettingsValues>>>;
-  }): Promise<{ failed: SeparatelySavedField[] }> {
+  }): Promise<{ failed: SeparatelySavedField[]; movedWaitingRuns: number }> {
     const request = projectRequest({ values, dirty });
     if (Object.keys(request).length > 0) {
       const updated = await api.post<ProjectWithLimits>(
@@ -72,8 +73,9 @@ export const projectSettingsForm = {
       );
       if (error) failed.push('pieceSetId');
     }
+    let movedWaitingRuns = 0;
     if (dirty.workerGroupId) {
-      const { error } = await tryCatch(() =>
+      const { data, error } = await tryCatch(() =>
         workerGroupsApi.assignProjects({
           projects: [projectId],
           workerGroupId: values.workerGroupId,
@@ -82,13 +84,14 @@ export const projectSettingsForm = {
       if (error) {
         failed.push('workerGroupId');
       } else {
+        movedWaitingRuns = data.movedWaitingRuns;
         projectCollectionUtils.setWorkerGroup({
           projectIds: [projectId],
           workerGroupId: values.workerGroupId,
         });
       }
     }
-    return { failed };
+    return { failed, movedWaitingRuns };
   },
   keepFailed({
     submitted,
@@ -123,23 +126,24 @@ export const projectSettingsForm = {
       }),
       queryClient.invalidateQueries({ queryKey: ['platform'] }),
       queryClient.invalidateQueries({ queryKey: pieceSetKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] }),
+      pieceCacheUtils.invalidatePieceCaches(queryClient),
+      projectCollectionUtils.refetchProjects(),
       queryClient.invalidateQueries({ queryKey: ['worker-groups-v2'] }),
       queryClient.invalidateQueries({
         queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
       }),
     ]);
   },
-  validateMaxConcurrentJobs({
+  validateExternalId({
     value,
-    max,
+    saved,
   }: {
-    value: number | null;
-    max: number | null;
+    value: string;
+    saved: string;
   }): true | string {
-    const wholeNumber = projectSettingsForm.validateWholeNumber(value);
-    if (wholeNumber !== true) return wholeNumber;
-    if (!isNil(value) && !isNil(max) && value > max) {
-      return t('Your plan allows up to {value}.', { value: max });
+    if (saved !== '' && value.trim() === '') {
+      return t("An external ID can't be removed once set.");
     }
     return true;
   },
