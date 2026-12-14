@@ -4723,7 +4723,6 @@
   "alert emails": "alert emails",
   "No emails added yet": "No emails added yet",
   "Add an email above to get failure alerts.": "Add an email above to get failure alerts.",
-  "Git sync and releases are locked on your plan.": "Git sync and releases are locked on your plan.",
   "Push and pull this project's flows to a repository.": "Push and pull this project's flows to a repository.",
   "Repository": "Repository",
   "Project folder": "Project folder",
@@ -4735,5 +4734,7 @@
   "Controlled by the piece set <b>{name}</b>. A platform admin can change it.": "Controlled by the piece set <b>{name}</b>. A platform admin can change it.",
   "Disconnect Git?": "Disconnect Git?",
   "Package": "Package",
-  "Flows stay in this project. Push and pull stop until you reconnect.": "Flows stay in this project. Push and pull stop until you reconnect."
+  "Flows stay in this project. Push and pull stop until you reconnect.": "Flows stay in this project. Push and pull stop until you reconnect.",
+  "Enable Environments": "Enable Environments",
+  "Deploy flows across development, staging and production environments with version control and team collaboration": "Deploy flows across development, staging and production environments with version control and team collaboration"
 }
