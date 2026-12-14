@@ -104,7 +104,6 @@ export const tablesV2Hooks = {
           ),
         );
       },
-      onError: () => internalErrorToast(),
     });
   },
 
