@@ -75,6 +75,12 @@ export const matrix = createPiece({
         }
         return { Authorization: `Bearer ${matrixClient.accessTokenOf(auth.props)}` };
       },
+      props: {
+        url: {
+          description: 'A path relative to your Home Server, or a full URL on it.',
+          placeholder: '/_matrix/client/v3/joined_rooms',
+        },
+      },
     }),
   ],
   triggers: [],
