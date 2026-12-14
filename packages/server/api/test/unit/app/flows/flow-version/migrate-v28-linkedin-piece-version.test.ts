@@ -46,11 +46,16 @@ function makeTrigger({ pieceName, pieceVersion, nextAction }: { pieceName: strin
 
 function makeFlowVersion({ trigger }: { trigger?: { pieceName: string, pieceVersion: string } } = {}): FlowVersion {
     const steps = [
+        { name: 'linkedin_0_1_0', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.1.0' },
+        { name: 'linkedin_0_1_20', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.1.20' },
+        { name: 'linkedin_0_2_6', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.2.6' },
+        { name: 'linkedin_0_2_9', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.2.9' },
+        { name: 'linkedin_0_3_0', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.3.0' },
         { name: 'linkedin_0_4_0', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.4.0' },
         { name: 'linkedin_0_5_1', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.5.1' },
         { name: 'linkedin_0_6_3', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.6.3' },
         { name: 'linkedin_0_6_6', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.6.6' },
-        { name: 'linkedin_0_3_0', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.3.0' },
+        { name: 'linkedin_0_0_2', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.0.2' },
         { name: 'linkedin_fixed', pieceName: LINKEDIN_PIECE_NAME, pieceVersion: '0.6.7' },
         { name: 'other_piece', pieceName: '@activepieces/piece-slack', pieceVersion: '0.6.3' },
     ]
@@ -83,11 +88,16 @@ function findStep({ flowVersion, name }: { flowVersion: FlowVersion, name: strin
 
 describe('migrateV28LinkedinPieceVersion', () => {
     it.each([
+        ['linkedin_0_1_0'],
+        ['linkedin_0_1_20'],
+        ['linkedin_0_2_6'],
+        ['linkedin_0_2_9'],
+        ['linkedin_0_3_0'],
         ['linkedin_0_4_0'],
         ['linkedin_0_5_1'],
         ['linkedin_0_6_3'],
         ['linkedin_0_6_6'],
-    ])('moves a LinkedIn step pinned to a build that sends LinkedIn-Version 202511 to 0.6.7 (%s)', async (stepName) => {
+    ])('moves a LinkedIn step pinned to a build with a missing or sunset LinkedIn-Version to 0.6.7 (%s)', async (stepName) => {
         const result = await migrateV28LinkedinPieceVersion.migrate(makeFlowVersion())
         expect(findStep({ flowVersion: result, name: stepName })?.settings.pieceVersion).toBe('0.6.7')
     })
@@ -103,7 +113,7 @@ describe('migrateV28LinkedinPieceVersion', () => {
     })
 
     it.each([
-        ['linkedin_0_3_0', '0.3.0'],
+        ['linkedin_0_0_2', '0.0.2'],
         ['linkedin_fixed', '0.6.7'],
     ])('leaves LinkedIn steps outside the migrated range untouched (%s)', async (stepName, version) => {
         const result = await migrateV28LinkedinPieceVersion.migrate(makeFlowVersion())
