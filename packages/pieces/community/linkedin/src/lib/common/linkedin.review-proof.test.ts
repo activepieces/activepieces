@@ -4,9 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../../..');
 const PIECE_NAME = '@activepieces/piece-linkedin';
-const FIXED_VERSION = JSON.parse(
-  readFileSync(path.resolve(__dirname, '../../../package.json'), 'utf-8')
-).version as string;
+// The build that fixed the 426, not the current package version: later bumps must not move it.
+const FIXED_VERSION = '0.6.7';
 const BROKEN_VERSIONS = ['0.6.0', '0.6.1', '0.6.2', '0.6.3', '0.6.4', '0.6.5', '0.6.6'];
 
 describe('saved LinkedIn steps reach the fixed build (GIT-2127)', () => {
