@@ -568,7 +568,6 @@
   "Output is too large to display inline ({size}). Download to inspect.": "Output is te groot om inline ({size}) weer te geven. Download om te inspecteren.",
   "Download output": "Uitvoer downloaden",
   "Logs are kept for {days} days after execution and then deleted.": "Logboeken worden {days} dagen na uitvoering bewaard en daarna verwijderd.",
-  "Show child steps output on round ({iteration}/{totalIterations})": "Toon de uitvoer van onderliggende stappen op ronde ({iteration}/{totalIterations})",
   "Iteration {index}": "Iteratie {index}",
   "Paused": "Gepauzeerd",
   "Stopped": "Gestopt",

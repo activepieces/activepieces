@@ -568,7 +568,6 @@
   "Output is too large to display inline ({size}). Download to inspect.": "Output is too large to display inline ({size}). Download to inspect.",
   "Download output": "Download output",
   "Logs are kept for {days} days after execution and then deleted.": "日志会保留 {days} 天后删除。",
-  "Show child steps output on round ({iteration}/{totalIterations})": "Show child steps output on round ({iteration}/{totalIterations})",
   "Iteration {index}": "第 {index} 次迭代",
   "Paused": "已暂停",
   "Stopped": "Stopped",

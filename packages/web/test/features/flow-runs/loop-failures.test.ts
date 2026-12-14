@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import {
   FlowActionType,
+  FlowRun,
+  FlowRunStatus,
   GenericStepOutput,
   LoopStepOutput,
   StepOutput,
@@ -63,6 +65,18 @@ describe('flowRunUtils loop failures', () => {
     expect(flowRunUtils.findFirstIterationFailure(steps)).toEqual({
       stepName: 'email',
       loopsIndexes: { customers: 1, invoices: 2 },
+    });
+  });
+
+  it('opens each loop on its own first failed iteration', () => {
+    const run = {
+      status: FlowRunStatus.SUCCEEDED,
+      steps: { first: invoices([2]), second: invoices([1, 3]) },
+    } as unknown as FlowRun;
+
+    expect(flowRunUtils.pinLoopsToIterationsWithFailedStep(run, {})).toEqual({
+      first: 2,
+      second: 1,
     });
   });
 
