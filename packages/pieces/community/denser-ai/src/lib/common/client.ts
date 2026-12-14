@@ -237,14 +237,16 @@ function toConversation(value: Record<string, unknown>): DenserAiConversation {
 async function listConversations({
   auth,
   filters,
+  withLastMessage = true,
 }: {
   auth: DenserAiAuthValue;
   filters: DenserAiListFilters;
+  withLastMessage?: boolean;
 }): Promise<DenserAiListResult> {
   const body = await send({
     url: CONVERSATIONS_URL,
     headers: { 'x-api-key': auth.apiKey.trim() },
-    body: compact({ chatbotId: auth.chatbotId.trim(), ...filters, includeMessages: true }),
+    body: compact({ chatbotId: auth.chatbotId.trim(), ...filters, includeMessages: withLastMessage || filters.includeMessages === true }),
     timeoutMs: LIST_TIMEOUT_MS,
     operation: 'list conversations',
     mayHaveApplied: false,

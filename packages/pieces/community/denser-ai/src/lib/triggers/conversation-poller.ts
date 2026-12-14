@@ -198,7 +198,7 @@ const messagesField: OutputSchemaFields[number] = {
 };
 
 export const SKIPPED_BACKLOG_MESSAGE =
-  'Denser.ai had more changed conversations than one check can read, so this check skipped them and the trigger now continues from the newest conversation. No runs were started for the skipped conversations.';
+  'Denser.ai had more conversations to check than this check could read in time (about 25 seconds of paging), so this check skipped them and the trigger now continues from the newest conversation. No runs were started for the skipped conversations.';
 
 export const conversationPoller = { poll: pollConversations, baseline: baselineState, isState: isPollState, enableState };
 

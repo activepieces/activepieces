@@ -25,6 +25,7 @@ export const denserAiAuth = PieceAuth.CustomAuth({
       await denserAiClient.listConversations({
         auth: { chatbotId: auth.chatbotId, apiKey: auth.apiKey },
         filters: { limit: 1, includeMessages: false, includeMetadata: false },
+        withLastMessage: false,
       });
       return { valid: true };
     } catch (error) {

@@ -190,7 +190,32 @@ describe('enableState', () => {
 });
 
 describe('scan limit and baseline ties', () => {
-  it('stops without a new checkpoint when more than 100 pages changed', async () => {
+  it('run() saves the moved checkpoint before it fails with the skipped-backlog message', async () => {
+    const { newConversation } = await import('../src/lib/triggers/new-conversation');
+    const { SKIPPED_BACKLOG_MESSAGE } = await import('../src/lib/triggers/conversation-poller');
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const list = Array.from({ length: 100 }, (_, p) => ({
+      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `r${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
+      next: `p${p + 1}`,
+    }));
+    pages({ list });
+    const saved = new Map<string, unknown>([['denser_ai_new_conversation_state', { lastCreatedAt: base - 20_000_000, seenIds: [] }]]);
+    const store = {
+      get: async (key: string) => saved.get(key),
+      put: async (key: string, value: unknown) => {
+        saved.set(key, value);
+        return value;
+      },
+      delete: async (key: string) => {
+        saved.delete(key);
+      },
+    };
+    const context = { auth: { props: auth }, store, propsValue: {} };
+    await expect(Reflect.apply(newConversation.run, newConversation, [context])).rejects.toThrow(SKIPPED_BACKLOG_MESSAGE);
+    expect(saved.get('denser_ai_new_conversation_state')).toMatchObject({ lastCreatedAt: base, seenIds: ['r0-0'] });
+  });
+
+  it('skips the backlog and moves the checkpoint to the newest conversation when more than 100 pages changed', async () => {
     const base = Date.parse('2026-11-10T00:00:00.000Z');
     const list = Array.from({ length: 100 }, (_, p) => ({
       conversations: Array.from({ length: 100 }, (_, i) => ({ id: `c${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),

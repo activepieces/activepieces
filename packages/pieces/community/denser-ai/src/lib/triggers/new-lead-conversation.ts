@@ -1,6 +1,6 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { denserAiAuth } from '../common/auth';
-import { DenserAiAuthValue, DenserAiConversation, denserAiClient } from '../common/client';
+import { DenserAiAuthValue, denserAiClient } from '../common/client';
 import { conversationOutputFields, conversationPoller, SKIPPED_BACKLOG_MESSAGE, PollConfig, PollResult, PollState } from './conversation-poller';
 
 const STATE_KEY = 'denser_ai_new_lead_conversation_state';

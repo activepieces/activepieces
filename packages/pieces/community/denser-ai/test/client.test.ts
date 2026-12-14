@@ -127,7 +127,7 @@ describe('secret handling and auth validate', () => {
     const fn = mockFetch({ status: 401, body: { success: false, error: { code: 'INVALID_API_KEY', message: 'x' } } });
     const r401 = await validate(validateArgs);
     expect(fn.mock.calls[0][0]).toBe('https://denser.ai/api/v2/conversations/api');
-    expect(JSON.parse(fn.mock.calls[0][1].body)).toMatchObject({ limit: 1, includeMessages: true });
+    expect(JSON.parse(fn.mock.calls[0][1].body)).toMatchObject({ limit: 1, includeMessages: false });
     mockFetch({ status: 403, body: { success: false, error: { code: 'CHANNEL_DISABLED', message: 'x' } } });
     const r403 = await validate(validateArgs);
     expect(r401).toMatchObject({ valid: false, error: expect.stringContaining('Invalid API key') });
