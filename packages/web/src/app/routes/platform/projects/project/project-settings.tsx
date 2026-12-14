@@ -3,7 +3,6 @@ import {
   ApEdition,
   ApFlagId,
   AppConnectionWithoutSensitiveData,
-  getConcurrentJobsLimitForCloudPlan,
   PieceSet,
   ProjectType,
   ProjectWithLimits,
@@ -45,6 +44,7 @@ import {
   WorkerGroupsLockReason,
   workerGroupsLock,
 } from '@/features/platform-admin';
+import { projectConcurrentJobs } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -65,7 +65,6 @@ import {
 } from './project-settings-form';
 
 export function ProjectSettings({ project, header }: ProjectSettingsProps) {
-  const { platform } = platformHooks.useCurrentPlatform();
   const pieceSetsQuery = pieceSetQueries.usePieceSets({
     limit: PIECE_SETS_LIMIT,
   });
@@ -73,14 +72,8 @@ export function ProjectSettings({ project, header }: ProjectSettingsProps) {
     request: { limit: 9999 },
     extraKeys: [],
   });
-  const piecesUsed = platform.plan.managePiecesEnabled;
-  const connectionsUsed = platform.plan.globalConnectionsEnabled;
-  const failed =
-    (piecesUsed && pieceSetsQuery.isError) ||
-    (connectionsUsed && connectionsQuery.isError);
-  const waiting =
-    (piecesUsed && pieceSetsQuery.isLoading) ||
-    (connectionsUsed && connectionsQuery.isLoading);
+  const failed = pieceSetsQuery.isError || connectionsQuery.isError;
+  const waiting = pieceSetsQuery.isLoading || connectionsQuery.isLoading;
 
   if (failed || waiting) {
     return (
@@ -146,20 +139,10 @@ function ProjectSettingsForm({
   const { platform } = platformHooks.useCurrentPlatform();
   const queryClient = useQueryClient();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const { data: isRateLimiterEnabled } = flagsHooks.useFlag<boolean>(
-    ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
-  );
-  const { data: defaultConcurrentJobsLimit } = flagsHooks.useFlag<number>(
-    ApFlagId.DEFAULT_CONCURRENT_JOBS_LIMIT,
-  );
+  const concurrentJobs = projectConcurrentJobs.useSetting();
   const { data: workerGroupsOverview } = workerGroupsQueries.useOverview();
   const { plan } = platform;
   const isTeam = project.type === ProjectType.TEAM;
-  const isCloud = edition === ApEdition.CLOUD;
-  const planConcurrentJobsLimit = getConcurrentJobsLimitForCloudPlan(plan.plan);
-  const concurrentJobsDefault = isCloud
-    ? planConcurrentJobsLimit
-    : defaultConcurrentJobsLimit;
   const workersLock = workerGroupsLock.reason({ edition, plan });
   const workersLocked = workersLock === WorkerGroupsLockReason.NOT_IN_PLAN;
   const isDefaultProject =
@@ -256,10 +239,12 @@ function ProjectSettingsForm({
           {header}
           <SettingsPanel title={t('General')} flush>
             <PlanLockLine
-              line={generalLockLine({
-                embedding: !plan.embeddingEnabled,
-                environments: !plan.environmentsEnabled,
-              })}
+              locked={[!plan.embeddingEnabled, !plan.environmentsEnabled]}
+              lines={[
+                t("External IDs and sensitive projects aren't in your plan."),
+                t("External IDs aren't in your plan."),
+                t("Sensitive projects aren't in your plan."),
+              ]}
             />
             <FieldRow
               name="displayName"
@@ -323,10 +308,12 @@ function ProjectSettingsForm({
 
           <SettingsPanel title={t('Pieces and runs')} flush>
             <PlanLockLine
-              line={piecesLockLine({
-                pieces: !plan.managePiecesEnabled,
-                workers: workersLocked,
-              })}
+              locked={[!plan.managePiecesEnabled, workersLocked]}
+              lines={[
+                t("Piece sets and worker groups aren't in your plan."),
+                t("Piece sets aren't in your plan."),
+                t("Worker groups aren't in your plan."),
+              ]}
             />
             <FieldRow
               name="pieceSetId"
@@ -381,39 +368,20 @@ function ProjectSettingsForm({
                 }
               />
             )}
-            {workersLock !== null && (
+            {concurrentJobs.shown && (
               <FieldRow
                 name="maxConcurrentJobs"
                 title={t('Max concurrent jobs')}
-                description={
-                  isRateLimiterEnabled === false
-                    ? t(
-                        'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
-                      )
-                    : isCloud
-                    ? t(
-                        'Maximum number of flows that can run at the same time for this project, up to the {value} allowed by your plan',
-                        { value: planConcurrentJobsLimit },
-                      )
-                    : t(
-                        'Maximum number of flows that can run at the same time for this project',
-                      )
-                }
+                description={concurrentJobs.description}
                 rules={{ validate: projectSettingsForm.validateWholeNumber }}
                 render={(field, fieldState) => (
                   <NumberInput
                     field={field}
                     invalid={fieldState.invalid}
                     label={t('Max concurrent jobs')}
-                    placeholder={
-                      concurrentJobsDefault
-                        ? t('Default ({value})', {
-                            value: concurrentJobsDefault,
-                          })
-                        : t('Default')
-                    }
-                    max={isCloud ? planConcurrentJobsLimit : null}
-                    disabled={isRateLimiterEnabled === false}
+                    placeholder={concurrentJobs.placeholder}
+                    max={concurrentJobs.max}
+                    disabled={concurrentJobs.disabled}
                   />
                 )}
               />
@@ -545,11 +513,17 @@ function SwitchRow({
 }
 
 function Description({ children }: { children: ReactNode }) {
-  return <span className="block max-w-md">{children}</span>;
+  return <span className="block max-w-md text-pretty">{children}</span>;
 }
 
-function PlanLockLine({ line }: { line: string | null }) {
-  if (line === null) {
+function PlanLockLine({
+  locked: [first, second],
+  lines: [both, onlyFirst, onlySecond],
+}: {
+  locked: [boolean, boolean];
+  lines: [string, string, string];
+}) {
+  if (!first && !second) {
     return null;
   }
   return (
@@ -558,7 +532,9 @@ function PlanLockLine({ line }: { line: string | null }) {
       className="flex items-center gap-2 bg-gray-2 px-5 py-3 text-sm text-gray-11"
     >
       <Lock className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1">{line}</span>
+      <span className="min-w-0 flex-1">
+        {first && second ? both : first ? onlyFirst : onlySecond}
+      </span>
       <SelfServeTrialSalesLink
         locationInWebApp={SalesLinkLocationInWebApp.LOCKED_FEATURE}
         variant="link"
@@ -567,38 +543,6 @@ function PlanLockLine({ line }: { line: string | null }) {
       />
     </div>
   );
-}
-
-function generalLockLine({
-  embedding,
-  environments,
-}: {
-  embedding: boolean;
-  environments: boolean;
-}): string | null {
-  if (embedding && environments) {
-    return t("External IDs and sensitive projects aren't in your plan.");
-  }
-  if (embedding) {
-    return t("External IDs aren't in your plan.");
-  }
-  return environments ? t("Sensitive projects aren't in your plan.") : null;
-}
-
-function piecesLockLine({
-  pieces,
-  workers,
-}: {
-  pieces: boolean;
-  workers: boolean;
-}): string | null {
-  if (pieces && workers) {
-    return t("Piece sets and worker groups aren't in your plan.");
-  }
-  if (pieces) {
-    return t("Piece sets aren't in your plan.");
-  }
-  return workers ? t("Worker groups aren't in your plan.") : null;
 }
 
 function NumberInput({

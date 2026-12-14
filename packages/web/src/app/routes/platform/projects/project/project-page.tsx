@@ -1,6 +1,6 @@
 import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ArrowUpRight, SearchX } from 'lucide-react';
+import { ArrowUpRight, SearchX, User } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import {
@@ -81,8 +81,8 @@ export function PlatformProjectPage() {
         <AdminPage>
           <AdminPageHeader
             back={back}
-            title={<Skeleton className="h-8 w-72" />}
-            description={<Skeleton className="h-4 w-56" />}
+            title={<Skeleton className="h-8 w-72 bg-gray-4" />}
+            description={<Skeleton className="h-4 w-56 bg-gray-4" />}
           >
             <OpenProjectButton projectId={null} />
           </AdminPageHeader>
@@ -120,11 +120,17 @@ export function PlatformProjectPage() {
 function ProjectTitle({ project }: { project: ProjectWithLimits }) {
   return (
     <div className="flex min-w-0 max-w-full items-center gap-2.5">
-      <ProjectBadge
-        name={project.displayName}
-        color={project.icon.color}
-        size="lg"
-      />
+      {project.type === ProjectType.PERSONAL ? (
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-3 text-gray-11">
+          <User className="size-4" />
+        </span>
+      ) : (
+        <ProjectBadge
+          name={project.displayName}
+          color={project.icon.color}
+          size="lg"
+        />
+      )}
       <TextWithTooltip tooltipMessage={project.displayName}>
         <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-gray-12">
           {project.displayName}
