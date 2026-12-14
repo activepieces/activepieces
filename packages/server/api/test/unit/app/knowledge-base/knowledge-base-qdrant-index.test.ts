@@ -45,6 +45,7 @@ vi.mock('../../../../src/app/helper/system/system', () => ({
     system: {
         get: () => undefined,
         getOrThrow: () => 'http://qdrant:6333',
+        getNumber: () => null,
         globalLogger: () => silentLog(),
     },
 }))

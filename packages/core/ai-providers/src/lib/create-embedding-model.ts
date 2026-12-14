@@ -11,24 +11,25 @@ import { buildOpenAICompatibleHeaders } from './create-language-model'
 import { litellm } from './litellm'
 
 export function createEmbeddingModel({ credentials, modelId, options = {} }: CreateEmbeddingModelParams): ProviderEmbeddingModel | undefined {
+    const dimensions = options.dimensions ?? EMBEDDING_DIMENSIONS
     const observed = spreadIfDefined('fetch', observedProviderFetch(options.onOutcome))
     switch (credentials.provider) {
         case AIProviderName.OPENAI:
-            return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...observed }).embeddingModel(modelId), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
+            return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...observed }).embeddingModel(modelId), providerOptions: openaiEmbeddingProviderOptions(dimensions) }
         case AIProviderName.GOOGLE:
             return { model: createGoogleGenerativeAI({ apiKey: credentials.auth.apiKey, ...observed }).textEmbeddingModel(modelId), providerOptions: {} }
         case AIProviderName.AZURE: {
             const { resourceName, apiVersion } = credentials.config
             return {
                 model: createAzure({ resourceName: resourceName ?? '', apiKey: credentials.auth.apiKey, ...spreadIfDefined('apiVersion', apiVersion), ...observed }).embeddingModel(modelId),
-                providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS,
+                providerOptions: openaiEmbeddingProviderOptions(dimensions),
             }
         }
         case AIProviderName.ACTIVEPIECES:
         case AIProviderName.OPENROUTER:
             return {
                 model: createOpenRouter({ apiKey: credentials.auth.apiKey, ...observed }).textEmbeddingModel(modelId, EMBEDDING_REPORTS_WHAT_IT_COST),
-                providerOptions: OPENROUTER_EMBEDDING_PROVIDER_OPTIONS,
+                providerOptions: openrouterEmbeddingProviderOptions(dimensions),
             }
         case AIProviderName.CUSTOM: {
             const { apiKey } = credentials.auth
@@ -45,7 +46,7 @@ export function createEmbeddingModel({ credentials, modelId, options = {} }: Cre
             return { model: litellm.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders }), providerOptions: {} }
         case AIProviderName.CLOUDFLARE_GATEWAY: {
             const model = createCloudflareGatewayEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome })
-            return isNil(model) ? undefined : { model, providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
+            return isNil(model) ? undefined : { model, providerOptions: openaiEmbeddingProviderOptions(dimensions) }
         }
         case AIProviderName.ANTHROPIC:
         case AIProviderName.BEDROCK:
@@ -68,19 +69,19 @@ export function createEmbeddingModel({ credentials, modelId, options = {} }: Cre
     }
 }
 
+function openaiEmbeddingProviderOptions(dimensions: number): SharedV3ProviderOptions {
+    return { openai: { dimensions } }
+}
+
+function openrouterEmbeddingProviderOptions(dimensions: number): SharedV3ProviderOptions {
+    return { openrouter: { dimensions }, openai: { dimensions } }
+}
+
 const AUTHORIZATION_HEADER = 'authorization'
 const EMBEDDING_REPORTS_WHAT_IT_COST = { extraBody: { usage: { include: true } } } as const
 
 export const EMBEDDING_DIMENSIONS = 768
 
-const OPENAI_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
-}
-
-const OPENROUTER_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openrouter: { dimensions: EMBEDDING_DIMENSIONS },
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
-}
 
 export type ProviderEmbeddingModel = {
     model: EmbeddingModel
@@ -93,5 +94,6 @@ export type CreateEmbeddingModelParams = {
     options?: {
         onOutcome?: ProviderOutcomeReporter
         extraHeaders?: Record<string, string>
+        dimensions?: number
     }
 }

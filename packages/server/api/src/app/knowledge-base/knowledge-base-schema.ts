@@ -1,4 +1,5 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
+import { EMBEDDING_DIMENSIONS } from '@activepieces/server-utils'
 import { FastifyBaseLogger } from 'fastify'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
@@ -23,7 +24,12 @@ async function embeddingStorage(): Promise<EmbeddingStorage | null> {
     return storage
 }
 
+function embeddingDimensions(): number {
+    return system.getNumber(AppSystemProp.KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS) ?? EMBEDDING_DIMENSIONS
+}
+
 export const knowledgeBaseSchema = {
+    embeddingDimensions,
     embeddingStorage,
 
     async isAvailable(): Promise<boolean> {
@@ -45,7 +51,8 @@ export const knowledgeBaseSchema = {
             if (available && installed[0]?.installed !== true) {
                 await entityManager.query('CREATE EXTENSION IF NOT EXISTS "vector"')
             }
-            const embeddingType = available ? 'vector(768)' : 'real[]'
+            const dimensions = embeddingDimensions()
+            const embeddingType = available ? `vector(${dimensions})` : 'real[]'
             await entityManager.query(`
                 CREATE TABLE IF NOT EXISTS "knowledge_base_chunk" (
                     "id" character varying(21) NOT NULL,
@@ -64,7 +71,18 @@ export const knowledgeBaseSchema = {
             `)
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_project_file" ON "knowledge_base_chunk" ("projectId", "knowledgeBaseFileId")')
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_content_fts" ON "knowledge_base_chunk" USING gin (to_tsvector(\'simple\', "content"))')
-            if (available && !isPGlite) {
+            const [column]: { udtName: string, typmod: number }[] = await entityManager.query(
+                'SELECT t.typname AS "udtName", a.atttypmod AS typmod FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid WHERE a.attrelid = \'knowledge_base_chunk\'::regclass AND a.attname = \'embedding\'',
+            )
+            if (column?.udtName === 'vector' && column.typmod !== dimensions) {
+                log.warn({ fromDimensions: column.typmod, toDimensions: dimensions }, '[knowledgeBaseSchema] The knowledge base embedding size changed; clearing stored embeddings so they are embedded again')
+                await entityManager.query('DROP INDEX IF EXISTS "idx_kb_chunk_embedding"')
+                await entityManager.query(`ALTER TABLE "knowledge_base_chunk" ALTER COLUMN "embedding" TYPE vector(${dimensions}) USING NULL`)
+            }
+            if (column?.udtName === '_float4') {
+                await entityManager.query('UPDATE "knowledge_base_chunk" SET "embedding" = NULL WHERE "embedding" IS NOT NULL AND array_length("embedding", 1) <> $1', [dimensions])
+            }
+            if (column?.udtName === 'vector' && !isPGlite && dimensions <= HNSW_MAX_DIMENSIONS) {
                 await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_embedding" ON "knowledge_base_chunk" USING hnsw ("embedding" vector_cosine_ops)')
             }
         }))
@@ -74,6 +92,8 @@ export const knowledgeBaseSchema = {
         }
     },
 }
+
+const HNSW_MAX_DIMENSIONS = 2000
 
 export enum EmbeddingStorage {
     VECTOR = 'VECTOR',

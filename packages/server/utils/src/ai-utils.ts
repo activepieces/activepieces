@@ -294,23 +294,28 @@ function createModelForImages({ credentials, modelId, flowStep, adminChosenImage
 }
 
 function toStorageEmbedding(embedding: number[]): number[] {
-    if (embedding.length < EMBEDDING_DIMENSIONS) {
-        throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${EMBEDDING_DIMENSIONS} a knowledge base stores`)
+    return fitEmbedding({ embedding, dimensions: EMBEDDING_DIMENSIONS })
+}
+
+function fitEmbedding({ embedding, dimensions }: { embedding: number[], dimensions: number }): number[] {
+    if (embedding.length < dimensions) {
+        throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${dimensions} a knowledge base stores`)
     }
-    const truncated = embedding.slice(0, EMBEDDING_DIMENSIONS)
+    const truncated = embedding.slice(0, dimensions)
     const magnitude = Math.sqrt(truncated.reduce((sum, value) => sum + value * value, 0))
     return magnitude === 0 ? truncated : truncated.map((value) => value / magnitude)
 }
 
-function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId }: {
+function createEmbeddingModel({ credentials, modelId, billing, platformId, providerConfigId, dimensions }: {
     credentials: AiProviderCredentials
     modelId: string
     billing: ActivepiecesAiBilling | null
     platformId?: string
     providerConfigId?: string
+    dimensions?: number
 }): ProviderEmbeddingModel {
     const onOutcome = keyHealthReporterFor({ platformId, providerConfigId })
-    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome) } })
+    const built = createProviderEmbeddingModel({ credentials, modelId, options: { ...spreadIfDefined('onOutcome', onOutcome), ...spreadIfDefined('dimensions', dimensions) } })
     if (isNil(built)) {
         throw new Error(`${credentials.provider} cannot embed with ${modelId}`)
     }
@@ -339,6 +344,7 @@ export const aiUtils = {
     createModelForImages,
     createEmbeddingModel,
     toStorageEmbedding,
+    fitEmbedding,
     supportsWebSearch,
     buildWebSearchTools,
     buildWebSearchToolsOrThrow,

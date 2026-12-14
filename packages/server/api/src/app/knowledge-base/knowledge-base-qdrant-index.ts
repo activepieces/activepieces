@@ -54,6 +54,11 @@ function startBackfill(log: FastifyBaseLogger): void {
         })
 }
 
+function collectionName(): string {
+    const dimensions = knowledgeBaseSchema.embeddingDimensions()
+    return dimensions === EMBEDDING_DIMENSIONS ? COLLECTION_PREFIX : `${COLLECTION_PREFIX}_${dimensions}`
+}
+
 function apiKeyHeader(apiKey: string | undefined): Record<string, string> {
     return isNil(apiKey) ? {} : { 'api-key': apiKey }
 }
@@ -67,20 +72,20 @@ function ensureCollection(): Promise<void> {
 }
 
 async function prepareCollection(): Promise<void> {
-    const { data } = await qdrant().get<QdrantResponse<{ exists: boolean }>>(`/collections/${COLLECTION}/exists`)
+    const { data } = await qdrant().get<QdrantResponse<{ exists: boolean }>>(`/collections/${collectionName()}/exists`)
     if (!data.result.exists) {
-        const { error } = await tryCatch(() => qdrant().put(`/collections/${COLLECTION}`, { vectors: { size: EMBEDDING_DIMENSIONS, distance: 'Cosine' } }))
+        const { error } = await tryCatch(() => qdrant().put(`/collections/${collectionName()}`, { vectors: { size: knowledgeBaseSchema.embeddingDimensions(), distance: 'Cosine' } }))
         if (!isNil(error) && !(isAxiosError(error) && error.response?.status === CONFLICT)) {
             throw error
         }
     }
-    await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
-    await qdrant().put(`/collections/${COLLECTION}/index?wait=true`, { field_name: 'knowledgeBaseFileId', field_schema: 'keyword' })
+    await qdrant().put(`/collections/${collectionName()}/index?wait=true`, { field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
+    await qdrant().put(`/collections/${collectionName()}/index?wait=true`, { field_name: 'knowledgeBaseFileId', field_schema: 'keyword' })
 }
 
 async function isBackfilled(): Promise<boolean> {
     if (!backfilled) {
-        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${COLLECTION}`)
+        const { data } = await qdrant().get<QdrantResponse<{ config: { metadata?: { backfilled?: boolean } } }>>(`/collections/${collectionName()}`)
         backfilled = data.result.config.metadata?.backfilled === true
     }
     return backfilled
@@ -104,7 +109,7 @@ async function backfill(log: FastifyBaseLogger): Promise<void> {
             for (const { projectId, knowledgeBaseFileId } of files) {
                 await pushFile({ projectId, knowledgeBaseFileId })
             }
-            await qdrant().patch(`/collections/${COLLECTION}`, { metadata: { backfilled: true } })
+            await qdrant().patch(`/collections/${collectionName()}`, { metadata: { backfilled: true } })
             backfilled = true
             log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfill] Copied existing knowledge base embeddings into Qdrant')
         },
@@ -159,10 +164,10 @@ async function pushFile({ projectId, knowledgeBaseFileId }: IndexedFile): Promis
         payload: { projectId, knowledgeBaseFileId, chunkId: chunk.id, embeddedWith: chunk.embeddedWith, metadata: chunk.metadata ?? {} },
     }))
     for (let start = 0; start < points.length; start += UPSERT_BATCH_SIZE) {
-        await qdrant().put(`/collections/${COLLECTION}/points?wait=true`, { points: points.slice(start, start + UPSERT_BATCH_SIZE) })
+        await qdrant().put(`/collections/${collectionName()}/points?wait=true`, { points: points.slice(start, start + UPSERT_BATCH_SIZE) })
     }
     const filter = fileFilter({ projectId, knowledgeBaseFileIds: [knowledgeBaseFileId] })
-    await qdrant().post(`/collections/${COLLECTION}/points/delete?wait=true`, {
+    await qdrant().post(`/collections/${collectionName()}/points/delete?wait=true`, {
         filter: { ...filter, must_not: [{ has_id: points.map((point) => point.id) }] },
     })
 }
@@ -221,7 +226,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
 
     async deleteFile({ projectId, knowledgeBaseFileId }) {
         await ensureCollection()
-        await qdrant().post(`/collections/${COLLECTION}/points/delete?wait=true`, {
+        await qdrant().post(`/collections/${collectionName()}/points/delete?wait=true`, {
             filter: fileFilter({ projectId, knowledgeBaseFileIds: [knowledgeBaseFileId] }),
         })
     },
@@ -235,7 +240,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
             return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter })
         }
         const filter = fileFilter({ projectId, knowledgeBaseFileIds })
-        const { data } = await qdrant().post<QdrantResponse<{ points: QdrantScoredPoint[] }>>(`/collections/${COLLECTION}/points/query`, {
+        const { data } = await qdrant().post<QdrantResponse<{ points: QdrantScoredPoint[] }>>(`/collections/${collectionName()}/points/query`, {
             query: queryEmbedding,
             filter: { must: [...filter.must, ...embeddedWithFilter(embeddedWith), ...metadataConditions(metadataFilter)] },
             limit,
@@ -257,7 +262,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
     },
 }
 
-const COLLECTION = 'activepieces_knowledge_base_chunks'
+const COLLECTION_PREFIX = 'activepieces_knowledge_base_chunks'
 const UPSERT_BATCH_SIZE = 100
 const REQUEST_TIMEOUT_MS = 30_000
 const BACKFILL_LOCK_KEY = 'knowledge_base_qdrant_backfill'

@@ -265,7 +265,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     await toolSearchReindexJob(app.log).scheduleRecurringReconcile()
     knowledgeBaseReembedJob(app.log).register()
     await knowledgeBaseVectorOutboxJob.register(app.log)
-    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).adoptUnstampedChunks(), app.log)
+    rejectedPromiseHandler(knowledgeBaseReembedJob(app.log).enqueueChunksToEmbed(), app.log)
     await pieceMetadataService(app.log).setup()
     await app.register(pieceModule)
     await app.register(collaborativeModule)

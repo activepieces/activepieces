@@ -370,6 +370,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     [AppSystemProp.QDRANT_API_KEY]: stringValidator,
     [AppSystemProp.KNOWLEDGE_BASE_CHUNK_SIZE]: envValidators.integer({ min: 200, max: 20_000 }),
     [AppSystemProp.KNOWLEDGE_BASE_CHUNK_OVERLAP]: envValidators.integer({ min: 0, max: 10_000 }),
+    [AppSystemProp.KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS]: envValidators.integer({ min: 64, max: 4096 }),
 
     // evlog sampling / slow-event threshold
     [AppSystemProp.LOG_SAMPLE_RATE_INFO]: envValidators.integer({ min: 0, max: 100 }),

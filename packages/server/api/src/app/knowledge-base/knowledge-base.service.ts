@@ -223,7 +223,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             })
         }
         const { credentials, modelId } = source
-        const built = aiUtils.createEmbeddingModel({ credentials, modelId, platformId, providerConfigId: credentials.configId, billing })
+        const built = aiUtils.createEmbeddingModel({ credentials, modelId, platformId, providerConfigId: credentials.configId, billing, dimensions: knowledgeBaseSchema.embeddingDimensions() })
         return { ...built, embeddedWith: embeddedWithOf({ configId: credentials.configId, modelId }) }
     },
 
@@ -254,7 +254,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         const { model, providerOptions } = params
         return async (texts) => {
             const { embeddings } = await embedMany({ model, values: texts, providerOptions })
-            return embeddings.map((embedding) => aiUtils.toStorageEmbedding(embedding))
+            return embeddings.map((embedding) => aiUtils.fitEmbedding({ embedding, dimensions: knowledgeBaseSchema.embeddingDimensions() }))
         }
     },
 

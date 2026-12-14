@@ -33,14 +33,14 @@ export const knowledgeBaseReembedJob = (log: FastifyBaseLogger) => ({
         })
     },
 
-    async adoptUnstampedChunks(): Promise<void> {
+    async enqueueChunksToEmbed(): Promise<void> {
         if (!await knowledgeBaseSchema.isAvailable()) {
             return
         }
         const platforms: { platformId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT p."platformId" FROM knowledge_base_chunk kbc
              JOIN project p ON p.id = kbc."projectId"
-             WHERE kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
+             WHERE kbc.embedding IS NULL OR kbc."embeddedWith" IS NULL`,
         )
         for (const { platformId } of platforms) {
             await this.enqueue({ platformId })
