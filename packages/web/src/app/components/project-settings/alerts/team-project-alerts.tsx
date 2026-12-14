@@ -69,7 +69,7 @@ export const TeamProjectAlerts = () => {
             <LoadingSpinner className="size-5" />
           </div>
         )}
-        {alertsError && (
+        {alertsError && !alertsData && (
           <DataFetchErrorState
             entity={t('alert emails')}
             onRetry={refetch}

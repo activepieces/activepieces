@@ -39,7 +39,6 @@ import { projectRoleQueries } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { userHooks } from '@/hooks/user-hooks';
 import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
@@ -51,16 +50,17 @@ import { useMemberListCache } from './use-member-rows';
 export const MemberRow = ({
   row,
   refetch,
+  isMobile,
 }: {
   row: MemberRowData;
   refetch: () => void;
+  isMobile: boolean;
 }) => {
-  const isMobile = useIsMobile();
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const roleChange = useRoleChange(row);
   const canRemove = useCanRemove(row);
-  const opensSheet = isMobile && (roleChange.canChange || canRemove);
+  const opensSheet = isMobile && roleChange.canChange;
   return (
     <div
       role="row"
@@ -84,15 +84,16 @@ export const MemberRow = ({
           <RoleCell row={row} roleChange={roleChange} />
         </div>
       )}
-      {!isMobile && (
+      {(!isMobile || (!opensSheet && canRemove)) && (
         <div
           role="cell"
-          className="flex size-8 shrink-0 items-center justify-center"
+          className="flex size-8 shrink-0 items-center justify-center max-md:size-11"
         >
           {canRemove && (
             <Button
               variant="ghost"
               size="icon-sm"
+              className="max-md:size-11"
               aria-label={t('Remove')}
               data-testid="project-member-remove"
               onClick={() => setIsConfirmOpen(true)}
@@ -155,7 +156,7 @@ const MemberSheet = ({
             <Button
               key={role.id}
               variant="ghost"
-              className="h-12 justify-between px-3 text-base font-normal"
+              className="h-12 justify-between px-3 text-base font-normal has-[>svg]:px-3"
               disabled={roleChange.isPending}
               onClick={() => {
                 if (role.name !== roleNameOf(row)) {
@@ -171,7 +172,7 @@ const MemberSheet = ({
         {canRemove && (
           <Button
             variant="ghost"
-            className="h-12 justify-start gap-3 px-3 text-base font-normal"
+            className="h-12 justify-start gap-3 px-3 text-base font-normal has-[>svg]:px-3"
             onClick={onRemove}
           >
             <Trash2 className="size-4 text-gray-11" />
@@ -196,7 +197,9 @@ export const MembersListHeader = () => (
     <div role="columnheader" className="w-42 shrink-0 pl-3">
       {t('Role')}
     </div>
-    <div role="columnheader" className="w-8 shrink-0" />
+    <div role="columnheader" className="w-8 shrink-0">
+      <span className="sr-only">{t('Actions')}</span>
+    </div>
   </div>
 );
 
