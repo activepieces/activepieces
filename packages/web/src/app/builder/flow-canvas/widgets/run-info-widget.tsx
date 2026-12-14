@@ -8,6 +8,7 @@ import {
 import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
 import { ArrowRight, Info, Magnet } from 'lucide-react';
+import { useMemo } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -91,6 +92,13 @@ const RunInfoWidget = () => {
   const { data: logSizeLimit } = flagsHooks.useFlag<number>(
     ApFlagId.FLOW_RUN_LOG_SIZE_LIMIT_MB,
   );
+  const failedIterations = useMemo(
+    () =>
+      run?.steps && !isFailedState(run.status)
+        ? flowRunUtils.countFailedIterations(run.steps)
+        : 0,
+    [run],
+  );
   if (!run) {
     return null;
   }
@@ -99,10 +107,6 @@ const RunInfoWidget = () => {
     status: run.status,
     ignoreInternalError: false,
   });
-  const failedIterations =
-    run.steps && !isFailedState(run.status)
-      ? flowRunUtils.countFailedIterations(run.steps)
-      : 0;
   return (
     <LargeWidgetWrapper
       containerClassName={cn(
@@ -167,13 +171,9 @@ const RunInfoWidget = () => {
           )}
         </div>
         {failedIterations > 0 && (
-          <span className="ms-1.5 me-auto text-sm text-danger-11 @max-[720px]:ms-7">
-            <span className="text-gray-12 @max-[720px]:hidden">·&nbsp;</span>
-            {t(
-              '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
-              { count: failedIterations },
-            )}
-          </span>
+          <div className="ms-3 me-auto flex items-center text-sm @max-[720px]:ms-7">
+            <FailedIterationsButton count={failedIterations} />
+          </div>
         )}
 
         <div className="flex items-center gap-2">
@@ -225,6 +225,42 @@ const ResumeLiveFollowButton = ({
       <Magnet className="size-4" />
       {t('Follow run updates')}
     </Button>
+  );
+};
+
+const FailedIterationsButton = ({ count }: { count: number }) => {
+  const [run, setLoopIndex, selectStepByName] = useBuilderStateContext(
+    (state) => [state.run, state.setLoopIndex, state.selectStepByName],
+  );
+  const { fitView } = useReactFlow();
+  const handleClick = () => {
+    const failure = flowRunUtils.findFirstFailure(run?.steps ?? {});
+    if (!failure) {
+      return;
+    }
+    const [outerLoop, ...innerLoops] = Object.entries(failure.loopsIndexes);
+    if (outerLoop) {
+      setLoopIndex({
+        stepName: outerLoop[0],
+        index: outerLoop[1],
+        steps: run?.steps ?? {},
+        childLoopsIndexes: Object.fromEntries(innerLoops),
+      });
+    }
+    selectStepByName(failure.stepName);
+    fitView(flowCanvasUtils.createFocusStepInGraphParams(failure.stepName));
+  };
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className="rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
+    >
+      {t(
+        '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
+        { count },
+      )}
+    </button>
   );
 };
 

@@ -133,18 +133,20 @@ export const flowRunUtils = {
     }
     return null;
   },
+  iterationHasFailure(iteration: Record<string, StepOutput>): boolean {
+    return !isNil(flowRunUtils.findFirstFailure(iteration));
+  },
   countFailedIterations(steps: Record<string, StepOutput>): number {
     return Object.values(steps).reduce((count, stepOutput) => {
       if (stepOutput.type !== FlowActionType.LOOP_ON_ITEMS) {
         return count;
       }
       const iterations = stepOutput.output?.iterations ?? [];
-      return iterations.reduce(
-        (iterationsCount, iteration) =>
-          iterationsCount +
-          (hasOwnFailedStep(iteration) ? 1 : 0) +
-          flowRunUtils.countFailedIterations(iteration),
-        count,
+      return (
+        count +
+        iterations.filter((iteration) =>
+          flowRunUtils.iterationHasFailure(iteration),
+        ).length
       );
     }, 0);
   },
@@ -260,14 +262,6 @@ export const flowRunUtils = {
     return null;
   },
 };
-
-function hasOwnFailedStep(steps: Record<string, StepOutput>): boolean {
-  return Object.values(steps).some(
-    (stepOutput) =>
-      stepOutput.type !== FlowActionType.LOOP_ON_ITEMS &&
-      stepOutput.status === StepOutputStatus.FAILED,
-  );
-}
 
 type StepFailure = {
   stepName: string;

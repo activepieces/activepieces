@@ -1,4 +1,4 @@
-import { Node, useReactFlow } from '@xyflow/react';
+import { useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
 import { useBuilderStateContext } from '../../builder-hooks';
@@ -101,29 +101,36 @@ const useFitToView = ({
   const adjustViewportForSelectedStep = (stepId: string) => {
     const node = getNode(stepId);
     if (!node) return;
-
     const viewport = getViewport();
-
-    const canvas = {
-      height: canvasHeight / viewport.zoom,
-      width: canvasWidth / viewport.zoom,
+    const stepSize = flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation];
+    const delta = {
+      x: distanceIntoView({
+        start: node.position.x * viewport.zoom + viewport.x,
+        size: (node.measured?.width ?? stepSize.width) * viewport.zoom,
+        viewSize: canvasWidth,
+        margin: SIDE_MARGIN,
+      }),
+      y: distanceIntoView({
+        start: node.position.y * viewport.zoom + viewport.y,
+        size: (node.measured?.height ?? stepSize.height) * viewport.zoom,
+        viewSize: canvasHeight,
+        margin: verticalPaddingOnFitView,
+      }),
     };
-
-    const nodePositionInRelationToCanvas = calculateNodePositionInCanvas(
-      canvasWidth,
-      node,
-      viewport.zoom,
-    );
-
-    if (isNodeOutOfView(nodePositionInRelationToCanvas, canvas)) {
-      const delta = calculateViewportDelta(
-        nodePositionInRelationToCanvas,
-        canvas,
-      );
-
+    const stepRight =
+      (node.position.x + (node.measured?.width ?? stepSize.width)) *
+        viewport.zoom +
+      viewport.x +
+      delta.x;
+    delta.x += distanceToRevealLoopControls({
+      shift: delta,
+      room: canvasWidth - SIDE_MARGIN - stepRight,
+      canvasHeight,
+    });
+    if (delta.x !== 0 || delta.y !== 0) {
       setViewport({
         x: viewport.x + delta.x,
-        y: viewport.y - delta.y - flowCanvasConsts.AP_NODE_SIZE.STEP.height,
+        y: viewport.y + delta.y,
         zoom: viewport.zoom,
       });
     }
@@ -142,48 +149,55 @@ const useFitToView = ({
   return { handleFitToView };
 };
 
-const calculateNodePositionInCanvas = (
-  canvasWidth: number,
-  node: Node,
-  zoom: number,
-) => ({
-  x:
-    node.position.x +
-    canvasWidth / 2 -
-    (flowCanvasConsts.AP_NODE_SIZE.STEP.width * zoom) / 2,
-  y:
-    node.position.y +
-    flowCanvasConsts.AP_NODE_SIZE.GRAPH_END_WIDGET.height +
-    verticalPaddingOnFitView * zoom,
-});
+function distanceIntoView({
+  start,
+  size,
+  viewSize,
+  margin,
+}: {
+  start: number;
+  size: number;
+  viewSize: number;
+  margin: number;
+}): number {
+  if (start < margin) {
+    return margin - start;
+  }
+  const end = start + size;
+  if (end > viewSize - margin) {
+    return Math.max(viewSize - margin - end, margin - start);
+  }
+  return 0;
+}
 
-const isNodeOutOfView = (
-  nodePosition: { x: number; y: number },
-  canvas: { width: number; height: number },
-) =>
-  nodePosition.y > canvas.height ||
-  nodePosition.x > canvas.width ||
-  nodePosition.x < 0;
+function distanceToRevealLoopControls({
+  shift,
+  room,
+  canvasHeight,
+}: {
+  shift: { x: number; y: number };
+  room: number;
+  canvasHeight: number;
+}): number {
+  const pane = document.querySelector('.react-flow')?.getBoundingClientRect();
+  if (!pane || room <= 0) {
+    return 0;
+  }
+  const lefts = Array.from(
+    document.querySelectorAll('[data-loop-control]'),
+    (control) => control.getBoundingClientRect(),
+  )
+    .filter((rect) => {
+      const top = rect.top - pane.top + shift.y;
+      return top < canvasHeight && top + rect.height > 0;
+    })
+    .map((rect) => rect.left - pane.left + shift.x);
+  if (lefts.length === 0) {
+    return 0;
+  }
+  return Math.min(Math.max(SIDE_MARGIN - Math.min(...lefts), 0), room);
+}
 
-const calculateViewportDelta = (
-  nodePosition: { x: number; y: number },
-  canvas: { width: number; height: number },
-) => ({
-  x:
-    nodePosition.x > canvas.width
-      ? -1 *
-        (nodePosition.x -
-          canvas.width +
-          flowCanvasConsts.AP_NODE_SIZE.STEP.width * 2)
-      : nodePosition.x < 0
-      ? -1 * nodePosition.x
-      : 0,
-  y:
-    nodePosition.y > canvas.height
-      ? nodePosition.y -
-        canvas.height +
-        flowCanvasConsts.AP_NODE_SIZE.STEP.height
-      : 0,
-});
+const SIDE_MARGIN = 32;
 
 export { useFitToView };

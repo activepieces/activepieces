@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {
   FlowActionType,
   GenericStepOutput,
@@ -7,6 +8,10 @@ import {
 } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
+import {
+  IterationStatus,
+  loopIterationUtils,
+} from '@/app/builder/run-details/loop-iteration-utils';
 import { flowRunUtils } from '@/features/flow-runs/utils/flow-run-utils';
 
 const email = (status: StepOutputStatus): Record<string, StepOutput> => ({
@@ -48,7 +53,34 @@ describe('flowRunUtils loop failures', () => {
     });
   });
 
-  it('counts failed iterations of the innermost loop only', () => {
-    expect(flowRunUtils.countFailedIterations(nestedRun)).toBe(3);
+  it('counts the outer loop iterations that hold a failure, as its loop control does', () => {
+    expect(flowRunUtils.countFailedIterations(nestedRun)).toBe(2);
+  });
+});
+
+describe('loopIterationUtils.groupIntoDots', () => {
+  it('groups long loops and points each dot at its first failure', () => {
+    const statuses: IterationStatus[] = Array.from(
+      { length: 1200 },
+      (_, index) =>
+        index < 1000 ? StepOutputStatus.SUCCEEDED : loopIterationUtils.NOT_RUN,
+    );
+    statuses[7] = StepOutputStatus.FAILED;
+    statuses[999] = loopIterationUtils.NOT_RUN;
+
+    const dots = loopIterationUtils.groupIntoDots({
+      statuses,
+      maxDots: 600,
+    });
+
+    expect(dots).toHaveLength(600);
+    expect(dots[3]).toEqual({
+      firstIndex: 6,
+      lastIndex: 7,
+      targetIndex: 7,
+      status: StepOutputStatus.FAILED,
+    });
+    expect(dots[499].status).toBe(loopIterationUtils.PARTLY_RUN);
+    expect(dots[500].status).toBe(loopIterationUtils.NOT_RUN);
   });
 });
