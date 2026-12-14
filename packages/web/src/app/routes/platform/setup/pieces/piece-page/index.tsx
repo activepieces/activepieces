@@ -1,3 +1,4 @@
+import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import {
   ApEdition,
   ApFlagId,
@@ -21,11 +22,10 @@ import { pieceCacheUtils, PieceIcon, piecesHooks } from '@/features/pieces';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 
-import { piecesV5Keys, piecesV5Queries } from '../pieces-v5-api';
+import { piecesV5Keys } from '../pieces-v5-api';
 
 import {
-  formatCapabilityCounts,
-  pieceCapabilityCounts,
+  pieceCapabilityUtils,
   PieceCapabilitiesSheet,
 } from './piece-capabilities-sheet';
 import { PieceConnectionsSection } from './piece-connections-section';
@@ -45,7 +45,6 @@ export function PiecePage() {
       name: pieceName,
       audience: PieceAudienceFilter.ALL,
     });
-  const { data: connectionCounts } = piecesV5Queries.useConnectionCounts();
   const [oauthOpen, setOauthOpen] = useState(false);
   const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
   const back = { label: t('Pieces'), to: '/platform/pieces' };
@@ -132,15 +131,14 @@ export function PiecePage() {
         />
         <PiecePageFactRow
           label={t('What {piece} can do', { piece: piece.displayName })}
-          value={formatCapabilityCounts(pieceCapabilityCounts(piece))}
+          value={pieceCapabilityUtils.formatCounts(
+            pieceCapabilityUtils.countCapabilities(piece),
+          )}
           onClick={() => setCapabilitiesOpen(true)}
         />
       </SettingsPanel>
       <PieceSetsSection piece={piece} />
-      <PieceConnectionsSection
-        piece={piece}
-        total={connectionCounts?.get(piece.name)?.total}
-      />
+      <PieceConnectionsSection piece={piece} />
       <PieceOAuthSheet
         piece={piece}
         open={oauthOpen}
@@ -161,7 +159,7 @@ function HowPeopleConnectRow({
   configurable,
   onOpen,
 }: {
-  piece: Parameters<typeof usePieceConnectSummary>[0];
+  piece: PieceMetadataModel;
   configurable: boolean;
   onOpen: () => void;
 }) {

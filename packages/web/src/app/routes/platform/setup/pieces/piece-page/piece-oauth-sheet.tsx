@@ -5,15 +5,23 @@ import {
   PieceMetadataModelSummary,
   PropertyType,
 } from '@activepieces/pieces-framework';
-import { ApFlagId, formErrors, OAuth2GrantType } from '@activepieces/shared';
+import {
+  ApFlagId,
+  formErrors,
+  OAuth2GrantType,
+  OAuthApp,
+  UpsertOAuth2AppRequest,
+} from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
 import { CopyToClipboardInput } from '@/components/custom/clipboard/copy-to-clipboard';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -33,51 +41,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Skeleton } from '@/components/ui/skeleton';
 import { oauthAppsMutations, oauthAppsQueries } from '@/features/connections';
 import { PieceIcon } from '@/features/pieces';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { cn } from '@/lib/utils';
-
-type AnyPiece = PieceMetadataModelSummary | PieceMetadataModel;
-
-function collectAuths(piece: AnyPiece): PieceAuthProperty[] {
-  if (isNil(piece.auth)) return [];
-  return Array.isArray(piece.auth) ? piece.auth : [piece.auth];
-}
-
-function findConfigurableOAuth(auths: PieceAuthProperty[]) {
-  return auths.find(
-    (auth) =>
-      auth.type === PropertyType.OAUTH2 &&
-      auth.grantType !== OAuth2GrantType.CLIENT_CREDENTIALS,
-  );
-}
-
-function alternativeMethodLabel(type: PropertyType): string | null {
-  switch (type) {
-    case PropertyType.SECRET_TEXT:
-      return t('an API key');
-    case PropertyType.BASIC_AUTH:
-      return t('a username and password');
-    case PropertyType.CUSTOM_AUTH:
-      return t('custom credentials');
-    default:
-      return null;
-  }
-}
-
-function standaloneMethodLabel(type: PropertyType): string {
-  switch (type) {
-    case PropertyType.SECRET_TEXT:
-      return t('With an API key');
-    case PropertyType.BASIC_AUTH:
-      return t('With a username and password');
-    case PropertyType.CUSTOM_AUTH:
-      return t('With custom credentials');
-    default:
-      return t('With custom credentials');
-  }
-}
 
 export function usePieceConnectSummary(piece: AnyPiece): {
   label: string;
@@ -102,7 +70,7 @@ export function usePieceConnectSummary(piece: AnyPiece): {
         piece: piece.displayName,
       })
     : !isNil(apps?.cloudOAuth2App)
-    ? t('Through the Activepieces app')
+    ? t('Through the default app')
     : t('Each person uses their own app');
   const alternative = auths
     .filter((auth) => auth.type !== PropertyType.OAUTH2)
@@ -152,7 +120,6 @@ export const PieceOAuthSheet = ({
           </div>
         </SheetHeader>
         <PieceOAuthEditor
-          key={open ? 'open' : 'closed'}
           piece={piece}
           disabled={disabled}
           onClose={() => onOpenChange(false)}
@@ -164,32 +131,44 @@ export const PieceOAuthSheet = ({
 
 PieceOAuthSheet.displayName = 'PieceOAuthSheet';
 
-const OAuthAppFormSchema = z
-  .object({
-    choice: z.enum(['default', 'own']),
-    clientId: z.string(),
-    clientSecret: z.string(),
-    replaceSecret: z.boolean(),
-  })
-  .superRefine((values, ctx) => {
-    if (values.choice !== 'own') return;
-    if (values.clientId.trim().length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['clientId'],
-        message: formErrors.required,
-      });
-    }
-    if (values.replaceSecret && values.clientSecret.length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['clientSecret'],
-        message: formErrors.required,
-      });
-    }
-  });
+function collectAuths(piece: AnyPiece): PieceAuthProperty[] {
+  if (isNil(piece.auth)) return [];
+  return Array.isArray(piece.auth) ? piece.auth : [piece.auth];
+}
 
-type OAuthAppFormValues = z.infer<typeof OAuthAppFormSchema>;
+function findConfigurableOAuth(auths: PieceAuthProperty[]) {
+  return auths.find(
+    (auth) =>
+      auth.type === PropertyType.OAUTH2 &&
+      auth.grantType !== OAuth2GrantType.CLIENT_CREDENTIALS,
+  );
+}
+
+function alternativeMethodLabel(type: PropertyType): string | null {
+  switch (type) {
+    case PropertyType.SECRET_TEXT:
+      return t('an API key');
+    case PropertyType.BASIC_AUTH:
+      return t('a username and password');
+    case PropertyType.CUSTOM_AUTH:
+      return t('custom credentials');
+    default:
+      return null;
+  }
+}
+
+function standaloneMethodLabel(type: PropertyType): string {
+  switch (type) {
+    case PropertyType.SECRET_TEXT:
+      return t('With an API key');
+    case PropertyType.BASIC_AUTH:
+      return t('With a username and password');
+    case PropertyType.CUSTOM_AUTH:
+      return t('With custom credentials');
+    default:
+      return t('With custom credentials');
+  }
+}
 
 function PieceOAuthEditor({
   piece,
@@ -200,29 +179,76 @@ function PieceOAuthEditor({
   disabled?: boolean;
   onClose: () => void;
 }) {
+  const { oauth2App, refetch, isLoading } =
+    oauthAppsQueries.useOAuthAppConfigured(piece.name);
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 flex-col gap-4 p-6">
+        <Skeleton className="h-36 w-full rounded-xl" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+  return (
+    <PieceOAuthForm
+      piece={piece}
+      savedApp={oauth2App ?? null}
+      refetch={refetch}
+      disabled={disabled}
+      onClose={onClose}
+    />
+  );
+}
+
+function PieceOAuthForm({
+  piece,
+  savedApp,
+  refetch,
+  disabled,
+  onClose,
+}: {
+  piece: AnyPiece;
+  savedApp: OAuthApp | null;
+  refetch: () => void;
+  disabled?: boolean;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const { data: appsMap } = oauthAppsQueries.usePiecesOAuth2AppsMap();
-  const { oauth2App, refetch } = oauthAppsQueries.useOAuthAppConfigured(
-    piece.name,
-  );
   const { data: redirectUrl } = flagsHooks.useFlag<string>(
     ApFlagId.THIRD_PARTY_AUTH_PROVIDER_REDIRECT_URL,
   );
+  const [pendingChange, setPendingChange] = useState<OAuthAppChange | null>(
+    null,
+  );
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const hasCloudApp = !isNil(appsMap?.[piece.name]?.cloudOAuth2App);
-  const hasPlatformApp = !isNil(oauth2App);
+  const savedClientId = savedApp?.clientId ?? null;
+  const schema = useMemo(
+    () => oauthAppFormSchema(savedClientId),
+    [savedClientId],
+  );
 
   const form = useForm<OAuthAppFormValues>({
-    resolver: zodResolver(OAuthAppFormSchema),
+    resolver: zodResolver(schema),
     values: {
-      choice: hasPlatformApp ? 'own' : 'default',
-      clientId: oauth2App?.clientId ?? '',
+      choice: isNil(savedApp) ? 'default' : 'own',
+      clientId: savedClientId ?? '',
       clientSecret: '',
-      replaceSecret: !hasPlatformApp,
+      replaceSecret: false,
     },
     resetOptions: { keepDirtyValues: true },
   });
-  const choice = form.watch('choice');
-  const replaceSecret = form.watch('replaceSecret');
+  const [choice, clientId, replaceSecret] = form.watch([
+    'choice',
+    'clientId',
+    'replaceSecret',
+  ]);
+  const secretNeeded = needsNewSecret({
+    savedClientId,
+    clientId,
+    replaceSecret,
+  });
 
   const invalidateOAuthQueries = () => {
     queryClient
@@ -245,30 +271,33 @@ function PieceOAuthEditor({
     oauthAppsMutations.useDeleteOAuthApp(invalidateOAuthQueries, setOpen);
   const isPending = isUpserting || isDeleting;
 
-  const onSubmit = (values: OAuthAppFormValues) => {
-    if (disabled) return;
-    if (values.choice === 'own') {
-      const clientIdChanged =
-        hasPlatformApp && values.clientId.trim() !== oauth2App.clientId;
-      if (clientIdChanged && !values.replaceSecret) {
-        form.setValue('replaceSecret', true, { shouldDirty: true });
-        form.setError('clientSecret', { message: formErrors.required });
-        return;
-      }
-      if (!values.replaceSecret) {
+  const applyChange = (change: OAuthAppChange) => {
+    switch (change.kind) {
+      case 'none':
         onClose();
         return;
-      }
-      upsert({
-        pieceName: piece.name,
-        clientId: values.clientId.trim(),
-        clientSecret: values.clientSecret,
-      });
+      case 'delete':
+        deleteApp(change.appId);
+        return;
+      case 'upsert':
+        upsert(change.request);
+        return;
+    }
+  };
+
+  const onSubmit = (values: OAuthAppFormValues) => {
+    if (disabled) return;
+    const change = planOAuthAppChange({
+      values,
+      pieceName: piece.name,
+      savedApp,
+    });
+    if (breaksExistingConnections(change)) {
+      setPendingChange(change);
+      setConfirmOpen(true);
       return;
     }
-    if (hasPlatformApp) {
-      deleteApp(oauth2App.id);
-    }
+    applyChange(change);
   };
 
   const options: {
@@ -279,9 +308,9 @@ function PieceOAuthEditor({
     hasCloudApp
       ? {
           value: 'default',
-          label: t('Activepieces app'),
+          label: t('Default app'),
           description: t(
-            'Works right away. People see "Activepieces" when signing in.',
+            "Works right away. People see the default app's name, not yours, when signing in.",
           ),
         }
       : {
@@ -300,6 +329,9 @@ function PieceOAuthEditor({
       ),
     },
   ];
+  const confirmation = isNil(pendingChange)
+    ? null
+    : confirmationCopy({ change: pendingChange, piece });
 
   return (
     <Form {...form}>
@@ -372,7 +404,7 @@ function PieceOAuthEditor({
                   </FormItem>
                 )}
               />
-              {replaceSecret ? (
+              {secretNeeded ? (
                 <FormField
                   control={form.control}
                   name="clientSecret"
@@ -387,7 +419,7 @@ function PieceOAuthEditor({
                           type="password"
                           className="font-mono"
                           disabled={disabled}
-                          autoFocus={hasPlatformApp}
+                          autoFocus={replaceSecret}
                         />
                       </FormControl>
                       <FormMessage />
@@ -459,6 +491,139 @@ function PieceOAuthEditor({
           )}
         </div>
       </form>
+      <ConfirmationDeleteDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={confirmation?.title ?? ''}
+        message={confirmation?.message ?? ''}
+        buttonText={confirmation?.buttonText}
+        isDanger
+        mutationFn={async () => {
+          if (!isNil(pendingChange)) applyChange(pendingChange);
+        }}
+      />
     </Form>
   );
 }
+
+function oauthAppFormSchema(savedClientId: string | null) {
+  return OAuthAppFormFields.superRefine((values, ctx) => {
+    if (values.choice !== 'own') return;
+    if (values.clientId.trim().length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['clientId'],
+        message: formErrors.required,
+      });
+    }
+    const secretNeeded = needsNewSecret({
+      savedClientId,
+      clientId: values.clientId,
+      replaceSecret: values.replaceSecret,
+    });
+    if (secretNeeded && values.clientSecret.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['clientSecret'],
+        message: formErrors.required,
+      });
+    }
+  });
+}
+
+function needsNewSecret({
+  savedClientId,
+  clientId,
+  replaceSecret,
+}: {
+  savedClientId: string | null;
+  clientId: string;
+  replaceSecret: boolean;
+}): boolean {
+  return (
+    isNil(savedClientId) || replaceSecret || clientId.trim() !== savedClientId
+  );
+}
+
+function planOAuthAppChange({
+  values,
+  pieceName,
+  savedApp,
+}: {
+  values: OAuthAppFormValues;
+  pieceName: string;
+  savedApp: OAuthApp | null;
+}): OAuthAppChange {
+  if (values.choice === 'default') {
+    return isNil(savedApp)
+      ? { kind: 'none' }
+      : { kind: 'delete', appId: savedApp.id };
+  }
+  const clientId = values.clientId.trim();
+  const savedClientId = savedApp?.clientId ?? null;
+  const secretNeeded = needsNewSecret({
+    savedClientId,
+    clientId,
+    replaceSecret: values.replaceSecret,
+  });
+  if (!secretNeeded) {
+    return { kind: 'none' };
+  }
+  return {
+    kind: 'upsert',
+    request: { pieceName, clientId, clientSecret: values.clientSecret },
+    replacesClientId: !isNil(savedClientId) && clientId !== savedClientId,
+  };
+}
+
+function breaksExistingConnections(change: OAuthAppChange): boolean {
+  return (
+    change.kind === 'delete' ||
+    (change.kind === 'upsert' && change.replacesClientId)
+  );
+}
+
+function confirmationCopy({
+  change,
+  piece,
+}: {
+  change: OAuthAppChange;
+  piece: AnyPiece;
+}): { title: string; message: string; buttonText: string } {
+  if (change.kind === 'delete') {
+    return {
+      title: t('Stop using your {piece} app?', { piece: piece.displayName }),
+      message: t(
+        'Your client ID and secret are deleted. Connections that use your app stop working when their access token expires, and people have to reconnect them.',
+      ),
+      buttonText: t('Stop using my app'),
+    };
+  }
+  return {
+    title: t('Change the client ID?'),
+    message: t(
+      'Connections that use the current client ID stop working when their access token expires, and people have to reconnect them.',
+    ),
+    buttonText: t('Change client ID'),
+  };
+}
+
+const OAuthAppFormFields = z.object({
+  choice: z.enum(['default', 'own']),
+  clientId: z.string(),
+  clientSecret: z.string(),
+  replaceSecret: z.boolean(),
+});
+
+type AnyPiece = PieceMetadataModelSummary | PieceMetadataModel;
+
+type OAuthAppFormValues = z.infer<typeof OAuthAppFormFields>;
+
+type OAuthAppChange =
+  | { kind: 'none' }
+  | { kind: 'delete'; appId: string }
+  | {
+      kind: 'upsert';
+      request: UpsertOAuth2AppRequest;
+      replacesClientId: boolean;
+    };
