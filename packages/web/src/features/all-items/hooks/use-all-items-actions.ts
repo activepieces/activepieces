@@ -13,8 +13,9 @@ import { useNewWindow } from '@/lib/navigation-utils';
 
 import { AllItemsEntry } from '../lib/all-items-entries';
 import { bulkUtils } from '../lib/bulk-utils';
+import { projectLook } from '../lib/project-look';
 
-import { ALL_ITEMS_KEY } from './use-all-items';
+import { ALL_ITEMS_KEY, TableItem } from './use-all-items';
 
 export function useAllItemsActions({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -99,11 +100,20 @@ export function useAllItemsActions({ onDone }: { onDone: () => void }) {
   });
 
   const exportTables = useMutation({
-    mutationFn: async (tableIds: string[]) => {
+    mutationFn: async (tables: TableItem[]) => {
       const exported = await Promise.all(
-        tableIds.map((tableId) => tablesApi.export(tableId)),
+        tables.map(({ table }) => tablesApi.export(table.id)),
       );
-      tablesUtils.exportTables(exported);
+      const names = bulkUtils.uniqueExportNames(
+        tables.map(({ table, project }) => ({
+          id: table.id,
+          name: table.name,
+          projectName: projectLook.name(project),
+        })),
+      );
+      tablesUtils.exportTables(
+        exported.map((table, index) => ({ ...table, name: names[index] })),
+      );
       return exported.length;
     },
     onSuccess: (count) =>
@@ -119,11 +129,11 @@ export function useAllItemsActions({ onDone }: { onDone: () => void }) {
     const flows = entries.flatMap((entry) =>
       entry.kind === 'flow' ? [entry.item.flow] : [],
     );
-    const tableIds = entries.flatMap((entry) =>
-      entry.kind === 'table' ? [entry.item.table.id] : [],
+    const tables = entries.flatMap((entry) =>
+      entry.kind === 'table' ? [entry.item] : [],
     );
     if (flows.length > 0) exportFlows(flows);
-    if (tableIds.length > 0) exportTables.mutate(tableIds);
+    if (tables.length > 0) exportTables.mutate(tables);
     onDone();
   };
 

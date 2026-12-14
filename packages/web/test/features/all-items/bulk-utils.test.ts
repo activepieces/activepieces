@@ -27,6 +27,41 @@ describe('bulkUtils.settleAll', () => {
   });
 });
 
+describe('bulkUtils.uniqueExportNames', () => {
+  it('keeps names that are already unique', () => {
+    expect(
+      bulkUtils.uniqueExportNames([
+        { id: 't1', name: 'Customers', projectName: 'Sales' },
+        { id: 't2', name: 'Leads', projectName: 'Sales' },
+      ]),
+    ).toEqual(['Customers', 'Leads']);
+  });
+
+  it('adds the project to names shared across projects', () => {
+    expect(
+      bulkUtils.uniqueExportNames([
+        { id: 't1', name: 'Customers', projectName: 'Sales' },
+        { id: 't2', name: 'Customers', projectName: 'Support' },
+        { id: 't3', name: 'Leads', projectName: 'Sales' },
+      ]),
+    ).toEqual(['Customers (Sales)', 'Customers (Support)', 'Leads']);
+  });
+
+  it('adds the table id when the same name repeats inside one project', () => {
+    expect(
+      bulkUtils.uniqueExportNames([
+        { id: 'abcdef123', name: 'Customers', projectName: 'Sales' },
+        { id: 'uvwxyz456', name: 'Customers', projectName: 'Sales' },
+        { id: 't3', name: 'Customers', projectName: 'Support' },
+      ]),
+    ).toEqual([
+      'Customers (Sales, abcdef123)',
+      'Customers (Sales, uvwxyz456)',
+      'Customers (Support)',
+    ]);
+  });
+});
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
