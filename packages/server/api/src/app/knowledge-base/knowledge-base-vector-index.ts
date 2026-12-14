@@ -33,7 +33,10 @@ export type VectorSearchParams = {
     queryEmbedding: number[]
     limit: number
     embeddedWith?: string
+    metadataFilter?: MetadataFilter
 }
+
+export type MetadataFilter = Record<string, string | number | boolean>
 
 export type VectorSearchHit = {
     id: string

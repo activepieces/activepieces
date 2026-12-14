@@ -11,7 +11,7 @@ import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
 import { pgvectorKnowledgeBaseIndex } from './knowledge-base-pgvector-index'
-import type { KnowledgeBaseVectorIndex, SyncFileParams, VectorSearchHit } from './knowledge-base-vector-index'
+import type { KnowledgeBaseVectorIndex, MetadataFilter, SyncFileParams, VectorSearchHit } from './knowledge-base-vector-index'
 
 let httpClient: AxiosInstance | null = null
 let collectionReady: Promise<void> | null = null
@@ -135,6 +135,12 @@ function embeddedWithFilter(embeddedWith: string | undefined): QdrantFilter[] {
     return [{ should: [{ key: 'embeddedWith', match: { value: embeddedWith } }, { is_null: { key: 'embeddedWith' } }] }]
 }
 
+function metadataConditions(metadataFilter: MetadataFilter | undefined): QdrantCondition[] {
+    return Object.entries(metadataFilter ?? {}).map(([key, value]) => typeof value === 'number' && !Number.isInteger(value)
+        ? { key: `metadata.${key}`, range: { gte: value, lte: value } }
+        : { key: `metadata.${key}`, match: { value } })
+}
+
 function parseVector(embedding: string): number[] {
     const parsed: unknown = JSON.parse(embedding)
     if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'number')) {
@@ -150,7 +156,7 @@ async function pushFile({ entityManager, projectId, knowledgeBaseFileId }: SyncF
         .where('file.id = :knowledgeBaseFileId AND file."projectId" = :projectId', { knowledgeBaseFileId, projectId })
         .getOne()
     const chunks: IndexedChunkRow[] = await entityManager.query(
-        `SELECT id, embedding::text AS embedding, "embeddedWith" FROM knowledge_base_chunk
+        `SELECT id, embedding::text AS embedding, "embeddedWith", metadata FROM knowledge_base_chunk
          WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND embedding IS NOT NULL`,
         [projectId, knowledgeBaseFileId],
     )
@@ -158,7 +164,7 @@ async function pushFile({ entityManager, projectId, knowledgeBaseFileId }: SyncF
     const points = chunks.map((chunk) => ({
         id: pointIdOf(chunk.id),
         vector: parseVector(chunk.embedding),
-        payload: { projectId, knowledgeBaseFileId, chunkId: chunk.id, embeddedWith: chunk.embeddedWith },
+        payload: { projectId, knowledgeBaseFileId, chunkId: chunk.id, embeddedWith: chunk.embeddedWith, metadata: chunk.metadata ?? {} },
     }))
     for (let start = 0; start < points.length; start += UPSERT_BATCH_SIZE) {
         await qdrant().put(`/collections/${COLLECTION}/points?wait=true`, { points: points.slice(start, start + UPSERT_BATCH_SIZE) })
@@ -207,18 +213,18 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         })
     },
 
-    async search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith }) {
+    async search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter }) {
         if (knowledgeBaseFileIds.length === 0) {
             return []
         }
         if (!backfilled) {
             startBackfill(system.globalLogger())
-            return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith })
+            return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter })
         }
         const filter = fileFilter({ projectId, knowledgeBaseFileIds })
         const { data } = await qdrant().post<QdrantResponse<{ points: QdrantScoredPoint[] }>>(`/collections/${COLLECTION}/points/query`, {
             query: queryEmbedding,
-            filter: { must: [...filter.must, ...embeddedWithFilter(embeddedWith)] },
+            filter: { must: [...filter.must, ...embeddedWithFilter(embeddedWith), ...metadataConditions(metadataFilter)] },
             limit,
             with_payload: ['chunkId'],
         })
@@ -269,6 +275,7 @@ type IndexedChunkRow = {
     id: string
     embedding: string
     embeddedWith: string | null
+    metadata: Record<string, unknown> | null
 }
 
 type StoredChunkRow = {

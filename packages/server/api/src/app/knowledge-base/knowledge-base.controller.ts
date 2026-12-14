@@ -111,6 +111,7 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
             queryEmbedding: request.body.queryEmbedding,
             limit: request.body.limit ?? 5,
             similarityThreshold: request.body.similarityThreshold,
+            metadataFilter: request.body.metadataFilter,
         })
     })
 }
@@ -293,6 +294,8 @@ const ListChunksRequest = {
     },
 }
 
+const METADATA_KEY_PATTERN = /^[A-Za-z0-9_-]+$/
+
 const SearchKnowledgeBaseRequest = {
     config: {
         security: securityAccess.project(KB_PRINCIPALS, Permission.READ_KNOWLEDGE_BASE, {
@@ -309,6 +312,7 @@ const SearchKnowledgeBaseRequest = {
             queryEmbedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
             limit: z.number().int().min(1).max(100).optional().default(5),
             similarityThreshold: z.number().min(0).max(1).optional(),
+            metadataFilter: z.record(z.string().regex(METADATA_KEY_PATTERN), z.union([z.string(), z.number(), z.boolean()])).optional(),
         }),
     },
 }

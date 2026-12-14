@@ -15,7 +15,7 @@ import { distributedLock } from '../database/redis-connections'
 import { fileService } from '../file/file.service'
 import { KnowledgeBaseChunkEntity } from './knowledge-base-chunk.entity'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
-import { knowledgeBaseVectorIndex } from './knowledge-base-vector-index'
+import { knowledgeBaseVectorIndex, MetadataFilter } from './knowledge-base-vector-index'
 
 const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
 const kbChunkRepo = repoFactory(KnowledgeBaseChunkEntity)
@@ -615,6 +615,7 @@ type SearchParams = {
     limit: number
     similarityThreshold?: number
     embeddedWith?: string
+    metadataFilter?: MetadataFilter
 }
 
 type SearchResult = {

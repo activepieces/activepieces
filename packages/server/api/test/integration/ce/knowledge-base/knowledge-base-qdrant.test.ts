@@ -51,6 +51,16 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         expect(pgvectorSearch).not.toHaveBeenCalled()
     })
 
+    it('filters on chunk metadata inside Qdrant', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'Every invoice is due in sixty days.'], metadata: [{ region: 'eu', rate: 1.5 }, { region: 'us', rate: 1.5 }] })
+
+        const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: vectorFor('invoice'), limit: 5, metadataFilter: { region: 'us', rate: 1.5 } })
+
+        expect(results.map((row) => row.content)).toEqual(['Every invoice is due in sixty days.'])
+        expect(pgvectorSearch).not.toHaveBeenCalled()
+    })
+
     it('drops the points of chunks a full restore removed', async () => {
         const ctx = await createTestContext(app)
         const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.', 'The office closes at six.', 'Parking is free.'] })
@@ -114,12 +124,12 @@ function vectorFor(text: string): number[] {
     return Array.from({ length: 768 }, (_, i) => (i === topic ? 1 : 0.01))
 }
 
-async function fileWithChunks({ ctx, contents }: { ctx: TestContext, contents: string[] }): Promise<{ id: string }> {
+async function fileWithChunks({ ctx, contents, metadata }: { ctx: TestContext, contents: string[], metadata?: Record<string, unknown>[] }): Promise<{ id: string }> {
     const service = knowledgeBaseService(app.log)
     const storedFile = createMockFile({ projectId: ctx.project.id, platformId: ctx.platform.id, data: Buffer.from('x'), type: FileType.KNOWLEDGE_BASE, compression: FileCompression.NONE, fileName: 'handbook.txt' })
     await db.save('file', storedFile)
     const file = await service.createFile({ projectId: ctx.project.id, fileId: storedFile.id, displayName: 'Handbook' })
-    await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: contents.map((content, chunkIndex) => ({ content, chunkIndex, embedding: vectorFor(content) })) })
+    await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: contents.map((content, chunkIndex) => ({ content, chunkIndex, metadata: metadata?.[chunkIndex], embedding: vectorFor(content) })) })
     return file
 }
 

@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils'
 import { databaseConnection } from '../database/database-connection'
 import type { KnowledgeBaseVectorIndex } from './knowledge-base-vector-index'
 
@@ -14,7 +15,7 @@ export const pgvectorKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         return
     },
 
-    async search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith }) {
+    async search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter }) {
         const rows: PgvectorSearchRow[] = await databaseConnection().query(
             `SELECT kbc.id, kbc.content, kbc.metadata, kbc."chunkIndex",
                     kbc.embedding <=> $1::vector AS distance
@@ -23,9 +24,10 @@ export const pgvectorKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
                AND kbc."knowledgeBaseFileId" = ANY($3)
                AND kbc.embedding IS NOT NULL
                AND ($5::varchar IS NULL OR kbc."embeddedWith" = $5 OR kbc."embeddedWith" IS NULL)
+               AND ($6::jsonb IS NULL OR kbc.metadata @> $6::jsonb)
              ORDER BY distance
              LIMIT $4`,
-            [`[${queryEmbedding.join(',')}]`, projectId, knowledgeBaseFileIds, limit, embeddedWith ?? null],
+            [`[${queryEmbedding.join(',')}]`, projectId, knowledgeBaseFileIds, limit, embeddedWith ?? null, isNil(metadataFilter) ? null : JSON.stringify(metadataFilter)],
         )
         return rows.map((row) => ({
             id: row.id,
