@@ -238,6 +238,11 @@ export const youtubeUpdateVideoMetadataAction = createAction({
         snippet.defaultLanguage = mergedLanguage;
       }
 
+      // videos.update resets an omitted defaultAudioLanguage to en-US, so keep the current one.
+      if (current.snippet?.defaultAudioLanguage !== undefined) {
+        snippet.defaultAudioLanguage = current.snippet.defaultAudioLanguage;
+      }
+
       if (tagsMode === 'clear') {
         snippet.tags = [];
       } else if (tagsMode === 'replace') {
@@ -323,6 +328,7 @@ type VideoSnippetPayload = {
   categoryId: string;
   description?: string;
   defaultLanguage?: string;
+  defaultAudioLanguage?: string;
   tags?: string[];
 };
 
@@ -351,6 +357,7 @@ type VideoListResponse = {
       description?: string;
       categoryId?: string;
       defaultLanguage?: string;
+      defaultAudioLanguage?: string;
       tags?: string[];
     };
     status?: {
