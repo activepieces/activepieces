@@ -4,6 +4,7 @@ import { FastifyInstance } from 'fastify'
 import { transaction } from '../../../../src/app/core/db/transaction'
 import { pgvectorKnowledgeBaseIndex } from '../../../../src/app/knowledge-base/knowledge-base-pgvector-index'
 import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
+import { knowledgeBaseVectorOutbox } from '../../../../src/app/knowledge-base/knowledge-base-vector-outbox'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
 import { createMockFile, mockAndSaveAIProvider } from '../../../helpers/mocks'
@@ -99,7 +100,7 @@ describe.skipIf(QDRANT_URL === undefined)('knowledge base on Qdrant', () => {
         const file = await fileWithChunks({ ctx, contents: ['Every invoice is due in thirty days.'] })
         const [chunk] = await knowledgeBaseService(app.log).listChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id })
         await db.update('knowledge_base_chunk', chunk.id, { embeddedWith: null })
-        await transaction((entityManager) => knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+        await transaction((entityManager) => knowledgeBaseVectorOutbox.markStale({ entityManager, files: [{ projectId: ctx.project.id, knowledgeBaseFileId: file.id }] }))
         await knowledgeBaseVectorIndex().refreshFile({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, log: app.log })
 
         await knowledgeBaseService(app.log).reembedStaleChunks({ platformId: ctx.platform.id })

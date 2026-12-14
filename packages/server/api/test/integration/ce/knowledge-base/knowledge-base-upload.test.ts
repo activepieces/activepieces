@@ -5,6 +5,7 @@ import FormData from 'form-data'
 import { StatusCodes } from 'http-status-codes'
 import { transaction } from '../../../../src/app/core/db/transaction'
 import { knowledgeBaseVectorIndex } from '../../../../src/app/knowledge-base/knowledge-base-vector-index'
+import { knowledgeBaseVectorOutbox } from '../../../../src/app/knowledge-base/knowledge-base-vector-outbox'
 import { KNOWLEDGE_BASE_FILE_HAS_NO_TEXT, KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { generateMockToken } from '../../../helpers/auth'
 import { db } from '../../../helpers/db'
@@ -322,7 +323,7 @@ async function fileWithChunks({ ctx, chunks }: { ctx: TestContext, chunks: { con
     for (const row of stored) {
         await db.update('knowledge_base_chunk', row.id, { embeddedWith: chunks[row.chunkIndex].embeddedWith })
     }
-    await transaction((entityManager) => knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId: ctx.project.id, knowledgeBaseFileId: file.id }))
+    await transaction((entityManager) => knowledgeBaseVectorOutbox.markStale({ entityManager, files: [{ projectId: ctx.project.id, knowledgeBaseFileId: file.id }] }))
     await knowledgeBaseVectorIndex().refreshFile({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, log: app.log })
     return file
 }

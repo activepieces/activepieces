@@ -32,6 +32,13 @@ describe('createIndexConcurrently (postgres)', () => {
         expect(secondCall).toBe(`CREATE INDEX CONCURRENTLY "idx_foo" ON "foo" ("bar") WHERE "kind" = 'active'`)
     })
 
+    it('builds the index with the given access method', async () => {
+        const queryRunner = mockQueryRunner([], [])
+        await migrationHelpers.createIndexConcurrently({ queryRunner, name: 'idx_foo', table: 'foo', columns: 'to_tsvector(\'english\', "bar")', using: 'gin' })
+        const secondCall = (queryRunner.query as ReturnType<typeof vi.fn>).mock.calls[1][0]
+        expect(secondCall).toBe(`CREATE INDEX CONCURRENTLY "idx_foo" ON "foo" USING gin (to_tsvector('english', "bar"))`)
+    })
+
     it('supports UNIQUE indexes', async () => {
         const queryRunner = mockQueryRunner([], [])
         await migrationHelpers.createIndexConcurrently({ queryRunner, name: 'idx_foo_unique', table: 'foo', columns: '"bar"', unique: true })

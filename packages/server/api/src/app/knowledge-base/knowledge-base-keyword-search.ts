@@ -3,13 +3,14 @@ import { databaseConnection } from '../database/database-connection'
 import type { MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
 export const knowledgeBaseKeywordSearch = {
-    async search({ projectId, knowledgeBaseFileIds, queryText, queryEmbedding, limit, embeddedWith, metadataFilter }: KeywordSearchParams): Promise<VectorSearchHit[]> {
+    async search({ projectId, knowledgeBaseFileIds, queryText, queryEmbedding, limit, embeddedWith, metadataFilter }: KeywordSearchParams): Promise<KeywordSearchHit[]> {
         if (knowledgeBaseFileIds.length === 0 || queryText.trim().length === 0) {
             return []
         }
         const rows: KeywordSearchRow[] = await databaseConnection().query(
             `WITH query AS (SELECT replace(plainto_tsquery('english', $1)::text, '&', '|') AS text)
-             SELECT kbc.id, kbc.content, kbc.metadata, kbc."chunkIndex", kbc.embedding::text AS embedding
+             SELECT kbc.id, kbc.content, kbc.metadata, kbc."chunkIndex", kbc.embedding::text AS embedding,
+                    to_tsvector('english', kbc.content) @@ plainto_tsquery('english', $1) AS "matchesAllTerms"
              FROM knowledge_base_chunk kbc, query
              WHERE query.text <> ''
                AND kbc."projectId" = $2
@@ -28,6 +29,7 @@ export const knowledgeBaseKeywordSearch = {
             metadata: row.metadata,
             chunkIndex: row.chunkIndex,
             similarity: cosineSimilarity({ a: queryEmbedding, b: parseStoredEmbedding(row.embedding) }),
+            matchesAllTerms: row.matchesAllTerms,
         }))
     },
 }
@@ -61,4 +63,9 @@ type KeywordSearchRow = {
     metadata: Record<string, unknown>
     chunkIndex: number
     embedding: string
+    matchesAllTerms: boolean
+}
+
+export type KeywordSearchHit = VectorSearchHit & {
+    matchesAllTerms: boolean
 }

@@ -1,5 +1,6 @@
 import { FileCompression, FileType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import { db } from '../../../helpers/db'
 import { createMockFile } from '../../../helpers/mocks'
@@ -56,6 +57,27 @@ describe('knowledge base retrieval', () => {
         const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: topicVector(0), limit: 2, similarityThreshold: 0.5, queryText: 'What is the refund policy?' })
 
         expect(results).toEqual([])
+    })
+
+    it('keeps a chunk that shares only some words with the question below the similarity threshold', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, chunks: [
+            { content: 'Enterprise customers get a named account manager.', embedding: topicVector(3) },
+            { content: 'Refunds for enterprise customers take ten days.', embedding: topicVector(4) },
+        ] })
+
+        const results = await knowledgeBaseService(app.log).search({ projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: topicVector(0), limit: 2, similarityThreshold: 0.5, queryText: 'refund policy for enterprise customers' })
+
+        expect(results.map((row) => row.content)).toEqual([])
+    })
+
+    it.skipIf(process.env.AP_QDRANT_URL !== undefined)('records changed files in the outbox while Qdrant is off, so turning it on copies them', async () => {
+        const ctx = await createTestContext(app)
+        const file = await fileWithChunks({ ctx, chunks: [{ content: 'The office closes at six.' }] })
+
+        const outbox: { projectId: string }[] = await databaseConnection().query('SELECT "projectId" FROM knowledge_base_vector_outbox WHERE "knowledgeBaseFileId" = $1', [file.id])
+
+        expect(outbox).toEqual([{ projectId: ctx.project.id }])
     })
 })
 

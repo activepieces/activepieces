@@ -365,7 +365,6 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     // On-call
     [AppSystemProp.PAGE_ONCALL_WEBHOOK]: urlValidator,
 
-    // Knowledge base
     [AppSystemProp.QDRANT_URL]: urlValidator,
     [AppSystemProp.QDRANT_API_KEY]: stringValidator,
     [AppSystemProp.QDRANT_SCALAR_QUANTIZATION]: booleanValidator,

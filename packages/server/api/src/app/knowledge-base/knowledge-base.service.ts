@@ -18,7 +18,8 @@ import { knowledgeBaseChunker } from './knowledge-base-chunker'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
 import { knowledgeBaseKeywordSearch } from './knowledge-base-keyword-search'
 import { EmbeddingStorage, knowledgeBaseSchema } from './knowledge-base-schema'
-import { knowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
+import { IndexedFile, knowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
+import { knowledgeBaseVectorOutbox } from './knowledge-base-vector-outbox'
 
 const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
 const kbChunkRepo = repoFactory(KnowledgeBaseChunkEntity)
@@ -193,7 +194,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             for (let start = 0; start < rows.length; start += INSERT_BATCH_SIZE) {
                 await entityManager.getRepository(KnowledgeBaseChunkEntity).insert(rows.slice(start, start + INSERT_BATCH_SIZE))
             }
-            await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId: file.id })
+            await knowledgeBaseVectorOutbox.markStale({ entityManager, files: [{ projectId, knowledgeBaseFileId: file.id }] })
             return file
         }))
         if (error) {
@@ -292,7 +293,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                             [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map((embedding) => knowledgeBaseSchema.embeddingLiteral({ embedding, storage }))],
                         )
                     }
-                    await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
+                    await knowledgeBaseVectorOutbox.markStale({ entityManager, files: [{ projectId, knowledgeBaseFileId }] })
                 })
                 await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
                 return pending.length
@@ -321,31 +322,22 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             return { reembedded: 0, failed: 0 }
         }
         const current = [[...embedderByProject.keys()], [...embedderByProject.values()].map((embedder) => embedder.embeddedWith)]
-        const unstampedFiles: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
-            `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
-             WHERE kbc."projectId" = ANY($1::varchar[]) AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL`,
-            [[...embedderByProject.keys()]],
-        )
-        const stampFailures: string[] = []
-        for (const { projectId, knowledgeBaseFileId } of unstampedFiles) {
-            const embedder = embedderByProject.get(projectId)
-            if (isNil(embedder)) {
-                continue
-            }
-            const { error } = await tryCatch(() => transaction(async (entityManager) => {
-                await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
-                await entityManager.query(
-                    'UPDATE knowledge_base_chunk SET "embeddedWith" = $3 WHERE "projectId" = $1 AND "knowledgeBaseFileId" = $2 AND "embeddedWith" IS NULL AND embedding IS NOT NULL',
-                    [projectId, knowledgeBaseFileId, embedder.embeddedWith],
-                )
-                await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
-            }))
-            if (!isNil(error)) {
-                log.warn({ error, project: { id: projectId }, knowledgeBaseFile: { id: knowledgeBaseFileId } }, '[knowledgeBaseService#reembedStaleChunks] Could not stamp the file with its embedding model')
-                stampFailures.push(knowledgeBaseFileId)
-                continue
-            }
-            await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
+        const stampedFiles: IndexedFile[] = await transaction(async (entityManager) => {
+            const stamped: IndexedFile[] = await entityManager.query(
+                `WITH stamped AS (
+                    UPDATE knowledge_base_chunk AS kbc SET "embeddedWith" = current."embeddedWith"
+                    FROM unnest($1::varchar[], $2::varchar[]) AS current("projectId", "embeddedWith")
+                    WHERE kbc."projectId" = current."projectId" AND kbc."embeddedWith" IS NULL AND kbc.embedding IS NOT NULL
+                    RETURNING kbc."projectId", kbc."knowledgeBaseFileId"
+                 )
+                 SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM stamped`,
+                current,
+            )
+            await knowledgeBaseVectorOutbox.markStale({ entityManager, files: stamped })
+            return stamped
+        })
+        for (const file of stampedFiles) {
+            await refreshIndexedFile({ log, ...file })
         }
         const files: { projectId: string, knowledgeBaseFileId: string }[] = await databaseConnection().query(
             `SELECT DISTINCT kbc."projectId", kbc."knowledgeBaseFileId" FROM knowledge_base_chunk kbc
@@ -367,7 +359,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         }
         return {
             reembedded: outcomes.reduce((sum, outcome) => sum + outcome.count, 0),
-            failed: outcomes.filter((outcome) => outcome.failed).length + stampFailures.length,
+            failed: outcomes.filter((outcome) => outcome.failed).length,
         }
     },
 
@@ -384,10 +376,10 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             knowledgeBaseVectorIndex().search({ ...query, limit: candidateLimit }),
             knowledgeBaseKeywordSearch.search({ ...query, queryText, limit: candidateLimit }),
         ])
-        const keywordIds = new Set(keyword.map((hit) => hit.id))
-        return fuseByReciprocalRank({ rankings: [semantic, keyword] })
+        const exactMatchIds = new Set(keyword.filter((hit) => hit.matchesAllTerms).map((hit) => hit.id))
+        return fuseByReciprocalRank({ rankings: [semantic, keyword.map(({ matchesAllTerms: _matchesAllTerms, ...hit }) => hit)] })
             .map(({ similarity, ...hit }) => ({ ...hit, score: Math.max(0, similarity) }))
-            .filter((row) => similarityThreshold === undefined || keywordIds.has(row.id) || row.score >= similarityThreshold)
+            .filter((row) => similarityThreshold === undefined || exactMatchIds.has(row.id) || row.score >= similarityThreshold)
             .slice(0, query.limit)
     },
 
@@ -579,7 +571,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 }
                 await cleanup.execute()
             }
-            await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
+            await knowledgeBaseVectorOutbox.markStale({ entityManager, files: [{ projectId, knowledgeBaseFileId }] })
         })
         await refreshIndexedFile({ log, projectId, knowledgeBaseFileId })
     },

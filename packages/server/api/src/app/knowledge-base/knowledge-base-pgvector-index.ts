@@ -7,10 +7,6 @@ export const pgvectorKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         return
     },
 
-    async markFileStale() {
-        return
-    },
-
     async refreshFile() {
         return
     },

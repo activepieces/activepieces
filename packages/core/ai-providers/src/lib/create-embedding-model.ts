@@ -12,12 +12,13 @@ import { litellm } from './litellm'
 
 export function createEmbeddingModel({ credentials, modelId, options = {} }: CreateEmbeddingModelParams): ProviderEmbeddingModel | undefined {
     const dimensions = options.dimensions ?? EMBEDDING_DIMENSIONS
+    const resized = dimensions !== EMBEDDING_DIMENSIONS
     const observed = spreadIfDefined('fetch', observedProviderFetch(options.onOutcome))
     switch (credentials.provider) {
         case AIProviderName.OPENAI:
             return { model: createOpenAI({ apiKey: credentials.auth.apiKey, ...observed }).embeddingModel(modelId), providerOptions: openaiEmbeddingProviderOptions(dimensions) }
         case AIProviderName.GOOGLE:
-            return { model: createGoogleGenerativeAI({ apiKey: credentials.auth.apiKey, ...observed }).textEmbeddingModel(modelId), providerOptions: {} }
+            return { model: createGoogleGenerativeAI({ apiKey: credentials.auth.apiKey, ...observed }).textEmbeddingModel(modelId), providerOptions: resized ? { google: { outputDimensionality: dimensions } } : {} }
         case AIProviderName.AZURE: {
             const { resourceName, apiVersion } = credentials.config
             return {
@@ -40,10 +41,10 @@ export function createEmbeddingModel({ credentials, modelId, options = {} }: Cre
                 headers: buildOpenAICompatibleHeaders({ apiKeyHeader: apiKeyHeader ?? AUTHORIZATION_HEADER, apiKey: apiKey ?? '', defaultHeaders, extraHeaders: options.extraHeaders }),
                 ...observed,
             }).embeddingModel(modelId)
-            return { model, providerOptions: {} }
+            return { model, providerOptions: compatibleEmbeddingProviderOptions({ resized, dimensions }) }
         }
         case AIProviderName.LITELLM:
-            return { model: litellm.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders }), providerOptions: {} }
+            return { model: litellm.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders }), providerOptions: compatibleEmbeddingProviderOptions({ resized, dimensions }) }
         case AIProviderName.CLOUDFLARE_GATEWAY: {
             const model = createCloudflareGatewayEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome })
             return isNil(model) ? undefined : { model, providerOptions: openaiEmbeddingProviderOptions(dimensions) }
@@ -71,6 +72,10 @@ export function createEmbeddingModel({ credentials, modelId, options = {} }: Cre
 
 function openaiEmbeddingProviderOptions(dimensions: number): SharedV3ProviderOptions {
     return { openai: { dimensions } }
+}
+
+function compatibleEmbeddingProviderOptions({ resized, dimensions }: { resized: boolean, dimensions: number }): SharedV3ProviderOptions {
+    return resized ? { openaiCompatible: { dimensions } } : {}
 }
 
 function openrouterEmbeddingProviderOptions(dimensions: number): SharedV3ProviderOptions {

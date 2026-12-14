@@ -128,13 +128,21 @@ async function backfill(log: FastifyBaseLogger): Promise<void> {
                 'SELECT DISTINCT "projectId", "knowledgeBaseFileId" FROM knowledge_base_chunk WHERE embedding IS NOT NULL',
             )
             for (const { projectId, knowledgeBaseFileId } of files) {
-                await pushFile({ projectId, knowledgeBaseFileId })
+                await distributedLock(log).runExclusive({
+                    key: refreshLockKey(knowledgeBaseFileId),
+                    timeoutInSeconds: REFRESH_LOCK_TIMEOUT_SECONDS,
+                    fn: () => pushFile({ projectId, knowledgeBaseFileId }),
+                })
             }
             await qdrant().patch(`/collections/${collectionName()}`, { metadata: { backfillVersion: BACKFILL_VERSION } })
             backfilled = true
             log.info({ knowledgeBaseFileCount: files.length }, '[qdrantKnowledgeBaseIndex#backfill] Copied existing knowledge base embeddings into Qdrant')
         },
     })
+}
+
+function refreshLockKey(knowledgeBaseFileId: string): string {
+    return `knowledge_base_qdrant_refresh_${knowledgeBaseFileId}`
 }
 
 function pointIdOf(chunkId: string): string {
@@ -195,7 +203,7 @@ async function pushFile({ projectId, knowledgeBaseFileId }: IndexedFile): Promis
 
 async function refreshFile({ projectId, knowledgeBaseFileId, log }: IndexedFile & { log: FastifyBaseLogger }): Promise<void> {
     await distributedLock(log).runExclusive({
-        key: `knowledge_base_qdrant_refresh_${knowledgeBaseFileId}`,
+        key: refreshLockKey(knowledgeBaseFileId),
         timeoutInSeconds: REFRESH_LOCK_TIMEOUT_SECONDS,
         fn: async () => {
             const rows: { staleSince: string }[] = await databaseConnection().query(
@@ -219,14 +227,6 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         forgetCollection()
         await ensureCollection()
         startBackfill(log)
-    },
-
-    async markFileStale({ entityManager, projectId, knowledgeBaseFileId }) {
-        await entityManager.query(
-            `INSERT INTO knowledge_base_vector_outbox ("knowledgeBaseFileId", "projectId", "staleSince") VALUES ($1, $2, clock_timestamp())
-             ON CONFLICT ("knowledgeBaseFileId") DO UPDATE SET "staleSince" = clock_timestamp()`,
-            [knowledgeBaseFileId, projectId],
-        )
     },
 
     refreshFile,

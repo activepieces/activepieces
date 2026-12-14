@@ -1,5 +1,4 @@
 import { FastifyBaseLogger } from 'fastify'
-import { EntityManager } from 'typeorm'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { pgvectorKnowledgeBaseIndex } from './knowledge-base-pgvector-index'
@@ -11,15 +10,10 @@ export function knowledgeBaseVectorIndex(): KnowledgeBaseVectorIndex {
 
 export type KnowledgeBaseVectorIndex = {
     ensure(log: FastifyBaseLogger): Promise<void>
-    markFileStale(params: MarkFileStaleParams): Promise<void>
     refreshFile(params: IndexedFile & { log: FastifyBaseLogger }): Promise<void>
     refreshStaleFiles(log: FastifyBaseLogger): Promise<void>
     deleteFile(params: IndexedFile): Promise<void>
     search(params: VectorSearchParams): Promise<VectorSearchHit[]>
-}
-
-export type MarkFileStaleParams = IndexedFile & {
-    entityManager: EntityManager
 }
 
 export type IndexedFile = {

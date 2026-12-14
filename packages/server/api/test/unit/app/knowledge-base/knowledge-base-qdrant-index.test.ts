@@ -8,6 +8,7 @@ const mockEntityQuery = vi.fn()
 const mockPgvectorSearch = vi.fn()
 const mockEmbeddingStorage = vi.fn()
 const mockQuantization = vi.fn()
+const lockKeys: string[] = []
 
 const rejectionInterceptors: ((error: unknown) => unknown)[] = []
 
@@ -52,8 +53,12 @@ vi.mock('../../../../src/app/helper/system/system', () => ({
     },
 }))
 
-vi.mock('../../../../src/app/database/redis-connections', () => ({
-    distributedLock: () => ({ runExclusive: ({ fn }: { fn: () => Promise<unknown> }) => fn() }),
+vi.mock('../../../../src/app/database/redis-connections', async (importOriginal) => ({
+    ...await importOriginal<typeof import('../../../../src/app/database/redis-connections')>(),
+    distributedLock: () => ({ runExclusive: ({ key, fn }: { key: string, fn: () => Promise<unknown> }) => {
+        lockKeys.push(key)
+        return fn()
+    } }),
 }))
 
 vi.mock('../../../../src/app/knowledge-base/knowledge-base-schema', async (importOriginal) => {
@@ -106,6 +111,7 @@ beforeEach(() => {
     mockEmbeddingStorage.mockReset()
     mockEmbeddingStorage.mockResolvedValue('VECTOR')
     mockQuantization.mockReset()
+    lockKeys.length = 0
     mockQuantization.mockReturnValue(undefined)
     responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
     responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfillVersion: 2 } } } })
@@ -209,13 +215,14 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
 })
 
 describe('qdrantKnowledgeBaseIndex outbox', () => {
-    it('writes the file into the outbox inside the caller\'s transaction', async () => {
-        const index = await loadIndex()
+    it('writes the files into the outbox inside the caller\'s transaction, in one statement', async () => {
+        const { knowledgeBaseVectorOutbox } = await import('../../../../src/app/knowledge-base/knowledge-base-vector-outbox')
 
-        await index.markFileStale({ entityManager: entityManager as never, projectId: 'project-1', knowledgeBaseFileId: 'file-1' })
+        await knowledgeBaseVectorOutbox.markStale({ entityManager: entityManager as never, files: [{ projectId: 'project-1', knowledgeBaseFileId: 'file-1' }, { projectId: 'project-1', knowledgeBaseFileId: 'file-2' }] })
 
+        expect(mockEntityQuery).toHaveBeenCalledTimes(1)
         expect(mockEntityQuery.mock.calls[0][0]).toContain('INSERT INTO knowledge_base_vector_outbox')
-        expect(mockEntityQuery.mock.calls[0][1]).toEqual(['file-1', 'project-1'])
+        expect(mockEntityQuery.mock.calls[0][1]).toEqual([['file-1', 'file-2'], ['project-1', 'project-1']])
         expect(requests).toEqual([])
     })
 
@@ -316,6 +323,7 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
             `PATCH ${COLLECTION}`,
         ])
         expect(requests[1].body).toEqual({ vectors: { size: 768, distance: 'Cosine' } })
+        expect(lockKeys).toEqual(['knowledge_base_qdrant_backfill', 'knowledge_base_qdrant_refresh_file-1'])
         expect(requests[2].body).toEqual({ field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
         expect(requests.at(-1)?.body).toEqual({ metadata: { backfillVersion: 2 } })
     })

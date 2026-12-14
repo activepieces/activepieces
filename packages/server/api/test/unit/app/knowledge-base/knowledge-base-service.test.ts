@@ -72,6 +72,10 @@ vi.mock('../../../../src/app/knowledge-base/knowledge-base-vector-index', async 
     return { knowledgeBaseVectorIndex: () => pgvectorKnowledgeBaseIndex }
 })
 
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-vector-outbox', () => ({
+    knowledgeBaseVectorOutbox: { markStale: async () => undefined },
+}))
+
 vi.mock('../../../../src/app/file/file.service', () => ({
     fileService: vi.fn(() => ({
         delete: mockFileServiceDelete,

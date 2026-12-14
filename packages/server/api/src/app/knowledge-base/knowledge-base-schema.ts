@@ -5,6 +5,8 @@ import { EntityManager } from 'typeorm'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
 import { DatabaseType } from '../database/database-type'
+import { migrationHelpers } from '../database/migration-helpers'
+import { distributedLock } from '../database/redis-connections'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 
@@ -21,7 +23,7 @@ async function embeddingStorage(): Promise<EmbeddingStorage | null> {
         return storage
     }
     const { data } = await tryCatch(() => databaseConnection().query(
-        'SELECT udt_name FROM information_schema.columns WHERE table_name = $1 AND column_name = $2',
+        'SELECT udt_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2',
         ['knowledge_base_chunk', 'embedding'],
     ))
     const udtName: unknown = data?.[0]?.udt_name
@@ -108,10 +110,10 @@ export const knowledgeBaseSchema = {
             return
         }
         if (isPGlite) {
-            await databaseConnection().query(`CREATE INDEX IF NOT EXISTS "${KEYWORD_INDEX}" ON "knowledge_base_chunk" USING gin (${KEYWORD_INDEX_EXPRESSION})`)
+            await buildKeywordIndex(log)
             return
         }
-        buildKeywordIndex().catch((indexError: unknown) => {
+        buildKeywordIndex(log).catch((indexError: unknown) => {
             log.warn({ error: indexError }, '[knowledgeBaseSchema] Could not build the knowledge base keyword index yet; keyword search scans the table until it exists')
         })
     },
@@ -138,23 +140,27 @@ async function hasSuppliedEmbeddingsOfAnotherSize({ entityManager, dimensions, s
     return rows.length > 0
 }
 
-async function buildKeywordIndex(): Promise<void> {
-    const rows: { valid: boolean }[] = await databaseConnection().query(
-        'SELECT i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relname = $1 AND n.nspname = current_schema()',
-        [KEYWORD_INDEX],
-    )
-    if (rows[0]?.valid === true) {
-        return
-    }
-    if (rows[0]?.valid === false) {
-        await databaseConnection().query(`DROP INDEX CONCURRENTLY IF EXISTS "${KEYWORD_INDEX}"`)
-    }
-    await databaseConnection().query(`CREATE INDEX CONCURRENTLY IF NOT EXISTS "${KEYWORD_INDEX}" ON "knowledge_base_chunk" USING gin (${KEYWORD_INDEX_EXPRESSION})`)
+async function buildKeywordIndex(log: FastifyBaseLogger): Promise<void> {
+    await distributedLock(log).runExclusive({
+        key: KEYWORD_INDEX_LOCK_KEY,
+        timeoutInSeconds: KEYWORD_INDEX_LOCK_TIMEOUT_SECONDS,
+        fn: async () => {
+            const queryRunner = databaseConnection().createQueryRunner()
+            try {
+                await migrationHelpers.createIndexConcurrently({ queryRunner, name: KEYWORD_INDEX, table: 'knowledge_base_chunk', columns: KEYWORD_INDEX_EXPRESSION, using: 'gin' })
+            }
+            finally {
+                await queryRunner.release()
+            }
+        },
+    })
 }
 
 const HNSW_MAX_DIMENSIONS = 2000
 const SUPPLIED_EMBEDDINGS = 'supplied'
 const KEYWORD_INDEX = 'idx_kb_chunk_content_fts'
+const KEYWORD_INDEX_LOCK_KEY = 'knowledge_base_keyword_index'
+const KEYWORD_INDEX_LOCK_TIMEOUT_SECONDS = 3600
 const KEYWORD_INDEX_EXPRESSION = 'to_tsvector(\'english\', "content")'
 
 export enum EmbeddingStorage {
