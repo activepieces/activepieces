@@ -38,9 +38,14 @@ export function useOwnerOptions({
   const missingIds = selectedOwnerIds.filter(
     (id) => !loadedUsers.some((user) => user.id === id),
   );
-  const fetchedUsers = useQueries({
+  const selectedQueries = useQueries({
     queries: missingIds.map((id) => userByIdQuery(id)),
-  }).flatMap((query) => (query.data ? [query.data] : []));
+  });
+  const fetchedUsers = selectedQueries.flatMap((query) =>
+    query.data ? [query.data] : [],
+  );
+  const isResolvingSelected =
+    picker.isLoading || selectedQueries.some((query) => query.isPending);
   const knownUsers = [...loadedUsers, ...fetchedUsers];
 
   const loweredSearch = picker.search.trim().toLowerCase();
@@ -53,20 +58,14 @@ export function useOwnerOptions({
     const user = knownUsers.find((known) => known.id === id);
     return user ? [ownerOption(user)] : [];
   });
-  const pinnedOptions = [
-    ...(loweredSearch ? [] : selectedOptions),
-    ...(showCurrentUser ? [ownerOption(currentUser)] : []),
-  ].filter(
-    (option, index, all) =>
-      all.findIndex((other) => other.value === option.value) === index,
-  );
 
   return {
     options: memberUsers.map(ownerOption),
     serverSearch: {
       onSearchChange: picker.setSearch,
       selectedOptions,
-      pinnedOptions,
+      pinnedOptions: showCurrentUser ? [ownerOption(currentUser)] : [],
+      isResolvingSelected,
       listOverride: memberListOverride(picker),
       listFooter: React.createElement(MemberListFooter, { picker }),
     },

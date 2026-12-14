@@ -84,6 +84,7 @@ const ChangeOwnerDialog = ({
     onSuccess: () => {
       onOwnerChange();
       setIsDialogOpened(false);
+      setPickedOwner(null);
       toast.success(t('Flow owner has been updated'));
     },
   });
@@ -93,6 +94,7 @@ const ChangeOwnerDialog = ({
       onOpenChange={(open) => {
         setIsDialogOpened(open);
         setPickedOwner(null);
+        picker.setSearch('');
       }}
       open={isDialogOpened}
     >

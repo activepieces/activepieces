@@ -9,9 +9,9 @@ export const MemberListFooter = ({ picker }: { picker: MemberPicker }) => (
   <>
     <div ref={picker.sentinelRef} />
     {picker.isLoadingMore && <MemberListSpinner />}
-    {picker.loadMoreFailed && (
+    {(picker.loadMoreFailed || picker.refreshFailed) && (
       <DataFetchErrorState
-        entity={t('more members')}
+        entity={picker.loadMoreFailed ? t('more members') : t('members')}
         onRetry={picker.retry}
         variant="inline"
         className="justify-center px-2"

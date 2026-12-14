@@ -91,6 +91,7 @@ export const projectMembersHooks = {
         query.isLoading || (query.isPlaceholderData && query.isFetching),
       isError: isError && !query.isFetchNextPageError && !query.data,
       loadMoreFailed: query.isFetchNextPageError,
+      refreshFailed: isError && !query.isFetchNextPageError && !!query.data,
       isLoadingMore: query.isFetchingNextPage,
       retry: () => {
         const retried = query.isFetchNextPageError

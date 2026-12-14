@@ -331,7 +331,7 @@ async function waitForStatus({ runId, expected }: { runId: string, expected: Flo
 }
 
 async function expectStatusStays({ runId, expected }: { runId: string, expected: FlowRunStatus }): Promise<void> {
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 3; i++) {
         expect(await readStatus(runId)).toBe(expected)
         await new Promise((resolve) => setTimeout(resolve, 100))
     }

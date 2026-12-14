@@ -24,6 +24,7 @@ type MultiSelectFilterProps = {
     onSearchChange: (search: string) => void;
     selectedOptions: FilterOption[];
     pinnedOptions: FilterOption[];
+    isResolvingSelected: boolean;
     listOverride: React.ReactNode;
     listFooter: React.ReactNode;
   };
@@ -40,6 +41,7 @@ export const MultiSelectFilter = ({
 }: MultiSelectFilterProps) => {
   const [open, setOpen] = useState(false);
   const [search, setSearchState] = useState('');
+  const [selectedAtOpen, setSelectedAtOpen] = useState<string[]>([]);
   const setSearch = (value: string) => {
     setSearchState(value);
     serverSearch?.onSearchChange(value);
@@ -53,22 +55,43 @@ export const MultiSelectFilter = ({
     }
   };
 
-  const knownOptions = [...options, ...(serverSearch?.selectedOptions ?? [])];
-  const selectedLabels = selectedValues.map((value) => ({
-    value,
-    label:
-      knownOptions.find((o) => o.value === value)?.label ?? t('Loading...'),
-  }));
+  const knownOptions = [
+    ...options,
+    ...(serverSearch?.selectedOptions ?? []),
+    ...(serverSearch?.pinnedOptions ?? []),
+  ];
+  const findOption = (value: string) =>
+    knownOptions.find((option) => option.value === value);
+  const selectedLabels = selectedValues.flatMap((value) => {
+    const label =
+      findOption(value)?.label ??
+      (serverSearch?.isResolvingSelected ? t('Loading...') : undefined);
+    return label ? [{ value, label }] : [];
+  });
 
+  const pinned = serverSearch
+    ? [
+        ...(search
+          ? []
+          : selectedAtOpen.flatMap((value) => {
+              const option = findOption(value);
+              return option ? [option] : [];
+            })),
+        ...serverSearch.pinnedOptions,
+      ].filter(
+        (option, index, all) =>
+          all.findIndex((other) => other.value === option.value) === index,
+      )
+    : [];
   const filteredOptions = serverSearch
     ? [
-        ...serverSearch.pinnedOptions,
+        ...pinned,
         ...(serverSearch.listOverride
           ? []
           : options.filter(
               (option) =>
-                !serverSearch.pinnedOptions.some(
-                  (pinned) => pinned.value === option.value,
+                !pinned.some(
+                  (pinnedOption) => pinnedOption.value === option.value,
                 ),
             )),
       ]
@@ -83,6 +106,7 @@ export const MultiSelectFilter = ({
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
+        if (v) setSelectedAtOpen(selectedValues);
         if (!v) setSearch('');
       }}
     >
