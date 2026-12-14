@@ -34,13 +34,13 @@ import {
 import { PieceSelectorTabStrip } from './piece-selector-tab-strip';
 import { PieceSelectorEdit } from './piece-selector-types';
 
-export const PieceSelector = ({
+export const PieceSelectorEditor = ({
   config,
   pinnedPieces,
   previewPieceSet,
   edit,
   className,
-}: PieceSelectorProps) => {
+}: PieceSelectorEditorProps) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTabKey, setSelectedTabKey] = useState<string | null>(null);
   const [selectedStepKey, setSelectedStepKey] = useState<string | null>(null);
@@ -53,7 +53,12 @@ export const PieceSelector = ({
   const { data: environment } = flagsHooks.useFlag<ApEnvironment>(
     ApFlagId.ENVIRONMENT,
   );
-  const { pieces: allPieces } = piecesHooks.usePieces({
+  const {
+    pieces: allPieces,
+    isLoading: isLoadingAllPieces,
+    isError: isAllPiecesError,
+    refetch: refetchAllPieces,
+  } = piecesHooks.usePieces({
     includeHidden: true,
     skipProjectFilter: true,
     enabled: !!edit,
@@ -103,7 +108,9 @@ export const PieceSelector = ({
   const visibleSteps = groups.flatMap((group) => group.metadata);
   const selectedStep =
     (selectedStepKey &&
-      (visibleSteps.find((step) => stepKey(step) === selectedStepKey) ??
+      (visibleSteps.find(
+        (step) => stepUtils.getStepKey(step) === selectedStepKey,
+      ) ??
         stepsByName.get(selectedStepKey))) ||
     visibleSteps[0] ||
     null;
@@ -123,6 +130,11 @@ export const PieceSelector = ({
     (activeTab.config.sections ?? []).length === 0
       ? activeTab.config
       : null;
+  const showsEditList =
+    !!listEdit &&
+    !searching &&
+    (activeTab?.type === PieceSelectorTabType.EXPLORE ||
+      activeTab?.config?.kind === 'CUSTOM');
 
   return (
     <section
@@ -150,19 +162,19 @@ export const PieceSelector = ({
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        {isError ? (
+        {isError || isAllPiecesError ? (
           <DataFetchErrorState
             entity={t('pieces')}
             onRetry={async () => {
-              await refetch();
+              await Promise.all([refetch(), edit && refetchAllPieces()]);
             }}
             className="flex-1"
           />
-        ) : isLoading ? (
+        ) : isLoading || isLoadingAllPieces ? (
           <SelectorSkeleton />
         ) : emptyCustomTab && listEdit ? (
           <PieceSelectorEmptyTab tab={emptyCustomTab} edit={listEdit} />
-        ) : groups.length === 0 && !listEdit ? (
+        ) : groups.length === 0 && !showsEditList ? (
           <div className="flex flex-1 items-center justify-center p-6 text-sm text-gray-11">
             {searching
               ? t('No pieces match your search')
@@ -175,7 +187,9 @@ export const PieceSelector = ({
                 tab={searching ? null : activeTab}
                 groups={groups}
                 edit={searching ? undefined : listEdit}
-                selectedKey={selectedStep ? stepKey(selectedStep) : null}
+                selectedKey={
+                  selectedStep ? stepUtils.getStepKey(selectedStep) : null
+                }
                 onSelectStep={setSelectedStepKey}
                 previewPieceSet={previewPieceSet}
               />
@@ -183,7 +197,7 @@ export const PieceSelector = ({
             <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-7 py-6">
               {selectedStep && (
                 <StepDetails
-                  key={stepKey(selectedStep)}
+                  key={stepUtils.getStepKey(selectedStep)}
                   step={selectedStep}
                   pieceSetConfig={previewPieceSet?.config ?? null}
                   onlySuggestedActions={
@@ -295,11 +309,7 @@ const SelectorSkeleton = () => (
   </div>
 );
 
-function stepKey(step: StepMetadataWithSuggestions): string {
-  return 'pieceName' in step ? step.pieceName : step.type;
-}
-
-type PieceSelectorProps = {
+type PieceSelectorEditorProps = {
   config: PieceSelectorConfig | null;
   pinnedPieces: string[];
   previewPieceSet: PieceSet | null;

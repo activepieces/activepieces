@@ -149,6 +149,9 @@ export const stepUtils = {
       suggestedTriggers: piece.suggestedTriggers,
     };
   },
+  getStepKey(step: StepMetadataWithSuggestions): string {
+    return 'pieceName' in step ? step.pieceName : step.type;
+  },
   getAgentRunId(output: StepOutput | StepRunResponse | undefined | null) {
     if (!output) {
       return undefined;

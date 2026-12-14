@@ -116,11 +116,6 @@ const PIECE_SELECTOR_TAB_ICONS: Record<string, LucideIcon> = {
   Workflow: WorkflowIcon,
 };
 
-const getRandomIconKey = (): string => {
-  const keys = Object.keys(PIECE_SELECTOR_TAB_ICONS);
-  return keys[Math.floor(Math.random() * keys.length)];
-};
-
 const renderIcon = (iconKey: string | undefined): React.ReactNode | null => {
   if (!iconKey) {
     return null;
@@ -224,19 +219,25 @@ const getBuiltinTabs = ({
     )
     .map((tab) => ({
       value: tab,
-      name: t(BUILTIN_TAB_DISPLAY[tab].defaultLabel),
+      name: BUILTIN_TAB_DISPLAY[tab].getLabel(),
       icon: renderIcon(BUILTIN_TAB_DISPLAY[tab].defaultIconKey),
     }));
 
 const BUILTIN_TAB_DISPLAY: Record<
   string,
-  { defaultLabel: string; defaultIconKey: string }
+  { getLabel: () => string; defaultIconKey: string }
 > = {
-  EXPLORE: { defaultLabel: 'Explore', defaultIconKey: 'LayoutGrid' },
-  AI_AND_AGENTS: { defaultLabel: 'AI & Agents', defaultIconKey: 'Sparkles' },
-  APPS: { defaultLabel: 'Apps', defaultIconKey: 'Puzzle' },
-  UTILITY: { defaultLabel: 'Utility', defaultIconKey: 'Wrench' },
-  APPROVALS: { defaultLabel: 'Approvals', defaultIconKey: 'CheckCircle2' },
+  EXPLORE: { getLabel: () => t('Explore'), defaultIconKey: 'LayoutGrid' },
+  AI_AND_AGENTS: {
+    getLabel: () => t('AI & Agents'),
+    defaultIconKey: 'Sparkles',
+  },
+  APPS: { getLabel: () => t('Apps'), defaultIconKey: 'Puzzle' },
+  UTILITY: { getLabel: () => t('Utility'), defaultIconKey: 'Wrench' },
+  APPROVALS: {
+    getLabel: () => t('Approvals'),
+    defaultIconKey: 'CheckCircle2',
+  },
 };
 
 const getDefaultTabConfigs = (): PieceSelectorTabConfig[] =>
@@ -246,34 +247,6 @@ const getDefaultTabConfigs = (): PieceSelectorTabConfig[] =>
     builtinTab,
     hidden: false,
   }));
-
-const getBuiltinTabDisplay = (
-  builtinTab: string | undefined,
-): { defaultLabel: string; defaultIconKey: string } | undefined =>
-  builtinTab ? BUILTIN_TAB_DISPLAY[builtinTab] : undefined;
-
-const getTabName = (tab: PieceSelectorTabConfig): string => {
-  const display = getBuiltinTabDisplay(tab.builtinTab);
-  return tab.title || (display ? t(display.defaultLabel) : t('Tab name'));
-};
-
-const getTabPieceNames = ({
-  tab,
-  pinnedPieces,
-}: {
-  tab: PieceSelectorTabConfig;
-  pinnedPieces: string[];
-}): string[] => {
-  if (tab.builtinTab === 'EXPLORE') {
-    return pinnedPieces;
-  }
-  return [
-    ...new Set([
-      ...(tab.pieceNames ?? []),
-      ...(tab.sections ?? []).flatMap((section) => section.pieceNames),
-    ]),
-  ];
-};
 
 const getCustomTab = ({
   config,
@@ -297,11 +270,7 @@ export const pieceSelectorCustomization = {
   buildResolvedTabs,
   getCustomTab,
   getDefaultTabConfigs,
-  getBuiltinTabDisplay,
   getBuiltinTabs,
-  getTabName,
-  getTabPieceNames,
-  getRandomIconKey,
   renderIcon,
 };
 

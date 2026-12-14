@@ -6,8 +6,8 @@ import { t } from 'i18next';
 import { EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
+import EditableText from '@/components/custom/editable-text';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
@@ -30,7 +30,10 @@ import {
   PieceSelectorMenuItem,
   PieceSelectorNameMenu,
 } from './piece-selector-name-menu';
-import { PieceSelectorEdit } from './piece-selector-types';
+import {
+  PIECE_SELECTOR_NAME_MAX_LENGTH,
+  PieceSelectorEdit,
+} from './piece-selector-types';
 
 export const PieceSelectorTabStrip = ({
   tabs,
@@ -156,7 +159,7 @@ const EditableTabItem = ({
       ),
     );
   const rename = (name: string) => {
-    const title = name.trim();
+    const title = name.trim().slice(0, PIECE_SELECTOR_NAME_MAX_LENGTH);
     if (title === '' && isCustom) {
       return;
     }
@@ -170,27 +173,23 @@ const EditableTabItem = ({
       className={cn(tabClass(active || renaming), active && 'pr-1')}
     >
       {renaming ? (
-        <div className="flex h-full items-center gap-1.5 pr-1 pl-2.5 [&_svg]:size-4 [&_svg]:shrink-0">
+        <div
+          data-testid="piece-selector-tab-rename"
+          className="flex h-full items-center gap-1.5 pr-1 pl-2.5 [&_svg]:size-4 [&_svg]:shrink-0"
+        >
           {tab.icon}
-          <Input
-            autoFocus
-            defaultValue={tab.name}
-            aria-label={t('Tab name')}
-            data-testid="piece-selector-tab-name-input"
-            className="h-6 w-32 px-1.5"
-            onFocus={(event) => event.target.select()}
-            onBlur={(event) => {
-              rename(event.target.value);
-              onRenameDone();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.currentTarget.value = tab.name;
-              }
-              if (event.key === 'Enter' || event.key === 'Escape') {
-                event.currentTarget.blur();
+          <EditableText
+            value={tab.name}
+            readonly={false}
+            isEditing
+            setIsEditing={(editing) => {
+              if (!editing) {
+                onRenameDone();
               }
             }}
+            onValueChange={rename}
+            ariaLabel={t('Tab name')}
+            className="flex h-6 max-w-40 min-w-16 items-center overflow-hidden rounded-md border px-1.5 text-sm whitespace-nowrap text-gray-12"
           />
         </div>
       ) : (

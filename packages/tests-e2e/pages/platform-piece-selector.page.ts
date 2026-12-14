@@ -26,7 +26,7 @@ export class PlatformPieceSelectorPage extends BasePage {
 
   async addTab(name: string): Promise<void> {
     await this.page.getByTestId('piece-selector-new-tab').click();
-    const input = this.page.getByTestId('piece-selector-tab-name-input');
+    const input = this.page.getByTestId('piece-selector-tab-rename').getByRole('textbox', { name: 'Tab name' });
     await input.fill(name);
     await input.press('Enter');
     await expect(this.tab(name)).toHaveAttribute('aria-selected', 'true');

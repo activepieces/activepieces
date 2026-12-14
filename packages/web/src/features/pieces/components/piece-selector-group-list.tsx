@@ -18,6 +18,13 @@ import { ComponentProps, ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import {
   Sortable,
   SortableDragHandle,
   SortableItem,
@@ -37,6 +44,7 @@ import {
 } from '../types';
 import { ResolvedPieceSelectorTab } from '../utils/piece-selector-customization';
 import { pieceSelectorEditUtils } from '../utils/piece-selector-edit-utils';
+import { stepUtils } from '../utils/step-utils';
 
 import { PieceIcon } from './piece-icon';
 import { PiecePicker } from './piece-picker';
@@ -71,9 +79,10 @@ export const PieceSelectorGroupList = ({
   return (
     <GroupRows
       key={tab?.key ?? 'search'}
-      rows={automaticRows({
+      rows={groupedRows({
         groups,
-        showAutomatic: !!edit && !!tab,
+        showSource: !!edit && !!tab,
+        pinnedPieces: edit?.pinnedPieces ?? [],
         startsList: true,
       })}
       {...rowProps}
@@ -88,14 +97,14 @@ export const PieceSelectorEmptyTab = ({
   tab: PieceSelectorTabConfig;
   edit: PieceSelectorListEdit;
 }) => (
-  <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6">
-    <span className="text-base font-medium text-gray-12">
-      {t('This tab is empty')}
-    </span>
-    <span className="text-sm text-gray-11">
-      {t('Add pieces, or group them in sections.')}
-    </span>
-    <div className="mt-3 flex items-center gap-2">
+  <Empty>
+    <EmptyHeader>
+      <EmptyTitle>{t('This tab is empty')}</EmptyTitle>
+      <EmptyDescription>
+        {t('Add pieces, or group them in sections.')}
+      </EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent className="flex-row justify-center gap-2">
       <AddPiecePicker
         tab={tab}
         groupId={null}
@@ -115,8 +124,8 @@ export const PieceSelectorEmptyTab = ({
       >
         {t('Add section')}
       </Button>
-    </div>
-  </div>
+    </EmptyContent>
+  </Empty>
 );
 
 const GroupRows = ({
@@ -149,8 +158,10 @@ const ListRowView = ({
       return (
         <div className={cn(!row.first && 'pt-2')}>
           <GroupHeading title={row.title}>
-            {row.automatic && (
-              <span className="font-normal">{t('Automatic')}</span>
+            {row.source && (
+              <span className="font-normal">
+                {row.source === 'pinned' ? t('Pinned') : t('Automatic')}
+              </span>
             )}
           </GroupHeading>
         </div>
@@ -222,17 +233,18 @@ const ExploreEditList = ({
           kind: 'heading',
           id: 'heading:pinned',
           title: t('Pinned'),
-          automatic: false,
+          source: null,
           first: true,
         },
         ...pinnedRows(edit),
         { kind: 'pin-a-piece', id: 'pin-a-piece' },
-        ...automaticRows({
+        ...groupedRows({
           groups: withoutPinnedPieces({
             groups,
             pinnedPieces: edit.pinnedPieces,
           }),
-          showAutomatic: true,
+          showSource: true,
+          pinnedPieces: edit.pinnedPieces,
           startsList: false,
         }),
       ]}
@@ -447,7 +459,7 @@ const PieceRow = ({
   step: StepMetadataWithSuggestions;
   trailing?: ReactNode;
 }) => {
-  const key = stepKey(step);
+  const key = stepUtils.getStepKey(step);
   const blocked =
     !isNil(previewPieceSet) &&
     'pieceName' in step &&
@@ -608,13 +620,15 @@ function addSection({
   return id;
 }
 
-function automaticRows({
+function groupedRows({
   groups,
-  showAutomatic,
+  showSource,
+  pinnedPieces,
   startsList,
 }: {
   groups: CategorizedStepMetadataWithSuggestions[];
-  showAutomatic: boolean;
+  showSource: boolean;
+  pinnedPieces: string[];
   startsList: boolean;
 }): ListRow[] {
   return groups.flatMap((group, index): ListRow[] => [
@@ -622,17 +636,32 @@ function automaticRows({
       kind: 'heading',
       id: `heading:${group.title}`,
       title: group.title,
-      automatic: showAutomatic,
+      source: showSource ? groupSource({ group, pinnedPieces }) : null,
       first: startsList && index === 0,
     },
     ...group.metadata.map(
       (step): ListRow => ({
         kind: 'piece',
-        id: `${group.title}:${stepKey(step)}`,
+        id: `${group.title}:${stepUtils.getStepKey(step)}`,
         step,
       }),
     ),
   ]);
+}
+
+function groupSource({
+  group,
+  pinnedPieces,
+}: {
+  group: CategorizedStepMetadataWithSuggestions;
+  pinnedPieces: string[];
+}): GroupSource {
+  const onlyPinnedPieces =
+    group.metadata.length > 0 &&
+    group.metadata.every((step) =>
+      pinnedPieces.includes(stepUtils.getStepKey(step)),
+    );
+  return onlyPinnedPieces ? 'pinned' : 'automatic';
 }
 
 function pinnedRows(edit: PieceSelectorListEdit): ListRow[] {
@@ -662,14 +691,10 @@ function withoutPinnedPieces({
     .map((group) => ({
       ...group,
       metadata: group.metadata.filter(
-        (step) => !pinnedPieces.includes(stepKey(step)),
+        (step) => !pinnedPieces.includes(stepUtils.getStepKey(step)),
       ),
     }))
     .filter((group) => group.metadata.length > 0);
-}
-
-function stepKey(step: StepMetadataWithSuggestions): string {
-  return 'pieceName' in step ? step.pieceName : step.type;
 }
 
 const HEADING_HEIGHT = 32;
@@ -681,7 +706,7 @@ type ListRow =
       kind: 'heading';
       id: string;
       title: string;
-      automatic: boolean;
+      source: GroupSource | null;
       first: boolean;
     }
   | { kind: 'piece'; id: string; step: StepMetadataWithSuggestions }
@@ -692,6 +717,8 @@ type ListRow =
       step: StepMetadataWithSuggestions;
     }
   | { kind: 'pin-a-piece'; id: string };
+
+type GroupSource = 'automatic' | 'pinned';
 
 type RowProps = {
   selectedKey: string | null;

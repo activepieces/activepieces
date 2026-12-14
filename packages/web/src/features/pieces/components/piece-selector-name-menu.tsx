@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
+import { PIECE_SELECTOR_NAME_MAX_LENGTH } from './piece-selector-types';
+
 export const PieceSelectorNameMenu = ({
   name,
   label,
@@ -68,6 +70,7 @@ export const PieceSelectorNameMenu = ({
           <Input
             autoFocus
             value={value}
+            maxLength={PIECE_SELECTOR_NAME_MAX_LENGTH}
             aria-label={nameLabel}
             data-testid="piece-selector-name-input"
             onChange={(event) => setValue(event.target.value)}
