@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolensは、ソフトウェアライセンスを管理するためのツールを開発者に提供するサービスとしてのソフトウェアライセンス(SLaaS)プラットフォームです。 海賊行為から守り使用状況を分析する",
+  "Access Token": "アクセストークン",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "あなたのCryptolensアクセストークン。https://app.cryptolens.io/User/AccessTokenから入手してください。",
   "Add Customer": "顧客を追加",
   "Block Key": "ブロックキー",
@@ -87,6 +88,11 @@
   "HEAD": "頭",
   "Request": "リクエスト",
   "Data to send": "送信するデータ",
+  "Customer Secret": "顧客シークレット",
+  "Customer Portal Link": "顧客ポータルリンク",
+  "Result Code": "結果コード",
+  "Message": "メッセージ",
+  "License Keys": "ライセンスキー",
   "New API Event": "新しいAPIイベント",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "新しいAPIイベントがログに記録されたとき（アクティベーション、無効化、キー作成など）にトリガーします。",
   "Event States": "イベントの状態",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "特定の製品のイベントをフィルター (オプション)",
   "Filter events for a specific license key (requires Product ID)": "特定のライセンスキーのイベントをフィルター (製品IDが必要)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "イベント状態でフィルター (カンマ区切りの数字) 例えば、検証のための 1010 、アクティベーションのための 2010、鍵作成のための 3010 、非アクティブ化のための 6010",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "投票ごとにフェッチするイベントの最大数（デフォルト100、最大1000）"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "投票ごとにフェッチするイベントの最大数（デフォルト100、最大1000）",
+  "Event ID": "イベントID",
+  "Caller IP": "呼び出し元IP",
+  "Time (Unix Seconds)": "時刻（Unix秒）",
+  "Event State": "イベント状態",
+  "Machine Code": "マシンコード",
+  "Friendly Name": "フレンドリー名",
+  "Floating Expires": "浮動失効",
+  "Data Object Int Value": "データオブジェクト整数値",
+  "Data Object ID": "データオブジェクトID"
 }

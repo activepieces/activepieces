@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Bumpups API-sleutel",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**Geef je Bumpups API Key.**\n---\n### Hoe je je API key\n1 kunt bemachtigen. Registreer of log in bij [bumpups.com](https://bumpups.com).\n2. Ga naar **Instellingen** → **API**.\n3. Schakel API toegang in en genereer een sleutel.\n4. Kopieer en plak het hier.\n",
   "Generate Creator Description": "Aanmaker beschrijving genereren",
   "Generate Creator Hashtags": "Genereer maker Hashtags",

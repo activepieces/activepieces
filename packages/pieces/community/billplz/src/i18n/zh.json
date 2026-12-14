@@ -1,5 +1,6 @@
 {
   "Create and manage bills and collections with Billplz API": "使用 Billplz API 创建和管理账单和收藏",
+  "API Secret Key": "API 密钥",
   "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.": "请输入您的 Billplz API 密钥。您可以在 Billplz 帐户设置中找到它。",
   "Create Bill": "创建帐单",
   "Get Bill": "获得帐单",

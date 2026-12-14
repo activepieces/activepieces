@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens 是一个作为服务(SLaas)平台的软件许可，为开发者提供管理软件许可的工具， 防止海盗行为，并分析使用数据。",
+  "Access Token": "访问令牌",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "您的 Cryptolens 访问令牌。从 https://app.cryptolens.io/User/AccessToken 获取",
   "Add Customer": "添加客户",
   "Block Key": "屏蔽密钥",
@@ -87,6 +88,11 @@
   "HEAD": "黑色",
   "Request": "请求",
   "Data to send": "要发送的数据",
+  "Customer Secret": "客户密钥",
+  "Customer Portal Link": "客户门户链接",
+  "Result Code": "结果代码",
+  "Message": "留言",
+  "License Keys": "许可证密钥",
   "New API Event": "新 API 事件",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "当一个新的 API 事件被记录时触发(激活、停用、密钥创建等)",
   "Event States": "事件国家",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "特定产品的筛选事件 (可选)",
   "Filter events for a specific license key (requires Product ID)": "筛选特定许可证密钥的事件 (需要 Product ID)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "按事件状态过滤 (逗号分隔的数字). 例如, 1010 for validation, 2010 for activation, 3010 for key created 6010 for disactivity",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "每次调查获取最大事件数 (默认 100，最大1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "每次调查获取最大事件数 (默认 100，最大1000)",
+  "Event ID": "事件 ID",
+  "Caller IP": "调用方 IP",
+  "Time (Unix Seconds)": "时间（Unix 秒）",
+  "Event State": "事件状态",
+  "Machine Code": "机器代码",
+  "Friendly Name": "友好名称",
+  "Floating Expires": "浮动到期",
+  "Data Object Int Value": "数据对象 Int 值",
+  "Data Object ID": "数据对象 ID"
 }

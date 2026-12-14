@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Ejecuta accesos directos de Floqer y envía filas a hojas de flujo de trabajo.",
+  "API Key": "Clave API",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Tu clave API de Floqer. Empieza con `floq_`. Crea una desde la configuración de tu espacio de trabajo en [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Ejecutar acceso directo",
   "Add Rows": "Agregar filas",
@@ -52,5 +53,23 @@
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
   "Request": "Solicitud",
-  "Data to send": "Datos para enviar"
+  "Data to send": "Datos para enviar",
+  "Rows Added": "Filas añadidas",
+  "Rows Queued For Run": "Filas en cola para la ejecución",
+  "Rejected Rows": "Filas rechazadas",
+  "Original Row": "Fila original",
+  "Errors": "Errores",
+  "Field": "Campo",
+  "Code": "Código",
+  "Message": "Mensaje",
+  "Warnings": "Advertencias",
+  "Rows Queued": "Filas en cola",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Cuántas filas aceptó y escribió Floqer. Es igual a la longitud de los IDs de fila.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "IDs de las filas recién creadas, en el orden de la solicitud. Las filas rechazadas no se incluyen. Pásalas a Ejecutar filas para ejecutarlas.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "Cuántas de las nuevas filas se pusieron en cola para ejecutarse. 0 cuando Ejecutar después de añadir es \"No ejecutar\".",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Filas que Floqer no pudo aceptar. Las filas válidas del mismo lote igualmente se escribieron, así que una lista no vacía significa que el lote solo se importó parcialmente — usa una rama condicional si eso importa.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "La fila exactamente como se envió, para que pueda corregirse y reenviarse.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Por qué se rechazó la fila. Los códigos incluyen malformed_row y unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Problemas no fatales en todo el lote, como duplicate_row o value_normalized. Las filas igualmente se escribieron.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "Cuántas filas se pusieron en cola a través de la cadena de acciones de la hoja. En cola significa aceptadas para ejecución, no terminadas."
 }

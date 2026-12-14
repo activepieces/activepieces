@@ -1,5 +1,6 @@
 {
   "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.": "Tijdregistratiesoftware die integreert in projectbeheer tools om factureerbare uren bij te houden, budgetten in te stellen en uitgaven te controleren.",
+  "API Key": "API Sleutel",
   "You can find your API key by going to **Settings -> API** in Everhour.": "Je kunt je API-sleutel vinden door naar **Instellingen -> API** te gaan in Evertime.",
   "Create Task": "Taak maken",
   "Start Timer": "Start tijdmeter",

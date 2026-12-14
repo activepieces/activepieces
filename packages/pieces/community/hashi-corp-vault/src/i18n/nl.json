@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "Beheer veilig geheimen en gevoelige gegevens met HashiCorp Vault",
+  "Connection": "Koppeling",
   "Vault URL": "Kluis URL",
   "Authentication Method": "Authenticatie methode",
   "Vault Token": "Kluis token",

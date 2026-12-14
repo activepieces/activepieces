@@ -1,5 +1,13 @@
 {
   "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse": "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse",
+  "Markdown": "Markdown",
+  "Service Account JSON": "Service Account JSON",
+  "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Cl": "**如何建立服務帳戶金鑰：**\n\n1. 開啟 [Google Cloud Console](https://console.cloud.google.com/) 並從頂部下拉選單選取你的專案。\n2. 在左側邊欄前往 **IAM & Admin** → **Service Accounts**。\n3. 按一下 **Create Service Account**（或開啟現有的帳戶）。\n4. 為它命名（例如 `activepieces-bigquery`），然後按一下 **Create and Continue**。\n5. 在 **Grant this service account access** 下，新增 **BigQuery User** 角色（若要完整存取則新增 **BigQuery Admin**）。按一下 **Done**。\n6. 按一下你剛建立的服務帳戶，然後開啟 **Keys** 分頁。\n7. 按一下 **Add Key** → **Create new key** → 選取 **JSON** → 按一下 **Create**。\n8. 下載的 `.json` 檔案會自動下載——請用文字編輯器開啟，並將其完整內容貼到下方欄位。",
+  "Paste the full contents of the downloaded .json key file here": "將下載的 .json 金鑰檔案完整內容貼在這裡",
+  "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`": "使用你的 Google 帳戶登入。如果你使用自己的 OAuth2 憑證，請務必加入以下 scope：`https://www.googleapis.com/auth/bigquery`",
+  "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.": "使用 GCP 服務帳戶進行自動化的伺服器對伺服器存取 — 不需要使用者登入。建議用於正式環境工作流程。",
+  "Connection": "连接",
+  "Service Account": "服務帳號",
   "Run a Query": "Run a Query",
   "Create Row": "Create Row",
   "Create Rows": "Create Rows",

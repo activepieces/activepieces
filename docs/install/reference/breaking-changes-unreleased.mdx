@@ -17,6 +17,60 @@ When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carri
 - Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive `[redacted]`: change them to not depend on it. The request has already been authenticated before the flow runs.
 - Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it.
 
+#### Amazon SNS 0.2.0: Send Message no longer returns the raw AWS response
+
+**Send Message** now returns `message_id`, `sequence_number` and `topic_arn`. The previous `MessageId` and `SequenceNumber` keys are still returned with the same values, so steps that use them keep working. The AWS SDK's internal `$metadata` field (HTTP status code, request ID, retry counts) is no longer included; remap any later step that used it.
+
+#### Salesforce 0.11.0: polling triggers read every change once, and some fire differently
+
+- **New Case Attachment** fires once per attachment: a new Attachment, or a newly uploaded File once per Case it is linked to. Renaming, re-sharing, uploading a new version of a File, or linking an existing File to a Case no longer starts a run. File events now carry `ParentId` (the Case id), `Name`, `ContentType` and `CreatedDate` (the upload time).
+- **New or Updated File** watches `LastModifiedDate`, so sharing changes and other system-only updates no longer start a run.
+- **New Field History Event** always fills `ParentId` with the changed record id, and fails the check on an expired session, an API limit or a server error instead of reporting no changes.
+- **New Case in Queue** also fires for a Case that an Assignment Rule put in the queue and an agent took before the next check, and accepts a 15-character queue id.
+- **New Outbound Message** starts no run for requests without notifications, runs for Salesforce deliveries that were dropped before, and its sample data is the list of notifications a run emits.
+- All polling triggers page through every result, so loads of more than 200 records are no longer cut short.
+
+#### What you need to do
+
+Check flows that relied on the old runs, for example on attachment renames, File sharing changes or empty outbound requests, and remap fields from the New Outbound Message sample. Steps keep running on the version they were built with until you upgrade them.
+
+#### Extracta.ai 0.2.0: Extract File Data is no longer an AI agent tool
+
+**Extract File Data** is now available only in the flow builder. AI agents and MCP clients use **Create Extraction** followed by **Upload File** instead. Flows that use Extract File Data keep working, except that field definitions and page numbers are now checked before the request, the same way Create Extraction checks them. A definition Extracta.ai cannot use now fails with an error that names the field, instead of being sent. For example: an Object or Array of Objects field whose properties are an empty list, a nested property without a key, duplicate nested keys, nesting deeper than 5 levels, or a Page From below 1.
+
+#### What you need to do
+
+If an AI agent or MCP setup called Extract File Data as a tool, switch it to Create Extraction and Upload File. If an Extract File Data step has an Object or Array of Objects field whose properties are an empty list, add its properties or remove the field.
+
+#### Extracta.ai 0.2.0: New Document Processed and Extraction Failed need the webhook secret and start one run per file
+
+Both triggers now have a required **Webhook Secret Key** field and check the signature of every delivery against it. Before, they accepted deliveries with no signature, and checked signed ones against the API key instead of the webhook secret.
+
+Each file in a delivery now starts its own run, and the run's output is that file (`extractionId`, `fileId`, `status`, `result`, …) instead of the delivery's list of files. A repeated delivery of the same file within 15 minutes is skipped.
+
+#### What you need to do
+
+Copy the webhook secret from the Extracta.ai dashboard (API → Webhook Settings) into every flow that uses these triggers, then publish the flow. Until you do, the trigger ignores all deliveries. In later steps, change fields mapped from the trigger's list (for example `trigger[0].fileId`) to the file's own fields (`trigger.fileId`).
+
+#### Fathom Analytics 0.2.0: Get Aggregation is builder only, Create Event sets the event currency, and some saved inputs now fail
+
+- **Get Aggregation** is now available only in the flow builder. AI agents and MCP clients use the new **Get Pageview Stats** and **Get Event Stats** actions instead.
+- **Field Grouping** in Get Aggregation is now a multi-select. Steps saved with one value keep working. The `browser_version` option is removed because Fathom rejects it; a step that still uses it now fails with a clear error.
+- **Limit** in Get Aggregation no longer defaults to 20. When it is empty, Fathom returns up to 500 grouped rows.
+- A pageview report in Get Aggregation with no site ID now fails before the request with "Site ID (for Pageviews) is required." instead of Fathom's 400.
+- **Date From** and **Date To** in Get Aggregation are sent as `YYYY-MM-DD HH:MM:SS` in the site's timezone. A time with a zone (such as `Z` or `+02:00`) is converted to the report's timezone (the site's, or the Timezone field when it is set), and a date alone in Date To means the end of that day.
+- **Create Event** now calls Fathom's set-currency endpoint, because the old create-event endpoint was retired and failed. It needs a **Currency** (pick "None" for no value), and its output is the event name and currency, without `id`, `site_id` or `created_at`.
+- **List Events** no longer sends **Limit**, which Fathom ignores on this endpoint, and fails before the request when both **Starting After** and **Ending Before** are filled. **List Sites** and **List Milestones** fail the same way.
+- The **Event ID** field in Get Aggregation is now **Event Name**, because Fathom filters event reports by name. A step that still holds an event ID gets no rows for that event.
+
+#### What you need to do
+
+- If an AI agent or MCP setup called Get Aggregation as a tool, switch it to Get Pageview Stats or Get Event Stats.
+- If a step groups by `browser_version`, pick another grouping such as `browser`.
+- If a Get Aggregation step relied on the 20-row default, set Limit to 20.
+- If a Get Aggregation event report holds an event ID, replace it with the event's name.
+- Open each Create Event step, pick a Currency, and remap any later step that used its `id`, `site_id` or `created_at`.
+
 #### Mailchimp 0.7.0: six actions are no longer AI agent tools, and Find Subscriber and Unsubscribe Email now fail on errors
 
 **Add or Update Subscriber**, **Update Subscriber Status**, **Unsubscribe Email**, **Find Subscriber**, **Create Campaign** and **Get Campaign Report** are now shown only in the flow builder. AI agents and MCP clients get **Upsert Member**, **Update Member Profile**, **Set Member Status**, **Get Member**, **Create Campaign Draft** and **Get Campaign Stats** instead. Existing flow steps keep working with the same inputs, except for the changes below.

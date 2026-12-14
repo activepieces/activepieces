@@ -1,5 +1,6 @@
 {
   "Detect and prevent fraud in your website or app with Greip's Fraud Prevention API. Protect your business from financial losses and gain better insights into your users.": "通过Greip的防止欺诈API检测和预防您的网站或应用程序中的欺诈。 保护您的业务免受经济损失，并更好地了解您的用户。",
+  "API Key": "API 密钥",
   "\nTo get your API Key:\n\n1. Go to your Greip account dashboard\n2. Navigate to API settings\n3. Copy your API key\n4. Paste it here\n": "\n获取你的 API 密钥：\n\n1. 转到你的 Greip 账户仪表板\n2. 进入 API 设置\n3. 复制你的 API 密钥\n4. 粘贴到这里\n",
   "ASN Lookup": "ASN 查询",
   "BIN Lookup": "BIN 查询",

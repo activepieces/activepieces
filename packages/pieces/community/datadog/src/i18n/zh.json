@@ -1,5 +1,6 @@
 {
   "Cloud monitoring and analytics platform": "云监测和分析平台",
+  "Connection": "连接",
   "Datadog API key": "Datadog API key",
   "Datadog App key (required for some endpoints)": "Datadog 应用程序密钥(某些端点需要)",
   "Site": "站点",

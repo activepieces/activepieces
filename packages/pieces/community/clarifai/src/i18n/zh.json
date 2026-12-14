@@ -1,5 +1,6 @@
 {
   "AI-powered visual recognition": "AI驱动的视觉识别",
+  "PAT Key": "PAT 密钥",
   "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n": "\n按照以下说明获取你的 Clarifai（Personal Access Token）PAT 密钥：\n1. 前往你的 Clarifai 账户中的[安全选项卡](https://clarifai.com/settings/security)，并生成一个新的 PAT 令牌。\n2. 复制 PAT 令牌并将其粘贴到 PAT 密钥字段中。\n",
   "Ask LLM": "询问LLM",
   "Ask IGM": "询问IGM",

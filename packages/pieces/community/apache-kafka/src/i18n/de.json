@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "Nachrichten auf einem Apache Kafka-Cluster veröffentlichen und konsumieren.",
+  "Connection": "Verbindung",
   "Markdown": "Markdown",
   "Bootstrap servers": "Bootstrap-Server",
   "Security protocol": "Sicherheitsprotokoll",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "Optionale Text-Header, zum Beispiel source = checkout.",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "Optionale Partitionsnummer, beginnend bei 0. Leer lassen, damit Kafka anhand des Schlüssels auswählt.",
   "Messages published in order. Each result includes that message key, partition, and offset.": "Nachrichten in Reihenfolge veröffentlicht. Jedes Ergebnis enthält diesen Nachrichtenschlüssel, die Partition und den Offset.",
+  "Offset": "Versatz",
+  "Published Messages": "Veröffentlichte Nachrichten",
   "New message in topic": "Neue Nachricht im Topic",
   "New messages in topic": "Neue Nachrichten im Topic",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "Liest jede neue Nachricht in einem Topic, einschließlich Payload, Schlüssel, Partition und Offset. Nachrichten werden vor dem Ausführen des Flows als gelesen markiert, sodass diese Nachricht bei einem fehlgeschlagenen Lauf nicht erneut zugestellt wird.",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "Wird nur verwendet, wenn diese Consumer-Gruppe noch keinen übertragenen Offset hat. Bei Neue Nachrichten nur wird die Historie übersprungen. Beim Anfang des Topics werden die noch vorhandenen Nachrichten gelesen.",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "Maximale Anzahl an Nachrichten in einem Stapel. Ganze Zahl von 1 bis 500.",
   "New messages only": "Nur neue Nachrichten",
-  "Beginning of the topic": "Anfang des Topics"
+  "Beginning of the topic": "Anfang des Topics",
+  "Payload": "Nutzlast",
+  "Timestamp (Unix ms)": "Zeitstempel (Unix ms)",
+  "Message Count": "Nachrichtenanzahl"
 }

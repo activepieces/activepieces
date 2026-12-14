@@ -1,4 +1,5 @@
 {
+  "Connection": "Koppeling",
   "Email Address": "Uw e-mailadres",
   "API Key": "API Sleutel",
   "Email Address of the Token Owner": "E-mailadres van de tokeneigenaar",
@@ -261,6 +262,10 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Category (e.g., work, personal)": "Categorie (bijv. werk, privé)",
+  "Number": "Getal",
+  "Category (e.g., mobile, work, personal)": "Categorie (bijv. mobiel, werk, privé)",
+  "Tag": "Tagnaam",
   "Request": "Verzoek",
   "Data to send": "Gegevens om te verzenden",
   "New Activity": "Nieuwe activiteit",

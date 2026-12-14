@@ -199,6 +199,7 @@
                                  "handbook/engineering/onboarding/on-call",
                                  "handbook/engineering/onboarding/downtime-incident",
                                  "handbook/engineering/onboarding/stack",
+                                 "handbook/engineering/onboarding/ticket-to-release",
                                  "handbook/engineering/onboarding/release-cycle"
                               ]
                            },
