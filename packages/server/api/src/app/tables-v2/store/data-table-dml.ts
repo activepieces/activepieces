@@ -3,6 +3,7 @@ import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { tableV2Service } from '../table/table-v2.service'
 import { dataTableDdl } from './data-table-ddl'
 import { sqlNames } from './sql-names'
+import { TABLES_V2_LOCK_TIMEOUT } from './tables-v2-transactions-helper'
 
 async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<RecordCountIncrease> {
     const lockedTable = await tableV2Service.lockOne({ where: { id: tableId }, manager })
