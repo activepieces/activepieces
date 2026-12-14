@@ -17,8 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Trans } from 'react-i18next';
 
 import { adminLayout, AdminEmpty } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -33,15 +35,16 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { pieceSetMutations } from '@/features/piece-sets';
-import { PieceIcon, piecesHooks } from '@/features/pieces';
+import { pieceSetMutations, pieceSetUtils } from '@/features/piece-sets';
+import { PieceIcon } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
 import { AddRequiredActionsStep } from './add-required-actions-step';
+import { usePieceSetAssignedProjects } from './piece-set-projects-sheet';
 import {
-  summarizeProjects,
-  usePieceSetAssignedProjects,
-} from './piece-set-projects-sheet';
+  RequiredActionGroup,
+  useRequiredActionsGroupedByPiece,
+} from './use-required-actions-grouped-by-piece';
 
 export const RequiredActionsSheet = ({
   pieceSet,
@@ -70,7 +73,10 @@ RequiredActionsSheet.displayName = 'RequiredActionsSheet';
 
 export function useRequiredActionsSummary(pieceSet: PieceSet): string {
   const { mode, actions } = pieceSet.config.requiredActions;
-  const { rows } = useRequiredActionRows(actions);
+  const { requiredActionsGroupedByPiece } = useRequiredActionsGroupedByPiece({
+    actions,
+  });
+  const rows = toRequiredActionRows(requiredActionsGroupedByPiece);
   if (rows.length === 0) {
     return t('None');
   }
@@ -80,8 +86,10 @@ export function useRequiredActionsSummary(pieceSet: PieceSet): string {
     });
   }
   return mode === RequiredActionsMode.ALL
-    ? t('requiredActionsSummaryAll', { count: rows.length })
-    : t('requiredActionsSummaryAny', { count: rows.length });
+    ? t('Every flow must use all {count} actions', { count: rows.length })
+    : t('Every flow must use at least one of {count} actions', {
+        count: rows.length,
+      });
 }
 
 function RequiredActionsSheetBody({
@@ -97,7 +105,10 @@ function RequiredActionsSheetBody({
   const [step, setStep] = useState<'list' | 'add'>('list');
   const { mutate: updateSet, isPending } =
     pieceSetMutations.useUpdatePieceSet();
-  const { rows, isLoading } = useRequiredActionRows(actions);
+  const { requiredActionsGroupedByPiece, isLoading, isLoadingError, refetch } =
+    useRequiredActionsGroupedByPiece({ actions });
+  const rows = toRequiredActionRows(requiredActionsGroupedByPiece);
+  const turnedOnCount = countActionsOffInSet({ pieceSet, actions });
 
   const isDirty =
     mode !== saved.mode ||
@@ -144,6 +155,11 @@ function RequiredActionsSheetBody({
           <div className="flex justify-center py-10">
             <Loader2 className="size-6 animate-spin text-gray-11" />
           </div>
+        ) : isLoadingError ? (
+          <DataFetchErrorState
+            entity={t('required actions')}
+            onRetry={refetch}
+          />
         ) : rows.length === 0 ? (
           <AdminEmpty
             icon={<ListChecks />}
@@ -170,7 +186,7 @@ function RequiredActionsSheetBody({
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-base font-semibold">
-                  {t('Every flow must use')}
+                  {t('Required in every flow')}
                 </span>
                 <ModeHelpTooltip />
               </div>
@@ -228,6 +244,17 @@ function RequiredActionsSheetBody({
             </div>
           </>
         )}
+        {turnedOnCount > 0 && (
+          <div className="flex items-center gap-2.5 text-sm text-gray-11">
+            <CircleAlert className="size-4.5 shrink-0 text-warning-11" />
+            <span>
+              {t(
+                '{count, plural, one {Saving turns on # action that is off in this set.} other {Saving turns on # actions that are off in this set.}}',
+                { count: turnedOnCount },
+              )}
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-2.5 rounded-lg bg-gray-2 px-4 py-3 text-sm text-gray-11">
           <Eye className="size-4 shrink-0" />
           <span>{t('Checked at publish. Live flows keep running.')}</span>
@@ -269,7 +296,9 @@ function RequiredActionsSheetHeader({ pieceSet }: { pieceSet: PieceSet }) {
             ? pieceSet.name
             : t('{setName} · {projects}', {
                 setName: pieceSet.name,
-                projects: summarizeProjects(projects),
+                projects: pieceSetUtils.summarizeProjectNames(
+                  projects.map((project) => project.displayName),
+                ),
               })}
         </SheetDescription>
       </div>
@@ -294,14 +323,16 @@ function ModeHelpTooltip() {
       <TooltipContent side="bottom" align="end" className="max-w-xs">
         <div className="flex flex-col gap-1.5">
           <p>
-            <span className="font-semibold">{t('All actions below:')}</span>{' '}
-            {t('each flow uses every action in the list.')}
+            <Trans
+              i18nKey="<b>All actions below:</b> each flow uses every action in the list."
+              components={{ b: <span className="font-semibold" /> }}
+            />
           </p>
           <p>
-            <span className="font-semibold">
-              {t('At least one action below:')}
-            </span>{' '}
-            {t('each flow uses one or more actions from the list.')}
+            <Trans
+              i18nKey="<b>At least one action below:</b> each flow uses one or more actions from the list."
+              components={{ b: <span className="font-semibold" /> }}
+            />
           </p>
         </div>
       </TooltipContent>
@@ -378,36 +409,38 @@ function StaleRequiredActionsStatus({ rows }: { rows: RequiredActionRow[] }) {
   );
 }
 
-function useRequiredActionRows(actions: Record<string, string[]>): {
-  rows: RequiredActionRow[];
-  isLoading: boolean;
-} {
-  const pieceNames = Object.keys(actions).filter(
-    (pieceName) => actions[pieceName].length > 0,
+function toRequiredActionRows(
+  groups: RequiredActionGroup[],
+): RequiredActionRow[] {
+  return groups.flatMap((group) =>
+    group.actions.map((action) => ({
+      pieceName: group.pieceName,
+      actionName: action.name,
+      pieceDisplayName: group.displayName,
+      logoUrl: group.logoUrl,
+      displayName: action.displayName,
+      notInLatestPieceVersion: action.notInLatestPieceVersion,
+    })),
   );
-  const pieceQueries = piecesHooks.useMultiplePieces({ names: pieceNames });
-  const isLoading = pieceQueries.some((query) => query.isLoading);
-  const rows = pieceNames.flatMap((pieceName, index) => {
-    const query = pieceQueries[index];
-    const piece = query?.data;
-    return actions[pieceName].map((actionName) => ({
-      pieceName,
-      actionName,
-      pieceDisplayName: piece?.displayName ?? pieceName,
-      logoUrl: piece?.logoUrl,
-      displayName:
-        piece?.actions[actionName]?.displayName ?? humanizeName(actionName),
-      notInLatestPieceVersion:
-        query?.isSuccess === true && !piece?.actions[actionName],
-    }));
-  });
-  return { rows, isLoading };
 }
 
-// A removed action has no display name left; never show its raw id.
-function humanizeName(name: string): string {
-  const words = name.replace(/[_-]+/g, ' ').trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+function countActionsOffInSet({
+  pieceSet,
+  actions,
+}: {
+  pieceSet: PieceSet;
+  actions: Record<string, string[]>;
+}): number {
+  const { selectedActions } = pieceSet.config;
+  return Object.entries(actions).reduce((total, [pieceName, actionNames]) => {
+    const selected = selectedActions[pieceName];
+    if (selected === undefined) {
+      return total;
+    }
+    return (
+      total + actionNames.filter((name) => !selected.includes(name)).length
+    );
+  }, 0);
 }
 
 function formatActionLabel(row: RequiredActionRow): string {

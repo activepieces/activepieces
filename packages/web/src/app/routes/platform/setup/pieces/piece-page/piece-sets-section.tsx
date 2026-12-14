@@ -35,6 +35,7 @@ import {
   pieceSetMutations,
   pieceSetQueries,
   pieceSetsApi,
+  pieceSetUtils,
   pieceUsageQueries,
 } from '@/features/piece-sets';
 import { getProjectName } from '@/features/projects';
@@ -139,7 +140,7 @@ export function PieceSetsSection({ piece }: { piece: PieceMetadataModel }) {
                 '{count, plural, one {# project-specific set} other {# project-specific sets}}',
                 { count: included.projectSpecific.length },
               )}
-              meta={summarizeNames(
+              meta={pieceSetUtils.summarizeProjectNames(
                 projectsInSets({
                   sets: included.projectSpecific,
                   projects,
@@ -232,7 +233,7 @@ function AddToSetPopover({
                   >
                     <span>{set.name}</span>
                     <span className="text-xs text-gray-11">
-                      {summarizeNames(
+                      {pieceSetUtils.summarizeProjectNames(
                         projectsInSets({ sets: [set], projects }).map(
                           (project) => getProjectName(project),
                         ),
@@ -312,7 +313,9 @@ function setMeta({
     ? t('{count, plural, one {# other project} other {# other projects}}', {
         count: setProjects.length,
       })
-    : summarizeNames(setProjects.map((project) => getProjectName(project)));
+    : pieceSetUtils.summarizeProjectNames(
+        setProjects.map((project) => getProjectName(project)),
+      );
   if (flows === undefined) {
     return projectsPart;
   }
@@ -340,17 +343,6 @@ function projectsInSets({
       ? includesDefault
       : setIds.has(project.pieceSetId),
   );
-}
-
-function summarizeNames(names: string[]): string {
-  if (names.length === 0) {
-    return t('No projects yet');
-  }
-  const shown = names.slice(0, 3).join(', ');
-  const rest = names.length - 3;
-  return rest > 0
-    ? t('{names} +{count}', { names: shown, count: rest })
-    : shown;
 }
 
 const USAGE_STALE_TIME_MS = 60_000;

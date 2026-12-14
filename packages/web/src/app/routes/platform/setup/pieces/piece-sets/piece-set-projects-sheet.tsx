@@ -1,17 +1,16 @@
-import { SeekPage } from '@activepieces/core-utils';
 import {
   isNil,
   PieceSet,
   ProjectWithLimits,
   tryCatch,
 } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { FailureAlert } from '@/components/custom/failure-alert';
 import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -24,14 +23,16 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  pieceSetKeys,
   pieceSetMutations,
-  pieceSetsApi,
+  pieceSetQueries,
+  pieceSetUtils,
+  SaveProjectsFailure,
 } from '@/features/piece-sets';
-import { projectHooks } from '@/features/projects';
-import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { sharedFailureReason } from '@/lib/bulk-delete-failure-toast';
 import { cn } from '@/lib/utils';
+
+import { piecesV5Queries } from '../pieces-v5-api';
 
 export const PieceSetProjectsSheet = ({
   pieceSet,
@@ -63,10 +64,13 @@ export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
   projects: ProjectWithLimits[];
   isLoading: boolean;
 } {
-  const { projects: allProjects, isLoading } = usePlatformProjects();
+  const { projects: allProjects, isLoading } =
+    pieceSetQueries.usePlatformProjects();
   const projects = useMemo(
     () =>
-      allProjects.filter((project) => isAssignedToSet({ pieceSet, project })),
+      allProjects.filter((project) =>
+        pieceSetUtils.isProjectInSet({ pieceSet, project }),
+      ),
     [allProjects, pieceSet],
   );
   return { projects, isLoading };
@@ -84,13 +88,16 @@ function ProjectsSheetBody({
     isLoading,
     isError,
     refetch,
-  } = usePlatformProjects();
-  const { data: allPieceSets, isLoading: setsLoading } = useAllPieceSets();
+  } = pieceSetQueries.usePlatformProjects();
+  const { data: allPieceSets, isLoading: setsLoading } =
+    piecesV5Queries.useAllPieceSets();
 
   const serverAssignedIds = useMemo(
     () =>
       allProjects
-        .filter((project) => isAssignedToSet({ pieceSet, project }))
+        .filter((project) =>
+          pieceSetUtils.isProjectInSet({ pieceSet, project }),
+        )
         .map((project) => project.id),
     [allProjects, pieceSet],
   );
@@ -144,6 +151,7 @@ function AssignProjectsForm({
   const [search, setSearch] = useState('');
   const saveMutation = pieceSetMutations.useSaveProjects();
   const isSaving = saveMutation.isPending;
+  const [failure, setFailure] = useState<SaveProjectsFailure | null>(null);
 
   const defaultSetName =
     allPieceSets.find((set) => set.isDefault)?.name ?? t('the default set');
@@ -180,6 +188,7 @@ function AssignProjectsForm({
       return;
     }
 
+    setFailure(null);
     const { data: result, error } = await tryCatch(() =>
       saveMutation.mutateAsync({ id: pieceSet.id, added, removed }),
     );
@@ -187,9 +196,17 @@ function AssignProjectsForm({
       return;
     }
     if (result.failed.length > 0) {
-      toast.error(t("Couldn't save changes"));
+      setFailure(
+        pieceSetUtils.saveProjectsFailure({
+          failedIds: result.failed.flatMap(({ item }) => item.projectIds),
+          total: added.length + removed.length,
+          reason: sharedFailureReason(result.failed),
+          projects: allProjects,
+        }),
+      );
       return;
     }
+    toast.success(t('Your changes have been saved.'), { duration: 3000 });
     onOpenChange(false);
   };
 
@@ -213,7 +230,10 @@ function AssignProjectsForm({
         ) : (
           <div className="flex flex-col overflow-clip rounded-lg border">
             {visibleProjects.map((project) => {
-              const assigned = isAssignedToSet({ pieceSet, project });
+              const assigned = pieceSetUtils.isProjectInSet({
+                pieceSet,
+                project,
+              });
               const checked = selected.includes(project.id);
               const locked = pieceSet.isDefault && assigned;
               return (
@@ -249,6 +269,12 @@ function AssignProjectsForm({
           <p className="text-xs text-gray-11">
             {t('Unchecked projects move to {name}.', { name: defaultSetName })}
           </p>
+        )}
+        {failure && (
+          <FailureAlert
+            title={failure.reason ? failure.title : undefined}
+            reason={failure.reason ?? failure.title}
+          />
         )}
       </div>
       <div className="flex shrink-0 justify-end gap-2 border-t px-6 py-4">
@@ -313,58 +339,6 @@ function ProjectSetLabel({
   );
 }
 
-function usePlatformProjects() {
-  const { platform } = platformHooks.useCurrentPlatform();
-  const query = projectHooks.useProjectsForPlatforms();
-  const projects = useMemo<ProjectWithLimits[]>(
-    () =>
-      (query.data ?? [])
-        .filter((entry) => entry.platformId === platform.id)
-        .flatMap((entry) => entry.projects),
-    [query.data, platform.id],
-  );
-  return {
-    projects,
-    isLoading: query.isLoading,
-    isError: query.isError,
-    refetch: query.refetch,
-  };
-}
-
-function useAllPieceSets() {
-  const { platform } = platformHooks.useCurrentPlatform();
-  return useQuery({
-    queryKey: [...pieceSetKeys.all, 'every-page'],
-    queryFn: async () => {
-      const sets: PieceSet[] = [];
-      let cursor: string | undefined = undefined;
-      do {
-        const page: SeekPage<PieceSet> = await pieceSetsApi.list({
-          limit: 100,
-          cursor,
-        });
-        sets.push(...page.data);
-        cursor = page.next ?? undefined;
-      } while (!isNil(cursor));
-      return sets;
-    },
-    enabled: platform.plan.managePiecesEnabled,
-  });
-}
-
-function isAssignedToSet({
-  pieceSet,
-  project,
-}: {
-  pieceSet: PieceSet;
-  project: ProjectWithLimits;
-}): boolean {
-  if (pieceSet.isDefault) {
-    return project.pieceSetId === pieceSet.id || isNil(project.pieceSetId);
-  }
-  return project.pieceSetId === pieceSet.id;
-}
-
 function findCurrentSetName({
   project,
   pieceSets,
@@ -383,23 +357,3 @@ type PieceSetProjectsSheetProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
-
-export function summarizeProjects(projects: ProjectWithLimits[]): string {
-  const names = projects.map((project) => project.displayName);
-  if (names.length === 0) {
-    return t('No projects yet');
-  }
-  if (names.length === 1) {
-    return names[0];
-  }
-  if (names.length === 2) {
-    return t('{first} and {second}', { first: names[0], second: names[1] });
-  }
-  if (names.length === 3) {
-    return names.join(', ');
-  }
-  return t('{names} +{count}', {
-    names: names.slice(0, 3).join(', '),
-    count: names.length - 3,
-  });
-}
