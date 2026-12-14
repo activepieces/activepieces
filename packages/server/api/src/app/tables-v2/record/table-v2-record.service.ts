@@ -109,6 +109,7 @@ async function assertWithinTableRecordsLimit({ manager, platformId, recordsToAdd
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, source, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
+        assertNoRepeatedRecordId(recordsToInsert.flatMap((record) => isNil(record.id) ? [] : [record.id]))
         const { tableId, insertedRecords } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {

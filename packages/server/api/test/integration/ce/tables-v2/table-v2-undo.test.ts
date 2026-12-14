@@ -357,6 +357,19 @@ describe('Tables v2 undo support', () => {
             expect(send).not.toHaveBeenCalled()
         })
 
+        it('refuses the same id twice in one request as a repeat, not as an id that already exists', async () => {
+            const ctx = await setupFieldTable()
+            const id = apId()
+
+            const response = await ctx.post('/v1/tables-v2/orders/records', {
+                records: [{ id, fields: { a: 'first' } }, { id, fields: { a: 'second' } }],
+            }, { query: query(ctx) })
+
+            expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(response.json().params.message).toBe(`The record "${id}" is in the request more than once.`)
+            expect((await listRecords(ctx)).map((record) => record.fields.a)).toEqual(['x'])
+        })
+
         it('refuses an id from an API key, and still accepts a request without ids', async () => {
             const ctx = await setupFieldTable()
             const service = await createServiceContext(app!, ctx)
