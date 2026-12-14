@@ -26,10 +26,12 @@ import { cn } from '@/lib/utils';
 
 import { sidebarItemUtils } from './ap-sidebar-item-utils';
 import { sidebarStyles } from './sidebar-styles';
+import { useCloseMobileSheet } from './use-close-mobile-sheet';
 
 export const ApSidebarItem = (item: SidebarItemType) => {
   const location = useLocation();
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const { capture } = useTelemetry();
   const iconRef = useRef<AnimatedIconHandle | null>(null);
   const [expandOverride, setExpandOverride] = useState<ExpandOverride | null>(
@@ -68,12 +70,6 @@ export const ApSidebarItem = (item: SidebarItemType) => {
           : platformFeatures.planThatHasFeature({ featureKey, edition }),
       },
     });
-
-  const closeMobileSheet = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
 
   const keepSearchWithinSection = (to: string) => {
     if (!hasSubItems || !isLinkActive) {

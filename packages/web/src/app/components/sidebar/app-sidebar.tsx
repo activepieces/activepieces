@@ -9,7 +9,7 @@ import {
 import React, { ComponentType, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
-import { Shortcut } from '@/components/custom/shortcut';
+import { ShortcutProps, shortcutTooltip } from '@/components/custom/shortcut';
 import {
   ChevronLeftIcon,
   ChevronLeftIconHandle,
@@ -55,6 +55,7 @@ import { MobileSidebarBar } from './mobile-sidebar-bar';
 import { PlatformNav } from './platform';
 import { sidebarStyles } from './sidebar-styles';
 import { SidebarUser } from './sidebar-user';
+import { useCloseMobileSheet } from './use-close-mobile-sheet';
 
 export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
   const { embedState } = useEmbedding();
@@ -76,7 +77,7 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
       className="contents"
       style={SIDEBAR_STYLE}
     >
-      <TooltipProvider delayDuration={300}>
+      <TooltipProvider delayDuration={300} disableHoverableContent>
         <MobileSidebarBar />
         <Sidebar collapsible="icon" className="border-r-0">
           {mode === 'app' ? <AppHeader /> : <PlatformHeader />}
@@ -142,9 +143,9 @@ function AppHeader() {
     ) : collapsed ? (
       <SidebarMenuButton
         className={BRAND_BUTTON}
-        tooltip={tooltipWithShortcut({
+        tooltip={shortcutTooltip({
           label: t('Open sidebar'),
-          shortcutKey: 'B',
+          shortcut: SIDEBAR_SHORTCUT,
         })}
         aria-label={t('Open sidebar')}
         aria-expanded={false}
@@ -192,6 +193,7 @@ function PlatformHeader() {
   const chatOn = useChatEnabled();
   const { checkAccess } = useAuthorization();
   const { toggleSidebar } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const openSearch = useOpenSearch();
   const chevronRef = useRef<ChevronLeftIconHandle>(null);
   const defaultRoute = determineDefaultRoute({
@@ -213,6 +215,7 @@ function PlatformHeader() {
           >
             <Link
               to={defaultRoute}
+              onClick={closeMobileSheet}
               onMouseEnter={() => chevronRef.current?.startAnimation()}
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
@@ -224,11 +227,13 @@ function PlatformHeader() {
           </SidebarMenuButton>
           <HeaderActions openSearch={openSearch} />
         </SidebarMenuItem>
-        <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
+      </SidebarMenu>
+      <CollapsedOnlyRow>
+        <SidebarMenuItem>
           <SidebarMenuButton
-            tooltip={tooltipWithShortcut({
+            tooltip={shortcutTooltip({
               label: t('Open sidebar'),
-              shortcutKey: 'B',
+              shortcut: SIDEBAR_SHORTCUT,
             })}
             aria-label={t('Open sidebar')}
             aria-expanded={false}
@@ -238,40 +243,31 @@ function PlatformHeader() {
             <PanelLeftOpen />
           </SidebarMenuButton>
         </SidebarMenuItem>
-      </SidebarMenu>
-      {openSearch && (
-        <CollapsedOnlyRow>
-          <SearchRailButton onClick={openSearch} />
-        </CollapsedOnlyRow>
-      )}
+        {openSearch && <SearchRailButton onClick={openSearch} />}
+      </CollapsedOnlyRow>
     </SidebarHeader>
   );
 }
 
 function SearchRailButton({ onClick }: { onClick: () => void }) {
   return (
-    <SidebarMenuButton
-      tooltip={tooltipWithShortcut({ label: t('Search'), shortcutKey: 'K' })}
-      aria-label={t('Search')}
-      className="text-gray-11"
-      onClick={(event) => {
-        event.stopPropagation();
-        onClick();
-      }}
-    >
-      <Search />
-    </SidebarMenuButton>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={shortcutTooltip({
+          label: t('Search'),
+          shortcut: SEARCH_SHORTCUT,
+        })}
+        aria-label={t('Search')}
+        className="text-gray-11"
+        onClick={(event) => {
+          event.stopPropagation();
+          onClick();
+        }}
+      >
+        <Search />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
-}
-
-function useCloseMobileSheet() {
-  const { isMobile, setOpenMobile } = useSidebar();
-
-  return () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
 }
 
 function useOpenSearch() {
@@ -289,29 +285,6 @@ function useOpenSearch() {
   };
 }
 
-function tooltipWithShortcut({
-  label,
-  shortcutKey,
-}: {
-  label: string;
-  shortcutKey: string;
-}): React.ComponentProps<typeof TooltipContent> {
-  return {
-    className: 'flex items-center gap-2',
-    children: (
-      <>
-        {label}{' '}
-        <Shortcut
-          variant="compact"
-          shortcutKey={shortcutKey}
-          withCtrl
-          className="whitespace-nowrap text-gray-1/65"
-        />
-      </>
-    ),
-  };
-}
-
 function HeaderActions({ openSearch }: { openSearch: (() => void) | null }) {
   const { state, isMobile, toggleSidebar } = useSidebar();
 
@@ -323,14 +296,14 @@ function HeaderActions({ openSearch }: { openSearch: (() => void) | null }) {
       {openSearch && (
         <HeaderIconButton
           label={t('Search')}
-          shortcutKey="K"
+          shortcut={SEARCH_SHORTCUT}
           icon={Search}
           onClick={openSearch}
         />
       )}
       <HeaderIconButton
         label={t('Close sidebar')}
-        shortcutKey="B"
+        shortcut={SIDEBAR_SHORTCUT}
         icon={PanelLeftClose}
         onClick={toggleSidebar}
       />
@@ -347,9 +320,7 @@ function CollapsedOnlyRow({ children }: { children: React.ReactNode }) {
       className={sidebarStyles.showWhenCollapsed}
     >
       <div className="min-h-0 overflow-hidden">
-        <SidebarMenu className="pt-1">
-          <SidebarMenuItem>{children}</SidebarMenuItem>
-        </SidebarMenu>
+        <SidebarMenu className="pt-1">{children}</SidebarMenu>
       </div>
     </div>
   );
@@ -390,12 +361,12 @@ function PlatformFooterExtras() {
 
 function HeaderIconButton({
   label,
-  shortcutKey,
+  shortcut,
   icon: Icon,
   onClick,
 }: {
   label: string;
-  shortcutKey: string;
+  shortcut?: ShortcutProps;
   icon: ComponentType<{ className?: string }>;
   onClick: () => void;
 }) {
@@ -419,16 +390,17 @@ function HeaderIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent
-        side="right"
-        {...tooltipWithShortcut({ label, shortcutKey })}
-      />
+      <TooltipContent side="right" {...shortcutTooltip({ label, shortcut })} />
     </Tooltip>
   );
 }
 
 const BRAND_BUTTON =
   'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
+
+const SEARCH_SHORTCUT: ShortcutProps = { shortcutKey: 'K', withCtrl: true };
+
+const SIDEBAR_SHORTCUT: ShortcutProps = { shortcutKey: 'B', withCtrl: true };
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;
