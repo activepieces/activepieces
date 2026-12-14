@@ -112,7 +112,7 @@ export const AutomationsFilters = ({
 }: AutomationsFiltersProps) => {
   const navigate = useNavigate();
   const { embedState } = useEmbedding();
-  const ownerOptions = useOwnerOptions();
+  const ownerOptions = useOwnerOptions({ selectedOwnerIds: ownerFilter });
   const [isTemplatesBrowseDialogOpen, setIsTemplatesBrowseDialogOpen] =
     useState(false);
   const typeOptions = [
@@ -214,13 +214,14 @@ export const AutomationsFilters = ({
               <MultiSelectFilter
                 label={t('Owner')}
                 icon={<User className="h-4 w-4" />}
-                options={ownerOptions}
+                options={ownerOptions.options}
                 selectedValues={ownerFilter}
                 onChange={(values) => {
                   onOwnerFilterChange(values);
                   onFilterChange?.();
                 }}
                 searchable
+                serverSearch={ownerOptions.serverSearch}
               />
             )}
 

@@ -1,9 +1,17 @@
 import { assertNotNullOrUndefined } from '@activepieces/core-utils';
 import { ProjectMemberWithUser, ApFlagId } from '@activepieces/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useDebounce } from 'use-debounce';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { projectMembersApi } from '../api/project-members-api';
@@ -34,6 +42,57 @@ export const projectMembersHooks = {
       refetch: query.refetch,
     };
   },
+  useMemberPages: ({ search }: { search: string | undefined }) => {
+    const projectId = authenticationSession.getProjectId();
+    const { data: showProjectMembers } = flagsHooks.useFlag<boolean>(
+      ApFlagId.SHOW_PROJECT_MEMBERS,
+    );
+    const { platform } = platformHooks.useCurrentPlatform();
+    return useInfiniteQuery({
+      queryKey: [...MEMBER_PAGES_KEY(projectId), search],
+      queryFn: ({ pageParam }) => {
+        assertNotNullOrUndefined(projectId, 'Project ID is null');
+        return projectMembersApi.list({
+          projectId,
+          cursor: pageParam,
+          limit: MEMBER_PAGE_SIZE,
+          search,
+        });
+      },
+      initialPageParam: undefined as string | undefined,
+      getNextPageParam: (lastPage) => lastPage.next ?? undefined,
+      placeholderData: keepPreviousData,
+      enabled: !!showProjectMembers && platform.plan.projectRolesEnabled,
+    });
+  },
+  useMemberPicker: () => {
+    const [search, setSearch] = useState('');
+    const [debouncedSearch] = useDebounce(
+      search.trim(),
+      MEMBER_SEARCH_DEBOUNCE_MS,
+    );
+    const query = projectMembersHooks.useMemberPages({
+      search: debouncedSearch.length > 0 ? debouncedSearch : undefined,
+    });
+    const { hasNextPage, isFetching, isError, fetchNextPage } = query;
+    const loadMore = useCallback(() => {
+      if (hasNextPage && !isFetching) {
+        fetchNextPage().catch(() => undefined);
+      }
+    }, [hasNextPage, isFetching, fetchNextPage]);
+    const sentinelRef = useLoadMoreSentinel({
+      enabled: hasNextPage && !isError,
+      loadMore,
+    });
+    return {
+      members: query.data?.pages.flatMap((page) => page.data) ?? [],
+      search,
+      setSearch,
+      isLoading: query.isLoading,
+      isLoadingMore: query.isFetchingNextPage,
+      sentinelRef,
+    };
+  },
 };
 
 export const projectMembersMutations = {
@@ -54,3 +113,11 @@ export const projectMembersMutations = {
     });
   },
 };
+
+export const MEMBER_PAGES_KEY = (projectId: string | null) => [
+  'project-members',
+  projectId,
+  'pages',
+];
+const MEMBER_PAGE_SIZE = 50;
+const MEMBER_SEARCH_DEBOUNCE_MS = 300;

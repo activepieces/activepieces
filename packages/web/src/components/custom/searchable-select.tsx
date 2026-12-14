@@ -56,6 +56,7 @@ type SearchableSelectProps<T> = {
     label: string;
   }[];
   onOptionDelete?: (value: T) => void;
+  listFooter?: React.ReactNode;
   id?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
@@ -93,6 +94,7 @@ export const SearchableSelect = <T,>({
   refreshOnSearch,
   cachedOptions = [],
   onOptionDelete,
+  listFooter,
   id,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
@@ -320,6 +322,7 @@ export const SearchableSelect = <T,>({
                 {loading && (
                   <CommandItem disabled>{t('Loading...')}</CommandItem>
                 )}
+                {listFooter}
               </ScrollArea>
             </CommandList>
           </CommandGroup>

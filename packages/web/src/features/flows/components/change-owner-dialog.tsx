@@ -7,6 +7,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
+import { SearchableSelect } from '@/components/custom/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,15 +19,9 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { FormField, FormItem, FormMessage } from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { MemberListFooter } from '@/features/members/components/member-list-footer';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
+import { userHooks } from '@/hooks/user-hooks';
 
 import { flowsApi } from '../api/flows-api';
 
@@ -47,7 +42,9 @@ const ChangeOwnerDialog = ({
   flow,
   onOwnerChange,
 }: ChangeOwnerDialogProps) => {
-  const { projectMembers, isLoading } = projectMembersHooks.useProjectMembers();
+  const { members, setSearch, isLoading, isLoadingMore, sentinelRef } =
+    projectMembersHooks.useMemberPicker();
+  const { data: currentOwner } = userHooks.useUserById(flow.ownerId ?? null);
   const [isDialogOpened, setIsDialogOpened] = useState(false);
 
   const form = useForm<ChangeOwnerFormSchema>({
@@ -101,34 +98,33 @@ const ChangeOwnerDialog = ({
               name="ownerId"
               render={({ field }) => (
                 <FormItem>
-                  <Select
-                    onValueChange={field.onChange}
+                  <SearchableSelect<string>
                     value={field.value || undefined}
-                    disabled={
-                      isLoading ||
-                      !projectMembers ||
-                      projectMembers.length === 0
+                    onChange={(value) => field.onChange(value ?? '')}
+                    placeholder={t('Select Owner')}
+                    loading={isLoading}
+                    options={members.map((member) => ({
+                      value: member.userId,
+                      label: ownerLabel(member.user),
+                    }))}
+                    cachedOptions={
+                      currentOwner
+                        ? [
+                            {
+                              value: currentOwner.id,
+                              label: ownerLabel(currentOwner),
+                            },
+                          ]
+                        : []
                     }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('Select Owner')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {projectMembers &&
-                          projectMembers.length > 0 &&
-                          projectMembers.map((member) => (
-                            <SelectItem
-                              key={member.userId}
-                              value={member.userId}
-                            >
-                              {member.user.firstName} {member.user.lastName} (
-                              {member.user.email})
-                            </SelectItem>
-                          ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                    refreshOnSearch={setSearch}
+                    listFooter={
+                      <MemberListFooter
+                        sentinelRef={sentinelRef}
+                        isLoadingMore={isLoadingMore}
+                      />
+                    }
+                  />
                   <FormMessage />
                 </FormItem>
               )}
@@ -149,5 +145,13 @@ const ChangeOwnerDialog = ({
     </Dialog>
   );
 };
+
+function ownerLabel(user: {
+  firstName: string;
+  lastName: string;
+  email: string;
+}) {
+  return `${user.firstName} ${user.lastName} (${user.email})`;
+}
 
 export { ChangeOwnerDialog };

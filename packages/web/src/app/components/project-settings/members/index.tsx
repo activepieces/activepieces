@@ -1,6 +1,6 @@
 import { Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useDebounce } from 'use-debounce';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
@@ -11,6 +11,7 @@ import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InviteUserDialog } from '@/features/members';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { useLoadMoreSentinel } from '@/hooks/use-load-more-sentinel';
 import { cn } from '@/lib/utils';
 
 import { MemberRow, MembersListHeader } from './columns';
@@ -36,21 +37,10 @@ export const MembersSettings = () => {
   } = useMemberRows({ search: debouncedSearch });
 
   const sentinelIndex = Math.max(0, rows.length - SENTINEL_ROWS_FROM_END);
-  const watchSentinel = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node || !hasMore || loadMoreFailed) {
-        return;
-      }
-      const observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore();
-        }
-      });
-      observer.observe(node);
-      return () => observer.disconnect();
-    },
-    [hasMore, loadMoreFailed, loadMore],
-  );
+  const watchSentinel = useLoadMoreSentinel({
+    enabled: hasMore && !loadMoreFailed,
+    loadMore,
+  });
 
   return (
     <div className="flex flex-col pb-6">

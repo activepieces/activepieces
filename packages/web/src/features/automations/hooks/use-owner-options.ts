@@ -1,53 +1,75 @@
-import React, { useMemo } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import React from 'react';
 
+import { userApi } from '@/api/user-api';
 import { UserAvatar } from '@/components/custom/user-avatar';
+import { MemberListFooter } from '@/features/members/components/member-list-footer';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 
-function avatarIcon(name: string, email: string, imageUrl?: string | null) {
-  return React.createElement(UserAvatar, {
-    name,
-    email,
-    imageUrl,
-    size: 20,
-    disableTooltip: true,
-  });
+function ownerOption(user: OwnerUser) {
+  const name = `${user.firstName} ${user.lastName}`;
+  return {
+    value: user.id,
+    label: name,
+    icon: React.createElement(UserAvatar, {
+      name,
+      email: user.email,
+      imageUrl: user.imageUrl,
+      size: 20,
+      disableTooltip: true,
+    }),
+  };
 }
 
-export function useOwnerOptions() {
-  const { projectMembers } = projectMembersHooks.useProjectMembers();
+export function useOwnerOptions({
+  selectedOwnerIds,
+}: {
+  selectedOwnerIds: string[];
+}) {
+  const { members, search, setSearch, isLoadingMore, sentinelRef } =
+    projectMembersHooks.useMemberPicker();
   const { data: currentUser } = userHooks.useCurrentUser();
+  const selectedUsers = useQueries({
+    queries: selectedOwnerIds.map((id) => ({
+      queryKey: ['user', id],
+      queryFn: () => userApi.getUserById(id),
+      staleTime: Infinity,
+    })),
+  });
 
-  return useMemo(() => {
-    const options: {
-      value: string;
-      label: string;
-      icon?: React.ReactNode;
-    }[] = [];
-    const seenIds = new Set<string>();
+  const loweredSearch = search.trim().toLowerCase();
+  const showCurrentUser =
+    currentUser &&
+    `${currentUser.firstName} ${currentUser.lastName} ${currentUser.email}`
+      .toLowerCase()
+      .includes(loweredSearch);
+  const users: OwnerUser[] = [
+    ...(showCurrentUser ? [currentUser] : []),
+    ...members
+      .filter((member) => member.userId !== currentUser?.id)
+      .map((member) => ({ ...member.user, id: member.userId })),
+  ];
 
-    if (currentUser) {
-      const name = `${currentUser.firstName} ${currentUser.lastName}`;
-      options.push({
-        value: currentUser.id,
-        label: name,
-        icon: avatarIcon(name, currentUser.email, currentUser.imageUrl),
-      });
-      seenIds.add(currentUser.id);
-    }
-
-    for (const member of projectMembers ?? []) {
-      if (!seenIds.has(member.userId)) {
-        const name = `${member.user.firstName} ${member.user.lastName}`;
-        options.push({
-          value: member.userId,
-          label: name,
-          icon: avatarIcon(name, member.user.email, member.user.imageUrl),
-        });
-        seenIds.add(member.userId);
-      }
-    }
-
-    return options;
-  }, [currentUser, projectMembers]);
+  return {
+    options: users.map(ownerOption),
+    serverSearch: {
+      onSearchChange: setSearch,
+      selectedOptions: selectedUsers.flatMap((query) =>
+        query.data ? [ownerOption(query.data)] : [],
+      ),
+      listFooter: React.createElement(MemberListFooter, {
+        sentinelRef,
+        isLoadingMore,
+      }),
+    },
+  };
 }
+
+type OwnerUser = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  imageUrl?: string | null;
+};

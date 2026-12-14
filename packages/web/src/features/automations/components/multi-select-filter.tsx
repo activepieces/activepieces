@@ -16,10 +16,15 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 type MultiSelectFilterProps = {
   label: string;
   icon: React.ReactNode;
-  options: { value: string; label: string; icon?: React.ReactNode }[];
+  options: FilterOption[];
   selectedValues: string[];
   onChange: (values: string[]) => void;
   searchable?: boolean;
+  serverSearch?: {
+    onSearchChange: (search: string) => void;
+    selectedOptions: FilterOption[];
+    listFooter: React.ReactNode;
+  };
 };
 
 export const MultiSelectFilter = ({
@@ -29,9 +34,14 @@ export const MultiSelectFilter = ({
   selectedValues,
   onChange,
   searchable = false,
+  serverSearch,
 }: MultiSelectFilterProps) => {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearchState] = useState('');
+  const setSearch = (value: string) => {
+    setSearchState(value);
+    serverSearch?.onSearchChange(value);
+  };
 
   const toggleValue = (value: string) => {
     if (selectedValues.includes(value)) {
@@ -41,12 +51,13 @@ export const MultiSelectFilter = ({
     }
   };
 
+  const knownOptions = [...options, ...(serverSearch?.selectedOptions ?? [])];
   const selectedLabels = selectedValues
-    .map((v) => options.find((o) => o.value === v)?.label)
+    .map((v) => knownOptions.find((o) => o.value === v)?.label)
     .filter(Boolean);
 
   const filteredOptions =
-    searchable && search
+    searchable && search && !serverSearch
       ? options.filter((o) =>
           o.label.toLowerCase().includes(search.toLowerCase()),
         )
@@ -129,6 +140,7 @@ export const MultiSelectFilter = ({
                 </div>
               ))
             )}
+            {serverSearch?.listFooter}
           </div>
         </ScrollArea>
         {selectedValues.length > 0 && (
@@ -147,3 +159,5 @@ export const MultiSelectFilter = ({
     </Popover>
   );
 };
+
+type FilterOption = { value: string; label: string; icon?: React.ReactNode };
