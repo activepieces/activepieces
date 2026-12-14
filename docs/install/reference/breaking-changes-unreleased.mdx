@@ -8,6 +8,11 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Denser.ai — Process Input Text is no longer an AI agent tool
+- **Piece:** `@activepieces/piece-denser-ai` 0.2.0
+- **Change:** **Process input text** is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action instead.
+- **Impact:** Agents that had Process input text as a tool lose it after upgrading; add Ask Chatbot to the agent. Existing flow steps keep their saved inputs, with these differences: vendor errors that Denser.ai returns with HTTP 200 (chatbot or conversation not found, quota exceeded) and a reply that is not a JSON object now fail the step instead of succeeding, so a flow that branched on the returned status code stops at this step; a model value saved with extra spaces is now sent trimmed; a new step no longer picks a model, so it uses the chatbot's own model; the connection's API key and chatbot ID are sent trimmed; empty optional fields are no longer sent; a query that takes longer than 120 seconds now fails with a timeout error; and failed requests show a clearer error message instead of "Unexpected error: …".
+
 #### Clockodo 0.3.0: 21 actions are no longer available to AI agents, customer colors and update checkboxes changed
 Create/Get/Update/Delete Customer, Create/Get/Update/Delete Project, Get/Update/Delete Service, Create/Get/Update/Delete User, Get Team, Create/Update Entry, Create/Update Absence and Get Absences are now shown only in the flow builder. AI agents and MCP clients get new AI versions of each (for example the agent's Create Entry tool) that take IDs as text, dates in ISO 8601 and named options instead of dropdowns. Flows keep working unchanged. The piece now calls Clockodo's current API versions (the legacy endpoints were removed on 2026-05-01), and delete actions return `{ success, id }`.
 Customer **Color** now sends Clockodo's color index 1–9 (Clockodo no longer accepts RGB values). Steps saved with one of the listed colors keep working; any other numeric color value is rejected.
