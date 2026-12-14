@@ -1,5 +1,6 @@
 {
   "Video review and collaboration platform": "视频审阅与协作平台",
+  "Developer Token": "开发者令牌",
   "\nTo get your developer token:\n1. Go to [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) and sign in.\n2. Click **Create a Token** and give it a description.\n3. Click **Select all scopes**, so the triggers can register webhooks.\n4. Submit, then copy the token and paste it here.\n": "\n要获取你的开发者令牌：\n1. 前往 [developer.frame.io/app/tokens](https://developer.frame.io/app/tokens) 并登录。\n2. 点击 **Create a Token** 并为其添加描述。\n3. 点击 **Select all scopes**，以便触发器可以注册 webhook。\n4. 提交，然后复制令牌并粘贴到这里。\n",
   "Custom API Call": "自定义 API 呼叫",
   "Make a custom API call to a specific endpoint": "将一个自定义 API 调用到一个特定的终点",

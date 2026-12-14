@@ -1,5 +1,6 @@
 {
   "AI-powered meeting intelligence – be the brightest person in the room.": "由AI驱动的聚会智能——是会议室中最光明的人。",
+  "Connection": "连接",
   "API Key": "API 密钥",
   "Region": "地区",
   "Generate an API key from your Hedy dashboard under Settings → API, then paste the key here (it begins with `hedy_live_`).": "在“设置 -> API”下从您的Hedy控制面板中生成一个 API 密钥，然后粘贴到此处(以`hedy_live_`开头)。",

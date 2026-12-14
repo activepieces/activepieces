@@ -1,5 +1,6 @@
 {
   "Integrate with Contextual AI to automate document processing and AI workflows": "Integrar con IA contextual para automatizar el procesamiento de documentos y flujos de trabajo de IA",
+  "Connection": "Conexión",
   "API Key": "Clave API",
   "Base URL": "URL base",
   "Your Contextual AI API key": "Tu clave de API contextual",
@@ -85,6 +86,8 @@
   "Standard (complex documents)": "Estándar (documentos complejos)",
   "Concise": "Conciso",
   "Detailed (beta)": "Detallado (beta)",
+  "Email": "E-mail",
+  "Email address of the user to invite": "Dirección de correo electrónico del usuario a invitar",
   "New Agent": "Nuevo agente",
   "Triggers when a new Contextual AI agent is created": "Dispara cuando se crea un nuevo agente de IA contextual"
 }

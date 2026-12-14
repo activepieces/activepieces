@@ -1,5 +1,6 @@
 {
   "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.": "Datenschutzfokussierte Website-Analysen. Abfragen Sie Ihren Website-Traffic, verwalten Sie Websites und Ereignisse und erstellen Sie benutzerdefinierte Berichte.",
+  "API Token": "API Token",
   "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ": "\nUm einen API-Token zu erstellen:\n1. Gehe zu [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Klicke auf **Neues erstellen**\n3. Gib deinem Token einen Namen und setze Berechtigungen (Admin, nur lesen oder site-spezifisch)\n4. Klicke **Änderungen speichern**\n5. Kopieren Sie Ihren API-Token — Sie können ihn nach dem Weggehen\n  nicht mehr abrufen  ",
   "List Sites": "Sites auflisten",
   "Get Site": "Seite abrufen",

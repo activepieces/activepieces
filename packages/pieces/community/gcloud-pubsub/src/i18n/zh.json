@@ -1,5 +1,6 @@
 {
   "Google Cloud's event streaming service": "Google 云流媒体服务",
+  "Connection": "连接",
   "Service Key (JSON)": "服务密钥 (JSON)",
   "\nYou can get it from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials/serviceaccountkey).\n": "\n你可以从 [Google Cloud Console](https://console.cloud.google.com/apis/credentials/serviceaccountkey) 获取它。\n",
   "Publish to topic": "发布到主题",

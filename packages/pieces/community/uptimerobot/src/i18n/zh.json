@@ -1,6 +1,6 @@
 {
   "Monitor your websites, APIs, and servers. Get alerted when things go down.": "监视您的网站、API和服务器。当事情走下来时会获得警报。",
-  "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.": "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.",
+  "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.": "获取您的 API 密钥：\n1. 登录到您的 [UptimeRobot 仪表板](https://dashboard.uptimerobot.com/)\n2. 点击左侧边栏中的 **Integrations & API**\n3. 滚动到 **API** 部分\n4. 点击您的主 API 密钥旁边的 **Show**\n5. 复制密钥并粘贴到这里\n\n该密钥以 `u` 开头，后面跟着一长串数字和字母。\n\n**注意：** 免费套餐每分钟限制 10 次 API 请求。付费套餐支持最高 5,000 req/min。",
   "Get Monitors": "获取监视器",
   "Create HTTP Monitor": "创建 HTTP 监视器",
   "Edit Monitor": "编辑监视器",
@@ -32,7 +32,7 @@
   "The full URL to monitor, including the protocol (e.g. 'https://example.com').": "要监控的完整URL，包括协议 (例如，'https://example.com')。",
   "How often UptimeRobot checks this URL, in seconds. Minimum 300s (5 min) on the Free plan, 60s on Solo/Team, 30s on Enterprise.": "UptimeRobot在几秒钟内检查此 URL。免费计划最小300秒(5分钟)，单人/团队60秒，企业30秒。",
   "Select the monitor to act on, or leave blank and use \"Monitor ID\" below to pass a dynamic value.": "选择要操作的监视器，或留空，并使用下面的“监视器ID”来传递动态值。",
-  "Use this to pass a dynamic Monitor ID from a previous step (e.g. {{create_monitor.id}}). If set, this overrides the dropdown selection above.": "Use this to pass a dynamic Monitor ID from a previous step (e.g. {{create_monitor.id}}). If set, this overrides the dropdown selection above.",
+  "Use this to pass a dynamic Monitor ID from a previous step (e.g. {{create_monitor.id}}). If set, this overrides the dropdown selection above.": "使用此项可从上一步传递动态 Monitor ID（例如 {{create_monitor.id}}）。如果设置了此项，它将覆盖上方的下拉选择。",
   "Update the monitor's name. Leave empty to keep the current name.": "更新显示器的名称。留空保留当前名称。",
   "Update the URL or IP being monitored. Leave empty to keep the current value.": "更新正在监视的 URL 或IP。留空以保留当前值。",
   "Minimum 300s (5 min) on the Free plan, 60s on Solo/Team, 30s on Enterprise. Values below the plan minimum are rejected by UptimeRobot. Leave empty to keep the current interval.": "免费计划最低300秒(5分钟)，单人/团队最低60分钟，企业最低30秒。 UptimeRobot拒绝了低于计划最小值。留空保留当前间隔。",

@@ -39,6 +39,8 @@ const TRIGGER_RATE_LIMIT_RETRIES = 0;
 const VENDOR_REASON_MAX_LENGTH = 300;
 const FIELD_ID_PATTERN = /^fld[A-Za-z0-9]{14}$/;
 const TRIGGER_REQUEST_TIMEOUT_MS = 30000;
+const ATTACHMENT_HINT = 'A file URL, a list of URLs, or attachments mapped from another record.';
+const COLLABORATOR_HINT = 'A user ID (starts with usr) or the email of a collaborator on the base.';
 const DROPDOWN_PLACEHOLDERS: Record<TableLookupFailure, string> = {
   not_found:
     'Table not found in this base. It may have been deleted: pick the table again.',
@@ -817,6 +819,122 @@ async function createTable({
   return response;
 }
 
+function recordFieldsProp({ forUpdate }: { forUpdate: boolean }) {
+  return Property.DynamicProperties({
+    auth: airtableAuth,
+    displayName: 'Fields',
+    required: true,
+    refreshers: ['base', 'tableId'],
+
+    props: async ({ auth, base, tableId }) => {
+      if (!auth) return {};
+      if (!base) return {};
+      if (!tableId) return {};
+
+      const airtable: AirtableTable = await fetchTable({
+        rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
+        token: auth.secret_text,
+        baseId: base as unknown as string,
+        tableId: tableId as unknown as string,
+      });
+      return airtable.fields.reduce((acc, field) => {
+        if (AirtableEnterpriseFields.includes(field.type)) {
+          return acc;
+        }
+        const params = {
+          displayName: field.name,
+          description: field.description,
+          required: false,
+          ...(field.type === 'date' ? { placeholder: '2024-03-05' } : {}),
+          ...(field.type === 'dateTime' ? { placeholder: '2024-03-05T10:30:00Z' } : {}),
+        };
+
+        if (forUpdate && field.type === 'checkbox') {
+          acc[field.id] = Property.StaticDropdown({
+            ...params,
+            description: [field.description, 'Leave empty to keep the current value.'].filter(Boolean).join(' '),
+            options: {
+              options: [
+                { label: 'Yes', value: true },
+                { label: 'No', value: false },
+              ],
+            },
+          });
+        } else if (field.type === 'singleCollaborator') {
+          acc[field.id] = Property.ShortText({ ...params, description: params.description ?? COLLABORATOR_HINT, placeholder: 'usrXXXXXXXXXXXXXX or name@example.com' });
+        } else if (field.type === 'multipleAttachments') {
+          acc[field.id] = Property.ShortText({ ...params, description: params.description ?? ATTACHMENT_HINT });
+        } else if (field.type === 'multipleCollaborators') {
+          acc[field.id] = Property.Array({ ...params, description: params.description ?? COLLABORATOR_HINT });
+        } else if (isNil(AirtableFieldMapping[field.type])) {
+          acc[field.id] = Property.ShortText({ ...params });
+        } else if (field.type === 'singleSelect' || field.type === 'multipleSelects') {
+          const options = field.options?.choices.map(
+            (option: { id: string; name: string }) => ({
+              value: option.id,
+              label: option.name,
+            })
+          );
+          acc[field.id] = AirtableFieldMapping[field.type]({
+            ...params,
+            options: {
+              options: options ?? [],
+            },
+          });
+        } else {
+          acc[field.id] = AirtableFieldMapping[field.type](params);
+        }
+        return acc;
+      }, {} as DynamicPropsValue);
+    },
+  });
+}
+
+function toList(value: unknown): unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim().startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch {
+      return [value];
+    }
+  }
+  return isNil(value) || value === '' ? [] : [value];
+}
+
+function toAttachment(item: unknown): { url: string; filename?: string } | null {
+  if (typeof item === 'string' && item.trim() !== '') {
+    return { url: item.trim() };
+  }
+  if (typeof item === 'object' && item !== null && 'url' in item && typeof item.url === 'string') {
+    const filename = 'filename' in item && typeof item.filename === 'string' && item.filename !== '' ? item.filename : undefined;
+    return { url: item.url, ...(filename ? { filename } : {}) };
+  }
+  return null;
+}
+
+function toCollaborator(item: unknown): { id: string } | { email: string } | null {
+  const value = typeof item === 'string' && item.trim().startsWith('{') ? parseBody(item) : item;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const text = value.trim();
+    return text.includes('@') ? { email: text } : { id: text };
+  }
+  if (typeof value === 'object' && value !== null) {
+    if ('id' in value && typeof value.id === 'string') {
+      return { id: value.id };
+    }
+    if ('email' in value && typeof value.email === 'string') {
+      return { email: value.email };
+    }
+  }
+  return null;
+}
+
 export const airtableCommon = {
   base: Property.Dropdown<string,true,typeof airtableAuth>({
     auth: airtableAuth,
@@ -1009,69 +1127,9 @@ export const airtableCommon = {
     placeholder: 'recXXXXXXXXXXXXXX',
   }),
 
-  fields: Property.DynamicProperties({
-    auth: airtableAuth,
-    displayName: 'Fields',
-    required: true,
-    refreshers: ['base', 'tableId'],
+  fields: recordFieldsProp({ forUpdate: false }),
 
-    props: async ({ auth, base, tableId }) => {
-      if (!auth) return {};
-      if (!base) return {};
-      if (!tableId) return {};
-
-      const airtable: AirtableTable = await fetchTable({
-        rateLimitRetries: DROPDOWN_RATE_LIMIT_RETRIES,
-        token: auth.secret_text,
-        baseId: base as unknown as string,
-        tableId: tableId as unknown as string,
-      });
-      const fields = airtable.fields.reduce((acc, field) => {
-        if (!AirtableEnterpriseFields.includes(field.type)) {
-          const params = {
-            displayName: field.name,
-            description: field.description,
-            required: false,
-            ...(field.type === 'date'
-              ? { placeholder: '2024-03-05' }
-              : {}),
-            ...(field.type === 'dateTime'
-              ? { placeholder: '2024-03-05T10:30:00Z' }
-              : {}),
-          };
-
-          if (isNil(AirtableFieldMapping[field.type])) {
-            acc[field.id] = Property.ShortText({
-              ...params,
-            });
-          } else if (
-            field.type === 'singleSelect' ||
-            field.type === 'multipleSelects'
-          ) {
-            const options = field.options?.choices.map(
-              (option: { id: string; name: string }) => ({
-                value: option.id,
-                label: option.name,
-              })
-            );
-
-            acc[field.id] = AirtableFieldMapping[field.type]({
-              ...params,
-              options: {
-                options: options ?? [],
-              },
-            });
-          } else {
-            acc[field.id] = AirtableFieldMapping[field.type](params);
-          }
-        }
-
-        return acc;
-      }, {} as DynamicPropsValue);
-
-      return fields;
-    },
-  }),
+  updateFields: recordFieldsProp({ forUpdate: true }),
 
   recordIdDropdown: Property.Dropdown<string,true,typeof airtableAuth>({
       auth: airtableAuth,
@@ -1225,15 +1283,18 @@ export const airtableCommon = {
         if (!(key in fields)) {
           return;
         }
-        if (field.type === 'multipleAttachments') {
-          if (allowEmpty && (!fields[key] || (Array.isArray(fields[key]) && (fields[key] as any[]).length === 0))) {
-            newFields[key] = [];
-          } else if (fields[key] && !(Array.isArray(fields[key]) && (fields[key] as any[]).length === 0)) {
-            newFields[key] = [
-              {
-                url: fields[key] as string,
-              },
-            ];
+        if (field.type === 'multipleAttachments' || field.type === 'multipleCollaborators') {
+          const list = toList(fields[key]);
+          const items = field.type === 'multipleAttachments'
+            ? list.map(toAttachment).filter((item) => item !== null)
+            : list.map(toCollaborator).filter((item) => item !== null);
+          if (allowEmpty || items.length > 0) {
+            newFields[key] = items;
+          }
+        } else if (field.type === 'singleCollaborator') {
+          const collaborator = toCollaborator(fields[key]);
+          if (allowEmpty || collaborator !== null) {
+            newFields[key] = collaborator;
           }
         } else if (
           ['multipleRecordLinks', 'multipleSelects'].includes(field.type)

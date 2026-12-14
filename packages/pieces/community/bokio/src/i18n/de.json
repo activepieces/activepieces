@@ -1,5 +1,6 @@
 {
   "Bokio is an accounting software platform which offers digital bookkeeping, invoicing, and financial management tools to help simplify accounting processes.": "Bokio ist eine Buchhaltungssoftware-Plattform, die digitale Buchhaltung, Rechnungslegung und Finanzmanagement Werkzeuge zur Vereinfachung von Buchführungsprozessen anbietet.",
+  "Bokio API Key": "Bokio API-Schlüssel",
   "Company ID": "Firmen-ID",
   "API Key": "API-Schlüssel",
   "Enter your Bokio Company ID ": "Geben Sie Ihre Bokio Company ID ein ",
@@ -125,6 +126,12 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
+  "Account Number": "Kontonummer",
+  "Debit Amount": "Sollbetrag",
+  "Credit Amount": "Habenbetrag",
+  "Account number for the journal entry item": "Kontonummer für den Buchungsposten",
+  "Debit amount for the journal entry item": "Sollbetrag für den Buchungsposten",
+  "Credit amount for the journal entry item": "Habenbetrag für den Buchungsposten",
   "Request": "Anfrage",
   "Data to send": "Zu sendende Daten"
 }

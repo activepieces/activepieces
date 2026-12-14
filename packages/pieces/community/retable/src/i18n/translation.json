@@ -1,5 +1,6 @@
 {
   "Turn your spreadsheets into smart database apps": "Turn your spreadsheets into smart database apps",
+  "API Key": "API Key",
   "\nTo get your API key:\n\n1. In Retable, click your profile picture (top right) and open **Account Overview**.\n2. Open the **API** section and enable the API key.\n3. Copy the key. It starts with `RTBLv1-`.": "\nTo get your API key:\n\n1. In Retable, click your profile picture (top right) and open **Account Overview**.\n2. Open the **API** section and enable the API key.\n3. Copy the key. It starts with `RTBLv1-`.",
   "Create Record": "Create Record",
   "Get Workspaces": "Get Workspaces",
@@ -41,6 +42,9 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "Sales Team": "Sales Team",
+  "Marketing Website": "Marketing Website",
+  "#898cff": "#898cff",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",
