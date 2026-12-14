@@ -42,7 +42,7 @@ export const vtiger = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/vtiger.png',
   categories: [PieceCategory.SALES_AND_CRM],
-  authors: ['kanarelo', 'kishanprmr', 'abuaboud', 'privatestefans'],
+  authors: ['kanarelo', 'kishanprmr', 'abuaboud', 'privatestefans', 'Talaljaber'],
   actions: [
     createRecord,
     getRecord,
