@@ -16,10 +16,18 @@ import {
   StepOutputStatus,
 } from '@activepieces/shared';
 import { QueryClient } from '@tanstack/react-query';
+import { act, renderHook } from '@testing-library/react';
+import { ReactFlowProvider } from '@xyflow/react';
+import { createElement } from 'react';
 import { io } from 'socket.io-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BuilderStore, createBuilderStore } from '@/app/builder/builder-hooks';
+import {
+  BuilderStateContext,
+  BuilderStore,
+  createBuilderStore,
+} from '@/app/builder/builder-hooks';
+import { flowCanvasHooks } from '@/app/builder/flow-canvas/hooks';
 import { RightSideBarType } from '@/app/builder/types';
 import { flowRunUtils } from '@/features/flow-runs';
 
@@ -51,6 +59,34 @@ describe('live test run', () => {
     expect(flowRunUtils.findStepToFocus({ status, steps: steps ?? {} })).toBe(
       'email',
     );
+  });
+
+  it('keeps the 500 ms auto-focus on the first failure after the run ends', () => {
+    vi.useFakeTimers();
+    const store = createStore();
+    store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
+    renderHook(() => flowCanvasHooks.useFocusOnStep(), {
+      wrapper: ({ children }) =>
+        createElement(
+          ReactFlowProvider,
+          null,
+          createElement(
+            BuilderStateContext.Provider,
+            { value: store },
+            children,
+          ),
+        ),
+    });
+
+    act(() => {
+      store.getState().setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+    });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+
+    expect(store.getState().selectedStep).toBe('email');
+    vi.useRealTimers();
   });
 
   it('leaves the Runs panel open when the run finishes', () => {

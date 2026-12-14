@@ -87,17 +87,6 @@ export const flowRunUtils = {
       : null;
     const result = { ...currentLoopsState };
     let failureIndexes: Record<string, number> | null = null;
-    const firstFailureIndex = (loopName: string) => {
-      failureIndexes ??= Object.assign(
-        {},
-        ...Object.entries(run.steps ?? {}).map(
-          ([stepName, stepOutput]) =>
-            flowRunUtils.findFirstIterationFailure({ [stepName]: stepOutput })
-              ?.loopsIndexes,
-        ),
-      ) as Record<string, number>;
-      return failureIndexes[loopName];
-    };
 
     Object.entries(loopsOutputs).forEach(([loopName, loopOutput]) => {
       const doesLoopIncludeLatestStep =
@@ -116,7 +105,11 @@ export const flowRunUtils = {
         return;
       }
       result[loopName] =
-        currentLoopsState[loopName] ?? firstFailureIndex(loopName) ?? 0;
+        currentLoopsState[loopName] ??
+        (failureIndexes ??= flowRunUtils.findFirstFailureOfEachLoop(
+          run.steps ?? {},
+        ))[loopName] ??
+        0;
     });
     return result;
   },
@@ -131,6 +124,18 @@ export const flowRunUtils = {
       return flowRunUtils.findFirstIterationFailure(steps)?.stepName ?? null;
     }
     return flowRunUtils.findLastStepWithStatus(status, steps);
+  },
+  findFirstFailureOfEachLoop(
+    steps: Record<string, StepOutput>,
+  ): Record<string, number> {
+    return Object.assign(
+      {},
+      ...Object.entries(steps).map(
+        ([stepName, stepOutput]) =>
+          flowRunUtils.findFirstIterationFailure({ [stepName]: stepOutput })
+            ?.loopsIndexes,
+      ),
+    );
   },
   findFirstFailure(steps: Record<string, StepOutput>): StepFailure | null {
     for (const [stepName, stepOutput] of Object.entries(steps)) {

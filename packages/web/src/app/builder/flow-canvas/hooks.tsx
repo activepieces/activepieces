@@ -523,13 +523,14 @@ const useRevealStep = () => {
         if (!node) {
           return;
         }
-        const { flowVersion, canvasOrientation } = builderStore.getState();
+        const { flowVersion, canvasOrientation, run } = builderStore.getState();
         const isHorizontal = canvasOrientation === 'horizontal';
         const stepSize = flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation];
         const loopCards = flowStructureUtil
           .getAllSteps(flowVersion.trigger)
           .filter(
             (step) =>
+              !isNil(run) &&
               step.type === FlowActionType.LOOP_ON_ITEMS &&
               flowStructureUtil.isChildOf(step, stepName),
           )
