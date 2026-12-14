@@ -163,6 +163,16 @@ describe('errors', () => {
     expect(err).toMatchObject({ httpStatus: 403, responseBody: body });
   });
 
+  it('names the turned-off module on a 403 ModuleIsInactive instead of blaming the user role', async () => {
+    const body = { errors: [{ type: 'ModuleIsInactive', message: 'The module is inactive', details: { modules: ['project_times'] }, path: null }] };
+    sendRequest.mockRejectedValue(httpError({ status: 403, body }));
+    const err = await client().deleteCustomer(3).catch((e: unknown) => e);
+    expect(String(err)).toContain(
+      'Clockodo delete customer failed (403): The module is inactive. The Clockodo module this action needs (project_times) is turned off for this company: an admin can turn it on in Clockodo\'s settings.'
+    );
+    expect(String(err)).not.toContain('role or access group');
+  });
+
   it('does not double the period on v2 messages', async () => {
     sendRequest.mockRejectedValue(httpError({ status: 409, body: { error: { message: 'Entry has already been stopped.' } } }));
     const err = await client().stopClock(5).catch((e: unknown) => e);

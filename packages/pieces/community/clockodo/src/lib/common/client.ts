@@ -100,6 +100,34 @@ function isTryAgainLater(error: unknown): boolean {
   return /try again later/i.test(message);
 }
 
+function inactiveModules(body: unknown): string[] | undefined {
+  if (typeof body !== 'object' || body === null) {
+    return undefined;
+  }
+  const errors: unknown = Reflect.get(body, 'errors');
+  if (!Array.isArray(errors)) {
+    return undefined;
+  }
+  for (const entry of errors) {
+    if (typeof entry !== 'object' || entry === null || Reflect.get(entry, 'type') !== 'ModuleIsInactive') {
+      continue;
+    }
+    const details: unknown = Reflect.get(entry, 'details');
+    const modules: unknown = typeof details === 'object' && details !== null ? Reflect.get(details, 'modules') : undefined;
+    return Array.isArray(modules) ? modules.filter((m): m is string => typeof m === 'string') : [];
+  }
+  return undefined;
+}
+
+function forbiddenHint(body: unknown): string {
+  const modules = inactiveModules(body);
+  if (modules === undefined) {
+    return ' The Clockodo user on this connection does not have permission for this action (check the user\'s role or access group in Clockodo).';
+  }
+  const named = modules.length > 0 ? ` (${modules.join(', ')})` : '';
+  return ` The Clockodo module this action needs${named} is turned off for this company: an admin can turn it on in Clockodo's settings.`;
+}
+
 function describeStatus(status: number): string {
   if (status === 401) {
     return 'authentication failed; check the API user e-mail and API key of the connection';
@@ -135,7 +163,7 @@ function toClockodoError({
         : status === 429
           ? ' Wait a minute and retry.'
           : status === 403
-            ? ' The Clockodo user on this connection does not have permission for this action (check the user\'s role or access group in Clockodo).'
+            ? forbiddenHint(body)
             : '';
     return new ClockodoError({
       message: `Clockodo ${operation} failed (${status}): ${vendorMessage ?? describeStatus(status)}.${hint}`,
