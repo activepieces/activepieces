@@ -512,6 +512,16 @@ describe('round 7', () => {
     await expect(runAction({ action: createTeam, propsValue: { name: 'T', leader_id: 'x' } })).rejects.toThrow(/Leader User ID/);
   });
 
+  it('update team removes the leader with Remove Leader = yes and refuses a leader at the same time', async () => {
+    sendRequest.mockResolvedValue(ok({ data: { id: 2 } }));
+    await runAction({ action: updateTeam, propsValue: { team_id: '2', name: 'U', remove_leader: 'yes' } });
+    expect(lastRequest()).toMatchObject({ method: HttpMethod.PUT, url: BASE + '/v3/teams/2', body: { name: 'U', leader: null } });
+    await runAction({ action: updateTeam, propsValue: { team_id: '2', name: 'U', remove_leader: 'no' } });
+    expect(lastRequest().body).toEqual({ name: 'U' });
+    await expect(runAction({ action: updateTeam, propsValue: { team_id: '2', name: 'U', leader_id: '5', remove_leader: 'yes' } })).rejects.toThrow(/either Leader User ID or Remove Leader/);
+    await expect(runAction({ action: updateTeam, propsValue: { team_id: '2', name: 'U', remove_leader: 'maybe' } })).rejects.toThrow(/Remove Leader must be/);
+  });
+
   it('billing descriptions say it marks all entries', () => {
     expect(updateProject.props.billing_complete.description).toMatch(/Marks all entries of this project as billed \(Yes\) or not billed \(No\)/);
     expect(updateProject.props.billed_amount.description).toMatch(/^Not used: Clockodo no longer has a billed amount/);

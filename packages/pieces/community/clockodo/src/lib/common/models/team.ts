@@ -11,5 +11,5 @@ export type TeamCreateRequest = {
 
 export type TeamUpdateRequest = {
   name: string;
-  leader?: number;
+  leader?: number | null;
 };
