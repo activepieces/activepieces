@@ -12,7 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
@@ -78,18 +78,26 @@ const RunStepsPanel = () => {
       collapsedIterations,
     ],
   );
+  const scrollSelectedIntoView = useCallback(
+    (row: HTMLElement | null) => {
+      if (row && rows.length > 0) {
+        row.scrollIntoView({ block: 'nearest' });
+      }
+    },
+    [rows],
+  );
 
   if (!run) {
     return null;
   }
 
   function changeOpen(value: boolean) {
-    localStorage.setItem(OPEN_KEY, value ? 'open' : 'closed');
+    savePreference({ key: OPEN_KEY, value: value ? 'open' : 'closed' });
     setOpen(value);
   }
 
   function changeFailedOnly(value: boolean) {
-    localStorage.setItem(FAILED_ONLY_KEY, String(value));
+    savePreference({ key: FAILED_ONLY_KEY, value: String(value) });
     setFailedOnly(value);
   }
 
@@ -188,7 +196,7 @@ const RunStepsPanel = () => {
                 key={row.key}
                 row={row}
                 selected={selected}
-                ref={selected ? scrollIntoView : undefined}
+                ref={selected ? scrollSelectedIntoView : undefined}
                 stepNumber={
                   row.kind === 'step'
                     ? stepNumbers.get(row.step.name)
@@ -221,8 +229,12 @@ RunStepsPanelSkeleton.displayName = 'RunStepsPanelSkeleton';
 
 export { RunStepsPanel, RunStepsPanelSkeleton };
 
-function scrollIntoView(row: HTMLElement | null) {
-  row?.scrollIntoView({ block: 'nearest' });
+function savePreference({ key, value }: { key: string; value: string }) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    return;
+  }
 }
 
 function readOpen(): boolean {
@@ -357,13 +369,10 @@ const RunStepRowButton = ({
   onClick: () => void;
   ref?: React.Ref<HTMLButtonElement>;
 }) => {
-  const isLoop = row.kind === 'step' && row.loop !== undefined;
   const expanded =
-    row.kind === 'step'
-      ? isLoop
-      : row.kind === 'iteration'
+    row.kind === 'iteration'
       ? row.expanded
-      : row.hidden === 0;
+      : row.kind === 'others' && row.hidden === 0;
   const Chevron = expanded ? ChevronDown : ChevronRight;
   return (
     <button
@@ -371,7 +380,7 @@ const RunStepRowButton = ({
       type="button"
       onClick={onClick}
       aria-current={selected || undefined}
-      aria-expanded={row.kind === 'step' && !isLoop ? undefined : expanded}
+      aria-expanded={row.kind === 'step' ? undefined : expanded}
       style={{ paddingLeft: ROW_START + row.depth * ROW_INDENT }}
       className={cn(
         'flex w-full shrink-0 items-center gap-1.5 rounded-md pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-9',
@@ -380,7 +389,7 @@ const RunStepRowButton = ({
       )}
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center text-gray-11">
-        {(row.kind !== 'step' || isLoop) && <Chevron className="size-3.5" />}
+        {row.kind !== 'step' && <Chevron className="size-3.5" />}
       </span>
       <RowStatusIcon status={row.status} />
       <span className="flex min-w-0 grow flex-col gap-px pl-0.5">

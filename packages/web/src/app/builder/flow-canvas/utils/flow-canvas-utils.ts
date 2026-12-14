@@ -782,6 +782,25 @@ const getBranchDisplayName = (branchName: string): string => {
   }
 };
 
+function stepsPanelInset({
+  pane,
+  stepTop,
+}: {
+  pane: HTMLDivElement | null;
+  stepTop: number;
+}): number {
+  const panel = document.querySelector('[data-run-steps-panel]');
+  if (!pane || !panel) {
+    return 0;
+  }
+  const paneRect = pane.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  if (stepTop > panelRect.bottom - paneRect.top) {
+    return 0;
+  }
+  return Math.max(0, panelRect.right - paneRect.left);
+}
+
 const doesSelectionRectangleExist = () => {
   return (
     document.querySelector(
@@ -834,5 +853,6 @@ export const flowCanvasUtils = {
   determineInitiallySelectedStep,
   doesSelectionRectangleExist,
   getBranchDisplayName,
+  stepsPanelInset,
   getStepDisplayName,
 };

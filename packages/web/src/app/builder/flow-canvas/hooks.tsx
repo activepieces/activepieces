@@ -52,6 +52,7 @@ import { loopIterationUtils } from '../run-details/loop-iteration-utils';
 import { PANELS_THE_USER_OPENED } from '../state/run-state';
 
 import { flowCanvasConsts } from './utils/consts';
+import { flowCanvasUtils } from './utils/flow-canvas-utils';
 
 const useSetSocketListener = (refetchPiece: () => void) => {
   const socket = useSocket();
@@ -573,7 +574,7 @@ const useRevealStep = () => {
           ),
           viewport,
           view: {
-            left: stepsPanelInset({
+            left: flowCanvasUtils.stepsPanelInset({
               pane: domNode,
               stepTop: node.position.y * viewport.zoom + viewport.y,
             }),
@@ -670,25 +671,6 @@ function revealViewport({
     return null;
   }
   return { x: x + deltaX, y: y + deltaY, zoom };
-}
-
-function stepsPanelInset({
-  pane,
-  stepTop,
-}: {
-  pane: HTMLDivElement | null;
-  stepTop: number;
-}): number {
-  const panel = document.querySelector('[data-run-steps-panel]');
-  if (!pane || !panel) {
-    return 0;
-  }
-  const paneRect = pane.getBoundingClientRect();
-  const panelRect = panel.getBoundingClientRect();
-  if (stepTop > panelRect.bottom - paneRect.top) {
-    return 0;
-  }
-  return Math.max(0, panelRect.right - paneRect.left);
 }
 
 function afterLayoutSettles(callback: () => void) {
