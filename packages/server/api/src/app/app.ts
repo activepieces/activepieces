@@ -496,7 +496,6 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             eventDestinationHooks.set(eventDestinationEntitlementHooks)
             emailDomainHooks.set(emailDomainService)
             ssoProviderHooks.set(ssoProviderService)
-            tableV2LimitsHooks.set(tableV2PlanLimitsHooks)
             break
         case ApEdition.COMMUNITY:
             await app.register(denoMigrationModule)

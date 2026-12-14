@@ -3,13 +3,13 @@ import { EntityManager } from 'typeorm'
 import { hooksFactory } from '../../helper/hooks-factory'
 
 export const tableV2LimitsHooks = hooksFactory.create<TableV2LimitsHooks>(() => ({
-    async checkTablesExceededLimit(): Promise<void> {
-        return
+    async getTableRecordsLimit(): Promise<number | null> {
+        return null
     },
 }))
 
 export type TableV2LimitsHooks = {
-    checkTablesExceededLimit(params: TableV2LimitParams): Promise<void>
+    getTableRecordsLimit(params: TableV2LimitParams): Promise<number | null>
 }
 
 export type TableV2LimitParams = {

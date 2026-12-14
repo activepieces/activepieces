@@ -230,7 +230,7 @@ describe('mapAutumnFeaturesToPlatformPlan', () => {
         expect(project(PLUS_FLAGS).customPiecesEnabled).toBe(false)
     })
 
-    it('projects the Tables limits from their balances, and an unlimited or missing balance as no limit', () => {
+    it('projects the Tables record limit from its balance, and an unlimited or missing balance as no limit', () => {
         const project = (balances: Record<string, { granted: number | null, unlimited: boolean }>) => autumnUtils.mapAutumnFeaturesToPlatformPlan({
             planId: 'plus',
             grantedFeatureIds: new Set(PLUS_FLAGS),
@@ -239,12 +239,12 @@ describe('mapAutumnFeaturesToPlatformPlan', () => {
             activeSelfServeTrialAddOn: null,
         })
         expect(project({
-            [UnconsumableFeatureId.TABLES_LIMIT]: { granted: 10, unlimited: false },
-            [UnconsumableFeatureId.RECORDS_PER_TABLE_LIMIT]: { granted: 10_000, unlimited: false },
-        })).toMatchObject({ tablesLimit: 10, recordsPerTableLimit: 10_000 })
+            [UnconsumableFeatureId.TABLE_RECORDS_LIMIT]: { granted: 50_000, unlimited: false },
+        })).toMatchObject({ tableRecordsLimit: 50_000 })
         expect(project({
-            [UnconsumableFeatureId.TABLES_LIMIT]: { granted: null, unlimited: true },
-        })).toMatchObject({ tablesLimit: null, recordsPerTableLimit: null })
+            [UnconsumableFeatureId.TABLE_RECORDS_LIMIT]: { granted: null, unlimited: true },
+        })).toMatchObject({ tableRecordsLimit: null })
+        expect(project({})).toMatchObject({ tableRecordsLimit: null })
     })
 
     it('never projects billingEnforced, which has no platform plan column', () => {

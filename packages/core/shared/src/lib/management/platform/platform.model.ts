@@ -45,8 +45,7 @@ export enum UnconsumableFeatureId {
     TEAM_PROJECTS_LIMIT = 'teamProjectsLimit',
     USERS_LIMIT = 'usersLimit',
     ACTIVE_FLOWS_LIMIT = 'activeFlowsLimit',
-    TABLES_LIMIT = 'tablesLimit',
-    RECORDS_PER_TABLE_LIMIT = 'recordsPerTableLimit',
+    TABLE_RECORDS_LIMIT = 'tableRecordsLimit',
 }
 
 export enum RewardFeatureId {
@@ -148,8 +147,7 @@ export const PlatformPlan = z.object({
 
     projectsLimit: Nullable(z.number()),
     activeFlowsLimit: Nullable(z.number()),
-    tablesLimit: Nullable(z.number()),
-    recordsPerTableLimit: Nullable(z.number()),
+    tableRecordsLimit: Nullable(z.number()),
 
     /** @deprecated use workerGroupId instead — will be removed in 0.83.0 */
     dedicatedWorkers: Nullable(z.object({
