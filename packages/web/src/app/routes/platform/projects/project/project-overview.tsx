@@ -3,7 +3,6 @@ import {
   ApEdition,
   ApFlagId,
   FlowRunStatus,
-  getConcurrentJobsLimitForCloudPlan,
   InvitationType,
   isFailedState,
   ProjectType,
@@ -18,6 +17,7 @@ import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { SettingsPanel, StatCard, StatGrid } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -29,20 +29,15 @@ import {
   projectMembersHooks,
   userInvitationsHooks,
 } from '@/features/members';
-import { pieceSetQueries } from '@/features/piece-sets';
 import { workerGroupsLock } from '@/features/platform-admin';
 import { gitSyncHooks } from '@/features/project-releases';
+import { projectConcurrentJobs } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
-import {
-  groupUtils,
-  workerGroupsQueries,
-} from '../../infra/workers/worker-groups/hooks';
-
-import { PIECE_SETS_LIMIT } from './platform-project-queries';
+import { projectLookups } from './project-lookups';
 
 export function ProjectOverview({
   project,
@@ -153,40 +148,23 @@ function RunsHint({ runs }: { runs: RunsLast30Days }) {
 function SetupPanel({ project }: { project: ProjectWithLimits }) {
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const { data: defaultConcurrentJobsLimit } = flagsHooks.useFlag<number>(
-    ApFlagId.DEFAULT_CONCURRENT_JOBS_LIMIT,
+  const pieceSet = projectLookups.usePieceSet(project.pieceSetId ?? null);
+  const workerGroup = projectLookups.useWorkerGroupName(
+    project.workerGroupId ?? null,
   );
-  const { data: pieceSets } = pieceSetQueries.usePieceSets({
-    limit: PIECE_SETS_LIMIT,
-  });
-  const { data: workerGroupsOverview } = workerGroupsQueries.useOverview({
-    poll: false,
-  });
-  const { data: connections } = globalConnectionsQueries.useGlobalConnections({
+  const concurrentJobs = projectConcurrentJobs.useSetting();
+  const connections = globalConnectionsQueries.useGlobalConnections({
     request: { limit: 9999 },
     extraKeys: [],
   });
-  const { gitSync } = gitSyncHooks.useGitSync(
+  const git = gitSyncHooks.useGitSync(
     project.id,
     platform.plan.environmentsEnabled,
   );
-  const workersLock = workerGroupsLock.reason({
-    edition,
-    plan: platform.plan,
-  });
-  const concurrentJobsDefault =
-    edition === ApEdition.CLOUD
-      ? getConcurrentJobsLimitForCloudPlan(platform.plan.plan)
-      : defaultConcurrentJobsLimit;
-  const pieceSet = platform.plan.managePiecesEnabled
-    ? pieceSets?.data.find((set) =>
-        isNil(project.pieceSetId)
-          ? set.isDefault
-          : set.id === project.pieceSetId,
-      )
-    : undefined;
-  const sharedConnections = (connections?.data ?? []).filter((connection) =>
-    connection.projectIds.includes(project.id),
+  const showWorkerGroup =
+    workerGroupsLock.reason({ edition, plan: platform.plan }) === null;
+  const sharedConnections = (connections.data?.data ?? []).filter(
+    (connection) => connection.projectIds.includes(project.id),
   );
 
   return (
@@ -202,33 +180,27 @@ function SetupPanel({ project }: { project: ProjectWithLimits }) {
       }
       flush
     >
-      <SetupRow
-        label={t('Piece set')}
-        value={pieceSet?.name}
-        empty={t('All pieces')}
-      />
-      {workersLock === null && (
+      {platform.plan.managePiecesEnabled && (
         <SetupRow
-          label={t('Worker group')}
-          value={
-            isNil(project.workerGroupId) ||
-            workerGroupsOverview?.groups.some(
-              (group) => group.label === project.workerGroupId,
-            )
-              ? groupUtils.name(project.workerGroupId ?? null)
-              : project.workerGroupId
-          }
+          label={t('Piece set')}
+          value={pieceSet.name}
+          loading={pieceSet.isLoading}
+          failed={pieceSet.isError}
         />
       )}
-      {workersLock !== null && (
+      {showWorkerGroup && (
+        <SetupRow
+          label={t('Worker group')}
+          value={workerGroup.name}
+          loading={workerGroup.isLoading}
+          failed={workerGroup.isError}
+        />
+      )}
+      {concurrentJobs.shown && (
         <SetupRow
           label={t('Max concurrent jobs')}
           value={project.maxConcurrentJobs}
-          empty={
-            isNil(concurrentJobsDefault)
-              ? t('Default')
-              : t('Default ({value})', { value: concurrentJobsDefault })
-          }
+          empty={concurrentJobs.placeholder}
         />
       )}
       {platform.plan.billedTeamProjectsLimit !== 0 && (
@@ -249,6 +221,8 @@ function SetupPanel({ project }: { project: ProjectWithLimits }) {
               : null
           }
           empty={t('None')}
+          loading={connections.isLoading}
+          failed={connections.isError}
         />
       )}
       {platform.plan.embeddingEnabled && (
@@ -268,11 +242,13 @@ function SetupPanel({ project }: { project: ProjectWithLimits }) {
           <SetupRow
             label={t('Environments')}
             value={
-              gitSync
-                ? t('Connected · {branch}', { branch: gitSync.branch })
+              git.gitSync
+                ? t('Connected · {branch}', { branch: git.gitSync.branch })
                 : null
             }
             empty={t('Not connected to Git')}
+            loading={git.isLoading}
+            failed={git.isError}
             muted
           />
         </>
@@ -286,32 +262,44 @@ function SetupRow({
   value,
   empty,
   muted = false,
+  loading = false,
+  failed = false,
 }: {
   label: string;
   value: ReactNode;
   empty?: string;
   muted?: boolean;
+  loading?: boolean;
+  failed?: boolean;
 }) {
   const isEmpty = isNil(value) || value === '';
   return (
     <div className="flex items-baseline gap-4 px-5 py-3 text-sm">
       <span className="w-48 shrink-0 text-gray-11">{label}</span>
-      <span
-        className={cn(
-          'min-w-0 truncate text-gray-12',
-          isEmpty && muted && 'text-gray-10',
-        )}
-      >
-        {isEmpty ? empty ?? '-' : value}
-      </span>
+      {loading ? (
+        <Skeleton className="h-4 w-32 self-center" />
+      ) : (
+        <span
+          className={cn(
+            'min-w-0 truncate text-gray-12',
+            isEmpty && muted && 'text-gray-10',
+          )}
+        >
+          {failed ? '-' : isEmpty ? empty ?? '-' : value}
+        </span>
+      )}
     </div>
   );
 }
 
 function MembersPreview() {
-  const { projectMembers, isLoading } = projectMembersHooks.useProjectMembers();
+  const members = projectMembersHooks.useProjectMembers();
   const projectId = membersProject.useProjectId();
-  const { invitations } = userInvitationsHooks.useInvitations({ projectId });
+  const invites = userInvitationsHooks.useInvitations({ projectId });
+  const { projectMembers } = members;
+  const invitations = invites.invitations;
+  const isLoading = members.isLoading || invites.isLoading;
+  const isError = members.isError || invites.isError;
   const pending = (invitations ?? []).filter(
     (invitation) =>
       invitation.projectId === projectId &&
@@ -369,25 +357,33 @@ function MembersPreview() {
             <Skeleton className="h-4 w-40" />
           </div>
         ))}
-      {!isLoading && rows.length === 0 && (
+      {isError && (
+        <DataFetchErrorState
+          entity={t('members')}
+          onRetry={() => Promise.all([members.refetch(), invites.refetch()])}
+          className="py-8"
+        />
+      )}
+      {!isLoading && !isError && rows.length === 0 && (
         <p className="px-5 py-4 text-sm text-gray-11">
           {t('No one has been added to this project.')}
         </p>
       )}
-      {rows.map((row) => (
-        <div key={row.id} className="flex items-center gap-3 px-5 py-3">
-          {row.avatar}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium text-gray-12">
-              {row.title}
-            </span>
-            <span className="truncate text-xs text-gray-11">
-              {row.subtitle}
-            </span>
+      {!isError &&
+        rows.map((row) => (
+          <div key={row.id} className="flex items-center gap-3 px-5 py-3">
+            {row.avatar}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-medium text-gray-12">
+                {row.title}
+              </span>
+              <span className="truncate text-xs text-gray-11">
+                {row.subtitle}
+              </span>
+            </div>
+            <span className="shrink-0 text-sm text-gray-11">{row.role}</span>
           </div>
-          <span className="shrink-0 text-sm text-gray-11">{row.role}</span>
-        </div>
-      ))}
+        ))}
     </SettingsPanel>
   );
 }

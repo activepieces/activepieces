@@ -1,12 +1,7 @@
-import { isNil } from '@activepieces/core-utils';
-import {
-  ProjectType,
-  ProjectWithLimits,
-  UserStatus,
-} from '@activepieces/shared';
+import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ArrowUpRight, SearchX, User } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 
 import {
   AdminEmpty,
@@ -28,10 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  MembersProjectProvider,
-  projectMembersHooks,
-} from '@/features/members';
+import { MembersProjectProvider } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -117,6 +109,11 @@ export function PlatformProjectPage() {
   const requestedTab = PROJECT_TABS.find((tab) => tab === splat) ?? 'overview';
   const tab =
     requestedTab === 'members' && !showMembers ? 'overview' : requestedTab;
+  if (splat !== '' && splat !== tab) {
+    return (
+      <Navigate replace to={projectTabPath({ projectId: project.id, tab })} />
+    );
+  }
   const header = (
     <>
       <AdminPageHeader
@@ -143,7 +140,9 @@ export function PlatformProjectPage() {
           {showMembers && (
             <TabsTrigger variant="outline" value="members">
               {t('Members')}
-              <MembersCount />
+              <Badge variant="secondary" className="ml-1.5 px-1.5">
+                {project.analytics.activeUsers}
+              </Badge>
             </TabsTrigger>
           )}
           <TabsTrigger variant="outline" value="settings">
@@ -249,22 +248,6 @@ function OpenProjectButton({ projectId }: { projectId: string | null }) {
         {t('Leaves admin and makes this your current project.')}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-function MembersCount() {
-  const { projectMembers } = projectMembersHooks.useProjectMembers();
-  if (isNil(projectMembers)) {
-    return null;
-  }
-  return (
-    <Badge variant="secondary" className="ml-1.5 px-1.5">
-      {
-        projectMembers.filter(
-          (member) => member.user.status === UserStatus.ACTIVE,
-        ).length
-      }
-    </Badge>
   );
 }
 

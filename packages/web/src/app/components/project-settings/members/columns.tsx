@@ -75,8 +75,8 @@ const RoleCell = ({
     projectRoleQueries.useProjectRoles(true);
 
   const roles = rolesData?.data ?? [];
-  const { checkAccess } = useAuthorization();
   const project = membersProject.useProject();
+  const { checkAccess } = useAuthorization(project.id);
   const userHasPermissionToUpdateRole =
     checkAccess(Permission.WRITE_PROJECT_MEMBER) &&
     row.original.type === 'member';
@@ -174,8 +174,8 @@ const ActionsCell = ({
   row: { original: MemberRowData };
   refetch: () => void;
 }) => {
-  const { checkAccess } = useAuthorization();
   const project = membersProject.useProject();
+  const { checkAccess } = useAuthorization(project.id);
   const { activeDefaultProjectIds, personalProjectsActive } =
     platformHooks.useNewMemberSettings();
   const { data: currentUser } = userHooks.useCurrentUser();

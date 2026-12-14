@@ -50,7 +50,7 @@ export const MembersSettings = () => {
   const [filterValue, setFilterValue] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
 
-  const { checkAccess } = useAuthorization();
+  const { checkAccess } = useAuthorization(currentProjectId ?? undefined);
   const userHasPermissionToInviteUser = checkAccess(
     Permission.WRITE_INVITATION,
   );
