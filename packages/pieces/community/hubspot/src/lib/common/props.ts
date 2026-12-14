@@ -740,38 +740,41 @@ export const staticListsDropdown = Property.Dropdown({
 			});
 		}
 
-		const options: DropdownOption<number>[] = [];
+		const options: DropdownOption<string>[] = [];
 
 		let offset = 0;
 		let hasMore = true;
 		do {
 			const request: HttpRequest = {
-				url: 'https://api.hubapi.com/contacts/v1/lists/static',
-				method: HttpMethod.GET,
+				url: 'https://api.hubapi.com/crm/v3/lists/search',
+				method: HttpMethod.POST,
 				authentication: {
 					type: AuthenticationType.BEARER_TOKEN,
 					token: getHubspotAccessToken(auth),
 				},
-				queryParams: {
-					count: '100',
-					offset: offset.toString(),
+				body: {
+					count: 100,
+					offset,
+					processingTypes: ['MANUAL', 'SNAPSHOT'],
 				},
 			};
 			const response = await httpClient.sendRequest<{
 				total: number;
 				offset: number;
-				'has-more': boolean;
-				lists: Array<{ name: string; listId: number }>;
+				hasMore: boolean;
+				lists: Array<{ name: string; listId: string; objectTypeId: string }>;
 			}>(request);
 
 			for (const list of response.body.lists) {
+				// 0-1 = contacts
+				if (list.objectTypeId !== '0-1') continue;
 				options.push({
 					label: list.name,
 					value: list.listId,
 				});
 			}
-			offset += 100;
-			hasMore = response.body['has-more'];
+			offset = response.body.offset;
+			hasMore = response.body.hasMore;
 		} while (hasMore);
 
 		return {
