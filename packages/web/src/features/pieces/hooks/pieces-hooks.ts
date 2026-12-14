@@ -43,6 +43,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
+import { localeUtils } from '@/lib/locale-utils';
 
 import { piecesApi } from '../api/pieces-api';
 import {
@@ -536,9 +537,7 @@ export const piecesHooks = {
     connectionExternalId: string;
   }) => {
     const { i18n } = useTranslation();
-    const locale = Object.values(LocalesEnum).find(
-      (candidate) => candidate === i18n.language,
-    );
+    const locale = localeUtils.activeLocale(i18n);
     return useQuery<PieceMetadataModel, Error>({
       queryKey: ['piece', pieceName, connectionExternalId, locale],
       queryFn: async () => {

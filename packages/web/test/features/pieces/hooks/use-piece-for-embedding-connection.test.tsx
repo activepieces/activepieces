@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    i18n: { language: mocks.language },
+    i18n: { language: mocks.language, resolvedLanguage: mocks.language },
     t: (key: string) => key,
   }),
 }));
@@ -53,12 +53,10 @@ describe('usePieceForEmbeddingConnection', () => {
   beforeEach(() => {
     mocks.language = 'ja';
     mocks.getPiece.mockReset().mockResolvedValue({});
-    mocks.listConnections.mockReset();
+    mocks.listConnections.mockReset().mockResolvedValue({ data: [] });
   });
 
   it('asks for the piece in the active language when the connection is new', async () => {
-    mocks.listConnections.mockResolvedValue({ data: [] });
-
     const { result } = renderEmbeddingConnectionHook();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
@@ -89,9 +87,7 @@ describe('usePieceForEmbeddingConnection', () => {
     });
   });
 
-  it('fetches the piece again when the language changes', async () => {
-    mocks.listConnections.mockResolvedValue({ data: [] });
-
+  it('fetches the piece again in the new language when the language changes', async () => {
     const { result, rerender } = renderEmbeddingConnectionHook();
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     mocks.language = 'de';

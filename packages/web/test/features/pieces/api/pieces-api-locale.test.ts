@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({
-  i18n: { language: 'ja' as string | undefined },
-  get: vi.fn(),
-}));
+const mocks = vi.hoisted(() => {
+  const i18n: { language: string | undefined; resolvedLanguage?: string } = {
+    language: 'ja',
+  };
+  return { i18n, get: vi.fn() };
+});
 
 vi.mock('i18next', () => ({
   default: mocks.i18n,
@@ -23,6 +25,7 @@ function sentLocale() {
 describe('piecesApi.get locale', () => {
   beforeEach(() => {
     mocks.i18n.language = 'ja';
+    mocks.i18n.resolvedLanguage = 'ja';
     mocks.get.mockReset().mockResolvedValue({});
   });
 
@@ -38,8 +41,27 @@ describe('piecesApi.get locale', () => {
     expect(sentLocale()).toBe('de');
   });
 
+  it('asks for the language the UI resolved a regional code to', async () => {
+    mocks.i18n.language = 'ja-JP';
+    mocks.i18n.resolvedLanguage = 'ja';
+
+    await piecesApi.get({ name: '@activepieces/piece-openai' });
+
+    expect(sentLocale()).toBe('ja');
+  });
+
   it('asks for English before the language is known', async () => {
     mocks.i18n.language = undefined;
+    mocks.i18n.resolvedLanguage = undefined;
+
+    await piecesApi.get({ name: '@activepieces/piece-openai' });
+
+    expect(sentLocale()).toBe('en');
+  });
+
+  it('asks for English when the active language is not supported', async () => {
+    mocks.i18n.language = 'xx';
+    mocks.i18n.resolvedLanguage = undefined;
 
     await piecesApi.get({ name: '@activepieces/piece-openai' });
 
