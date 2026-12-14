@@ -43,7 +43,7 @@ async function listOrphanDataTableIds({ manager, afterTableId, limit }: ListOrph
 }
 
 async function dropDataTable({ manager, tableId }: DataTableParams): Promise<void> {
-    await manager.query(`SET LOCAL lock_timeout = '${DROP_LOCK_TIMEOUT}'`)
+    await manager.query(`SET LOCAL lock_timeout = '${TABLES_V2_LOCK_TIMEOUT}'`)
     await manager.query(`DROP TABLE IF EXISTS ${sqlNames.dataTable(tableId)}`)
 }
 
@@ -78,7 +78,6 @@ function sqlTypeOf(type: FieldType): string {
     }
 }
 
-const DROP_LOCK_TIMEOUT = '2s'
 const MAX_FIELD_SLOTS = 1400
 
 export const dataTableDdl = {
