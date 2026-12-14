@@ -19,35 +19,97 @@ function seenKey({ conversation, config }: { conversation: DenserAiConversation;
   return config.keyIncludesTimestamp ? `${conversation.id}|${conversation[config.field] ?? ''}` : conversation.id;
 }
 
-async function fetchPage({ config, cursor }: { config: PollConfig; cursor: string | undefined }) {
+function byTimestamp({ config }: { config: PollConfig }) {
+  return (a: DenserAiConversation, b: DenserAiConversation): number =>
+    (timestampOf({ conversation: a, field: config.field }) ?? 0) - (timestampOf({ conversation: b, field: config.field }) ?? 0);
+}
+
+async function fetchPage({
+  config,
+  cursor,
+  sortOrder,
+  createdAfter,
+}: {
+  config: PollConfig;
+  cursor: string | undefined;
+  sortOrder: 'asc' | 'desc';
+  createdAfter?: string;
+}) {
   return denserAiClient.listConversations({
     auth: config.auth,
     filters: {
       includeMessages: false,
       ...config.filters,
       sortBy: config.field,
-      sortOrder: 'desc',
+      sortOrder,
+      createdAfter,
       limit: PAGE_SIZE,
       cursor,
     },
   });
 }
 
-async function collectNew({ config, state }: { config: PollConfig; state: PollState }): Promise<ScanResult> {
-  const seen = new Set(state.seenIds);
+function isFresh({ conversation, config, state }: { conversation: DenserAiConversation; config: PollConfig; state: PollState }): boolean {
+  const ts = timestampOf({ conversation, field: config.field });
+  if (ts === undefined || ts < state.watermark) {
+    return false;
+  }
+  return ts > state.watermark || !state.seenIds.includes(seenKey({ conversation, config }));
+}
+
+function advance({ config, state, emitted }: { config: PollConfig; state: PollState; emitted: DenserAiConversation[] }): PollState {
+  let watermark = state.watermark;
+  for (const conversation of emitted) {
+    const ts = timestampOf({ conversation, field: config.field });
+    if (ts !== undefined && ts > watermark) {
+      watermark = ts;
+    }
+  }
+  const keys = new Set(watermark === state.watermark ? state.seenIds : []);
+  for (const conversation of emitted) {
+    if (timestampOf({ conversation, field: config.field }) === watermark) {
+      keys.add(seenKey({ conversation, config }));
+    }
+  }
+  return { watermark, seenIds: [...keys] };
+}
+
+async function pollForward({ config, state }: { config: PollConfig; state: PollState }): Promise<PollResult> {
+  const createdAfter = state.watermark > 0 ? new Date(state.watermark - 1).toISOString() : undefined;
   const fresh: DenserAiConversation[] = [];
   const freshKeys = new Set<string>();
-  const startedAt = Date.now();
-  let newestPage: DenserAiConversation[] = [];
   let cursor: string | undefined;
-  for (let page = 0; page < MAX_SCAN_PAGES; page++) {
-    if (page > 0 && Date.now() - startedAt > SCAN_BUDGET_MS) {
-      return { fresh: [], overflow: true, newestPage };
+  while (fresh.length < MAX_ITEMS_PER_POLL) {
+    const result = await fetchPage({ config, cursor, sortOrder: 'asc', createdAfter });
+    for (const conversation of [...result.conversations].sort(byTimestamp({ config }))) {
+      const key = seenKey({ conversation, config });
+      if (fresh.length < MAX_ITEMS_PER_POLL && !freshKeys.has(key) && isFresh({ conversation, config, state })) {
+        freshKeys.add(key);
+        fresh.push(conversation);
+      }
     }
-    const result = await fetchPage({ config, cursor });
-    if (page === 0) {
-      newestPage = result.conversations;
+    if (!result.has_more || result.next_cursor === null || result.next_cursor === cursor) {
+      break;
     }
+    cursor = result.next_cursor;
+  }
+  const items = [...fresh].sort(byTimestamp({ config }));
+  return { items, state: advance({ config, state, emitted: items }) };
+}
+
+async function pollDescending({ config, state }: { config: PollConfig; state: PollState }): Promise<PollResult> {
+  const backfill = state.backfill;
+  const read: DenserAiConversation[] = [];
+  const readKeys = new Set<string>();
+  const startedAt = Date.now();
+  let cursor = backfill?.cursor;
+  let ceiling = backfill?.ceiling;
+  let ceilingKeys = backfill ? [...backfill.ceilingKeys] : [];
+  let floor = backfill?.floor;
+  let floorKeys = backfill ? [...backfill.floorKeys] : [];
+  let stoppedAt: string | undefined;
+  for (let page = 0; ; page++) {
+    const result = await fetchPage({ config, cursor, sortOrder: 'desc' });
     let reachedOld = false;
     for (const conversation of result.conversations) {
       const ts = timestampOf({ conversation, field: config.field });
@@ -59,40 +121,72 @@ async function collectNew({ config, state }: { config: PollConfig; state: PollSt
         break;
       }
       const key = seenKey({ conversation, config });
-      if (ts === state.watermark && seen.has(key)) {
+      if (backfill !== undefined && (ts > backfill.ceiling || backfill.floorKeys.includes(key))) {
         continue;
       }
-      if (!freshKeys.has(key)) {
-        freshKeys.add(key);
-        fresh.push(conversation);
-        if (fresh.length > MAX_ITEMS_PER_POLL) {
-          fresh.shift();
-        }
+      if (ceiling === undefined || ts > ceiling) {
+        ceiling = ts;
+        ceilingKeys = [];
+      }
+      if (ts === ceiling && !ceilingKeys.includes(key)) {
+        ceilingKeys.push(key);
+      }
+      if (floor === undefined || ts < floor) {
+        floor = ts;
+        floorKeys = [];
+      }
+      if (ts === floor && !floorKeys.includes(key)) {
+        floorKeys.push(key);
+      }
+      if (!readKeys.has(key) && isFresh({ conversation, config, state })) {
+        readKeys.add(key);
+        read.push(conversation);
       }
     }
-    if (reachedOld || !result.has_more || result.next_cursor === null) {
-      return { fresh, overflow: false, newestPage };
+    if (reachedOld || !result.has_more || result.next_cursor === null || result.next_cursor === cursor) {
+      break;
     }
     cursor = result.next_cursor;
+    const full = read.length > MAX_ITEMS_PER_POLL - PAGE_SIZE;
+    const outOfTime = page + 1 >= MAX_SCAN_PAGES || Date.now() - startedAt > SCAN_BUDGET_MS;
+    if (full || outOfTime) {
+      stoppedAt = cursor;
+      break;
+    }
   }
-  return { fresh: [], overflow: true, newestPage };
+  const items = [...read].sort(byTimestamp({ config }));
+  if (stoppedAt !== undefined && ceiling !== undefined && floor !== undefined) {
+    return {
+      items,
+      state: { watermark: state.watermark, seenIds: state.seenIds, backfill: { cursor: stoppedAt, ceiling, ceilingKeys, floor, floorKeys } },
+    };
+  }
+  if (ceiling === undefined) {
+    return { items, state: { watermark: state.watermark, seenIds: state.seenIds } };
+  }
+  const seenIds = ceiling === state.watermark ? [...new Set([...state.seenIds, ...ceilingKeys])] : ceilingKeys;
+  return { items, state: { watermark: ceiling, seenIds } };
 }
 
-function nextState({ config, state, fresh }: { config: PollConfig; state: PollState; fresh: DenserAiConversation[] }): PollState {
-  let watermark = state.watermark;
-  for (const conversation of fresh) {
-    const ts = timestampOf({ conversation, field: config.field });
-    if (ts !== undefined && ts > watermark) {
-      watermark = ts;
-    }
-  }
-  const keys = new Set(watermark === state.watermark ? state.seenIds : []);
-  for (const conversation of fresh) {
-    if (timestampOf({ conversation, field: config.field }) === watermark) {
-      keys.add(seenKey({ conversation, config }));
-    }
-  }
-  return { watermark, seenIds: [...keys] };
+async function pollConversations({ config, state }: { config: PollConfig; state: PollState }): Promise<PollResult> {
+  return config.field === 'createdAt' ? pollForward({ config, state }) : pollDescending({ config, state });
+}
+
+function isBackfill(value: unknown): value is Backfill {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'cursor' in value &&
+    typeof value.cursor === 'string' &&
+    'ceiling' in value &&
+    typeof value.ceiling === 'number' &&
+    'ceilingKeys' in value &&
+    Array.isArray(value.ceilingKeys) &&
+    'floor' in value &&
+    typeof value.floor === 'number' &&
+    'floorKeys' in value &&
+    Array.isArray(value.floorKeys)
+  );
 }
 
 function isPollState(value: unknown): value is PollState {
@@ -102,29 +196,13 @@ function isPollState(value: unknown): value is PollState {
     'watermark' in value &&
     typeof value.watermark === 'number' &&
     'seenIds' in value &&
-    Array.isArray(value.seenIds)
+    Array.isArray(value.seenIds) &&
+    (!('backfill' in value) || value.backfill === undefined || isBackfill(value.backfill))
   );
 }
 
-async function pollConversations({
-  config,
-  state,
-}: {
-  config: PollConfig;
-  state: PollState;
-}): Promise<PollResult> {
-  const { fresh, overflow, newestPage } = await collectNew({ config, state });
-  if (overflow) {
-    return { items: [], state: nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: newestPage }), skippedBacklog: true };
-  }
-  const items = [...fresh]
-    .sort((a, b) => (timestampOf({ conversation: a, field: config.field }) ?? 0) - (timestampOf({ conversation: b, field: config.field }) ?? 0))
-    .slice(0, MAX_ITEMS_PER_POLL);
-  return { items, state: nextState({ config, state, fresh: items }), skippedBacklog: false };
-}
-
 async function baselineState({ config }: { config: PollConfig }): Promise<PollState> {
-  const first = await fetchPage({ config, cursor: undefined });
+  const first = await fetchPage({ config, cursor: undefined, sortOrder: 'desc' });
   const newest = first.conversations.reduce<number | undefined>((max, conversation) => {
     const ts = timestampOf({ conversation, field: config.field });
     return ts !== undefined && (max === undefined || ts > max) ? ts : max;
@@ -137,10 +215,10 @@ async function baselineState({ config }: { config: PollConfig }): Promise<PollSt
     if (lastTs !== newest || !result.has_more || result.next_cursor === null) {
       break;
     }
-    result = await fetchPage({ config, cursor: result.next_cursor });
+    result = await fetchPage({ config, cursor: result.next_cursor, sortOrder: 'desc' });
     read.push(...result.conversations);
   }
-  return nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: read });
+  return advance({ config, state: { watermark: 0, seenIds: [] }, emitted: read });
 }
 
 async function enableState<T>({
@@ -197,9 +275,6 @@ const messagesField: OutputSchemaFields[number] = {
   ],
 };
 
-export const SKIPPED_BACKLOG_MESSAGE =
-  'Denser.ai had more conversations to check than this check could read in time (about 25 seconds of paging), so this check skipped them and the trigger now continues from the newest conversation. No runs were started for the skipped conversations.';
-
 export const conversationPoller = { poll: pollConversations, baseline: baselineState, isState: isPollState, enableState };
 
 export const conversationOutputFields = conversationFields;
@@ -208,11 +283,11 @@ export const conversationMessagesField = messagesField;
 
 export type PollField = 'createdAt' | 'updatedAt';
 
-export type PollState = { watermark: number; seenIds: string[] };
+export type PollState = { watermark: number; seenIds: string[]; backfill?: Backfill };
 
-export type PollResult = { items: DenserAiConversation[]; state: PollState; skippedBacklog: boolean };
+export type PollResult = { items: DenserAiConversation[]; state: PollState };
 
-type ScanResult = { fresh: DenserAiConversation[]; overflow: boolean; newestPage: DenserAiConversation[] };
+type Backfill = { cursor: string; ceiling: number; ceilingKeys: string[]; floor: number; floorKeys: string[] };
 
 export type PollConfig = {
   auth: DenserAiAuthValue;

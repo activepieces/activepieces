@@ -5,7 +5,6 @@ import {
   conversationMessagesField,
   conversationOutputFields,
   conversationPoller,
-  SKIPPED_BACKLOG_MESSAGE,
   PollConfig,
   PollResult,
   PollState,
@@ -132,11 +131,8 @@ export const conversationUpdated = createTrigger({
       status: context.propsValue.status ?? undefined,
     });
     const storedState = await context.store.get(STATE_KEY);
-    const { items, state, skippedBacklog } = await pollUpdatedConversations({ auth: { apiKey, chatbotId }, options, storedState });
+    const { items, state } = await pollUpdatedConversations({ auth: { apiKey, chatbotId }, options, storedState });
     await context.store.put(STATE_KEY, state);
-    if (skippedBacklog) {
-      throw new Error(SKIPPED_BACKLOG_MESSAGE);
-    }
     return items;
   },
 });

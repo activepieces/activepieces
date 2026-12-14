@@ -1,7 +1,7 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { denserAiAuth } from '../common/auth';
 import { DenserAiAuthValue, DenserAiConversation, denserAiClient } from '../common/client';
-import { conversationOutputFields, conversationPoller, PollConfig, SKIPPED_BACKLOG_MESSAGE } from './conversation-poller';
+import { conversationOutputFields, conversationPoller, PollConfig } from './conversation-poller';
 
 const STATE_KEY = 'denser_ai_new_conversation_state';
 
@@ -26,12 +26,12 @@ async function pollNewConversations({
 }: {
   auth: DenserAiAuthValue;
   storedState: unknown;
-}): Promise<{ items: DenserAiConversation[]; state: LegacyState; skippedBacklog: boolean }> {
+}): Promise<{ items: DenserAiConversation[]; state: LegacyState }> {
   const state = isLegacyState(storedState)
     ? { watermark: storedState.lastCreatedAt, seenIds: storedState.seenIds }
     : { watermark: Date.now(), seenIds: [] };
   const result = await conversationPoller.poll({ config: config({ auth }), state });
-  return { items: result.items, state: { lastCreatedAt: result.state.watermark, seenIds: result.state.seenIds }, skippedBacklog: result.skippedBacklog };
+  return { items: result.items, state: { lastCreatedAt: result.state.watermark, seenIds: result.state.seenIds } };
 }
 
 async function initialState({ auth }: { auth: DenserAiAuthValue }): Promise<LegacyState> {
@@ -92,11 +92,8 @@ export const newConversation = createTrigger({
   async run(context) {
     const { apiKey, chatbotId } = context.auth.props;
     const storedState = await context.store.get(STATE_KEY);
-    const { items, state, skippedBacklog } = await pollNewConversations({ auth: { apiKey, chatbotId }, storedState });
+    const { items, state } = await pollNewConversations({ auth: { apiKey, chatbotId }, storedState });
     await context.store.put(STATE_KEY, state);
-    if (skippedBacklog) {
-      throw new Error(SKIPPED_BACKLOG_MESSAGE);
-    }
     return items;
   },
 });

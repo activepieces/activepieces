@@ -56,40 +56,6 @@ describe('new_conversation', () => {
 });
 
 describe('new_conversation page cap and state edge cases', () => {
-  it('emits the oldest 500 of a 510 burst first and the newest 10 on the next poll', async () => {
-    const base = Date.parse('2026-11-10T00:00:00.000Z');
-    const all = Array.from({ length: 510 }, (_, i) => ({ id: `c${i}`, createdAt: new Date(base - i * 1000).toISOString() }));
-    const burst = () =>
-      Array.from({ length: 6 }, (_, p) => ({
-        conversations: all.slice(p * 100, p * 100 + 100),
-        next: p < 5 ? `c${p + 1}` : undefined,
-      }));
-    const start = { lastCreatedAt: base - 600 * 1000, seenIds: [] };
-    pages({ list: burst() });
-    const first = await pollNewConversations({ auth, storedState: start });
-    expect(first.items).toHaveLength(500);
-    expect(first.items[0].id).toBe('c509');
-    expect(first.items[499].id).toBe('c10');
-    pages({ list: burst() });
-    const second = await pollNewConversations({ auth, storedState: first.state });
-    expect(second.items.map((c) => c.id)).toEqual(['c9', 'c8', 'c7', 'c6', 'c5', 'c4', 'c3', 'c2', 'c1', 'c0']);
-    expect(new Set([...first.items, ...second.items].map((c) => c.id)).size).toBe(510);
-  });
-
-  it('scans a backlog past 20 pages and emits its oldest 500 first', async () => {
-    const base = Date.parse('2026-11-10T00:00:00.000Z');
-    const list = Array.from({ length: 21 }, (_, p) => ({
-      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `p${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
-      next: p < 20 ? `c${p + 1}` : undefined,
-    }));
-    const fn = pages({ list });
-    const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: Date.parse(T1), seenIds: [] } });
-    expect(fn).toHaveBeenCalledTimes(21);
-    expect(result.items).toHaveLength(500);
-    expect(result.items[0].id).toBe('p20-99');
-    expect(result.items[499].id).toBe('p16-0');
-  });
-
   it('keeps old seen ids when the newest item ties the watermark', async () => {
     pages({ list: [{ conversations: [{ id: 'x', createdAt: T2 }, { id: 'b', createdAt: T2 }] }] });
     const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: Date.parse(T2), seenIds: ['b'] } });
@@ -110,7 +76,8 @@ describe('new_lead_conversation', () => {
     const fn = pages({ list: [{ conversations: [{ id: 'y', createdAt: T2 }, { id: 'x', createdAt: T2 }, { id: 'w', createdAt: T1 }] }] });
     const result = await pollNewLeadConversations({ auth, storedState: { watermark: Date.parse(T2), seenIds: ['x'] } });
     const sent = JSON.parse(fn.mock.calls[0][1].body);
-    expect(sent).toMatchObject({ clientType: 'lead', sortBy: 'createdAt', sortOrder: 'desc', includeMessages: true });
+    expect(sent).toMatchObject({ clientType: 'lead', sortBy: 'createdAt', sortOrder: 'asc', createdAfter: new Date(Date.parse(T2) - 1).toISOString(), includeMessages: true });
+    expect(sent.createdBefore).toBeUndefined();
     expect(result.items.map((c) => c.id)).toEqual(['y']);
     expect(result.state.seenIds.sort()).toEqual(['x', 'y']);
   });
@@ -189,65 +156,7 @@ describe('enableState', () => {
   });
 });
 
-describe('scan limit and baseline ties', () => {
-  it('run() saves the moved checkpoint before it fails with the skipped-backlog message', async () => {
-    const { newConversation } = await import('../src/lib/triggers/new-conversation');
-    const { SKIPPED_BACKLOG_MESSAGE } = await import('../src/lib/triggers/conversation-poller');
-    const base = Date.parse('2026-11-10T00:00:00.000Z');
-    const list = Array.from({ length: 100 }, (_, p) => ({
-      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `r${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
-      next: `p${p + 1}`,
-    }));
-    pages({ list });
-    const saved = new Map<string, unknown>([['denser_ai_new_conversation_state', { lastCreatedAt: base - 20_000_000, seenIds: [] }]]);
-    const store = {
-      get: async (key: string) => saved.get(key),
-      put: async (key: string, value: unknown) => {
-        saved.set(key, value);
-        return value;
-      },
-      delete: async (key: string) => {
-        saved.delete(key);
-      },
-    };
-    const context = { auth: { props: auth }, store, propsValue: {} };
-    await expect(Reflect.apply(newConversation.run, newConversation, [context])).rejects.toThrow(SKIPPED_BACKLOG_MESSAGE);
-    expect(saved.get('denser_ai_new_conversation_state')).toMatchObject({ lastCreatedAt: base, seenIds: ['r0-0'] });
-  });
-
-  it('skips the backlog and moves the checkpoint to the newest conversation when more than 100 pages changed', async () => {
-    const base = Date.parse('2026-11-10T00:00:00.000Z');
-    const list = Array.from({ length: 100 }, (_, p) => ({
-      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `c${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
-      next: `p${p + 1}`,
-    }));
-    pages({ list });
-    const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } });
-    expect(result.skippedBacklog).toBe(true);
-    expect(result.items).toEqual([]);
-    expect(result.state.lastCreatedAt).toBe(base);
-    expect(result.state.seenIds).toEqual(['c0-0']);
-  });
-
-  it('skips the backlog and moves to the newest conversation when the scan runs out of time', async () => {
-    const base = Date.parse('2026-11-10T00:00:00.000Z');
-    const list = Array.from({ length: 3 }, (_, p) => ({
-      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `d${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
-      next: `p${p + 1}`,
-    }));
-    pages({ list });
-    const realNow = Date.now;
-    let calls = 0;
-    Date.now = () => realNow() + (calls++ > 1 ? 30_000 : 0);
-    try {
-      const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } });
-      expect(result.skippedBacklog).toBe(true);
-      expect(result.state.lastCreatedAt).toBe(base);
-    } finally {
-      Date.now = realNow;
-    }
-  });
-
+describe('baseline ties', () => {
   it('baseline records every conversation at the newest timestamp across pages', async () => {
     pages({ list: [
       { conversations: Array.from({ length: 100 }, (_, i) => ({ id: `t${i}`, createdAt: T2 })), next: 'p2' },
@@ -257,5 +166,121 @@ describe('scan limit and baseline ties', () => {
     expect(state.lastCreatedAt).toBe(Date.parse(T2));
     expect(state.seenIds).toHaveLength(101);
     expect(state.seenIds).toContain('t100');
+  });
+});
+
+type FakeConversation = { id: string; createdAt: number; updatedAt: number };
+
+function fakeVendor({ rows, onRequest }: { rows: FakeConversation[]; onRequest?: () => void }) {
+  const requests: Array<Record<string, unknown>> = [];
+  const fn = vi.fn(async (_url: string, init: { body: string }) => {
+    onRequest?.();
+    const body = JSON.parse(init.body);
+    requests.push(body);
+    const field: 'createdAt' | 'updatedAt' = body.sortBy === 'createdAt' ? 'createdAt' : 'updatedAt';
+    const after = body.createdAfter === undefined ? undefined : Date.parse(body.createdAfter);
+    let list = rows.filter((row) => after === undefined || row.createdAt >= after);
+    list = [...list].sort((x, y) => x[field] - y[field] || x.id.localeCompare(y.id));
+    if (body.sortOrder === 'desc') {
+      list.reverse();
+    }
+    if (body.cursor !== undefined) {
+      const at = Date.parse(body.cursor);
+      list = list.filter((row) => (body.sortOrder === 'desc' ? row[field] <= at : row[field] >= at));
+    }
+    const page = list.slice(0, body.limit);
+    const last = page[page.length - 1];
+    const hasMore = list.length > page.length;
+    return new Response(
+      JSON.stringify({
+        success: true,
+        data: {
+          conversations: page.map((row) => ({ id: row.id, createdAt: new Date(row.createdAt).toISOString(), updatedAt: new Date(row.updatedAt).toISOString() })),
+          pagination: { nextCursor: hasMore && last ? new Date(last[field]).toISOString() : null, hasMore },
+        },
+      }),
+    );
+  });
+  vi.stubGlobal('fetch', fn);
+  return { fn, requests };
+}
+
+describe('backlogs are delivered across polls', () => {
+  it('delivers a 10,000-conversation backlog fully, oldest first, with no duplicates', async () => {
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const rows = Array.from({ length: 10_000 }, (_, i) => ({ id: `n${i}`, createdAt: base + Math.floor(i / 3) * 1000, updatedAt: base }));
+    const { requests } = fakeVendor({ rows });
+    let state: unknown = { lastCreatedAt: base - 1000, seenIds: [] };
+    const delivered: string[] = [];
+    for (let poll = 0; poll < 30; poll++) {
+      const result = await pollNewConversations({ auth, storedState: state });
+      expect(result.items.length).toBeLessThanOrEqual(500);
+      delivered.push(...result.items.map((c) => c.id));
+      state = result.state;
+    }
+    expect(delivered).toHaveLength(10_000);
+    expect(new Set(delivered).size).toBe(10_000);
+    expect(delivered[0]).toBe('n0');
+    expect(requests[0]).toMatchObject({ sortBy: 'createdAt', sortOrder: 'asc', createdAfter: new Date(base - 1001).toISOString(), limit: 100 });
+    expect(requests.every((r) => r.createdBefore === undefined)).toBe(true);
+  });
+
+  it('continues a state saved by the previous version', async () => {
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const rows = [
+      { id: 'old', createdAt: base, updatedAt: base },
+      { id: 'tie', createdAt: base, updatedAt: base },
+      { id: 'new', createdAt: base + 5, updatedAt: base },
+    ];
+    fakeVendor({ rows });
+    const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base, seenIds: ['old'] } });
+    expect(result.items.map((c) => c.id)).toEqual(['tie', 'new']);
+    expect(result.state).toEqual({ lastCreatedAt: base + 5, seenIds: ['new'] });
+  });
+
+  it('run() returns items and saves the checkpoint without throwing on a large backlog', async () => {
+    const { newConversation } = await import('../src/lib/triggers/new-conversation');
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    fakeVendor({ rows: Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, createdAt: base + i, updatedAt: base })) });
+    const saved = new Map<string, unknown>([['denser_ai_new_conversation_state', { lastCreatedAt: base - 1, seenIds: [] }]]);
+    const store = { get: async (key: string) => saved.get(key), put: async (key: string, value: unknown) => saved.set(key, value) };
+    const items = await Reflect.apply(newConversation.run, newConversation, [{ auth: { props: auth }, store, propsValue: {} }]);
+    expect(items).toHaveLength(500);
+    expect(saved.get('denser_ai_new_conversation_state')).toEqual({ lastCreatedAt: base + 499, seenIds: ['r499'] });
+  });
+
+  it('conversation_updated completes a backlog over the budget, delivering updates made during the backfill', async () => {
+    const { pollUpdatedConversations } = await import('../src/lib/triggers/conversation-updated');
+    const options = { includeMessages: false, status: 'any' };
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const rows = Array.from({ length: 3000 }, (_, i) => ({ id: `u${i}`, createdAt: base, updatedAt: base + 1000 + Math.floor(i / 2) }));
+    rows.push({ id: 'stale', createdAt: base, updatedAt: base - 5 });
+    fakeVendor({ rows });
+    let state: unknown = { watermark: base, seenIds: [] };
+    const delivered: string[] = [];
+    const realNow = Date.now;
+    let clock = realNow();
+    Date.now = () => (clock += 3000);
+    try {
+      for (let poll = 0; poll < 40; poll++) {
+        if (poll === 3) {
+          rows[0].updatedAt = base + 9000;
+          rows[2999].updatedAt = base + 9001;
+        }
+        const result = await pollUpdatedConversations({ auth, options, storedState: state });
+        expect(result.items.length).toBeLessThanOrEqual(500);
+        delivered.push(...result.items.map((c) => `${c.id}|${c.updatedAt}`));
+        state = result.state;
+      }
+    } finally {
+      Date.now = realNow;
+    }
+    expect(new Set(delivered).size).toBe(delivered.length);
+    const ids = new Set(delivered.map((k) => k.split('|')[0]));
+    expect(ids.size).toBe(3000);
+    expect(ids.has('stale')).toBe(false);
+    expect(delivered).toContain(`u0|${new Date(base + 9000).toISOString()}`);
+    expect(delivered).toContain(`u2999|${new Date(base + 9001).toISOString()}`);
+    expect(state).toMatchObject({ watermark: base + 9001 });
   });
 });
