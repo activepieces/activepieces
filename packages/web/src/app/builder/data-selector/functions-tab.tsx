@@ -29,7 +29,11 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
   );
   const navigation = useFunctionListNavigation({
     groups,
-    startActive: search.trim() !== '',
+    startIndex: functionCatalog.preselectIndex({
+      groups,
+      query: search,
+      nameMatchOnly: false,
+    }),
   });
 
   const insert = (fn: ApFunction) => {
@@ -37,21 +41,18 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
     onInserted();
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      navigation.move(e.key === 'ArrowDown' ? 1 : -1);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (navigation.activeFunction) insert(navigation.activeFunction);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      if (search !== '') {
-        setSearch('');
-      } else {
-        functionInsertTarget?.focus();
-      }
-    }
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    navigation.handleKeyDown({
+      event,
+      onSelect: insert,
+      onEscape: () => {
+        if (search !== '') {
+          setSearch('');
+        } else {
+          functionInsertTarget?.focus();
+        }
+      },
+    });
   };
 
   return (
@@ -63,7 +64,8 @@ const FunctionsTab = ({ onInserted }: FunctionsTabProps) => {
           placeholder={t('Search functions')}
           onKeyDown={handleKeyDown}
           role="combobox"
-          aria-expanded={true}
+          aria-expanded={groups.length > 0}
+          aria-autocomplete="list"
           aria-controls={navigation.listId}
           aria-activedescendant={navigation.activeOptionId}
         />

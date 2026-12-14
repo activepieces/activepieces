@@ -41,24 +41,15 @@ export function FunctionSearchPopover({
   );
   const navigation = useFunctionListNavigation({
     groups,
-    startActive: query.trim() !== '',
+    startIndex: functionCatalog.preselectIndex({
+      groups,
+      query,
+      nameMatchOnly: true,
+    }),
   });
 
-  const handleKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      navigation.move(1);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      navigation.move(-1);
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (navigation.activeFunction) onSelect(navigation.activeFunction);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
-    }
+  const handleKeyDown = (event: KeyboardEvent) => {
+    navigation.handleKeyDown({ event, onSelect, onEscape: onClose });
   };
   const handleKeyDownRef = useRef(handleKeyDown);
   handleKeyDownRef.current = handleKeyDown;

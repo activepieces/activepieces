@@ -29,6 +29,11 @@ function Harness() {
         onFocus={() => setInsertMentionHandler(registeredHandler)}
       />
       <input data-testid="silent-field" />
+      <div
+        data-testid="formula-editor"
+        tabIndex={0}
+        className="ProseMirror ap-text-with-mentions"
+      />
       <div ref={dataSelectorRef}>
         <button data-testid="insert">Insert</button>
       </div>
@@ -60,6 +65,15 @@ describe('useClearStaleInsertMention', () => {
     focus('silent-field');
 
     expect(setFunctionInsertTarget).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the function target while focus moves to another formula editor', () => {
+    const { focus } = renderHarness();
+    focus('registering-field');
+    setFunctionInsertTarget.mockClear();
+    focus('formula-editor');
+
+    expect(setFunctionInsertTarget).not.toHaveBeenCalledWith(null);
   });
 
   it('keeps the handler a field registers on its own focus', () => {

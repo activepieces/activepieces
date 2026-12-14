@@ -161,9 +161,6 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
     tabState.defaultTab === defaultTab ? tabState.tab : defaultTab;
   const activeTab =
     storedTab === 'functions' && !canInsertFunctions ? defaultTab : storedTab;
-  if (activeTab !== tabState.tab || tabState.defaultTab !== defaultTab) {
-    setTabState({ defaultTab, tab: activeTab });
-  }
   const setActiveTab = (tab: DataSelectorTab) => {
     setTabState({ defaultTab, tab });
   };
@@ -451,6 +448,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
         className="transition-all overflow-hidden"
       >
         <Tabs
+          key={defaultTab}
           value={activeTab}
           onValueChange={(value) => setActiveTab(toDataSelectorTab(value))}
           className="h-full flex flex-col gap-0"

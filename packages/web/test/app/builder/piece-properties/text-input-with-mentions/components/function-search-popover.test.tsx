@@ -11,9 +11,10 @@
  * testing-library lint rules that assume that library do not apply.
  */
 /* eslint-disable testing-library/no-unnecessary-act */
+import { ApFunction } from '@activepieces/core-formula';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_FORMULAS_DOCS_URL,
@@ -31,17 +32,25 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
 let container: HTMLDivElement | null = null;
 
-function renderPopover({ docsUrl }: { docsUrl?: string } = {}) {
+function renderPopover({
+  docsUrl,
+  query = '',
+  onSelect = () => undefined,
+}: {
+  docsUrl?: string;
+  query?: string;
+  onSelect?: (fn: ApFunction) => void;
+} = {}) {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
     root?.render(
       <FunctionSearchPopover
-        query=""
+        query={query}
         position={{ top: 0, left: 0 }}
         editorRef={{ current: null }}
-        onSelect={() => undefined}
+        onSelect={onSelect}
         onClose={() => undefined}
         docsUrl={docsUrl}
       />,
@@ -78,5 +87,25 @@ describe('FunctionSearchPopover docs link', () => {
     expect(renderedDocsLink()?.getAttribute('href')).toBe(
       'https://www.activepieces.com/docs/flows/using-formulas',
     );
+  });
+});
+
+describe('FunctionSearchPopover Enter key', () => {
+  it.each([
+    { query: 'api', inserted: 'nothing' },
+    { query: 'items', inserted: 'nothing' },
+    { query: 'tr', inserted: 'trim' },
+  ])('typing /$query then Enter inserts $inserted', ({ query, inserted }) => {
+    const onSelect = vi.fn();
+    renderPopover({ query, onSelect });
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      cancelable: true,
+    });
+    act(() => {
+      window.dispatchEvent(enter);
+    });
+    expect(onSelect.mock.calls[0]?.[0]?.name ?? 'nothing').toBe(inserted);
+    expect(enter.defaultPrevented).toBe(inserted !== 'nothing');
   });
 });

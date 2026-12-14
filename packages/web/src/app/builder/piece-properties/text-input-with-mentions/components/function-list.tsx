@@ -20,20 +20,24 @@ export function FunctionList({
 }: FunctionListProps) {
   const { listRef, listId, activeIndex, cardAnchor, activeFunction } =
     navigation;
-  const groupOffsets = groups.reduce<number[]>(
-    (offsets, group, i) => [
-      ...offsets,
-      i === 0 ? 0 : offsets[i - 1] + groups[i - 1].functions.length,
-    ],
-    [],
-  );
+  let nextIndex = 0;
+  const indexedGroups = groups.map((group) => ({
+    ...group,
+    labelId: `${listId}-${group.category}`,
+    rows: group.functions.map((fn) => ({ fn, index: nextIndex++ })),
+  }));
 
   return (
     <>
       <div ref={listRef} id={listId} role="listbox" className={className}>
-        {groups.map((group, groupIdx) => (
-          <div key={group.category} role="group">
+        {indexedGroups.map((group) => (
+          <div
+            key={group.category}
+            role="group"
+            aria-labelledby={group.labelId}
+          >
             <div
+              id={group.labelId}
               className={cn(
                 'py-1 text-xs font-semibold text-gray-11 sticky top-0 z-10',
                 groupLabelClassName,
@@ -41,8 +45,7 @@ export function FunctionList({
             >
               {categoryLabel(group.category)}
             </div>
-            {group.functions.map((fn, fnIdx) => {
-              const idx = groupOffsets[groupIdx] + fnIdx;
+            {group.rows.map(({ fn, index: idx }) => {
               const isActive = idx === activeIndex;
               return (
                 <div
@@ -83,31 +86,28 @@ export function FunctionList({
           </div>
         ))}
       </div>
-      {activeFunction && cardAnchor && (
-        <FunctionTooltipCard
-          fnDef={activeFunction}
-          errorMessage={null}
-          centered={true}
-          anchorTop={cardAnchor.top}
-          anchorBottom={cardAnchor.bottom}
-          anchorLeft={
-            cardAnchor.left - CARD_WIDTH - CARD_GAP >= CARD_GAP
-              ? cardAnchor.left - CARD_WIDTH - CARD_GAP
-              : cardAnchor.right + CARD_GAP
-          }
-        />
-      )}
+      {activeFunction &&
+        cardAnchor &&
+        cardLeft({ anchor: cardAnchor }) !== null && (
+          <FunctionTooltipCard
+            fnDef={activeFunction}
+            errorMessage={null}
+            centered={true}
+            anchorTop={cardAnchor.top}
+            anchorBottom={cardAnchor.bottom}
+            anchorLeft={cardLeft({ anchor: cardAnchor }) ?? 0}
+          />
+        )}
     </>
   );
 }
 
 export function useFunctionListNavigation({
   groups,
-  startActive,
+  startIndex,
 }: UseFunctionListNavigationParams) {
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const startIndex = startActive ? 0 : NO_ACTIVE_INDEX;
   const functions = useMemo(
     () => groups.flatMap((group) => group.functions),
     [groups],
@@ -150,6 +150,24 @@ export function useFunctionListNavigation({
       ? null
       : functions.at(current.index) ?? null;
 
+  const handleKeyDown = ({
+    event,
+    onSelect,
+    onEscape,
+  }: HandleKeyDownParams) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      move(event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter' && activeFunction) {
+      event.preventDefault();
+      event.stopPropagation();
+      onSelect(activeFunction);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      onEscape();
+    }
+  };
+
   return {
     listRef,
     listId,
@@ -162,6 +180,7 @@ export function useFunctionListNavigation({
     activate,
     move,
     hideCard,
+    handleKeyDown,
   };
 }
 
@@ -188,6 +207,35 @@ function search({ query, category }: SearchParams): FunctionGroup[] {
       functions: matches.filter((fn) => fn.category === groupCategory),
     }))
     .filter((group) => group.functions.length > 0);
+}
+
+function preselectIndex({
+  groups,
+  query,
+  nameMatchOnly,
+}: PreselectIndexParams): number {
+  const normalized = query.trim().toLowerCase();
+  if (normalized === '') {
+    return NO_ACTIVE_INDEX;
+  }
+  if (!nameMatchOnly) {
+    return 0;
+  }
+  return groups
+    .flatMap((group) => group.functions)
+    .findIndex((fn) => fn.name.toLowerCase().includes(normalized));
+}
+
+function cardLeft({ anchor }: { anchor: DOMRect }): number | null {
+  const leftOfRow = anchor.left - CARD_WIDTH - CARD_GAP;
+  if (leftOfRow >= CARD_GAP) {
+    return leftOfRow;
+  }
+  const rightOfRow = anchor.right + CARD_GAP;
+  if (rightOfRow + CARD_WIDTH + CARD_GAP <= window.innerWidth) {
+    return rightOfRow;
+  }
+  return null;
 }
 
 function categories(): FunctionCategory[] {
@@ -225,7 +273,23 @@ const NO_ACTIVE_INDEX = -1;
 
 type UseFunctionListNavigationParams = {
   groups: FunctionGroup[];
-  startActive: boolean;
+  startIndex: number;
+};
+
+type HandleKeyDownParams = {
+  event: {
+    key: string;
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  };
+  onSelect: (fn: ApFunction) => void;
+  onEscape: () => void;
+};
+
+type PreselectIndexParams = {
+  groups: FunctionGroup[];
+  query: string;
+  nameMatchOnly: boolean;
 };
 
 type NavigationState = {
@@ -253,7 +317,12 @@ type FunctionListProps = {
   rowClassName?: string;
 };
 
-export const functionCatalog = { search, categories, categoryLabel };
+export const functionCatalog = {
+  search,
+  categories,
+  categoryLabel,
+  preselectIndex,
+};
 
 export type FunctionCategory = ApFunction['category'];
 
