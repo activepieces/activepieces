@@ -186,7 +186,7 @@ export const tableV2RecordService = {
     },
 
     async count({ projectId, tableExternalId, filters }: CountParams): Promise<number> {
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
