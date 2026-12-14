@@ -10,11 +10,11 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Webhook 0.2.2: Catch Webhook hides the verified Header Auth and Basic Auth credential in its output
 
-When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is now `[redacted]` in the trigger output, run history and sample data. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged.
+When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is now `**REDACTED**` in the trigger output, run history and sample data. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged.
 
 #### What you need to do
 
-- Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive `[redacted]`: change them to not depend on it. The request has already been authenticated before the flow runs.
+- Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive `**REDACTED**`. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
 - Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it.
 
 #### Amazon SNS 0.2.0: Send Message no longer returns the raw AWS response

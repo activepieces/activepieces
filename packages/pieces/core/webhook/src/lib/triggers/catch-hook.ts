@@ -110,7 +110,8 @@ export const catchWebhook = createTrigger({
               }),
               password: Property.ShortText({
                 displayName: 'Password',
-                description: 'Callers must send this password.',
+                description:
+                  'Callers must send this password. Tip: to use it in a later step, use a variable rather than the trigger output. The value a request sends is not saved: runs show **REDACTED**.',
                 required: true,
               }),
             };
@@ -125,7 +126,8 @@ export const catchWebhook = createTrigger({
               }),
               headerValue: Property.ShortText({
                 displayName: 'Header Value',
-                description: 'Requests must carry exactly this value.',
+                description:
+                  'Requests must carry exactly this value. Tip: to use it in a later step, use a variable rather than the trigger output. The value a request sends is not saved: runs show **REDACTED**.',
                 required: true,
               }),
             };
@@ -410,4 +412,4 @@ export function verifyHmacAuth(
   }
 }
 
-export const REDACTED_CREDENTIAL = '[redacted]';
+export const REDACTED_CREDENTIAL = '**REDACTED**';
