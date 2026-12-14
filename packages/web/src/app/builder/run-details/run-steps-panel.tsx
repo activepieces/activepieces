@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   FlowRunStatus,
   flowStructureUtil,
@@ -5,6 +6,7 @@ import {
   Step,
   StepOutputStatus,
 } from '@activepieces/shared';
+import { useReactFlow, useStoreApi } from '@xyflow/react';
 import { t } from 'i18next';
 import {
   ChevronDown,
@@ -25,9 +27,12 @@ import { cn } from '@/lib/utils';
 
 import { useBuilderStateContext } from '../builder-hooks';
 import { flowCanvasHooks } from '../flow-canvas/hooks';
+import { revealViewportUtils } from '../flow-canvas/utils/reveal-viewport';
 
+import { getStatusLabel } from './loop-iteration-input';
 import { IterationStatus, loopIterationUtils } from './loop-iteration-utils';
 import {
+  ITERATIONS_PAGE_SIZE,
   LoopPosition,
   RUN_STEPS_PANEL,
   RunStepRow,
@@ -41,25 +46,38 @@ const RunStepsPanel = () => {
     loopsIndexes,
     selectedStep,
     showLoopPosition,
-    selectStep,
     open,
     setOpen,
+    setShown,
   ] = useBuilderStateContext((state) => [
     state.run,
     state.flowVersion.trigger,
     state.loopsIndexes,
     state.selectedStep,
     state.showLoopPosition,
-    state.selectStepByName,
     state.isRunStepsPanelOpen,
     state.setRunStepsPanelOpen,
+    state.setRunStepsPanelShown,
   ]);
   const [failedOnly, setFailedOnly] = useState(
     runStepsUtils.preferences.readFailedOnly,
   );
   const [othersShown, setOthersShown] = useState<Record<string, number>>({});
-  const [collapsedIterations, setCollapsedIterations] = useState<string[]>([]);
-  const revealStep = flowCanvasHooks.useRevealStep();
+  const [collapsed, setCollapsed] = useState({
+    at: loopsIndexes,
+    keys: new Array<string>(),
+  });
+  const collapsedRows = useMemo(
+    () => (collapsed.at === loopsIndexes ? collapsed.keys : []),
+    [collapsed, loopsIndexes],
+  );
+  const showStep = flowCanvasHooks.useShowFailure();
+  const { getViewport, setViewport } = useReactFlow();
+  const flowStore = useStoreApi();
+  const trackShown = useCallback(
+    (panel: HTMLElement | null) => setShown(panel !== null),
+    [setShown],
+  );
   const allSteps = useMemo(
     () => flowStructureUtil.getAllSteps(trigger),
     [trigger],
@@ -77,31 +95,42 @@ const RunStepsPanel = () => {
         loopsIndexes,
         failedOnly,
         othersShown,
-        collapsedIterations,
+        collapsedRows,
       }),
-    [
-      allSteps,
-      steps,
-      loopsIndexes,
-      failedOnly,
-      othersShown,
-      collapsedIterations,
-    ],
+    [allSteps, steps, loopsIndexes, failedOnly, othersShown, collapsedRows],
   );
-  const scrolledToSelection = useRef<string | null>(null);
-  const selectionKey = `${selectedStep}:${JSON.stringify(loopsIndexes)}`;
+  const isLive =
+    !isNil(run) &&
+    !isFlowRunStateTerminal({ status: run.status, ignoreInternalError: false });
+  const selectedRowKey = rows.find(
+    (row) => row.kind === 'step' && row.step.name === selectedStep,
+  )?.key;
+  const scrolledToRow = useRef<string | undefined>(undefined);
   const scrollSelectedIntoView = useCallback(
     (row: HTMLElement | null) => {
-      if (row && scrolledToSelection.current !== selectionKey) {
-        scrolledToSelection.current = selectionKey;
+      if (row && !isLive && scrolledToRow.current !== selectedRowKey) {
+        scrolledToRow.current = selectedRowKey;
         row.scrollIntoView({ block: 'nearest' });
       }
     },
-    [selectionKey],
+    [selectedRowKey, isLive],
   );
 
   if (!run) {
     return null;
+  }
+
+  function changeOpen(value: boolean) {
+    const inset = revealViewportUtils.stepsPanelInset({
+      isPanelShown: true,
+      canvasWidth: flowStore.getState().width,
+    });
+    const viewport = getViewport();
+    setViewport(
+      { ...viewport, x: viewport.x + (value ? inset : -inset) },
+      { duration: 300 },
+    );
+    setOpen(value);
   }
 
   function changeFailedOnly(value: boolean) {
@@ -115,7 +144,7 @@ const RunStepsPanel = () => {
         variant="outline"
         size="xs"
         className="shadow-xs"
-        onClick={() => setOpen(true)}
+        onClick={() => changeOpen(true)}
       >
         <PanelLeftOpen />
         {t('Steps')}
@@ -132,30 +161,38 @@ const RunStepsPanel = () => {
     });
   }
 
-  function toggle(keys: string[], key: string) {
-    return keys.includes(key)
-      ? keys.filter((item) => item !== key)
-      : [...keys, key];
+  function toggleCollapsed(key: string) {
+    setCollapsed({
+      at: loopsIndexes,
+      keys: collapsedRows.includes(key)
+        ? collapsedRows.filter((item) => item !== key)
+        : [...collapsedRows, key],
+    });
   }
 
   function onRowClick(row: RunStepRow) {
     switch (row.kind) {
       case 'step': {
-        showPosition(row.path);
-        selectStep(row.step.name);
-        revealStep({
-          stepName: row.step.name,
-          animate: true,
-          zoomOutToFit: true,
+        if (row.loop && row.step.name === selectedStep) {
+          toggleCollapsed(row.key);
+          return;
+        }
+        showStep({
+          failure: {
+            stepName: row.step.name,
+            loopsIndexes: Object.fromEntries(
+              row.path.map((position) => [position.loopName, position.index]),
+            ),
+          },
+          steps: steps ?? {},
         });
         return;
       }
       case 'iteration': {
         if (row.index === (loopsIndexes[row.loopName] ?? 0)) {
-          setCollapsedIterations((keys) => toggle(keys, row.key));
+          toggleCollapsed(row.key);
           return;
         }
-        setCollapsedIterations((keys) => keys.filter((key) => key !== row.key));
         showPosition([
           ...row.path,
           { loopName: row.loopName, index: row.index },
@@ -166,24 +203,24 @@ const RunStepsPanel = () => {
         setOthersShown((shown) => ({
           ...shown,
           [row.key]:
-            row.hidden === 0 ? 0 : row.count - row.hidden + OTHERS_PAGE_SIZE,
+            row.hidden === 0
+              ? 0
+              : row.count - row.hidden + ITERATIONS_PAGE_SIZE,
         }));
         return;
       }
     }
   }
 
-  const isTerminal = isFlowRunStateTerminal({
-    status: run.status,
-    ignoreInternalError: false,
-  });
+  const isTerminal = !isLive;
   const hasSteps = Object.keys(steps ?? {}).length > 0;
 
   return (
     <RunStepsPanelFrame
+      ref={trackShown}
       failedOnly={failedOnly}
       onFailedOnlyChange={changeFailedOnly}
-      onClose={() => setOpen(false)}
+      onClose={() => changeOpen(false)}
     >
       {rows.length === 0 && (
         <EmptyRows
@@ -304,14 +341,17 @@ const RunStepsPanelFrame = ({
   onFailedOnlyChange,
   onClose,
   children,
+  ref,
 }: {
   failedOnly: boolean;
   loading?: boolean;
   onFailedOnlyChange?: (value: boolean) => void;
   onClose?: () => void;
   children: React.ReactNode;
+  ref?: React.Ref<HTMLDivElement>;
 }) => (
   <div
+    ref={ref}
     data-run-steps-panel
     role="region"
     aria-label={t('Steps')}
@@ -384,7 +424,7 @@ const RunStepRowButton = ({
   const expandable = row.kind !== 'step' || row.loop !== undefined;
   const expanded =
     row.kind === 'step'
-      ? expandable
+      ? row.loop?.expanded === true
       : row.kind === 'iteration'
       ? row.expanded
       : row.hidden === 0;
@@ -490,21 +530,18 @@ const StepLabel = ({
   );
 };
 
-const RowStatusIcon = ({ status }: { status: IterationStatus }) => {
-  if (
-    status === loopIterationUtils.NOT_RUN ||
-    status === loopIterationUtils.PARTLY_RUN
-  ) {
-    return <span className="size-4 shrink-0" />;
-  }
-  return (
-    <span className="flex shrink-0">
-      <StepStatusIcon status={status} size="4" hideTooltip />
+const RowStatusIcon = ({ status }: { status: IterationStatus }) => (
+  <span className="flex size-4 shrink-0">
+    {status !== loopIterationUtils.NOT_RUN &&
+      status !== loopIterationUtils.PARTLY_RUN && (
+        <StepStatusIcon status={status} size="4" hideTooltip />
+      )}
+    <span className="sr-only">
+      {getStatusLabel({ status, pending: false })}
     </span>
-  );
-};
+  </span>
+);
 
-const OTHERS_PAGE_SIZE = 100;
 const ROW_START = 4;
 const ROW_INDENT = 14;
 const SKELETON_WIDTHS = ['w-21', 'w-26', 'w-24', 'w-19'];

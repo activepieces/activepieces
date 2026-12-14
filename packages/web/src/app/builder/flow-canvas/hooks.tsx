@@ -518,7 +518,7 @@ export const useFocusOnStep = () => {
 };
 
 const useRevealStep = () => {
-  const { getNode, getViewport, setViewport } = useReactFlow();
+  const { getNode, getNodes, getViewport, setViewport } = useReactFlow();
   const flowStore = useStoreApi();
   const builderStore = useBuilderStore();
   return useCallback(
@@ -536,7 +536,7 @@ const useRevealStep = () => {
         if (!node) {
           return;
         }
-        const { flowVersion, canvasOrientation, run, isRunStepsPanelOpen } =
+        const { flowVersion, canvasOrientation, run, isRunStepsPanelShown } =
           builderStore.getState();
         const isHorizontal = canvasOrientation === 'horizontal';
         const stepSize = flowCanvasConsts.STEP_NODE_SIZE[canvasOrientation];
@@ -573,11 +573,12 @@ const useRevealStep = () => {
             node.position.x,
             ...loopCards.map((card) => card.left),
           ),
+          contentTop: Math.min(...getNodes().map((item) => item.position.y)),
           viewport,
           view: {
             left: revealViewportUtils.stepsPanelInset({
-              hasRun: !isNil(run),
-              isPanelOpen: isRunStepsPanelOpen,
+              isPanelShown: isRunStepsPanelShown,
+              canvasWidth: width,
             }),
             width,
             height,
@@ -593,7 +594,7 @@ const useRevealStep = () => {
           });
         }
       }),
-    [getNode, getViewport, setViewport, flowStore, builderStore],
+    [getNode, getNodes, getViewport, setViewport, flowStore, builderStore],
   );
 };
 
@@ -612,7 +613,11 @@ const useShowFailure = () => {
         .getState()
         .showFailure({ failure, steps, fromAutoFocus: false });
       if (shown) {
-        revealStep({ stepName: failure.stepName, animate: true });
+        revealStep({
+          stepName: failure.stepName,
+          animate: true,
+          zoomOutToFit: true,
+        });
       }
     },
     [builderStore, revealStep],

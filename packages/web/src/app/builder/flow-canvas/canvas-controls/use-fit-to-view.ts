@@ -1,4 +1,3 @@
-import { isNil } from '@activepieces/core-utils';
 import { useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
@@ -24,8 +23,8 @@ const useFitToView = ({
 }) => {
   const { setViewport, getNodes } = useReactFlow();
   const revealStep = flowCanvasHooks.useRevealStep();
-  const [canvasOrientation, run, isRunStepsPanelOpen] = useBuilderStateContext(
-    (state) => [state.canvasOrientation, state.run, state.isRunStepsPanelOpen],
+  const [canvasOrientation, isRunStepsPanelShown] = useBuilderStateContext(
+    (state) => [state.canvasOrientation, state.isRunStepsPanelShown],
   );
 
   const handleFitToView = useCallback(
@@ -39,6 +38,10 @@ const useFitToView = ({
       const effectiveOrientation = orientation ?? canvasOrientation;
       const nodes = getNodes();
       if (nodes.length === 0) return;
+      const inset = revealViewportUtils.stepsPanelInset({
+        isPanelShown: isRunStepsPanelShown,
+        canvasWidth,
+      });
       if (effectiveOrientation === 'horizontal') {
         const stepNodeSize = flowCanvasConsts.STEP_NODE_SIZE.horizontal;
         const minX = Math.min(...nodes.map((node) => node.position.x));
@@ -51,7 +54,10 @@ const useFitToView = ({
         const graphHeight = Math.max(maxY - minY, stepNodeSize.height);
         const zoomRatio = Math.min(
           Math.max(
-            Math.min(canvasWidth / graphWidth, canvasHeight / graphHeight),
+            Math.min(
+              (canvasWidth - inset) / graphWidth,
+              canvasHeight / graphHeight,
+            ),
             0.9,
           ),
           1.25,
@@ -62,10 +68,7 @@ const useFitToView = ({
               -minX * zoomRatio +
               verticalPaddingOnFitView * zoomRatio +
               stepNodeSize.width +
-              revealViewportUtils.stepsPanelInset({
-                hasRun: !isNil(run),
-                isPanelOpen: isRunStepsPanelOpen,
-              }),
+              inset,
             y: canvasHeight / 2 - ((minY + maxY) / 2) * zoomRatio,
             zoom: zoomRatio,
           },
@@ -89,9 +92,12 @@ const useFitToView = ({
 
       setViewport(
         {
-          x:
-            canvasWidth / 2 -
-            (flowCanvasConsts.AP_NODE_SIZE.STEP.width * zoomRatio) / 2,
+          x: revealViewportUtils.columnLeft({
+            canvasWidth,
+            inset,
+            stepWidth: flowCanvasConsts.AP_NODE_SIZE.STEP.width * zoomRatio,
+            zoom: zoomRatio,
+          }),
           y:
             nodes[0].position.y +
             verticalPaddingOnFitView * zoomRatio +
@@ -109,8 +115,7 @@ const useFitToView = ({
       setViewport,
       canvasWidth,
       canvasOrientation,
-      run,
-      isRunStepsPanelOpen,
+      isRunStepsPanelShown,
     ],
   );
 

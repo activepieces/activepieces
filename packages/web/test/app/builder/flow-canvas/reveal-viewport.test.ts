@@ -10,6 +10,12 @@ describe('revealViewportUtils.revealViewport', () => {
     expect(next).toEqual({ x: PANEL + MARGIN, y: 100, zoom: 1 });
   });
 
+  it('keeps the top of the flow in place when it zooms out', () => {
+    const next = reveal({ cardsLeft: -600, zoom: 1, zoomOutToFit: true });
+
+    expect(next.y).toBe(100);
+  });
+
   it('never zooms in, even below the zoom-out floor', () => {
     const next = reveal({ cardsLeft: -200, zoom: 0.5, zoomOutToFit: true });
 
@@ -32,16 +38,49 @@ describe('revealViewportUtils.revealViewport', () => {
 });
 
 describe('revealViewportUtils.stepsPanelInset', () => {
-  it('insets only while a run shows the open panel', () => {
+  it('insets only while the panel is shown on a wide enough canvas', () => {
     expect(
-      revealViewportUtils.stepsPanelInset({ hasRun: true, isPanelOpen: true }),
+      revealViewportUtils.stepsPanelInset({
+        isPanelShown: true,
+        canvasWidth: VIEW_WIDTH,
+      }),
     ).toBe(PANEL);
     expect(
-      revealViewportUtils.stepsPanelInset({ hasRun: false, isPanelOpen: true }),
+      revealViewportUtils.stepsPanelInset({
+        isPanelShown: false,
+        canvasWidth: VIEW_WIDTH,
+      }),
     ).toBe(0);
     expect(
-      revealViewportUtils.stepsPanelInset({ hasRun: true, isPanelOpen: false }),
+      revealViewportUtils.stepsPanelInset({
+        isPanelShown: true,
+        canvasWidth: 500,
+      }),
     ).toBe(0);
+  });
+});
+
+describe('revealViewportUtils.columnLeft', () => {
+  it('centres the column in the canvas without a panel', () => {
+    expect(
+      revealViewportUtils.columnLeft({
+        canvasWidth: 800,
+        inset: 0,
+        stepWidth: 232,
+        zoom: 1,
+      }),
+    ).toBe(284);
+  });
+
+  it('keeps the loop cards beside the column clear of the panel', () => {
+    const left = revealViewportUtils.columnLeft({
+      canvasWidth: 800,
+      inset: PANEL,
+      stepWidth: 232,
+      zoom: 1,
+    });
+
+    expect(left - 182 - 6).toBe(PANEL + MARGIN);
   });
 });
 
@@ -61,6 +100,7 @@ function reveal({
   const next = revealViewportUtils.revealViewport({
     step: { left: 0, top: 0, width: 260, height: 70 },
     cardsLeft,
+    contentTop: 0,
     viewport: { x: 100, y: 100, zoom },
     view: { left: PANEL, width: VIEW_WIDTH, height: 800 },
     zoomOutToFit,

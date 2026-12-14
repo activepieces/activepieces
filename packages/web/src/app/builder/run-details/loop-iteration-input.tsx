@@ -244,7 +244,7 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
 };
 
 LoopIterationInput.displayName = 'LoopIterationInput';
-export { LoopIterationInput };
+export { LoopIterationInput, getStatusLabel };
 
 function getStatusLabel({
   status,

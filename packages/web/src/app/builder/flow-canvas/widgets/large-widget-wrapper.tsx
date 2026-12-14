@@ -1,5 +1,7 @@
 import { cn } from '@/lib/utils';
 
+import { RUN_STEPS_PANEL } from '../../run-details/run-steps-utils';
+
 const LargeWidgetWrapper = ({
   children,
   containerClassName,
@@ -13,8 +15,9 @@ const LargeWidgetWrapper = ({
 }) => {
   return (
     <div
+      style={{ paddingInline: RUN_STEPS_PANEL.left }}
       className={cn(
-        'absolute top-[12px] z-40 w-full px-2 flex',
+        'absolute top-[12px] z-40 w-full flex',
         footer
           ? 'pointer-events-none bottom-22 flex-col items-start gap-2'
           : 'justify-center',

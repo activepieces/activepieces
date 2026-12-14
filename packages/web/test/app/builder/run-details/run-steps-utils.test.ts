@@ -52,9 +52,19 @@ describe('runStepsUtils.buildRows', () => {
   });
 
   it('hides the steps of a collapsed iteration', () => {
-    const rows = build({ collapsedIterations: ['loop[1]/'] });
+    const rows = build({ collapsedRows: ['loop[1]/'] });
 
     expect(rows.map(describeRow)).not.toContain('step email');
+  });
+
+  it('hides the iterations of a collapsed loop', () => {
+    const rows = build({ collapsedRows: ['/loop'] });
+
+    expect(rows.map(describeRow)).toEqual([
+      'step fetch',
+      'step loop',
+      'step summary',
+    ]);
   });
 
   it('gives the folded row the status of what it holds', () => {
@@ -155,12 +165,12 @@ function invoices({ runningLast }: { runningLast: boolean }) {
 function params({
   failedOnly = false,
   othersShown = {},
-  collapsedIterations = [],
+  collapsedRows = [],
   runningLast = false,
 }: {
   failedOnly?: boolean;
   othersShown?: Record<string, number>;
-  collapsedIterations?: string[];
+  collapsedRows?: string[];
   runningLast?: boolean;
 }) {
   return {
@@ -173,7 +183,7 @@ function params({
     loopsIndexes: { loop: 1 },
     failedOnly,
     othersShown,
-    collapsedIterations,
+    collapsedRows,
   };
 }
 

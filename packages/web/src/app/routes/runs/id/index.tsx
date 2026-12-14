@@ -4,6 +4,8 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { useParams } from 'react-router-dom';
 
 import { BuilderPage } from '@/app/builder';
+import { flowCanvasConsts } from '@/app/builder/flow-canvas/utils/consts';
+import LargeWidgetWrapper from '@/app/builder/flow-canvas/widgets/large-widget-wrapper';
 import { RunStepsPanelSkeleton } from '@/app/builder/run-details/run-steps-panel';
 import { BuilderStateProvider } from '@/app/builder/state/builder-state-provider';
 import { LoadingSpinner } from '@/components/custom/spinner';
@@ -42,8 +44,16 @@ const FlowRunPage = () => {
   if (isLoading || isSampleDataLoading || isSampleDataInputLoading) {
     return (
       <div className="bg-gray-1 relative flex h-full w-full items-center justify-center ">
-        <div className="absolute top-[126px] left-2">
-          <RunStepsPanelSkeleton />
+        <div
+          style={{ top: flowCanvasConsts.BUILDER_HEADER_HEIGHT }}
+          className="absolute inset-x-0 bottom-0"
+        >
+          <LargeWidgetWrapper
+            containerClassName="invisible"
+            footer={<RunStepsPanelSkeleton />}
+          >
+            {null}
+          </LargeWidgetWrapper>
         </div>
         <LoadingSpinner isLarge={true}></LoadingSpinner>
       </div>

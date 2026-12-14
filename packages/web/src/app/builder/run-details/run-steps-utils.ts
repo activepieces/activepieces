@@ -1,4 +1,3 @@
-import { tryCatchSync } from '@activepieces/core-utils';
 import {
   FlowActionType,
   Step,
@@ -6,7 +5,7 @@ import {
   StepOutputStatus,
 } from '@activepieces/shared';
 
-import { flowRunUtils } from '@/features/flow-runs';
+import { safeStorage } from '@/lib/safe-storage';
 
 import { IterationStatus, loopIterationUtils } from './loop-iteration-utils';
 
@@ -16,7 +15,7 @@ function buildRows({
   loopsIndexes,
   failedOnly,
   othersShown,
-  collapsedIterations,
+  collapsedRows,
 }: BuildRowsParams): RunStepRow[] {
   return scopeRows({
     scope: steps,
@@ -27,7 +26,7 @@ function buildRows({
       loopsIndexes,
       failedOnly,
       othersShown,
-      collapsedIterations,
+      collapsedRows,
     },
   });
 }
@@ -97,10 +96,13 @@ function loopRows({
   path: LoopPosition[];
   context: RowsContext;
 }): RunStepRow[] {
-  const failed = iterations.map((iteration) =>
-    flowRunUtils.iterationHasFailure(iteration),
+  const statuses = iterations.map((iteration) =>
+    loopIterationUtils.getIterationStatus(iteration),
   );
-  const failedCount = failed.filter(Boolean).length;
+  const failed = iterations.flatMap((_, index) =>
+    statuses[index] === StepOutputStatus.FAILED ? [index] : [],
+  );
+  const failedCount = failed.length;
   if (
     context.failedOnly &&
     failedCount === 0 &&
@@ -110,13 +112,15 @@ function loopRows({
   }
   const current = context.loopsIndexes[step.name] ?? 0;
   const othersKey = `${key}/others`;
-  const pinned = iterations.flatMap((_, index) =>
-    failed[index] || (!context.failedOnly && index === current) ? [index] : [],
-  );
-  const isPinned = new Set(pinned);
-  const others = context.failedOnly
-    ? []
-    : iterations.flatMap((_, index) => (isPinned.has(index) ? [] : [index]));
+  const isPinned = new Set(failed.slice(0, ITERATIONS_PAGE_SIZE));
+  if (!context.failedOnly) {
+    isPinned.add(current);
+  }
+  const pinned = [...isPinned];
+  const others = (
+    context.failedOnly ? failed : iterations.map((_, i) => i)
+  ).filter((index) => !isPinned.has(index));
+  const collapsed = context.collapsedRows.includes(key);
   const othersShownCount = Math.min(
     context.othersShown[othersKey] ?? 0,
     others.length,
@@ -124,13 +128,12 @@ function loopRows({
   const shown = [...pinned, ...others.slice(0, othersShownCount)].sort(
     (first, second) => first - second,
   );
-  const statusOf = (index: number) =>
-    loopIterationUtils.getIterationStatus(iterations[index]);
+  const statusOf = (index: number) => statuses[index];
   const iterationRows = shown.flatMap((index) => {
     const iterationPath = [...path, { loopName: step.name, index }];
     const iterationKey = pathKey({ path: iterationPath, name: '' });
     const expanded =
-      index === current && !context.collapsedIterations.includes(iterationKey);
+      index === current && !context.collapsedRows.includes(iterationKey);
     const iteration = iterations[index];
     return [
       {
@@ -179,10 +182,13 @@ function loopRows({
       status,
       duration,
       path,
-      loop: { total: iterations.length, failed: failedCount },
+      loop: {
+        total: iterations.length,
+        failed: failedCount,
+        expanded: !collapsed,
+      },
     },
-    ...iterationRows,
-    ...othersRow,
+    ...(collapsed ? [] : [...iterationRows, ...othersRow]),
   ];
 }
 
@@ -190,29 +196,33 @@ function pathKey({ path, name }: { path: LoopPosition[]; name: string }) {
   return `${path.map((p) => `${p.loopName}[${p.index}]`).join('/')}/${name}`;
 }
 
-function readPreference(key: string): string | null {
-  return tryCatchSync(() => localStorage.getItem(key)).data ?? null;
-}
-
-function savePreference({ key, value }: { key: string; value: string }) {
-  tryCatchSync(() => localStorage.setItem(key, value));
-}
-
 const OPEN_KEY = 'ap.builder.runStepsPanelOpen';
 const FAILED_ONLY_KEY = 'ap.builder.runStepsFailedOnly';
 
 const preferences = {
-  readOpen: () => readPreference(OPEN_KEY) !== 'closed',
+  readOpen: () =>
+    safeStorage.read({ area: 'local', key: OPEN_KEY }) !== 'closed',
   saveOpen: (open: boolean) =>
-    savePreference({ key: OPEN_KEY, value: open ? 'open' : 'closed' }),
-  readFailedOnly: () => readPreference(FAILED_ONLY_KEY) === 'true',
+    safeStorage.write({
+      area: 'local',
+      key: OPEN_KEY,
+      value: open ? 'open' : 'closed',
+    }),
+  readFailedOnly: () =>
+    safeStorage.read({ area: 'local', key: FAILED_ONLY_KEY }) === 'true',
   saveFailedOnly: (failedOnly: boolean) =>
-    savePreference({ key: FAILED_ONLY_KEY, value: String(failedOnly) }),
+    safeStorage.write({
+      area: 'local',
+      key: FAILED_ONLY_KEY,
+      value: String(failedOnly),
+    }),
 };
 
 export const runStepsUtils = { buildRows, preferences };
 
 export const RUN_STEPS_PANEL = { left: 8, width: 272 } as const;
+
+export const ITERATIONS_PAGE_SIZE = 100;
 
 type RowsContext = Omit<BuildRowsParams, 'steps'>;
 
@@ -222,7 +232,7 @@ type BuildRowsParams = {
   loopsIndexes: Record<string, number>;
   failedOnly: boolean;
   othersShown: Record<string, number>;
-  collapsedIterations: string[];
+  collapsedRows: string[];
 };
 
 export type LoopPosition = { loopName: string; index: number };
@@ -236,7 +246,7 @@ export type RunStepRow =
       status: StepOutputStatus;
       duration: number | undefined;
       path: LoopPosition[];
-      loop?: { total: number; failed: number };
+      loop?: { total: number; failed: number; expanded: boolean };
     }
   | {
       kind: 'iteration';

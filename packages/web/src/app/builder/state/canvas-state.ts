@@ -53,6 +53,8 @@ export type CanvasState = {
   setStepDataPanelOpen: (open: boolean) => void;
   isRunStepsPanelOpen: boolean;
   setRunStepsPanelOpen: (open: boolean) => void;
+  isRunStepsPanelShown: boolean;
+  setRunStepsPanelShown: (shown: boolean) => void;
 };
 
 type CanvasStateInitialState = Pick<
@@ -234,6 +236,9 @@ export const createCanvasState = (
       runStepsUtils.preferences.saveOpen(open);
       return set(() => ({ isRunStepsPanelOpen: open }));
     },
+    isRunStepsPanelShown: false,
+    setRunStepsPanelShown: (shown: boolean) =>
+      set(() => ({ isRunStepsPanelShown: shown })),
   };
 };
 

@@ -1,16 +1,19 @@
 import { Viewport } from '@xyflow/react';
 
+import { loopIterationUtils } from '../../run-details/loop-iteration-utils';
 import { RUN_STEPS_PANEL } from '../../run-details/run-steps-utils';
 
 function revealViewport({
   step,
   cardsLeft,
+  contentTop,
   viewport,
   view,
   zoomOutToFit,
 }: {
   step: { left: number; top: number; width: number; height: number };
   cardsLeft: number;
+  contentTop: number;
   viewport: Viewport;
   view: { left: number; width: number; height: number };
   zoomOutToFit: boolean;
@@ -22,12 +25,13 @@ function revealViewport({
     ? Math.min(viewport.zoom, Math.max(MIN_ZOOM_TO_FIT, fitZoom))
     : viewport.zoom;
   const x = viewport.x + step.left * (viewport.zoom - zoom);
-  const y = viewport.y + step.top * (viewport.zoom - zoom);
+  const y = viewport.y + contentTop * (viewport.zoom - zoom);
   const stepLeft = step.left * zoom + x - view.left;
   const stepWidth = step.width * zoom;
   const contentLeft = cardsLeft * zoom + x - view.left;
   const contentWidth = stepLeft + stepWidth - contentLeft;
-  const fitsWithCards = contentWidth <= viewWidth - 2 * SIDE_MARGIN + 1;
+  const fitsWithCards =
+    contentWidth <= viewWidth - 2 * SIDE_MARGIN + FIT_TOLERANCE_PX;
   const deltaX = fitsWithCards
     ? distanceIntoView({
         start: contentLeft,
@@ -77,17 +81,41 @@ function distanceIntoView({
 const SIDE_MARGIN = 32;
 const MIN_ZOOM_TO_FIT = 0.6;
 const VERTICAL_MARGIN = 100;
+const FIT_TOLERANCE_PX = 1;
 
 function stepsPanelInset({
-  hasRun,
-  isPanelOpen,
+  isPanelShown,
+  canvasWidth,
 }: {
-  hasRun: boolean;
-  isPanelOpen: boolean;
+  isPanelShown: boolean;
+  canvasWidth: number;
 }): number {
-  return hasRun && isPanelOpen
-    ? RUN_STEPS_PANEL.left + RUN_STEPS_PANEL.width
-    : 0;
+  const inset = RUN_STEPS_PANEL.left + RUN_STEPS_PANEL.width;
+  return isPanelShown && canvasWidth >= 2 * inset ? inset : 0;
 }
 
-export const revealViewportUtils = { revealViewport, stepsPanelInset };
+function columnLeft({
+  canvasWidth,
+  inset,
+  stepWidth,
+  zoom,
+}: {
+  canvasWidth: number;
+  inset: number;
+  stepWidth: number;
+  zoom: number;
+}): number {
+  const centered = inset + (canvasWidth - inset - stepWidth) / 2;
+  if (inset === 0) {
+    return centered;
+  }
+  return Math.max(centered, inset + SIDE_MARGIN + CARD_ROOM * zoom);
+}
+
+const CARD_ROOM = loopIterationUtils.CARD.width + loopIterationUtils.CARD.gap;
+
+export const revealViewportUtils = {
+  revealViewport,
+  stepsPanelInset,
+  columnLeft,
+};
