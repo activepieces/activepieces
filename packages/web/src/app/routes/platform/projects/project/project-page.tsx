@@ -1,7 +1,14 @@
-import { ProjectType, ProjectWithLimits } from '@activepieces/shared';
+import { ApFlagId, ProjectType, ProjectWithLimits } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ArrowUpRight, SearchX, User } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router-dom';
 
 import {
   AdminEmpty,
@@ -10,18 +17,23 @@ import {
   adminSurface,
 } from '@/app/components/admin';
 import { PageTitle } from '@/app/components/page-title';
+import { MembersSettings } from '@/app/components/project-settings/members';
+import { useMemberRows } from '@/app/components/project-settings/members/use-member-rows';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { MembersProjectProvider } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -32,11 +44,21 @@ import {
   platformProjectQueries,
   projectsListSearch,
 } from './platform-project-queries';
+import { ProjectOverview } from './project-overview';
 import { ProjectSettings, ProjectSettingsSkeleton } from './project-settings';
 
 export function PlatformProjectPage() {
-  const { projectId = '' } = useParams<{ projectId: string }>();
+  const { projectId = '' } = useParams();
+  const { pathname } = useLocation();
+  const splat = pathname
+    .slice(`/platform/projects/${projectId}`.length)
+    .replace(/^\/|\/$/g, '');
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { platform } = platformHooks.useCurrentPlatform();
+  const { data: showProjectMembers } = flagsHooks.useFlag<boolean>(
+    ApFlagId.SHOW_PROJECT_MEMBERS,
+  );
   const {
     data: project,
     isLoading,
@@ -99,26 +121,93 @@ export function PlatformProjectPage() {
     platform.plan.projectRolesEnabled &&
     platform.defaultProjectIds.includes(project.id);
 
+  const showMembers =
+    project.type === ProjectType.TEAM &&
+    platform.plan.projectRolesEnabled &&
+    showProjectMembers === true;
+  const requestedTab = PROJECT_TABS.find((tab) => tab === splat) ?? 'overview';
+  const tab =
+    requestedTab === 'members' && !showMembers ? 'overview' : requestedTab;
+  if (splat !== '' && (splat !== tab || tab === 'overview')) {
+    return (
+      <Navigate replace to={projectTabPath({ projectId: project.id, tab })} />
+    );
+  }
+  const header = (
+    <>
+      <AdminPageHeader
+        back={back}
+        title={<ProjectTitle project={project} />}
+        badge={isDefault && <Badge variant="secondary">{t('Default')}</Badge>}
+        description={<ProjectDescription project={project} />}
+      >
+        <OpenProjectButton projectId={project.id} />
+      </AdminPageHeader>
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          navigate(projectTabPath({ projectId: project.id, tab: value }), {
+            replace: true,
+          })
+        }
+      >
+        <TabsList
+          variant="outline"
+          className="w-full shrink-0 justify-start border-b border-gray-6"
+        >
+          <TabsTrigger variant="outline" value="overview">
+            {t('Overview')}
+          </TabsTrigger>
+          {showMembers && (
+            <TabsTrigger variant="outline" value="members">
+              {t('Members')}
+              <MembersCount />
+            </TabsTrigger>
+          )}
+          <TabsTrigger variant="outline" value="settings">
+            {t('Settings')}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+    </>
+  );
+
   return (
     <PageTitle title={project.displayName}>
-      <ProjectSettings
+      <MembersProjectProvider
         project={project}
-        backTo={back.to}
-        header={
-          <AdminPageHeader
-            back={back}
-            title={<ProjectTitle project={project} />}
-            badge={
-              isDefault && <Badge variant="secondary">{t('Default')}</Badge>
-            }
-            description={<ProjectDescription project={project} />}
-          >
-            <OpenProjectButton projectId={project.id} />
-          </AdminPageHeader>
+        onChange={() =>
+          queryClient.invalidateQueries({
+            queryKey: platformProjectQueries.keys.one(project.id),
+          })
         }
-      />
+      >
+        {tab === 'settings' ? (
+          <ProjectSettings project={project} backTo={back.to} header={header} />
+        ) : (
+          <AdminPage>
+            {header}
+            {tab === 'members' ? (
+              <MembersSettings />
+            ) : (
+              <ProjectOverview project={project} showMembers={showMembers} />
+            )}
+          </AdminPage>
+        )}
+      </MembersProjectProvider>
     </PageTitle>
   );
+}
+
+function projectTabPath({
+  projectId,
+  tab,
+}: {
+  projectId: string;
+  tab: string;
+}): string {
+  const base = `/platform/projects/${projectId}`;
+  return tab === 'overview' ? base : `${base}/${tab}`;
 }
 
 function ProjectTitle({ project }: { project: ProjectWithLimits }) {
@@ -187,3 +276,17 @@ function OpenProjectButton({ projectId }: { projectId: string | null }) {
     </Tooltip>
   );
 }
+
+function MembersCount() {
+  const { rows, isLoading, isError } = useMemberRows();
+  if (isLoading || isError) {
+    return null;
+  }
+  return (
+    <Badge variant="secondary" className="ml-1.5 px-1.5">
+      {rows.length}
+    </Badge>
+  );
+}
+
+const PROJECT_TABS = ['overview', 'members', 'settings'] as const;

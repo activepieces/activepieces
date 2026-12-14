@@ -21,3 +21,7 @@ export {
   userInvitationsHooks,
   userInvitationMutations,
 } from './hooks/user-invitations-hooks';
+export {
+  MembersProjectProvider,
+  membersProject,
+} from './hooks/members-project';

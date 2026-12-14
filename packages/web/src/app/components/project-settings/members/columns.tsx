@@ -32,16 +32,16 @@ import {
   userInvitationApi,
   RoleSelector,
   projectMembersMutations,
+  membersProject,
 } from '@/features/members';
 import { projectRoleQueries } from '@/features/platform-admin';
-import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { api } from '@/lib/api';
-import { formatUtils } from '@/lib/format-utils';
 
 import { LastProjectDialog } from './last-project-dialog';
+import { memberRowUtils } from './use-member-rows';
 
 export type MemberRowData =
   | {
@@ -75,8 +75,8 @@ const RoleCell = ({
     projectRoleQueries.useProjectRoles(true);
 
   const roles = rolesData?.data ?? [];
-  const { checkAccess } = useAuthorization();
-  const { project } = projectCollectionUtils.useCurrentProject();
+  const project = membersProject.useProject();
+  const { checkAccess } = useAuthorization(project.id);
   const userHasPermissionToUpdateRole =
     checkAccess(Permission.WRITE_PROJECT_MEMBER) &&
     row.original.type === 'member';
@@ -114,12 +114,7 @@ const RoleCell = ({
     }
   };
 
-  const roleName =
-    row.original.type === 'member'
-      ? row.original.data.projectRole.name
-      : row.original.type === 'platform-admin-operator'
-      ? formatUtils.convertEnumToHumanReadable(row.original.data.platformRole)
-      : row.original.data.projectRole?.name ?? '';
+  const roleName = memberRowUtils.roleName(row.original);
 
   if (isOwner || isPlatformAdminOrOperator) {
     return <span className="text-sm">{roleName}</span>;
@@ -174,8 +169,8 @@ const ActionsCell = ({
   row: { original: MemberRowData };
   refetch: () => void;
 }) => {
-  const { checkAccess } = useAuthorization();
-  const { project } = projectCollectionUtils.useCurrentProject();
+  const project = membersProject.useProject();
+  const { checkAccess } = useAuthorization(project.id);
   const { activeDefaultProjectIds, personalProjectsActive } =
     platformHooks.useNewMemberSettings();
   const { data: currentUser } = userHooks.useCurrentUser();

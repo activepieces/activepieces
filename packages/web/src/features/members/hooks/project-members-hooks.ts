@@ -4,18 +4,19 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
-import { authenticationSession } from '@/lib/authentication-session';
 
 import { projectMembersApi } from '../api/project-members-api';
+
+import { membersProject } from './members-project';
 
 export const projectMembersHooks = {
   useProjectMembers: () => {
     const { data } = flagsHooks.useFlag<boolean>(ApFlagId.SHOW_PROJECT_MEMBERS);
     const { platform } = platformHooks.useCurrentPlatform();
+    const projectId = membersProject.useProjectId();
     const query = useQuery<ProjectMemberWithUser[]>({
-      queryKey: ['project-members', authenticationSession.getProjectId()],
+      queryKey: ['project-members', projectId],
       queryFn: async () => {
-        const projectId = authenticationSession.getProjectId();
         assertNotNullOrUndefined(projectId, 'Project ID is null');
         const res = await projectMembersApi.list({
           projectId: projectId,

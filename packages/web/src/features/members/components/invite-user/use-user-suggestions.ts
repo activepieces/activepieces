@@ -6,10 +6,10 @@ import {
 } from '@activepieces/shared';
 import { useMemo } from 'react';
 
+import { membersProject } from '@/features/members/hooks/members-project';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { userInvitationsHooks } from '@/features/members/hooks/user-invitations-hooks';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
-import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 
@@ -47,7 +47,7 @@ export function useUserSuggestions({
   const { data: currentUser } = userHooks.useCurrentUser();
   const { data: platformUsersData } = platformUserHooks.useUsers();
   const { projectMembers } = projectMembersHooks.useProjectMembers();
-  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const project = membersProject.useProjectOrNull();
   const { invitations } = userInvitationsHooks.useInvitations({
     projectId: project?.type === ProjectType.TEAM ? project.id : null,
   });

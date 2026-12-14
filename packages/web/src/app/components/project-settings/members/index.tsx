@@ -1,130 +1,28 @@
 import { Permission } from '@activepieces/core-utils';
-import { InvitationType, PlatformRole, UserStatus } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Users } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { DataTable } from '@/components/custom/data-table';
 import { DataTableInputPopover } from '@/components/custom/data-table/data-table-input-popover';
 import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
-import {
-  InviteUserDialog,
-  projectMembersHooks,
-  userInvitationsHooks,
-} from '@/features/members';
-import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
+import { InviteUserDialog, membersProject } from '@/features/members';
 import { useAuthorization } from '@/hooks/authorization-hooks';
-import { authenticationSession } from '@/lib/authentication-session';
 
-import { membersTableColumns, MemberRowData } from './columns';
+import { membersTableColumns } from './columns';
+import { useMemberRows } from './use-member-rows';
 
 export const MembersSettings = () => {
-  const {
-    projectMembers,
-    isLoading: projectMembersIsPending,
-    isError: projectMembersFailed,
-    refetch: refetchProjectMembers,
-  } = projectMembersHooks.useProjectMembers();
-  const currentProjectId = authenticationSession.getProjectId();
-  const {
-    invitations,
-    isLoading: invitationsIsPending,
-    isError: invitationsFailed,
-    refetch: refetchInvitations,
-  } = userInvitationsHooks.useInvitations({ projectId: currentProjectId });
-  const {
-    data: platformInvitations,
-    isLoading: platformInvitationsIsPending,
-    isError: platformInvitationsFailed,
-    refetch: refetchPlatformInvitations,
-  } = userInvitationsHooks.useProjectPlatformInvitations({
-    projectId: currentProjectId,
-  });
-  const {
-    data: platformUsersData,
-    isLoading: platformUsersIsPending,
-    isError: platformUsersFailed,
-  } = platformUserHooks.useUsers();
-
+  const { rows: combinedData, isLoading, isError, refetch } = useMemberRows();
+  const currentProjectId = membersProject.useProjectId();
   const [filterValue, setFilterValue] = useState('');
   const [inviteOpen, setInviteOpen] = useState(false);
 
-  const { checkAccess } = useAuthorization();
+  const { checkAccess } = useAuthorization(currentProjectId ?? undefined);
   const userHasPermissionToInviteUser = checkAccess(
     Permission.WRITE_INVITATION,
   );
-
-  const refetch = useCallback(() => {
-    refetchProjectMembers();
-    refetchInvitations();
-    refetchPlatformInvitations();
-  }, [refetchProjectMembers, refetchInvitations, refetchPlatformInvitations]);
-
-  const combinedData: MemberRowData[] = useMemo(() => {
-    const members: MemberRowData[] =
-      projectMembers
-        ?.filter((member) => member.user.status === UserStatus.ACTIVE)
-        .map((member) => ({
-          id: member.id,
-          type: 'member' as const,
-          data: member,
-        })) ?? [];
-
-    const pendingInvitations: MemberRowData[] =
-      invitations
-        ?.filter(
-          (invitation) =>
-            invitation.projectId === currentProjectId &&
-            invitation.type === InvitationType.PROJECT,
-        )
-        .map((invitation) => ({
-          id: invitation.id,
-          type: 'invitation' as const,
-          data: invitation,
-        })) ?? [];
-
-    const pendingPlatformInvitations: MemberRowData[] =
-      platformInvitations
-        ?.filter((invitation) => invitation.projectId === currentProjectId)
-        .map((invitation) => ({
-          id: invitation.id,
-          type: 'invitation' as const,
-          data: invitation,
-        })) ?? [];
-
-    const projectMemberEmails = new Set(
-      projectMembers?.map((member) => member.user.email.toLowerCase()) ?? [],
-    );
-
-    const platformAdminsAndOperators: MemberRowData[] =
-      platformUsersData?.data
-        ?.filter(
-          (user) =>
-            user.status === UserStatus.ACTIVE &&
-            (user.platformRole === PlatformRole.ADMIN ||
-              user.platformRole === PlatformRole.OPERATOR) &&
-            !projectMemberEmails.has(user.email.toLowerCase()),
-        )
-        .map((user) => ({
-          id: user.id,
-          type: 'platform-admin-operator' as const,
-          data: user,
-        })) ?? [];
-
-    return [
-      ...members,
-      ...platformAdminsAndOperators,
-      ...pendingInvitations,
-      ...pendingPlatformInvitations,
-    ];
-  }, [
-    projectMembers,
-    invitations,
-    platformInvitations,
-    platformUsersData,
-    currentProjectId,
-  ]);
 
   const filteredData = useMemo(() => {
     if (!filterValue) {
@@ -184,18 +82,8 @@ export const MembersSettings = () => {
           next: null,
           previous: null,
         }}
-        isLoading={
-          projectMembersIsPending ||
-          invitationsIsPending ||
-          platformInvitationsIsPending ||
-          platformUsersIsPending
-        }
-        isError={
-          projectMembersFailed ||
-          invitationsFailed ||
-          platformInvitationsFailed ||
-          platformUsersFailed
-        }
+        isLoading={isLoading}
+        isError={isError}
         errorStateEntity={t('members')}
         onRetry={refetch}
         hidePagination={true}
