@@ -237,13 +237,13 @@ export function ProjectSettingsDialog({
                   projectType={project.type}
                   framePersonalIcon
                   containerClassName="gap-2.5"
-                  iconClassName="size-7 rounded-[7px] text-sm font-semibold"
-                  titleClassName="text-sm font-semibold"
+                  subtitle={t('Project settings')}
+                  iconClassName="size-9 rounded-lg text-base font-semibold"
+                  lockIconClassName="size-4"
+                  titleClassName="text-sm font-semibold leading-[18px]"
+                  subtitleClassName="text-xs leading-4 text-gray-11"
                   maxLengthToNotShowTooltip={22}
                 />
-                <p className="pl-9.5 text-xs text-gray-11">
-                  {t('Project settings')}
-                </p>
               </div>
               {isMobile && <CloseButton onClose={requestClose} />}
             </div>

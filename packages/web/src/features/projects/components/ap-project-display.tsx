@@ -32,6 +32,9 @@ type ApProjectDisplayProps = {
   projectType: ProjectType;
   inSidebar?: boolean;
   framePersonalIcon?: boolean;
+  subtitle?: string;
+  subtitleClassName?: string;
+  lockIconClassName?: string;
 };
 
 export const ApProjectDisplay = ({
@@ -44,6 +47,9 @@ export const ApProjectDisplay = ({
   projectType,
   inSidebar = false,
   framePersonalIcon = false,
+  subtitle,
+  subtitleClassName = '',
+  lockIconClassName = 'size-3.5',
 }: ApProjectDisplayProps) => {
   const sidebarState = useSidebarSafe();
   const projectAvatar = isNil(icon) ? null : projectType ===
@@ -67,7 +73,7 @@ export const ApProjectDisplay = ({
         iconClassName,
       )}
     >
-      <Lock className="size-3.5" />
+      <Lock className={lockIconClassName} />
     </span>
   ) : (
     <User
@@ -83,9 +89,19 @@ export const ApProjectDisplay = ({
   const content = (
     <div className={`flex items-center gap-2 ${containerClassName}`}>
       {projectAvatar}
-      {((inSidebar && sidebarState === 'expanded') || !inSidebar) && (
-        <span className={cn(titleClassName, 'truncate')}>{displayText}</span>
-      )}
+      {((inSidebar && sidebarState === 'expanded') || !inSidebar) &&
+        (subtitle ? (
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className={cn(titleClassName, 'truncate')}>
+              {displayText}
+            </span>
+            <span className={cn(subtitleClassName, 'truncate')}>
+              {subtitle}
+            </span>
+          </div>
+        ) : (
+          <span className={cn(titleClassName, 'truncate')}>{displayText}</span>
+        ))}
     </div>
   );
 
