@@ -1,6 +1,7 @@
 import { FieldType } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { sqlNames } from './sql-names'
+import { tablesV2LockTimeouts } from './tables-v2-transactions-helper'
 
 async function createDataTable({ manager, tableId }: DataTableParams): Promise<void> {
     const table = sqlNames.dataTable(tableId)
@@ -19,7 +20,7 @@ async function addField({ manager, tableId, fieldId, type }: AddFieldParams): Pr
 }
 
 async function setFieldChangeLockTimeout(manager: EntityManager): Promise<void> {
-    await manager.query(`SET LOCAL lock_timeout = '${FIELD_CHANGE_LOCK_TIMEOUT}'`)
+    await manager.query(`SET LOCAL lock_timeout = '${tablesV2LockTimeouts.fieldChange}'`)
 }
 
 function sqlTypeOf(type: FieldType): string {
@@ -35,8 +36,6 @@ function sqlTypeOf(type: FieldType): string {
             return 'timestamptz'
     }
 }
-
-const FIELD_CHANGE_LOCK_TIMEOUT = '3s'
 
 export const dataTableDdl = {
     createDataTable,
