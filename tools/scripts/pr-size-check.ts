@@ -9,6 +9,8 @@ const EXCLUDE_PATTERNS: RegExp[] = [
     /^packages\/web\/public\/locales\//,
     /\.snap$/,
     /(^|\/)dist\//,
+    /^docs\/install\/reference\/breaking-changes(-unreleased)?\.mdx$/,
+    /^releases\.json$/,
 ]
 
 // Test code, wherever it lives. This bucket is listed first so a test file is charged here
@@ -124,7 +126,7 @@ function renderSummary({ report, bypassReason }: { report: SizeReport, bypassRea
     const lines: string[] = []
     lines.push('## PR size check')
     lines.push('')
-    lines.push('Meaningful lines = additions + deletions, excluding generated files (lockfiles, translations, locales, snapshots, dist).')
+    lines.push('Meaningful lines = additions + deletions, excluding generated files (lockfiles, translations, locales, snapshots, dist, rendered breaking-changes pages, the release feed).')
     lines.push('')
     lines.push('| Area | Meaningful / budget |')
     lines.push('| --- | --- |')

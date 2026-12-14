@@ -1,92 +1,82 @@
 import { describe, expect, it } from 'bun:test'
 import { breakingChangesRollover } from './breaking-changes-rollover'
 
-const entry = ({ title, body }: { title: string, body: string }): string =>
-    `#### ${title}\n\n${body}\n\n#### What you need to do\n\nNothing for ${title}.`
-
-const hiddenPage = ({ entries }: { entries: string[] }): string =>
-    `---\ntitle: "Unreleased breaking changes"\nhidden: true\n---\n\nIntro sentence.\n\n## What has changed?\n\n${entries.join('\n\n')}\n`
-
-const publishedPage = ({ sections }: { sections: string }): string =>
-    `---\ntitle: "Breaking Changes"\n---\n\n${sections}`
-
-const alpha = entry({ title: 'Alpha changes', body: 'Alpha body.' })
-const beta = entry({ title: '`AP_BETA` is removed', body: 'Beta body.' })
-const gamma = entry({ title: 'Gamma changes', body: 'Gamma body.' })
+const entryFile = ({ id, release }: { id: string, release?: string }) => ({
+    fileName: `${id}.md`,
+    text: `---\nid: ${id}\ntitle: "${id} changed"\nadded: '2026-11-20'\n${release ? `release: ${release}\n` : ''}---\n\nBody of ${id}.\n`,
+})
 
 describe('rollover', () => {
-    it('moves entries present at the tag into a new version section right after the frontmatter', () => {
+    it('sets the release on unreleased entries that exist at the tag', () => {
         const result = breakingChangesRollover.rollover({
-            hidden: hiddenPage({ entries: [gamma, alpha] }),
-            snapshot: hiddenPage({ entries: [alpha] }),
-            published: publishedPage({ sections: '## 0.91.0\n\n### What has changed?\n\n#### Old\n\nOld body.\n' }),
-            tag: '0.92.0',
+            files: [entryFile({ id: 'alpha' }), entryFile({ id: 'gamma' })],
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
+            tag: '0.94.0',
         })
-        expect(result.moved).toEqual(['Alpha changes'])
-        expect(result.published.startsWith('---\ntitle: "Breaking Changes"\n---\n\n## 0.92.0\n\n### What has changed?\n\n#### Alpha changes\n')).toBe(true)
-        expect(result.published).toContain('\n\n## 0.91.0\n\n### What has changed?\n\n#### Old\n')
-        expect(result.hidden).toContain('#### Gamma changes')
-        expect(result.hidden).not.toContain('#### Alpha changes')
+        expect(result.moved).toEqual(['alpha changed'])
+        expect(result.updated).toHaveLength(1)
+        expect(result.updated[0].fileName).toBe('alpha.md')
+        expect(result.updated[0].text).toContain('\nrelease: 0.94.0\n---\n\nBody of alpha.\n')
     })
 
-    it('appends into an existing version section on a re-run', () => {
+    it('leaves entries merged after the tag untouched', () => {
         const result = breakingChangesRollover.rollover({
-            hidden: hiddenPage({ entries: [beta] }),
-            snapshot: hiddenPage({ entries: [beta, alpha] }),
-            published: publishedPage({ sections: '## 0.92.0\n\n### What has changed?\n\n#### Alpha changes\n\nAlpha body.\n\n## 0.91.0\n' }),
-            tag: '0.92.0',
-        })
-        expect(result.moved).toEqual(['`AP_BETA` is removed'])
-        expect(result.published.split('## 0.92.0').length).toBe(2)
-        expect(result.published).toContain('### What has changed?\n\n#### `AP_BETA` is removed\n')
-        expect(result.published.indexOf('#### `AP_BETA` is removed')).toBeLessThan(result.published.indexOf('#### Alpha changes'))
-    })
-
-    it('leaves entries merged after the tag on the hidden page', () => {
-        const result = breakingChangesRollover.rollover({
-            hidden: hiddenPage({ entries: [gamma] }),
-            snapshot: hiddenPage({ entries: [alpha] }),
-            published: publishedPage({ sections: '## 0.91.0\n' }),
-            tag: '0.92.0',
+            files: [entryFile({ id: 'gamma' })],
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
+            tag: '0.94.0',
         })
         expect(result.moved).toEqual([])
-        expect(result.hidden).toBe(hiddenPage({ entries: [gamma] }))
-        expect(result.published).toBe(publishedPage({ sections: '## 0.91.0\n' }))
+        expect(result.updated).toEqual([])
     })
 
-    it('is a no-op when the hidden page or the snapshot has no entries', () => {
-        const empty = hiddenPage({ entries: [] })
-        const withAlpha = hiddenPage({ entries: [alpha] })
-        const published = publishedPage({ sections: '## 0.91.0\n' })
-        expect(breakingChangesRollover.rollover({ hidden: empty, snapshot: withAlpha, published, tag: '0.92.0' }).moved).toEqual([])
-        expect(breakingChangesRollover.rollover({ hidden: withAlpha, snapshot: '', published, tag: '0.92.0' }).moved).toEqual([])
-    })
-
-    it('refuses to roll over when two hidden entries share a title', () => {
-        expect(() => breakingChangesRollover.rollover({
-            hidden: hiddenPage({ entries: [alpha, entry({ title: 'Alpha changes', body: 'A different change with the same title.' })] }),
-            snapshot: hiddenPage({ entries: [alpha] }),
-            published: publishedPage({ sections: '## 0.91.0\n' }),
-            tag: '0.92.0',
-        })).toThrow('Duplicate entry titles')
-    })
-
-    it('keeps the intro and heading of the hidden page when the last entry leaves', () => {
+    it('never moves an entry that already shipped in an earlier release', () => {
         const result = breakingChangesRollover.rollover({
-            hidden: hiddenPage({ entries: [alpha] }),
-            snapshot: hiddenPage({ entries: [alpha] }),
-            published: publishedPage({ sections: '## 0.91.0\n' }),
-            tag: '0.92.0',
+            files: [entryFile({ id: 'alpha', release: '0.93.0' })],
+            atTag: { ids: new Set(['alpha']), titles: new Set() },
+            tag: '0.94.0',
         })
-        expect(result.hidden).toBe('---\ntitle: "Unreleased breaking changes"\nhidden: true\n---\n\nIntro sentence.\n\n## What has changed?\n')
+        expect(result.moved).toEqual([])
+    })
+
+    it('files a hotfix entry under the hotfix tag', () => {
+        const result = breakingChangesRollover.rollover({
+            files: [entryFile({ id: 'beta' })],
+            atTag: { ids: new Set(['beta']), titles: new Set() },
+            tag: '0.93.0-hotfix.1',
+        })
+        expect(result.updated[0].text).toContain('release: 0.93.0-hotfix.1\n')
+    })
+
+    it('matches entries by title when the tag predates the entry files', () => {
+        const result = breakingChangesRollover.rollover({
+            files: [entryFile({ id: 'alpha' }), entryFile({ id: 'gamma' })],
+            atTag: breakingChangesRollover.entriesAtTag({
+                listing: '',
+                unreleasedPage: '---\ntitle: Unreleased\n---\n\n## What has changed?\n\n#### alpha changed\n\nBody.\n\n#### What you need to do\n\nNothing.\n',
+            }),
+            tag: '0.94.0',
+        })
+        expect(result.moved).toEqual(['alpha changed'])
+        expect(result.updated[0].fileName).toBe('alpha.md')
     })
 })
 
-describe('parseEntries', () => {
-    it('never treats "What you need to do" as an entry boundary', () => {
-        const parsed = breakingChangesRollover.parseEntries({ text: hiddenPage({ entries: [alpha, beta] }) })
-        expect(parsed.blocks.map((block) => block[0])).toEqual(['#### Alpha changes', '#### `AP_BETA` is removed'])
-        expect(parsed.blocks[0]).toContain('#### What you need to do')
-        expect(parsed.blocks[0][parsed.blocks[0].length - 1]).toBe('Nothing for Alpha changes.')
+describe('entriesAtTag', () => {
+    it('uses the entry ids when the tag has entry files and ignores the page', () => {
+        const atTag = breakingChangesRollover.entriesAtTag({
+            listing: 'docs/install/reference/breaking-changes/entries/alpha.md\n',
+            unreleasedPage: '#### gamma changed\n',
+        })
+        expect([...atTag.ids]).toEqual(['alpha'])
+        expect(atTag.titles.size).toBe(0)
+    })
+
+    it('reads the entry headings of the unreleased page when the tag has no entry files', () => {
+        const atTag = breakingChangesRollover.entriesAtTag({
+            listing: '',
+            unreleasedPage: '#### alpha changed\n\n#### What you need to do\n\n#### `AP_X` is removed\n',
+        })
+        expect(atTag.ids.size).toBe(0)
+        expect([...atTag.titles]).toEqual(['alpha changed', '`AP_X` is removed'])
     })
 })
