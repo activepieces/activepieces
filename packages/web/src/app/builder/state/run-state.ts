@@ -53,6 +53,8 @@ export type RunState = {
   stepTestListeners: Record<string, StepTestListener | null | undefined>;
   updateSampleData: (params: UpdateSampleDataParams) => void;
   errorLogs: Record<string, string | null>;
+  failedTests: Record<string, boolean>;
+  setTestFailed: (params: { stepName: string; failed: boolean }) => void;
   setErrorLogs: (stepName: string, error: string | null) => void;
   getErrorLogs: (stepName: string) => string | null;
   setConsoleLogs: (stepName: string, consoleLogs: string | null) => void;
@@ -228,6 +230,7 @@ export const createRunState = (
       const handleStepFinished = (response: StepRunResponse) => {
         if (response.runId === runId) {
           get().removeStepTestListener(stepName);
+          get().setTestFailed({ stepName, failed: !response.success });
           if (response.success) {
             get().updateSampleData({
               stepName: stepName,
@@ -391,6 +394,12 @@ export const createRunState = (
       return get().errorLogs[stepName] ?? null;
     },
     errorLogs: {},
+    failedTests: {},
+    setTestFailed: ({ stepName, failed }) => {
+      set((state) => ({
+        failedTests: { ...state.failedTests, [stepName]: failed },
+      }));
+    },
     setConsoleLogs: (stepName: string, consoleLogs: string | null) => {
       set((state) => {
         return {
@@ -428,6 +437,7 @@ export const createRunState = (
       get().removeStepTestListener(stepName);
       const currentSampleData = get().outputSampleData[stepName];
       const currentErrorLogs = get().errorLogs[stepName];
+      const currentTestFailed = get().failedTests[stepName] ?? false;
       const currentConsoleLogs = get().consoleLogs[stepName];
       const currentSampleDataInput = get().inputSampleData[stepName];
       if (isRunAgent(step)) {
@@ -462,6 +472,7 @@ export const createRunState = (
           value: currentSampleDataInput,
         });
         get().setErrorLogs(stepName, currentErrorLogs);
+        get().setTestFailed({ stepName, failed: currentTestFailed });
         get().setConsoleLogs(stepName, currentConsoleLogs);
         set((state) => {
           return {

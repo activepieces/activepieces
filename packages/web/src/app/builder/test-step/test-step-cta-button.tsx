@@ -23,7 +23,7 @@ import {
   useTriggerTestRunner,
 } from './test-runner-context';
 import { TestButtonTooltip } from './test-step-tooltip';
-import { isStepTestDue, useStepTestStatus } from './use-step-test-status';
+import { useStepTestStatus } from './use-step-test-status';
 
 const TestStepCTAButton = () => {
   const [selectedStep, flowVersion, setStepDataPanelOpen, run, saving] =
@@ -73,7 +73,6 @@ const TestStepCTAButton = () => {
       <TriggerCTAButton
         stepName={currentStep.name}
         sampleDataExists={sampleDataExists}
-        stepIsValid={currentStep.valid !== false}
         onOpenPanel={onOpenPanel}
         saving={saving}
         hasRun={!isNil(run)}
@@ -107,11 +106,12 @@ const ActionCTAButton = ({
   saving,
   hasRun,
 }: ActionCTAButtonProps) => {
-  const stepIsValid = currentStep.valid !== false;
   const { isLoadingDynamicProperties } = useContext(DynamicPropertiesContext);
   const runner = useActionTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
-  const testIsDue = isStepTestDue(useStepTestStatus(currentStep.name));
+  const { isValid: stepIsValid, isTestDue } = useStepTestStatus(
+    currentStep.name,
+  );
   useConfigureStepShortcutToast(stepIsValid || runnerBusy);
 
   const fireTest = () => {
@@ -160,7 +160,7 @@ const ActionCTAButton = ({
       ) : (
         <TestButtonTooltip saving={saving} invalid={!stepIsValid}>
           <Button
-            variant={testIsDue ? 'default' : 'outline'}
+            variant={isTestDue ? 'default' : 'outline'}
             onClick={fireTest}
             disabled={testDisabled}
             keyboardShortcut="G"
@@ -181,7 +181,6 @@ const ActionCTAButton = ({
 type TriggerCTAButtonProps = {
   stepName: string;
   sampleDataExists: boolean;
-  stepIsValid: boolean;
   onOpenPanel: () => void;
   saving: boolean;
   hasRun: boolean;
@@ -190,14 +189,13 @@ type TriggerCTAButtonProps = {
 const TriggerCTAButton = ({
   stepName,
   sampleDataExists,
-  stepIsValid,
   onOpenPanel,
   saving,
   hasRun,
 }: TriggerCTAButtonProps) => {
   const runner = useTriggerTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
-  const testIsDue = isStepTestDue(useStepTestStatus(stepName));
+  const { isValid: stepIsValid, isTestDue } = useStepTestStatus(stepName);
   useConfigureStepShortcutToast(stepIsValid || runnerBusy);
 
   const fireTest = () => {
@@ -245,7 +243,7 @@ const TriggerCTAButton = ({
       ) : (
         <TestButtonTooltip saving={saving} invalid={!stepIsValid}>
           <Button
-            variant={testIsDue ? 'default' : 'outline'}
+            variant={isTestDue ? 'default' : 'outline'}
             onClick={fireTest}
             disabled={testDisabled}
             keyboardShortcut="G"

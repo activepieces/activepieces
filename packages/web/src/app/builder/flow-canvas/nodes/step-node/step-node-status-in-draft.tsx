@@ -20,10 +20,8 @@ import { pieceSelectorUtils } from '@/features/pieces';
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../../../builder-hooks';
-import {
-  StepTestStatus,
-  useStepTestStatus,
-} from '../../../test-step/use-step-test-status';
+import { useStepTestStatus } from '../../../test-step/use-step-test-status';
+import { StepTestStatus } from '../../../test-step/utils/test-step-utils';
 
 import { StepNodeBadgeContainer } from './step-node-badge-container';
 
@@ -51,7 +49,7 @@ const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
         }),
       ];
     });
-  const status = useStepTestStatus(stepName);
+  const { status } = useStepTestStatus(stepName);
 
   const draftStatusConfig: Record<
     StepTestStatus,

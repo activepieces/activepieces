@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   FlowAction,
   FlowActionType,
@@ -91,9 +92,14 @@ const TriggerTestRunnerProvider = ({
   step,
   children,
 }: TriggerTestRunnerProviderProps) => {
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(
+  const [errorMessage, setLocalErrorMessage] = useState<string | undefined>(
     undefined,
   );
+  const setTestFailed = useBuilderStateContext((state) => state.setTestFailed);
+  const setErrorMessage = (message: string | undefined) => {
+    setLocalErrorMessage(message);
+    setTestFailed({ stepName: step.name, failed: !isNil(message) });
+  };
   const [isTestingDialogOpen, setIsTestingDialogOpen] = useState(false);
   const abortControllerRef = useRef<AbortController>(new AbortController());
 

@@ -14,7 +14,6 @@ import type { OutputSchema } from '@/components/custom/smart-output-viewer/types
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { useBuilderStateContext } from '../builder-hooks';
 import { DataDisplayTabs } from '../data-display/data-display-tabs';
 import { ErrorExplanationContext } from '../data-display/explanation-prompt';
 import { FriendlyErrorView } from '../data-display/friendly-error-view';
@@ -30,9 +29,10 @@ import {
 } from './agent-test-step';
 import { JsonTreeSkeleton } from './json-tree-skeleton';
 import { TestButtonTooltip } from './test-step-tooltip';
-import { isStepTestDue, useStepTestStatus } from './use-step-test-status';
+import { useStepTestStatus } from './use-step-test-status';
 
 type TestSampleDataViewerProps = {
+  stepName: string;
   isValid: boolean;
   currentStep?: FlowAction;
   isTesting: boolean;
@@ -75,6 +75,7 @@ const isConsoleLogsValid = (value: unknown) => {
 export const TestSampleDataViewer = React.memo(
   (props: TestSampleDataViewerProps) => {
     const {
+      stepName,
       isValid,
       isTesting,
       sampleData,
@@ -93,8 +94,7 @@ export const TestSampleDataViewer = React.memo(
       pieceSchema,
     } = props;
     const [requestedTab, setActiveTab] = useState<ActiveTab>('Output');
-    const selectedStep = useBuilderStateContext((state) => state.selectedStep);
-    const testStatus = useStepTestStatus(selectedStep ?? '');
+    const { isTestDue } = useStepTestStatus(stepName);
     const hasInput = !isNil(sampleDataInput);
     const hasLogs = isConsoleLogsValid(consoleLogs);
     const activeTab: ActiveTab =
@@ -195,7 +195,7 @@ export const TestSampleDataViewer = React.memo(
             disabled={!isValid || isSaving}
             isValid={isValid}
             isSaving={isSaving}
-            testIsDue={isFailed || isStepTestDue(testStatus)}
+            testIsDue={isTestDue}
           />
         )}
       </div>

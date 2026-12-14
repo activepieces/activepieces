@@ -1,45 +1,53 @@
-import { isNil } from '@activepieces/core-utils';
-import { flowStructureUtil } from '@activepieces/shared';
+import { AgentTaskStatus, flowStructureUtil } from '@activepieces/shared';
+import { useMemo } from 'react';
 
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
 import { useBuilderStateContext } from '../builder-hooks';
 
-export const useStepTestStatus = (stepName: string): StepTestStatus => {
-  const [isStepValid, isBeingTested, hasError, lastTestDate, lastUpdatedDate] =
-    useBuilderStateContext((state) => {
-      const step = flowStructureUtil.getStep(
-        stepName,
-        state.flowVersion.trigger,
-      );
-      return [
-        !!step?.valid,
-        state.isStepBeingTested(stepName),
-        !isNil(state.errorLogs[stepName]),
-        step?.settings?.sampleData?.lastTestDate,
-        step?.lastUpdatedDate ?? '',
-      ];
-    });
+import { isRunAgent } from './agent-test-step';
+import { StepTestStatus, testStepUtils } from './utils/test-step-utils';
 
-  if (!isStepValid) return StepNodeBadgeStatus.INVALID;
-  if (isBeingTested) return StepNodeBadgeStatus.TESTING;
-  if (isNil(lastTestDate)) return StepNodeBadgeStatus.UNTESTED;
-  if (lastUpdatedDate > lastTestDate) return StepNodeBadgeStatus.NEEDS_TEST;
-  if (hasError) return StepNodeBadgeStatus.FAILED;
-  return StepNodeBadgeStatus.TESTED;
+export const useStepTestStatus = (stepName: string): StepTestState => {
+  const trigger = useBuilderStateContext((state) => state.flowVersion.trigger);
+  const step = useMemo(
+    () => flowStructureUtil.getStep(stepName, trigger),
+    [stepName, trigger],
+  );
+  const [isBeingTested, testFailed, output] = useBuilderStateContext(
+    (state) => [
+      state.isStepBeingTested(stepName),
+      state.failedTests[stepName] ?? false,
+      state.outputSampleData[stepName],
+    ],
+  );
+
+  const status = testStepUtils.getStepTestStatus({
+    isValid: step?.valid === true,
+    isBeingTested,
+    lastTestDate: step?.settings?.sampleData?.lastTestDate,
+    lastUpdatedDate: step?.lastUpdatedDate ?? '',
+    lastTestFailed:
+      testFailed || (isRunAgent(step) && isFailedAgentResult(output)),
+  });
+  return {
+    status,
+    isValid: status !== StepNodeBadgeStatus.INVALID,
+    isTestDue: testStepUtils.isStepTestDue(status),
+  };
 };
 
-export const isStepTestDue = (status: StepTestStatus) =>
-  TEST_DUE_STATUSES.includes(status);
+function isFailedAgentResult(output: unknown): boolean {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    'status' in output &&
+    output.status === AgentTaskStatus.FAILED
+  );
+}
 
-const TEST_DUE_STATUSES: StepTestStatus[] = [
-  StepNodeBadgeStatus.INVALID,
-  StepNodeBadgeStatus.UNTESTED,
-  StepNodeBadgeStatus.NEEDS_TEST,
-  StepNodeBadgeStatus.FAILED,
-];
-
-export type StepTestStatus = Exclude<
-  StepNodeBadgeStatus,
-  StepNodeBadgeStatus.SKIPPED
->;
+type StepTestState = {
+  status: StepTestStatus;
+  isValid: boolean;
+  isTestDue: boolean;
+};
