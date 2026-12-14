@@ -319,6 +319,30 @@ describe('Tables v2 routes', () => {
             expect(handleWebhook).toHaveBeenCalledTimes(51)
         })
 
+        it('sends the full deleted record to a delete webhook, and starts no flow when no delete webhook exists', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }, { fields: { [name]: 'Bob' } }] }, { query })
+            const [first, second] = inserted.json().records
+            const deleteRecords = (ids: string[]) => app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids } })
+
+            const deletedWithoutWebhook = await deleteRecords([first.id])
+            const callCountWithoutWebhook = handleWebhook.mock.calls.length
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_DELETED], flowId: flow.id }, { query })
+            await deleteRecords([second.id])
+
+            expect(deletedWithoutWebhook.json()).toEqual({ records: [{ id: first.id, deleted: true }] })
+            expect(callCountWithoutWebhook).toBe(0)
+            expect(handleWebhook).toHaveBeenCalledTimes(1)
+            const [{ flowId, data }] = handleWebhook.mock.calls[0]
+            expect(flowId).toBe(flow.id)
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record: second })
+        })
+
         it('refuses a flow of another project, and deletes a webhook', async () => {
             const ctx = await createTestContext(app!)
             const other = await createTestContext(app!)
