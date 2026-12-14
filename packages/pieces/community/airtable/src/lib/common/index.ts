@@ -207,7 +207,7 @@ async function listRecords({
   do {
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
+      url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token,
@@ -542,7 +542,7 @@ async function createRecord({
 }: Params) {
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,
@@ -596,7 +596,7 @@ async function findRecord({
   do {
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `https://api.airtable.com/v0/${baseId}/${tableId}`,
+      url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token,
@@ -631,7 +631,7 @@ async function updateRecord({
 }: Params) {
   const request: HttpRequest = {
     method: HttpMethod.PATCH,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}/${recordId}`,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId ?? '')}`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,
@@ -659,7 +659,7 @@ async function deleteRecord({
 }: Params) {
   const request: HttpRequest = {
     method: HttpMethod.DELETE,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}/${recordId}`,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId ?? '')}`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,
@@ -694,7 +694,7 @@ async function getRecordById({
 }: Params) {
   const request: HttpRequest = {
     method: HttpMethod.GET,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}/${recordId}`,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId ?? '')}`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,
@@ -738,7 +738,7 @@ async function addCommentToRecord({
 
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `https://api.airtable.com/v0/${baseId}/${tableId}/${recordId}/comments`,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(tableId)}/${encodeURIComponent(recordId ?? '')}/comments`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,
