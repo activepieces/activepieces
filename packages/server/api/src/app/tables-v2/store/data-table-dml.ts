@@ -5,13 +5,10 @@ import { dataTableDdl } from './data-table-ddl'
 import { sqlNames } from './sql-names'
 import { TABLES_V2_LOCK_TIMEOUT } from './tables-v2-transactions-helper'
 
-async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<RecordCountIncrease> {
+async function increaseRecordCount({ manager, tableId, count }: IncreaseRecordCountParams): Promise<RecordCountIncrease> {
     const lockedTable = await tableV2Service.lockOne({ where: { id: tableId }, manager })
     if (isNil(lockedTable)) {
         return RecordCountIncrease.TABLE_NOT_FOUND
-    }
-    if (!isNil(limit) && lockedTable.recordCount + count > limit) {
-        return RecordCountIncrease.LIMIT_REACHED
     }
     await manager.query('UPDATE "table_v2" SET "recordCount" = "recordCount" + $2 WHERE "id" = $1', [tableId, count])
     return RecordCountIncrease.INCREASED
@@ -203,7 +200,6 @@ export type DataRow = Record<string, unknown> & {
 
 export enum RecordCountIncrease {
     INCREASED = 'INCREASED',
-    LIMIT_REACHED = 'LIMIT_REACHED',
     TABLE_NOT_FOUND = 'TABLE_NOT_FOUND',
 }
 
@@ -230,7 +226,6 @@ type SelectRowsParams = {
 
 type IncreaseRecordCountParams = DataTableParams & {
     count: number
-    limit: number | null
 }
 
 type DecreaseRecordCountParams = DataTableParams & {
