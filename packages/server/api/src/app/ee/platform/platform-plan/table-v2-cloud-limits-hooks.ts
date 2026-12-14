@@ -4,7 +4,7 @@ import { billingProvider } from '../../../platform/billing-provider'
 import { TableV2LimitParams, TableV2LimitsHooks } from '../../../tables-v2/table/table-v2-limits-hooks'
 import { platformPlanRepo } from './platform-plan.service'
 
-export const tableV2PlanLimitsHooks = (log: FastifyBaseLogger): TableV2LimitsHooks => ({
+export const tableV2CloudLimitsHooks = (log: FastifyBaseLogger): TableV2LimitsHooks => ({
     async getTableRecordsLimit({ platformId, manager }: TableV2LimitParams): Promise<number> {
         const plan = await planWhenBillingEnforced({ platformId, manager, log })
         const planLimit = plan?.tableRecordsLimit
