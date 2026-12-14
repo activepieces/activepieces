@@ -1,10 +1,11 @@
 /**
  * @vitest-environment jsdom
  */
+/* eslint-disable jest-dom/prefer-in-document -- @testing-library/jest-dom is not a dependency of packages/web */
 import { Permission } from '@activepieces/core-utils';
 import { ProjectType } from '@activepieces/shared';
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectSettingsDialog } from '@/app/components/project-settings';
 
@@ -98,8 +99,6 @@ describe('ProjectSettingsDialog opened on a tab', () => {
     access.granted = new Set();
     project.type = ProjectType.PERSONAL;
   });
-
-  afterEach(cleanup);
 
   it('shows a tab the user can see', () => {
     project.type = ProjectType.TEAM;
