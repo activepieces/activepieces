@@ -114,7 +114,7 @@ const RunInfoWidget = () => {
         statusColors.of(run.status).text,
         { '@container': failedIterations > 0 },
       )}
-      key={run.id + run.status}
+      contentKey={run.id + run.status}
       footer={<RunStepsPanel />}
     >
       <div

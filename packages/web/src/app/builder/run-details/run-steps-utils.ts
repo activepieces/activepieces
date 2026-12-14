@@ -14,8 +14,8 @@ function buildRows({
   steps,
   loopsIndexes,
   failedOnly,
-  openOthers,
-  collapsedIteration,
+  othersShown,
+  collapsedIterations,
 }: BuildRowsParams): RunStepRow[] {
   return scopeRows({
     scope: steps,
@@ -25,8 +25,8 @@ function buildRows({
       allSteps,
       loopsIndexes,
       failedOnly,
-      openOthers,
-      collapsedIteration,
+      othersShown,
+      collapsedIterations,
     },
   });
 }
@@ -109,19 +109,29 @@ function loopRows({
   }
   const current = context.loopsIndexes[step.name] ?? 0;
   const othersKey = `${key}/others`;
-  const othersOpen =
-    !context.failedOnly && context.openOthers.includes(othersKey);
-  const isPinned = (index: number) =>
-    failed[index] || (!context.failedOnly && index === current);
-  const othersCount = iterations.filter((_, index) => !isPinned(index)).length;
-  const shown = iterations.flatMap((_, index) =>
-    isPinned(index) || othersOpen ? [index] : [],
+  const pinned = iterations.flatMap((_, index) =>
+    failed[index] || (!context.failedOnly && index === current) ? [index] : [],
   );
+  const isPinned = new Set(pinned);
+  const others = context.failedOnly
+    ? []
+    : iterations.flatMap((_, index) => (isPinned.has(index) ? [] : [index]));
+  const othersShownCount = Math.min(
+    context.othersShown[othersKey] ?? 0,
+    others.length,
+  );
+  const shown = [...pinned, ...others.slice(0, othersShownCount)].sort(
+    (first, second) => first - second,
+  );
+  const statusOf = (index: number) =>
+    failed[index]
+      ? StepOutputStatus.FAILED
+      : loopIterationUtils.getIterationStatus(iterations[index]);
   const iterationRows = shown.flatMap((index) => {
     const iterationPath = [...path, { loopName: step.name, index }];
     const iterationKey = pathKey({ path: iterationPath, name: '' });
     const expanded =
-      index === current && iterationKey !== context.collapsedIteration;
+      index === current && !context.collapsedIterations.includes(iterationKey);
     const iteration = iterations[index];
     return [
       {
@@ -130,7 +140,7 @@ function loopRows({
         depth: depth + 1,
         loopName: step.name,
         index,
-        status: loopIterationUtils.getIterationStatus(iteration),
+        status: statusOf(index),
         duration: Object.values(iteration).reduce(
           (sum, output) => sum + (output.duration ?? 0),
           0,
@@ -149,15 +159,16 @@ function loopRows({
     ];
   });
   const othersRow: RunStepRow[] =
-    context.failedOnly || othersCount === 0
+    others.length === 0
       ? []
       : [
           {
             kind: 'others',
             key: othersKey,
             depth: depth + 1,
-            count: othersCount,
-            expanded: othersOpen,
+            count: others.length,
+            hidden: others.length - othersShownCount,
+            status: loopIterationUtils.combineStatuses(others.map(statusOf)),
           },
         ];
   return [
@@ -189,8 +200,8 @@ type BuildRowsParams = {
   steps: Record<string, StepOutput>;
   loopsIndexes: Record<string, number>;
   failedOnly: boolean;
-  openOthers: string[];
-  collapsedIteration: string | null;
+  othersShown: Record<string, number>;
+  collapsedIterations: string[];
 };
 
 export type LoopPosition = { loopName: string; index: number };
@@ -222,5 +233,6 @@ export type RunStepRow =
       key: string;
       depth: number;
       count: number;
-      expanded: boolean;
+      hidden: number;
+      status: IterationStatus;
     };

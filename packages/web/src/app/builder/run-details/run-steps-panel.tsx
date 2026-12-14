@@ -1,5 +1,7 @@
 import {
+  FlowRunStatus,
   flowStructureUtil,
+  isFlowRunStateTerminal,
   Step,
   StepOutputStatus,
 } from '@activepieces/shared';
@@ -7,19 +9,16 @@ import { t } from 'i18next';
 import {
   ChevronDown,
   ChevronRight,
-  CircleCheck,
-  CircleX,
-  ListTree,
-  LoaderCircle,
   PanelLeftClose,
-  PauseCircle,
+  PanelLeftOpen,
 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { StepStatusIcon } from '@/features/flow-runs';
 import { stepsHooks } from '@/features/pieces';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
@@ -27,33 +26,58 @@ import { cn } from '@/lib/utils';
 import { useBuilderStateContext } from '../builder-hooks';
 import { flowCanvasHooks } from '../flow-canvas/hooks';
 
-import { IterationStatus } from './loop-iteration-utils';
+import { IterationStatus, loopIterationUtils } from './loop-iteration-utils';
 import { LoopPosition, RunStepRow, runStepsUtils } from './run-steps-utils';
 
 const RunStepsPanel = () => {
-  const [run, trigger, loopsIndexes, selectedStep, setLoopIndex, selectStep] =
-    useBuilderStateContext((state) => [
-      state.run,
-      state.flowVersion.trigger,
-      state.loopsIndexes,
-      state.selectedStep,
-      state.setLoopIndex,
-      state.selectStepByName,
-    ]);
+  const [
+    run,
+    trigger,
+    loopsIndexes,
+    selectedStep,
+    showLoopPosition,
+    selectStep,
+  ] = useBuilderStateContext((state) => [
+    state.run,
+    state.flowVersion.trigger,
+    state.loopsIndexes,
+    state.selectedStep,
+    state.showLoopPosition,
+    state.selectStepByName,
+  ]);
   const [open, setOpen] = useState(readOpen);
   const [failedOnly, setFailedOnly] = useState(readFailedOnly);
-  const [openOthers, setOpenOthers] = useState<string[]>([]);
-  const [collapsedIteration, setCollapsedIteration] = useState<string | null>(
-    null,
-  );
+  const [othersShown, setOthersShown] = useState<Record<string, number>>({});
+  const [collapsedIterations, setCollapsedIterations] = useState<string[]>([]);
   const revealStep = flowCanvasHooks.useRevealStep();
   const allSteps = useMemo(
     () => flowStructureUtil.getAllSteps(trigger),
     [trigger],
   );
-  const scrollSelectedIntoView = useCallback((row: HTMLElement | null) => {
-    row?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  const stepNumbers = useMemo(
+    () => new Map(allSteps.map((step, index) => [step.name, index + 1])),
+    [allSteps],
+  );
+  const steps = run?.steps;
+  const rows = useMemo(
+    () =>
+      runStepsUtils.buildRows({
+        allSteps,
+        steps: steps ?? {},
+        loopsIndexes,
+        failedOnly,
+        othersShown,
+        collapsedIterations,
+      }),
+    [
+      allSteps,
+      steps,
+      loopsIndexes,
+      failedOnly,
+      othersShown,
+      collapsedIterations,
+    ],
+  );
 
   if (!run) {
     return null;
@@ -77,35 +101,25 @@ const RunStepsPanel = () => {
         className="shadow-xs"
         onClick={() => changeOpen(true)}
       >
-        <ListTree />
+        <PanelLeftOpen />
         {t('Steps')}
       </Button>
     );
   }
 
-  const steps = run.steps ?? {};
-  const rows = runStepsUtils.buildRows({
-    allSteps,
-    steps,
-    loopsIndexes,
-    failedOnly,
-    openOthers,
-    collapsedIteration,
-  });
-
   function showPosition(path: LoopPosition[]) {
-    const [outer, ...inner] = path;
-    if (!outer) {
-      return;
-    }
-    setLoopIndex({
-      stepName: outer.loopName,
-      index: outer.index,
-      steps,
-      childLoopsIndexes: Object.fromEntries(
-        inner.map((position) => [position.loopName, position.index]),
+    showLoopPosition({
+      loopsIndexes: Object.fromEntries(
+        path.map((position) => [position.loopName, position.index]),
       ),
+      steps: steps ?? {},
     });
+  }
+
+  function toggle(keys: string[], key: string) {
+    return keys.includes(key)
+      ? keys.filter((item) => item !== key)
+      : [...keys, key];
   }
 
   function onRowClick(row: RunStepRow) {
@@ -113,15 +127,19 @@ const RunStepsPanel = () => {
       case 'step': {
         showPosition(row.path);
         selectStep(row.step.name);
-        revealStep({ stepName: row.step.name, animate: true });
+        revealStep({
+          stepName: row.step.name,
+          animate: true,
+          zoomOutToFit: true,
+        });
         return;
       }
       case 'iteration': {
         if (row.index === (loopsIndexes[row.loopName] ?? 0)) {
-          setCollapsedIteration(row.expanded ? row.key : null);
+          setCollapsedIterations((keys) => toggle(keys, row.key));
           return;
         }
-        setCollapsedIteration(null);
+        setCollapsedIterations((keys) => keys.filter((key) => key !== row.key));
         showPosition([
           ...row.path,
           { loopName: row.loopName, index: row.index },
@@ -129,15 +147,21 @@ const RunStepsPanel = () => {
         return;
       }
       case 'others': {
-        setOpenOthers((keys) =>
-          keys.includes(row.key)
-            ? keys.filter((key) => key !== row.key)
-            : [...keys, row.key],
-        );
+        setOthersShown((shown) => ({
+          ...shown,
+          [row.key]:
+            row.hidden === 0 ? 0 : row.count - row.hidden + OTHERS_PAGE_SIZE,
+        }));
         return;
       }
     }
   }
+
+  const isTerminal = isFlowRunStateTerminal({
+    status: run.status,
+    ignoreInternalError: false,
+  });
+  const hasSteps = Object.keys(steps ?? {}).length > 0;
 
   return (
     <RunStepsPanelFrame
@@ -145,25 +169,15 @@ const RunStepsPanel = () => {
       onFailedOnlyChange={changeFailedOnly}
       onClose={() => changeOpen(false)}
     >
-      {rows.length === 0 && failedOnly && (
-        <div className="flex flex-col items-center gap-1 px-4 py-5 text-center">
-          <span className="text-sm font-medium text-gray-12">
-            {t('No failed steps')}
-          </span>
-          <span className="text-xs text-gray-11">
-            {t('Every step in this run succeeded.')}
-          </span>
-          <Button
-            variant="link"
-            size="xs"
-            className="mt-2"
-            onClick={() => changeFailedOnly(false)}
-          >
-            {t('Show all steps')}
-          </Button>
-        </div>
+      {rows.length === 0 && (
+        <EmptyRows
+          isTerminal={isTerminal}
+          hasSteps={hasSteps}
+          failedOnly={failedOnly}
+          succeeded={run.status === FlowRunStatus.SUCCEEDED}
+          onShowAll={() => changeFailedOnly(false)}
+        />
       )}
-      {rows.length === 0 && !failedOnly && <SkeletonRows />}
       {rows.length > 0 && (
         <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1.5">
           {rows.map((row) => {
@@ -174,10 +188,10 @@ const RunStepsPanel = () => {
                 key={row.key}
                 row={row}
                 selected={selected}
-                ref={selected ? scrollSelectedIntoView : undefined}
+                ref={selected ? scrollIntoView : undefined}
                 stepNumber={
                   row.kind === 'step'
-                    ? allSteps.indexOf(row.step) + 1
+                    ? stepNumbers.get(row.step.name)
                     : undefined
                 }
                 onClick={() => onRowClick(row)}
@@ -207,6 +221,10 @@ RunStepsPanelSkeleton.displayName = 'RunStepsPanelSkeleton';
 
 export { RunStepsPanel, RunStepsPanelSkeleton };
 
+function scrollIntoView(row: HTMLElement | null) {
+  row?.scrollIntoView({ block: 'nearest' });
+}
+
 function readOpen(): boolean {
   return localStorage.getItem(OPEN_KEY) !== 'closed';
 }
@@ -214,6 +232,48 @@ function readOpen(): boolean {
 function readFailedOnly(): boolean {
   return localStorage.getItem(FAILED_ONLY_KEY) === 'true';
 }
+
+const EmptyRows = ({
+  isTerminal,
+  hasSteps,
+  failedOnly,
+  succeeded,
+  onShowAll,
+}: {
+  isTerminal: boolean;
+  hasSteps: boolean;
+  failedOnly: boolean;
+  succeeded: boolean;
+  onShowAll: () => void;
+}) => {
+  if (!isTerminal && !failedOnly) {
+    return <SkeletonRows />;
+  }
+  const noSteps = isTerminal && !hasSteps;
+  return (
+    <div className="flex flex-col items-center gap-1 px-4 py-5 text-center">
+      <span className="text-sm font-medium text-gray-12">
+        {noSteps
+          ? t('No steps to show')
+          : isTerminal
+          ? t('No failed steps')
+          : t('No failed steps yet')}
+      </span>
+      {(noSteps || succeeded) && (
+        <span className="text-xs text-gray-11">
+          {noSteps
+            ? t("This run didn't record any step output.")
+            : t('Every step in this run succeeded.')}
+        </span>
+      )}
+      {failedOnly && !noSteps && (
+        <Button variant="link" size="xs" className="mt-2" onClick={onShowAll}>
+          {t('Show all steps')}
+        </Button>
+      )}
+    </div>
+  );
+};
 
 const RunStepsPanelFrame = ({
   failedOnly,
@@ -230,18 +290,27 @@ const RunStepsPanelFrame = ({
 }) => (
   <div
     data-run-steps-panel
+    role="region"
+    aria-label={t('Steps')}
+    aria-busy={loading}
     className="flex max-h-[calc(100dvh-14rem)] w-[272px] flex-col overflow-hidden rounded-md border border-gray-6 bg-gray-1 shadow-xs"
   >
     <div className="flex h-11 shrink-0 items-center justify-between border-b border-gray-6 pr-2 pl-3.5">
       <span className="text-sm font-medium text-gray-12">{t('Steps')}</span>
       <div className="flex items-center gap-2.5">
-        <label className="flex items-center gap-1.5 text-xs text-gray-11">
+        <label
+          className={cn(
+            'flex items-center gap-1.5 text-xs text-gray-11',
+            loading && 'opacity-50',
+          )}
+        >
           {t('Failed only')}
           <Switch
             size="sm"
             checked={failedOnly}
             disabled={loading}
             onCheckedChange={onFailedOnlyChange}
+            className="disabled:opacity-100"
           />
         </label>
         <Button
@@ -250,7 +319,7 @@ const RunStepsPanelFrame = ({
           aria-label={t('Close steps')}
           disabled={loading}
           onClick={onClose}
-          className="text-gray-11"
+          className="text-gray-11 disabled:opacity-100"
         >
           <PanelLeftClose className="size-4" />
         </Button>
@@ -264,7 +333,7 @@ const SkeletonRows = () => (
   <div className="flex flex-col gap-0.5 p-1.5">
     {SKELETON_WIDTHS.map((width) => (
       <div key={width} className="flex h-11 items-center gap-1.5 pr-2 pl-5">
-        <Skeleton className="size-3.75 shrink-0 rounded-full" />
+        <Skeleton className="size-4 shrink-0 rounded-full" />
         <div className="flex grow flex-col gap-1.5 pl-0.5">
           <Skeleton className={cn('h-2.5 rounded-full', width)} />
           <Skeleton className="h-2 w-12 rounded-full" />
@@ -288,10 +357,13 @@ const RunStepRowButton = ({
   onClick: () => void;
   ref?: React.Ref<HTMLButtonElement>;
 }) => {
-  const isStep = row.kind === 'step';
-  const hasChevron =
-    row.kind !== 'step' || (row.loop !== undefined && row.loop.total > 0);
-  const expanded = row.kind === 'step' ? row.loop !== undefined : row.expanded;
+  const isLoop = row.kind === 'step' && row.loop !== undefined;
+  const expanded =
+    row.kind === 'step'
+      ? isLoop
+      : row.kind === 'iteration'
+      ? row.expanded
+      : row.hidden === 0;
   const Chevron = expanded ? ChevronDown : ChevronRight;
   return (
     <button
@@ -299,18 +371,18 @@ const RunStepRowButton = ({
       type="button"
       onClick={onClick}
       aria-current={selected || undefined}
-      aria-expanded={row.kind === 'step' ? undefined : row.expanded}
+      aria-expanded={row.kind === 'step' && !isLoop ? undefined : expanded}
       style={{ paddingLeft: ROW_START + row.depth * ROW_INDENT }}
       className={cn(
         'flex w-full shrink-0 items-center gap-1.5 rounded-md pr-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent-9',
-        isStep ? 'h-11' : 'h-8',
+        row.kind === 'step' ? 'h-11' : 'h-8',
         selected ? 'bg-accent-3' : 'hover:bg-gray-3',
       )}
     >
       <span className="flex size-3.5 shrink-0 items-center justify-center text-gray-11">
-        {hasChevron && <Chevron className="size-3.5" />}
+        {(row.kind !== 'step' || isLoop) && <Chevron className="size-3.5" />}
       </span>
-      <StatusIcon status={row.kind === 'others' ? undefined : row.status} />
+      <RowStatusIcon status={row.status} />
       <span className="flex min-w-0 grow flex-col gap-px pl-0.5">
         {row.kind === 'step' && (
           <StepLabel
@@ -333,18 +405,24 @@ const RunStepRowButton = ({
         )}
         {row.kind === 'others' && (
           <span className="truncate text-sm text-gray-11">
-            {t(
-              '{count, plural, =1 {1 other iteration} other {# other iterations}}',
-              { count: row.count },
-            )}
+            {row.hidden === 0 || row.hidden === row.count
+              ? t(
+                  '{count, plural, =1 {1 other iteration} other {# other iterations}}',
+                  { count: row.count },
+                )
+              : t(
+                  '{count, plural, =1 {1 more iteration} other {# more iterations}}',
+                  { count: row.hidden },
+                )}
           </span>
         )}
       </span>
-      <span className="w-13 shrink-0 text-right text-xs text-gray-11 tabular-nums">
-        {row.kind !== 'others' &&
-          row.duration !== undefined &&
-          formatUtils.formatDuration(row.duration, true)}
-      </span>
+      {row.kind !== 'others' && (
+        <span className="w-13 shrink-0 text-right text-xs text-gray-11 tabular-nums">
+          {row.duration !== undefined &&
+            formatUtils.formatDuration(row.duration, true)}
+        </span>
+      )}
     </button>
   );
 };
@@ -363,7 +441,7 @@ const StepLabel = ({
   return (
     <>
       <TextWithTooltip tooltipMessage={name}>
-        <div className="text-sm text-gray-12">{name}</div>
+        <span className="block truncate text-sm text-gray-12">{name}</span>
       </TextWithTooltip>
       <span className="truncate text-xs text-gray-11">
         {loop ? (
@@ -388,23 +466,23 @@ const StepLabel = ({
   );
 };
 
-const StatusIcon = ({ status }: { status: IterationStatus | undefined }) => {
-  switch (status) {
-    case StepOutputStatus.FAILED:
-      return <CircleX className="size-3.75 shrink-0 text-danger-9" />;
-    case StepOutputStatus.RUNNING:
-      return (
-        <LoaderCircle className="size-3.75 shrink-0 animate-spin text-accent-9" />
-      );
-    case StepOutputStatus.PAUSED:
-      return <PauseCircle className="size-3.75 shrink-0 text-warning-9" />;
-    default:
-      return <CircleCheck className="size-3.75 shrink-0 text-success-9" />;
+const RowStatusIcon = ({ status }: { status: IterationStatus }) => {
+  if (
+    status === loopIterationUtils.NOT_RUN ||
+    status === loopIterationUtils.PARTLY_RUN
+  ) {
+    return <span className="size-4 shrink-0" />;
   }
+  return (
+    <span className="flex shrink-0">
+      <StepStatusIcon status={status} size="4" hideTooltip />
+    </span>
+  );
 };
 
 const OPEN_KEY = 'ap.builder.runStepsPanelOpen';
 const FAILED_ONLY_KEY = 'ap.builder.runStepsFailedOnly';
+const OTHERS_PAGE_SIZE = 100;
 const ROW_START = 4;
 const ROW_INDENT = 14;
 const SKELETON_WIDTHS = ['w-21', 'w-26', 'w-24', 'w-19'];

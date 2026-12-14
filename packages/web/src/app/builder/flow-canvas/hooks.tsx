@@ -572,8 +572,15 @@ const useRevealStep = () => {
             ...loopCards.map((card) => card.left),
           ),
           viewport,
-          view: { left: stepsPanelInset(domNode), width, height },
-          zoomOutToFit,
+          view: {
+            left: stepsPanelInset({
+              pane: domNode,
+              stepTop: node.position.y * viewport.zoom + viewport.y,
+            }),
+            width,
+            height,
+          },
+          zoomOutToFit: zoomOutToFit && !isNil(run),
         });
         if (next) {
           setViewport(next, {
@@ -665,15 +672,23 @@ function revealViewport({
   return { x: x + deltaX, y: y + deltaY, zoom };
 }
 
-function stepsPanelInset(pane: HTMLDivElement | null): number {
+function stepsPanelInset({
+  pane,
+  stepTop,
+}: {
+  pane: HTMLDivElement | null;
+  stepTop: number;
+}): number {
   const panel = document.querySelector('[data-run-steps-panel]');
   if (!pane || !panel) {
     return 0;
   }
-  return Math.max(
-    0,
-    panel.getBoundingClientRect().right - pane.getBoundingClientRect().left,
-  );
+  const paneRect = pane.getBoundingClientRect();
+  const panelRect = panel.getBoundingClientRect();
+  if (stepTop > panelRect.bottom - paneRect.top) {
+    return 0;
+  }
+  return Math.max(0, panelRect.right - paneRect.left);
 }
 
 function afterLayoutSettles(callback: () => void) {

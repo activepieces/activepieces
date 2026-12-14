@@ -50,6 +50,11 @@ export type RunState = {
     childLoopsIndexes?: Record<string, number>;
     fromAutoFocus?: boolean;
   }) => void;
+  showLoopPosition: (params: {
+    loopsIndexes: Record<string, number>;
+    steps: Record<string, StepOutput>;
+    fromAutoFocus?: boolean;
+  }) => void;
   batchesIndexes: Record<string, number>;
   setBatchIndex: (params: { stepName: string; index: number }) => void;
   selectFailedStep: () => void;
@@ -170,8 +175,8 @@ export const createRunState = (
         });
       }
     },
-    showFailure: ({ failure, steps, fromAutoFocus }) => {
-      const [outerLoop, ...innerLoops] = Object.entries(failure.loopsIndexes);
+    showLoopPosition: ({ loopsIndexes, steps, fromAutoFocus }) => {
+      const [outerLoop, ...innerLoops] = Object.entries(loopsIndexes);
       if (outerLoop) {
         get().setLoopIndex({
           stepName: outerLoop[0],
@@ -181,6 +186,13 @@ export const createRunState = (
           fromAutoFocus,
         });
       }
+    },
+    showFailure: ({ failure, steps, fromAutoFocus }) => {
+      get().showLoopPosition({
+        loopsIndexes: failure.loopsIndexes,
+        steps,
+        fromAutoFocus,
+      });
       if (
         fromAutoFocus &&
         PANELS_THE_USER_OPENED.includes(get().rightSidebar)

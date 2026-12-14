@@ -109,6 +109,7 @@ const CARD = {
 export const loopIterationUtils = {
   CARD,
   cardSpan,
+  combineStatuses,
   countItems,
   getIterationStatus,
   getStatuses,
