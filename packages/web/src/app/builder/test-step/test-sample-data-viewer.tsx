@@ -94,7 +94,7 @@ export const TestSampleDataViewer = React.memo(
       pieceSchema,
     } = props;
     const [requestedTab, setActiveTab] = useState<ActiveTab>('Output');
-    const { isTestDue } = useStepTestStatus(stepName);
+    const { isTestDue, hasFailed } = useStepTestStatus(stepName);
     const hasInput = !isNil(sampleDataInput);
     const hasLogs = isConsoleLogsValid(consoleLogs);
     const activeTab: ActiveTab =
@@ -103,15 +103,9 @@ export const TestSampleDataViewer = React.memo(
         ? 'Output'
         : requestedTab;
 
-    const isFailed =
-      !isNil(errorMessage) ||
-      (isRunAgent(currentStep) &&
-        (sampleData as AgentResult | undefined)?.status ===
-          AgentTaskStatus.FAILED);
-
     const status: 'success' | 'failed' | 'testing' | 'idle' = isTesting
       ? 'testing'
-      : isFailed
+      : hasFailed
       ? 'failed'
       : 'success';
 
@@ -133,7 +127,7 @@ export const TestSampleDataViewer = React.memo(
       <div className="flex flex-col h-full w-full min-h-0">
         <StepDataPanelHeader status={status} lastTestDate={lastTestDate} />
         <div className="flex-1 flex flex-col w-full text-start min-h-0">
-          {errorMessage && !isTesting && (
+          {!isNil(errorMessage) && !isTesting && (
             <div className="px-3 pt-2 text-xs text-gray-11 shrink-0">
               {t('Errors are not saved on refresh')}
             </div>

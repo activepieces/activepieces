@@ -43,7 +43,6 @@ export const testStepHooks = {
 
     return useMutation<TriggerEventWithPayload[], Error, AbortSignal>({
       mutationFn: async (abortSignal: AbortSignal) => {
-        setErrorMessage?.(undefined);
         const ids = (
           await triggerEventsApi.list({
             projectId: authenticationSession.getProjectId()!,
@@ -137,7 +136,6 @@ export const testStepHooks = {
 
     return useMutation<TriggerEventWithPayload[], Error, void>({
       mutationFn: async () => {
-        setErrorMessage(undefined);
         const { data } = await triggerEventsApi.test({
           projectId: authenticationSession.getProjectId()!,
           flowId,

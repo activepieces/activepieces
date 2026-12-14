@@ -114,10 +114,10 @@ describe('testStepHooks.useSimulateTrigger', () => {
       stepName: 'trigger',
       output: { hello: 'world' },
     });
-    expect(setErrorMessage).toHaveBeenLastCalledWith(undefined);
+    expect(setErrorMessage).not.toHaveBeenCalled();
   });
 
-  it('stays silent when the user cancels', async () => {
+  it('keeps the earlier result when the user cancels', async () => {
     listMock.mockResolvedValue({ data: [{ id: 'old-event', payload: {} }] });
     const abortController = new AbortController();
     abortController.abort();
@@ -126,11 +126,11 @@ describe('testStepHooks.useSimulateTrigger', () => {
     act(() => result.current.mutate(abortController.signal));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(setErrorMessage).toHaveBeenLastCalledWith(undefined);
+    expect(setErrorMessage).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it('stays silent when the user cancels during the last wait', async () => {
+  it('keeps the earlier result when the user cancels during the last wait', async () => {
     listMock.mockResolvedValue({ data: [{ id: 'old-event', payload: {} }] });
     const abortController = new AbortController();
     waitMock.mockImplementation(async () => {
@@ -144,7 +144,7 @@ describe('testStepHooks.useSimulateTrigger', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(waitMock).toHaveBeenCalledTimes(1000);
-    expect(setErrorMessage).toHaveBeenLastCalledWith(undefined);
+    expect(setErrorMessage).not.toHaveBeenCalled();
     expect(onSuccess).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
-import { AgentTaskStatus, flowStructureUtil } from '@activepieces/shared';
+import { isNil } from '@activepieces/core-utils';
+import { AgentTaskStatus, Step, flowStructureUtil } from '@activepieces/shared';
 import { useMemo } from 'react';
 
 import { StepNodeBadgeStatus } from '@/lib/statuses';
@@ -14,24 +15,27 @@ export const useStepTestStatus = (stepName: string): StepTestState => {
     () => flowStructureUtil.getStep(stepName, trigger),
     [stepName, trigger],
   );
-  const [isBeingTested, testFailed, output] = useBuilderStateContext(
+  const [isBeingTested, hasErrorLog, output] = useBuilderStateContext(
     (state) => [
       state.isStepBeingTested(stepName),
-      state.failedTests[stepName] ?? false,
+      !isNil(state.errorLogs[stepName]),
       state.outputSampleData[stepName],
     ],
   );
 
+  const hasFailed =
+    hasErrorLog || (isRunAgent(step) && isFailedAgentResult(output));
   const status = testStepUtils.getStepTestStatus({
     isValid: step?.valid === true,
     isBeingTested,
     lastTestDate: step?.settings?.sampleData?.lastTestDate,
     lastUpdatedDate: step?.lastUpdatedDate ?? '',
-    lastTestFailed:
-      testFailed || (isRunAgent(step) && isFailedAgentResult(output)),
+    lastTestFailed: hasFailed,
   });
   return {
+    step,
     status,
+    hasFailed,
     isValid: status !== StepNodeBadgeStatus.INVALID,
     isTestDue: testStepUtils.isStepTestDue(status),
   };
@@ -47,7 +51,9 @@ function isFailedAgentResult(output: unknown): boolean {
 }
 
 type StepTestState = {
+  step: Step | undefined;
   status: StepTestStatus;
+  hasFailed: boolean;
   isValid: boolean;
   isTestDue: boolean;
 };

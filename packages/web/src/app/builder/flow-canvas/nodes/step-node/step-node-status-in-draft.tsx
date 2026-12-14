@@ -26,30 +26,22 @@ import { StepTestStatus } from '../../../test-step/utils/test-step-utils';
 import { StepNodeBadgeContainer } from './step-node-badge-container';
 
 const ApStepNodeStatusInDraft = ({ stepName }: { stepName: string }) => {
-  const [run, stepType, isInDraft, isManualTrigger, isSkipped] =
-    useBuilderStateContext((state) => {
-      const step = flowStructureUtil.getStep(
-        stepName,
-        state.flowVersion.trigger,
-      );
-      const isManualTrigger =
-        step?.type === FlowTriggerType.PIECE &&
-        pieceSelectorUtils.isManualTrigger({
-          pieceName: step?.settings.pieceName,
-          triggerName: step?.settings.triggerName ?? '',
-        });
-      return [
-        state.run,
-        step?.type,
-        state.flowVersion.state === FlowVersionState.DRAFT,
-        isManualTrigger,
-        flowStructureUtil.isSkipped({
-          stepName,
-          trigger: state.flowVersion.trigger,
-        }),
-      ];
+  const [run, isInDraft, isSkipped] = useBuilderStateContext((state) => [
+    state.run,
+    state.flowVersion.state === FlowVersionState.DRAFT,
+    flowStructureUtil.isSkipped({
+      stepName,
+      trigger: state.flowVersion.trigger,
+    }),
+  ]);
+  const { status, step } = useStepTestStatus(stepName);
+  const stepType = step?.type;
+  const isManualTrigger =
+    step?.type === FlowTriggerType.PIECE &&
+    pieceSelectorUtils.isManualTrigger({
+      pieceName: step.settings.pieceName,
+      triggerName: step.settings.triggerName ?? '',
     });
-  const { status } = useStepTestStatus(stepName);
 
   const draftStatusConfig: Record<
     StepTestStatus,

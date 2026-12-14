@@ -2,13 +2,6 @@ import { isNil } from '@activepieces/core-utils';
 
 import { StepNodeBadgeStatus } from '@/lib/statuses';
 
-const TEST_DUE_STATUSES: StepTestStatus[] = [
-  StepNodeBadgeStatus.INVALID,
-  StepNodeBadgeStatus.UNTESTED,
-  StepNodeBadgeStatus.NEEDS_TEST,
-  StepNodeBadgeStatus.FAILED,
-];
-
 function formatErrorMessage(errorMessage: string): string {
   const errorMessages = errorMessage.split('Error:');
   if (errorMessages.length < 2) {
@@ -46,7 +39,10 @@ function getStepTestStatus({
 }
 
 function isStepTestDue(status: StepTestStatus): boolean {
-  return TEST_DUE_STATUSES.includes(status);
+  return (
+    status !== StepNodeBadgeStatus.TESTED &&
+    status !== StepNodeBadgeStatus.TESTING
+  );
 }
 
 export const testStepUtils = {
