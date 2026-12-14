@@ -16,6 +16,7 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
+import { SettingsRow } from '@/app/components/admin';
 import { ClearableInput } from '@/components/custom/clearable-input';
 import { Button } from '@/components/ui/button';
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
@@ -32,8 +33,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
-
-import { SettingsRow } from '../settings-row';
 
 export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -64,18 +63,16 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
           <FormField
             name="projectName"
             rules={{
-              pattern: {
-                value: new RegExp(SAFE_STRING_PATTERN),
-                message: t("Names can't contain a dot or slash"),
-              },
+              validate: (value: string) => projectNameError(value) ?? true,
             }}
             render={({ field, fieldState }) => (
               <SettingsRow
-                label={t('Name')}
-                htmlFor="projectName"
+                title={<label htmlFor="projectName">{t('Name')}</label>}
                 alignTop={!!fieldState.error}
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
               >
-                <FormItem className="gap-1.5">
+                <FormItem className="w-full gap-1.5">
                   <div className="flex">
                     <FormField
                       name="icon"
@@ -160,11 +157,12 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             name="externalId"
             render={({ field }) => (
               <SettingsRow
-                label={t('External ID')}
+                title={<label htmlFor="externalId">{t('External ID')}</label>}
                 description={t('Links this project to the ID in your SaaS.')}
-                htmlFor="externalId"
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
               >
-                <FormItem>
+                <FormItem className="w-full">
                   <Input
                     {...field}
                     id="externalId"
@@ -183,10 +181,11 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             name="sensitive"
             render={({ field }) => (
               <SettingsRow
-                label={t('Sensitive project')}
+                title={
+                  <label htmlFor="sensitive">{t('Sensitive project')}</label>
+                }
                 description={t('Publishing a flow here needs approval.')}
-                htmlFor="sensitive"
-                inline
+                className={ROW_CLASS}
               >
                 <Switch
                   id="sensitive"
@@ -204,11 +203,16 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             name="activeFlowsLimit"
             render={({ field }) => (
               <SettingsRow
-                label={t('Active flows limit')}
+                title={
+                  <label htmlFor="activeFlowsLimit">
+                    {t('Active flows limit')}
+                  </label>
+                }
                 description={t('Most flows that can be on at once.')}
-                htmlFor="activeFlowsLimit"
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
               >
-                <FormItem>
+                <FormItem className="w-full">
                   <ClearableInput
                     {...field}
                     id="activeFlowsLimit"
@@ -236,7 +240,11 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
               name="maxConcurrentJobs"
               render={({ field }) => (
                 <SettingsRow
-                  label={t('Max concurrent jobs')}
+                  title={
+                    <label htmlFor="maxConcurrentJobs">
+                      {t('Max concurrent jobs')}
+                    </label>
+                  }
                   description={
                     isRateLimiterEnabled === false
                       ? t(
@@ -249,9 +257,10 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                         )
                       : t('Runs that can work at the same time.')
                   }
-                  htmlFor="maxConcurrentJobs"
+                  className={ROW_CLASS}
+                  controlClassName={CONTROL_CLASS}
                 >
-                  <FormItem>
+                  <FormItem className="w-full">
                     <ClearableInput
                       {...field}
                       id="maxConcurrentJobs"
@@ -291,6 +300,15 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
     </Form>
   );
 };
+
+export function projectNameError(name: string): string | undefined {
+  return new RegExp(SAFE_STRING_PATTERN).test(name)
+    ? undefined
+    : t("Names can't contain a dot or slash");
+}
+
+const ROW_CLASS = 'border-b border-gray-5 px-0 py-4.5 last:border-b-0';
+const CONTROL_CLASS = 'w-85 max-md:w-full';
 
 export type FormValues = {
   projectName: string;

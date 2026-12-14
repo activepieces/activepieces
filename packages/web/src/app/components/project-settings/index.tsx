@@ -16,6 +16,7 @@ import { ReactNode, useState, useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { internalErrorMessage } from '@/components/ui/sonner';
@@ -34,7 +35,7 @@ import { cn } from '@/lib/utils';
 import { AlertsSettings } from './alerts';
 import { EnvironmentSettings } from './environment';
 import { projectSettingsFormDefaults } from './form-defaults';
-import { GeneralSettings, FormValues } from './general';
+import { GeneralSettings, FormValues, projectNameError } from './general';
 import { MembersSettings } from './members';
 import { PiecesSettings } from './pieces';
 
@@ -68,7 +69,19 @@ export function ProjectSettingsDialog({
     disabled: !canWriteProject,
   });
 
+  const [confirmingClose, setConfirmingClose] = useState(false);
+
   const handleSave = async (values: FormValues) => {
+    const nameError =
+      project.type === ProjectType.TEAM
+        ? projectNameError(values.projectName)
+        : undefined;
+    if (nameError) {
+      setPickedTab('general');
+      setShowingTab(true);
+      form.setError('projectName', { message: nameError });
+      return;
+    }
     const activeFlowsLimitChanged =
       (values.activeFlowsLimit ?? null) !==
       (project.plan?.activeFlowsLimit ?? null);
@@ -151,6 +164,13 @@ export function ProjectSettingsDialog({
   const showMenu = !isMobile || !showingTab;
   const showContent = !isMobile || showingTab;
   const hasUnsavedChanges = form.formState.isDirty && canWriteProject;
+  const requestClose = () => {
+    if (hasUnsavedChanges) {
+      setConfirmingClose(true);
+      return;
+    }
+    onClose();
+  };
 
   const saveBar = (
     <div className="flex h-16 shrink-0 items-center gap-2 border-t border-gray-5 bg-panel px-10 max-md:h-auto max-md:flex-wrap max-md:px-4 max-md:pt-3 max-md:pb-[max(12px,env(safe-area-inset-bottom))]">
@@ -191,7 +211,7 @@ export function ProjectSettingsDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
+    <Dialog open={open} onOpenChange={requestClose}>
       <DialogContent
         showCloseButton={false}
         onOpenAutoFocus={(event) => {
@@ -225,7 +245,7 @@ export function ProjectSettingsDialog({
                   {t('Project settings')}
                 </p>
               </div>
-              {isMobile && <CloseButton onClose={onClose} />}
+              {isMobile && <CloseButton onClose={requestClose} />}
             </div>
             {tabs.map((tab) => (
               <button
@@ -253,9 +273,7 @@ export function ProjectSettingsDialog({
           </nav>
         )}
         {!showContent && hasUnsavedChanges && saveBar}
-        {!showContent && (
-          <DialogTitle className="sr-only">{t('Project settings')}</DialogTitle>
-        )}
+        <DialogTitle className="sr-only">{t('Project settings')}</DialogTitle>
         {showContent && (
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex h-18 shrink-0 items-center justify-between pr-5 pl-10 max-md:h-14 max-md:justify-start max-md:gap-2 max-md:px-2">
@@ -269,10 +287,10 @@ export function ProjectSettingsDialog({
                   <ArrowLeft className="size-5" />
                 </Button>
               )}
-              <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">
+              <h2 className="text-lg font-semibold tracking-[-0.01em]">
                 {activeTab.label}
-              </DialogTitle>
-              {!isMobile && <CloseButton onClose={onClose} />}
+              </h2>
+              {!isMobile && <CloseButton onClose={requestClose} />}
             </div>
             <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-10 max-md:px-4">
               {renderTabContent()}
@@ -287,6 +305,17 @@ export function ProjectSettingsDialog({
           </div>
         )}
       </DialogContent>
+      <ConfirmationDeleteDialog
+        open={confirmingClose}
+        onOpenChange={setConfirmingClose}
+        title={t('Discard unsaved changes?')}
+        message={t('Your edits in General will be lost.')}
+        buttonText={t('Discard')}
+        mutationFn={async () => {
+          form.reset(projectSettingsFormDefaults(project));
+          onClose();
+        }}
+      />
     </Dialog>
   );
 }
