@@ -86,9 +86,11 @@ export const flowRunUtils = {
       ? flowRunUtils.findLastStepWithStatus(run.status, run.steps)
       : null;
     const result = { ...currentLoopsState };
-    const firstFailure = run.steps
-      ? flowRunUtils.findFirstFailure(run.steps)
-      : null;
+    let firstFailure: StepFailure | null | undefined;
+    const firstFailureIndex = (loopName: string) => {
+      firstFailure ??= flowRunUtils.findFirstIterationFailure(run.steps ?? {});
+      return firstFailure?.loopsIndexes[loopName];
+    };
 
     Object.entries(loopsOutputs).forEach(([loopName, loopOutput]) => {
       const doesLoopIncludeLatestStep =
@@ -107,28 +109,39 @@ export const flowRunUtils = {
         return;
       }
       result[loopName] =
-        currentLoopsState[loopName] ??
-        firstFailure?.loopsIndexes[loopName] ??
-        0;
+        currentLoopsState[loopName] ?? firstFailureIndex(loopName) ?? 0;
     });
     return result;
   },
   findFirstFailure(steps: Record<string, StepOutput>): StepFailure | null {
     for (const [stepName, stepOutput] of Object.entries(steps)) {
-      if (stepOutput.type === FlowActionType.LOOP_ON_ITEMS) {
-        const iterations = stepOutput.output?.iterations ?? [];
-        for (const [index, iteration] of iterations.entries()) {
-          const failure = flowRunUtils.findFirstFailure(iteration);
-          if (!isNil(failure)) {
-            return {
-              stepName: failure.stepName,
-              loopsIndexes: { [stepName]: index, ...failure.loopsIndexes },
-            };
-          }
-        }
+      const failure =
+        flowRunUtils.findFirstIterationFailure({ [stepName]: stepOutput }) ??
+        (stepOutput.status === StepOutputStatus.FAILED
+          ? { stepName, loopsIndexes: {} }
+          : null);
+      if (failure) {
+        return failure;
       }
-      if (stepOutput.status === StepOutputStatus.FAILED) {
-        return { stepName, loopsIndexes: {} };
+    }
+    return null;
+  },
+  findFirstIterationFailure(
+    steps: Record<string, StepOutput>,
+  ): StepFailure | null {
+    for (const [stepName, stepOutput] of Object.entries(steps)) {
+      if (stepOutput.type !== FlowActionType.LOOP_ON_ITEMS) {
+        continue;
+      }
+      const iterations = stepOutput.output?.iterations ?? [];
+      for (const [index, iteration] of iterations.entries()) {
+        const failure = flowRunUtils.findFirstFailure(iteration);
+        if (failure) {
+          return {
+            stepName: failure.stepName,
+            loopsIndexes: { [stepName]: index, ...failure.loopsIndexes },
+          };
+        }
       }
     }
     return null;
@@ -263,7 +276,7 @@ export const flowRunUtils = {
   },
 };
 
-type StepFailure = {
+export type StepFailure = {
   stepName: string;
   loopsIndexes: Record<string, number>;
 };

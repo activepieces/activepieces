@@ -46,7 +46,7 @@ import { editorSession } from '@/lib/editor-session';
 
 import { useBuilderStateContext, useBuilderStore } from '../builder-hooks';
 import { textMentionUtils } from '../piece-properties/text-input-with-mentions/text-input-utils';
-import { RightSideBarType } from '../types';
+import { PANELS_THE_USER_OPENED } from '../state/run-state';
 
 import { flowCanvasUtils } from './utils/flow-canvas-utils';
 
@@ -516,11 +516,6 @@ export const useFocusOnStep = () => {
     focusCurrentStep();
   }, [currentStep, selectStep, fitView, userManuallySelectedStepDuringRun]);
 };
-
-const PANELS_THE_USER_OPENED: RightSideBarType[] = [
-  RightSideBarType.RUNS,
-  RightSideBarType.VERSIONS,
-];
 
 export const useResizeCanvas = (
   containerRef: React.RefObject<HTMLDivElement | null>,

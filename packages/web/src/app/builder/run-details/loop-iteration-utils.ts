@@ -72,6 +72,22 @@ function groupIntoDots({
   );
 }
 
+function cardSpan({
+  x,
+  width,
+  isHorizontal,
+}: {
+  x: number;
+  width: number;
+  isHorizontal: boolean;
+}): { left: number; right: number } {
+  if (isHorizontal) {
+    const center = x + width / 2;
+    return { left: center - CARD.width / 2, right: center + CARD.width / 2 };
+  }
+  return { left: x - CARD.gap - CARD.width, right: x - CARD.gap };
+}
+
 const NOT_RUN = 'NOT_RUN';
 const PARTLY_RUN = 'PARTLY_RUN';
 const STATUS_PRIORITY: IterationStatus[] = [
@@ -80,7 +96,17 @@ const STATUS_PRIORITY: IterationStatus[] = [
   StepOutputStatus.PAUSED,
 ];
 
+const STEP_LABEL_GAP = 6;
+const STEP_LABEL_LINE_HEIGHT = 20;
+const CARD = {
+  width: 182,
+  gap: 6,
+  belowLabel: STEP_LABEL_GAP + 2 * STEP_LABEL_LINE_HEIGHT + 10,
+};
+
 export const loopIterationUtils = {
+  CARD,
+  cardSpan,
   countItems,
   getStatuses,
   groupIntoDots,

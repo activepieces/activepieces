@@ -53,6 +53,19 @@ describe('flowRunUtils loop failures', () => {
     });
   });
 
+  it('skips failed steps outside loops when looking for a failed iteration', () => {
+    const steps = {
+      ...email(StepOutputStatus.FAILED),
+      ...nestedRun,
+    };
+
+    expect(flowRunUtils.findFirstFailure(steps)?.loopsIndexes).toEqual({});
+    expect(flowRunUtils.findFirstIterationFailure(steps)).toEqual({
+      stepName: 'email',
+      loopsIndexes: { customers: 1, invoices: 2 },
+    });
+  });
+
   it('counts the outer loop iterations that hold a failure, as its loop control does', () => {
     expect(flowRunUtils.countFailedIterations(nestedRun)).toBe(2);
   });

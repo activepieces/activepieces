@@ -15,6 +15,7 @@ import { statusColors } from '@/lib/status-colors';
 import { cn } from '@/lib/utils';
 
 import { useBuilderStateContext } from '../builder-hooks';
+import { useShowFailure } from '../flow-canvas/use-reveal-step';
 
 import {
   IterationDot as Dot,
@@ -24,13 +25,14 @@ import {
 import { useStepOutputInRun } from './use-step-output-in-run';
 
 const LoopIterationInput = ({ stepName }: { stepName: string }) => {
-  const [setLoopIndex, selectStepByName, currentIndex, isHorizontal] =
-    useBuilderStateContext((state) => [
+  const [setLoopIndex, currentIndex, isHorizontal] = useBuilderStateContext(
+    (state) => [
       state.setLoopIndex,
-      state.selectStepByName,
       state.loopsIndexes[stepName] ?? 0,
       state.canvasOrientation === 'horizontal',
-    ]);
+    ],
+  );
+  const showFailureOnCanvas = useShowFailure();
   const { stepOutput, steps } = useStepOutputInRun(stepName);
   const dotLimits = isHorizontal ? HORIZONTAL_DOT_LIMITS : VERTICAL_DOT_LIMITS;
   const [typedNumber, setTypedNumber] = useState<string | null>(null);
@@ -79,15 +81,17 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
 
   function showFailure(index: number) {
     const failure = flowRunUtils.findFirstFailure(iterations[index]);
-    setLoopIndex({
-      stepName,
-      index,
-      steps: steps ?? {},
-      childLoopsIndexes: failure?.loopsIndexes,
-    });
-    if (failure) {
-      selectStepByName(failure.stepName);
+    if (!failure) {
+      showIteration(index);
+      return;
     }
+    showFailureOnCanvas({
+      failure: {
+        stepName: failure.stepName,
+        loopsIndexes: { [stepName]: index, ...failure.loopsIndexes },
+      },
+      steps: steps ?? {},
+    });
   }
 
   function commitTypedNumber() {
@@ -109,11 +113,17 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
     <div
       data-loop-control
       className={cn(
-        'absolute flex w-[182px] cursor-default flex-col gap-2.5 rounded-md border border-gray-6 bg-gray-1 p-2.5 text-xs shadow-xs',
+        'absolute flex cursor-default flex-col gap-2.5 rounded-md border border-gray-6 bg-gray-1 p-2.5 text-xs shadow-xs',
         isHorizontal
-          ? 'top-full left-1/2 mt-14 -translate-x-1/2'
-          : 'top-1 right-full mr-1.5',
+          ? 'top-full left-1/2 -translate-x-1/2'
+          : 'top-1 right-full',
       )}
+      style={{
+        width: loopIterationUtils.CARD.width,
+        ...(isHorizontal
+          ? { marginTop: loopIterationUtils.CARD.belowLabel }
+          : { marginRight: loopIterationUtils.CARD.gap }),
+      }}
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.stopPropagation()}
@@ -131,6 +141,20 @@ const LoopIterationInput = ({ stepName }: { stepName: string }) => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 commitTypedNumber();
+              }
+              if (e.key === 'Escape') {
+                setTypedNumber(null);
+              }
+              const step = ARROW_STEPS[e.key];
+              if (step) {
+                e.preventDefault();
+                setTypedNumber(null);
+                showIteration(
+                  Math.max(
+                    0,
+                    Math.min(displayedIndex + step, iterations.length - 1),
+                  ),
+                );
               }
             }}
             onBlur={commitTypedNumber}
@@ -349,5 +373,6 @@ const IterationButton = ({
   );
 };
 
-const VERTICAL_DOT_LIMITS = { large: 96, max: 600 };
+const VERTICAL_DOT_LIMITS = { large: 96, max: 184 };
+const ARROW_STEPS: Record<string, number> = { ArrowUp: 1, ArrowDown: -1 };
 const HORIZONTAL_DOT_LIMITS = { large: 48, max: 161 };

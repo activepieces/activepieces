@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 
 import { EditFlowOrViewDraftButton } from '../../builder-header/flow-status/view-draft-or-edit-flow-button';
 import { useBuilderStateContext } from '../../builder-hooks';
+import { useShowFailure } from '../use-reveal-step';
 import { flowCanvasUtils } from '../utils/flow-canvas-utils';
 
 import LargeWidgetWrapper from './large-widget-wrapper';
@@ -229,26 +230,14 @@ const ResumeLiveFollowButton = ({
 };
 
 const FailedIterationsButton = ({ count }: { count: number }) => {
-  const [run, setLoopIndex, selectStepByName] = useBuilderStateContext(
-    (state) => [state.run, state.setLoopIndex, state.selectStepByName],
-  );
-  const { fitView } = useReactFlow();
+  const run = useBuilderStateContext((state) => state.run);
+  const showFailure = useShowFailure();
   const handleClick = () => {
-    const failure = flowRunUtils.findFirstFailure(run?.steps ?? {});
-    if (!failure) {
-      return;
+    const steps = run?.steps ?? {};
+    const failure = flowRunUtils.findFirstIterationFailure(steps);
+    if (failure) {
+      showFailure({ failure, steps });
     }
-    const [outerLoop, ...innerLoops] = Object.entries(failure.loopsIndexes);
-    if (outerLoop) {
-      setLoopIndex({
-        stepName: outerLoop[0],
-        index: outerLoop[1],
-        steps: run?.steps ?? {},
-        childLoopsIndexes: Object.fromEntries(innerLoops),
-      });
-    }
-    selectStepByName(failure.stepName);
-    fitView(flowCanvasUtils.createFocusStepInGraphParams(failure.stepName));
   };
   return (
     <button
