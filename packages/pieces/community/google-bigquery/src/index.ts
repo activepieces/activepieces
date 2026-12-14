@@ -35,7 +35,7 @@ export const googleBigQuery = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/google-bigquery.png',
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
-  authors: ['AhmadTash'],
+  authors: ['AhmadTash', 'Talaljaber'],
   auth: bigQueryAuth,
   actions: [
     runQueryAction,
