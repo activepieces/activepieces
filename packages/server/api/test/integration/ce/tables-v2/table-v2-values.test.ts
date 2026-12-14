@@ -281,7 +281,7 @@ describe('Tables v2 values', () => {
 
         it('adds a number or a boolean as a new Dropdown option, and adds nothing for blank text', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const priority = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Priority', type: FieldType.STATIC_DROPDOWN, options: ['High'] })
             const records = [{ [priority.externalId]: 5 }, { [priority.externalId]: true }, { [priority.externalId]: '   ' }]
 
@@ -321,7 +321,7 @@ describe('Tables v2 values', () => {
 
         it('refuses a new option when the Field already has more than 1,000 options', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, platformId: project.platformId, log: app!.log, name: 'Tickets' })
             const options = Array.from({ length: 1000 }, (_, index) => `Option ${index}`)
             const status = await tableV2FieldService.create({ projectId: project.id, tableExternalId: table.externalId, name: 'Status', type: FieldType.STATIC_DROPDOWN, options })
             await databaseConnection().query(
