@@ -1,4 +1,9 @@
-import { ApEdition, ApFlagId, isNil } from '@activepieces/shared';
+import {
+  ApEdition,
+  ApFlagId,
+  isNil,
+  ReleaseFeedStatus,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   Boxes,
@@ -55,13 +60,29 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
     refetch,
   } = healthQueries.useSystemHealth();
   const latestVersion = systemHealth?.latestVersion;
+  const hotfixOnYourLine = systemHealth?.hotfixOnYourLine;
+  const runningTag = systemHealth?.runningTag;
   const release = systemHealth?.release;
   const currentVersion = release?.current;
+  const feedSignatureInvalid =
+    systemHealth?.releaseFeedStatus === ReleaseFeedStatus.SIGNATURE_INVALID;
 
-  const isVersionUpToDate = React.useMemo(() => {
-    if (!currentVersion || !latestVersion) return false;
-    return semver.gte(currentVersion, latestVersion);
-  }, [currentVersion, latestVersion]);
+  const versionStatus = React.useMemo(() => {
+    if (feedSignatureInvalid) {
+      return HealthCheckStatus.FAILED;
+    }
+    if (
+      !currentVersion ||
+      !latestVersion ||
+      !semver.valid(currentVersion) ||
+      !semver.valid(latestVersion)
+    ) {
+      return HealthCheckStatus.UNKNOWN;
+    }
+    return semver.gte(currentVersion, latestVersion)
+      ? HealthCheckStatus.PASSED
+      : HealthCheckStatus.FAILED;
+  }, [currentVersion, latestVersion, feedSignatureInvalid]);
 
   const releaseIntegrityOk =
     !!release &&
@@ -97,19 +118,35 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       id: 'version',
       title: t('Version'),
       icon: <Package className="size-4" />,
-      status: isVersionUpToDate
-        ? HealthCheckStatus.PASSED
-        : HealthCheckStatus.FAILED,
+      status: versionStatus,
       link: 'https://github.com/activepieces/activepieces/releases',
       message: (
         <span className="flex flex-wrap items-center gap-x-2">
           <span>
-            {t('Current')} {currentVersion || t('Unknown')}
+            {t('Current')} {runningTag || currentVersion || t('Unknown')}
           </span>
           <span className="size-1 rounded-full bg-gray-6" />
           <span>
             {t('Latest')} {latestVersion || t('Unknown')}
           </span>
+          {feedSignatureInvalid && (
+            <>
+              <span className="size-1 rounded-full bg-gray-6" />
+              <span className="text-danger-11">
+                {t('Feed signature invalid')}
+              </span>
+            </>
+          )}
+          {hotfixOnYourLine && (
+            <>
+              <span className="size-1 rounded-full bg-gray-6" />
+              <span>
+                {t('Hotfix {tag} is available on your line', {
+                  tag: hotfixOnYourLine,
+                })}
+              </span>
+            </>
+          )}
         </span>
       ),
     },
@@ -298,6 +335,7 @@ const STATUS_LABEL: Record<HealthCheckStatus, () => string> = {
   [HealthCheckStatus.PASSED]: () => t('Passed'),
   [HealthCheckStatus.FAILED]: () => t('Needs attention'),
   [HealthCheckStatus.NOT_APPLICABLE]: () => t('Not applicable'),
+  [HealthCheckStatus.UNKNOWN]: () => t('Unknown'),
 };
 
 type HealthRow = {

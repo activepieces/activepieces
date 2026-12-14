@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { BreakingChangeEntry, BreakingChangeImpact } from '../../packages/core/shared/src/lib/core/breaking-change'
+import { releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed/release-version'
 
 function parseEntryFile({ fileName, text }: { fileName: string, text: string }): Entry {
     const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text)
@@ -31,7 +32,7 @@ function readEntries({ dir }: { dir: string }): Entry[] {
 function renderPages({ entries }: { entries: Entry[] }): RenderedPages {
     const released = entries.filter((entry) => entry.meta.release !== undefined)
     const unreleased = entries.filter((entry) => entry.meta.release === undefined)
-    const releases = [...new Set(released.flatMap((entry) => entry.meta.release === undefined ? [] : [entry.meta.release]))].sort((a, b) => compareVersions({ a: b, b: a }))
+    const releases = [...new Set(released.flatMap((entry) => entry.meta.release === undefined ? [] : [entry.meta.release]))].sort((a, b) => releaseVersion.compare({ a: b, b: a }))
     const sections = releases.map((release) => renderRelease({ release, entries: released.filter((entry) => entry.meta.release === release) }))
     const unreleasedEntries = sortEntries({ entries: unreleased }).map(renderEntry)
     return {
@@ -80,28 +81,6 @@ function sortEntries({ entries }: { entries: Entry[] }): Entry[] {
 
 function impactRank({ impact }: { impact: BreakingChangeImpact | undefined }): number {
     return impact === undefined ? IMPACT_ORDER.length : IMPACT_ORDER.indexOf(impact)
-}
-
-function compareVersions({ a, b }: { a: string, b: string }): number {
-    const [coreA, preA] = a.split('-', 2)
-    const [coreB, preB] = b.split('-', 2)
-    const partsA = coreA.split('.').map(Number)
-    const partsB = coreB.split('.').map(Number)
-    for (let i = 0; i < 3; i++) {
-        if (partsA[i] !== partsB[i]) {
-            return partsA[i] - partsB[i]
-        }
-    }
-    if (preA === preB) {
-        return 0
-    }
-    if (preA === undefined) {
-        return -1
-    }
-    if (preB === undefined) {
-        return 1
-    }
-    return preA.localeCompare(preB, undefined, { numeric: true })
 }
 
 function main(): void {
@@ -157,9 +136,9 @@ export const ENTRIES_DIR = 'docs/install/reference/breaking-changes/entries'
 export const PUBLISHED_DOC = 'docs/install/reference/breaking-changes.mdx'
 export const UNRELEASED_DOC = 'docs/install/reference/breaking-changes-unreleased.mdx'
 
-export const breakingChangesRender = { parseEntryFile, readEntries, renderPages, setRelease, compareVersions }
+export const breakingChangesRender = { parseEntryFile, readEntries, renderPages, setRelease, sortEntries }
 
-type Entry = {
+export type Entry = {
     meta: BreakingChangeEntry
     body: string
 }

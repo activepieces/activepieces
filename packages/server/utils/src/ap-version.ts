@@ -1,4 +1,5 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils'
+import { ReleaseFeedEntry, ReleaseKind, releaseVersion } from '@activepieces/shared'
 import fs from 'fs'
 import path from 'path'
 import { apLogger } from './ap-logger'
@@ -29,24 +30,24 @@ function readCurrentRelease(): string {
     return cachedCurrentRelease
 }
 
+function highestTag({ entries }: { entries: ReleaseFeedEntry[] }): string | null {
+    return entries.reduce<string | null>((highest, entry) => isNil(highest) || releaseVersion.compare({ a: entry.tag, b: highest }) > 0 ? entry.tag : highest, null)
+}
+
 export const apVersionUtil = {
     getCurrentRelease(): string {
         return readCurrentRelease()
     },
-    async getLatestRelease(): Promise<string> {
-        try {
-            const response = await fetch(
-                'https://raw.githubusercontent.com/activepieces/activepieces/main/package.json',
-                {
-                    signal: AbortSignal.timeout(5000),
-                },
-            )
-            const data = await response.json() as PackageJson
-            return data.version
-        }
-        catch (ex) {
-            return UNKNOWN_VERSION
-        }
+    getRunningTag(): string {
+        const releaseTag = process.env[RELEASE_TAG_ENV]
+        return isNil(releaseTag) || releaseTag.length === 0 ? readCurrentRelease() : releaseTag
+    },
+    getLatestRelease({ entries }: { entries: ReleaseFeedEntry[] }): string | null {
+        return highestTag({ entries: entries.filter((entry) => LATEST_RELEASE_KINDS.includes(entry.kind) && isNil(entry.avoid)) })
+    },
+    getHotfixOnLine({ entries, running }: { entries: ReleaseFeedEntry[], running: string }): string | null {
+        const line = running.split('.').slice(0, 2).join('.')
+        return highestTag({ entries: entries.filter((entry) => entry.kind === ReleaseKind.HOTFIX && isNil(entry.avoid) && entry.line === line && releaseVersion.compare({ a: entry.tag, b: running }) > 0) })
     },
     //could be null if the other is running on something older than 0.85.0
     versionsAreCompatible({ versionA, versionB }: { versionA: string | undefined, versionB: string | undefined }): boolean {
@@ -59,6 +60,9 @@ export const apVersionUtil = {
         return versionA === versionB
     },
 }
+
+const RELEASE_TAG_ENV = 'AP_RELEASE_TAG'
+const LATEST_RELEASE_KINDS: ReleaseKind[] = [ReleaseKind.MINOR, ReleaseKind.PATCH]
 
 export const UNKNOWN_VERSION = '0.0.0'
 
