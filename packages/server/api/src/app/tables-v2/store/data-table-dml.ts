@@ -5,17 +5,17 @@ import { tableV2Service } from '../table/table-v2.service'
 import { dataTableDdl } from './data-table-ddl'
 import { sqlNames } from './sql-names'
 
-async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<boolean> {
+async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<RecordCountIncrease> {
     await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
-    const increased: unknown[] = await manager.query(
-        `WITH increased AS (
-            UPDATE "table_v2" SET "recordCount" = "recordCount" + $2
-            WHERE "id" = $1 AND (CAST($3 AS int) IS NULL OR "recordCount" + $2 <= $3)
-            RETURNING "id"
-        ) SELECT "id" FROM increased`,
-        [tableId, count, limit],
-    )
-    return increased.length === 1
+    const recordCount = await lockRecordCount({ manager, tableId })
+    if (isNil(recordCount)) {
+        return RecordCountIncrease.TABLE_NOT_FOUND
+    }
+    if (!isNil(limit) && recordCount + count > limit) {
+        return RecordCountIncrease.LIMIT_REACHED
+    }
+    await manager.query('UPDATE "table_v2" SET "recordCount" = "recordCount" + $2 WHERE "id" = $1', [tableId, count])
+    return RecordCountIncrease.INCREASED
 }
 
 async function decreaseRecordCount({ manager, tableId, count }: DecreaseRecordCountParams): Promise<void> {
@@ -212,6 +212,12 @@ export type DataRow = Record<string, unknown> & {
     id: string
     created: string
     updated: string
+}
+
+export enum RecordCountIncrease {
+    INCREASED = 'INCREASED',
+    LIMIT_REACHED = 'LIMIT_REACHED',
+    TABLE_NOT_FOUND = 'TABLE_NOT_FOUND',
 }
 
 type DataField = {

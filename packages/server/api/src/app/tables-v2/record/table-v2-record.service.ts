@@ -2,10 +2,11 @@ import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPag
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
-import { DataRow, dataTableDml } from '../store/data-table-dml'
+import { DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
 import { TablesAccess, tablesDatabase } from '../store/tables-database'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
+import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
 
 const MAX_RECORDS_PER_REQUEST = 200
@@ -61,11 +62,17 @@ export const tableV2RecordService = {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const castValuesPerRecordToInsert = await recordValues.validateAndCast({ manager, fields, records: recordsToInsert.map((record) => record.fields), typecast })
                 const limit = await tableV2LimitsHooks.get(log).getRecordsPerTableLimit({ platformId, manager })
-                if (!await dataTableDml.increaseRecordCount({ manager, tableId: table.id, count: recordsToInsert.length, limit })) {
-                    throw new ActivepiecesError({
-                        code: ErrorCode.QUOTA_EXCEEDED,
-                        params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: limit ?? undefined, message: `This Table can hold at most ${limit} records.` },
-                    })
+                const recordCountIncrease = await dataTableDml.increaseRecordCount({ manager, tableId: table.id, count: recordsToInsert.length, limit })
+                switch (recordCountIncrease) {
+                    case RecordCountIncrease.TABLE_NOT_FOUND:
+                        throw tableV2Errors.tableNotFound(tableExternalId)
+                    case RecordCountIncrease.LIMIT_REACHED:
+                        throw new ActivepiecesError({
+                            code: ErrorCode.QUOTA_EXCEEDED,
+                            params: { metric: PlatformUsageMetric.TABLE_RECORDS, limit: limit ?? undefined, message: `This Table can hold at most ${limit} records.` },
+                        })
+                    case RecordCountIncrease.INCREASED:
+                        break
                 }
                 const rowsToInsert = castValuesPerRecordToInsert.map((values) => ({ id: apId(), values }))
                 const insertedRows = await dataTableDml.insertRows({
