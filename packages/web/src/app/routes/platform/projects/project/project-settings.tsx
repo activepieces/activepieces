@@ -513,7 +513,7 @@ function SwitchRow({
 }
 
 function Description({ children }: { children: ReactNode }) {
-  return <span className="block max-w-md text-pretty">{children}</span>;
+  return <span className="block max-w-md text-balance">{children}</span>;
 }
 
 function PlanLockLine({
