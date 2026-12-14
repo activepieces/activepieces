@@ -151,7 +151,9 @@ const EnvironmentSettings = () => {
           />
         </SettingsRow>
       </div>
-      <ConnectGitDialog open={connectOpen} setOpen={setConnectOpen} />
+      {connectOpen && (
+        <ConnectGitDialog open={connectOpen} setOpen={setConnectOpen} />
+      )}
     </div>
   );
 };
