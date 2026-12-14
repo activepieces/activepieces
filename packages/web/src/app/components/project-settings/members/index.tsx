@@ -72,6 +72,7 @@ export const MembersSettings = () => {
             iconSize={16}
             onClick={() => setInviteOpen(true)}
             data-testid="project-members-add-button"
+            aria-label={isMobile ? t('Add Members') : undefined}
           >
             {isMobile ? t('Add') : t('Add Members')}
           </AnimatedIconButton>
@@ -101,7 +102,7 @@ export const MembersSettings = () => {
             {rows.map((row, index) => (
               <Fragment key={`${row.type}-${row.id}`}>
                 {index === sentinelIndex && <div ref={watchSentinel} />}
-                <MemberRow row={row} refetch={refetch} />
+                <MemberRow row={row} refetch={refetch} isMobile={isMobile} />
               </Fragment>
             ))}
             {rows.length === 0 && <div ref={watchSentinel} />}

@@ -939,10 +939,8 @@
   "Add email": "Add email",
   "Please enter a valid email address": "Please enter a valid email address",
   "Email me when my flows fail": "Email me when my flows fail",
-  "You’ll get an email if any flow fails. Only the first failure per flow each day sends an alert. Other failures are summarized in a daily email.": "You’ll get an email if any flow fails. Only the first failure per flow each day sends an alert. Other failures are summarized in a daily email.",
   "Notify flow owners": "Notify flow owners",
   "Git Connection Removed": "Git Connection Removed",
-  "Deploy flows across development, staging and production environments with version control and team collaboration": "Deploy flows across development, staging and production environments with version control and team collaboration",
   "Disconnect": "Disconnect",
   "Disable": "Disable",
   "Enable": "Enable",
@@ -4738,5 +4736,7 @@
   "Remove {name}?": "Remove {name}?",
   "They lose access to {project} right away.": "They lose access to {project} right away.",
   "Controlled by the piece set <b>{name}</b>. A platform admin can change it.": "Controlled by the piece set <b>{name}</b>. A platform admin can change it.",
+  "Disconnect Git?": "Disconnect Git?",
+  "Flows stay in this project. Push and pull stop until you connect Git again.": "Flows stay in this project. Push and pull stop until you connect Git again.",
   "Package": "Package"
 }

@@ -65,7 +65,7 @@ export class MembersPage extends BasePage {
   async removeMember(email: string): Promise<void> {
     await this.row(email).getByTestId('project-member-remove').click();
     const removed = this.page.waitForResponse((response) => response.request().method() === 'DELETE' && MEMBER_PATH.test(new URL(response.url()).pathname));
-    await this.page.getByRole('dialog', { name: 'Remove Member' }).getByRole('button', { name: 'Remove', exact: true }).click();
+    await this.page.getByRole('dialog', { name: /^Remove .+\?$/ }).getByRole('button', { name: 'Remove', exact: true }).click();
     const response = await removed;
     expect(response.status(), `Removing the member failed: ${await response.text()}`).toBe(204);
     await expect(this.row(email)).toBeHidden();

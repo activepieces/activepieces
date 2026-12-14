@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 
 import { SettingsRow } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { LoadingSpinner } from '@/components/custom/spinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,7 @@ const EnvironmentSettings = () => {
     unlocked,
   );
 
-  const { mutate } = gitSyncMutations.useDisconnectGitSync({
+  const { mutateAsync: disconnect } = gitSyncMutations.useDisconnectGitSync({
     onSuccess: () => {
       refetch();
       toast.success(t('Git Connection Removed'), {
@@ -79,14 +80,20 @@ const EnvironmentSettings = () => {
             variant="inline"
           />
         ) : !canWriteGit ? null : gitSync ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="text-danger-11"
-            onClick={() => mutate(gitSync.id)}
+          <ConfirmationDeleteDialog
+            title={t('Disconnect Git?')}
+            message={t(
+              'Flows stay in this project. Push and pull stop until you connect Git again.',
+            )}
+            buttonText={t('Disconnect')}
+            mutationFn={async () => {
+              await disconnect(gitSync.id);
+            }}
           >
-            {t('Disconnect')}
-          </Button>
+            <Button variant="outline" size="sm" className="text-danger-11">
+              {t('Disconnect')}
+            </Button>
+          </ConfirmationDeleteDialog>
         ) : (
           <Button
             size="sm"
