@@ -1,3 +1,4 @@
+import { partition } from '@activepieces/core-utils';
 import {
   isPieceVisible,
   ListPieceConnectionCountsResponse,
@@ -56,10 +57,22 @@ export const piecesV5Utils = {
   isPieceInSet({ set, pieceName }: { set: PieceSet; pieceName: string }) {
     return isPieceVisible({ pieces: set.config.pieces, name: pieceName });
   },
+  isSharedSet,
+  splitSets(sets: PieceSet[]): {
+    shared: PieceSet[];
+    projectSpecific: PieceSet[];
+  } {
+    const [shared, projectSpecific] = partition(sets, isSharedSet);
+    return { shared, projectSpecific };
+  },
   pieceRoute(pieceName: string) {
     return `/platform/pieces/${encodeURIComponent(pieceName)}`;
   },
 };
+
+function isSharedSet(set: PieceSet): boolean {
+  return set.generatedForProjectId === null;
+}
 
 async function listAllPieceSets({
   cursor,
@@ -69,10 +82,7 @@ async function listAllPieceSets({
   collected: PieceSet[];
 }): Promise<PieceSet[]> {
   const page = await pieceSetsApi.list({ cursor, limit: 100 });
-  const all = [
-    ...collected,
-    ...page.data.filter((set) => set.generatedForProjectId === null),
-  ];
+  const all = [...collected, ...page.data];
   return page.next
     ? listAllPieceSets({ cursor: page.next, collected: all })
     : all;

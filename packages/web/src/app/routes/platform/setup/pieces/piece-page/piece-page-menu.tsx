@@ -1,5 +1,5 @@
 import { PieceMetadataModel } from '@activepieces/pieces-framework';
-import { PieceScope, PieceType } from '@activepieces/shared';
+import { isNil, PieceScope, PieceType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Ellipsis, Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
@@ -32,6 +32,9 @@ export function PiecePageMenu({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const isCustom = piece.pieceType === PieceType.CUSTOM;
   const canInstall = platform.plan.customPiecesEnabled;
+  const canDelete =
+    !isNil(piece.id) &&
+    (platform.plan.customPiecesEnabled || platform.plan.managePiecesEnabled);
 
   if (!isCustom) {
     return null;
@@ -58,27 +61,35 @@ export function PiecePageMenu({
           <DropdownMenuItem
             {...adminControl(AdminControl.PIECES_DELETE_OPEN)}
             variant="destructive"
+            disabled={!canDelete}
             onSelect={() => setDeleteOpen(true)}
           >
             <Trash2 className="size-4" />
             {t('Delete piece')}
+            {!canDelete && <LockedGem className="text-accent-11" />}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <InstallPieceDialog
+        key={piece.name}
         scope={PieceScope.PLATFORM}
         pieceName={piece.name}
         currentVersion={piece.version}
+        currentPackageType={piece.packageType}
         open={installOpen}
         onOpenChange={setInstallOpen}
         onInstallPiece={onInstalled}
       />
-      <DeleteCustomPieceDialog
-        piece={piece}
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        onDeleted={onDeleted}
-      />
+      {canDelete && !isNil(piece.id) && (
+        <DeleteCustomPieceDialog
+          key={piece.name}
+          piece={piece}
+          pieceId={piece.id}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          onDeleted={onDeleted}
+        />
+      )}
     </>
   );
 }

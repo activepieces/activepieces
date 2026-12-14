@@ -1,10 +1,8 @@
-import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
 import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import { PieceUsageFlow } from '@activepieces/shared';
 import i18next, { t } from 'i18next';
 import { Code, Package } from 'lucide-react';
 import { ReactNode } from 'react';
-import { toast } from 'sonner';
 
 import { adminLayout } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
@@ -21,22 +19,26 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { pieceUsageQueries } from '@/features/piece-sets';
 import { piecesApi } from '@/features/pieces';
 import { AdminControl } from '@/lib/admin-control';
-import { api } from '@/lib/api';
 
 import { piecesV5Queries, piecesV5Utils } from '../pieces-v5-api';
 
 export function DeleteCustomPieceDialog({
   piece,
+  pieceId,
   open,
   onOpenChange,
   onDeleted,
 }: {
   piece: PieceMetadataModel;
+  pieceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
 }) {
-  const { data, isLoading } = pieceUsageQueries.usePieceUsage(piece.name, open);
+  const { data, isLoading } = pieceUsageQueries.usePieceUsage({
+    pieceName: piece.name,
+    enabled: open,
+  });
   const { data: sets } = piecesV5Queries.useAllPieceSets();
   const flows = data?.flows ?? [];
   const title = t('Delete {piece}?', { piece: piece.displayName });
@@ -98,16 +100,33 @@ export function DeleteCustomPieceDialog({
     );
   }
 
-  const setNames = piecesV5Utils
-    .setsIncludingPiece({ sets: sets ?? [], pieceName: piece.name })
-    .map((set) => set.name);
+  const { shared, projectSpecific } = piecesV5Utils.splitSets(
+    piecesV5Utils.setsIncludingPiece({
+      sets: sets ?? [],
+      pieceName: piece.name,
+    }),
+  );
+  const setNames = [
+    ...shared.map((set) => set.name),
+    ...(projectSpecific.length > 0
+      ? [
+          t(
+            '{count, plural, one {# project-specific set} other {# project-specific sets}}',
+            { count: projectSpecific.length },
+          ),
+        ]
+      : []),
+  ];
 
   return (
     <ConfirmationDeleteDialog
       open={open}
       onOpenChange={onOpenChange}
       title={title}
-      entityName={t('Piece')}
+      showToast
+      entityName={piece.displayName}
+      successVerb="deleted"
+      errorTitle={t("Couldn't delete piece")}
       controlId={AdminControl.PIECES_DELETE_CONFIRM}
       contentClassName={adminLayout.dialog.sm}
       message={t("{piece} leaves every set. Deleting can't be undone.", {
@@ -134,18 +153,8 @@ export function DeleteCustomPieceDialog({
       }
       buttonText={t('Delete piece')}
       mutationFn={async () => {
-        await piecesApi.delete(piece.id!);
+        await piecesApi.delete(pieceId);
         onDeleted();
-      }}
-      onError={(error) => {
-        if (api.isError(error)) {
-          const apError = error.response?.data as ApErrorParams;
-          if (apError?.code === ErrorCode.VALIDATION) {
-            toast.error(apError.params.message);
-            return;
-          }
-        }
-        toast.error(t('Failed to delete piece'));
       }}
     />
   );
