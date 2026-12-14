@@ -26,6 +26,7 @@ export const platformUserKeys = {
 };
 
 export const platformUserHooks = {
+  useCanListUsers,
   useUsers: () => {
     const canListUsers = useCanListUsers();
     return useQuery<SeekPage<UserWithMetaInformation>, Error>({
