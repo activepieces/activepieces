@@ -42,7 +42,6 @@ export enum PlatformUsageMetric {
     CREDITS = 'credits',
     ACTIVE_FLOWS = 'active-flows',
     USERS = 'users',
-    TABLES = 'tables',
     TABLE_RECORDS = 'table-records',
 }
 
