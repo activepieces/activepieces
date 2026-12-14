@@ -4729,5 +4729,7 @@
   "Runs that can work at the same time.": "Runs that can work at the same time.",
   "Alert emails": "Alert emails",
   "Only project admins can change these settings.": "Only project admins can change these settings.",
-  "You have unsaved changes.": "You have unsaved changes."
+  "You have unsaved changes.": "You have unsaved changes.",
+  "Discard unsaved changes?": "Discard unsaved changes?",
+  "Your edits in General will be lost.": "Your edits in General will be lost."
 }
