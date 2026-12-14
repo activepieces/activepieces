@@ -26,7 +26,7 @@ export function FlowCard({
 }) {
   const { flow, project } = item;
   const steps = flowStructureUtil.getAllSteps(flow.version.trigger);
-  const { pieces } = piecesHooks.usePieces({});
+  const { pieces } = piecesHooks.usePieces({ skipProjectFilter: true });
   const logoOf = (pieceName: string) =>
     pieces?.find((piece) => piece.name === pieceName)?.logoUrl;
   const triggerLogo = flowStepUtils.isPieceStep(steps[0])
