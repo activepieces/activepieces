@@ -77,6 +77,12 @@ export const vtiger = createPiece({
     findOrCreateRecordAction,
     createCustomApiCallAction({
       auth: vtigerAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path after /restapi/v1/vtiger/default on your instance.',
+          placeholder: '/me',
+        },
+      },
       baseUrl: (auth) => (auth ? restBaseUrl(auth.props) : ''),
       authMapping: async (auth, propsValue) =>
         customApiCallAuthHeaders({ creds: auth.props, url: isRecord(propsValue['url']) ? propsValue['url']['url'] : undefined }),

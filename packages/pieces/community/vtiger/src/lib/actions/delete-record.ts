@@ -10,7 +10,7 @@ export const deleteRecord = createAction({
   classification: 'DESTRUCTIVE',
   auth: vtigerAuth,
   displayName: 'Delete Record',
-  description: 'Delete a Record',
+  description: 'Delete a record from a Vtiger module.',
   audience: 'human',
   aiMetadata: {
     description:
