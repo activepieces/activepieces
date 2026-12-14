@@ -6,7 +6,6 @@ import {
   Step,
   StepOutputStatus,
 } from '@activepieces/shared';
-import { useReactFlow, useStoreApi } from '@xyflow/react';
 import { t } from 'i18next';
 import {
   ChevronDown,
@@ -27,7 +26,6 @@ import { cn } from '@/lib/utils';
 
 import { useBuilderStateContext } from '../builder-hooks';
 import { flowCanvasHooks } from '../flow-canvas/hooks';
-import { revealViewportUtils } from '../flow-canvas/utils/reveal-viewport';
 
 import { getStatusLabel } from './loop-iteration-input';
 import { IterationStatus, loopIterationUtils } from './loop-iteration-utils';
@@ -65,15 +63,24 @@ const RunStepsPanel = () => {
   const [othersShown, setOthersShown] = useState<Record<string, number>>({});
   const [collapsed, setCollapsed] = useState({
     at: loopsIndexes,
-    keys: new Array<string>(),
+    entries: new Array<CollapsedRow>(),
   });
+  if (collapsed.at !== loopsIndexes) {
+    setCollapsed({
+      at: loopsIndexes,
+      entries: collapsed.entries.filter(
+        ({ loopName }) =>
+          loopName === null ||
+          collapsed.at[loopName] === loopsIndexes[loopName],
+      ),
+    });
+  }
   const collapsedRows = useMemo(
-    () => (collapsed.at === loopsIndexes ? collapsed.keys : []),
-    [collapsed, loopsIndexes],
+    () => collapsed.entries.map((entry) => entry.key),
+    [collapsed],
   );
   const showStep = flowCanvasHooks.useShowFailure();
-  const { getViewport, setViewport } = useReactFlow();
-  const flowStore = useStoreApi();
+  const revealStep = flowCanvasHooks.useRevealStep();
   const trackShown = useCallback(
     (panel: HTMLElement | null) => setShown(panel !== null),
     [setShown],
@@ -121,16 +128,10 @@ const RunStepsPanel = () => {
   }
 
   function changeOpen(value: boolean) {
-    const inset = revealViewportUtils.stepsPanelInset({
-      isPanelShown: true,
-      canvasWidth: flowStore.getState().width,
-    });
-    const viewport = getViewport();
-    setViewport(
-      { ...viewport, x: viewport.x + (value ? inset : -inset) },
-      { duration: 300 },
-    );
     setOpen(value);
+    if (value && selectedStep) {
+      revealStep({ stepName: selectedStep, animate: true });
+    }
   }
 
   function changeFailedOnly(value: boolean) {
@@ -161,21 +162,20 @@ const RunStepsPanel = () => {
     });
   }
 
-  function toggleCollapsed(key: string) {
+  function toggleCollapsed(entry: CollapsedRow) {
     setCollapsed({
       at: loopsIndexes,
-      keys: collapsedRows.includes(key)
-        ? collapsedRows.filter((item) => item !== key)
-        : [...collapsedRows, key],
+      entries: collapsedRows.includes(entry.key)
+        ? collapsed.entries.filter((item) => item.key !== entry.key)
+        : [...collapsed.entries, entry],
     });
   }
 
   function onRowClick(row: RunStepRow) {
     switch (row.kind) {
       case 'step': {
-        if (row.loop && row.step.name === selectedStep) {
-          toggleCollapsed(row.key);
-          return;
+        if (row.loop) {
+          toggleCollapsed({ key: row.key, loopName: null });
         }
         showStep({
           failure: {
@@ -190,7 +190,7 @@ const RunStepsPanel = () => {
       }
       case 'iteration': {
         if (row.index === (loopsIndexes[row.loopName] ?? 0)) {
-          toggleCollapsed(row.key);
+          toggleCollapsed({ key: row.key, loopName: row.loopName });
           return;
         }
         showPosition([
@@ -545,3 +545,5 @@ const RowStatusIcon = ({ status }: { status: IterationStatus }) => (
 const ROW_START = 4;
 const ROW_INDENT = 14;
 const SKELETON_WIDTHS = ['w-21', 'w-26', 'w-24', 'w-19'];
+
+type CollapsedRow = { key: string; loopName: string | null };

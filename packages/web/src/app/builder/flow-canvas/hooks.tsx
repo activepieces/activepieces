@@ -613,11 +613,7 @@ const useShowFailure = () => {
         .getState()
         .showFailure({ failure, steps, fromAutoFocus: false });
       if (shown) {
-        revealStep({
-          stepName: failure.stepName,
-          animate: true,
-          zoomOutToFit: true,
-        });
+        revealStep({ stepName: failure.stepName, animate: true });
       }
     },
     [builderStore, revealStep],

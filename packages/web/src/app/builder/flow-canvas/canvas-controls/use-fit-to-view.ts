@@ -1,4 +1,4 @@
-import { useReactFlow } from '@xyflow/react';
+import { useReactFlow, useStoreApi } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
 import { useBuilderStateContext } from '../../builder-hooks';
@@ -22,6 +22,7 @@ const useFitToView = ({
   selectedStep: string | null;
 }) => {
   const { setViewport, getNodes } = useReactFlow();
+  const flowStore = useStoreApi();
   const revealStep = flowCanvasHooks.useRevealStep();
   const [canvasOrientation, isRunStepsPanelShown] = useBuilderStateContext(
     (state) => [state.canvasOrientation, state.isRunStepsPanelShown],
@@ -40,7 +41,7 @@ const useFitToView = ({
       if (nodes.length === 0) return;
       const inset = revealViewportUtils.stepsPanelInset({
         isPanelShown: isRunStepsPanelShown,
-        canvasWidth,
+        canvasWidth: flowStore.getState().width,
       });
       if (effectiveOrientation === 'horizontal') {
         const stepNodeSize = flowCanvasConsts.STEP_NODE_SIZE.horizontal;
@@ -116,6 +117,7 @@ const useFitToView = ({
       canvasWidth,
       canvasOrientation,
       isRunStepsPanelShown,
+      flowStore,
     ],
   );
 
