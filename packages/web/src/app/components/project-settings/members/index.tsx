@@ -1,6 +1,6 @@
 import { Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { useDebounce } from 'use-debounce';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
@@ -11,6 +11,7 @@ import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InviteUserDialog } from '@/features/members';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { cn } from '@/lib/utils';
 
 import { MemberRow, MembersListHeader } from './columns';
 import { useMemberRows } from './use-member-rows';
@@ -25,6 +26,7 @@ export const MembersSettings = () => {
     rows,
     isLoading,
     isError,
+    isSearching,
     hasMore,
     isLoadingMore,
     loadMoreFailed,
@@ -34,45 +36,47 @@ export const MembersSettings = () => {
   } = useMemberRows({ search: debouncedSearch });
 
   const sentinelIndex = Math.max(0, rows.length - SENTINEL_ROWS_FROM_END);
-  const watchSentinel = (node: HTMLDivElement | null) => {
-    if (!node || !hasMore || loadMoreFailed) {
-      return;
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        loadMore();
+  const watchSentinel = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node || !hasMore || loadMoreFailed) {
+        return;
       }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  };
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMore();
+        }
+      });
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [hasMore, loadMoreFailed, loadMore],
+  );
 
   return (
     <div className="flex flex-col pb-6">
-      <div className="sticky top-0 z-10 flex flex-col gap-3 bg-panel">
-        <div className="flex items-center justify-between gap-2">
-          <div className="w-65">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t('Search members')}
-              data-testid="project-members-search"
-            />
-          </div>
-          {canInvite && (
-            <AnimatedIconButton
-              icon={UserRoundPlusIcon}
-              iconSize={16}
-              onClick={() => setInviteOpen(true)}
-              data-testid="project-members-add-button"
-            >
-              {t('Add members')}
-            </AnimatedIconButton>
-          )}
+      <div className="sticky top-0 z-10 flex h-12 items-start justify-between gap-2 bg-panel">
+        <div className="w-65">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={t('Search members')}
+            maxLength={MAX_SEARCH_LENGTH}
+            data-testid="project-members-search"
+          />
         </div>
-        <MembersListHeader />
+        {canInvite && (
+          <AnimatedIconButton
+            icon={UserRoundPlusIcon}
+            iconSize={16}
+            onClick={() => setInviteOpen(true)}
+            data-testid="project-members-add-button"
+          >
+            {t('Add Members')}
+          </AnimatedIconButton>
+        )}
       </div>
-      <div className="flex flex-col">
+      <div role="table" aria-label={t('Members')} className="flex flex-col">
+        <MembersListHeader />
         {isLoading ? (
           <MembersSkeleton />
         ) : isError ? (
@@ -84,7 +88,14 @@ export const MembersSettings = () => {
         ) : rows.length === 0 && !hasMore ? (
           <NoMembers search={debouncedSearch} canInvite={canInvite} />
         ) : (
-          <>
+          <div
+            role="rowgroup"
+            aria-busy={isSearching}
+            className={cn(
+              'flex flex-col transition-opacity',
+              isSearching && 'opacity-60',
+            )}
+          >
             {rows.map((row, index) => (
               <Fragment key={`${row.type}-${row.id}`}>
                 {index === sentinelIndex && <div ref={watchSentinel} />}
@@ -92,23 +103,23 @@ export const MembersSettings = () => {
               </Fragment>
             ))}
             {rows.length === 0 && <div ref={watchSentinel} />}
-            {isLoadingMore && (
-              <div className="flex h-14 items-center justify-center gap-2 text-[13px] text-gray-11">
-                <LoadingSpinner className="size-4" />
-                {t('Loading the next 50...')}
-              </div>
-            )}
-            {loadMoreFailed && (
-              <DataFetchErrorState
-                entity={t('more members')}
-                onRetry={retry}
-                variant="inline"
-                className="h-14 justify-center"
-              />
-            )}
-          </>
+          </div>
         )}
       </div>
+      {isLoadingMore && (
+        <div className="flex h-14 items-center justify-center gap-2 text-[13px] text-gray-11">
+          <LoadingSpinner className="size-4" />
+          {t('Loading more…')}
+        </div>
+      )}
+      {loadMoreFailed && !isError && (
+        <DataFetchErrorState
+          entity={t('more members')}
+          onRetry={retry}
+          variant="inline"
+          className="h-14 justify-center"
+        />
+      )}
       <InviteUserDialog
         open={inviteOpen}
         setOpen={setInviteOpen}
@@ -151,7 +162,7 @@ const NoMembers = ({
     {canInvite && (
       <p className="text-[13px] text-gray-11">
         {search.length > 0
-          ? t('Check the spelling, or add them with Add members.')
+          ? t('Check the spelling, or add them with Add Members.')
           : t('Start by inviting team members to collaborate.')}
       </p>
     )}
@@ -160,3 +171,4 @@ const NoMembers = ({
 
 const SEARCH_DEBOUNCE_MS = 300;
 const SENTINEL_ROWS_FROM_END = 5;
+const MAX_SEARCH_LENGTH = 100;

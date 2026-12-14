@@ -4,16 +4,20 @@ import {
   InvitationType,
   PlatformRole,
   ProjectMemberWithUser,
+  ProjectRole,
   UserInvitation,
   UserStatus,
 } from '@activepieces/shared';
 import {
   InfiniteData,
   keepPreviousData,
+  Query,
+  QueryClient,
   useInfiniteQuery,
   UseInfiniteQueryResult,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { projectMembersApi, userInvitationApi } from '@/features/members';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
@@ -22,6 +26,7 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { MemberRowData } from './columns';
+import { isSourceDone, memberListProgress } from './member-list-progress';
 
 export function useMemberRows({ search }: { search: string }) {
   const projectId = authenticationSession.getProjectId();
@@ -34,7 +39,7 @@ export function useMemberRows({ search }: { search: string }) {
   const membersEnabled =
     !!showProjectMembers && platform.plan.projectRolesEnabled;
   const members = useInfiniteQuery({
-    queryKey: ['project-members', projectId, 'pages', searchParam],
+    queryKey: [...MEMBER_PAGES_KEY(projectId), searchParam],
     queryFn: ({ pageParam }) => {
       assertNotNullOrUndefined(projectId, 'Project ID is null');
       return projectMembersApi.list({
@@ -59,17 +64,40 @@ export function useMemberRows({ search }: { search: string }) {
     type: InvitationType.PLATFORM,
     search: searchParam,
   });
-  const membersDone = isDone({ query: members, enabled: membersEnabled });
+  const canListUsers = platformUserHooks.useCanListUsers();
   const platformUsers = platformUserHooks.useAllUsers();
   const queryClient = useQueryClient();
+
+  const invitationSources: PagedSource[] = [
+    { query: projectInvitations, enabled: projectId !== null },
+    { query: platformInvitations, enabled: projectId !== null },
+  ];
+  const memberSource: PagedSource = {
+    query: members,
+    enabled: membersEnabled,
+  };
+  const invitationsDone = invitationSources.every(isSourceDone);
+  const membersDone = invitationsDone && isSourceDone(memberSource);
+  const progress = memberListProgress({
+    sources: [...invitationSources, memberSource],
+    admins: {
+      needed: membersEnabled && canListUsers,
+      isSuccess: platformUsers.isSuccess,
+      isError: platformUsers.isError,
+      isFetching: platformUsers.isFetching,
+    },
+  });
+  const { current, waitingForAdmins, loadMoreFailed } = progress;
 
   const showingOldResults =
     members.isPlaceholderData ||
     projectInvitations.isPlaceholderData ||
     platformInvitations.isPlaceholderData;
-  const memberRows = pagesOf(members).filter(
-    (member) => member.user.status === UserStatus.ACTIVE,
-  );
+  const memberRows = invitationsDone
+    ? pagesOf(members).filter(
+        (member) => member.user.status === UserStatus.ACTIVE,
+      )
+    : [];
   const memberEmails = new Set(
     memberRows.map((member) => member.user.email.toLowerCase()),
   );
@@ -81,9 +109,10 @@ export function useMemberRows({ search }: { search: string }) {
           (user.platformRole === PlatformRole.ADMIN ||
             user.platformRole === PlatformRole.OPERATOR) &&
           !memberEmails.has(user.email.toLowerCase()) &&
-          `${user.firstName} ${user.lastName} ${user.email}`
+          (`${user.firstName} ${user.lastName}`
             .toLowerCase()
-            .includes(loweredSearch),
+            .includes(loweredSearch) ||
+            user.email.toLowerCase().includes(loweredSearch)),
       )
     : [];
 
@@ -103,37 +132,37 @@ export function useMemberRows({ search }: { search: string }) {
     })),
   ];
 
-  const current = [
-    { query: projectInvitations, enabled: projectId !== null },
-    { query: platformInvitations, enabled: projectId !== null },
-    { query: members, enabled: membersEnabled },
-  ].find((source) => !isDone(source))?.query;
-  const waitingForAdmins =
-    current === undefined && membersEnabled && !platformUsers.isSuccess;
+  const canFetchNext =
+    current?.hasNextPage === true && !current.isFetching && !current.isError;
+  const fetchNextPage = current?.fetchNextPage;
+  const loadMore = useCallback(() => {
+    if (canFetchNext) {
+      fetchNextPage?.().catch(() => undefined);
+    }
+  }, [canFetchNext, fetchNextPage]);
+
   const isLoading =
     members.isLoading ||
     projectInvitations.isLoading ||
     platformInvitations.isLoading;
-  const loadMoreFailed =
-    current?.isError === true || (waitingForAdmins && platformUsers.isError);
 
   return {
     rows,
     isLoading,
     isError: rows.length === 0 && loadMoreFailed,
-    hasMore: current !== undefined || waitingForAdmins,
+    isSearching:
+      showingOldResults &&
+      (members.isFetching ||
+        projectInvitations.isFetching ||
+        platformInvitations.isFetching),
+    hasMore: progress.hasMore,
     isLoadingMore:
       !loadMoreFailed &&
       !showingOldResults &&
       !isLoading &&
-      (current?.isFetching === true ||
-        (waitingForAdmins && platformUsers.isFetching)),
+      progress.isFetchingMore,
     loadMoreFailed,
-    loadMore: () => {
-      if (current?.hasNextPage && !current.isFetching && !current.isError) {
-        current.fetchNextPage().catch(() => undefined);
-      }
-    },
+    loadMore,
     retry: () => {
       if (waitingForAdmins) {
         platformUsers.refetch().catch(() => undefined);
@@ -154,6 +183,43 @@ export function useMemberRows({ search }: { search: string }) {
   };
 }
 
+export function useMemberListCache() {
+  const queryClient = useQueryClient();
+  const projectId = authenticationSession.getProjectId();
+  return {
+    setRole: ({ memberId, role }: { memberId: string; role: ProjectRole }) => {
+      updateMemberPages({
+        queryClient,
+        projectId,
+        update: (member) =>
+          member.id === memberId
+            ? { ...member, projectRole: role, projectRoleId: role.id }
+            : member,
+      });
+      invalidateOtherMemberQueries({ queryClient, projectId });
+    },
+    remove: (row: MemberRowData) => {
+      if (row.type === 'member') {
+        updateMemberPages({
+          queryClient,
+          projectId,
+          update: (member) => (member.id === row.id ? null : member),
+        });
+        invalidateOtherMemberQueries({ queryClient, projectId });
+        return;
+      }
+      queryClient.setQueriesData<InfiniteData<SeekPage<UserInvitation>>>(
+        { predicate: isInvitationPagesQuery },
+        (data) => withoutItem({ data, id: row.id }),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: ['user-invitations'],
+        predicate: (query) => !isInvitationPagesQuery(query),
+      });
+    },
+  };
+}
+
 function useInvitationPages({
   projectId,
   type,
@@ -164,7 +230,7 @@ function useInvitationPages({
   search: string | undefined;
 }) {
   return useInfiniteQuery({
-    queryKey: ['user-invitations', type, projectId, 'pages', search],
+    queryKey: ['user-invitations', type, projectId, PAGES, search],
     queryFn: ({ pageParam }) =>
       userInvitationApi.list({
         type,
@@ -181,16 +247,62 @@ function useInvitationPages({
   });
 }
 
-function isDone({
-  query,
-  enabled,
+function updateMemberPages({
+  queryClient,
+  projectId,
+  update,
 }: {
-  query: PagedQuery<ProjectMemberWithUser> | PagedQuery<UserInvitation>;
-  enabled: boolean;
+  queryClient: QueryClient;
+  projectId: string | null;
+  update: (member: ProjectMemberWithUser) => ProjectMemberWithUser | null;
+}) {
+  queryClient.setQueriesData<InfiniteData<SeekPage<ProjectMemberWithUser>>>(
+    { queryKey: MEMBER_PAGES_KEY(projectId) },
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          data: page.data.flatMap((member) => update(member) ?? []),
+        })),
+      },
+  );
+}
+
+function invalidateOtherMemberQueries({
+  queryClient,
+  projectId,
+}: {
+  queryClient: QueryClient;
+  projectId: string | null;
+}) {
+  void queryClient.invalidateQueries({
+    queryKey: ['project-members', projectId],
+    predicate: (query) => query.queryKey[2] !== PAGES,
+  });
+}
+
+function withoutItem<T extends { id: string }>({
+  data,
+  id,
+}: {
+  data: InfiniteData<SeekPage<T>> | undefined;
+  id: string;
 }) {
   return (
-    !enabled ||
-    (query.isSuccess && !query.isPlaceholderData && !query.hasNextPage)
+    data && {
+      ...data,
+      pages: data.pages.map((page) => ({
+        ...page,
+        data: page.data.filter((item) => item.id !== id),
+      })),
+    }
+  );
+}
+
+function isInvitationPagesQuery(query: Query) {
+  return (
+    query.queryKey[0] === 'user-invitations' && query.queryKey[3] === PAGES
   );
 }
 
@@ -199,5 +311,16 @@ function pagesOf<T>(query: PagedQuery<T>): T[] {
 }
 
 const PAGE_SIZE = 50;
+const PAGES = 'pages';
+const MEMBER_PAGES_KEY = (projectId: string | null) => [
+  'project-members',
+  projectId,
+  PAGES,
+];
 
 type PagedQuery<T> = UseInfiniteQueryResult<InfiniteData<SeekPage<T>>, Error>;
+
+type PagedSource = {
+  query: PagedQuery<ProjectMemberWithUser> | PagedQuery<UserInvitation>;
+  enabled: boolean;
+};

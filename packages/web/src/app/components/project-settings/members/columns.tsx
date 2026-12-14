@@ -37,6 +37,7 @@ import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
 
 import { LastProjectDialog } from './last-project-dialog';
+import { useMemberListCache } from './use-member-rows';
 
 export const MemberRow = ({
   row,
@@ -47,14 +48,18 @@ export const MemberRow = ({
 }) => {
   return (
     <div
+      role="row"
       className="flex h-15 items-center gap-3 border-b border-gray-5"
       data-testid="project-member-row"
     >
       <PersonCell row={row} />
-      <div className="w-42 shrink-0">
-        <RoleCell row={row} refetch={refetch} />
+      <div role="cell" className="w-42 shrink-0">
+        <RoleCell row={row} />
       </div>
-      <div className="flex size-8 shrink-0 items-center justify-center">
+      <div
+        role="cell"
+        className="flex size-8 shrink-0 items-center justify-center"
+      >
         <ActionsCell row={row} refetch={refetch} />
       </div>
     </div>
@@ -62,10 +67,17 @@ export const MemberRow = ({
 };
 
 export const MembersListHeader = () => (
-  <div className="flex h-9 shrink-0 items-center gap-3 border-b border-gray-6 text-[13px] text-gray-11">
-    <div className="flex-1 pl-11">{t('Name')}</div>
-    <div className="w-42 shrink-0 pl-3">{t('Role')}</div>
-    <div className="w-8 shrink-0" />
+  <div
+    role="row"
+    className="sticky top-12 z-10 flex h-9 shrink-0 items-center gap-3 border-b border-gray-6 bg-panel text-[13px] text-gray-11"
+  >
+    <div role="columnheader" className="flex-1 pl-11">
+      {t('Name')}
+    </div>
+    <div role="columnheader" className="w-42 shrink-0 pl-3">
+      {t('Role')}
+    </div>
+    <div role="columnheader" className="w-8 shrink-0" />
   </div>
 );
 
@@ -73,7 +85,7 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
   const currentUserId = userHooks.useCurrentUser().data?.id;
   const person = personOf(row);
   return (
-    <>
+    <div role="cell" className="flex min-w-0 flex-1 items-center gap-3">
       {row.type === 'invitation' ? (
         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gray-5 text-[13px] font-semibold text-gray-11">
           {person.email.charAt(0).toUpperCase()}
@@ -110,21 +122,16 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
           </p>
         </TextWithTooltip>
       </div>
-    </>
+    </div>
   );
 };
 
-const RoleCell = ({
-  row,
-  refetch,
-}: {
-  row: MemberRowData;
-  refetch: () => void;
-}) => {
+const RoleCell = ({ row }: { row: MemberRowData }) => {
   const { data: rolesData, isPending: rolesLoading } =
     projectRoleQueries.useProjectRoles(true);
   const { checkAccess } = useAuthorization();
   const { project } = projectCollectionUtils.useCurrentProject();
+  const cache = useMemberListCache();
   const { mutate, isPending: isAssigningRole } =
     projectMembersMutations.useUpdateMemberRole({
       onSuccess: (variables) => {
@@ -137,8 +144,13 @@ const RoleCell = ({
               roleName: variables.role,
             }),
           );
+          const role = rolesData?.data.find(
+            (projectRole) => projectRole.name === variables.role,
+          );
+          if (role) {
+            cache.setRole({ memberId: row.data.id, role });
+          }
         }
-        refetch();
       },
       onError: (error) => {
         internalErrorToast({ error });
@@ -191,6 +203,7 @@ const ActionsCell = ({
   const isPlatformAdmin = currentUser?.platformRole === PlatformRole.ADMIN;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isLastProjectOpen, setIsLastProjectOpen] = useState(false);
+  const cache = useMemberListCache();
 
   if (row.type === 'platform-admin-operator') {
     return null;
@@ -232,7 +245,7 @@ const ActionsCell = ({
     } else {
       await userInvitationApi.delete(row.data.id);
     }
-    refetch();
+    cache.remove(row);
   };
 
   const displayName = personOf(row).name;
