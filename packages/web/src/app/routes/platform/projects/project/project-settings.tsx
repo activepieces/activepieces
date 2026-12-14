@@ -12,7 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { Lock } from 'lucide-react';
-import { ReactNode, useRef } from 'react';
+import { ReactNode } from 'react';
 import {
   ControllerFieldState,
   ControllerProps,
@@ -20,7 +20,6 @@ import {
   FieldPath,
   useForm,
 } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -58,7 +57,6 @@ import {
   WorkerGroupSelect,
 } from '../../infra/workers/worker-groups/parts';
 
-import { DeleteProjectButton } from './delete-project-button';
 import { PieceSetSelect, SelectTrigger } from './piece-set-select';
 import { PIECE_SETS_LIMIT } from './platform-project-queries';
 import {
@@ -66,18 +64,11 @@ import {
   projectSettingsForm,
 } from './project-settings-form';
 
-export function ProjectSettings({
-  project,
-  header,
-  backTo,
-}: ProjectSettingsProps) {
+export function ProjectSettings({ project, header }: ProjectSettingsProps) {
   const { platform } = platformHooks.useCurrentPlatform();
   const pieceSetsQuery = pieceSetQueries.usePieceSets({
     limit: PIECE_SETS_LIMIT,
   });
-  const assignedPieceSet = pieceSetQueries.usePieceSet(
-    project.pieceSetId ?? '',
-  );
   const connectionsQuery = globalConnectionsQueries.useGlobalConnections({
     request: { limit: 9999 },
     extraKeys: [],
@@ -116,11 +107,7 @@ export function ProjectSettings({
     <ProjectSettingsForm
       project={project}
       header={header}
-      backTo={backTo}
-      pieceSets={withAssigned({
-        pieceSets: pieceSetsQuery.data?.data ?? [],
-        assigned: assignedPieceSet.data,
-      })}
+      pieceSets={pieceSetsQuery.data?.data ?? []}
       globalConnections={connectionsQuery.data?.data ?? []}
     />
   );
@@ -153,13 +140,11 @@ export function ProjectSettingsSkeleton() {
 function ProjectSettingsForm({
   project,
   header,
-  backTo,
   pieceSets,
   globalConnections,
 }: ProjectSettingsFormProps) {
   const { platform } = platformHooks.useCurrentPlatform();
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const { data: isRateLimiterEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.PROJECT_RATE_LIMITER_ENABLED,
@@ -189,7 +174,6 @@ function ProjectSettingsForm({
     }),
     mode: 'onBlur',
   });
-  const leaving = useRef(false);
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: (values: ProjectSettingsValues) =>
@@ -240,7 +224,6 @@ function ProjectSettingsForm({
   const leaveGuard = useSaveBarGuard({
     dirty: form.formState.isDirty,
     saving: isPending,
-    standDown: leaving,
   });
 
   const hasErrors = Object.keys(form.formState.errors).some(
@@ -325,7 +308,6 @@ function ProjectSettingsForm({
                 name="isDefault"
                 title={t('Default project')}
                 description={t('All new members join this project as Editors.')}
-                locked={false}
               />
             )}
             <SwitchRow
@@ -450,8 +432,6 @@ function ProjectSettingsForm({
                     invalid={fieldState.invalid}
                     label={t('Active flows limit')}
                     placeholder={t('Unlimited')}
-                    max={null}
-                    disabled={false}
                   />
                 )}
               />
@@ -478,26 +458,6 @@ function ProjectSettingsForm({
                   />
                 )}
               />
-            </SettingsPanel>
-          )}
-
-          {isTeam && (
-            <SettingsPanel flush>
-              <SettingsRow
-                title={t('Delete project')}
-                description={t(
-                  'This project and all its data will be permanently deleted.',
-                )}
-              >
-                <DeleteProjectButton
-                  project={project}
-                  isDefaultProject={isDefaultProject}
-                  onDeleted={() => {
-                    leaving.current = true;
-                    navigate(backTo);
-                  }}
-                />
-              </SettingsRow>
             </SettingsPanel>
           )}
         </AdminPage>
@@ -553,13 +513,13 @@ function SwitchRow({
   name,
   title,
   description,
-  locked,
+  locked = false,
   control,
 }: {
   name: 'isDefault' | 'sensitive';
   title: string;
   description: string;
-  locked: boolean;
+  locked?: boolean;
   control?: AdminControl;
 }) {
   return (
@@ -582,19 +542,6 @@ function SwitchRow({
       />
     </SettingsRow>
   );
-}
-
-function withAssigned({
-  pieceSets,
-  assigned,
-}: {
-  pieceSets: PieceSet[];
-  assigned: PieceSet | undefined;
-}): PieceSet[] {
-  if (!assigned || pieceSets.some((pieceSet) => pieceSet.id === assigned.id)) {
-    return pieceSets;
-  }
-  return [...pieceSets, assigned];
 }
 
 function Description({ children }: { children: ReactNode }) {
@@ -659,8 +606,8 @@ function NumberInput({
   invalid,
   label,
   placeholder,
-  max,
-  disabled,
+  max = null,
+  disabled = false,
 }: {
   field: ControllerRenderProps<
     ProjectSettingsValues,
@@ -669,8 +616,8 @@ function NumberInput({
   invalid: boolean;
   label: string;
   placeholder: string;
-  max: number | null;
-  disabled: boolean;
+  max?: number | null;
+  disabled?: boolean;
 }) {
   return (
     <Input
@@ -696,7 +643,6 @@ function NumberInput({
 type ProjectSettingsProps = {
   project: ProjectWithLimits;
   header: ReactNode;
-  backTo: string;
 };
 
 type ProjectSettingsFormProps = ProjectSettingsProps & {

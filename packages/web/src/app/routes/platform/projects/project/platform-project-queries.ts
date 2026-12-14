@@ -26,15 +26,4 @@ export const platformProjectQueries = {
   },
 };
 
-export const projectsListSearch = {
-  remember(search: string) {
-    localStorage.setItem(PROJECTS_SEARCH_KEY, search);
-  },
-  read(): string {
-    return localStorage.getItem(PROJECTS_SEARCH_KEY) ?? '';
-  },
-};
-
 export const PIECE_SETS_LIMIT = 100;
-
-const PROJECTS_SEARCH_KEY = 'ap-platform-projects-search';

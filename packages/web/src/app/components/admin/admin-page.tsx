@@ -148,7 +148,7 @@ function headerContent({
       {back && <AdminBackLink back={back} />}
       {(title || badge || hasResources || actions) && (
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex min-w-[min(100%,16rem)] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             {typeof title === 'string' ? (
               <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
                 {title}

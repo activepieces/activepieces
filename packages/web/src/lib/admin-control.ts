@@ -145,8 +145,6 @@ export enum AdminControl {
   PROJECTS_NEW_SUBMIT = 'projects.new.submit',
   PROJECTS_OPEN_RUN = 'projects.open.run',
   PROJECTS_SENSITIVE_TOGGLE = 'projects.sensitive.toggle',
-  PROJECTS_SETTINGS_DELETE_CONFIRM = 'projects.settings-delete.confirm',
-  PROJECTS_SETTINGS_DELETE_OPEN = 'projects.settings-delete.open',
   PROJECTS_SETTINGS_SUBMIT = 'projects.settings.submit',
   PROJECTS_SUBSCRIBE_RUN = 'projects.subscribe.run',
   PROJECTS_UNSUBSCRIBE_CONFIRM = 'projects.unsubscribe.confirm',

@@ -5,12 +5,7 @@ import { t } from 'i18next';
 import { CheckIcon, Package, Pencil, Trash } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Trans } from 'react-i18next';
-import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import {
@@ -41,13 +36,11 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
 
 import { projectsTableColumns } from './columns';
-import { projectsListSearch } from './project/platform-project-queries';
 import { projectDeleteUtils } from './project-delete-utils';
 
 export default function ProjectsPage() {
   const { platform } = platformHooks.useCurrentPlatform();
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { project: currentProject } =
     projectCollectionUtils.useCurrentProject();
@@ -449,7 +442,6 @@ export default function ProjectsPage() {
         emptyStateIcon={<Package />}
         onRowClick={(project, newWindow) => {
           const path = `/platform/projects/${project.id}`;
-          projectsListSearch.remember(location.search);
           if (newWindow) {
             window.open(path, '_blank', 'noopener');
             return;

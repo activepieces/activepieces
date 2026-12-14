@@ -28,10 +28,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 
 import { ProjectBadge } from '../../infra/workers/worker-groups/parts';
 
-import {
-  platformProjectQueries,
-  projectsListSearch,
-} from './platform-project-queries';
+import { platformProjectQueries } from './platform-project-queries';
 import { ProjectSettings, ProjectSettingsSkeleton } from './project-settings';
 
 export function PlatformProjectPage() {
@@ -43,10 +40,9 @@ export function PlatformProjectPage() {
     error,
     refetch,
   } = platformProjectQueries.useProject(projectId);
-  const projectsSearch = projectsListSearch.read();
   const back = {
     label: t('Projects'),
-    to: `/platform/projects${projectsSearch}`,
+    to: '/platform/projects',
   };
 
   if (error) {
@@ -104,7 +100,6 @@ export function PlatformProjectPage() {
     <PageTitle title={project.displayName}>
       <ProjectSettings
         project={project}
-        backTo={back.to}
         header={
           <AdminPageHeader
             back={back}
