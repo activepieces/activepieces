@@ -119,6 +119,7 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             limit: KNOWLEDGE_BASE_SEARCH_LIMIT,
             similarityThreshold: KNOWLEDGE_BASE_SIMILARITY_THRESHOLD,
             embeddedWith,
+            queryText: input.query,
         })
         log.info({ conversation: { id: input.conversationId }, tool: { name: input.toolName }, project: { id: projectId }, resultCount: results.length }, '[agentRpc#executeKnowledgeBaseTool] Ran a knowledge base search')
         if (results.length === 0) {

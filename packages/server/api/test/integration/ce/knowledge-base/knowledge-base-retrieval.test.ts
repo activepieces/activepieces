@@ -29,18 +29,39 @@ describe('knowledge base retrieval', () => {
 
         expect(results.map((row) => row.content)).toEqual(['Invoices from the EU office are due in thirty days.'])
     })
+
+    it('finds an exact term that vector search ranks low, and keeps it above the similarity threshold', async () => {
+        const ctx = await createTestContext(app)
+        const filler = Array.from({ length: 30 }, (_, i) => ({ content: `Warehouse shift note ${i}.`, embedding: topicVector(3) }))
+        const file = await fileWithChunks({ ctx, chunks: [
+            { content: 'General invoice handling notes.', embedding: topicVector(0) },
+            { content: 'Part SKU-4471 ships from Berlin.', embedding: topicVector(5) },
+            ...filler,
+        ] })
+        const search = { projectId: ctx.project.id, knowledgeBaseFileIds: [file.id], queryEmbedding: topicVector(0), limit: 2, similarityThreshold: 0.5 }
+
+        const vectorOnly = await knowledgeBaseService(app.log).search(search)
+        const hybrid = await knowledgeBaseService(app.log).search({ ...search, queryText: 'Where does SKU-4471 ship from?' })
+
+        expect(vectorOnly.map((row) => row.content)).toEqual(['General invoice handling notes.'])
+        expect(hybrid.map((row) => row.content).sort()).toEqual(['General invoice handling notes.', 'Part SKU-4471 ships from Berlin.'])
+    })
 })
+
+function topicVector(topic: number): number[] {
+    return Array.from({ length: 768 }, (_, i) => (i === topic ? 1 : 0.01))
+}
 
 function vectorFor(text: string): number[] {
     const topic = text.toLowerCase().includes('invoice') ? 0 : 1
     return Array.from({ length: 768 }, (_, i) => (i === topic ? 1 : 0.01))
 }
 
-async function fileWithChunks({ ctx, chunks }: { ctx: TestContext, chunks: { content: string, metadata?: Record<string, unknown> }[] }): Promise<{ id: string }> {
+async function fileWithChunks({ ctx, chunks }: { ctx: TestContext, chunks: { content: string, metadata?: Record<string, unknown>, embedding?: number[] }[] }): Promise<{ id: string }> {
     const service = knowledgeBaseService(app.log)
     const storedFile = createMockFile({ projectId: ctx.project.id, platformId: ctx.platform.id, data: Buffer.from('x'), type: FileType.KNOWLEDGE_BASE, compression: FileCompression.NONE, fileName: 'handbook.txt' })
     await db.save('file', storedFile)
     const file = await service.createFile({ projectId: ctx.project.id, fileId: storedFile.id, displayName: 'Handbook' })
-    await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: chunks.map(({ content, metadata }, chunkIndex) => ({ content, chunkIndex, metadata, embedding: vectorFor(content) })) })
+    await service.storeChunks({ projectId: ctx.project.id, knowledgeBaseFileId: file.id, chunks: chunks.map(({ content, metadata, embedding }, chunkIndex) => ({ content, chunkIndex, metadata, embedding: embedding ?? vectorFor(content) })) })
     return file
 }

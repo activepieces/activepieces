@@ -55,6 +55,7 @@ export const knowledgeBaseSchema = {
                 )
             `)
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_project_file" ON "knowledge_base_chunk" ("projectId", "knowledgeBaseFileId")')
+            await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_content_fts" ON "knowledge_base_chunk" USING gin (to_tsvector(\'simple\', "content"))')
             if (!isPGlite) {
                 await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_embedding" ON "knowledge_base_chunk" USING hnsw ("embedding" vector_cosine_ops)')
             }

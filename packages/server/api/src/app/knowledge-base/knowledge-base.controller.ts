@@ -112,6 +112,7 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
             limit: request.body.limit ?? 5,
             similarityThreshold: request.body.similarityThreshold,
             metadataFilter: request.body.metadataFilter,
+            queryText: request.body.query,
         })
     })
 }
@@ -295,6 +296,7 @@ const ListChunksRequest = {
 }
 
 const METADATA_KEY_PATTERN = /^[A-Za-z0-9_-]+$/
+const MAX_QUERY_LENGTH = 2000
 
 const SearchKnowledgeBaseRequest = {
     config: {
@@ -312,6 +314,7 @@ const SearchKnowledgeBaseRequest = {
             queryEmbedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
             limit: z.number().int().min(1).max(100).optional().default(5),
             similarityThreshold: z.number().min(0).max(1).optional(),
+            query: z.string().max(MAX_QUERY_LENGTH).optional(),
             metadataFilter: z.record(z.string().regex(METADATA_KEY_PATTERN), z.union([z.string(), z.number(), z.boolean()])).optional(),
         }),
     },

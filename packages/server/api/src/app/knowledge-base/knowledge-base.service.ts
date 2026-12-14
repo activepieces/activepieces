@@ -15,7 +15,8 @@ import { distributedLock } from '../database/redis-connections'
 import { fileService } from '../file/file.service'
 import { KnowledgeBaseChunkEntity } from './knowledge-base-chunk.entity'
 import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
-import { knowledgeBaseVectorIndex, MetadataFilter } from './knowledge-base-vector-index'
+import { knowledgeBaseKeywordSearch } from './knowledge-base-keyword-search'
+import { knowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
 const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
 const kbChunkRepo = repoFactory(KnowledgeBaseChunkEntity)
@@ -26,6 +27,10 @@ const CHUNK_OVERLAP_CHARS = 200
 const EMBED_BATCH_SIZE = 50
 const KNOWLEDGE_BASE_BILLING_CONVERSATION = 'knowledge-base'
 const SUPPLIED_EMBEDDING = 'supplied'
+const RRF_K = 60
+const CANDIDATE_MULTIPLIER = 4
+const MIN_CANDIDATES = 20
+const MAX_CANDIDATES = 100
 
 function chunkText(text: string): string[] {
     const chunks: string[] = []
@@ -132,6 +137,17 @@ async function extractTextFromFile(fileBuffer: Buffer, fileName: string): Promis
     }
 
     return fileBuffer.toString('utf-8')
+}
+
+function fuseByReciprocalRank({ rankings }: { rankings: VectorSearchHit[][] }): VectorSearchHit[] {
+    const fused = new Map<string, { hit: VectorSearchHit, score: number }>()
+    for (const ranking of rankings) {
+        for (const [rank, hit] of ranking.entries()) {
+            const previous = fused.get(hit.id)
+            fused.set(hit.id, { hit: previous?.hit ?? hit, score: (previous?.score ?? 0) + 1 / (RRF_K + rank + 1) })
+        }
+    }
+    return [...fused.values()].sort((a, b) => b.score - a.score).map((entry) => entry.hit)
 }
 
 async function lockFileRow({ entityManager, projectId, knowledgeBaseFileId }: { entityManager: EntityManager, projectId: string, knowledgeBaseFileId: string }): Promise<KnowledgeBaseFile | null> {
@@ -350,11 +366,23 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     },
 
     async search(params: SearchParams): Promise<SearchResult[]> {
-        const { similarityThreshold, ...query } = params
-        const hits = await knowledgeBaseVectorIndex().search(query)
-        return hits
+        const { similarityThreshold, queryText, ...query } = params
+        if (isNil(queryText) || queryText.trim().length === 0) {
+            const hits = await knowledgeBaseVectorIndex().search(query)
+            return hits
+                .map(({ similarity, ...hit }) => ({ ...hit, score: Math.max(0, similarity) }))
+                .filter((row) => similarityThreshold === undefined || row.score >= similarityThreshold)
+        }
+        const candidateLimit = Math.min(Math.max(query.limit * CANDIDATE_MULTIPLIER, MIN_CANDIDATES), MAX_CANDIDATES)
+        const [semantic, keyword] = await Promise.all([
+            knowledgeBaseVectorIndex().search({ ...query, limit: candidateLimit }),
+            knowledgeBaseKeywordSearch.search({ ...query, queryText, limit: candidateLimit }),
+        ])
+        const keywordIds = new Set(keyword.map((hit) => hit.id))
+        return fuseByReciprocalRank({ rankings: [semantic, keyword] })
             .map(({ similarity, ...hit }) => ({ ...hit, score: Math.max(0, similarity) }))
-            .filter((row) => similarityThreshold === undefined || row.score >= similarityThreshold)
+            .filter((row) => similarityThreshold === undefined || keywordIds.has(row.id) || row.score >= similarityThreshold)
+            .slice(0, query.limit)
     },
 
     async listFiles({ projectId, platformId }: { projectId: string, platformId: string }): Promise<KnowledgeBaseFileListItem[]> {
@@ -616,6 +644,7 @@ type SearchParams = {
     similarityThreshold?: number
     embeddedWith?: string
     metadataFilter?: MetadataFilter
+    queryText?: string
 }
 
 type SearchResult = {
