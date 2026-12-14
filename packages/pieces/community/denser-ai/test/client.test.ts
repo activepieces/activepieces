@@ -28,6 +28,18 @@ afterEach(() => {
 });
 
 describe('denserAiClient.query', () => {
+  it('trims the pasted API key and chatbot ID before sending them', async () => {
+    const fn = mockFetch({ status: 200, body: { statusCode: '200', answer: 'ok' } });
+    await denserAiClient.query({ auth: { chatbotId: ' bot-1\n', apiKey: 'super-secret-key \n' }, question: 'hi' });
+    const sent = JSON.parse(fn.mock.calls[0][1].body);
+    expect(sent.chatbotId).toBe('bot-1');
+    expect(sent.key).toBe('super-secret-key');
+    const list = mockFetch({ status: 200, body: { success: true, data: { conversations: [], has_more: false, next_cursor: null } } });
+    await denserAiClient.listConversations({ auth: { chatbotId: ' bot-1 ', apiKey: ' super-secret-key\n' }, filters: {} });
+    expect(list.mock.calls[0][1].headers['x-api-key']).toBe('super-secret-key');
+    expect(JSON.parse(list.mock.calls[0][1].body).chatbotId).toBe('bot-1');
+  });
+
   it('returns normalized answer', async () => {
     mockFetch({ status: 200, body: { statusCode: '200', answer: 'ok', conversationId: 'c1', messageId: 'm1', passages: [{ source: 's', text: 't', score: 0.5 }] } });
     const result = await denserAiClient.query({ auth, question: 'hi' });

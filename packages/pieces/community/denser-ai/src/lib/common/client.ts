@@ -148,8 +148,8 @@ async function queryRaw({
     headers: {},
     body: compact({
       question,
-      chatbotId: auth.chatbotId,
-      key: auth.apiKey,
+      chatbotId: auth.chatbotId.trim(),
+      key: auth.apiKey.trim(),
       conversationId,
       userId,
       prompt,
@@ -230,8 +230,8 @@ async function listConversations({
 }): Promise<DenserAiListResult> {
   const body = await send({
     url: CONVERSATIONS_URL,
-    headers: { 'x-api-key': auth.apiKey },
-    body: compact({ chatbotId: auth.chatbotId, ...filters }),
+    headers: { 'x-api-key': auth.apiKey.trim() },
+    body: compact({ chatbotId: auth.chatbotId.trim(), ...filters }),
     timeoutMs: LIST_TIMEOUT_MS,
     operation: 'list conversations',
     mayHaveApplied: false,
