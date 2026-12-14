@@ -1,3 +1,4 @@
+import { deepEquals, prune } from '@activepieces/core-utils';
 import {
   PieceSelectorTabConfig,
   PieceSet,
@@ -39,7 +40,10 @@ import {
   usePlanThatHasFeature,
 } from '@/features/billing';
 import { pieceSetQueries, pieceSetUtils } from '@/features/piece-sets';
-import { pieceSelectorCustomization, PieceSelector } from '@/features/pieces';
+import {
+  pieceSelectorCustomization,
+  PieceSelectorEditor,
+} from '@/features/pieces';
 import { platformPiecesMutations } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -73,12 +77,15 @@ export const PieceSelectorPage = () => {
   const resetMutation = platformPiecesMutations.useSavePieceSelector({
     platformId: platform.id,
     refetch,
-    meta: { success: { verb: 'cleared', name: t('Piece selector') } },
+    meta: {
+      inlineError: true,
+      success: { verb: 'cleared', name: t('Piece selector') },
+    },
   });
 
   const dirty =
-    JSON.stringify(tabs) !== JSON.stringify(savedTabs) ||
-    JSON.stringify(pinnedPieces) !== JSON.stringify(savedPins);
+    !deepEquals({ a: prune(tabs), b: prune(savedTabs) }) ||
+    !deepEquals({ a: pinnedPieces, b: savedPins });
   const leaveGuard = useSaveBarGuard({
     dirty,
     saving: saveMutation.isPending,
@@ -109,14 +116,14 @@ export const PieceSelectorPage = () => {
     );
   };
 
-  const saveOnCommunity =
+  const isCommunityEdition =
     lockedFeature.actionWhenLocked === ActionWhenLocked.SWITCH_EDITION;
   const lockedSave: SaveBarLock | undefined = lockedFeature.locked
     ? {
         message: t(
           'Try the piece selector now. Saving needs the Enterprise plan.',
         ),
-        action: saveOnCommunity ? (
+        action: isCommunityEdition ? (
           <SelfServeTrialSalesLink
             locationInWebApp={SalesLinkLocationInWebApp.LOCKED_FEATURE}
             variant="default"
@@ -164,6 +171,7 @@ export const PieceSelectorPage = () => {
       )}
       buttonText={t('Reset')}
       entityName={t('customization')}
+      errorTitle={t("Couldn't reset piece selector")}
       controlId={AdminControl.PIECES_SELECTOR_RESET_CONFIRM}
       mutationFn={async () => {
         await resetMutation.mutateAsync({
@@ -203,7 +211,7 @@ export const PieceSelectorPage = () => {
         description={
           lockedFeature.locked
             ? t(
-                'Try tabs and pins here. Only you see the preview before saving on the Enterprise plan.',
+                'Try tabs and pins here. Only you see them. Saving needs the Enterprise plan.',
               )
             : t('What builders see when adding a step.')
         }
@@ -216,7 +224,7 @@ export const PieceSelectorPage = () => {
               pieceSets={pieceSets}
               value={previewSet}
               onChange={setPreviewSetId}
-              projectCount={(pieceSet) =>
+              getProjectCount={(pieceSet) =>
                 projects.filter((project) =>
                   pieceSetUtils.isProjectInSet({ pieceSet, project }),
                 ).length
@@ -225,7 +233,7 @@ export const PieceSelectorPage = () => {
           )}
           <div className="ml-auto">{resetAction}</div>
         </div>
-        <PieceSelector
+        <PieceSelectorEditor
           config={{ tabs }}
           pinnedPieces={pinnedPieces}
           previewPieceSet={previewSet}
@@ -241,12 +249,12 @@ const PreviewPieceSetSelect = ({
   pieceSets,
   value,
   onChange,
-  projectCount,
+  getProjectCount,
 }: {
   pieceSets: PieceSet[];
   value: PieceSet | null;
   onChange: (id: string | null) => void;
-  projectCount: (pieceSet: PieceSet) => number;
+  getProjectCount: (pieceSet: PieceSet) => number;
 }) => (
   <div className="flex items-center gap-2">
     <span className="text-sm text-gray-11">{t('Preview piece set')}</span>
@@ -274,7 +282,7 @@ const PreviewPieceSetSelect = ({
             <span className="truncate">{set.name}</span>
             <span className="ml-auto shrink-0 text-xs font-normal text-gray-11">
               {t('{count, plural, =1 {1 project} other {# projects}}', {
-                count: projectCount(set),
+                count: getProjectCount(set),
               })}
             </span>
           </SelectItem>
