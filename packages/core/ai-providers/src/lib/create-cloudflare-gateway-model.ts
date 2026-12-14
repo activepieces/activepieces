@@ -4,7 +4,7 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { ImageModel, LanguageModel } from 'ai'
+import { EmbeddingModel, ImageModel, LanguageModel } from 'ai'
 import { createAiGateway } from 'ai-gateway-provider'
 import { withoutServerStorage } from './create-language-model'
 
@@ -51,6 +51,19 @@ export function createCloudflareGatewayModel({ credentials, modelId, isImage = f
         default:
             return compatGatewayModel({ accountId, gatewayId, headers, isImage, modelId })
     }
+}
+
+export function createCloudflareGatewayEmbeddingModel({ credentials, modelId, onOutcome }: Omit<CreateCloudflareGatewayModelParams, 'isImage' | 'routing' | 'metadata'>): EmbeddingModel | undefined {
+    const { provider: providerPrefix, model: actualModelId } = splitCloudflareGatewayModelId(modelId)
+    if (providerPrefix !== 'openai') {
+        return undefined
+    }
+    return openAiGatewayProvider({
+        accountId: credentials.config.accountId ?? '',
+        gatewayId: credentials.config.gatewayId ?? '',
+        headers: { 'cf-aig-authorization': `Bearer ${credentials.auth.apiKey}` },
+        onOutcome,
+    }).embeddingModel(actualModelId)
 }
 
 function compatGatewayModel({ accountId, gatewayId, headers, isImage, modelId, onOutcome }: {

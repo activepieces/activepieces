@@ -1,44 +1,29 @@
 import {
   createTrigger,
   TriggerStrategy,
-  PiecePropValueSchema,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
 import { weblingAuth } from '../auth';
+import {
+  carryLegacyChangeSet,
+  getChanges,
+  hasAnyChange,
+  pollByRevision,
+  storeCurrentRevision,
+} from '../common/helpers';
 import { WeblingChanges } from '../common/types';
-import { getChanges } from '../common/helpers';
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof weblingAuth>,
-  { calendarId?: string }
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    const changes: WeblingChanges = await getChanges(auth, lastFetchEpochMS);
-    const items = [
-      {
-        epochMilliSeconds: Date.now(), // maybe use revision instead?
-        data: changes,
-      },
-    ];
-    return items;
-  },
-};
+const STORE_KEY = 'webling_changed_data_revision';
+const PENDING_KEY = 'webling_changed_data_pending';
 
 export const onChangedData = createTrigger({
   auth: weblingAuth,
   name: 'onChangedData',
   displayName: 'On Changed Data',
   description:
-    'Triggers when anything was added, updated or deleted since last request.',
+    'Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.',
   aiMetadata: {
     description:
-      'Fires when any Webling data changes since the last poll, covering creations, updates, and deletions across all object types (members, accounts, calendar events, documents, and more). Represents a batch of changed and deleted record IDs since the previous request, not a single record event.',
+      'Fires when any Webling data changes since the last poll, covering creations, updates, and deletions across all object types, plus field definition and settings changes (members, accounts, calendar events, documents, and more). Represents a batch of changed and deleted record IDs since the previous run, not a single record event. Does not fire when nothing changed. If Webling resets its change history (for example after API key permission changes), changes from that gap are skipped.',
   },
   props: {},
   sampleData: {
@@ -85,17 +70,43 @@ export const onChangedData = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    const changes = await getChanges({ auth: context.auth, sinceEpochMS: 0 });
+    return [changes];
   },
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, context);
+    const carried = await carryLegacyChangeSet({
+      auth: context.auth,
+      store: context.store,
+      storeKey: STORE_KEY,
+      pendingKey: PENDING_KEY,
+      isRepublish: context.isRepublish,
+    });
+    if (carried) {
+      return;
+    }
+    await storeCurrentRevision({
+      auth: context.auth,
+      store: context.store,
+      storeKey: STORE_KEY,
+      isRepublish: context.isRepublish,
+      pendingKey: PENDING_KEY,
+    });
   },
-
-  async onDisable(context) {
-    await pollingHelper.onDisable(polling, context);
+  async onDisable() {
+    return;
   },
-
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    const carried = await context.store.get<WeblingChanges>(PENDING_KEY);
+    const items = await pollByRevision({
+      auth: context.auth,
+      store: context.store,
+      storeKey: STORE_KEY,
+      collect: async (changes) => (hasAnyChange({ changes }) ? [changes] : []),
+    });
+    if (carried === null || carried === undefined) {
+      return items;
+    }
+    await context.store.delete(PENDING_KEY);
+    return [carried, ...items];
   },
 });

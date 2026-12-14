@@ -39,6 +39,7 @@ export enum ApplicationEventName {
     FOLDER_DELETED = 'folder.deleted',
     CONNECTION_UPSERTED = 'connection.upserted',
     CONNECTION_DELETED = 'connection.deleted',
+    CONNECTION_FAILED = 'connection.failed',
     AGENT_CREATED = 'agent.created',
     AGENT_UPDATED = 'agent.updated',
     AGENT_DELETED = 'agent.deleted',
@@ -121,6 +122,7 @@ export const ConnectionEvent = z.object({
     action: z.union([
         z.literal(ApplicationEventName.CONNECTION_DELETED),
         z.literal(ApplicationEventName.CONNECTION_UPSERTED),
+        z.literal(ApplicationEventName.CONNECTION_FAILED),
     ]),
     data: ConnectionEventData,
 })
@@ -139,6 +141,13 @@ export const ConnectionDeletedEvent = z.object({
     data: ConnectionEventData,
 })
 export type ConnectionDeletedEvent = z.infer<typeof ConnectionDeletedEvent>
+
+export const ConnectionFailedEvent = z.object({
+    ...BaseAuditEventProps,
+    action: z.literal(ApplicationEventName.CONNECTION_FAILED),
+    data: ConnectionEventData,
+})
+export type ConnectionFailedEvent = z.infer<typeof ConnectionFailedEvent>
 
 const AgentEventData = z.object({
     agent: z.object({
@@ -852,6 +861,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             return `${event.data.connection.displayName} (${event.data.connection.externalId}) is updated`
         case ApplicationEventName.CONNECTION_DELETED:
             return `${event.data.connection.displayName} (${event.data.connection.externalId}) is deleted`
+        case ApplicationEventName.CONNECTION_FAILED:
+            return `${event.data.connection.displayName} (${event.data.connection.externalId}) failed and needs to be reconnected`
         case ApplicationEventName.AGENT_CREATED:
             return `Agent ${event.data.agent.displayName} is created`
         case ApplicationEventName.AGENT_UPDATED:

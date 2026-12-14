@@ -1,6 +1,6 @@
 {
   "Search and retrieve GIFs, stickers, and video clips from KLIPY's media library.": "从KLIPY的媒体库中搜索和检索GIF、贴纸和视频素材。",
-  "To get your App Key:\n1. Sign in to your KLIPY account at https://klipy.com\n2. Go to your dashboard and open **API Settings**\n3. Copy your **App Key**\n\nThe App Key is a unique identifier issued by KLIPY for your application.": "To get your App Key:\n1. Sign in to your KLIPY account at https://klipy.com\n2. Go to your dashboard and open **API Settings**\n3. Copy your **App Key**\n\nThe App Key is a unique identifier issued by KLIPY for your application.",
+  "To get your App Key:\n1. Sign in to your KLIPY account at https://klipy.com\n2. Go to your dashboard and open **API Settings**\n3. Copy your **App Key**\n\nThe App Key is a unique identifier issued by KLIPY for your application.": "要获取你的 App Key：\n1. 登录你的 KLIPY 账户 https://klipy.com\n2. 前往你的仪表板并打开 **API 设置**\n3. 复制你的 **App Key**\n\nApp Key 是 KLIPY 为你的应用颁发的唯一标识符。",
   "Search GIFs": "搜索 GIF",
   "Search Stickers": "搜索貼圖",
   "Search Clips": "搜索素材",
@@ -22,8 +22,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The keyword or phrase to search for (e.g. \"hello\", \"happy birthday\"). Leave empty to browse trending GIFs.": "要搜索的关键字或短语(例如\"hello\", \"快乐生日\")。留空以浏览热门GIF。",
   "Which page of results to return. Starts at 1.": "返回哪一页的结果。从1开始。",

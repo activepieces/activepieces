@@ -1,5 +1,6 @@
 {
   "Open-source email platform for transactional emails, marketing campaigns, and contact management.": "Open-source email platform for transactional emails, marketing campaigns, and contact management.",
+  "Connection": "Connection",
   "Secret API Key": "Secret API Key",
   "Public API Key": "Public API Key",
   "Used for /v1/send, /v1/contacts, and the Custom API Call action.": "Used for /v1/send, /v1/contacts, and the Custom API Call action.",

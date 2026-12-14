@@ -1,5 +1,6 @@
 {
   "Bulk email validation and verification": "Validation et vérification en masse des emails",
+  "Connection": "Connexion",
   "API Token": "API Token",
   "The API token for your Clearout account": "Le jeton API pour votre compte Clearout",
   "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.": "Authentifiez-vous avec votre compte Clearout. Obtenez votre jeton API depuis votre compte Clearout dans Paramètres > API.",
@@ -14,8 +15,8 @@
   "Body Type": "Body Type",
   "Body": "Corps",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Email address to verify": "Adresse e-mail à vérifier",
   "Authorization headers are injected automatically from your connection.": "Les en-têtes d'autorisation sont injectés automatiquement à partir de votre connexion.",

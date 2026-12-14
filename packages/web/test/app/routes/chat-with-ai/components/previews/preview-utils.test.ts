@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -176,5 +179,181 @@ describe('previewUtils.baseFileName', () => {
     expect(previewUtils.baseFileName('Q3-report.csv')).toBe('Q3-report');
     expect(previewUtils.baseFileName('my.file.name.json')).toBe('my.file.name');
     expect(previewUtils.baseFileName('noext')).toBe('noext');
+  });
+});
+
+describe('previewUtils.numericColumns', () => {
+  it('right-aligns only columns where every filled cell is a number', () => {
+    const table = {
+      headers: ['Name', 'Value', 'Share', 'Zip'],
+      rows: [
+        ['Ana Lima', '$12,000', '12%', '02139'],
+        ['Ben Ortiz', '', '8.5%', 'N/A'],
+        ['Chloé Martin', '-4.2k', '0', '10001'],
+      ],
+    };
+    expect(previewUtils.numericColumns(table)).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('keeps a column with no filled cells left-aligned', () => {
+    expect(
+      previewUtils.numericColumns({ headers: ['Notes'], rows: [['']] }),
+    ).toEqual([false]);
+  });
+});
+
+describe('previewUtils.countLines', () => {
+  it('ignores the trailing newline a code fence leaves', () => {
+    expect(previewUtils.countLines('import csv\n\nprint(1)\n')).toBe(3);
+    expect(previewUtils.countLines('\n')).toBe(0);
+  });
+});
+
+describe('previewUtils.jsonToTable', () => {
+  it('turns a list of flat records into a table', () => {
+    expect(
+      previewUtils.jsonToTable([
+        { name: 'Acme', score: 92 },
+        { name: 'Globex', owner: null },
+      ]),
+    ).toEqual({
+      headers: ['name', 'score', 'owner'],
+      rows: [
+        ['Acme', '92', ''],
+        ['Globex', '', ''],
+      ],
+    });
+  });
+
+  it('leaves a field empty when only another record has it', () => {
+    expect(
+      previewUtils.jsonToTable([{ name: 'Ana' }, { constructor: 'Builder' }])
+        ?.rows,
+    ).toEqual([
+      ['Ana', ''],
+      ['', 'Builder'],
+    ]);
+  });
+
+  it('keeps nested or non-list data as a tree', () => {
+    expect(previewUtils.jsonToTable([{ a: { b: 1 } }])).toBeNull();
+    expect(previewUtils.jsonToTable({ a: 1 })).toBeNull();
+    expect(previewUtils.jsonToTable([])).toBeNull();
+    expect(previewUtils.jsonToTable([1, 2])).toBeNull();
+  });
+});
+
+describe('previewUtils.isShortSnippet', () => {
+  it('keeps code of 3 lines or fewer plain, with or without a language', () => {
+    expect(previewUtils.isShortSnippet('npm run dev')).toBe(true);
+    expect(previewUtils.isShortSnippet('a\nb\nc')).toBe(true);
+    expect(previewUtils.isShortSnippet('a\nb\nc\nd')).toBe(false);
+    expect(previewUtils.isShortSnippet('npm i x')).toBe(true);
+  });
+});
+
+describe('previewUtils.parseEmail', () => {
+  it('reads subject and recipient in any order and keeps the body as written', () => {
+    const email = previewUtils.parseEmail(
+      '**To:** sales@northwind.com\n**Subject:** Weekly leads: 6 new\n\nHi team,\n\nThanks,\nAna',
+    );
+    expect(email).toEqual({
+      subject: 'Weekly leads: 6 new',
+      to: 'sales@northwind.com',
+      body: 'Hi team,\n\nThanks,\nAna',
+    });
+  });
+
+  it('reads the subject past other email headers', () => {
+    const email = previewUtils.parseEmail(
+      'From: alice@example.com\nTo: bob@example.com\nSubject: Hello\n\nHi Bob',
+    );
+    expect(email).toEqual({
+      subject: 'Hello',
+      to: 'bob@example.com',
+      body: 'Hi Bob',
+    });
+  });
+
+  it('has no subject when the subject header is empty', () => {
+    expect(previewUtils.parseEmail('**Subject:**\n\nHi').subject).toBeNull();
+  });
+
+  it('keeps a body line that only looks like a header after the body starts', () => {
+    const email = previewUtils.parseEmail('Hi team,\nSubject: see below');
+    expect(email.subject).toBeNull();
+    expect(email.body).toBe('Hi team,\nSubject: see below');
+  });
+});
+
+describe('previewUtils.splitDocument', () => {
+  it('lifts the first heading into the title and counts sections', () => {
+    const doc = previewUtils.splitDocument(
+      '# Pipeline **notes**\n\n## Highlights\n- one\n\n## Risks\n1. two',
+    );
+    expect(doc.title).toBe('Pipeline notes');
+    expect(doc.body.startsWith('## Highlights')).toBe(true);
+    expect(doc.sections).toBe(2);
+  });
+
+  it('keeps underscores inside words in the title', () => {
+    expect(previewUtils.splitDocument('# _API_KEY_ setup\n\nBody').title).toBe(
+      'API_KEY setup',
+    );
+  });
+});
+
+describe('previewUtils.htmlTitle', () => {
+  it('prefers the page title, then the first h1, without tags', () => {
+    expect(
+      previewUtils.htmlTitle('<title> Weekly  report </title><h1>Other</h1>'),
+    ).toBe('Weekly report');
+    expect(
+      previewUtils.htmlTitle('<h1 class="x">Weekly <em>pipeline</em></h1>'),
+    ).toBe('Weekly pipeline');
+    expect(previewUtils.htmlTitle('<p>No title</p>')).toBeNull();
+  });
+
+  it('shows entities as the characters they stand for', () => {
+    expect(
+      previewUtils.htmlTitle('<title>Q3 &amp; Q4 &mdash; plan</title>'),
+    ).toBe('Q3 & Q4 — plan');
+  });
+});
+
+describe('previewUtils.isRenderableSvg', () => {
+  it('accepts a complete svg and rejects a cut-off one', () => {
+    expect(
+      previewUtils.isRenderableSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+      ),
+    ).toBe(true);
+    expect(
+      previewUtils.isRenderableSvg(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="',
+      ),
+    ).toBe(false);
+    expect(previewUtils.isRenderableSvg('<div>not an image</div>')).toBe(false);
+    expect(
+      previewUtils.isRenderableSvg(
+        '<svg viewBox="0 0 10 10"><text>R&D</text><path d="M0 0"></svg>',
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('previewUtils.detectFileKind for code files', () => {
+  it('opens a produced Python file as code, not as a download-only file', () => {
+    expect(
+      previewUtils.detectFileKind('text/x-python', 'pipeline_total.py'),
+    ).toBe('code');
+    expect(
+      previewUtils.detectFileKind('application/octet-stream', 'q.sql'),
+    ).toBe('code');
   });
 });

@@ -8,7 +8,7 @@ import { dripOutputSchemas } from '../output-schemas';
 export const removeFromWorkflowAction = createAction({
   auth: dripAuth,
   name: 'remove_from_workflow',
-  displayName: 'Remove Subscriber From Workflow',
+  displayName: 'Remove Subscriber from Workflow',
   description: 'Removes a subscriber from a workflow. Nothing happens if they are not on it.',
   classification: 'WRITE',
   audience: 'both',
@@ -17,9 +17,12 @@ export const removeFromWorkflowAction = createAction({
       'Removes a subscriber (by email or subscriber ID) from a Drip workflow by Workflow ID so it stops acting on them; nothing happens if they are not on it. Repeating it changes nothing more, so it is idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'workflow', display: 'section', label: 'Workflow', icon: 'send', props: ['workflowId', 'subscriber'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
-    workflowId: Property.ShortText({ displayName: 'Workflow ID', description: 'Workflow ID (digits, from List Workflows).', required: true }),
+    workflowId: Property.ShortText({ displayName: 'Workflow ID', description: 'Numeric ID from List Workflows or the Drip URL.', placeholder: '123456', required: true }),
     subscriber: dripProps.subscriber(),
   },
   outputSchema: dripOutputSchemas.workflowRemove,

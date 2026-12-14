@@ -1,5 +1,6 @@
 {
   "Monitor your websites, APIs, and servers. Get alerted when things go down.": "Monitor your websites, APIs, and servers. Get alerted when things go down.",
+  "API Key": "API Key",
   "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.": "To get your API key:\n1. Log in to your [UptimeRobot Dashboard](https://dashboard.uptimerobot.com/)\n2. Click **Integrations & API** in the left sidebar\n3. Scroll to the **API** section\n4. Click **Show** next to your Main API Key\n5. Copy the key and paste it here\n\nThe key starts with `u` followed by a long string of numbers and letters.\n\n**Note:** Free plans are limited to 10 API requests per minute. Paid plans support up to 5,000 req/min.",
   "Get Monitors": "Get Monitors",
   "Create HTTP Monitor": "Create HTTP Monitor",

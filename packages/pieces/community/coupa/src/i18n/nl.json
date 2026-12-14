@@ -1,5 +1,6 @@
 {
   "Business spend management — automate procurement, approvals, purchase orders, and ERP integrations with the Coupa Core API.": "Business spend management — automate procurement, approvals, purchase orders, and ERP integrations with the Coupa Core API.",
+  "Connection": "Koppeling",
   "Coupa Instance URL": "Coupa Instance URL",
   "Client ID": "Klant ID",
   "Client Secret": "Client Secret",
@@ -55,8 +56,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Follow redirects",
   "Coupa module to work with: Purchase Orders, Suppliers, or Contracts. Pick \"Custom resource\" to target any other endpoint.": "Coupa module to work with: Purchase Orders, Suppliers, or Contracts. Pick \"Custom resource\" to target any other endpoint.",
   "API resource segment when Module is **Custom resource**, e.g. `invoices` or `approvals`.": "API resource segment when Module is **Custom resource**, e.g. `invoices` or `approvals`.",

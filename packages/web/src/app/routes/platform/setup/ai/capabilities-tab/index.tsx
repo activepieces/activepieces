@@ -18,7 +18,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import {
   AdminPageHeader,
@@ -50,12 +49,12 @@ import {
 export function CapabilitiesTab() {
   const {
     data: configs,
-    isError: configsFailed,
+    isLoadingError: configsFailed,
     refetch: refetchConfigs,
   } = aiToolConfigQueries.useAiToolConfigs();
   const {
     data: providers,
-    isError: providersFailed,
+    isLoadingError: providersFailed,
     refetch: refetchProviders,
   } = aiProviderQueries.useAiProviderConfigs();
   const isError = configsFailed || providersFailed;
@@ -68,16 +67,6 @@ export function CapabilitiesTab() {
 
   const { mutateAsync: remove } = aiToolConfigMutations.useDeleteAiToolConfig({
     onSuccess: () => refetchConfigs(),
-    onError: (error) => {
-      const data = error.response?.data;
-      toast.error(
-        t(
-          data?.params?.message ??
-            data?.message ??
-            'Could not reset this capability',
-        ),
-      );
-    },
   });
 
   return (
@@ -204,6 +193,10 @@ function CapabilityCard({
           <div className="flex shrink-0 items-center gap-1">
             {config && (
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't reset capability")}
+                buttonText={t('Reset')}
+                pendingText={t('Resetting…')}
+                successVerb="reset"
                 title={t('Reset {name}', { name: capabilityInfo.name })}
                 message={
                   chatProviderFallback
@@ -220,7 +213,6 @@ function CapabilityCard({
                 }
                 entityName={capabilityInfo.name}
                 showToast
-                onError={() => undefined}
                 controlId={AdminControl.AI_CAPABILITY_RESET_CONFIRM}
                 mutationFn={async () => {
                   await onDelete(config.id);

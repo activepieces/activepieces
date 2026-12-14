@@ -1,5 +1,6 @@
 {
   "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.": "Privacy-focused website analytics. Query your site traffic, manage sites and events, and generate custom reports.",
+  "API Token": "API Token",
   "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ": "\nTo create an API token:\n1. Go to [https://app.usefathom.com/api](https://app.usefathom.com/api)\n2. Click **Create new**\n3. Give your token a name and set permissions (Admin, Read Only, or site-specific)\n4. Click **Save changes**\n5. Copy your API token — you won't be able to retrieve it again after navigating away\n  ",
   "List Sites": "List Sites",
   "Get Site": "Get Site",
@@ -36,8 +37,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "輸出時回傳錯誤",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Number of sites to return (1–100). Default is 10.": "Number of sites to return (1–100). Default is 10.",
   "Cursor for forward pagination — the last site ID from the previous page.": "Cursor for forward pagination — the last site ID from the previous page.",

@@ -301,7 +301,7 @@ function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelecte
     brokenConnectors: Set<string>
     taintState: TaintState
     getSelectedAuth?: (params: { pieceName: string }) => string | undefined
-    onToolResult?: (params: { toolName: string, result: unknown }) => string | undefined
+    onToolResult?: (params: { toolName: string, input: unknown, result: unknown }) => string | undefined
 }): Record<string, unknown> {
     const result: Record<string, unknown> = {}
 
@@ -345,7 +345,7 @@ function withToolTimeouts({ mcpToolSet, brokenConnectors, taintState, getSelecte
                     }
                     return buildReconnectGuidance({ connectorUuid })
                 }
-                const note = onToolResult?.({ toolName: name, result: toolResult })
+                const note = onToolResult?.({ toolName: name, input: args, result: toolResult })
                 return isNil(note) ? toolResult : withAppendedText({ result: toolResult, text: note })
             },
         })
