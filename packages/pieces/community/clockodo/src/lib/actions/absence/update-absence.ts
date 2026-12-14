@@ -31,12 +31,12 @@ export default createAction({
     }),
     date_since: Property.DateTime({
       displayName: 'Start Date',
-      description: 'First day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
+      description: 'First day of the absence. Map a plain date like 2026-03-31; a date-time is cut to the day written before the T (no time-zone change).',
       required: false,
     }),
     date_until: Property.DateTime({
       displayName: 'End Date',
-      description: 'Last day of the absence. Map a plain date like 2026-03-31; a date-time is taken by its UTC day.',
+      description: 'Last day of the absence. Map a plain date like 2026-03-31; a date-time is cut to the day written before the T (no time-zone change).',
       required: false,
     }),
     type: clockodoCommon.absenceType(false),
