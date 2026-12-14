@@ -1,7 +1,6 @@
 import { assertNotNullOrUndefined, SeekPage } from '@activepieces/core-utils';
 import {
   ApFlagId,
-  InvitationStatus,
   InvitationType,
   PlatformRole,
   ProjectMemberWithUser,
@@ -103,19 +102,20 @@ export function useMemberRows({ search }: { search: string }) {
     memberRows.map((member) => member.user.email.toLowerCase()),
   );
   const loweredSearch = search.toLowerCase();
-  const adminRows = membersShown
-    ? (platformUsers.data ?? []).filter(
-        (user) =>
-          user.status === UserStatus.ACTIVE &&
-          (user.platformRole === PlatformRole.ADMIN ||
-            user.platformRole === PlatformRole.OPERATOR) &&
-          !memberEmails.has(user.email.toLowerCase()) &&
-          (`${user.firstName} ${user.lastName}`
-            .toLowerCase()
-            .includes(loweredSearch) ||
-            user.email.toLowerCase().includes(loweredSearch)),
-      )
-    : [];
+  const adminRows =
+    membersShown && !showingOldResults
+      ? (platformUsers.data ?? []).filter(
+          (user) =>
+            user.status === UserStatus.ACTIVE &&
+            (user.platformRole === PlatformRole.ADMIN ||
+              user.platformRole === PlatformRole.OPERATOR) &&
+            !memberEmails.has(user.email.toLowerCase()) &&
+            (`${user.firstName} ${user.lastName}`
+              .toLowerCase()
+              .includes(loweredSearch) ||
+              user.email.toLowerCase().includes(loweredSearch)),
+        )
+      : [];
 
   const rows: MemberRowData[] = [
     ...[...pagesOf(projectInvitations), ...pagesOf(platformInvitations)].map(
@@ -251,7 +251,6 @@ function useInvitationPages({
         cursor: pageParam,
         limit: PAGE_SIZE,
         search,
-        status: InvitationStatus.PENDING,
       }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.next ?? undefined,
