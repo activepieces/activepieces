@@ -125,6 +125,9 @@ function refresh(input: unknown): void {
         queryKey: ['projects-for-platforms'],
       })
       .catch(() => undefined);
+    queryClient
+      .invalidateQueries({ queryKey: ['platform-projects'] })
+      .catch(() => undefined);
     projectCollectionUtils.refetchProjects().catch(() => undefined);
   }
   if (DESTINATION_PATH.test(path)) {

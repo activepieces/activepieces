@@ -61,6 +61,7 @@ import {
 import { DeleteProjectButton } from './delete-project-button';
 import { PieceSetSelect, PickerTrigger } from './piece-set-select';
 import { PIECE_SETS_LIMIT } from './platform-project-queries';
+import { projectLookups } from './project-lookups';
 import {
   ProjectSettingsValues,
   projectSettingsForm,
@@ -74,15 +75,16 @@ export function ProjectSettings({
   const pieceSetsQuery = pieceSetQueries.usePieceSets({
     limit: PIECE_SETS_LIMIT,
   });
-  const assignedPieceSet = pieceSetQueries.usePieceSet(
-    project.pieceSetId ?? '',
-  );
+  const assigned = projectLookups.usePieceSet(project.pieceSetId ?? null);
   const connectionsQuery = globalConnectionsQueries.useGlobalConnections({
     request: { limit: 9999 },
     extraKeys: [],
   });
   const failed = pieceSetsQuery.isError || connectionsQuery.isError;
-  const waiting = pieceSetsQuery.isLoading || connectionsQuery.isLoading;
+  const waiting =
+    assigned.isLoading ||
+    pieceSetsQuery.isLoading ||
+    connectionsQuery.isLoading;
 
   if (failed || waiting) {
     return (
@@ -112,7 +114,7 @@ export function ProjectSettings({
       backTo={backTo}
       pieceSets={withAssigned({
         pieceSets: pieceSetsQuery.data?.data ?? [],
-        assigned: assignedPieceSet.data,
+        assigned: assigned.pieceSet,
       })}
       globalConnections={connectionsQuery.data?.data ?? []}
     />
@@ -155,7 +157,9 @@ function ProjectSettingsForm({
   const navigate = useNavigate();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const concurrentJobs = projectConcurrentJobs.useSetting();
-  const { data: workerGroupsOverview } = workerGroupsQueries.useOverview();
+  const { data: workerGroupsOverview } = workerGroupsQueries.useOverview({
+    poll: false,
+  });
   const { plan } = platform;
   const isTeam = project.type === ProjectType.TEAM;
   const workersLock = workerGroupsLock.reason({ edition, plan });
@@ -445,25 +449,23 @@ function ProjectSettingsForm({
               />
             </SettingsPanel>
           )}
-          {isTeam && (
-            <SettingsPanel flush>
-              <SettingsRow
-                title={t('Delete project')}
-                description={t(
-                  'This project and all its data will be permanently deleted.',
-                )}
-              >
-                <DeleteProjectButton
-                  project={project}
-                  isDefaultProject={isDefaultProject}
-                  onDeleted={() => {
-                    leaving.current = true;
-                    navigate(backTo);
-                  }}
-                />
-              </SettingsRow>
-            </SettingsPanel>
-          )}
+          <SettingsPanel flush>
+            <SettingsRow
+              title={t('Delete project')}
+              description={t(
+                'This project and all its data will be permanently deleted.',
+              )}
+            >
+              <DeleteProjectButton
+                project={project}
+                isDefaultProject={isDefaultProject}
+                onDeleted={() => {
+                  leaving.current = true;
+                  navigate(backTo);
+                }}
+              />
+            </SettingsRow>
+          </SettingsPanel>
         </AdminPage>
       </form>
     </Form>

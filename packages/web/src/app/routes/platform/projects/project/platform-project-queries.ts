@@ -6,7 +6,10 @@ import {
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 
+import { CURSOR_QUERY_PARAM } from '@/components/custom/data-table';
+import { ApStorage } from '@/lib/ap-browser-storage';
 import { api } from '@/lib/api';
+import { authenticationSession } from '@/lib/authentication-session';
 
 export const platformProjectQueries = {
   keys: {
@@ -43,12 +46,19 @@ export const platformProjectQueries = {
 
 export const projectsListSearch = {
   remember(search: string) {
-    localStorage.setItem(PROJECTS_SEARCH_KEY, search);
+    const params = new URLSearchParams(search);
+    params.delete(CURSOR_QUERY_PARAM);
+    const kept = params.toString();
+    ApStorage.getInstance().setItem(searchKey(), kept ? `?${kept}` : '');
   },
   read(): string {
-    return localStorage.getItem(PROJECTS_SEARCH_KEY) ?? '';
+    return ApStorage.getInstance().getItem(searchKey()) ?? '';
   },
 };
+
+function searchKey(): string {
+  return `${PROJECTS_SEARCH_KEY}:${authenticationSession.getPlatformId()}:${authenticationSession.getCurrentUserId()}`;
+}
 
 export const PIECE_SETS_LIMIT = 100;
 

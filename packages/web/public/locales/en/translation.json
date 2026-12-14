@@ -2391,7 +2391,6 @@
   "Couldn't delete the project": "Couldn't delete the project",
   "<b>{failed} of {total} projects</b> couldn't be deleted": "<b>{failed} of {total} projects</b> couldn't be deleted",
   "Couldn't delete projects": "Couldn't delete projects",
-  "Edit project": "Edit project",
   "Manage your automation projects": "Manage your automation projects",
   "team projects": "team projects",
   "No projects found": "No projects found",

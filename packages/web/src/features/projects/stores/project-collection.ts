@@ -171,10 +171,13 @@ export const projectCollectionUtils = {
     const failures: ProjectDeleteFailure[] = [];
     const deletedIds: string[] = [];
     for (const project of projects) {
-      if (!projectCollection.has(project.id)) continue;
       try {
-        await projectCollection.delete(project.id, { optimistic: false })
-          .isPersisted.promise;
+        if (projectCollection.has(project.id)) {
+          await projectCollection.delete(project.id, { optimistic: false })
+            .isPersisted.promise;
+        } else {
+          await api.delete<void>(`/v1/projects/${project.id}`);
+        }
         deletedIds.push(project.id);
       } catch (error) {
         if (isNotFoundError(error)) {

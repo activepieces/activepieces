@@ -41,7 +41,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { LockedFeatureUsage } from '@/features/billing';
-import { pieceSetQueries } from '@/features/piece-sets';
 import { workerGroupsLock } from '@/features/platform-admin';
 import {
   CreateProjectButton,
@@ -54,11 +53,8 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 
-import { workerGroupsQueries } from '../infra/workers/worker-groups/hooks';
-
 import { projectsTableColumns } from './columns';
 import {
-  PIECE_SETS_LIMIT,
   platformProjectQueries,
   projectsListSearch,
 } from './project/platform-project-queries';
@@ -96,12 +92,6 @@ export default function ProjectsPage() {
     displayName: searchParams.get('displayName') || undefined,
     types: typeFilter.length > 0 ? typeFilter : undefined,
   });
-  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({
-    limit: PIECE_SETS_LIMIT,
-  });
-  const { data: workerGroupsOverview } = workerGroupsQueries.useOverview({
-    poll: false,
-  });
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const showWorkerGroups =
     workerGroupsLock.reason({ edition, plan: platform.plan }) === null;
@@ -116,11 +106,9 @@ export default function ProjectsPage() {
     () =>
       projectsTableColumns({
         platform,
-        pieceSets: pieceSetsPage?.data,
-        workerGroupsOverview,
         showWorkerGroups,
       }),
-    [platform, pieceSetsPage?.data, workerGroupsOverview, showWorkerGroups],
+    [platform, showWorkerGroups],
   );
 
   const columnsWithCheckbox: ColumnDef<

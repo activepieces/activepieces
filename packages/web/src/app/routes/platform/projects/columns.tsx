@@ -1,10 +1,8 @@
 import { isNil } from '@activepieces/core-utils';
 import {
-  PieceSet,
   PlatformResponse,
   ProjectWithLimits,
   ProjectType,
-  WorkerGroupsOverview,
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
@@ -31,15 +29,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { pieceSetQueries } from '@/features/piece-sets';
 import { cn } from '@/lib/utils';
 
-import { groupUtils } from '../infra/workers/worker-groups/hooks';
+import { projectLookups } from './project/project-lookups';
 
 export const projectsTableColumns = ({
   platform,
-  pieceSets,
-  workerGroupsOverview,
   showWorkerGroups,
 }: ProjectsTableColumnsProps): ColumnDef<
   RowDataWithActions<ProjectWithLimits>
@@ -129,7 +124,6 @@ export const projectsTableColumns = ({
   ];
 
   if (platform.plan.managePiecesEnabled) {
-    const defaultPieceSet = pieceSets?.find((pieceSet) => pieceSet.isDefault);
     columns.push({
       accessorKey: 'pieceSetId',
       size: 160,
@@ -140,24 +134,7 @@ export const projectsTableColumns = ({
           icon={Puzzle}
         />
       ),
-      cell: ({ row }) => {
-        if (isNil(pieceSets)) {
-          return <Skeleton className="h-4 w-24" />;
-        }
-        const pieceSetId = row.original.pieceSetId;
-        const pieceSet = isNil(pieceSetId)
-          ? defaultPieceSet
-          : pieceSets.find(({ id }) => id === pieceSetId);
-        if (isNil(pieceSet) && !isNil(pieceSetId)) {
-          return <PieceSetName pieceSetId={pieceSetId} />;
-        }
-        return (
-          <MutedWhenDefault
-            text={pieceSet?.name ?? t('All pieces')}
-            isDefault={pieceSet?.isDefault ?? true}
-          />
-        );
-      },
+      cell: ({ row }) => <PieceSetCell pieceSetId={row.original.pieceSetId} />,
     });
   }
   if (showWorkerGroups) {
@@ -171,21 +148,9 @@ export const projectsTableColumns = ({
           icon={Server}
         />
       ),
-      cell: ({ row }) => {
-        const label = row.original.workerGroupId;
-        if (!isNil(label) && isNil(workerGroupsOverview)) {
-          return <Skeleton className="h-4 w-20" />;
-        }
-        const known =
-          isNil(label) ||
-          workerGroupsOverview?.groups.some((group) => group.label === label);
-        return (
-          <MutedWhenDefault
-            text={known ? groupUtils.name(label ?? null) : '-'}
-            isDefault={isNil(label)}
-          />
-        );
-      },
+      cell: ({ row }) => (
+        <WorkerGroupCell workerGroupId={row.original.workerGroupId ?? null} />
+      ),
     });
   }
   if (platform.plan.embeddingEnabled) {
@@ -235,12 +200,29 @@ export const projectsTableColumns = ({
   return columns;
 };
 
-function PieceSetName({ pieceSetId }: { pieceSetId: string }) {
-  const { data: pieceSet, isLoading } = pieceSetQueries.usePieceSet(pieceSetId);
+function PieceSetCell({ pieceSetId }: { pieceSetId?: string | null }) {
+  const { name, isDefault, isLoading, isError } = projectLookups.usePieceSet(
+    pieceSetId ?? null,
+  );
   if (isLoading) {
     return <Skeleton className="h-4 w-24" />;
   }
-  return <MutedWhenDefault text={pieceSet?.name ?? '-'} isDefault={false} />;
+  return (
+    <MutedWhenDefault
+      text={isError ? '-' : name ?? '-'}
+      isDefault={isDefault && !isError}
+    />
+  );
+}
+
+function WorkerGroupCell({ workerGroupId }: { workerGroupId: string | null }) {
+  const { name, isLoading } = projectLookups.useWorkerGroupName(workerGroupId);
+  if (isLoading) {
+    return <Skeleton className="h-4 w-20" />;
+  }
+  return (
+    <MutedWhenDefault text={name ?? '-'} isDefault={isNil(workerGroupId)} />
+  );
 }
 
 function MutedWhenDefault({
@@ -272,7 +254,5 @@ function DefaultProjectBadge() {
 
 type ProjectsTableColumnsProps = {
   platform: PlatformResponse;
-  pieceSets: PieceSet[] | undefined;
-  workerGroupsOverview: WorkerGroupsOverview | undefined;
   showWorkerGroups: boolean;
 };
