@@ -61,11 +61,7 @@ export const updateRow = createAction({
   },
   async run(context) {
     const { table, values, search_column, search_value, return_rows } = context.propsValue;
-    const columns = Object.keys(values);
-    if (columns.length === 0) {
-      throw new Error('Values must contain at least one column.');
-    }
-
+    const columns = postgresUtils.namedColumns(values);
     const assignments = columns
       .map((column, index) => `${postgresUtils.quoteIdentifier(column)} = $${index + 1}`)
       .join(', ');
@@ -74,7 +70,7 @@ export const updateRow = createAction({
     const client = await pgClient(context.auth);
     try {
       const result = await client.query(query, [
-        ...columns.map((column) => values[column]),
+        ...await postgresUtils.bindValues({ client, table, columns, values }),
         search_value,
       ]);
       return {

@@ -40,6 +40,22 @@ const qualifiedName = (table: PostgresTable): string => format('%I.%I', table.ta
 
 const quoteIdentifier = (name: string): string => name === '*' ? name : format.ident(name);
 
+const namedColumns = (values: Record<string, unknown>): string[] => {
+    const columns = Object.keys(values).filter((column) => column.trim() !== '');
+    if (columns.length === 0) {
+        throw new Error('Values must contain at least one column.');
+    }
+    return columns;
+}
+
+const bindValues = async ({ client, table, columns, values }: { client: Client, table: PostgresTable, columns: string[], values: Record<string, unknown> }): Promise<unknown[]> => {
+    const tableColumns = await listColumnDetails({ client, table });
+    const jsonColumns = new Set(tableColumns.filter((column) => JSON_TYPES.includes(column.data_type)).map((column) => column.column_name));
+    return columns.map((column) => jsonColumns.has(column) && Array.isArray(values[column]) ? JSON.stringify(values[column]) : values[column]);
+}
+
+const JSON_TYPES = ['json', 'jsonb'];
+
 export { pgClient };
 
 export const warningMarkdown = Property.MarkDown({
@@ -163,6 +179,8 @@ export const postgresUtils = {
     isPostgresTable,
     qualifiedName,
     quoteIdentifier,
+    namedColumns,
+    bindValues,
 };
 
 export type PostgresTable = {
