@@ -72,7 +72,6 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
             render={({ field, fieldState }) => (
               <SettingsRow
                 label={t('Name')}
-                description={t('The color marks it in the sidebar.')}
                 htmlFor="projectName"
                 alignTop={!!fieldState.error}
               >
