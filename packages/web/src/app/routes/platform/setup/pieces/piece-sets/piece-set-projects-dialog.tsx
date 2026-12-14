@@ -33,7 +33,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
-import { projectHooks } from '@/features/projects';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { sharedFailureReason } from '@/lib/bulk-delete-failure-toast';
 
@@ -247,16 +246,11 @@ export const PieceSetProjectsDialog = ({
 }: PieceSetProjectsDialogProps) => {
   const [open, setOpen] = useState(false);
   const {
-    data: platformsData,
+    projects: allProjects,
     isLoading,
     isLoadingError,
     refetch,
-  } = projectHooks.useProjectsForPlatforms();
-
-  const allProjects = useMemo<ProjectWithLimits[]>(
-    () => platformsData?.flatMap((p) => p.projects) ?? [],
-    [platformsData],
-  );
+  } = pieceSetQueries.usePlatformProjects();
 
   const assignedProjects = useMemo(
     () =>
