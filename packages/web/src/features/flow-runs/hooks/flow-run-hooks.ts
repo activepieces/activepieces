@@ -245,7 +245,8 @@ export const flowRunQueries = {
   useRunStats: ({
     projectId = authenticationSession.getProjectId()!,
     preset = DEFAULT_DATE_PRESET,
-  }: { projectId?: string; preset?: PresetKey } = {}) => {
+    poll = true,
+  }: { projectId?: string; preset?: PresetKey; poll?: boolean } = {}) => {
     const { data, isLoading, isError, dataUpdatedAt, refetch } = useQuery({
       queryKey: ['flow-run-count-by-status', projectId, preset],
       queryFn: () => {
@@ -256,7 +257,7 @@ export const flowRunQueries = {
           createdBefore: range.to.toISOString(),
         });
       },
-      refetchInterval: 15000,
+      refetchInterval: poll ? 15000 : false,
     });
 
     const categories = useMemo(() => groupByCategory(data?.data ?? []), [data]);

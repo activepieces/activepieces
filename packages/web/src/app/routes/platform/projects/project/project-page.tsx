@@ -52,7 +52,7 @@ export function PlatformProjectPage() {
   const { pathname } = useLocation();
   const splat = pathname
     .slice(`/platform/projects/${projectId}`.length)
-    .replace(/^\//, '');
+    .replace(/^\/|\/$/g, '');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { platform } = platformHooks.useCurrentPlatform();

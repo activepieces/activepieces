@@ -1,10 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
-import {
-  ApEdition,
-  ApFlagId,
-  ProjectType,
-  ProjectWithLimits,
-} from '@activepieces/shared';
+import { ApEdition, ApFlagId, ProjectWithLimits } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Activity, Clock, Mail, Users, Workflow } from 'lucide-react';
 import { ReactNode } from 'react';
@@ -44,7 +39,7 @@ export function ProjectOverview({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <ProjectStats project={project} />
+      <ProjectStats project={project} showMembers={showMembers} />
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         <SetupPanel project={project} />
         {showMembers && <MembersPreview />}
@@ -53,12 +48,18 @@ export function ProjectOverview({
   );
 }
 
-function ProjectStats({ project }: { project: ProjectWithLimits }) {
+function ProjectStats({
+  project,
+  showMembers,
+}: {
+  project: ProjectWithLimits;
+  showMembers: boolean;
+}) {
   const { analytics, plan } = project;
-  const isTeam = project.type === ProjectType.TEAM;
   const runStats = flowRunQueries.useRunStats({
     projectId: project.id,
     preset: '30days',
+    poll: false,
   });
   const runs = {
     isLoading: runStats.isLoading,
@@ -71,7 +72,7 @@ function ProjectStats({ project }: { project: ProjectWithLimits }) {
   const lastEdit = analytics.lastFlowUpdated;
 
   return (
-    <StatGrid columns={isTeam ? 4 : 3}>
+    <StatGrid columns={showMembers ? 4 : 3}>
       <StatCard
         icon={<Workflow />}
         label={t('Active flows')}
@@ -85,16 +86,7 @@ function ProjectStats({ project }: { project: ProjectWithLimits }) {
               })
         }
       />
-      {isTeam && (
-        <StatCard
-          icon={<Users />}
-          label={t('Active users')}
-          value={analytics.activeUsers}
-          hint={t('of {total, plural, one {# member} other {# members}}', {
-            total: analytics.totalUsers,
-          })}
-        />
-      )}
+      {showMembers && <MembersStatCard />}
       <StatCard
         icon={<Activity />}
         label={t('Runs, last 30 days')}
@@ -128,6 +120,25 @@ function ProjectStats({ project }: { project: ProjectWithLimits }) {
         }
       />
     </StatGrid>
+  );
+}
+
+function MembersStatCard() {
+  const { rows, isLoading, isError } = useMemberRows();
+  return (
+    <StatCard
+      icon={<Users />}
+      label={t('Members')}
+      value={
+        isLoading ? (
+          <Skeleton className="h-9 w-16" />
+        ) : isError ? (
+          '-'
+        ) : (
+          rows.length
+        )
+      }
+    />
   );
 }
 
