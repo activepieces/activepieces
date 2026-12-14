@@ -48,6 +48,7 @@ export type RunState = {
     index: number;
     steps: Record<string, StepOutput>;
     childLoopsIndexes?: Record<string, number>;
+    fromAutoFocus?: boolean;
   }) => void;
   batchesIndexes: Record<string, number>;
   setBatchIndex: (params: { stepName: string; index: number }) => void;
@@ -136,15 +137,21 @@ export const createRunState = (
       set((state) => {
         get().removeAllStepTestsListeners();
         const isNewRun = state.run?.id !== run.id;
+        const loopsIndexes = flowRunUtils.pinLoopsToIterationsWithFailedStep(
+          run,
+          isNewRun ? {} : state.loopsIndexes,
+          {
+            liveFollowPaused:
+              !isNewRun && state.userManuallySelectedStepDuringRun,
+          },
+        );
         return {
-          loopsIndexes: flowRunUtils.pinLoopsToIterationsWithFailedStep(
-            run,
-            isNewRun ? {} : state.loopsIndexes,
-            {
-              liveFollowPaused:
-                !isNewRun && state.userManuallySelectedStepDuringRun,
-            },
-          ),
+          loopsIndexes: firstFailureOnFinish
+            ? {
+                ...loopsIndexes,
+                ...flowRunUtils.findFirstFailureOfEachLoop(run.steps ?? {}),
+              }
+            : loopsIndexes,
           batchesIndexes: isNewRun ? {} : state.batchesIndexes,
           run,
           flowVersion,
@@ -171,6 +178,7 @@ export const createRunState = (
           index: outerLoop[1],
           steps,
           childLoopsIndexes: Object.fromEntries(innerLoops),
+          fromAutoFocus,
         });
       }
       if (
@@ -205,7 +213,13 @@ export const createRunState = (
         userManuallySelectedStepDuringRun: false,
         isStepDataPanelOpen: false,
       }),
-    setLoopIndex: ({ stepName, index, steps, childLoopsIndexes }) => {
+    setLoopIndex: ({
+      stepName,
+      index,
+      steps,
+      childLoopsIndexes,
+      fromAutoFocus,
+    }) => {
       set((state) => {
         const parentLoop = flowStructureUtil.getStepOrThrow(
           stepName,
@@ -250,7 +264,8 @@ export const createRunState = (
         return {
           loopsIndexes,
           userManuallySelectedStepDuringRun:
-            state.userManuallySelectedStepDuringRun || !isNil(state.run),
+            state.userManuallySelectedStepDuringRun ||
+            (!fromAutoFocus && !isNil(state.run)),
         };
       });
     },
