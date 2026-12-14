@@ -20,7 +20,7 @@ function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unkn
 function toRecordsError(error: unknown): unknown {
     switch (postgresCodeOf(error)) {
         case LOCK_NOT_AVAILABLE:
-            return conflict('This Table is busy with another change. Try again in a few seconds.')
+            return tableBusy()
         case QUERY_CANCELED:
             return new ActivepiecesError({
                 code: ErrorCode.TABLES_QUERY_TIMEOUT,
