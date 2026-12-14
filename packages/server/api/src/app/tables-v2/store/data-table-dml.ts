@@ -1,17 +1,15 @@
 import { FieldType, isNil } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
-import { TableV2Entity } from '../table/table-v2.entity'
 import { tableV2Service } from '../table/table-v2.service'
 import { dataTableDdl } from './data-table-ddl'
 import { sqlNames } from './sql-names'
 
 async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseRecordCountParams): Promise<RecordCountIncrease> {
-    await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
-    const recordCount = await lockRecordCount({ manager, tableId })
-    if (isNil(recordCount)) {
+    const lockedTable = await tableV2Service.lockOne({ where: { id: tableId }, manager })
+    if (isNil(lockedTable)) {
         return RecordCountIncrease.TABLE_NOT_FOUND
     }
-    if (!isNil(limit) && recordCount + count > limit) {
+    if (!isNil(limit) && lockedTable.recordCount + count > limit) {
         return RecordCountIncrease.LIMIT_REACHED
     }
     await manager.query('UPDATE "table_v2" SET "recordCount" = "recordCount" + $2 WHERE "id" = $1', [tableId, count])
@@ -19,7 +17,7 @@ async function increaseRecordCount({ manager, tableId, count, limit }: IncreaseR
 }
 
 async function decreaseRecordCount({ manager, tableId, count }: DecreaseRecordCountParams): Promise<void> {
-    await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
+    await setLockTimeout({ manager, timeout: TABLES_V2_LOCK_TIMEOUT })
     await manager.query('UPDATE "table_v2" SET "recordCount" = GREATEST("recordCount" - $2, 0) WHERE "id" = $1', [tableId, count])
 }
 
@@ -89,8 +87,7 @@ async function getRows({ manager, tableId, fields, recordIds }: GetRowsParams): 
 }
 
 async function deleteRows({ manager, tableId, recordIds }: DeleteRowsParams): Promise<string[]> {
-    await setLockTimeout({ manager, timeout: COUNTER_LOCK_TIMEOUT })
-    await lockRecordCount({ manager, tableId })
+    await tableV2Service.lockOne({ where: { id: tableId }, manager })
     await lockRowsInIdOrder({ manager, tableId, recordIds, lock: RowLock.UPDATE })
     const deleteQuery = manager.createQueryBuilder()
         .delete()
@@ -122,16 +119,6 @@ async function setLockTimeout({ manager, timeout }: { manager: EntityManager, ti
 
 async function lockRowsInIdOrder({ manager, tableId, recordIds, lock }: LockRowsInIdOrderParams): Promise<void> {
     await manager.query(`SELECT "id" FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY(CAST($1 AS varchar[])) ORDER BY "id" ${lock}`, [recordIds])
-}
-
-async function lockRecordCount({ manager, tableId }: DataTableParams): Promise<number | null> {
-    const counter = await manager.createQueryBuilder()
-        .select('counter.recordCount', 'recordCount')
-        .from(TableV2Entity, 'counter')
-        .where('counter.id = :tableId', { tableId })
-        .setLock('pessimistic_write')
-        .getRawOne<{ recordCount: number }>()
-    return counter?.recordCount ?? null
 }
 
 async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
@@ -193,7 +180,6 @@ const UPDATE_TARGET = 'target'
 const UPDATE_INPUT = 'input'
 const UPDATE_INPUT_RECORD = 'record'
 const DELETED_ROWS = 'deleted'
-const COUNTER_LOCK_TIMEOUT = '5s'
 
 export const dataTableDml = {
     increaseRecordCount,

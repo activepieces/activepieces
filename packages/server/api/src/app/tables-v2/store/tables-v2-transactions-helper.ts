@@ -29,6 +29,7 @@ export const tablesV2TransactionsHelper = {
     transaction,
 }
 
+export const TABLES_V2_LOCK_TIMEOUT = '3s'
 
 export enum TablesAccess {
     READ = 'READ',
