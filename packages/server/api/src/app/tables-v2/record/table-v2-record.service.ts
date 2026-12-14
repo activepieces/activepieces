@@ -3,7 +3,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
 import { DataRow, dataTableDml, RecordCountIncrease } from '../store/data-table-dml'
-import { TablesAccess, tablesDatabase } from '../store/tables-database'
+import { TablesAccess, tablesV2TransactionsHelper } from '../store/tables-v2-transactions-helper'
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2Service } from '../table/table-v2.service'
 import { tableV2Errors } from '../table-v2-errors'
@@ -56,7 +56,7 @@ function recordNotFound(recordId: string): ActivepiecesError {
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -93,7 +93,7 @@ export const tableV2RecordService = {
     },
 
     async getOne({ projectId, tableExternalId, recordId }: GetOneParams): Promise<TableV2Record> {
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -109,7 +109,7 @@ export const tableV2RecordService = {
 
     async list({ projectId, tableExternalId, limit = DEFAULT_PAGE_SIZE }: ListParams): Promise<SeekPage<TableV2Record>> {
         assertCountWithinRange({ count: limit, max: MAX_PAGE_SIZE })
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -122,7 +122,7 @@ export const tableV2RecordService = {
     async update({ projectId, tableExternalId, records, typecast }: UpdateParams): Promise<UpdateResult> {
         assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
         assertNoRepeatedRecordId(records.map((record) => record.id))
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
@@ -153,7 +153,7 @@ export const tableV2RecordService = {
 
     async delete({ projectId, tableExternalId, recordIds }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
-        return tablesDatabase.transaction({
+        return tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
