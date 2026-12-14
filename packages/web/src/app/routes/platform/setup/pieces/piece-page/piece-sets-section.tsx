@@ -6,6 +6,7 @@ import {
   PieceUsageFlow,
   ProjectWithLimits,
 } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -27,8 +28,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { LockedFeatureRow } from '@/features/billing';
 import {
+  pieceSetKeys,
   pieceSetMutations,
   pieceSetQueries,
   pieceSetsApi,
@@ -168,17 +171,27 @@ function AddToSetPopover({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
   const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
 
   const addToSet = async (set: PieceSet) => {
     setOpen(false);
-    const { data: latest } = await tryCatch(() => pieceSetsApi.get(set.id));
-    const current = latest ?? set;
+    const { data: latest, error } = await tryCatch(() =>
+      pieceSetsApi.get(set.id),
+    );
+    if (isNil(latest)) {
+      internalErrorToast({ error, title: t("Couldn't save changes") });
+      return;
+    }
+    if (piecesV5Utils.isPieceInSet({ set: latest, pieceName: piece.name })) {
+      await queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
+      return;
+    }
     updateSet({
       id: set.id,
       request: {
         pieces: pieceSetInclusionUtils.setPiecesIncluded({
-          pieces: current.config.pieces,
+          pieces: latest.config.pieces,
           pieceNames: [piece.name],
           included: true,
         }),
