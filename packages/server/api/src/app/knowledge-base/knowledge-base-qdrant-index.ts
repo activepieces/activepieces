@@ -8,6 +8,7 @@ import { distributedLock } from '../database/redis-connections'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { pgvectorKnowledgeBaseIndex } from './knowledge-base-pgvector-index'
+import { EmbeddingStorage, knowledgeBaseSchema } from './knowledge-base-schema'
 import type { IndexedFile, KnowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
 let httpClient: AxiosInstance | null = null
@@ -138,7 +139,7 @@ function metadataConditions(metadataFilter: MetadataFilter | undefined): QdrantC
 }
 
 function parseVector(embedding: string): number[] {
-    const parsed: unknown = JSON.parse(embedding)
+    const parsed: unknown = JSON.parse(`[${embedding.slice(1, -1)}]`)
     if (!Array.isArray(parsed) || !parsed.every((value) => typeof value === 'number')) {
         throw new Error('Stored knowledge base embedding is not a numeric vector')
     }
@@ -229,7 +230,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
         if (knowledgeBaseFileIds.length === 0) {
             return []
         }
-        if (!backfilled) {
+        if (!backfilled && await knowledgeBaseSchema.embeddingStorage() === EmbeddingStorage.VECTOR) {
             startBackfill(system.globalLogger())
             return pgvectorKnowledgeBaseIndex.search({ projectId, knowledgeBaseFileIds, queryEmbedding, limit, embeddedWith, metadataFilter })
         }

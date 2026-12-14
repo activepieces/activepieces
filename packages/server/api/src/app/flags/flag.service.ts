@@ -319,7 +319,7 @@ export const flagService = (log: FastifyBaseLogger) => ({
             },
             {
                 id: ApFlagId.PGVECTOR_AVAILABLE,
-                value: await knowledgeBaseSchema.isVectorExtensionInstalled(),
+                value: await knowledgeBaseSchema.isAvailable(),
                 created,
                 updated,
             },

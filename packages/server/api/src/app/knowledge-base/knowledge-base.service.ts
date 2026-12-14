@@ -14,9 +14,10 @@ import { databaseConnection } from '../database/database-connection'
 import { distributedLock } from '../database/redis-connections'
 import { fileService } from '../file/file.service'
 import { KnowledgeBaseChunkEntity } from './knowledge-base-chunk.entity'
-import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
 import { knowledgeBaseChunker } from './knowledge-base-chunker'
+import { KnowledgeBaseFileEntity } from './knowledge-base-file.entity'
 import { knowledgeBaseKeywordSearch } from './knowledge-base-keyword-search'
+import { EmbeddingStorage, knowledgeBaseSchema } from './knowledge-base-schema'
 import { knowledgeBaseVectorIndex, MetadataFilter, VectorSearchHit } from './knowledge-base-vector-index'
 
 const kbFileRepo = repoFactory(KnowledgeBaseFileEntity)
@@ -101,8 +102,12 @@ function embeddedWithOf({ configId, modelId }: { configId: string, modelId: stri
     return `${configId}:${modelId}`
 }
 
-function toVector(embedding: number[]): string {
-    return `[${embedding.join(',')}]`
+async function embeddingStorageOrThrow(): Promise<EmbeddingStorage> {
+    const storage = await knowledgeBaseSchema.embeddingStorage()
+    if (isNil(storage)) {
+        throw new Error('The knowledge_base_chunk table has no embedding column')
+    }
+    return storage
 }
 
 function defaultEmbeddingModel({ key }: { key: GetProviderConfigResponse }): string | undefined {
@@ -164,6 +169,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             })
         }
         const embeddings = await embedAll({ texts, embedFn: embedder.embedFn })
+        const storage = await embeddingStorageOrThrow()
         const savedFile = await fileService(log).save({
             projectId,
             data,
@@ -180,7 +186,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                 knowledgeBaseFileId: file.id,
                 chunkIndex,
                 content,
-                embedding: toVector(embeddings[chunkIndex]),
+                embedding: knowledgeBaseSchema.embeddingLiteral({ embedding: embeddings[chunkIndex], storage }),
                 embeddedWith: embedder.embeddedWith,
                 metadata: { chunkIndex, totalChunks: texts.length },
             }))
@@ -272,17 +278,18 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
                     return 0
                 }
                 const embeddings = await embedAll({ texts: pending.map((chunk) => chunk.content), embedFn: embedder.embedFn })
+                const storage = await embeddingStorageOrThrow()
                 await transaction(async (entityManager) => {
                     await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
                     for (let start = 0; start < pending.length; start += INSERT_BATCH_SIZE) {
                         const batch = pending.slice(start, start + INSERT_BATCH_SIZE)
                         await entityManager.query(
                             `UPDATE knowledge_base_chunk AS kbc
-                             SET embedding = pending.embedding::vector, "embeddedWith" = $3
+                             SET embedding = pending.embedding::${storage === EmbeddingStorage.VECTOR ? 'vector' : 'real[]'}, "embeddedWith" = $3
                              FROM unnest($5::varchar[], $6::text[], $7::text[]) AS pending(id, content, embedding)
                              WHERE kbc.id = pending.id AND kbc.content = pending.content
                                AND kbc."projectId" = $1 AND kbc."knowledgeBaseFileId" = $2 AND ${needsEmbeddingSql({ alias: 'kbc.', embeddedWith: '$3', includeStale: '$4' })}`,
-                            [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map(toVector)],
+                            [projectId, knowledgeBaseFileId, embedder.embeddedWith, includeStale, batch.map((chunk) => chunk.id), batch.map((chunk) => chunk.content), embeddings.slice(start, start + INSERT_BATCH_SIZE).map((embedding) => knowledgeBaseSchema.embeddingLiteral({ embedding, storage }))],
                         )
                     }
                     await knowledgeBaseVectorIndex().markFileStale({ entityManager, projectId, knowledgeBaseFileId })
@@ -489,6 +496,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
     async storeChunks(params: StoreChunksParams): Promise<void> {
         const { projectId, knowledgeBaseFileId, chunks } = params
         const isFullRestore = chunks.every((chunk) => isNil(chunk.id))
+        const storage = chunks.some((chunk) => !isNil(chunk.embedding)) ? await embeddingStorageOrThrow() : EmbeddingStorage.VECTOR
 
         await transaction(async (entityManager) => {
             const owner = await lockFileRow({ entityManager, projectId, knowledgeBaseFileId })
@@ -508,7 +516,7 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
             for (const [position, chunk] of chunks.entries()) {
                 const values = {
                     ...spreadIfDefined('content', chunk.content),
-                    ...spreadIfDefined('embedding', chunk.embedding ? toVector(chunk.embedding) : undefined),
+                    ...spreadIfDefined('embedding', chunk.embedding ? knowledgeBaseSchema.embeddingLiteral({ embedding: chunk.embedding, storage }) : undefined),
                     ...spreadIfDefined('embeddedWith', chunk.embedding ? SUPPLIED_EMBEDDING : undefined),
                     ...spreadIfDefined('metadata', chunk.metadata),
                 }

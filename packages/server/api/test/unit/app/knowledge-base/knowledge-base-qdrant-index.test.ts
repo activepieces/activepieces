@@ -6,6 +6,7 @@ const failures = new Map<string, unknown>()
 const mockDbQuery = vi.fn()
 const mockEntityQuery = vi.fn()
 const mockPgvectorSearch = vi.fn()
+const mockEmbeddingStorage = vi.fn()
 
 const rejectionInterceptors: ((error: unknown) => unknown)[] = []
 
@@ -52,6 +53,11 @@ vi.mock('../../../../src/app/database/redis-connections', () => ({
     distributedLock: () => ({ runExclusive: ({ fn }: { fn: () => Promise<unknown> }) => fn() }),
 }))
 
+vi.mock('../../../../src/app/knowledge-base/knowledge-base-schema', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../../src/app/knowledge-base/knowledge-base-schema')>()
+    return { ...actual, knowledgeBaseSchema: { ...actual.knowledgeBaseSchema, embeddingStorage: () => mockEmbeddingStorage() } }
+})
+
 vi.mock('../../../../src/app/knowledge-base/knowledge-base-pgvector-index', () => ({
     pgvectorKnowledgeBaseIndex: { search: mockPgvectorSearch },
 }))
@@ -94,6 +100,8 @@ beforeEach(() => {
     mockDbQuery.mockReset()
     mockEntityQuery.mockReset()
     mockPgvectorSearch.mockReset()
+    mockEmbeddingStorage.mockReset()
+    mockEmbeddingStorage.mockResolvedValue('VECTOR')
     responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
     responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
 })
@@ -145,6 +153,18 @@ describe('qdrantKnowledgeBaseIndex.search', () => {
 
         expect(hits.map((hit) => hit.content)).toEqual(['A'])
         expect(requestsTo('/points/query')).toEqual([])
+    })
+
+    it('searches Qdrant straight away when Postgres stores embeddings without pgvector', async () => {
+        responses.set(`GET ${COLLECTION}`, { result: { config: {} } })
+        responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [] } })
+        mockEmbeddingStorage.mockResolvedValue('REAL_ARRAY')
+        const index = await loadIndex()
+
+        await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 5 })
+
+        expect(requestsTo('/points/query')).toHaveLength(1)
+        expect(mockPgvectorSearch).not.toHaveBeenCalled()
     })
 
     it('goes back to pgvector when the collection disappears', async () => {

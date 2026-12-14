@@ -1,4 +1,4 @@
-import { tryCatch } from '@activepieces/core-utils'
+import { isNil, tryCatch } from '@activepieces/core-utils'
 import { FastifyBaseLogger } from 'fastify'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
@@ -8,36 +8,44 @@ import { AppSystemProp } from '../helper/system/system-props'
 
 const isPGlite = system.get(AppSystemProp.DB_TYPE) === DatabaseType.PGLITE
 
-// The extension only ever appears via the boot-time seed, so once it's installed it stays installed
-// for the process lifetime. Cache that result to avoid a per-request query on KB endpoints. While
-// absent we keep checking, but KB is hidden in the UI then, so those endpoints see ~no traffic.
-let extensionInstalled = false
+let storage: EmbeddingStorage | null = null
 
-async function isVectorExtensionInstalled(): Promise<boolean> {
-    if (extensionInstalled) {
-        return true
+async function embeddingStorage(): Promise<EmbeddingStorage | null> {
+    if (!isNil(storage)) {
+        return storage
     }
     const { data } = await tryCatch(() => databaseConnection().query(
-        'SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = $1) AS installed',
-        ['vector'],
+        'SELECT udt_name FROM information_schema.columns WHERE table_name = $1 AND column_name = $2',
+        ['knowledge_base_chunk', 'embedding'],
     ))
-    extensionInstalled = data?.[0]?.installed === true
-    return extensionInstalled
+    const udtName: unknown = data?.[0]?.udt_name
+    storage = udtName === 'vector' ? EmbeddingStorage.VECTOR : udtName === '_float4' ? EmbeddingStorage.REAL_ARRAY : null
+    return storage
 }
 
 export const knowledgeBaseSchema = {
-    isVectorExtensionInstalled,
+    embeddingStorage,
+
+    async isAvailable(): Promise<boolean> {
+        const current = await embeddingStorage()
+        return current === EmbeddingStorage.VECTOR || (current === EmbeddingStorage.REAL_ARRAY && !isNil(system.get(AppSystemProp.QDRANT_URL)))
+    },
+
+    embeddingLiteral({ embedding, storage: target }: { embedding: number[], storage: EmbeddingStorage }): string {
+        return target === EmbeddingStorage.VECTOR ? `[${embedding.join(',')}]` : `{${embedding.join(',')}}`
+    },
 
     async ensure(log: FastifyBaseLogger): Promise<void> {
         const { error } = await tryCatch(() => transaction(async (entityManager) => {
             const installed = await entityManager.query('SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = $1) AS installed', ['vector'])
-            if (installed[0]?.installed !== true) {
-                const available = await entityManager.query('SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = $1) AS available', ['vector'])
-                if (available[0]?.available !== true) {
-                    return
-                }
+            const available = installed[0]?.installed === true || (await entityManager.query('SELECT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = $1) AS available', ['vector']))[0]?.available === true
+            if (!available && isNil(system.get(AppSystemProp.QDRANT_URL))) {
+                return
+            }
+            if (available && installed[0]?.installed !== true) {
                 await entityManager.query('CREATE EXTENSION IF NOT EXISTS "vector"')
             }
+            const embeddingType = available ? 'vector(768)' : 'real[]'
             await entityManager.query(`
                 CREATE TABLE IF NOT EXISTS "knowledge_base_chunk" (
                     "id" character varying(21) NOT NULL,
@@ -47,7 +55,7 @@ export const knowledgeBaseSchema = {
                     "knowledgeBaseFileId" character varying(21) NOT NULL,
                     "content" text NOT NULL,
                     "chunkIndex" integer NOT NULL,
-                    "embedding" vector(768),
+                    "embedding" ${embeddingType},
                     "embeddedWith" character varying,
                     "metadata" jsonb,
                     CONSTRAINT "pk_knowledge_base_chunk" PRIMARY KEY ("id"),
@@ -56,12 +64,18 @@ export const knowledgeBaseSchema = {
             `)
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_project_file" ON "knowledge_base_chunk" ("projectId", "knowledgeBaseFileId")')
             await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_content_fts" ON "knowledge_base_chunk" USING gin (to_tsvector(\'simple\', "content"))')
-            if (!isPGlite) {
+            if (available && !isPGlite) {
                 await entityManager.query('CREATE INDEX IF NOT EXISTS "idx_kb_chunk_embedding" ON "knowledge_base_chunk" USING hnsw ("embedding" vector_cosine_ops)')
             }
         }))
+        storage = null
         if (error) {
             log.warn(`[knowledgeBaseSchema] pgvector setup skipped — knowledge base disabled: ${error.message}`)
         }
     },
+}
+
+export enum EmbeddingStorage {
+    VECTOR = 'VECTOR',
+    REAL_ARRAY = 'REAL_ARRAY',
 }

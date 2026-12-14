@@ -11,7 +11,7 @@ import { knowledgeBaseService } from './knowledge-base.service'
 export const knowledgeBaseReembedJob = (log: FastifyBaseLogger) => ({
     register(): void {
         systemJobHandlers.registerJobHandler(SystemJobName.KNOWLEDGE_BASE_REEMBED, async ({ platformId }) => {
-            if (!await knowledgeBaseSchema.isVectorExtensionInstalled()) {
+            if (!await knowledgeBaseSchema.isAvailable()) {
                 return
             }
             await distributedLock(log).runExclusive({
@@ -34,7 +34,7 @@ export const knowledgeBaseReembedJob = (log: FastifyBaseLogger) => ({
     },
 
     async adoptUnstampedChunks(): Promise<void> {
-        if (!await knowledgeBaseSchema.isVectorExtensionInstalled()) {
+        if (!await knowledgeBaseSchema.isAvailable()) {
             return
         }
         const platforms: { platformId: string }[] = await databaseConnection().query(
