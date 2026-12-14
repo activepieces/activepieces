@@ -25,7 +25,7 @@ export const processInputText = createAction({
     model: Property.StaticDropdown({
       displayName: 'Model',
       description:
-        'The model family the chatbot uses for this answer. Denser.ai maps older versioned names to the matching family, and runs Claude for unknown values.',
+        "The model family for this answer. Leave empty to use the chatbot's own model. The versioned names are kept for steps saved before.",
       required: false,
       options: {
         options: [
@@ -41,7 +41,6 @@ export const processInputText = createAction({
           { label: 'claude-3-7-sonnet', value: 'claude-3-7-sonnet' },
         ],
       },
-      defaultValue: 'gpt-4o-mini',
     }),
     citation: Property.Checkbox({
       displayName: 'Citations',

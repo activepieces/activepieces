@@ -43,9 +43,9 @@ describe('list_conversations', () => {
 });
 
 describe('processInputText', () => {
-  it('keeps every old model value and fixes the default', () => {
+  it('keeps every old model value and leaves the model to the chatbot by default', () => {
     const model = processInputText.props['model'];
-    expect(model.defaultValue).toBe('gpt-4o-mini');
+    expect(model.defaultValue).toBeUndefined();
     const values = 'options' in model && model.options && 'options' in model.options ? model.options.options.map((o) => o.value) : [];
     for (const v of ['gpt-3.5', 'gpt-4o-mini', 'gpt-4', 'gpt-4o', 'claude-3-5-sonnet', 'claude-3-5-haiku', 'claude-3-7-sonnet', 'claude', 'gpt', 'gemini']) {
       expect(values).toContain(v);
