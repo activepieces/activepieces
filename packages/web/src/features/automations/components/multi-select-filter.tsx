@@ -41,7 +41,7 @@ export const MultiSelectFilter = ({
 }: MultiSelectFilterProps) => {
   const [open, setOpen] = useState(false);
   const [search, setSearchState] = useState('');
-  const [selectedAtOpen, setSelectedAtOpen] = useState<string[]>([]);
+  const [selectedAtOpen, setSelectedAtOpen] = useState<FilterOption[]>([]);
   const setSearch = (value: string) => {
     setSearchState(value);
     serverSearch?.onSearchChange(value);
@@ -73,10 +73,7 @@ export const MultiSelectFilter = ({
     ? [
         ...(search
           ? []
-          : selectedAtOpen.flatMap((value) => {
-              const option = findOption(value);
-              return option ? [option] : [];
-            })),
+          : selectedAtOpen.map((option) => findOption(option.value) ?? option)),
         ...serverSearch.pinnedOptions,
       ].filter(
         (option, index, all) =>
@@ -106,7 +103,14 @@ export const MultiSelectFilter = ({
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
-        if (v) setSelectedAtOpen(selectedValues);
+        if (v) {
+          setSelectedAtOpen(
+            selectedValues.flatMap((value) => {
+              const option = findOption(value);
+              return option ? [option] : [];
+            }),
+          );
+        }
         if (!v) setSearch('');
       }}
     >

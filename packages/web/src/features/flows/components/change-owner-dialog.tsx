@@ -84,7 +84,6 @@ const ChangeOwnerDialog = ({
     onSuccess: () => {
       onOwnerChange();
       setIsDialogOpened(false);
-      setPickedOwner(null);
       toast.success(t('Flow owner has been updated'));
     },
   });
