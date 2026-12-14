@@ -17,6 +17,8 @@ import { flowHooks } from '@/features/flows';
 import { pieceSelectorUtils } from '@/features/pieces';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 
+import { useRevealStep } from '../use-reveal-step';
+
 import { AboveTriggerButton } from './above-trigger-button';
 
 const TestFlowWidget = () => {
@@ -38,6 +40,7 @@ const TestFlowWidget = () => {
     state.startTestRunSubscription,
   ]);
   const builderStore = useBuilderStore();
+  const revealStep = useRevealStep();
 
   const { checkAccess } = useAuthorization();
   const userHasPermissionToRun = checkAccess(Permission.WRITE_RUN);
@@ -72,7 +75,13 @@ const TestFlowWidget = () => {
               response.step.path,
               response.step.output,
             );
-        setRun({ ...response.flowRun, startTime, steps }, flowVersion);
+        const failedStep = setRun(
+          { ...response.flowRun, startTime, steps },
+          flowVersion,
+        );
+        if (failedStep) {
+          revealStep({ stepName: failedStep, animate: true });
+        }
       },
     });
 

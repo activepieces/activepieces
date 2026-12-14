@@ -20,6 +20,7 @@ import { io } from 'socket.io-client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BuilderStore, createBuilderStore } from '@/app/builder/builder-hooks';
+import { RightSideBarType } from '@/app/builder/types';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
@@ -28,10 +29,27 @@ describe('live test run', () => {
     const store = createStore();
     store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
 
-    store.getState().setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+    const focused = store
+      .getState()
+      .setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
 
+    expect(focused).toBe('email');
     expect(store.getState().loopsIndexes.loop).toBe(0);
     expect(store.getState().selectedStep).toBe('email');
+  });
+
+  it('leaves the Runs panel open when the run finishes', () => {
+    const store = createStore();
+    store.getState().setRun(run(FlowRunStatus.RUNNING, 2), flow.version);
+    store.setState({ rightSidebar: RightSideBarType.RUNS });
+
+    const focused = store
+      .getState()
+      .setRun(run(FlowRunStatus.SUCCEEDED, 3), flow.version);
+
+    expect(focused).toBeNull();
+    expect(store.getState().loopsIndexes.loop).toBe(0);
+    expect(store.getState().rightSidebar).toBe(RightSideBarType.RUNS);
   });
 
   it('keeps the iteration the user picked during the run', () => {
