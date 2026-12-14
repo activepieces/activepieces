@@ -65,11 +65,16 @@ function wrapper({ children }: React.PropsWithChildren) {
   );
 }
 
-function renderSimulateTrigger() {
+function renderSimulateTrigger(errorMessage?: string) {
   const setErrorMessage = vi.fn();
   const onSuccess = vi.fn();
   const { result } = renderHook(
-    () => testStepHooks.useSimulateTrigger({ setErrorMessage, onSuccess }),
+    () =>
+      testStepHooks.useSimulateTrigger({
+        errorMessage,
+        setErrorMessage,
+        onSuccess,
+      }),
     { wrapper },
   );
   return { result, setErrorMessage, onSuccess };
@@ -114,19 +119,21 @@ describe('testStepHooks.useSimulateTrigger', () => {
       stepName: 'trigger',
       output: { hello: 'world' },
     });
-    expect(setErrorMessage).not.toHaveBeenCalled();
+    expect(setErrorMessage).toHaveBeenLastCalledWith(undefined);
   });
 
   it('keeps the earlier result when the user cancels', async () => {
     listMock.mockResolvedValue({ data: [{ id: 'old-event', payload: {} }] });
     const abortController = new AbortController();
     abortController.abort();
-    const { result, setErrorMessage, onSuccess } = renderSimulateTrigger();
+    const { result, setErrorMessage, onSuccess } =
+      renderSimulateTrigger('earlier error');
 
     act(() => result.current.mutate(abortController.signal));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(setErrorMessage).not.toHaveBeenCalled();
+    expect(setErrorMessage).toHaveBeenNthCalledWith(1, undefined);
+    expect(setErrorMessage).toHaveBeenLastCalledWith('earlier error');
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
@@ -138,13 +145,36 @@ describe('testStepHooks.useSimulateTrigger', () => {
         abortController.abort();
       }
     });
-    const { result, setErrorMessage, onSuccess } = renderSimulateTrigger();
+    const { result, setErrorMessage, onSuccess } =
+      renderSimulateTrigger('earlier error');
 
     act(() => result.current.mutate(abortController.signal));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(waitMock).toHaveBeenCalledTimes(1000);
-    expect(setErrorMessage).not.toHaveBeenCalled();
+    expect(setErrorMessage).toHaveBeenNthCalledWith(1, undefined);
+    expect(setErrorMessage).toHaveBeenLastCalledWith('earlier error');
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe('testStepHooks.usePollTrigger', () => {
+  it('clears the earlier error when the poll returns no events', async () => {
+    testMock.mockReset();
+    updateSampleDataMock.mockReset();
+    testMock.mockResolvedValue({ data: [] });
+    const setErrorMessage = vi.fn();
+    const onSuccess = vi.fn();
+    const { result } = renderHook(
+      () => testStepHooks.usePollTrigger({ setErrorMessage, onSuccess }),
+      { wrapper },
+    );
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(setErrorMessage).toHaveBeenCalledTimes(1);
+    expect(setErrorMessage).toHaveBeenCalledWith(undefined);
+    expect(updateSampleDataMock).not.toHaveBeenCalled();
   });
 });

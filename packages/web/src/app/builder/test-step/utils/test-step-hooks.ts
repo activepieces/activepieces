@@ -30,9 +30,11 @@ import { testStepUtils } from './test-step-utils';
 
 export const testStepHooks = {
   useSimulateTrigger: ({
+    errorMessage,
     setErrorMessage,
     onSuccess,
   }: {
+    errorMessage: string | undefined;
     setErrorMessage: ((msg: string | undefined) => void) | undefined;
     onSuccess: () => void;
   }) => {
@@ -43,6 +45,8 @@ export const testStepHooks = {
 
     return useMutation<TriggerEventWithPayload[], Error, AbortSignal>({
       mutationFn: async (abortSignal: AbortSignal) => {
+        const previousErrorMessage = errorMessage;
+        setErrorMessage?.(undefined);
         const ids = (
           await triggerEventsApi.list({
             projectId: authenticationSession.getProjectId()!,
@@ -60,6 +64,7 @@ export const testStepHooks = {
         let attempt = 0;
         while (attempt < 1000) {
           if (abortSignal.aborted) {
+            setErrorMessage?.(previousErrorMessage);
             return [];
           }
           const newData = await triggerEventsApi.list({
@@ -82,6 +87,7 @@ export const testStepHooks = {
           attempt++;
         }
         if (abortSignal.aborted) {
+          setErrorMessage?.(previousErrorMessage);
           return [];
         }
         throw new Error('No sample data received');
@@ -136,6 +142,7 @@ export const testStepHooks = {
 
     return useMutation<TriggerEventWithPayload[], Error, void>({
       mutationFn: async () => {
+        setErrorMessage(undefined);
         const { data } = await triggerEventsApi.test({
           projectId: authenticationSession.getProjectId()!,
           flowId,

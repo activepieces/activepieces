@@ -117,7 +117,7 @@ export const TestSampleDataViewer = React.memo(
         ? consoleLogs
         : outputData;
 
-    const showAgentView = isRunAgent(currentStep) && !errorMessage;
+    const showAgentView = isRunAgent(currentStep) && isNil(errorMessage);
     const friendlyError =
       !isTesting && !showAgentView && activeTab === 'Output'
         ? tryParseFriendlyPieceError(errorMessage)
@@ -156,7 +156,7 @@ export const TestSampleDataViewer = React.memo(
                 explanationContext={explanationContext}
                 pieceDisplayName={pieceDisplayName}
               />
-            ) : activeTab === 'Output' && !errorMessage ? (
+            ) : activeTab === 'Output' && isNil(errorMessage) ? (
               <div className="flex flex-col gap-3">
                 {currentStep?.type === FlowActionType.AI_ROUTER && (
                   <AiRouterRoutes output={outputData} input={sampleDataInput} />

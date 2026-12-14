@@ -195,7 +195,8 @@ const TriggerCTAButton = ({
 }: TriggerCTAButtonProps) => {
   const runner = useTriggerTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
-  const { isValid: stepIsValid, isTestDue } = useStepTestStatus(stepName);
+  const { isTestDue } = useStepTestStatus(stepName);
+  const stepIsValid = runner?.isValid ?? false;
   useConfigureStepShortcutToast(stepIsValid || runnerBusy);
 
   const fireTest = () => {

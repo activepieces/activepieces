@@ -149,6 +149,7 @@ const TriggerTestRunnerProvider = ({
     isPending: isSimulating,
     reset: resetSimulation,
   } = testStepHooks.useSimulateTrigger({
+    errorMessage,
     setErrorMessage,
     onSuccess: async () => {
       await onTestSuccess();
