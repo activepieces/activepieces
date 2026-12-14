@@ -219,6 +219,21 @@ describe('Tables v2 routes', () => {
             expect(hexColour.statusCode).toBe(StatusCodes.BAD_REQUEST)
         })
 
+        it('keeps an option colour that an update leaves out, and clears it on null', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open'] } }, { query })
+            const coloured = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'Open', color: ColorName.RED }] }, { query })
+            const [open] = coloured.json().options
+
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'Opened' }, { value: 'Closed' }] }, { query })
+            const cleared = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'Opened', color: null }] }, { query })
+
+            expect(renamed.json().options).toEqual([{ id: open.id, value: 'Opened', color: ColorName.RED }, { id: expect.any(String), value: 'Closed', color: null }])
+            expect(cleared.json().options).toEqual([{ id: open.id, value: 'Opened', color: null }])
+        })
+
         it('refuses a type that is not the Field\'s own, and an option id from another Field', async () => {
             const ctx = await createTestContext(app!)
             const query = { projectId: ctx.project.id }

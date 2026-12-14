@@ -59,7 +59,12 @@ async function replaceOptions({ manager, fieldId, options }: ReplaceOptionsParam
     if (removedIds.length > 0) {
         await optionRepo(manager).update({ fieldId, id: In(removedIds) }, { deleted: () => 'now()' })
     }
-    const positioned = options.map((option, position) => ({ ...option, position, color: option.color ?? null }))
+    const storedColorById = new Map<string | undefined, ColorName | null | undefined>(all.map((option) => [option.id, option.color]))
+    const positioned = options.map((option, position) => ({
+        ...option,
+        position,
+        color: option.color === undefined ? storedColorById.get(option.id) ?? null : option.color,
+    }))
     const kept = positioned.flatMap((option) => isStored(option) && !isNil(option.id) ? [{ ...option, id: option.id }] : [])
     if (kept.length > 0) {
         await optionRepo(manager).query(
