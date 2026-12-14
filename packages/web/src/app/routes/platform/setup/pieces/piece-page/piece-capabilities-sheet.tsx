@@ -27,39 +27,6 @@ import { PieceIcon } from '@/features/pieces';
 import { ACTION_CLASSIFICATION_BADGES } from '@/features/pieces/utils/action-classification';
 import { cn } from '@/lib/utils';
 
-export function pieceCapabilityCounts(
-  piece: PieceMetadataModel,
-): CapabilityCounts {
-  const actions = Object.values(piece.actions);
-  return {
-    triggers: Object.keys(piece.triggers).length,
-    actions: actions.filter(isHumanAction).length,
-    aiActions: actions.filter(isAiAction).length,
-  };
-}
-
-export function formatCapabilityCounts(counts: CapabilityCounts): string {
-  return [
-    counts.triggers > 0
-      ? t('{count, plural, one {# trigger} other {# triggers}}', {
-          count: counts.triggers,
-        })
-      : null,
-    counts.actions > 0
-      ? t('{count, plural, one {# action} other {# actions}}', {
-          count: counts.actions,
-        })
-      : null,
-    counts.aiActions > 0
-      ? t('{count, plural, one {# AI action} other {# AI actions}}', {
-          count: counts.aiActions,
-        })
-      : null,
-  ]
-    .filter((part): part is string => part !== null)
-    .join(' · ');
-}
-
 export const PieceCapabilitiesSheet = ({
   piece,
   open,
@@ -94,7 +61,7 @@ export const PieceCapabilitiesSheet = ({
             </SheetDescription>
           </div>
         </SheetHeader>
-        <CapabilitiesBody key={open ? 'open' : 'closed'} piece={piece} />
+        <CapabilitiesBody piece={piece} />
       </SheetContent>
     </Sheet>
   );
@@ -239,14 +206,21 @@ function CapabilityRow({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 px-5 py-3',
+        'flex items-start gap-3 px-5 py-3',
         hasBorder && 'border-b',
       )}
     >
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 flex flex-col gap-0.5">
         <TextWithTooltip tooltipMessage={item.displayName}>
           <p className="truncate text-sm">{item.displayName}</p>
         </TextWithTooltip>
+        {item.description && (
+          <TextWithTooltip tooltipMessage={item.description}>
+            <p className="line-clamp-2 text-xs text-gray-11">
+              {item.description}
+            </p>
+          </TextWithTooltip>
+        )}
       </div>
       {showClassification && (
         <Badge
@@ -288,6 +262,42 @@ function matchesQuery({
   );
 }
 
+function countCapabilities(piece: PieceMetadataModel): CapabilityCounts {
+  const actions = Object.values(piece.actions);
+  return {
+    triggers: Object.keys(piece.triggers).length,
+    actions: actions.filter(isHumanAction).length,
+    aiActions: actions.filter(isAiAction).length,
+  };
+}
+
+function formatCounts(counts: CapabilityCounts): string {
+  return [
+    counts.triggers > 0
+      ? t('{count, plural, one {# trigger} other {# triggers}}', {
+          count: counts.triggers,
+        })
+      : null,
+    counts.actions > 0
+      ? t('{count, plural, one {# action} other {# actions}}', {
+          count: counts.actions,
+        })
+      : null,
+    counts.aiActions > 0
+      ? t('{count, plural, one {# AI action} other {# AI actions}}', {
+          count: counts.aiActions,
+        })
+      : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' · ');
+}
+
+export const pieceCapabilityUtils = {
+  countCapabilities,
+  formatCounts,
+};
+
 type CapabilityGroup = {
   id: 'triggers' | 'actions' | 'ai-actions';
   title: string;
@@ -296,7 +306,7 @@ type CapabilityGroup = {
   showClassification: boolean;
 };
 
-export type CapabilityCounts = {
+type CapabilityCounts = {
   triggers: number;
   actions: number;
   aiActions: number;

@@ -1,7 +1,7 @@
 import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import {
-  AppConnectionScope,
   AppConnectionStatus,
+  PieceConnectionCount,
   PlatformAppConnectionsListItem,
 } from '@activepieces/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,26 +12,25 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { AdminSection, SettingsPanel, StatusDot } from '@/app/components/admin';
 import { CreateOrEditConnectionDialog } from '@/app/connections/create-edit-connection-dialog';
+import { globalConnectionAccessUtils } from '@/app/connections/global-connection-access-fields';
 import { ReconnectPlatformConnectionDialog } from '@/app/routes/platform/connections/connection-dialogs';
 import { connectionLabels } from '@/app/routes/platform/connections/connection-labels';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { platformAppConnectionsApi } from '@/features/platform-admin/api/platform-app-connections-api';
-import { projectHooks } from '@/features/projects';
+import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { connectionHealthUtils } from '@/lib/statuses';
 
-import { piecesV5Keys } from '../pieces-v5-api';
+import { piecesV5Keys, piecesV5Queries } from '../pieces-v5-api';
 
 import { PiecePageAddRow, PiecePageRow } from './piece-page-rows';
 
 export function PieceConnectionsSection({
   piece,
-  total,
 }: {
   piece: PieceMetadataModel;
-  total: number | undefined;
 }) {
   const { platform } = platformHooks.useCurrentPlatform();
   const navigate = useNavigate();
@@ -39,18 +38,31 @@ export function PieceConnectionsSection({
   const [createOpen, setCreateOpen] = useState(false);
   const [reconnecting, setReconnecting] =
     useState<PlatformAppConnectionsListItem | null>(null);
-  const { data: platformsData } = projectHooks.useProjectsForPlatforms();
-  const platformProjectCount = platformsData?.find(
-    (entry) => entry.platformId === platform.id,
-  )?.projects.length;
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['platform-app-connections', 'piece-page', piece.name],
-    queryFn: () => fetchTopConnections(piece.name),
+  const { data: projects } = projectCollectionUtils.useAll();
+  const teamProjectIds = globalConnectionAccessUtils.teamProjectIds(
+    projects ?? [],
+  );
+  const countsQuery = piecesV5Queries.useConnectionCounts();
+  const counts = countsQuery.isSuccess
+    ? countsQuery.data.get(piece.name) ?? emptyCount(piece.name)
+    : undefined;
+  const includeErrors = counts === undefined || counts.errorCount > 0;
+  const topConnectionsQuery = useQuery({
+    queryKey: piecesV5Keys.topConnections({
+      pieceName: piece.name,
+      includeErrors,
+    }),
+    queryFn: () =>
+      fetchTopConnections({ pieceName: piece.name, includeErrors }),
+    enabled: !countsQuery.isPending && counts?.total !== 0,
   });
+  const { data, isError, refetch } = topConnectionsQuery;
+  const isLoading = countsQuery.isPending || topConnectionsQuery.isLoading;
   const connectionsLink = `/platform/connections?pieceName=${encodeURIComponent(
     piece.name,
   )}`;
   const shown = data?.connections ?? [];
+  const total = counts?.total;
   const hasMore = total !== undefined ? total > shown.length : data?.hasMore;
 
   return (
@@ -77,7 +89,7 @@ export function PieceConnectionsSection({
             <PiecePageRow
               key={connection.id}
               title={<span className="truncate">{connection.displayName}</span>}
-              meta={connectionMeta({ connection, platformProjectCount })}
+              meta={connectionMeta({ connection, teamProjectIds })}
               onClick={() => navigate(connectionLink(connection))}
               action={
                 connection.status === AppConnectionStatus.ERROR && (
@@ -131,9 +143,6 @@ export function PieceConnectionsSection({
             queryClient
               .invalidateQueries({ queryKey: ['platform-app-connections'] })
               .catch(() => undefined);
-            queryClient
-              .invalidateQueries({ queryKey: piecesV5Keys.connectionCounts })
-              .catch(() => undefined);
           }}
         />
       )}
@@ -149,9 +158,6 @@ export function PieceConnectionsSection({
               queryClient
                 .invalidateQueries({ queryKey: ['platform-app-connections'] })
                 .catch(() => undefined);
-              queryClient
-                .invalidateQueries({ queryKey: piecesV5Keys.connectionCounts })
-                .catch(() => undefined);
             }
           }}
         />
@@ -160,22 +166,39 @@ export function PieceConnectionsSection({
   );
 }
 
-async function fetchTopConnections(pieceName: string) {
+async function fetchTopConnections({
+  pieceName,
+  includeErrors,
+}: {
+  pieceName: string;
+  includeErrors: boolean;
+}) {
   const [errors, latest] = await Promise.all([
+    includeErrors
+      ? platformAppConnectionsApi.list({
+          pieceName: [pieceName],
+          status: [AppConnectionStatus.ERROR],
+          limit: TOP_CONNECTIONS_LIMIT,
+        })
+      : null,
     platformAppConnectionsApi.list({
       pieceName: [pieceName],
-      status: [AppConnectionStatus.ERROR],
-      limit: 2,
+      limit: TOP_CONNECTIONS_LIMIT,
     }),
-    platformAppConnectionsApi.list({ pieceName: [pieceName], limit: 2 }),
   ]);
+  const errorConnections = errors?.data ?? [];
   const merged = [
-    ...errors.data,
+    ...errorConnections,
     ...latest.data.filter(
-      (connection) => !errors.data.some((error) => error.id === connection.id),
+      (connection) =>
+        !errorConnections.some((error) => error.id === connection.id),
     ),
-  ].slice(0, 2);
+  ].slice(0, TOP_CONNECTIONS_LIMIT);
   return { connections: merged, hasMore: latest.next !== null };
+}
+
+function emptyCount(pieceName: string): PieceConnectionCount {
+  return { pieceName, total: 0, errorCount: 0 };
 }
 
 function connectionLink(connection: PlatformAppConnectionsListItem) {
@@ -191,21 +214,20 @@ function connectionLink(connection: PlatformAppConnectionsListItem) {
 
 function connectionMeta({
   connection,
-  platformProjectCount,
+  teamProjectIds,
 }: {
   connection: PlatformAppConnectionsListItem;
-  platformProjectCount: number | undefined;
+  teamProjectIds: string[];
 }): string {
   const flows = t('{count, plural, one {# flow} other {# flows}}', {
     count: connection.flowIds?.length ?? 0,
   });
-  if (connection.scope === AppConnectionScope.PLATFORM) {
-    const count = connection.projects.length;
-    const where =
-      count > 0 && count === platformProjectCount
-        ? t('All projects')
-        : t('{count, plural, one {# project} other {# projects}}', { count });
-    return [t('Global'), where, flows].join(' · ');
+  if (connectionLabels.isGlobal(connection)) {
+    return [
+      t('Global'),
+      globalScopeLabel({ connection, teamProjectIds }),
+      flows,
+    ].join(' · ');
   }
   return [
     t('Project'),
@@ -216,3 +238,26 @@ function connectionMeta({
     .filter((part) => part)
     .join(' · ');
 }
+
+function globalScopeLabel({
+  connection,
+  teamProjectIds,
+}: {
+  connection: PlatformAppConnectionsListItem;
+  teamProjectIds: string[];
+}): string {
+  const count = connection.projects.length;
+  if (count === 0) {
+    return t('No projects');
+  }
+  const sharedWithAll = globalConnectionAccessUtils.isSharedWithAllProjects({
+    projectIds: connection.projectIds,
+    preSelectForNewProjects: connection.preSelectForNewProjects ?? false,
+    allProjectIds: teamProjectIds,
+  });
+  return sharedWithAll
+    ? t('All projects')
+    : t('{count, plural, one {# project} other {# projects}}', { count });
+}
+
+const TOP_CONNECTIONS_LIMIT = 2;

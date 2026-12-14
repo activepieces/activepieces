@@ -20,6 +20,19 @@ export const piecesV5Api = {
 
 export const piecesV5Keys = {
   connectionCounts: ['platform-app-connections', 'piece-counts'] as const,
+  topConnections: ({
+    pieceName,
+    includeErrors,
+  }: {
+    pieceName: string;
+    includeErrors: boolean;
+  }) =>
+    [
+      'platform-app-connections',
+      'piece-page',
+      pieceName,
+      { includeErrors },
+    ] as const,
   allPieceSets: ['piece-sets', 'all'] as const,
 };
 
