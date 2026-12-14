@@ -368,6 +368,7 @@ const systemPropValidators: Record<SystemProp, EnvValidator> = {
     // Knowledge base
     [AppSystemProp.QDRANT_URL]: urlValidator,
     [AppSystemProp.QDRANT_API_KEY]: stringValidator,
+    [AppSystemProp.QDRANT_SCALAR_QUANTIZATION]: booleanValidator,
     [AppSystemProp.KNOWLEDGE_BASE_CHUNK_SIZE]: envValidators.integer({ min: 200, max: 20_000 }),
     [AppSystemProp.KNOWLEDGE_BASE_CHUNK_OVERLAP]: envValidators.integer({ min: 0, max: 10_000 }),
     [AppSystemProp.KNOWLEDGE_BASE_EMBEDDING_DIMENSIONS]: envValidators.integer({ min: 64, max: 4096 }),

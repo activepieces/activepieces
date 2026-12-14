@@ -7,6 +7,7 @@ const mockDbQuery = vi.fn()
 const mockEntityQuery = vi.fn()
 const mockPgvectorSearch = vi.fn()
 const mockEmbeddingStorage = vi.fn()
+const mockQuantization = vi.fn()
 
 const rejectionInterceptors: ((error: unknown) => unknown)[] = []
 
@@ -46,6 +47,7 @@ vi.mock('../../../../src/app/helper/system/system', () => ({
         get: () => undefined,
         getOrThrow: () => 'http://qdrant:6333',
         getNumber: () => null,
+        getBoolean: () => mockQuantization(),
         globalLogger: () => silentLog(),
     },
 }))
@@ -103,6 +105,8 @@ beforeEach(() => {
     mockPgvectorSearch.mockReset()
     mockEmbeddingStorage.mockReset()
     mockEmbeddingStorage.mockResolvedValue('VECTOR')
+    mockQuantization.mockReset()
+    mockQuantization.mockReturnValue(undefined)
     responses.set(`GET ${COLLECTION}/exists`, { result: { exists: true } })
     responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true } } } })
 })
@@ -308,6 +312,49 @@ describe('qdrantKnowledgeBaseIndex.ensure', () => {
 
         await expect(index.ensure(silentLog())).resolves.toBeUndefined()
         expect(requestsTo('/index')).toHaveLength(2)
+    })
+
+    it('rescores quantized searches against the original vectors when quantization is enabled', async () => {
+        mockQuantization.mockReturnValue(true)
+        responses.set(`POST ${COLLECTION}/points/query`, { result: { points: [] } })
+        const index = await loadFilledIndex()
+
+        await index.search({ projectId: 'project-1', knowledgeBaseFileIds: ['file-1'], queryEmbedding: [0.1], limit: 3 })
+
+        const [query] = requestsTo('/points/query')
+        expect(query.body).toMatchObject({ params: { quantization: { rescore: true, oversampling: 2 } } })
+    })
+
+    it('sends the quantization config when the collection is created', async () => {
+        mockQuantization.mockReturnValue(true)
+        responses.set(`GET ${COLLECTION}/exists`, { result: { exists: false } })
+        const index = await loadIndex()
+
+        await index.ensure(silentLog())
+
+        expect(requestsTo('').find((request) => request.method === 'PUT' && request.url === COLLECTION)?.body).toEqual({
+            vectors: { size: 768, distance: 'Cosine' },
+            quantization_config: { scalar: { type: 'int8', quantile: 0.99, always_ram: true } },
+        })
+    })
+
+    it('turns quantization on for an existing collection, and off again when it is disabled', async () => {
+        mockQuantization.mockReturnValue(true)
+        const enabling = await loadIndex()
+        await enabling.ensure(silentLog())
+        expect(requestsTo('').filter((request) => request.method === 'PATCH').map((request) => request.body)).toEqual([
+            { quantization_config: { scalar: { type: 'int8', quantile: 0.99, always_ram: true } } },
+        ])
+
+        vi.resetModules()
+        requests.length = 0
+        mockQuantization.mockReturnValue(false)
+        responses.set(`GET ${COLLECTION}`, { result: { config: { metadata: { backfilled: true }, quantization_config: { scalar: { type: 'int8' } } } } })
+        const disabling = await loadIndex()
+        await disabling.ensure(silentLog())
+        expect(requestsTo('').filter((request) => request.method === 'PATCH').map((request) => request.body)).toEqual([
+            { quantization_config: 'Disabled' },
+        ])
     })
 
     it('skips the copy when the collection was already filled', async () => {

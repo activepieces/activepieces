@@ -73,14 +73,35 @@ function ensureCollection(): Promise<void> {
 
 async function prepareCollection(): Promise<void> {
     const { data } = await qdrant().get<QdrantResponse<{ exists: boolean }>>(`/collections/${collectionName()}/exists`)
-    if (!data.result.exists) {
-        const { error } = await tryCatch(() => qdrant().put(`/collections/${collectionName()}`, { vectors: { size: knowledgeBaseSchema.embeddingDimensions(), distance: 'Cosine' } }))
+    if (data.result.exists) {
+        await syncQuantization()
+    }
+    else {
+        const { error } = await tryCatch(() => qdrant().put(`/collections/${collectionName()}`, {
+            vectors: { size: knowledgeBaseSchema.embeddingDimensions(), distance: 'Cosine' },
+            ...(isScalarQuantizationEnabled() ? { quantization_config: SCALAR_QUANTIZATION_CONFIG } : {}),
+        }))
         if (!isNil(error) && !(isAxiosError(error) && error.response?.status === CONFLICT)) {
             throw error
         }
     }
     await qdrant().put(`/collections/${collectionName()}/index?wait=true`, { field_name: 'projectId', field_schema: { type: 'keyword', is_tenant: true } })
     await qdrant().put(`/collections/${collectionName()}/index?wait=true`, { field_name: 'knowledgeBaseFileId', field_schema: 'keyword' })
+}
+
+async function syncQuantization(): Promise<void> {
+    const { data } = await qdrant().get<QdrantResponse<{ config: { quantization_config?: unknown } }>>(`/collections/${collectionName()}`)
+    const quantized = !isNil(data.result.config.quantization_config)
+    if (quantized === isScalarQuantizationEnabled()) {
+        return
+    }
+    await qdrant().patch(`/collections/${collectionName()}`, {
+        quantization_config: isScalarQuantizationEnabled() ? SCALAR_QUANTIZATION_CONFIG : 'Disabled',
+    })
+}
+
+function isScalarQuantizationEnabled(): boolean {
+    return system.getBoolean(AppSystemProp.QDRANT_SCALAR_QUANTIZATION) === true
 }
 
 async function isBackfilled(): Promise<boolean> {
@@ -245,6 +266,7 @@ export const qdrantKnowledgeBaseIndex: KnowledgeBaseVectorIndex = {
             filter: { must: [...filter.must, ...embeddedWithFilter(embeddedWith), ...metadataConditions(metadataFilter)] },
             limit,
             with_payload: ['chunkId'],
+            ...(isScalarQuantizationEnabled() ? { params: { quantization: { rescore: true, oversampling: QUANTIZATION_OVERSAMPLING } } } : {}),
         })
         const hits = data.result.points.flatMap((point) => isNil(point.payload?.chunkId) ? [] : [{ chunkId: point.payload.chunkId, score: point.score }])
         if (hits.length === 0) {
@@ -273,6 +295,8 @@ const BACKFILL_RETRY_INTERVAL_MS = 60_000
 const REFRESH_LOCK_TIMEOUT_SECONDS = 120
 const REFRESH_GRACE_SECONDS = 30
 const REFRESH_BATCH_SIZE = 500
+const QUANTIZATION_OVERSAMPLING = 2
+const SCALAR_QUANTIZATION_CONFIG = { scalar: { type: 'int8', quantile: 0.99, always_ram: true } }
 
 type QdrantResponse<T> = {
     result: T
