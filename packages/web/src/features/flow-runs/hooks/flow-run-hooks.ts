@@ -31,7 +31,10 @@ import { t } from 'i18next';
 import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 
-import { getDefaultRange } from '@/components/custom/date-time-picker-range';
+import {
+  getDefaultRange,
+  PresetKey,
+} from '@/components/custom/date-time-picker-range';
 import { internalErrorToast } from '@/components/ui/sonner';
 import { billingDialogHooks } from '@/features/billing';
 import { flowsApi } from '@/features/flows/api/flows-api';
@@ -239,13 +242,14 @@ export const flowRunQueries = {
       },
     });
   },
-  useRunStats: () => {
-    const projectId = authenticationSession.getProjectId()!;
-
-    const { data, isLoading, dataUpdatedAt, refetch } = useQuery({
-      queryKey: ['flow-run-count-by-status', projectId],
+  useRunStats: ({
+    projectId = authenticationSession.getProjectId()!,
+    preset = DEFAULT_DATE_PRESET,
+  }: { projectId?: string; preset?: PresetKey } = {}) => {
+    const { data, isLoading, isError, dataUpdatedAt, refetch } = useQuery({
+      queryKey: ['flow-run-count-by-status', projectId, preset],
       queryFn: () => {
-        const range = getDefaultRange(DEFAULT_DATE_PRESET);
+        const range = getDefaultRange(preset);
         return flowRunsApi.countByStatus({
           projectId,
           createdAfter: range.from.toISOString(),
@@ -261,7 +265,7 @@ export const flowRunQueries = {
       [categories],
     );
 
-    return { categories, total, isLoading, dataUpdatedAt, refetch };
+    return { categories, total, isLoading, isError, dataUpdatedAt, refetch };
   },
   useMayProcessInBatches: ({
     runs,

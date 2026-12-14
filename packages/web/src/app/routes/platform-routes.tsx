@@ -146,8 +146,8 @@ export const platformRoutes = [
       </PlatformAdminGuard>
     ),
   },
-  {
-    path: '/platform/projects/:projectId/*',
+  ...['', '/members', '/settings', '/*'].map((tab) => ({
+    path: `/platform/projects/:projectId${tab}`,
     element: (
       <PlatformAdminGuard>
         <SuspenseWrapper>
@@ -155,7 +155,7 @@ export const platformRoutes = [
         </SuspenseWrapper>
       </PlatformAdminGuard>
     ),
-  },
+  })),
   {
     path: '/platform/users',
     element: (

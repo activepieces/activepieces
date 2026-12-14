@@ -2,33 +2,29 @@ import { isNil } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
-  FlowRunStatus,
-  InvitationType,
-  isFailedState,
   ProjectType,
   ProjectWithLimits,
-  UserStatus,
 } from '@activepieces/shared';
-import { useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { Activity, Clock, Mail, Users, Workflow } from 'lucide-react';
 import { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { SettingsPanel, StatCard, StatGrid } from '@/app/components/admin';
+import { MemberRowData } from '@/app/components/project-settings/members/columns';
+import {
+  memberRowUtils,
+  useMemberRows,
+} from '@/app/components/project-settings/members/use-member-rows';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { globalConnectionsQueries } from '@/features/connections';
-import { flowRunsApi } from '@/features/flow-runs';
-import {
-  membersProject,
-  projectMembersHooks,
-  userInvitationsHooks,
-} from '@/features/members';
+import { flowRunQueries } from '@/features/flow-runs';
+import { membersProject } from '@/features/members';
+import { pieceSetQueries } from '@/features/piece-sets';
 import { workerGroupsLock } from '@/features/platform-admin';
 import { gitSyncHooks } from '@/features/project-releases';
 import { projectConcurrentJobs } from '@/features/projects';
@@ -60,7 +56,18 @@ export function ProjectOverview({
 function ProjectStats({ project }: { project: ProjectWithLimits }) {
   const { analytics, plan } = project;
   const isTeam = project.type === ProjectType.TEAM;
-  const runs = useRunsLast30Days(project.id);
+  const runStats = flowRunQueries.useRunStats({
+    projectId: project.id,
+    preset: '30days',
+  });
+  const runs = {
+    isLoading: runStats.isLoading,
+    isError: runStats.isError,
+    total: runStats.total,
+    failed:
+      runStats.categories.find((category) => category.label === 'Failed')
+        ?.count ?? 0,
+  };
   const lastEdit = analytics.lastFlowUpdated;
 
   return (
@@ -124,7 +131,11 @@ function ProjectStats({ project }: { project: ProjectWithLimits }) {
   );
 }
 
-function RunsHint({ runs }: { runs: RunsLast30Days }) {
+function RunsHint({
+  runs,
+}: {
+  runs: { isLoading: boolean; isError: boolean; total: number; failed: number };
+}) {
   if (runs.isLoading) {
     return <Skeleton className="h-4 w-16" />;
   }
@@ -148,7 +159,7 @@ function RunsHint({ runs }: { runs: RunsLast30Days }) {
 function SetupPanel({ project }: { project: ProjectWithLimits }) {
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const pieceSet = projectLookups.usePieceSet(project.pieceSetId ?? null);
+  const pieceSet = pieceSetQueries.useProjectPieceSet(project.id);
   const workerGroup = projectLookups.useWorkerGroupName(
     project.workerGroupId ?? null,
   );
@@ -183,7 +194,7 @@ function SetupPanel({ project }: { project: ProjectWithLimits }) {
       {platform.plan.managePiecesEnabled && (
         <SetupRow
           label={t('Piece set')}
-          value={pieceSet.name}
+          value={pieceSet.data?.name}
           loading={pieceSet.isLoading}
           failed={pieceSet.isError}
         />
@@ -293,49 +304,9 @@ function SetupRow({
 }
 
 function MembersPreview() {
-  const members = projectMembersHooks.useProjectMembers();
   const projectId = membersProject.useProjectId();
-  const invites = userInvitationsHooks.useInvitations({ projectId });
-  const { projectMembers } = members;
-  const invitations = invites.invitations;
-  const isLoading = members.isLoading || invites.isLoading;
-  const isError = members.isError || invites.isError;
-  const pending = (invitations ?? []).filter(
-    (invitation) =>
-      invitation.projectId === projectId &&
-      invitation.type === InvitationType.PROJECT,
-  );
-  const rows = [
-    ...(projectMembers ?? [])
-      .filter((member) => member.user.status === UserStatus.ACTIVE)
-      .map((member) => ({
-        id: member.id,
-        avatar: (
-          <UserAvatar
-            name={`${member.user.firstName} ${member.user.lastName}`}
-            email={member.user.email}
-            size={32}
-            disableTooltip
-          />
-        ),
-        title: `${member.user.firstName} ${member.user.lastName}`,
-        subtitle: member.user.email,
-        role: member.projectRole.name,
-      })),
-    ...pending.map((invitation) => ({
-      id: invitation.id,
-      avatar: (
-        <span className="flex size-8 items-center justify-center rounded-full bg-gray-3 text-gray-11">
-          <Mail className="size-4" />
-        </span>
-      ),
-      title: invitation.email,
-      subtitle: t('Invited {when}', {
-        when: formatUtils.formatDateToAgo(new Date(invitation.created)),
-      }),
-      role: invitation.projectRole?.name ?? '',
-    })),
-  ].slice(0, MEMBERS_PREVIEW_LIMIT);
+  const { rows: memberRows, isLoading, isError, refetch } = useMemberRows();
+  const rows = memberRows.slice(0, MEMBERS_PREVIEW_LIMIT).map(previewRow);
 
   return (
     <SettingsPanel
@@ -360,7 +331,7 @@ function MembersPreview() {
       {isError && (
         <DataFetchErrorState
           entity={t('members')}
-          onRetry={() => Promise.all([members.refetch(), invites.refetch()])}
+          onRetry={refetch}
           className="py-8"
         />
       )}
@@ -388,37 +359,47 @@ function MembersPreview() {
   );
 }
 
-function useRunsLast30Days(projectId: string): RunsLast30Days {
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['platform-projects', 'runs-last-30-days', projectId],
-    queryFn: () =>
-      flowRunsApi.countByStatus({
-        projectId,
-        createdAfter: dayjs().subtract(30, 'day').toISOString(),
-      }),
-  });
-  const counts = data?.data ?? [];
-  return {
-    isLoading,
-    isError,
-    total: counts.reduce((sum, row) => sum + row.count, 0),
-    failed: counts
-      .filter((row) => isFailedState(row.status as FlowRunStatus))
-      .reduce((sum, row) => sum + row.count, 0),
-  };
-}
-
 function listNames(names: string[]): string {
   const shown = names.slice(0, 2).join(', ');
   const rest = names.length - 2;
   return rest > 0 ? `${shown}, +${rest}` : shown;
 }
 
+function previewRow(row: MemberRowData): PreviewRow {
+  if (row.type === 'invitation') {
+    return {
+      id: row.id,
+      avatar: (
+        <span className="flex size-8 items-center justify-center rounded-full bg-gray-3 text-gray-11">
+          <Mail className="size-4" />
+        </span>
+      ),
+      title: row.data.email,
+      subtitle: t('Invited {when}', {
+        when: formatUtils.formatDateToAgo(new Date(row.data.created)),
+      }),
+      role: memberRowUtils.roleName(row),
+    };
+  }
+  const user = row.type === 'member' ? row.data.user : row.data;
+  const name = `${user.firstName} ${user.lastName}`;
+  return {
+    id: row.id,
+    avatar: (
+      <UserAvatar name={name} email={user.email} size={32} disableTooltip />
+    ),
+    title: name,
+    subtitle: user.email,
+    role: memberRowUtils.roleName(row),
+  };
+}
+
 const MEMBERS_PREVIEW_LIMIT = 5;
 
-type RunsLast30Days = {
-  isLoading: boolean;
-  isError: boolean;
-  total: number;
-  failed: number;
+type PreviewRow = {
+  id: string;
+  avatar: ReactNode;
+  title: string;
+  subtitle: string;
+  role: string;
 };

@@ -39,9 +39,9 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { api } from '@/lib/api';
-import { formatUtils } from '@/lib/format-utils';
 
 import { LastProjectDialog } from './last-project-dialog';
+import { memberRowUtils } from './use-member-rows';
 
 export type MemberRowData =
   | {
@@ -114,12 +114,7 @@ const RoleCell = ({
     }
   };
 
-  const roleName =
-    row.original.type === 'member'
-      ? row.original.data.projectRole.name
-      : row.original.type === 'platform-admin-operator'
-      ? formatUtils.convertEnumToHumanReadable(row.original.data.platformRole)
-      : row.original.data.projectRole?.name ?? '';
+  const roleName = memberRowUtils.roleName(row.original);
 
   if (isOwner || isPlatformAdminOrOperator) {
     return <span className="text-sm">{roleName}</span>;
