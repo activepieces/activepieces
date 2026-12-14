@@ -111,15 +111,6 @@ export const tableV2FieldService = {
             .execute()
     },
 
-    async lockFields({ manager, fieldIds }: ListOptionsParams): Promise<void> {
-        await fieldRepo(manager).createQueryBuilder('field')
-            .select('field.id')
-            .where('field.id IN (:...fieldIds)', { fieldIds })
-            .orderBy('field.id')
-            .setLock('pessimistic_write')
-            .getMany()
-    },
-
     async getAll({ tableId, manager }: GetAllParams): Promise<TableV2Field[]> {
         if (isNil(tableId) || tableId.length === 0) {
             throw new Error('Tables v2 tenant check refused empty values: tableId')

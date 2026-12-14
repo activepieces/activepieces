@@ -1,6 +1,7 @@
 import { ActivepiecesError, ErrorCode, FieldType, isLengthWithinLimit, isNil, TABLE_V2_OPTION_LIMITS, TABLE_V2_VALUE_LIMITS, TableV2Field, TableV2FieldOption, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
+import { tableV2Service } from '../table/table-v2.service'
 
 async function validateAndCast({ manager, fields, records, typecast }: ValidateAndCastParams): Promise<FieldValues[]> {
     if (manager.queryRunner?.isTransactionActive !== true) {
@@ -18,7 +19,7 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
     }
     const fieldsToAddOptionsTo = missingBeforeLock.map(({ field }) => field)
     const fieldIdsToAddOptionsTo = fieldsToAddOptionsTo.map((field) => field.id)
-    await tableV2FieldService.lockFields({ manager, fieldIds: fieldIdsToAddOptionsTo })
+    await tableV2Service.lockOne({ where: { id: fieldsToAddOptionsTo[0].tableId }, manager })
     const missing = findMissingOptions({
         fields: fieldsToAddOptionsTo,
         options: await tableV2FieldService.listOptions({ manager, fieldIds: fieldIdsToAddOptionsTo }),
