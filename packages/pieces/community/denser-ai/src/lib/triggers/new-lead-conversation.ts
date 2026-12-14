@@ -1,7 +1,7 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { denserAiAuth } from '../common/auth';
 import { DenserAiAuthValue, DenserAiConversation, denserAiClient } from '../common/client';
-import { conversationOutputFields, conversationPoller, PollConfig, PollState } from './conversation-poller';
+import { conversationOutputFields, conversationPoller, SKIPPED_BACKLOG_MESSAGE, PollConfig, PollResult, PollState } from './conversation-poller';
 
 const STATE_KEY = 'denser_ai_new_lead_conversation_state';
 
@@ -15,7 +15,7 @@ async function pollNewLeadConversations({
 }: {
   auth: DenserAiAuthValue;
   storedState: unknown;
-}): Promise<{ items: DenserAiConversation[]; state: PollState }> {
+}): Promise<PollResult> {
   const state = conversationPoller.isState(storedState) ? storedState : { watermark: Date.now(), seenIds: [] };
   return conversationPoller.poll({ config: leadConfig({ auth }), state });
 }
@@ -77,8 +77,11 @@ export const newLeadConversation = createTrigger({
   async run(context) {
     const { apiKey, chatbotId } = context.auth.props;
     const storedState = await context.store.get(STATE_KEY);
-    const { items, state } = await pollNewLeadConversations({ auth: { apiKey, chatbotId }, storedState });
+    const { items, state, skippedBacklog } = await pollNewLeadConversations({ auth: { apiKey, chatbotId }, storedState });
     await context.store.put(STATE_KEY, state);
+    if (skippedBacklog) {
+      throw new Error(SKIPPED_BACKLOG_MESSAGE);
+    }
     return items;
   },
 });

@@ -4,8 +4,9 @@ import { DenserAiAuthValue, DenserAiConversation, denserAiClient } from '../comm
 import {
   conversationMessagesField,
   conversationOutputFields,
-  conversationPoller,
+  conversationPoller, SKIPPED_BACKLOG_MESSAGE,
   PollConfig,
+  PollResult,
   PollState,
 } from './conversation-poller';
 
@@ -35,7 +36,7 @@ async function pollUpdatedConversations({
   auth: DenserAiAuthValue;
   options: UpdatedOptions;
   storedState: unknown;
-}): Promise<{ items: DenserAiConversation[]; state: PollState }> {
+}): Promise<PollResult> {
   const state = conversationPoller.isState(storedState) ? storedState : { watermark: Date.now(), seenIds: [] };
   return conversationPoller.poll({ config: updatedConfig({ auth, options }), state });
 }
@@ -130,8 +131,11 @@ export const conversationUpdated = createTrigger({
       status: context.propsValue.status ?? undefined,
     });
     const storedState = await context.store.get(STATE_KEY);
-    const { items, state } = await pollUpdatedConversations({ auth: { apiKey, chatbotId }, options, storedState });
+    const { items, state, skippedBacklog } = await pollUpdatedConversations({ auth: { apiKey, chatbotId }, options, storedState });
     await context.store.put(STATE_KEY, state);
+    if (skippedBacklog) {
+      throw new Error(SKIPPED_BACKLOG_MESSAGE);
+    }
     return items;
   },
 });

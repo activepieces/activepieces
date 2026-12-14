@@ -197,7 +197,30 @@ describe('scan limit and baseline ties', () => {
       next: `p${p + 1}`,
     }));
     pages({ list });
-    await expect(pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } })).rejects.toThrow('stopped without moving its checkpoint');
+    const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } });
+    expect(result.skippedBacklog).toBe(true);
+    expect(result.items).toEqual([]);
+    expect(result.state.lastCreatedAt).toBe(base);
+    expect(result.state.seenIds).toEqual(['c0-0']);
+  });
+
+  it('skips the backlog and moves to the newest conversation when the scan runs out of time', async () => {
+    const base = Date.parse('2026-11-10T00:00:00.000Z');
+    const list = Array.from({ length: 3 }, (_, p) => ({
+      conversations: Array.from({ length: 100 }, (_, i) => ({ id: `d${p}-${i}`, createdAt: new Date(base - (p * 100 + i) * 1000).toISOString() })),
+      next: `p${p + 1}`,
+    }));
+    pages({ list });
+    const realNow = Date.now;
+    let calls = 0;
+    Date.now = () => realNow() + (calls++ > 1 ? 30_000 : 0);
+    try {
+      const result = await pollNewConversations({ auth, storedState: { lastCreatedAt: base - 20_000_000, seenIds: [] } });
+      expect(result.skippedBacklog).toBe(true);
+      expect(result.state.lastCreatedAt).toBe(base);
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   it('baseline records every conversation at the newest timestamp across pages', async () => {

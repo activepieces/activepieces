@@ -4,6 +4,7 @@ import { DenserAiAuthValue, DenserAiConversation, DenserAiListFilters, denserAiC
 const PAGE_SIZE = 100;
 const MAX_SCAN_PAGES = 100;
 const MAX_ITEMS_PER_POLL = 500;
+const SCAN_BUDGET_MS = 25_000;
 
 function timestampOf({ conversation, field }: { conversation: DenserAiConversation; field: PollField }): number | undefined {
   const value = conversation[field];
@@ -32,13 +33,21 @@ async function fetchPage({ config, cursor }: { config: PollConfig; cursor: strin
   });
 }
 
-async function collectNew({ config, state }: { config: PollConfig; state: PollState }) {
+async function collectNew({ config, state }: { config: PollConfig; state: PollState }): Promise<ScanResult> {
   const seen = new Set(state.seenIds);
   const fresh: DenserAiConversation[] = [];
   const freshKeys = new Set<string>();
+  const startedAt = Date.now();
+  let newestPage: DenserAiConversation[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_SCAN_PAGES; page++) {
+    if (page > 0 && Date.now() - startedAt > SCAN_BUDGET_MS) {
+      return { fresh: [], overflow: true, newestPage };
+    }
     const result = await fetchPage({ config, cursor });
+    if (page === 0) {
+      newestPage = result.conversations;
+    }
     let reachedOld = false;
     for (const conversation of result.conversations) {
       const ts = timestampOf({ conversation, field: config.field });
@@ -62,13 +71,11 @@ async function collectNew({ config, state }: { config: PollConfig; state: PollSt
       }
     }
     if (reachedOld || !result.has_more || result.next_cursor === null) {
-      return fresh;
+      return { fresh, overflow: false, newestPage };
     }
     cursor = result.next_cursor;
   }
-  throw new Error(
-    `More than ${MAX_SCAN_PAGES * PAGE_SIZE} Denser.ai conversations changed since the last check, so this check stopped without moving its checkpoint. Turn the flow off and on again to start from now.`,
-  );
+  return { fresh: [], overflow: true, newestPage };
 }
 
 function nextState({ config, state, fresh }: { config: PollConfig; state: PollState; fresh: DenserAiConversation[] }): PollState {
@@ -105,12 +112,15 @@ async function pollConversations({
 }: {
   config: PollConfig;
   state: PollState;
-}): Promise<{ items: DenserAiConversation[]; state: PollState }> {
-  const fresh = await collectNew({ config, state });
+}): Promise<PollResult> {
+  const { fresh, overflow, newestPage } = await collectNew({ config, state });
+  if (overflow) {
+    return { items: [], state: nextState({ config, state: { watermark: 0, seenIds: [] }, fresh: newestPage }), skippedBacklog: true };
+  }
   const items = [...fresh]
     .sort((a, b) => (timestampOf({ conversation: a, field: config.field }) ?? 0) - (timestampOf({ conversation: b, field: config.field }) ?? 0))
     .slice(0, MAX_ITEMS_PER_POLL);
-  return { items, state: nextState({ config, state, fresh: items }) };
+  return { items, state: nextState({ config, state, fresh: items }), skippedBacklog: false };
 }
 
 async function baselineState({ config }: { config: PollConfig }): Promise<PollState> {
@@ -187,6 +197,9 @@ const messagesField: OutputSchemaFields[number] = {
   ],
 };
 
+export const SKIPPED_BACKLOG_MESSAGE =
+  'Denser.ai had more changed conversations than one check can read, so this check skipped them and the trigger now continues from the newest conversation. No runs were started for the skipped conversations.';
+
 export const conversationPoller = { poll: pollConversations, baseline: baselineState, isState: isPollState, enableState };
 
 export const conversationOutputFields = conversationFields;
@@ -196,6 +209,10 @@ export const conversationMessagesField = messagesField;
 export type PollField = 'createdAt' | 'updatedAt';
 
 export type PollState = { watermark: number; seenIds: string[] };
+
+export type PollResult = { items: DenserAiConversation[]; state: PollState; skippedBacklog: boolean };
+
+type ScanResult = { fresh: DenserAiConversation[]; overflow: boolean; newestPage: DenserAiConversation[] };
 
 export type PollConfig = {
   auth: DenserAiAuthValue;
