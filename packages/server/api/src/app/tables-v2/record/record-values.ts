@@ -121,7 +121,7 @@ function assertOptionsCountDoesNotExceedLimit({ field, existingCount, newOptions
     throw valueError({ field, value: firstOverLimit.value, reason: TableV2ValueErrorReason.TOO_MANY_OPTIONS, recordIndex: firstOverLimit.firstRecordIndex })
 }
 
-function keyByExternalId({ rows, fields }: KeyByExternalIdParams): TableV2Record[] {
+function keyFieldValuesByFieldExternalId({ rows, fields }: KeyFieldValuesByFieldExternalIdParams): TableV2Record[] {
     return rows.map((row) => ({
         id: row.id,
         created: row.created,
@@ -156,7 +156,7 @@ function valueErrorMessage(reason: TableV2ValueErrorReason): string {
 export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
-    keyByExternalId,
+    keyFieldValuesByFieldExternalId,
 }
 
 type FieldValues = Record<string, string | null>
@@ -199,7 +199,7 @@ type ValueErrorParams = {
     recordIndex: number
 }
 
-type KeyByExternalIdParams = {
+type KeyFieldValuesByFieldExternalIdParams = {
     rows: DataRow[]
     fields: TableV2Field[]
 }
