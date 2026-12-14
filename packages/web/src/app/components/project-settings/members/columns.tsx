@@ -327,11 +327,7 @@ function personOf(row: MemberRowData) {
   switch (row.type) {
     case 'member':
       return {
-        name: nameOrEmail({
-          firstName: row.data.user.firstName,
-          lastName: row.data.user.lastName,
-          email: row.data.user.email,
-        }),
+        name: nameOrEmail(row.data.user),
         email: row.data.user.email,
         subtitle: row.data.user.email,
         userId: row.data.userId,
