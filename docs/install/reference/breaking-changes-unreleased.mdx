@@ -26,6 +26,7 @@ LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use,
 Create Record(s), Update Record and Find Records now check values against the table's columns before saving or searching. Steps that relied on the old behaviour now fail with a message that names the column:
 - **Unknown columns:** a key in Records as JSON, or a saved form or filter value, for a column that no longer exists (or was deleted and recreated) fails instead of being dropped. Re-select the column in the step, or fix the JSON key to match the column name.
 - **Number columns:** blank text, `Infinity`, `NaN`, and hex, binary or octal text such as `0x10` are rejected. Send a plain decimal number.
+- **Find Records number filters:** the filter value is sent as a plain number (`5.50` is sent as `5.5`, `007` as `7`). Cells saved as text with extra zeros by Records as JSON in 0.6.x (for example `5.50`) no longer match an equals filter for that number. Re-save those cells, or filter with greater/less than.
 - **Date columns:** only ISO 8601 dates are accepted (for example `2024-12-31` or `2024-12-31T09:00:00Z`). Dates such as `31/12/2024`, `12/31/2024` or `2024-02-30` are rejected. Format the date as ISO 8601 first.
 - **Single Select columns:** a value that is not one of the column's options is rejected. Use one of the options, or add the option to the column.
 - **Records as JSON:** a row that is not an object fails; `null` and empty rows are skipped, and nothing is saved when no row has a value.
