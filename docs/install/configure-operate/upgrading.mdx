@@ -142,12 +142,30 @@ kubectl rollout status deployment/activepieces-worker
 Upgrade the app first and the workers right after it. Until the workers run the same release, they get no jobs (see [What happens to runs](#what-happens-to-runs-during-the-swap)).
 </Tab>
 <Tab title="Amazon ECS">
-**Pulumi template.** Set the image and deploy:
+**Pulumi template.** Which image it deploys depends on `deployLocalBuild` in your stack config. The sample `Pulumi.activepieces-prod.yaml` turns it on.
+
+With `deployLocalBuild` off, the template runs the image in the `IMAGE_NAME` environment variable if it is set, and the `imageName` config otherwise. Unset `IMAGE_NAME` so the config wins, then set the image and deploy:
 
 ```bash
+cd activepieces/deploy/pulumi
+unset IMAGE_NAME
 pulumi config set imageName ghcr.io/activepieces/activepieces:0.95.0
 pulumi up
 ```
+
+With `deployLocalBuild` on, the template ignores `imageName` and `IMAGE_NAME`. It builds an image from the checkout it runs in and pushes it to your ECR repository, so check out the release tag first and make sure the checkout has no local changes:
+
+```bash
+cd activepieces
+git fetch --tags
+git checkout 0.95.0
+git status --short
+
+cd deploy/pulumi
+pulumi up
+```
+
+To run the published image instead, turn it off with `pulumi config set deployLocalBuild false` and follow the steps above.
 
 **Your own task definitions.** Register a new revision with the new image, then point each service at it. Replace `activepieces` (the task definition family and the container name), `my-cluster` and the service names with yours. Only the container with that name gets the new image, so sidecars such as a log router keep theirs:
 
