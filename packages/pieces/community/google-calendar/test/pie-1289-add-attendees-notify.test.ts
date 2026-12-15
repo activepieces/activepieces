@@ -1,7 +1,10 @@
 import { AppConnectionType } from '@activepieces/pieces-framework';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const calls = vi.hoisted(() => ({ update: [] as Record<string, unknown>[] }));
+const calls = vi.hoisted(() => {
+  const update: Record<string, unknown>[] = [];
+  return { update };
+});
 
 vi.mock('@googleapis/calendar', () => ({
   calendar: () => ({
