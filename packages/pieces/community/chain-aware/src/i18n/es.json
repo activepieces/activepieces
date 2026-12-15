@@ -1,5 +1,6 @@
 {
   "Detect risky wallet behavior": "Detectar comportamiento de cartera arriesgada",
+  "API Key": "Clave API",
   "Enter your ChainAware API key.": "Introduzca su clave API ChainAware.",
   "Audit Wallet Address": "Dirección del monedero de auditoría",
   "Credit Score": "Puntuación de crédito",

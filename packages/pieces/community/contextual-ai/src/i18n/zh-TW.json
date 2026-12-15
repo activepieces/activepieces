@@ -1,5 +1,6 @@
 {
   "Integrate with Contextual AI to automate document processing and AI workflows": "Integrate with Contextual AI to automate document processing and AI workflows",
+  "Connection": "连接",
   "API Key": "API 密钥",
   "Base URL": "基本网址",
   "Your Contextual AI API key": "Your Contextual AI API key",
@@ -85,6 +86,8 @@
   "Standard (complex documents)": "Standard (complex documents)",
   "Concise": "Concise",
   "Detailed (beta)": "Detailed (beta)",
+  "Email": "电子邮件地址",
+  "Email address of the user to invite": "要邀請的使用者電子郵件地址",
   "New Agent": "New Agent",
   "Triggers when a new Contextual AI agent is created": "Triggers when a new Contextual AI agent is created"
 }

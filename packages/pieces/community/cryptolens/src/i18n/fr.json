@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens est une plateforme de licence de logiciel comme service (SLaaS) qui fournit aux développeurs des outils pour gérer les licences logicielles, protéger contre le piratage et analyser les données d'utilisation.",
+  "Access Token": "Jeton d'accès",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "Votre jeton d'accès aux Cryptolens. Téléchargez-le sur https://app.cryptolens.io/User/AccessToken",
   "Add Customer": "Ajouter un client",
   "Block Key": "Bloquer la clé",
@@ -87,6 +88,11 @@
   "HEAD": "HEAD",
   "Request": "Requête",
   "Data to send": "Données à envoyer",
+  "Customer Secret": "Secret client",
+  "Customer Portal Link": "Lien du portail client",
+  "Result Code": "Code de résultat",
+  "Message": "Message",
+  "License Keys": "Clés de licence",
   "New API Event": "Nouvel événement API",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "Déclencher lorsqu'un nouvel événement API est enregistré (activation, désactivation, création de clé, etc.)",
   "Event States": "États de l'événement",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "Filtrer les événements pour un produit spécifique (facultatif)",
   "Filter events for a specific license key (requires Product ID)": "Filtrer les événements pour une clé de licence spécifique (nécessite un ID produit)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "Filtrer par état d'événement (numéros séparés par des virgules). Par exemple, 1010 pour validation, 2010 pour l'activation, 3010 pour la création de clés, 6010 pour la désactivation",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "Nombre maximum d'événements à récupérer par sondage (par défaut 100, max 1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "Nombre maximum d'événements à récupérer par sondage (par défaut 100, max 1000)",
+  "Event ID": "Identifiant de la réunion",
+  "Caller IP": "IP de l'appelant",
+  "Time (Unix Seconds)": "Heure (secondes Unix)",
+  "Event State": "État de l'événement",
+  "Machine Code": "Code machine",
+  "Friendly Name": "Nom convivial",
+  "Floating Expires": "Expiration flottante",
+  "Data Object Int Value": "Valeur entière de l'objet de données",
+  "Data Object ID": "ID de l'objet de données"
 }

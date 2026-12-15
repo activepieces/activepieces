@@ -95,19 +95,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function buildPollingQuery({ object, dateField, startDate, conditions }: BuildPollingQueryParams): string {
-	const filter = conditions ? ` AND (${conditions})` : '';
-	return `SELECT FIELDS(ALL) FROM ${object} WHERE ${dateField} > ${startDate}${filter} ORDER BY ${dateField} ASC LIMIT 200 OFFSET 0`;
-}
-
 function getHistoryObjectName(object: string): string {
 	if (object.endsWith('__c')) {
-		return object.replace('__c', '__History');
+		return object.replace(/__c$/, '__History');
 	}
 	if (object === 'Opportunity') {
 		return 'OpportunityFieldHistory';
 	}
 	return `${object}History`;
+}
+
+function getHistoryParentField(object: string): string {
+	if (object.endsWith('__c')) {
+		return 'ParentId';
+	}
+	return `${object}Id`;
+}
+
+function normalizeSalesforceId(id: string): string {
+	const trimmed = id.trim();
+	if (!/^[a-zA-Z0-9]{15}$/.test(trimmed)) {
+		return trimmed;
+	}
+	let suffix = '';
+	for (let block = 0; block < 3; block++) {
+		let bits = 0;
+		for (let position = 0; position < 5; position++) {
+			const char = trimmed.charAt(block * 5 + position);
+			if (char >= 'A' && char <= 'Z') {
+				bits += 1 << position;
+			}
+		}
+		suffix += ID_SUFFIX_ALPHABET.charAt(bits);
+	}
+	return `${trimmed}${suffix}`;
+}
+
+function isSalesforceId(value: unknown): value is string {
+	return typeof value === 'string' && ID_PATTERN.test(value.trim());
+}
+
+function sameSalesforceId({ a, b }: { a: unknown; b: unknown }): boolean {
+	if (!isSalesforceId(a) || !isSalesforceId(b)) {
+		return false;
+	}
+	return a.trim().slice(0, 15) === b.trim().slice(0, 15);
 }
 
 export const salesforceUtils = {
@@ -123,8 +155,11 @@ export const salesforceUtils = {
 	cleanRecord,
 	formatQueryResult,
 	isRecord,
-	buildPollingQuery,
 	getHistoryObjectName,
+	getHistoryParentField,
+	normalizeSalesforceId,
+	isSalesforceId,
+	sameSalesforceId,
 };
 
 function parseJson({ value, fieldName }: { value: string; fieldName: string }): unknown {
@@ -137,6 +172,7 @@ function parseJson({ value, fieldName }: { value: string; fieldName: string }): 
 
 const API_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/;
 const ID_PATTERN = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
+const ID_SUFFIX_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
 
 export type SalesforceRecord = Record<string, unknown>;
 
@@ -145,11 +181,4 @@ export type QueryResult<T> = {
 	done: boolean;
 	nextRecordsUrl?: string;
 	records: T[];
-};
-
-type BuildPollingQueryParams = {
-	object: string;
-	dateField: 'CreatedDate' | 'LastModifiedDate';
-	startDate: string;
-	conditions: string | undefined;
 };

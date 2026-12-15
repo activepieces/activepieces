@@ -1,5 +1,6 @@
 {
   "Manage Glide Big Tables and rows with Glide’s API.": "Beheer Glide Big Tables en rijen met Glide's API.",
+  "Secret Token": "Geheime token",
   "\nTo get your token:\n1. Open Glide and go to the **Data** editor.\n2. Open a Big Table and click **Show API**.\n3. Copy the **secret token** shown in the API details.\n4. Paste it below.\n\nThis piece uses Glide's Big Tables API, so the available actions work with Big Tables only.": "\nOm je token te krijgen:\n1. Open Glide en ga naar de **Data** editor.\n2. Open een Grote Tafel en klik **Toon API**.\n3. Kopieer de **geheime token** weergegeven in de API-gegevens.\n4. Plak deze hieronder.\n\nDit stuk maakt gebruik van Glide Big Tables API, dus de beschikbare acties werken alleen met Big Tables",
   "Add Rows": "Rijen toevoegen",
   "Get Rows": "Get Rows",

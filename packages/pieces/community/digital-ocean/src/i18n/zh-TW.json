@@ -1,5 +1,9 @@
 {
   "Cloud infrastructure provider for developers.": "Cloud infrastructure provider for developers.",
+  "Connect your DigitalOcean account using OAuth2.": "使用 OAuth2 連接您的 DigitalOcean 帳戶。",
+  "Generate a Personal Access Token from DigitalOcean Control Panel under API > Personal access tokens.": "從 DigitalOcean 控制台的 API > Personal access tokens 下生成 Personal Access Token。",
+  "Connection": "连接",
+  "Personal Access Token": "Personal Access Token",
   "List All Domains": "List All Domains",
   "Create Domain": "Create Domain",
   "Get Domain": "Get Domain",

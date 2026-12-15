@@ -1,5 +1,6 @@
 {
   "Experience management platform for surveys and feedback": "Experience management platform for surveys and feedback",
+  "API Key": "API Key",
   "\n  **How to get your API Key:**\n  1. Login to your SurveyTale account.\n  2. On the bottom-left, click on your account dropdown.\n  3. Select 'Organization' from the popup menu.\n  4. Select the 'API Keys' tab.\n  5. Click on 'Add API Key'.\n  6. On the popup form, enter the 'API Key Label' and under Project Access click \"Add Permission\", select the desired project and assign \"Read\" permission.\n  7. Copy the API key and paste it below.\n": "\n  **How to get your API Key:**\n  1. Login to your SurveyTale account.\n  2. On the bottom-left, click on your account dropdown.\n  3. Select 'Organization' from the popup menu.\n  4. Select the 'API Keys' tab.\n  5. Click on 'Add API Key'.\n  6. On the popup form, enter the 'API Key Label' and under Project Access click \"Add Permission\", select the desired project and assign \"Read\" permission.\n  7. Copy the API key and paste it below.\n",
   "Custom API Call": "Custom API Call",
   "Make a custom API call to a specific endpoint": "Make a custom API call to a specific endpoint",

@@ -1,4 +1,5 @@
 {
+  "Connection": "Conexão",
   "Add Blocked Off Time": "Adicionar hora de bloqueio",
   "Create Appointment": "Criar Compromisso",
   "Create Client": "Criar Cliente",
@@ -91,6 +92,12 @@
   "On a failed request, output the error instead of failing the step.": "Se a requisição falhar, retorna o erro em vez de falhar a etapa.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera pela resposta. Vazio: até o limite do fluxo (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Seguir redirecionamentos 3xx em vez de retorná-los como resposta.",
+  "America/New_York": "America/New_York",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "SPRING10": "SPRING10",
   "Scheduled": "Agendado",
   "Canceled": "Cancelado",
   "Scheduled and Canceled": "Agendado e Cancelado",
