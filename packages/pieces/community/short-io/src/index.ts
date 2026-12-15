@@ -81,6 +81,12 @@ export const shortIo = createPiece({
     createCustomApiCallAction({
       auth: shortIoAuth,
       baseUrl: () => 'https://api.short.io',
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to https://api.short.io',
+          placeholder: '/api/domains',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: auth.props.apiKey,
       }),
