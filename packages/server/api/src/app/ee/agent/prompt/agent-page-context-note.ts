@@ -1,7 +1,8 @@
-import { ApResourceKind, isNil, isObject, Permission, tryCatch } from '@activepieces/core-utils'
-import { AgentPageContext, AppConnectionStatus, FlowRunStatus, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, PROJECT_PAGE_KIND, ProjectPage, ProjectPageContext, ProjectPageFilters, ResourcePageContext } from '@activepieces/shared'
+import { ApId, ApResourceKind, isNil, isObject, Permission, tryCatch } from '@activepieces/core-utils'
+import { AgentPageContext, AppConnectionStatus, FlowRunStatus, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, ResourcePageContext, ROUTE_PAGE_KIND, RoutePageContext } from '@activepieces/shared'
 import { ModelMessage, TextPart } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
+import { z } from 'zod'
 import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
 import { flowVersionService } from '../../../flows/flow-version/flow-version.service'
@@ -10,15 +11,15 @@ import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api
 import { tableService } from '../../../tables/table/table.service'
 import { userService } from '../../../user/user-service'
 
-async function build({ pageContext, userId, log }: BuildParams): Promise<TextPart | null> {
+async function build({ pageContext, userId, log }: BuildParams): Promise<PageNote | null> {
     if (isNil(pageContext)) {
         return null
     }
     if (pageContext.kind === PLATFORM_ADMIN_PAGE_KIND) {
         return buildAdminNote({ doc: pageContext.doc, userId, log })
     }
-    if (pageContext.kind === PROJECT_PAGE_KIND) {
-        return buildProjectPageNote({ pageContext, userId, log })
+    if (pageContext.kind === ROUTE_PAGE_KIND) {
+        return buildRouteNote({ pageContext, userId, log })
     }
     const page = PAGES[pageContext.kind]
     const checker = await resolvePermissionChecker({ userId, projectId: pageContext.projectId, log })
@@ -26,45 +27,70 @@ async function build({ pageContext, userId, log }: BuildParams): Promise<TextPar
         return null
     }
     const description = await page.describe({ pageContext, log })
-    return { type: 'text', text: format({ pageContext, description }), providerOptions: NOTE_MARKER }
+    return { part: { type: 'text', text: format({ pageContext, description }), providerOptions: NOTE_MARKER }, readsData: true }
 }
 
-async function buildAdminNote({ doc, userId, log }: { doc: string | undefined, userId: string, log: FastifyBaseLogger }): Promise<TextPart | null> {
+async function buildAdminNote({ doc, userId, log }: { doc: string | undefined, userId: string, log: FastifyBaseLogger }): Promise<PageNote | null> {
     const { data: user } = await tryCatch(() => userService(log).getOneOrFail({ id: userId }))
     if (user?.platformRole !== PlatformRole.ADMIN) {
         return null
     }
     const knownDoc = !isNil(doc) && platformAdminApi.docs().includes(doc) ? doc : null
     const page = isNil(knownDoc) ? 'a Platform Admin page' : `the Platform Admin page with guide ${quote(knownDoc)}`
-    return { type: 'text', text: `${NOTE_PREFIX} When the user sent this message, they were looking at ${page}. They may be on another page now.`, providerOptions: NOTE_MARKER }
+    return { part: note(`they were looking at ${page}`), readsData: false }
 }
 
-async function buildProjectPageNote({ pageContext, userId, log }: { pageContext: ProjectPageContext, userId: string, log: FastifyBaseLogger }): Promise<TextPart | null> {
-    const { page, projectId, id, stepName, filters } = pageContext
-    const isRunDetail = page === ProjectPage.RUN && !isNil(id) && !isNil(projectId)
-    if (isRunDetail) {
-        const checker = await resolvePermissionChecker({ userId, projectId, log })
-        if (!isNil(checker.check(Permission.READ_RUN, NOTE_PREFIX))) {
-            return null
-        }
-        const run = await describeRun({ id, projectId, stepName, log })
-        return note(`they were looking at run ${id}${run.flow} in project ${projectId}${run.state}`)
+async function buildRouteNote({ pageContext, userId, log }: { pageContext: RoutePageContext, userId: string, log: FastifyBaseLogger }): Promise<PageNote | null> {
+    const { route, params = {}, filters, stepName } = pageContext
+    const details = await describeParams({ params, stepName, userId, log })
+    if (isNil(details)) {
+        return null
     }
-    const item = isNil(id) ? '' : ` (id ${id})`
-    const project = isNil(projectId) ? '' : ` in project ${projectId}`
-    return note(`they were looking at the ${PROJECT_PAGE_NAMES[page]} page${item}${project}${formatFilters({ page, filters })}`)
+    const path = fillRoute({ route, params })
+    return { part: note(`they were on the page ${quote(path)}${details.text}${formatFilters(filters)}`), readsData: details.readsData }
 }
 
-async function describeRun({ id, projectId, stepName, log }: { id: string, projectId: string, stepName: string | undefined, log: FastifyBaseLogger }): Promise<RunDescription> {
+async function describeParams({ params, stepName, userId, log }: { params: Record<string, string>, stepName: string | undefined, userId: string, log: FastifyBaseLogger }): Promise<ParamDetails | null> {
+    const resolvable = Object.entries(params).flatMap(([name, id]) => {
+        const resolver = PARAM_RESOLVERS[name]
+        return isNil(resolver) ? [] : [{ resolver, id }]
+    })
+    if (resolvable.length === 0) {
+        return { text: '', readsData: false }
+    }
+    const projectId = params.projectId
+    if (isNil(projectId)) {
+        return null
+    }
+    const checker = await resolvePermissionChecker({ userId, projectId, log })
+    const denied = resolvable.some(({ resolver }) => !isNil(checker.check(resolver.permission, NOTE_PREFIX)))
+    if (denied) {
+        return null
+    }
+    const texts = await Promise.all(resolvable.map(({ resolver, id }) => resolver.describe({ id, projectId, stepName, log })))
+    return { text: texts.join(''), readsData: true }
+}
+
+function fillRoute({ route, params }: { route: string, params: Record<string, string> }): string {
+    return route.split('/').flatMap((segment) => {
+        if (!segment.startsWith(':')) {
+            return [segment]
+        }
+        const value = params[segment.replace(/^:|\?$/g, '')]
+        return isNil(value) ? [] : [value]
+    }).join('/')
+}
+
+async function describeRun({ id, projectId, stepName, log }: ParamDescribeParams): Promise<string> {
     const { data: run } = await tryCatch(() => flowRunService(log).getOne({ id, projectId }))
     if (isNil(run)) {
-        return { flow: '', state: '' }
+        return ''
     }
     const flowName = run.flowVersion?.displayName
     const flow = isNil(flowName) ? '' : ` of flow ${quote(flowName)}`
     const failed = isNil(run.failedStep) ? '' : `, failed at step ${quote(run.failedStep.displayName)} (${run.failedStep.name})`
     const selected = await describeSelectedStep({ flowVersionId: run.flowVersionId, stepName, log })
-    return { flow, state: `, status ${run.status}${failed}${selected}` }
+    return ` (run${flow}, status ${run.status}${failed}${selected})`
 }
 
 async function describeSelectedStep({ flowVersionId, stepName, log }: { flowVersionId: string, stepName: string | undefined, log: FastifyBaseLogger }): Promise<string> {
@@ -76,17 +102,16 @@ async function describeSelectedStep({ flowVersionId, stepName, log }: { flowVers
     return isNil(step) ? '' : `, with step ${quote(step.displayName)} (${step.name}) selected`
 }
 
-function formatFilters({ page, filters }: { page: ProjectPage, filters: ProjectPageFilters | undefined }): string {
-    const known = KNOWN_STATUSES[page] ?? []
-    const checked = { ...filters, status: filters?.status?.filter((status) => known.includes(status)) }
-    const parts = Object.entries(checked).flatMap(([key, value]) => {
-        if (isNil(value)) {
-            return []
-        }
-        const values = Array.isArray(value) ? value : [value]
-        return values.length === 0 ? [] : [`${key} ${values.map(quote).join(', ')}`]
+function formatFilters(filters: Record<string, string[]> | undefined): string {
+    const parts = Object.entries(filters ?? {}).flatMap(([key, values]) => {
+        const checked = values.filter(isCheckedValue)
+        return checked.length === 0 ? [] : [`${key} ${checked.map(quote).join(', ')}`]
     })
     return parts.length === 0 ? '' : `, filtered by ${parts.join('; ')}`
+}
+
+function isCheckedValue(value: string): boolean {
+    return ApId.safeParse(value).success || ISO_DATE.safeParse(value).success || KNOWN_STATUSES.has(value)
 }
 
 function note(seen: string): TextPart {
@@ -159,28 +184,13 @@ const PAGES: Record<ApResourceKind, PageKind> = {
     [ApResourceKind.TABLE]: { permission: Permission.READ_TABLE, describe: describeTable },
 }
 
-const PROJECT_PAGE_NAMES: Record<ProjectPage, string> = {
-    [ProjectPage.RUNS]: 'Runs',
-    [ProjectPage.RUN]: 'Run',
-    [ProjectPage.FLOWS]: 'Flows',
-    [ProjectPage.AUTOMATIONS]: 'Automations',
-    [ProjectPage.CONNECTIONS]: 'Connections',
-    [ProjectPage.VARIABLES]: 'Variables',
-    [ProjectPage.TABLES]: 'Tables',
-    [ProjectPage.AGENTS]: 'Agents',
-    [ProjectPage.AGENT]: 'Agent',
-    [ProjectPage.AGENT_RUNS]: 'Agent runs',
-    [ProjectPage.SETTINGS]: 'Project settings',
-    [ProjectPage.RELEASES]: 'Releases',
-    [ProjectPage.RELEASE]: 'Release',
-    [ProjectPage.APPROVALS]: 'Approvals',
-    [ProjectPage.ACCOUNT_SETTINGS]: 'Account settings',
+const PARAM_RESOLVERS: Partial<Record<string, ParamResolver>> = {
+    runId: { permission: Permission.READ_RUN, describe: describeRun },
 }
 
-const KNOWN_STATUSES: Partial<Record<ProjectPage, string[]>> = {
-    [ProjectPage.RUNS]: Object.values(FlowRunStatus),
-    [ProjectPage.CONNECTIONS]: Object.values(AppConnectionStatus),
-}
+const KNOWN_STATUSES = new Set<string>([...Object.values(FlowRunStatus), ...Object.values(AppConnectionStatus)])
+
+const ISO_DATE = z.iso.datetime()
 
 const NOTE_PREFIX = '[Page context]'
 
@@ -206,9 +216,26 @@ type PageKind = {
     describe: (params: DescribeParams) => Promise<PageDescription>
 }
 
-type RunDescription = {
-    flow: string
-    state: string
+type ParamDescribeParams = {
+    id: string
+    projectId: string
+    stepName: string | undefined
+    log: FastifyBaseLogger
+}
+
+type ParamResolver = {
+    permission: Permission
+    describe: (params: ParamDescribeParams) => Promise<string>
+}
+
+type ParamDetails = {
+    text: string
+    readsData: boolean
+}
+
+type PageNote = {
+    part: TextPart
+    readsData: boolean
 }
 
 type PageDescription = {

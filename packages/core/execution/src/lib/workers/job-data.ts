@@ -328,45 +328,18 @@ export const AdminPageContext = z.object({
 })
 export type AdminPageContext = z.infer<typeof AdminPageContext>
 
-export const PROJECT_PAGE_KIND = 'project-page'
+export const ROUTE_PAGE_KIND = 'route'
 
-export enum ProjectPage {
-    RUNS = 'runs',
-    RUN = 'run',
-    FLOWS = 'flows',
-    AUTOMATIONS = 'automations',
-    CONNECTIONS = 'connections',
-    VARIABLES = 'variables',
-    TABLES = 'tables',
-    AGENTS = 'agents',
-    AGENT = 'agent',
-    AGENT_RUNS = 'agent-runs',
-    SETTINGS = 'settings',
-    RELEASES = 'releases',
-    RELEASE = 'release',
-    APPROVALS = 'approvals',
-    ACCOUNT_SETTINGS = 'account-settings',
-}
-
-export const ProjectPageFilters = z.object({
-    status: z.array(z.string().regex(/^[A-Z_]{1,40}$/)).max(10).optional(),
-    flowId: z.array(ApId).max(10).optional(),
-    createdAfter: z.iso.datetime().optional(),
-    createdBefore: z.iso.datetime().optional(),
-})
-export type ProjectPageFilters = z.infer<typeof ProjectPageFilters>
-
-export const ProjectPageContext = z.object({
-    kind: z.literal(PROJECT_PAGE_KIND),
-    page: z.enum(ProjectPage),
-    projectId: z.optional(ApId),
-    id: z.optional(ApId),
+export const RoutePageContext = z.object({
+    kind: z.literal(ROUTE_PAGE_KIND),
+    route: z.string().max(200).regex(/^(\/[a-zA-Z0-9:?_-]{1,40})+$/),
+    params: z.record(z.string().regex(/^[a-z][a-zA-Z]{0,31}$/), ApId).optional(),
+    filters: z.record(z.string().regex(/^[a-z][a-zA-Z]{0,31}$/), z.array(z.string().max(200)).max(10)).optional(),
     stepName: z.string().max(128).optional(),
-    filters: ProjectPageFilters.optional(),
 })
-export type ProjectPageContext = z.infer<typeof ProjectPageContext>
+export type RoutePageContext = z.infer<typeof RoutePageContext>
 
-export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext, ProjectPageContext])
+export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext, RoutePageContext])
 export type AgentPageContext = z.infer<typeof AgentPageContext>
 
 export const ResolvedAgentFlowTool = z.object({
@@ -392,7 +365,7 @@ export const ExecuteAgentRunJobData = z.object({
     messageSource: z.enum(['onboarding']).optional(),
     pageContext: ResourcePageContext.optional(),
     adminPageContext: AdminPageContext.optional(),
-    projectPageContext: ProjectPageContext.optional(),
+    routePageContext: RoutePageContext.optional(),
     agentId: z.string().optional(),
     flowId: z.string().optional(),
     flowRunId: z.string().optional(),

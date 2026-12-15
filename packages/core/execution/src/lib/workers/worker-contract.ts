@@ -7,7 +7,7 @@ import { SourceCode } from '../flows/actions/action'
 import { FlowVersion, FlowVersionState } from '../flows/flow-version'
 import { TriggerRunStatus } from '../flows/triggers/trigger-run'
 import { AgentEvent } from './agent-events'
-import { AdminPageContext, AgentPromptOverride, ProjectPageContext, ResourcePageContext, AgentRunSource, PersonalizationScope } from './job-data'
+import { AdminPageContext, AgentPromptOverride, RoutePageContext, ResourcePageContext, AgentRunSource, PersonalizationScope } from './job-data'
 import { ConsumeJobRequest, ConsumeJobResponse, WorkerMachineHealthcheckRequest } from './index'
 
 export type SubmitPayloadsRequest = {
@@ -139,7 +139,7 @@ export type GetAgentConfigRequest = {
     messageSource?: 'onboarding'
     pageContext?: ResourcePageContext
     adminPageContext?: AdminPageContext
-    projectPageContext?: ProjectPageContext
+    routePageContext?: RoutePageContext
     agentId?: string
     flowRunId?: string
     waitpointId?: string
