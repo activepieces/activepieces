@@ -29,6 +29,7 @@ describe('UpgradeCheck', () => {
         ['rows eq', rows({ where: [{ op: 'eq', column: 'pieceName', value: '@activepieces/piece-slack' }] })],
         ['rows in', rows({ where: [{ op: 'in', column: 'type', values: ['OAUTH2', 'PLATFORM_OAUTH2'] }] })],
         ['rows isNull and notNull', rows({ where: [{ op: 'isNull', column: 'externalId' }, { op: 'notNull', column: 'ownerId' }] })],
+        ['rows with a projectId subject', rows({ entity: 'flow', subject: { field: 'projectId', column: 'projectId' } })],
         ['rows JSON-path eq', rows({ where: [{ op: 'eq', column: 'metadata', path: ['source', 'kind'], value: 'legacy' }] })],
         ['infra version floor', { schemaVersion: 1, kind: 'infra', probe: 'version', component: 'postgres', min: '14' }],
         ['infra setting', { schemaVersion: 1, kind: 'infra', probe: 'setting', setting: 'statement_timeout', op: 'gt', value: 0 }],
@@ -60,7 +61,8 @@ describe('UpgradeCheck', () => {
         ['rows a column that is not an identifier', rows({ where: [{ op: 'isNull', column: 'id"; drop table flow; --' }] })],
         ['rows a JSON path segment that is not an identifier', rows({ where: [{ op: 'eq', column: 'metadata', path: ['a\'b'], value: 'x' }] })],
         ['rows min of zero', rows({ min: 0 })],
-        ['rows subject field outside the finding subject', rows({ subject: { field: 'projectId', column: 'projectId' } })],
+        ['rows subject field outside the finding subject', rows({ subject: { field: 'stepName', column: 'stepName' } })],
+        ['rows projectId subject read from another column', rows({ entity: 'flow', subject: { field: 'projectId', column: 'id' } })],
     ])('rejects %s', (_name, check) => {
         expect(UpgradeCheck.safeParse(check).success).toBe(false)
     })

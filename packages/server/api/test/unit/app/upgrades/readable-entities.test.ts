@@ -68,6 +68,8 @@ describe('readable entities from the TypeORM metadata', () => {
         expect(problems({ where: [{ op: 'eq', column: 'pieceName', path: ['a'], value: 'x' }] })[0].unsupported).toBe(false)
         expect(problems({ where: [{ op: 'in', column: 'projectIds', values: ['x'] }] })[0].unsupported).toBe(false)
         expect(problems({ subject: { field: UpgradeFindingSubjectField.CONNECTION_ID, column: 'displayName' } })[0].message).toContain('cannot be used for the subject')
+        expect(problems({ entity: 'flow', subject: { field: UpgradeFindingSubjectField.PROJECT_ID, column: 'projectId' } })).toEqual([])
+        expect(problems({ subject: { field: UpgradeFindingSubjectField.PROJECT_ID, column: 'projectId' } })).toEqual([{ unsupported: false, message: 'entity "app_connection" has no projectId column, so it cannot report projects' }])
     })
 })
 

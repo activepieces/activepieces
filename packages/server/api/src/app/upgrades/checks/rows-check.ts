@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { UpgradeFindingSubjectField, UpgradeRowsCheck, UpgradeRowsCondition } from '@activepieces/shared'
+import { UpgradeFindingSubject, UpgradeFindingSubjectField, UpgradeRowsCheck, UpgradeRowsCondition } from '@activepieces/shared'
 import { EntityManager } from 'typeorm'
 import { transaction } from '../../core/db/transaction'
 import { databaseConnection } from '../../database/database-connection'
@@ -30,7 +30,18 @@ async function evaluate({ check, platformId }: { check: UpgradeRowsCheck, platfo
         return []
     }
     const detail = `${count} ${entity.name} ${count === 1 ? 'row matches' : 'rows match'} this check`
-    return ids.length === 0 ? [{ subject: {}, detail }] : ids.map((id) => ({ subject: check.subject.field === UpgradeFindingSubjectField.FLOW_ID ? { flowId: id } : { connectionId: id }, detail }))
+    return ids.length === 0 ? [{ subject: {}, detail }] : ids.map((id) => ({ subject: subjectOf({ field: check.subject.field, id }), detail }))
+}
+
+function subjectOf({ field, id }: { field: UpgradeRowsCheck['subject']['field'], id: string }): UpgradeFindingSubject {
+    switch (field) {
+        case UpgradeFindingSubjectField.FLOW_ID:
+            return { flowId: id }
+        case UpgradeFindingSubjectField.CONNECTION_ID:
+            return { connectionId: id }
+        case UpgradeFindingSubjectField.PROJECT_ID:
+            return { projectId: id }
+    }
 }
 
 async function readOnly<T>({ fn }: { fn: (manager: EntityManager) => Promise<T> }): Promise<T> {

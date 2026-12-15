@@ -136,6 +136,27 @@ describe('Upgrade checks part 2', () => {
             expect(result.findings[0].detail).toBe('1 variable row matches this check')
         })
 
+        it('reports the projects of matching rows, skipping deleted projects and other platforms, and refuses a projectId subject on an entity without projectId', async () => {
+            const { platformId, projectId, ownerId } = await setupPlatform()
+            const other = await setupPlatform()
+            const second = createMockProject({ platformId, ownerId })
+            const removed = createMockProject({ platformId, ownerId })
+            await databaseConnection().getRepository('project').save([second, removed])
+            const flowIn = (project: string): Record<string, unknown> => ({ ...createMockFlow({ projectId: project, status: FlowStatus.DISABLED }), metadata: { region: 'apac' } })
+            await databaseConnection().getRepository('flow').save([flowIn(projectId), flowIn(projectId), flowIn(second.id), flowIn(removed.id), flowIn(other.projectId)])
+            await databaseConnection().getRepository('project').update(removed.id, { deleted: dayjs().toISOString() })
+
+            const result = await evaluate({ platformId, check: { kind: 'rows', entity: 'flow', where: [{ op: 'eq', column: 'metadata', path: ['region'], value: 'apac' }], min: 1, subject: { field: 'projectId', column: 'projectId' } } })
+
+            expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
+            expect(result.findings.map((finding) => finding.subject.projectId).sort()).toEqual([projectId, second.id].sort())
+            expect(result.findings[0].detail).toBe('3 flow rows match this check')
+
+            const noProject = await evaluate({ platformId, check: { kind: 'rows', entity: 'app_connection', where: [], min: 1, subject: { field: 'projectId', column: 'projectId' } } })
+            expect(noProject.status).toBe(UpgradeCheckStatus.ERROR)
+            expect(noProject.findings[0].detail).toContain('has no projectId column')
+        })
+
         it('runs in a read-only transaction with a 5 s statement timeout', async () => {
             const { platformId, ownerId } = await setupPlatform()
             const connection = createMockConnection({ platformId, pieceName: SLACK, displayName: 'before' }, ownerId)

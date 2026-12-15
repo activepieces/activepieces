@@ -18,6 +18,7 @@ export const UpgradeFindingSubject = z.strictObject({
     flowId: z.string().optional(),
     stepName: z.string().optional(),
     connectionId: z.string().optional(),
+    projectId: z.string().optional(),
     workerId: z.string().optional(),
     pieceName: z.string().optional(),
 })

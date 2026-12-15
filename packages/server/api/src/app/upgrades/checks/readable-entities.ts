@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { UPGRADE_ROWS_EXCLUSIONS, UpgradeRowsCheck, UpgradeRowsCondition, UpgradeRowsExclusionReason, upgradeRowsRules } from '@activepieces/shared'
+import { UPGRADE_ROWS_EXCLUSIONS, UpgradeFindingSubjectField, UpgradeRowsCheck, UpgradeRowsCondition, UpgradeRowsExclusionReason, upgradeRowsRules } from '@activepieces/shared'
 import { DataSource, EntityMetadata } from 'typeorm'
 import { ConnectionMetadataBuilder } from 'typeorm/connection/ConnectionMetadataBuilder.js'
 import { commonProperties, databaseConnection } from '../../database/database-connection'
@@ -48,6 +48,9 @@ function problems({ check, catalog }: { check: UpgradeRowsCheck, catalog: Readab
     const entity = catalog.readable.find((candidate) => candidate.name === check.entity)
     if (isNil(entity)) {
         return [{ unsupported: true, message: `entity "${check.entity}" does not exist in this version` }]
+    }
+    if (check.subject.field === UpgradeFindingSubjectField.PROJECT_ID && entity.scope === ReadableEntityScope.PLATFORM) {
+        return [{ unsupported: false, message: `entity "${check.entity}" has no projectId column, so it cannot report projects` }]
     }
     const subject = columnProblems({ entity, column: check.subject.column, allowed: (kind) => kind === ReadableColumnKind.SCALAR && ID_COLUMN.test(check.subject.column), use: 'the subject' })
     return [...check.where.flatMap((condition) => columnProblems({ entity, column: condition.column, allowed: (kind) => operatorSuits({ condition, kind }), use: `"${condition.op}"` })), ...subject]

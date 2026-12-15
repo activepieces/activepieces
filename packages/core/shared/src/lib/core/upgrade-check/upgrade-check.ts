@@ -50,6 +50,7 @@ export enum UpgradeFindingSubjectField {
     FLOW_ID = 'flowId',
     STEP_NAME = 'stepName',
     CONNECTION_ID = 'connectionId',
+    PROJECT_ID = 'projectId',
     WORKER_ID = 'workerId',
     PIECE_NAME = 'pieceName',
 }
@@ -103,10 +104,16 @@ function leafSchemas<V extends z.ZodType>({ schemaVersion }: { schemaVersion: V 
         entity: Column,
         where: z.array(RowsCondition).max(10),
         min: z.number().int().min(1),
-        subject: z.strictObject({
-            field: z.enum([UpgradeFindingSubjectField.FLOW_ID, UpgradeFindingSubjectField.CONNECTION_ID]),
-            column: Column,
-        }),
+        subject: z.union([
+            z.strictObject({
+                field: z.enum([UpgradeFindingSubjectField.FLOW_ID, UpgradeFindingSubjectField.CONNECTION_ID]),
+                column: Column,
+            }),
+            z.strictObject({
+                field: z.literal(UpgradeFindingSubjectField.PROJECT_ID),
+                column: z.literal('projectId'),
+            }),
+        ]),
     })
     const infra = z.discriminatedUnion('probe', [
         z.strictObject({ ...infraFields, probe: z.literal('version'), component: z.enum(UpgradeCheckInfraComponent), min: z.string().min(1).max(50) }),
