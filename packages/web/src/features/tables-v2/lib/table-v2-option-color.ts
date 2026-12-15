@@ -56,8 +56,22 @@ function pickNextUnusedColor(
   );
 }
 
+const COLORS_BY_HUE: ColorName[] = [
+  ColorName.RED,
+  ColorName.ORANGE,
+  ColorName.YELLOW,
+  ColorName.GREEN,
+  ColorName.DARK_GREEN,
+  ColorName.CYAN,
+  ColorName.BLUE,
+  ColorName.LAVENDER,
+  ColorName.VIOLET,
+  ColorName.PURPLE,
+  ColorName.PINK,
+];
+
 export const tableV2OptionColor = {
-  choices: [null, ...PICKABLE_COLOR_NAMES],
+  choices: [null, ...COLORS_BY_HUE],
   pickNextUnusedColor,
   buildColorStyle,
   findColorLabel,
