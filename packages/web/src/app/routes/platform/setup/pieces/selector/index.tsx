@@ -48,6 +48,8 @@ import { platformPiecesMutations } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
+import { piecesV5Queries } from '../pieces-v5-api';
+
 export const PieceSelectorPage = () => {
   const { platform, refetch } = platformHooks.useCurrentPlatform();
   const isEnabled = platform.plan.managePiecesEnabled;
@@ -65,8 +67,8 @@ export const PieceSelectorPage = () => {
   const [pinnedPieces, setPinnedPieces] = useState<string[]>(savedPins);
   const [previewSetId, setPreviewSetId] = useState<string | null>(null);
 
-  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({ limit: 100 });
-  const pieceSets = isEnabled ? pieceSetsPage?.data ?? [] : [];
+  const { data: allPieceSets } = piecesV5Queries.useAllPieceSets();
+  const pieceSets = isEnabled ? allPieceSets ?? [] : [];
   const { projects } = pieceSetQueries.usePlatformProjects();
   const previewSet = pieceSets.find((set) => set.id === previewSetId) ?? null;
 
