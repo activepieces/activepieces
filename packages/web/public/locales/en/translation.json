@@ -2251,6 +2251,8 @@
   "Nothing to add.": "Nothing to add.",
   "This group has no workers online. Runs will wait until a worker is back.": "This group has no workers online. Runs will wait until a worker is back.",
   "{count} selected": "{count} selected",
+  "All selected": "All selected",
+  "All except {count} selected": "All except {count} selected",
   "first {shown} of {total} shown, search to find others": "first {shown} of {total} shown, search to find others",
   "Find a project": "Find a project",
   "No projects match your search.": "No projects match your search.",

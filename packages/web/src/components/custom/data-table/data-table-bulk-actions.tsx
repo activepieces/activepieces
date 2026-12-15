@@ -16,6 +16,7 @@ interface DataTableBulkActionsProps<TData> {
   resetSelection: (keepIds?: string[]) => void;
   keepVisible?: boolean;
   onClear?: () => void;
+  selectionText?: string;
 }
 
 export function DataTableBulkActions<TData>({
@@ -24,6 +25,7 @@ export function DataTableBulkActions<TData>({
   resetSelection,
   keepVisible = false,
   onClear,
+  selectionText,
 }: DataTableBulkActionsProps<TData>) {
   return (
     <>
@@ -40,8 +42,9 @@ export function DataTableBulkActions<TData>({
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
           >
             <div className="flex items-center bg-panel border rounded-xl shadow-lg py-2 pl-1 pr-1.5">
-              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12">
-                {t('{count} selected', { count: selectedRows.length })}
+              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12 whitespace-nowrap">
+                {selectionText ??
+                  t('{count} selected', { count: selectedRows.length })}
               </span>
               <Button
                 variant="ghost"

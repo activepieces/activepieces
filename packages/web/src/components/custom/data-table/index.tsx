@@ -92,6 +92,7 @@ interface DataTableProps<
   bulkActions?: BulkAction<TData>[];
   keepBulkActionsVisible?: boolean;
   onClearBulkSelection?: () => void;
+  bulkSelectionText?: string;
   toolbarButtons?: React.ReactNode[];
   emptyStateTextTitle: string;
   emptyStateTextDescription: string;
@@ -143,6 +144,7 @@ export function DataTable<
   bulkActions = [],
   keepBulkActionsVisible = false,
   onClearBulkSelection,
+  bulkSelectionText,
   toolbarButtons,
   emptyStateTextTitle,
   emptyStateTextDescription,
@@ -757,6 +759,7 @@ export function DataTable<
           resetSelection={resetSelection}
           keepVisible={keepBulkActionsVisible}
           onClear={onClearBulkSelection}
+          selectionText={bulkSelectionText}
         />
       )}
     </div>

@@ -601,6 +601,13 @@ export const RunsTable = () => {
         filters={customFilters.length > 0 ? [] : filters}
         bulkActions={bulkActions}
         keepBulkActionsVisible={selectedAll && selectedRows.length > 0}
+        bulkSelectionText={
+          selectedAll && selectionCount === null
+            ? excludedRows.size > 0
+              ? t('All except {count} selected', { count: excludedRows.size })
+              : t('All selected')
+            : undefined
+        }
         onClearBulkSelection={() => {
           setSelectedRows([]);
           setSelectedAll(false);
