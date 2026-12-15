@@ -23,8 +23,8 @@ function flattenDeclaredPaths({ fields, prefix = '' }: { fields: OutputSchemaFie
 
 const SETTINGS_LIST_BODY = {
   kind: 'calendar#settings',
-  etag: '"p32ofplf5q6gf20g"',
-  nextSyncToken: 'CPDAlvWDx70CEPDAlvWDx70CGAU=',
+  etag: '"etag-settings"',
+  nextSyncToken: 'sync-token-1',
   items: [
     { kind: 'calendar#setting', etag: '"1"', id: 'timezone', value: 'America/Los_Angeles' },
     { kind: 'calendar#setting', etag: '"2"', id: 'weekStart', value: '1' },
