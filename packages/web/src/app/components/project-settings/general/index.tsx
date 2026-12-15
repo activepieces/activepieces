@@ -16,17 +16,11 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
+import { SettingsRow } from '@/app/components/admin';
 import { ClearableInput } from '@/components/custom/clearable-input';
 import { Button } from '@/components/ui/button';
-import {
-  Form,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormMessage,
-} from '@/components/ui/form';
+import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Popover,
   PopoverContent,
@@ -39,19 +33,6 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
-
-export type FormValues = {
-  projectName: string;
-  icon: ProjectIcon;
-  externalId?: string;
-  maxConcurrentJobs?: number | null;
-  activeFlowsLimit?: number | null;
-  sensitive?: boolean;
-};
-
-type GeneralSettingsProps = {
-  form: UseFormReturn<FormValues>;
-};
 
 export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
   const { platform } = platformHooks.useCurrentPlatform();
@@ -66,132 +47,132 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
   );
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const isCloud = edition === ApEdition.CLOUD;
+  const isPlatformAdmin = platformRole === PlatformRole.ADMIN;
   const planConcurrentJobsLimit = getConcurrentJobsLimitForCloudPlan(
     platform.plan.plan,
   );
   const concurrentJobsPlaceholderValue = isCloud
     ? planConcurrentJobsLimit
     : defaultConcurrentJobsLimit;
-  const showGeneralSettings = project.type === ProjectType.TEAM;
-  const showExternalIdSettings =
-    platform.plan.embeddingEnabled && platformRole === PlatformRole.ADMIN;
-  const colorOptions = PICKABLE_COLOR_NAMES;
+  const disabled = form.formState.disabled;
 
   return (
     <Form {...form}>
-      <div className="space-y-6">
-        {showGeneralSettings && (
-          <div>
-            <Label htmlFor="projectName" className="text-sm font-medium">
-              {t('Project Name')}
-            </Label>
-            <div className="flex mt-2">
-              <FormField
-                name="icon"
-                render={({ field }) => {
-                  const currentColor: ColorName = field.value.color;
-                  return (
-                    <FormItem>
-                      <Popover
-                        open={colorPickerOpen}
-                        onOpenChange={setColorPickerOpen}
-                      >
-                        <PopoverTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="rounded-r-none border-r gap-1"
-                            disabled={form.formState.disabled}
+      <div className="flex flex-col">
+        {project.type === ProjectType.TEAM && (
+          <FormField
+            name="projectName"
+            rules={{
+              validate: (value: string) => projectNameError(value) ?? true,
+            }}
+            render={({ field, fieldState }) => (
+              <SettingsRow
+                title={<label htmlFor="projectName">{t('Name')}</label>}
+                alignTop={!!fieldState.error}
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
+              >
+                <FormItem className="w-full gap-1.5">
+                  <div className="flex">
+                    <FormField
+                      name="icon"
+                      render={({ field: iconField }) => {
+                        const currentColor: ColorName = iconField.value.color;
+                        return (
+                          <Popover
+                            open={colorPickerOpen}
+                            onOpenChange={setColorPickerOpen}
                           >
-                            <div
-                              className="h-3 w-3 rounded-none shrink-0"
-                              style={{
-                                backgroundColor:
-                                  PROJECT_COLOR_PALETTE[currentColor].color,
-                              }}
-                            />
-                            <ChevronDown className="h-3 w-3" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-3" align="start">
-                          <div className="grid grid-cols-6 gap-2">
-                            {colorOptions.map((colorName) => (
+                            <PopoverTrigger asChild>
                               <Button
-                                key={colorName}
                                 type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className={cn(
-                                  'transition-all hover:scale-110',
-                                  PROJECT_COLOR_SWATCH[currentColor] ===
-                                    PROJECT_COLOR_SWATCH[colorName] &&
-                                    'ring-2 ring-offset-2 ring-offset-panel ring-gray-12',
-                                )}
-                                style={{
-                                  backgroundColor:
-                                    PROJECT_COLOR_PALETTE[colorName].color,
-                                }}
-                                onClick={() => {
-                                  field.onChange({ color: colorName });
-                                  setColorPickerOpen(false);
-                                }}
-                                disabled={form.formState.disabled}
-                              />
-                            ))}
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  );
-                }}
-              />
-              <FormField
-                name="projectName"
-                rules={{
-                  pattern: {
-                    value: new RegExp(SAFE_STRING_PATTERN),
-                    message: t("Names can't contain a dot or slash"),
-                  },
-                }}
-                render={({ field }) => (
-                  <FormItem className="flex-1">
+                                variant="outline"
+                                aria-label={t('Color')}
+                                className="w-12 gap-1 rounded-r-none bg-gray-2 px-0"
+                                disabled={disabled}
+                              >
+                                <div
+                                  className="size-3.5 shrink-0 rounded-[4px]"
+                                  style={{
+                                    backgroundColor:
+                                      PROJECT_COLOR_PALETTE[currentColor].color,
+                                  }}
+                                />
+                                <ChevronDown className="size-3 text-gray-11" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent
+                              className="w-auto p-3"
+                              align="start"
+                            >
+                              <div className="grid grid-cols-6 gap-2">
+                                {PICKABLE_COLOR_NAMES.map((colorName) => (
+                                  <Button
+                                    key={colorName}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={colorName}
+                                    className={cn(
+                                      'transition-all hover:scale-110',
+                                      PROJECT_COLOR_SWATCH[currentColor] ===
+                                        PROJECT_COLOR_SWATCH[colorName] &&
+                                        'ring-2 ring-offset-2 ring-offset-panel ring-gray-12',
+                                    )}
+                                    style={{
+                                      backgroundColor:
+                                        PROJECT_COLOR_PALETTE[colorName].color,
+                                    }}
+                                    onClick={() => {
+                                      iconField.onChange({ color: colorName });
+                                      setColorPickerOpen(false);
+                                    }}
+                                    disabled={disabled}
+                                  />
+                                ))}
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        );
+                      }}
+                    />
                     <Input
                       {...field}
                       id="projectName"
                       data-testid="project-settings-name"
                       placeholder={t('Project Name')}
                       className="rounded-l-none border-l-0"
-                      disabled={form.formState.disabled}
+                      aria-invalid={!!fieldState.error}
+                      disabled={disabled}
                     />
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </div>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              </SettingsRow>
+            )}
+          />
         )}
-        {showExternalIdSettings && (
+        {platform.plan.embeddingEnabled && isPlatformAdmin && (
           <FormField
             name="externalId"
             render={({ field }) => (
-              <FormItem>
-                <Label htmlFor="externalId" className="text-sm font-medium">
-                  {t('External ID')}
-                </Label>
-
-                <Input
-                  {...field}
-                  id="externalId"
-                  placeholder={t('org-3412321')}
-                  className="font-mono"
-                  disabled={form.formState.disabled}
-                />
-                <FormDescription className="text-xs text-gray-11">
-                  {t('Used to identify the project based on your SaaS ID')}
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+              <SettingsRow
+                title={<label htmlFor="externalId">{t('External ID')}</label>}
+                description={t('Links this project to the ID in your SaaS.')}
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
+              >
+                <FormItem className="w-full">
+                  <Input
+                    {...field}
+                    id="externalId"
+                    placeholder={t('org-3412321')}
+                    className="font-mono md:text-[13px]"
+                    disabled={disabled}
+                  />
+                  <FormMessage />
+                </FormItem>
+              </SettingsRow>
             )}
           />
         )}
@@ -199,101 +180,39 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
           <FormField
             name="sensitive"
             render={({ field }) => (
-              <FormItem className="flex items-center justify-between gap-3 rounded-md border p-3">
-                <div className="space-y-1">
-                  <Label htmlFor="sensitive" className="text-sm font-medium">
-                    {t('Sensitive Project')}
-                  </Label>
-                  <FormDescription className="text-xs text-gray-11">
-                    {t(
-                      'When enabled, publishing flows in this project requires approval.',
-                    )}
-                  </FormDescription>
-                </div>
+              <SettingsRow
+                title={
+                  <label htmlFor="sensitive">{t('Sensitive project')}</label>
+                }
+                description={t('Publishing a flow here needs approval.')}
+                className={ROW_CLASS}
+              >
                 <Switch
                   id="sensitive"
                   data-testid="project-settings-sensitive"
                   checked={!!field.value}
                   onCheckedChange={field.onChange}
-                  disabled={form.formState.disabled}
+                  disabled={disabled}
                 />
-                <FormMessage />
-              </FormItem>
+              </SettingsRow>
             )}
           />
         )}
-        {workerGroupsLock.reason({ edition, plan: platform.plan }) !== null &&
-          platformRole === PlatformRole.ADMIN && (
-            <FormField
-              name="maxConcurrentJobs"
-              render={({ field }) => (
-                <FormItem>
-                  <Label
-                    htmlFor="maxConcurrentJobs"
-                    className="text-sm font-medium"
-                  >
-                    {t('Max Concurrent Jobs')}
-                  </Label>
-                  <ClearableInput
-                    {...field}
-                    id="maxConcurrentJobs"
-                    type="number"
-                    min={1}
-                    max={isCloud ? planConcurrentJobsLimit : undefined}
-                    placeholder={
-                      concurrentJobsPlaceholderValue
-                        ? t('Default ({value})', {
-                            value: concurrentJobsPlaceholderValue,
-                          })
-                        : t('Default')
-                    }
-                    value={field.value ?? ''}
-                    onChange={(e) => {
-                      if (!e.target.value) {
-                        field.onChange(null);
-                        return;
-                      }
-                      const value = Number(e.target.value);
-                      field.onChange(
-                        isCloud
-                          ? Math.min(value, planConcurrentJobsLimit)
-                          : value,
-                      );
-                    }}
-                    onClear={() => field.onChange(null)}
-                    disabled={form.formState.disabled || !isRateLimiterEnabled}
-                  />
-                  <FormDescription className="text-xs text-gray-11">
-                    {isRateLimiterEnabled === false
-                      ? t(
-                          'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
-                        )
-                      : isCloud
-                      ? t(
-                          'Maximum number of flows that can run at the same time for this project, up to the {value} allowed by your plan',
-                          { value: planConcurrentJobsLimit },
-                        )
-                      : t(
-                          'Maximum number of flows that can run at the same time for this project',
-                        )}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          )}
-        {platform.plan.billedTeamProjectsLimit !== 0 &&
-          platformRole === PlatformRole.ADMIN && (
-            <FormField
-              name="activeFlowsLimit"
-              render={({ field }) => (
-                <FormItem>
-                  <Label
-                    htmlFor="activeFlowsLimit"
-                    className="text-sm font-medium"
-                  >
-                    {t('Active Flows Limit')}
-                  </Label>
+        {platform.plan.billedTeamProjectsLimit !== 0 && isPlatformAdmin && (
+          <FormField
+            name="activeFlowsLimit"
+            render={({ field }) => (
+              <SettingsRow
+                title={
+                  <label htmlFor="activeFlowsLimit">
+                    {t('Active flows limit')}
+                  </label>
+                }
+                description={t('Most flows that can be on at once.')}
+                className={ROW_CLASS}
+                controlClassName={CONTROL_CLASS}
+              >
+                <FormItem className="w-full">
                   <ClearableInput
                     {...field}
                     id="activeFlowsLimit"
@@ -307,19 +226,99 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
                       )
                     }
                     onClear={() => field.onChange(null)}
-                    disabled={form.formState.disabled}
+                    disabled={disabled}
                   />
-                  <FormDescription className="text-xs text-gray-11">
-                    {t(
-                      'Maximum number of enabled flows in this project. Leave empty for no limit.',
-                    )}
-                  </FormDescription>
                   <FormMessage />
                 </FormItem>
+              </SettingsRow>
+            )}
+          />
+        )}
+        {workerGroupsLock.reason({ edition, plan: platform.plan }) !== null &&
+          isPlatformAdmin && (
+            <FormField
+              name="maxConcurrentJobs"
+              render={({ field }) => (
+                <SettingsRow
+                  title={
+                    <label htmlFor="maxConcurrentJobs">
+                      {t('Max concurrent jobs')}
+                    </label>
+                  }
+                  description={
+                    isRateLimiterEnabled === false
+                      ? t(
+                          'The rate limiting feature is disabled. Enable the PROJECT_RATE_LIMITER_ENABLED environment variable to use this feature.',
+                        )
+                      : isCloud
+                      ? t(
+                          'Runs that can work at the same time, up to {value} on your plan.',
+                          { value: planConcurrentJobsLimit },
+                        )
+                      : t('Runs that can work at the same time.')
+                  }
+                  className={ROW_CLASS}
+                  controlClassName={CONTROL_CLASS}
+                >
+                  <FormItem className="w-full">
+                    <ClearableInput
+                      {...field}
+                      id="maxConcurrentJobs"
+                      type="number"
+                      min={1}
+                      max={isCloud ? planConcurrentJobsLimit : undefined}
+                      placeholder={
+                        concurrentJobsPlaceholderValue
+                          ? t('Default ({value})', {
+                              value: concurrentJobsPlaceholderValue,
+                            })
+                          : t('Default')
+                      }
+                      value={field.value ?? ''}
+                      onChange={(e) => {
+                        if (!e.target.value) {
+                          field.onChange(null);
+                          return;
+                        }
+                        const value = Number(e.target.value);
+                        field.onChange(
+                          isCloud
+                            ? Math.min(value, planConcurrentJobsLimit)
+                            : value,
+                        );
+                      }}
+                      onClear={() => field.onChange(null)}
+                      disabled={disabled || !isRateLimiterEnabled}
+                    />
+                    <FormMessage />
+                  </FormItem>
+                </SettingsRow>
               )}
             />
           )}
       </div>
     </Form>
   );
+};
+
+export function projectNameError(name: string): string | undefined {
+  return new RegExp(SAFE_STRING_PATTERN).test(name)
+    ? undefined
+    : t("Names can't contain a dot or slash");
+}
+
+const ROW_CLASS = 'border-b border-gray-5 px-0 py-4.5 last:border-b-0';
+const CONTROL_CLASS = 'w-85 max-md:w-full';
+
+export type FormValues = {
+  projectName: string;
+  icon: ProjectIcon;
+  externalId?: string;
+  maxConcurrentJobs?: number | null;
+  activeFlowsLimit?: number | null;
+  sensitive?: boolean;
+};
+
+type GeneralSettingsProps = {
+  form: UseFormReturn<FormValues>;
 };
