@@ -78,7 +78,6 @@ export const matrixCustomApiCall = createAction({
   outputSchema: {
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'headers', label: 'Response Headers', description: 'The response headers, keyed by lowercase header name.' },
       { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
     ],
   },
