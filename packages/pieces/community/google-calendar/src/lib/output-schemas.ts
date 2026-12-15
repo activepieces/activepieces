@@ -67,6 +67,11 @@ export const eventOutputSchema: OutputSchema = {
           "key": "organizer",
           "label": "Is Organizer",
           "format": "boolean"
+        },
+        {
+          "key": "self",
+          "label": "Is Connected Account",
+          "format": "boolean"
         }
       ]
     },
