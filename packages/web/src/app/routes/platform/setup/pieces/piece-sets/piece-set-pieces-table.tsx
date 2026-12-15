@@ -101,65 +101,68 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
     managingPieceName ??
     '';
 
+  if (isError) {
+    return (
+      <SettingsPanel>
+        <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />
+      </SettingsPanel>
+    );
+  }
+  if (isLoading || !pieces) {
+    return <PiecesSkeleton />;
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      {isError ? (
-        <SettingsPanel>
-          <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />
-        </SettingsPanel>
-      ) : isLoading || !pieces ? (
-        <PiecesSkeleton />
-      ) : (
-        <Tabs
-          defaultValue="allowed"
-          className={cn(adminSurface.card, 'flex flex-col overflow-hidden')}
+      <Tabs
+        defaultValue="allowed"
+        className={cn(adminSurface.card, 'flex flex-col overflow-hidden')}
+      >
+        <TabsList
+          variant="outline"
+          className="w-full justify-start gap-5 border-b border-gray-6 px-4"
         >
-          <TabsList
-            variant="outline"
-            className="w-full justify-start gap-5 border-b border-gray-6 px-4"
-          >
-            {tabs.map((tab) => (
-              <TabsTrigger
-                key={tab.value}
-                variant="outline"
-                value={tab.value}
-                data-testid={`piece-set-tab-${tab.value}`}
-                className="h-12 gap-2 px-0.5 text-gray-11"
-              >
-                <tab.icon className="size-4" />
-                {tab.label}
-                <span className="text-xs text-gray-11">
-                  {groups[tab.value].length}
-                </span>
-              </TabsTrigger>
-            ))}
-          </TabsList>
           {tabs.map((tab) => (
-            <TabsContent key={tab.value} value={tab.value} className="mt-0">
-              <PiecesTab
-                tab={tab.value}
-                pieces={groups[tab.value]}
-                pieceSet={pieceSet}
-                search={search}
-                onSearchChange={setSearch}
-                onOpen={setManagingPieceName}
-                onAdd={() =>
-                  setAddDialog({
-                    open: true,
-                    blocking: tab.value === 'blocked',
-                  })
-                }
-                onBlock={(pieceName) =>
-                  setIncluded({ pieceName, included: false })
-                }
-                onUnblock={(pieceName) =>
-                  setIncluded({ pieceName, included: true })
-                }
-              />
-            </TabsContent>
+            <TabsTrigger
+              key={tab.value}
+              variant="outline"
+              value={tab.value}
+              data-testid={`piece-set-tab-${tab.value}`}
+              className="h-12 gap-2 px-0.5 text-gray-11"
+            >
+              <tab.icon className="size-4" />
+              {tab.label}
+              <span className="text-xs text-gray-11">
+                {groups[tab.value].length}
+              </span>
+            </TabsTrigger>
           ))}
-        </Tabs>
-      )}
+        </TabsList>
+        {tabs.map((tab) => (
+          <TabsContent key={tab.value} value={tab.value} className="mt-0">
+            <PiecesTab
+              tab={tab.value}
+              pieces={groups[tab.value]}
+              pieceSet={pieceSet}
+              search={search}
+              onSearchChange={setSearch}
+              onOpen={setManagingPieceName}
+              onAdd={() =>
+                setAddDialog({
+                  open: true,
+                  blocking: tab.value === 'blocked',
+                })
+              }
+              onBlock={(pieceName) =>
+                setIncluded({ pieceName, included: false })
+              }
+              onUnblock={(pieceName) =>
+                setIncluded({ pieceName, included: true })
+              }
+            />
+          </TabsContent>
+        ))}
+      </Tabs>
 
       <AddPiecesDialog
         pieceSet={pieceSet}
@@ -240,16 +243,15 @@ function PiecesTab({
           <SearchInput
             value={search}
             onChange={onSearchChange}
-            placeholder={t('Search {count} pieces', { count: pieces.length })}
+            placeholder={t(
+              '{count, plural, one {Search # piece} other {Search # pieces}}',
+              { count: pieces.length },
+            )}
             data-testid="piece-set-pieces-search"
           />
           {tab !== 'limited' && (
             <Button
-              {...adminControl(
-                blocking
-                  ? AdminControl.PIECE_SETS_EXCLUDE_RUN
-                  : AdminControl.PIECE_SETS_INCLUDE_RUN,
-              )}
+              {...adminControl(AdminControl.PIECE_SETS_ADD_PIECES_OPEN)}
               data-testid="piece-set-add-pieces"
               className="shrink-0"
               onClick={onAdd}
@@ -304,12 +306,10 @@ function PiecesTab({
                 key={piece.name}
                 piece={piece}
                 pieceSet={pieceSet}
-                selected={selectedNames.has(piece.name)}
+                checked={selectedNames.has(piece.name)}
                 onOpen={() => onOpen(piece.name)}
                 leading={
                   <Checkbox
-                    {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                    data-testid="piece-set-piece-toggle"
                     aria-label={piece.displayName}
                     checked={selectedNames.has(piece.name)}
                     onCheckedChange={() => toggle(piece.name)}

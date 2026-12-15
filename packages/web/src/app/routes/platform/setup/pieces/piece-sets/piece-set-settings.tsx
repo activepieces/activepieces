@@ -2,16 +2,18 @@ import {
   isPieceVisible,
   PieceSelectionMode,
   PieceSet,
+  ProjectWithLimits,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
-import { ComponentProps, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
   AdminSection,
   SettingsPanel,
   SettingsRow,
+  SettingsRowButton,
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import EditableText from '@/components/custom/editable-text';
@@ -23,16 +25,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { pieceSetMutations } from '@/features/piece-sets';
+import { pieceSetMutations, pieceSetUtils } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { cn } from '@/lib/utils';
 
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 import {
   PieceSetProjectsSheet,
-  summarizeProjects,
   usePieceSetAssignedProjects,
 } from './piece-set-projects-sheet';
 import {
@@ -44,44 +44,43 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
   const { platform } = platformHooks.useCurrentPlatform();
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [requiredActionsOpen, setRequiredActionsOpen] = useState(false);
-  const { projects, isLoading: projectsLoading } =
-    usePieceSetAssignedProjects(pieceSet);
+  const {
+    projects,
+    isLoading: projectsLoading,
+    isLoadingError: projectsFailedToLoad,
+  } = usePieceSetAssignedProjects(pieceSet);
   const requiredActionsSummary = useRequiredActionsSummary(pieceSet);
 
   return (
     <AdminSection title={t('Settings')}>
       <SettingsPanel flush>
         <SettingsRow
-          className={interactiveRowClass}
           title={
-            <RowButton
+            <SettingsRowButton
               {...adminControl(AdminControl.PIECE_SETS_PROJECTS_OPEN)}
               data-testid="piece-set-projects-button"
               onClick={() => setProjectsOpen(true)}
             >
               {t('Projects')}
-            </RowButton>
+            </SettingsRowButton>
           }
-          value={
-            projectsLoading ? (
-              <Skeleton className="h-4 w-40" />
-            ) : (
-              summarizeProjects(projects)
-            )
-          }
+          value={projectsSummary({
+            projects,
+            isLoading: projectsLoading,
+            failedToLoad: projectsFailedToLoad,
+          })}
         >
           <ChevronRight className="size-4 text-gray-11" />
         </SettingsRow>
         <PiecesModeRow pieceSet={pieceSet} />
         <SettingsRow
-          className={interactiveRowClass}
           title={
-            <RowButton
+            <SettingsRowButton
               data-testid="piece-set-required-actions-button"
               onClick={() => setRequiredActionsOpen(true)}
             >
               {t('Required actions')}
-            </RowButton>
+            </SettingsRowButton>
           }
           value={requiredActionsSummary}
         >
@@ -147,13 +146,35 @@ function EmbedKeyRow({ pieceSet }: { pieceSet: PieceSet }) {
   );
 }
 
+function projectsSummary({
+  projects,
+  isLoading,
+  failedToLoad,
+}: {
+  projects: ProjectWithLimits[];
+  isLoading: boolean;
+  failedToLoad: boolean;
+}): ReactNode {
+  if (isLoading) {
+    return <Skeleton className="h-4 w-40" />;
+  }
+  if (failedToLoad) {
+    return t("Couldn't load {entity}", { entity: t('projects') });
+  }
+  return pieceSetUtils.summarizeProjectNames(
+    projects.map((project) => project.displayName),
+  );
+}
+
 function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   const { pieces, isLoading } = piecesHooks.usePieces({
     includeHidden: true,
     isTableQuery: true,
     skipProjectFilter: true,
   });
-  const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
+  const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet({
+    meta: { success: undefined },
+  });
   const mode = pieceSet.config.pieces.mode;
   const allowedCount = (pieces ?? []).filter((piece) =>
     isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
@@ -277,21 +298,5 @@ function PiecesModeSummary({
   return t(
     '{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}',
     { count: allowedCount },
-  );
-}
-
-const interactiveRowClass =
-  'relative cursor-pointer hover:bg-gray-3/50 has-focus-visible:bg-gray-3';
-
-function RowButton({ className, ...props }: ComponentProps<'button'>) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "min-w-0 text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] disabled:cursor-not-allowed",
-        className,
-      )}
-      {...props}
-    />
   );
 }
