@@ -18,7 +18,7 @@ export const findContact = createAction({
   },
   outputSchema: findContactOutputSchema,
   props: {
-    email: Property.ShortText({ displayName: 'Email', description: 'The email address of the contact.', required: true }),
+    email: Property.ShortText({ displayName: 'Email', description: 'Exact email to look up. Deleted contacts are not found.', placeholder: 'jane@example.com', required: true }),
   },
   async run({ auth, propsValue }) {
     const email = ccInput.optionalText(propsValue.email);
