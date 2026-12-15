@@ -284,7 +284,13 @@ const CustomTabEditList = ({
       groupTitle={groupTitle(groupId)}
       edit={edit}
     >
-      <AddRowButton data-testid="piece-selector-add-piece">
+      <AddRowButton
+        data-testid={
+          groupId === null
+            ? 'piece-selector-add-tab-piece'
+            : 'piece-selector-add-piece'
+        }
+      >
         {t('Add piece')}
       </AddRowButton>
     </AddPiecePicker>
@@ -293,6 +299,7 @@ const CustomTabEditList = ({
   return (
     <div className="flex flex-col">
       {rows[0]?.kind === 'piece' && <GroupHeading title={tabName} />}
+      {rows[0]?.kind === 'section' && addRow(null)}
       <Sortable
         value={rows}
         onMove={({ activeIndex, overIndex }) =>

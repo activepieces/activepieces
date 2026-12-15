@@ -111,7 +111,7 @@ export const PieceSelectorEditor = ({
       (visibleSteps.find(
         (step) => stepUtils.getStepKey(step) === selectedStepKey,
       ) ??
-        stepsByName.get(selectedStepKey))) ||
+        (searching ? undefined : stepsByName.get(selectedStepKey)))) ||
     visibleSteps[0] ||
     null;
   const listEdit = edit && {

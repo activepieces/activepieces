@@ -18,7 +18,7 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
     await expect(selectorPage.pinnedRow(WEBHOOK.displayName)).toBeVisible();
     await selectorPage.addTab(tabName);
     await selectorPage.addSection(sectionName);
-    await selectorPage.addPiece({ search: HTTP.displayName, pieceName: HTTP.name });
+    await selectorPage.addPieceToSection({ search: HTTP.displayName, pieceName: HTTP.name });
     await expect(selectorPage.groupHeading(sectionName)).toBeVisible();
     await expect(selectorPage.pieceRow(HTTP.displayName)).toBeVisible();
     await selectorPage.save();

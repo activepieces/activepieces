@@ -13,7 +13,7 @@ export class PlatformPieceSelectorPage extends BasePage {
     await this.pickPiece({ trigger: this.page.getByTestId('piece-selector-pin-piece'), ...piece });
   }
 
-  async addPiece(piece: PieceToPick): Promise<void> {
+  async addPieceToSection(piece: PieceToPick): Promise<void> {
     await this.pickPiece({ trigger: this.page.getByTestId('piece-selector-add-piece'), ...piece });
   }
 

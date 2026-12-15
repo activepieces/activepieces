@@ -368,7 +368,7 @@ export const platformRoutes = [
   },
   {
     path: '/platform/connections/global',
-    element: <Navigate to="/platform/connections" replace />,
+    element: <LegacyPathRedirect />,
   },
   {
     path: '/platform/templates',
