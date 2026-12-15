@@ -16,14 +16,22 @@ import {
   functionalUpdate,
   SortingState,
   Subscribe,
+  Row,
   Updater,
 } from '@tanstack/react-table';
 import { t } from 'i18next';
+import { Maximize2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
 import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
@@ -41,18 +49,16 @@ import { TableV2OptionPicker } from './table-v2-option-picker';
 
 function useColumnLayout({
   canEditTable,
+  onExpandRecord,
   getIsColumnResizing,
 }: {
   canEditTable: boolean;
+  onExpandRecord: (recordId: string) => void;
   getIsColumnResizing: () => boolean;
 }) {
   const queryClient = useQueryClient();
   const tableExternalId = tablesV2UiHooks.useTableExternalId();
-  const { data: gridFields = NO_GRID_FIELDS } = tablesV2Hooks.useFields({
-    tableExternalId,
-    refetchOnMount: false,
-    select: (fields) => fields.map(toGridField),
-  });
+  const gridFields = useGridFields();
   const [
     fieldInsert,
     pinnedFieldIds,
@@ -101,7 +107,7 @@ function useColumnLayout({
       }),
     );
     return [
-      ...(canEditTable ? [selectColumn()] : []),
+      ...(canEditTable ? [selectColumn({ onExpandRecord })] : []),
       ...(isNil(fieldInsert)
         ? fieldColumns
         : [
@@ -120,6 +126,7 @@ function useColumnLayout({
     canEditTable,
     queryClient,
     tableExternalId,
+    onExpandRecord,
   ]);
   const [draggedColumnWidths, setDraggedColumnWidths] =
     useState<ColumnSizingState | null>(null);
@@ -230,6 +237,15 @@ function findMovedFieldId({
   });
 }
 
+function useGridFields(): GridField[] {
+  const { data: gridFields = NO_GRID_FIELDS } = tablesV2Hooks.useFields({
+    tableExternalId: tablesV2UiHooks.useTableExternalId(),
+    refetchOnMount: false,
+    select: (fields) => fields.map(toGridField),
+  });
+  return gridFields;
+}
+
 function toGridField({
   externalId,
   type,
@@ -335,7 +351,11 @@ function LoadedFieldMenu({
   return field ? <TableV2FieldMenu field={field} onClose={onClose} /> : null;
 }
 
-function selectColumn(): ColumnDef<DataGridFeatures, GridRow> {
+function selectColumn({
+  onExpandRecord,
+}: {
+  onExpandRecord: (recordId: string) => void;
+}): ColumnDef<DataGridFeatures, GridRow> {
   return {
     id: SELECT_COLUMN_ID,
     header: ({ table }) => (
@@ -359,7 +379,7 @@ function selectColumn(): ColumnDef<DataGridFeatures, GridRow> {
       </Subscribe>
     ),
     cell: ({ row }) => (
-      <div className="flex h-5 items-center">
+      <div className="relative flex h-5 items-center">
         <Checkbox
           aria-label={t('Select record')}
           data-testid="table-v2-select-record"
@@ -381,6 +401,7 @@ function selectColumn(): ColumnDef<DataGridFeatures, GridRow> {
             });
           }}
         />
+        <ExpandRecordButton row={row} onExpandRecord={onExpandRecord} />
       </div>
     ),
     size: SELECT_COLUMN_WIDTH,
@@ -393,6 +414,45 @@ function selectColumn(): ColumnDef<DataGridFeatures, GridRow> {
     enableCellEditing: false,
     enableCellSelection: false,
   };
+}
+
+function ExpandRecordButton({
+  row,
+  onExpandRecord,
+}: {
+  row: Row<DataGridFeatures, GridRow>;
+  onExpandRecord: (recordId: string) => void;
+}) {
+  const gridFields = useGridFields();
+  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
+  const recordTitle = tableV2GridRows.findRecordTitle({
+    fields: gridFields,
+    hiddenFieldIds,
+    values: row.original,
+  });
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={
+            isNil(recordTitle)
+              ? t('Expand record {recordNumber}', {
+                  recordNumber: row.index + 1,
+                })
+              : t('Expand {recordTitle}', { recordTitle })
+          }
+          data-testid="table-v2-expand-record"
+          className="absolute inset-s-5 top-1/2 size-6.5 -translate-y-1/2 text-gray-11 opacity-0 group-hover/row:opacity-100 group-data-highlighted/row:opacity-100 focus-visible:opacity-100"
+          onClick={() => onExpandRecord(row.id)}
+        >
+          <Maximize2 />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{t('Expand record')}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 function insertFieldColumn(): ColumnDef<DataGridFeatures, GridRow> {
@@ -450,7 +510,7 @@ function toColumnMeta(field: GridField): DataGridColumnMeta {
 }
 
 const SELECT_COLUMN_ID = 'select';
-const SELECT_COLUMN_WIDTH = 40;
+const SELECT_COLUMN_WIDTH = 70;
 const ADD_FIELD_COLUMN_ID = '$addField';
 const ADD_FIELD_COLUMN_WIDTH = 88;
 const INSERT_FIELD_COLUMN_ID = '$insertField';

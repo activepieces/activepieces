@@ -6,6 +6,8 @@ import {
   tableV2Values,
 } from '@activepieces/shared';
 
+import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
+
 function toGridRow(record: TableV2Record): GridRow {
   const cached = gridRowByRecord.get(record);
   if (cached) {
@@ -54,6 +56,34 @@ function parseCellValueForGrid({
   }
 }
 
+function findRecordTitle({
+  fields,
+  hiddenFieldIds,
+  values,
+}: {
+  fields: Pick<TableV2FieldResponse, 'externalId' | 'type'>[];
+  hiddenFieldIds: string[];
+  values: Record<string, unknown>;
+}): string | null {
+  const titleField = fields.find(
+    (field) => !hiddenFieldIds.includes(field.externalId),
+  );
+  const value = isNil(titleField) ? null : values[titleField.externalId];
+  if (isNil(titleField) || isNil(value) || value === '') {
+    return null;
+  }
+  switch (titleField.type) {
+    case FieldType.DATE:
+      return dataGridCellValues.formatDateForDisplay(value);
+    case FieldType.DATETIME:
+      return dataGridCellValues.formatDateTimeForDisplay(value);
+    case FieldType.TEXT:
+    case FieldType.NUMBER:
+    case FieldType.STATIC_DROPDOWN:
+      return String(value);
+  }
+}
+
 const RECORD_ID_KEY = '$recordId';
 const gridRowByRecord = new WeakMap<TableV2Record, GridRow>();
 
@@ -62,6 +92,7 @@ export const tableV2GridRows = {
   toRecordFields,
   readRecordId,
   parseCellValueForGrid,
+  findRecordTitle,
 };
 
 export type GridRow = Record<string, unknown> & { [RECORD_ID_KEY]: string };

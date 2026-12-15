@@ -158,6 +158,7 @@ export interface DataGridCellProps<TData extends RowData> {
   isEditing: boolean;
   isFocused: boolean;
   isSelected: boolean;
+  isRowHighlighted: boolean;
   readOnly: boolean;
   pinned: ColumnPinningPosition;
   pinnedOffset: string;

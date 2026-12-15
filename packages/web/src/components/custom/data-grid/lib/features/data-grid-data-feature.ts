@@ -9,6 +9,7 @@ import {
 import type {
   AddRowsOptions,
   CellPosition,
+  CellUpdate,
 } from '@/components/custom/data-grid/lib/data-grid-types';
 import { dataGridCellUpdateStore } from '@/components/custom/data-grid/lib/features/data-grid-cell-update-store';
 import type {
@@ -43,6 +44,10 @@ const dataGridDataFeature: TableFeature = {
       table_subscribeCell: {
         fn: (rowId: string, columnId: string, listener: () => void) =>
           dataGridRowValues.subscribeCell(instance, rowId, columnId, listener),
+      },
+      table_updateCells: {
+        fn: (updates: CellUpdate[]) =>
+          dataGridCellUpdates.updateEditableCells(instance, updates),
       },
       table_clearCells: {
         fn: (cells: CellPosition[]) =>

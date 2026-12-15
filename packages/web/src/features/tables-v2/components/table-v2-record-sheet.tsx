@@ -1,13 +1,14 @@
-import { FieldType, TableV2FieldResponse } from '@activepieces/shared';
+import { FieldType, isNil, TableV2FieldResponse } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
-import { CalendarIcon } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarIcon, ChevronDown, ChevronUp, XIcon } from 'lucide-react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { DateTimeTextInputs } from '@/components/custom/data-grid/data-grid-date-inputs';
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
+import { LeaveWithoutSavingDialog } from '@/components/custom/leave-without-saving';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -44,28 +45,45 @@ import { Textarea } from '@/components/ui/textarea';
 
 import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
 import { tableV2FieldType } from '../lib/table-v2-field-type';
+import { tableV2GridRows } from '../lib/table-v2-grid-rows';
 
 import { TableV2OptionBadge } from './table-v2-option-badge';
 
-export function TableV2NewRecordSheet({
-  initialValues,
+export function TableV2RecordSheet({
   open,
   onOpenChange,
-  onCreate,
-  isCreating,
-}: TableV2NewRecordSheetProps) {
+  record,
+}: TableV2RecordSheetProps) {
+  const formRef = useRef<RecordFormHandle>(null);
+
+  function close() {
+    if (isNil(formRef.current)) {
+      onOpenChange(false);
+      return;
+    }
+    formRef.current.requestLeave(() => onOpenChange(false));
+  }
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => (nextOpen ? onOpenChange(true) : close())}
+    >
       <SheetContent
         overlayClassName="bg-transparent"
+        hideCloseButton
         className="flex w-full flex-col gap-0 p-0 sm:w-[480px] sm:max-w-[480px]"
-        data-testid="table-v2-new-record-sheet"
+        data-testid="table-v2-record-sheet"
       >
-        <NewRecordForm
-          key={open ? 'open' : 'closed'}
-          initialValues={initialValues}
-          onCreate={onCreate}
-          isCreating={isCreating}
+        <RecordForm
+          key={
+            record.type === RecordSheetType.EXISTING
+              ? `${open}-${record.recordId}`
+              : `${open}`
+          }
+          ref={formRef}
+          record={record}
+          onClose={close}
           onDone={() => onOpenChange(false)}
         />
       </SheetContent>
@@ -73,40 +91,146 @@ export function TableV2NewRecordSheet({
   );
 }
 
-function NewRecordForm({
-  initialValues,
-  onCreate,
-  isCreating,
-  onDone,
-}: NewRecordFormProps) {
+function RecordForm({ record, onClose, onDone, ref }: RecordFormProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
+  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(z.record(z.string(), z.string())),
-    defaultValues: toFormValues({ fields, initialValues }),
+    defaultValues: toFormValues({
+      fields,
+      initialValues:
+        record.type === RecordSheetType.NEW
+          ? record.initialValues
+          : record.values,
+    }),
     mode: 'onChange',
   });
+  const { isDirty, dirtyFields } = form.formState;
+
+  function requestLeave(leave: () => void) {
+    if (isDirty) {
+      setPendingLeave(() => leave);
+      return;
+    }
+    leave();
+  }
+
+  useImperativeHandle(ref, () => ({ requestLeave }));
 
   function onSubmit(values: FormValues) {
-    onCreate({
-      recordFields: toRecordFields({ fields, values }),
-      onCreated: onDone,
+    if (record.type === RecordSheetType.NEW) {
+      record.onCreate({
+        recordFields: toRecordFields({ fields, values }),
+        onCreated: onDone,
+      });
+      return;
+    }
+    record.onUpdate({
+      recordId: record.recordId,
+      recordFields: Object.fromEntries(
+        Object.keys(dirtyFields).map((fieldId) => [fieldId, values[fieldId]]),
+      ),
     });
+    onDone();
   }
 
   return (
     <Form {...form}>
+      <LeaveWithoutSavingDialog
+        open={!isNil(pendingLeave)}
+        onKeepEditing={() => setPendingLeave(null)}
+        onDiscard={() => {
+          setPendingLeave(null);
+          pendingLeave?.();
+        }}
+      />
       <form
         className="flex min-h-0 flex-1 flex-col"
         onSubmit={form.handleSubmit(onSubmit)}
       >
-        <SheetHeader className="shrink-0 border-b px-6 py-4">
-          <SheetTitle>{t('New record')}</SheetTitle>
-          <SheetDescription>
-            {t('The new record goes to the bottom of the table.')}
-          </SheetDescription>
+        <SheetHeader className="shrink-0 flex-row items-start gap-2 border-b px-6 py-4">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            {record.type === RecordSheetType.NEW ? (
+              <>
+                <SheetTitle>{t('New record')}</SheetTitle>
+                <SheetDescription>
+                  {t('The new record goes to the bottom of the table.')}
+                </SheetDescription>
+              </>
+            ) : (
+              <>
+                <SheetTitle className="truncate">
+                  {tableV2GridRows.findRecordTitle({
+                    fields,
+                    hiddenFieldIds,
+                    values: record.values,
+                  }) ??
+                    t('Editing record {recordNumber}', {
+                      recordNumber: record.recordNumber,
+                    })}
+                </SheetTitle>
+                <SheetDescription>
+                  {isNil(record.totalCount)
+                    ? t('Record {recordNumber}. Changes apply when you save.', {
+                        recordNumber: record.recordNumber,
+                      })
+                    : t(
+                        'Record {recordNumber} of {totalCount, number}. Changes apply when you save.',
+                        {
+                          recordNumber: record.recordNumber,
+                          totalCount: record.totalCount,
+                        },
+                      )}
+                </SheetDescription>
+              </>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {record.type === RecordSheetType.EXISTING && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('Previous record')}
+                  disabled={isNil(record.onPrevious)}
+                  onClick={() =>
+                    record.onPrevious && requestLeave(record.onPrevious)
+                  }
+                >
+                  <ChevronUp />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('Next record')}
+                  disabled={isNil(record.onNext)}
+                  onClick={() => record.onNext && requestLeave(record.onNext)}
+                >
+                  <ChevronDown />
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('Close')}
+              onClick={onClose}
+            >
+              <XIcon />
+            </Button>
+          </div>
         </SheetHeader>
         <ScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col gap-4 px-6 py-4">
+            {fields.length === 0 && (
+              <p className="text-sm text-gray-11">
+                {t('This table has no fields yet.')}
+              </p>
+            )}
             {fields.map((field) => (
               <FormField
                 key={field.externalId}
@@ -130,13 +254,13 @@ function NewRecordForm({
           </div>
         </ScrollArea>
         <SheetFooter className="shrink-0 flex-row justify-end border-t px-6 py-3">
-          <Button type="button" variant="outline" onClick={onDone}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {t('Cancel')}
           </Button>
           <Button
             type="submit"
-            loading={isCreating}
-            data-testid="table-v2-new-record-save"
+            loading={record.type === RecordSheetType.NEW && record.isCreating}
+            data-testid="table-v2-record-sheet-save"
           >
             {t('Save')}
           </Button>
@@ -332,22 +456,45 @@ function toRecordFields({
 
 type FormValues = Record<string, string>;
 
-type TableV2NewRecordSheetProps = {
+type RecordFormHandle = {
+  requestLeave: (leave: () => void) => void;
+};
+
+type NewRecord = {
+  type: RecordSheetType.NEW;
   initialValues: Record<string, unknown>;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  isCreating: boolean;
   onCreate: (params: {
     recordFields: Record<string, unknown>;
     onCreated: () => void;
   }) => void;
-  isCreating: boolean;
 };
 
-type NewRecordFormProps = Omit<
-  TableV2NewRecordSheetProps,
-  'open' | 'onOpenChange'
-> & {
+type ExistingRecord = {
+  type: RecordSheetType.EXISTING;
+  recordId: string;
+  values: Record<string, unknown>;
+  recordNumber: number;
+  totalCount: number | null;
+  onPrevious: (() => void) | null;
+  onNext: (() => void) | null;
+  onUpdate: (params: {
+    recordId: string;
+    recordFields: Record<string, string>;
+  }) => void;
+};
+
+type TableV2RecordSheetProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  record: NewRecord | ExistingRecord;
+};
+
+type RecordFormProps = {
+  record: NewRecord | ExistingRecord;
+  onClose: () => void;
   onDone: () => void;
+  ref: React.Ref<RecordFormHandle>;
 };
 
 type FieldInputProps = {
@@ -361,3 +508,8 @@ type DateInputProps = {
   value: string;
   onChange: (value: string) => void;
 };
+
+export enum RecordSheetType {
+  NEW = 'NEW',
+  EXISTING = 'EXISTING',
+}

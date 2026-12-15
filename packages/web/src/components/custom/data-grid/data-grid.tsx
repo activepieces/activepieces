@@ -29,6 +29,7 @@ interface DataGridProps<TData extends RowData>
   loadMoreError: React.ReactNode;
   emptyState: React.ReactNode;
   footerEnd?: React.ReactNode;
+  highlightedRowId?: string | null;
 }
 
 export function DataGrid<TData extends RowData>(props: DataGridProps<TData>) {
@@ -68,6 +69,7 @@ function DataGridViewport<TData extends RowData>({
   loadMoreError,
   emptyState,
   footerEnd,
+  highlightedRowId = null,
   onRowAdd: onRowAddProp,
 }: DataGridProps<TData>) {
   const rows = table.getRowModel().rows;
@@ -168,6 +170,7 @@ function DataGridViewport<TData extends RowData>({
       headerRowCount,
       isRowSelectionEnabled,
       measureRow,
+      highlightedRowId,
     }),
     [
       readOnlyColumnIds,
@@ -175,6 +178,7 @@ function DataGridViewport<TData extends RowData>({
       headerRowCount,
       isRowSelectionEnabled,
       measureRow,
+      highlightedRowId,
     ],
   );
 

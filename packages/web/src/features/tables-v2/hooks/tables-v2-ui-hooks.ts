@@ -150,6 +150,15 @@ function useLoadedFields(): TableV2FieldResponse[] {
   return fields ?? NO_FIELDS;
 }
 
+function useLoadedFieldIds(): string[] {
+  const { data: fieldIds = NO_FIELD_IDS } = tablesV2Hooks.useFields({
+    tableExternalId: useTableExternalId(),
+    refetchOnMount: false,
+    select: (fields) => fields.map((field) => field.externalId),
+  });
+  return fieldIds;
+}
+
 function useLoadedField(
   fieldExternalId: string,
 ): TableV2FieldResponse | undefined {
@@ -182,19 +191,17 @@ function useViewSortAndFilters(): ViewQueryParams {
 }
 
 function useHiddenFieldIds() {
-  const fields = useLoadedFields();
+  const fieldIds = useLoadedFieldIds();
   const [storedHiddenFieldIds, changeViewSettings] = useTableViewStateContext(
     (state) => [state.viewSettings.hiddenFieldIds, state.changeViewSettings],
   );
-  const fieldIds = fields.map((field) => field.externalId);
-  const fieldIdsKey = fieldIds.join(',');
   const hiddenFieldIds = useMemo(
     () =>
       tableV2ViewSettings.withOneFieldShown({
         hiddenFieldIds: storedHiddenFieldIds,
-        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+        fieldIds,
       }),
-    [storedHiddenFieldIds, fieldIdsKey],
+    [storedHiddenFieldIds, fieldIds],
   );
   return {
     hiddenFieldIds,
@@ -211,19 +218,18 @@ function useHiddenFieldIds() {
 }
 
 function useSort() {
-  const fields = useLoadedFields();
+  const fieldIds = useLoadedFieldIds();
   const [storedSort, changeViewSettings] = useTableViewStateContext((state) => [
     state.viewSettings.sort,
     state.changeViewSettings,
   ]);
-  const fieldIdsKey = fields.map((field) => field.externalId).join(',');
   const sort = useMemo(
     () =>
       tableV2ViewSettings.toValidSort({
         sort: storedSort,
-        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+        fieldIds,
       }),
-    [storedSort, fieldIdsKey],
+    [storedSort, fieldIds],
   );
   return {
     sort,
@@ -247,6 +253,7 @@ export const tablesV2UiHooks = {
 };
 
 const NO_FIELDS: TableV2FieldResponse[] = [];
+const NO_FIELD_IDS: string[] = [];
 
 export enum ViewPopover {
   FILTER_PICKER = 'FILTER_PICKER',

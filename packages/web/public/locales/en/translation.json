@@ -4856,5 +4856,14 @@
   "Delete \"{name}\"?": "Delete \"{name}\"?",
   "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.": "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.",
   "Table name": "Table name",
-  "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}": "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}"
+  "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}": "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}",
+  "Editing record {recordNumber}": "Editing record {recordNumber}",
+  "Record {recordNumber}. Changes apply when you save.": "Record {recordNumber}. Changes apply when you save.",
+  "Record {recordNumber} of {totalCount, number}. Changes apply when you save.": "Record {recordNumber} of {totalCount, number}. Changes apply when you save.",
+  "Previous record": "Previous record",
+  "Next record": "Next record",
+  "This table has no fields yet.": "This table has no fields yet.",
+  "Expand record {recordNumber}": "Expand record {recordNumber}",
+  "Expand {recordTitle}": "Expand {recordTitle}",
+  "Expand record": "Expand record"
 }

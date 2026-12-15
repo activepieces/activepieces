@@ -14,6 +14,7 @@ import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-gr
 import type {
   AddRowsOptions,
   CellPosition,
+  CellUpdate,
   ClipboardContent,
   ClipboardNotice,
   ContextMenuState,
@@ -107,6 +108,7 @@ interface Table_DataGridData<TData extends RowData> {
     listener: () => void,
   ) => () => void;
   clearCells: (cells: CellPosition[]) => void;
+  updateCells: (updates: CellUpdate[]) => void;
   addRows: (rows: TData[], options?: AddRowsOptions) => string[];
   deleteRows: (rowIds: string[]) => void;
   undo: () => void;

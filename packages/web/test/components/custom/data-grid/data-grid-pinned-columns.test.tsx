@@ -101,6 +101,7 @@ describe('data grid cell editing', () => {
         isEditing
         isFocused
         isSelected
+        isRowHighlighted={false}
         readOnly={false}
         rowHeight="short"
         width="100px"
