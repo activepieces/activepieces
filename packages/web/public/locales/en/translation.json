@@ -4943,7 +4943,7 @@
   "{count, plural, one {# piece} other {# pieces}} instead of {current}": "{count, plural, one {# piece} other {# pieces}} instead of {current}",
   "Remove from set": "Remove from set",
   "Projects in this set can only use the pieces below.": "Projects in this set can only use the pieces below.",
-  "Projects in this set can use every piece except the ones below.": "Projects in this set can use every piece except the ones below.",
+  "Projects in this set can use every piece except the blocked ones.": "Projects in this set can use every piece except the blocked ones.",
   "Search all pieces": "Search all pieces",
   "Block a piece": "Block a piece",
   "No pieces in this set yet": "No pieces in this set yet",

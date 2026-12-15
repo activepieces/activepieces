@@ -51,34 +51,40 @@ const PieceSetDetailsPage = () => {
     return <PieceSetNotFoundRedirect />;
   }
 
+  if (isError) {
+    return (
+      <AdminPage width="content">
+        <AdminPageHeader back={backLink()} title={t('Piece set')} />
+        <DataFetchErrorState entity={t('piece set')} onRetry={refetch} />
+      </AdminPage>
+    );
+  }
+
+  if (isLoading || !pieceSet) {
+    return (
+      <AdminPage width="content">
+        <PieceSetDetailsSkeleton />
+      </AdminPage>
+    );
+  }
+
   return (
     <AdminPage width="content">
-      {isError ? (
-        <>
-          <AdminPageHeader back={backLink()} title={t('Piece set')} />
-          <DataFetchErrorState entity={t('piece set')} onRetry={refetch} />
-        </>
-      ) : isLoading || !pieceSet ? (
-        <PieceSetDetailsSkeleton />
-      ) : (
-        <>
-          <AdminPageHeader
-            back={backLink()}
-            title={pieceSet.name}
-            media={<PieceSetIconTile />}
-            badge={
-              pieceSetUtils.showsDefaultBadge(pieceSet) && (
-                <Badge variant="secondary">{t('Default')}</Badge>
-              )
-            }
-            description={describeMode(pieceSet)}
-          >
-            <PieceSetActionsMenu pieceSet={pieceSet} />
-          </AdminPageHeader>
-          <PieceSetSettings pieceSet={pieceSet} />
-          <PieceSetPieces pieceSet={pieceSet} />
-        </>
-      )}
+      <AdminPageHeader
+        back={backLink()}
+        title={pieceSet.name}
+        media={<PieceSetIconTile />}
+        badge={
+          pieceSetUtils.showsDefaultBadge(pieceSet) && (
+            <Badge variant="secondary">{t('Default')}</Badge>
+          )
+        }
+        description={describeMode(pieceSet)}
+      >
+        <PieceSetActionsMenu pieceSet={pieceSet} />
+      </AdminPageHeader>
+      <PieceSetSettings pieceSet={pieceSet} />
+      <PieceSetPieces pieceSet={pieceSet} />
     </AdminPage>
   );
 };
@@ -121,7 +127,7 @@ function backLink() {
 function describeMode(pieceSet: PieceSet): string {
   return pieceSet.config.pieces.mode === PieceSelectionMode.EXCLUDE_ALL
     ? t('Projects in this set can only use the pieces below.')
-    : t('Projects in this set can use every piece except the ones below.');
+    : t('Projects in this set can use every piece except the blocked ones.');
 }
 
 PieceSetDetailsPage.displayName = 'PieceSetDetailsPage';

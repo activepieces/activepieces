@@ -38,15 +38,27 @@ export const EditPieceSetDialog = ({
   currentName,
   currentKey,
 }: EditPieceSetDialogProps) => {
+  const update = pieceSetMutations.useUpdatePieceSet({
+    meta: { inlineError: true },
+  });
+  const changeOpen = (next: boolean) => {
+    if (!update.isPending) {
+      onOpenChange(next);
+    }
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={adminLayout.dialog.sm}>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent
+        className={adminLayout.dialog.sm}
+        showCloseButton={!update.isPending}
+      >
         <DialogHeader>
           <DialogTitle>{t('Edit set')}</DialogTitle>
         </DialogHeader>
         <EditPieceSetForm
           key={open ? 'open' : 'closed'}
-          onOpenChange={onOpenChange}
+          update={update}
+          onClose={() => onOpenChange(false)}
           id={id}
           currentName={currentName}
           currentKey={currentKey}
@@ -57,11 +69,12 @@ export const EditPieceSetDialog = ({
 };
 
 const EditPieceSetForm = ({
-  onOpenChange,
+  update,
+  onClose,
   id,
   currentName,
   currentKey,
-}: Omit<EditPieceSetDialogProps, 'open'>) => {
+}: EditPieceSetFormProps) => {
   const { platform } = platformHooks.useCurrentPlatform();
   const showEmbedKey = platform.plan.embeddingEnabled;
   const form = useForm<FormValues>({
@@ -73,9 +86,7 @@ const EditPieceSetForm = ({
   });
   const keyValue = form.watch('key');
 
-  const { mutate: updateSet, isPending } = pieceSetMutations.useUpdatePieceSet({
-    meta: { inlineError: true },
-  });
+  const { mutate: updateSet, isPending } = update;
 
   const handleSubmit = ({ name, key }: FormValues) => {
     updateSet(
@@ -87,7 +98,7 @@ const EditPieceSetForm = ({
         },
       },
       {
-        onSuccess: () => onOpenChange(false),
+        onSuccess: onClose,
         onError: (error, { request }) => {
           if (
             !isNil(request.key) &&
@@ -159,7 +170,8 @@ const EditPieceSetForm = ({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            disabled={isPending}
+            onClick={onClose}
           >
             {t('Cancel')}
           </Button>
@@ -203,4 +215,12 @@ type EditPieceSetDialogProps = {
   id: string;
   currentName: string;
   currentKey: string | null;
+};
+
+type EditPieceSetFormProps = Omit<
+  EditPieceSetDialogProps,
+  'open' | 'onOpenChange'
+> & {
+  update: ReturnType<typeof pieceSetMutations.useUpdatePieceSet>;
+  onClose: () => void;
 };

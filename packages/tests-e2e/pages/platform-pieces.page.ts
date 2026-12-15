@@ -54,7 +54,7 @@ export class PlatformPiecesPage extends BasePage {
     expect((await loaded).status(), 'Reading the piece set failed').toBe(200);
   }
 
-  async searchPieceSet(query: string): Promise<void> {
+  async searchSetPieces(query: string): Promise<void> {
     await this.page.getByTestId('piece-set-pieces-search').fill(query);
   }
 
@@ -91,7 +91,7 @@ export class PlatformPiecesPage extends BasePage {
     return this.page.getByRole('button', { name: `Unblock ${displayName}`, exact: true });
   }
 
-  setPieceRow(displayName: string): Locator {
+  pieceSetPieceRow(displayName: string): Locator {
     return this.page.getByTestId('piece-set-piece-row').filter({ has: this.page.getByText(displayName, { exact: true }) });
   }
 

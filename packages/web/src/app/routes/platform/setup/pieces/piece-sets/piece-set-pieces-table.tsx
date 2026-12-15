@@ -48,8 +48,8 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
   const [requestToConfirm, setRequestToConfirm] =
     useState<UpdatePieceSetRequestBody | null>(null);
 
-  const allowOnlyListed =
-    pieceSet.config.pieces.mode === PieceSelectionMode.EXCLUDE_ALL;
+  const isBlockMode =
+    pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
 
   const saveOrConfirm = (request: UpdatePieceSetRequestBody) => {
     if (
@@ -97,7 +97,7 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
           onChange={setSearch}
           placeholder={searchPlaceholder({
             pieces,
-            allowOnlyListed,
+            isBlockMode,
             allowedCount,
           })}
           data-testid="piece-set-pieces-search"
@@ -109,7 +109,7 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
           onClick={() => setAddOpen(true)}
         >
           <Plus className="size-4" />
-          {allowOnlyListed ? t('Add pieces') : t('Block a piece')}
+          {isBlockMode ? t('Block a piece') : t('Add pieces')}
         </Button>
       </div>
 
@@ -119,7 +119,7 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
         isLoading={isLoading}
         isError={isError}
         onRetry={refetch}
-        allowOnlyListed={allowOnlyListed}
+        isBlockMode={isBlockMode}
         search={search}
         onOpen={setManagingPieceName}
         onAdd={() => setAddOpen(true)}
@@ -171,7 +171,7 @@ function PiecesBody({
   isLoading,
   isError,
   onRetry,
-  allowOnlyListed,
+  isBlockMode,
   search,
   onOpen,
   onAdd,
@@ -183,7 +183,7 @@ function PiecesBody({
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
-  allowOnlyListed: boolean;
+  isBlockMode: boolean;
   search: string;
   onOpen: (pieceName: string) => void;
   onAdd: () => void;
@@ -200,26 +200,26 @@ function PiecesBody({
   if (isLoading || !pieces) {
     return <PiecesSkeleton />;
   }
-  if (allowOnlyListed) {
+  if (isBlockMode) {
     return (
-      <AllowedPiecesList
+      <BlockedAndLimitedPieces
         pieceSet={pieceSet}
         pieces={pieces}
         search={search}
         onOpen={onOpen}
         onAdd={onAdd}
+        onBlock={onBlock}
+        onUnblock={onUnblock}
       />
     );
   }
   return (
-    <BlockedAndLimitedPieces
+    <AllowedPiecesList
       pieceSet={pieceSet}
       pieces={pieces}
       search={search}
       onOpen={onOpen}
       onAdd={onAdd}
-      onBlock={onBlock}
-      onUnblock={onUnblock}
     />
   );
 }
@@ -341,7 +341,7 @@ function BlockedAndLimitedPieces({
   onUnblock: (pieceName: string) => void;
 }) {
   const { blocked, limited, otherAllowed } = useMemo(
-    () => groupForAllExceptMode({ pieceSet, pieces }),
+    () => groupForBlockMode({ pieceSet, pieces }),
     [pieceSet, pieces],
   );
   const searching = search.trim() !== '';
@@ -487,17 +487,17 @@ function PiecesSkeleton() {
 
 function searchPlaceholder({
   pieces,
-  allowOnlyListed,
+  isBlockMode,
   allowedCount,
 }: {
   pieces: PieceMetadataModelSummary[] | undefined;
-  allowOnlyListed: boolean;
+  isBlockMode: boolean;
   allowedCount: number;
 }): string {
   if (!pieces) {
     return t('Search pieces');
   }
-  if (!allowOnlyListed) {
+  if (isBlockMode) {
     return t('Search all pieces');
   }
   return t('{count, plural, one {Search # piece} other {Search # pieces}}', {
@@ -520,7 +520,7 @@ function matchesSearch({
   );
 }
 
-function groupForAllExceptMode({
+function groupForBlockMode({
   pieceSet,
   pieces,
 }: {
