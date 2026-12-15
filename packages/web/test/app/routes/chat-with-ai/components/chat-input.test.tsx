@@ -20,8 +20,8 @@ import {
   ComposerHandle,
 } from '@/app/routes/chat-with-ai/components/chat-input';
 import { NoteStrip } from '@/features/chat/components/note-strip';
-import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { pageDismissal } from '@/features/chat/lib/page-dismissal';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 
@@ -73,7 +73,7 @@ describe('ChatInput queue', () => {
   });
 
   afterEach(() => {
-    adminPageDismissal.reset();
+    pageDismissal.reset();
     cleanup();
     vi.unstubAllGlobals();
   });
@@ -519,7 +519,7 @@ describe('ChatInput queue', () => {
     expect(screen.queryByLabelText('Remove page')).toBeNull();
   });
 
-  it('shows no admin chip on a project page', () => {
+  it('names a project page in a chip', () => {
     renderInput({
       isStreaming: false,
       chatSession: 1,
@@ -527,7 +527,27 @@ describe('ChatInput queue', () => {
       path: '/projects/p1/flows',
     });
 
+    expect(screen.getByText('Flows')).toBeTruthy();
+  });
+
+  it('keeps the chip on another run after it is removed on one run', () => {
+    const show = (path: string) => {
+      cleanup();
+      renderInput({
+        isStreaming: false,
+        chatSession: 1,
+        onSend: vi.fn(),
+        path,
+      });
+    };
+
+    show('/projects/p1/runs/r1');
+    fireEvent.click(screen.getByLabelText('Remove page'));
+    show('/projects/p1/runs/r1');
     expect(screen.queryByLabelText('Remove page')).toBeNull();
+
+    show('/projects/p1/runs/r2');
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
   });
 
   it('turns Send off while listening even with text typed', () => {
