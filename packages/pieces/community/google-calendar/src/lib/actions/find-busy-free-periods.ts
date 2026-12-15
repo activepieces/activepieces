@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 
 import { freeBusyActionOutputSchema } from '../output-schemas';
 import { calendarIdUtils } from '../common/calendar-id';
+import { freeBusyErrors } from '../common/free-busy-errors';
 interface FreeBusyResponse {
   kind: 'calendar#freeBusy';
   timeMin: string;
@@ -97,28 +98,13 @@ export async function runFindFreeBusy(
     throw new Error(
       `Could not read availability for calendar(s): ${unreadable
         .map(([calendarId, result]) =>
-          describeCalendarErrors({ calendarId, reasons: (result.errors ?? []).map((error) => error.reason) })
+          freeBusyErrors.describeCalendar({ calendarId, reasons: (result.errors ?? []).map((error) => error.reason) })
         )
         .join('; ')}. An unreadable calendar would otherwise look completely free.`
     );
   }
 
   return response.body;
-}
-
-function describeCalendarErrors({ calendarId, reasons }: { calendarId: string; reasons: string[] }): string {
-  const hints = [...new Set(reasons.map(hintForReason))];
-  return `${calendarId} (${reasons.join(', ')}): ${hints.join('; ')}`;
-}
-
-function hintForReason(reason: string): string {
-  if (reason === 'tooManyCalendarsRequested') {
-    return 'select at most 50 calendars';
-  }
-  if (reason === 'internalError' || reason === 'backendError') {
-    return 'Google had a temporary error; try again';
-  }
-  return 'check the calendar ID and that it is shared with the connected account';
 }
 
 export const findFreeBusy = createAction({

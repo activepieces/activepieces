@@ -17,6 +17,7 @@ import {
   GetColorsResponse,
 } from './types';
 import { calendarIdUtils } from './calendar-id';
+import { googleApiError } from './google-error';
 
 const SYNC_SERIES_PARAMS: Record<string, string> = {
   maxResults: '2500',
@@ -295,24 +296,25 @@ export async function getEventDropdownState({
   authProp: GoogleCalendarAuthValue;
   calendarId?: string;
   maxResults?: number;
-}): Promise<{ options: { label: string; value: string }[]; incomplete: boolean }> {
+}): Promise<EventDropdownState> {
   if (!calendarId) {
-    return { options: [], incomplete: false };
+    return { options: [], incomplete: false, capped: false };
   }
 
   try {
     const token = await getAccessToken(authProp);
-    const { items, incomplete } = await readDropdownEvents({ token, calendarId, maxResults });
+    const { items, incomplete, capped } = await readDropdownEvents({ token, calendarId, maxResults });
     return {
       options: items
         .slice(0, maxResults)
         .map(toDropdownOption)
         .filter((item) => item.value !== ''),
       incomplete,
+      capped,
     };
   } catch (error) {
     console.error('Error fetching events for dropdown:', error);
-    return { options: [], incomplete: false };
+    return { options: [], incomplete: false, capped: false, error: googleApiError.describe(error).slice(0, 120) };
   }
 }
 
@@ -324,7 +326,7 @@ async function readDropdownEvents({
   token: string;
   calendarId: string;
   maxResults: number;
-}): Promise<{ items: GoogleCalendarEvent[]; incomplete: boolean }> {
+}): Promise<{ items: GoogleCalendarEvent[]; incomplete: boolean; capped: boolean }> {
   const now = new Date();
   const futureDate = new Date(now.getTime() + DROPDOWN_WINDOW_MS);
   const deadline = Date.now() + DROPDOWN_DEADLINE_MS;
@@ -333,7 +335,7 @@ async function readDropdownEvents({
   let pages = 0;
   do {
     if (pages > 0 && deadline - Date.now() < REQUEST_TIMEOUT_MS) {
-      return { items, incomplete: true };
+      return { items, incomplete: true, capped: false };
     }
     const queryParams: Record<string, string> = {
       singleEvents: 'true',
@@ -368,11 +370,12 @@ async function readDropdownEvents({
         throw error;
       }
       console.error('Error fetching a later page of events for dropdown:', error);
-      return { items, incomplete: true };
+      return { items, incomplete: true, capped: false };
     }
     pages += 1;
   } while (pageToken && items.length < maxResults && pages < DROPDOWN_MAX_PAGES);
-  return { items, incomplete: Boolean(pageToken) && items.length < maxResults };
+  const more = Boolean(pageToken);
+  return { items, incomplete: more && items.length < maxResults, capped: more && items.length >= maxResults };
 }
 
 function toDropdownOption(event: GoogleCalendarEvent): { label: string; value: string } {
@@ -450,4 +453,11 @@ type CalendarListPage = {
 type EventListPage = {
   items?: GoogleCalendarEvent[];
   nextPageToken?: string;
+};
+
+type EventDropdownState = {
+  options: { label: string; value: string }[];
+  incomplete: boolean;
+  capped: boolean;
+  error?: string;
 };

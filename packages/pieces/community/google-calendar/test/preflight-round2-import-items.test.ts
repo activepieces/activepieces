@@ -47,7 +47,7 @@ describe('Round 2: Import Event attendees', () => {
         ...base,
         attendees: [
           { email: 'a@example.com', optional: 'true', responseStatus: 'tentative', comment: 'Maybe', additionalGuests: 2 },
-          { email: 'b@example.com', optional: 'false', responseStatus: 'bogus', additionalGuests: -1 },
+          { email: 'b@example.com', optional: 'false', additionalGuests: -1 },
           '{"email":"c@example.com","optional":true}',
         ],
       }),

@@ -16,6 +16,7 @@ import { findFreeSlotsActionOutputSchema } from '../output-schemas';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { calendarIdUtils } from '../common/calendar-id';
+import { freeBusyErrors } from '../common/free-busy-errors';
 
 dayjs.extend(utc);
 
@@ -135,6 +136,15 @@ function toWorkingHours({
   if (isBlank(start) && isBlank(end)) {
     return undefined;
   }
+  if (isBlank(start) || isBlank(end)) {
+    if (!isBlank(start)) {
+      toHour({ field: 'Working Hours Start', value: start });
+    }
+    if (!isBlank(end)) {
+      toHour({ field: 'Working Hours End', value: end });
+    }
+    return undefined;
+  }
   const startHour = toHour({ field: 'Working Hours Start', value: start });
   const endHour = toHour({ field: 'Working Hours End', value: end });
   const fullDay = startHour === 0 && endHour === 24;
@@ -151,11 +161,6 @@ function isBlank(value: unknown): boolean {
 }
 
 function toHour({ field, value }: { field: string; value: unknown }): number {
-  if (isBlank(value)) {
-    throw new Error(
-      `${field} is empty. Set both Working Hours Start and Working Hours End (whole hours 0-24), or leave both empty for the full window.`
-    );
-  }
   const hour = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN;
   if (!Number.isInteger(hour) || hour < 0 || hour > 24) {
     throw new Error(
@@ -226,13 +231,13 @@ export const findFreeSlots = createAction({
     working_hours_start: Property.Number({
       displayName: 'Working Hours Start (hour 0-24)',
       description:
-        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Whole hours 0-24. Set both or leave both unset to return slots across the full window.',
+        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Whole hours 0-24. Ignored unless Working Hours End is also set; leave both unset to return slots across the full window.',
       required: false,
     }),
     working_hours_end: Property.Number({
       displayName: 'Working Hours End (hour 0-24)',
       description:
-        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. Whole hours 0-24. An end before the start wraps past midnight (e.g. 22 to 6). Set together with Working Hours Start.',
+        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. Whole hours 0-24. An end before the start wraps past midnight (e.g. 22 to 6). Ignored unless Working Hours Start is also set.',
       required: false,
     }),
   },
@@ -295,15 +300,10 @@ export const findFreeSlots = createAction({
     if (calendarErrors.length > 0) {
       throw new Error(
         `Could not read availability for calendar(s): ${calendarErrors
-          .map(
-            (entry) =>
-              `${entry.calendarId} (${entry.errors
-                .map((error) => error.reason)
-                .join(', ')})`
+          .map((entry) =>
+            freeBusyErrors.describeCalendar({ calendarId: entry.calendarId, reasons: entry.errors.map((error) => error.reason) })
           )
-          .join(
-            '; '
-          )}. A slot can only be marked free if every selected calendar is free, so free slots cannot be computed while any of them are unreadable. Verify the calendar IDs with List Calendars.`
+          .join('; ')}. A slot can only be marked free if every selected calendar is free, so free slots cannot be computed while any of them are unreadable.`
       );
     }
 

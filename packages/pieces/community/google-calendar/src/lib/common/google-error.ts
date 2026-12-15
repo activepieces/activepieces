@@ -10,15 +10,21 @@ function responseOf(error: unknown): Record<string, unknown> | undefined {
   return isRecord(response) ? response : undefined;
 }
 
-function status(error: unknown): unknown {
+function status(error: unknown): number | undefined {
   if (!isRecord(error)) {
     return undefined;
   }
   const response = responseOf(error);
-  if (response && 'status' in response) {
-    return response['status'];
+  const candidate = response && 'status' in response ? response['status'] : error['code'];
+  return typeof candidate === 'number' && Number.isInteger(candidate) && candidate >= 100 && candidate <= 599 ? candidate : undefined;
+}
+
+function networkCode(error: unknown): string | undefined {
+  if (!isRecord(error)) {
+    return undefined;
   }
-  return error['code'];
+  const code = error['code'];
+  return typeof code === 'string' && code.trim() !== '' && !/^\d+$/.test(code) ? code : undefined;
 }
 
 function parsePayload(payload: unknown): unknown {
@@ -76,8 +82,13 @@ function describe(error: unknown): string {
   if (reason || message) {
     return reason ?? message ?? '';
   }
-  if (responseOf(error)) {
-    return `HTTP ${String(status(error))}`;
+  const httpStatus = status(error);
+  if (responseOf(error) && httpStatus !== undefined) {
+    return `HTTP ${httpStatus}`;
+  }
+  const code = networkCode(error);
+  if (code) {
+    return `network error ${code}${error instanceof Error && error.message ? `: ${error.message}` : ''}`;
   }
   return error instanceof Error ? error.message : String(error);
 }

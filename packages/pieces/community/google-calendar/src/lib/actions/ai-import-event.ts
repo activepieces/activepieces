@@ -192,8 +192,8 @@ function toStrings(values: unknown[] | undefined): string[] {
     .filter((value) => value.length > 0);
 }
 
-function toAttendees(values: unknown[] | undefined): ImportAttendee[] {
-  return (values ?? []).flatMap((raw, index): ImportAttendee[] => {
+function toAttendees(values: unknown): ImportAttendee[] {
+  return toList({ value: values, field: 'Attendees' }).flatMap((raw, index): ImportAttendee[] => {
     const label = `Attendee #${index + 1}`;
     const value = parseJsonItem({ value: raw, label });
     if (isNil(value)) {
@@ -208,8 +208,8 @@ function toAttendees(values: unknown[] | undefined): ImportAttendee[] {
         {
           email: value.email.trim(),
           displayName: 'displayName' in value ? nonEmptyString(value.displayName) : undefined,
-          optional: 'optional' in value ? toBoolean(value.optional) : undefined,
-          responseStatus: 'responseStatus' in value && typeof value.responseStatus === 'string' && RESPONSE_STATUSES.includes(value.responseStatus) ? value.responseStatus : undefined,
+          optional: 'optional' in value ? toBoolean({ value: value.optional, label }) : undefined,
+          responseStatus: 'responseStatus' in value ? toResponseStatus({ value: value.responseStatus, label }) : undefined,
           comment: 'comment' in value ? nonEmptyString(value.comment) : undefined,
           additionalGuests: 'additionalGuests' in value && typeof value.additionalGuests === 'number' && Number.isInteger(value.additionalGuests) && value.additionalGuests >= 0 ? value.additionalGuests : undefined,
         },
@@ -237,18 +237,66 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-function toBoolean(value: unknown): boolean | undefined {
+function toBoolean({ value, label }: { value: unknown; label: string }): boolean | undefined {
+  if (isNil(value) || value === '') {
+    return undefined;
+  }
   if (typeof value === 'boolean') {
     return value;
   }
-  if (value === 'true' || value === 'false') {
-    return value === 'true';
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (text === 'true' || text === 'false') {
+    return text === 'true';
   }
-  return undefined;
+  throw new Error(`${label} has "optional" ${JSON.stringify(value)}; use true or false.`);
 }
 
-function toReminderMinutes(values: unknown[] | undefined): ImportReminder[] {
-  const reminders = (values ?? [])
+function toResponseStatus({ value, label }: { value: unknown; label: string }): string | undefined {
+  if (isNil(value) || value === '') {
+    return undefined;
+  }
+  const match = typeof value === 'string' ? RESPONSE_STATUSES.find((status) => status.toLowerCase() === value.trim().toLowerCase()) : undefined;
+  if (!match) {
+    throw new Error(`${label} has "responseStatus" ${JSON.stringify(value)}; use one of ${RESPONSE_STATUSES.join(', ')}.`);
+  }
+  return match;
+}
+
+function toList({ value, field }: { value: unknown; field: string }): unknown[] {
+  if (isNil(value)) {
+    return [];
+  }
+  if (Array.isArray(value)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (text === '') {
+      return [];
+    }
+    if (!text.startsWith('[')) {
+      return [text];
+    }
+    const parsed = parseJson(text);
+    if (!Array.isArray(parsed)) {
+      throw new Error(`${field} looks like a JSON array but could not be parsed; give a list such as ["ann@example.com"].`);
+    }
+    return parsed;
+  }
+  throw new Error(`${field} must be a list.`);
+}
+
+function parseJson(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+function toReminderMinutes(values: unknown): ImportReminder[] {
+  const reminders = toList({ value: values, field: 'Reminders' })
     .map((value, index) => ({ value, index }))
     .filter(({ value }) => !isNil(value) && !(typeof value === 'string' && value.trim() === ''))
     .map(({ value, index }) => toReminder({ value, index }));
@@ -288,6 +336,9 @@ function toReminder({ value: raw, index }: { value: unknown; index: number }): I
 function toMinutes({ value, label }: { value: number | string; label: string }): number {
   if (typeof value === 'string' && value.trim() === '') {
     throw new Error(`${label} is empty; give a whole number of minutes between 0 and 40320.`);
+  }
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) {
+    throw new Error(`${label} is not a whole number of minutes between 0 and 40320.`);
   }
   const parsed = typeof value === 'number' ? value : Number(value.trim());
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 40320) {

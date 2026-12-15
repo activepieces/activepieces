@@ -4,6 +4,16 @@ import { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken } from '../
 
 export { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken, createGoogleClient, googleCalendarScopes } from '../auth';
 
+function dropdownPlaceholder({ incomplete, capped }: { incomplete: boolean; capped: boolean }): string | undefined {
+  if (incomplete) {
+    return 'Some events could not be loaded; the list is incomplete.';
+  }
+  if (capped) {
+    return 'Showing the first 250 upcoming events.';
+  }
+  return undefined;
+}
+
 export const googleCalendarCommon = {
   baseUrl: 'https://www.googleapis.com/calendar/v3',
   calendarDropdown: (minAccessRole?: 'writer') => {
@@ -61,12 +71,17 @@ export const googleCalendarCommon = {
           authProp: authValue,
           calendarId: calendar_id as string,
         });
+        if (state.error !== undefined) {
+          return {
+            disabled: true,
+            placeholder: `Could not load events: ${state.error}`,
+            options: [],
+          };
+        }
         return {
           disabled: false,
           options: state.options,
-          placeholder: state.incomplete
-            ? 'Some events could not be loaded; the list is incomplete.'
-            : undefined,
+          placeholder: dropdownPlaceholder(state),
         };
       },
     });
