@@ -351,7 +351,6 @@ export enum ProjectPage {
 export const ProjectPageFilters = z.object({
     status: z.array(z.string().regex(/^[A-Z_]{1,40}$/)).max(10).optional(),
     flowId: z.array(ApId).max(10).optional(),
-    pieceName: z.array(z.string().regex(/^(@[a-z0-9][a-z0-9-._]*\/)?[a-z0-9][a-z0-9-._]*$/).max(214)).max(10).optional(),
     createdAfter: z.iso.datetime().optional(),
     createdBefore: z.iso.datetime().optional(),
 })

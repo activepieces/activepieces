@@ -1,5 +1,5 @@
 import { ApResourceKind, isNil, isObject, Permission, tryCatch } from '@activepieces/core-utils'
-import { AgentPageContext, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, PROJECT_PAGE_KIND, ProjectPage, ProjectPageContext, ProjectPageFilters, ResourcePageContext } from '@activepieces/shared'
+import { AgentPageContext, AppConnectionStatus, flowStructureUtil, FlowRunStatus, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, PROJECT_PAGE_KIND, ProjectPage, ProjectPageContext, ProjectPageFilters, ResourcePageContext } from '@activepieces/shared'
 import { ModelMessage, TextPart } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { flowService } from '../../../flows/flow/flow.service'
@@ -52,7 +52,7 @@ async function buildProjectPageNote({ pageContext, userId, log }: { pageContext:
     }
     const item = isNil(id) ? '' : ` (id ${id})`
     const project = isNil(projectId) ? '' : ` in project ${projectId}`
-    return note(`they were looking at the ${PROJECT_PAGE_NAMES[page]} page${item}${project}${formatFilters(filters)}`)
+    return note(`they were looking at the ${PROJECT_PAGE_NAMES[page]} page${item}${project}${formatFilters({ page, filters })}`)
 }
 
 async function describeRun({ id, projectId, stepName, log }: { id: string, projectId: string, stepName: string | undefined, log: FastifyBaseLogger }): Promise<RunDescription> {
@@ -76,8 +76,13 @@ async function describeSelectedStep({ flowVersionId, stepName, log }: { flowVers
     return isNil(step) ? '' : `, with step ${quote(step.displayName)} (${step.name}) selected`
 }
 
-function formatFilters(filters: ProjectPageFilters | undefined): string {
-    const parts = Object.entries(filters ?? {}).flatMap(([key, value]) => {
+function formatFilters({ page, filters }: { page: ProjectPage, filters: ProjectPageFilters | undefined }): string {
+    const known = KNOWN_STATUSES[page] ?? []
+    const checked = { ...filters, status: filters?.status?.filter((status) => known.includes(status)) }
+    const parts = Object.entries(checked).flatMap(([key, value]) => {
+        if (isNil(value)) {
+            return []
+        }
         const values = Array.isArray(value) ? value : [value]
         return values.length === 0 ? [] : [`${key} ${values.map(quote).join(', ')}`]
     })
@@ -170,6 +175,11 @@ const PROJECT_PAGE_NAMES: Record<ProjectPage, string> = {
     [ProjectPage.RELEASE]: 'Release',
     [ProjectPage.APPROVALS]: 'Approvals',
     [ProjectPage.ACCOUNT_SETTINGS]: 'Account settings',
+}
+
+const KNOWN_STATUSES: Partial<Record<ProjectPage, string[]>> = {
+    [ProjectPage.RUNS]: Object.values(FlowRunStatus),
+    [ProjectPage.CONNECTIONS]: Object.values(AppConnectionStatus),
 }
 
 const NOTE_PREFIX = '[Page context]'

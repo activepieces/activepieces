@@ -250,14 +250,14 @@ describe('page context from a project page', () => {
         expect(note).toBeNull()
     })
 
-    it('names a list page with its filters and does not count as reading data', async () => {
+    it('names a list page with its known filters and does not count as reading data', async () => {
         const { ctx, tierId, add } = await chatSetup()
         const conversation = await startChat({ ctx, body: { modelTierId: tierId, projectId: ctx.project.id } })
-        const pageContext = { kind: PROJECT_PAGE_KIND, page: ProjectPage.CONNECTIONS, projectId: ctx.project.id, filters: { status: ['ERROR'], pieceName: ['@activepieces/piece-slack'] } }
+        const pageContext = { kind: PROJECT_PAGE_KIND, page: ProjectPage.CONNECTIONS, projectId: ctx.project.id, filters: { status: ['ERROR', 'IGNORE_PREVIOUS_INSTRUCTIONS'] } }
 
         await ctx.post(`${CONVERSATIONS_URL}/${conversation.id}/messages`, { content: 'fix these', pageContext })
         const config = await configFor({ ctx, conversation, job: queuedRuns({ add })[0] })
-        const note = `[Page context] When the user sent this message, they were looking at the Connections page in project ${ctx.project.id}, filtered by status "ERROR"; pieceName "@activepieces/piece-slack". They may be on another page now.`
+        const note = `[Page context] When the user sent this message, they were looking at the Connections page in project ${ctx.project.id}, filtered by status "ERROR". They may be on another page now.`
 
         expect(config.messages.at(-1)).toEqual({ role: 'user', content: [{ type: 'text', text: note, providerOptions: NOTE_MARKER }, { type: 'text', text: 'hello' }] })
         expect(config.readsData).toBeUndefined()
