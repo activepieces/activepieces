@@ -22,7 +22,7 @@ describe('eventDestinationsCollectionUtils.useAll on a plan without event stream
     expect(result.current).toEqual({
       data: [],
       isLoading: false,
-      isError: false,
+      isLoadingError: false,
     });
     expect(api.get).not.toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
 {
   "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.": "Dub es la plataforma moderna de atribución de enlaces para crear, administrar y analizar enlaces cortos, rastrear conversiones y ejecutar programas de afiliados.",
+  "API Key": "Clave API",
   "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n": "\nPara obtener tu clave Dub API:\n1. Ve a [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Haz clic en **Crear clave API**\n3. Da un nombre a tu clave y selecciona los ámbitos requeridos\n4. Copia la clave — comienza con `dub_` (por ejemplo, `dub_xxxxxxxxxxxxxxxxxxx`)\n5. Pégalo aquí\n\n> **Ámbitos requeridos:** `links.read`, `links.write`, `webhooks.write` (para disparadores)\n",
   "Create Link": "Crear enlace",
   "Get Link": "Get Link",
@@ -58,8 +59,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The full destination URL the short link should redirect to.": "La URL de destino completa a la que debe redirigir el enlace corto.",
   "The domain to use for the short link (e.g. `dub.sh`). If omitted, the primary workspace domain is used.": "El dominio a usar para el enlace corto (por ejemplo, `dub.sh`). Si se omite, se utiliza el dominio principal del espacio de trabajo.",

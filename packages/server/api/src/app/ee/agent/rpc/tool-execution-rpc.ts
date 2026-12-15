@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AiUsageEnvironment, AiUsageOrigin, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AdminChangeSummary, AiUsageEnvironment, AiUsageOrigin, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils } from '@activepieces/server-utils'
 import { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, AgentActionOutcome, AgentRunSource, agentToolClassification, ExecuteAgentToolRequest, ExecuteAgentToolResponse, ExecuteFlowToolRequest, ExecuteFlowToolResponse, ExecuteKnowledgeBaseToolRequest, ExecuteKnowledgeBaseToolResponse, ExecutePieceToolRequest, ExecutePieceToolResponse, FlowActionType, flowStructureUtil } from '@activepieces/shared'
 import { embed, LanguageModel } from 'ai'
@@ -15,6 +15,7 @@ import { rejectedPromiseHandler } from '../../../helper/promise-handler'
 import { knowledgeBaseReembedJob } from '../../../knowledge-base/knowledge-base-reembed.job'
 import { KNOWLEDGE_BASE_NEEDS_AI_PROVIDER, KnowledgeBaseIndexState, knowledgeBaseService } from '../../../knowledge-base/knowledge-base.service'
 import { extractMcpTriggerInput, resolveRunnableFlow, runFlowAsTool } from '../../../mcp/mcp-server-builder'
+import { PLATFORM_WRITE_TOOL_NAME, platformAdminWrites } from '../../../mcp/platform-admin/platform-admin-tools'
 
 import { byteLengthOf, CONFIGURED_TOOL_SOURCES, configuredToolConversationOrThrow, ConfiguredToolRun, confinedRunFor, confinesToConversationProject, connectionForConfiguredTool, markTurnAsHavingRead, outcomeOfToolResult, pinConnectionToAgent, recordAgentAction, recordAgentFlowToolUse, turnHasRead } from './rpc-shared'
 
@@ -211,8 +212,13 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
             return { result: decision }
         }
         if (input.toolName === '__store_pending_gate') {
-            const { conversationId: convId, runId: gateRunId, gateId, toolName: gateTool, displayName, toolInput: gateInput, taskTitle } = input.toolInput
+            const { conversationId: convId, runId: gateRunId, gateId, toolName: gateTool, displayName, toolInput: gateInput, taskTitle, adminChange } = input.toolInput
+            const parsedAdminChange = AdminChangeSummary.safeParse(adminChange)
             if (typeof convId === 'string' && typeof gateId === 'string' && typeof gateTool === 'string') {
+                if (gateTool === PLATFORM_WRITE_TOOL_NAME && !parsedAdminChange.success) {
+                    await agentApprovalGate.resolveGate({ gateId, approved: false, log })
+                    return { result: { success: true } }
+                }
                 await agentApprovalGate.storePendingGate({
                     conversationId: convId,
                     gate: {
@@ -222,10 +228,14 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
                         toolInput: typeof gateInput === 'object' && gateInput !== null ? gateInput as Record<string, unknown> : {},
                         ...(typeof gateRunId === 'string' ? { runId: gateRunId } : {}),
                         ...(typeof taskTitle === 'string' ? { taskTitle } : {}),
+                        ...(parsedAdminChange.success ? { adminChange: parsedAdminChange.data } : {}),
                     },
                 })
             }
             return { result: { success: true } }
+        }
+        if (input.toolName === '__describe_platform_write') {
+            return { result: await platformAdminWrites.describe({ userId: input.userId, toolInput: input.toolInput, log }) }
         }
         if (input.toolName === '__store_selected_connection') {
             const { pieceName, connectionExternalId, label, projectId } = input.toolInput

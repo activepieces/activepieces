@@ -28,7 +28,9 @@ export const chargebeeAuth = PieceAuth.CustomAuth({
         site: auth.site,
         apiKey: auth.api_key,
         method: HttpMethod.GET,
-        path: '/customers?limit=1',
+        path: '/customers',
+        query: { limit: 1 },
+        operation: 'validate connection',
       });
       return {
         valid: true,

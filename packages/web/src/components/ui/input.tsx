@@ -35,6 +35,7 @@ function Input({
       />
       <div
         onClick={() => inputRef.current?.click()}
+        aria-invalid={props['aria-invalid']}
         className={cn(inputClass, 'cursor-pointer items-center', className)}
       >
         <input

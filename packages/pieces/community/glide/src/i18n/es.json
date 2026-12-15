@@ -1,5 +1,6 @@
 {
   "Manage Glide Big Tables and rows with Glide’s API.": "Gestione Glide Big Tables y filas con la API de Glide.",
+  "Secret Token": "Token secreto",
   "\nTo get your token:\n1. Open Glide and go to the **Data** editor.\n2. Open a Big Table and click **Show API**.\n3. Copy the **secret token** shown in the API details.\n4. Paste it below.\n\nThis piece uses Glide's Big Tables API, so the available actions work with Big Tables only.": "\nTo get your token:\n1. Open Glide and go to the **Data** editor.\n2. Open a Big Table and click **Show API**.\n3. Copy the **secret token** shown in the API details.\n4. Paste it below.\n\nThis piece uses Glide's Big Tables API, so the available actions work with Big Tables only.",
   "Add Rows": "Añadir filas",
   "Get Rows": "Get Rows",
@@ -24,8 +25,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Select the Glide Big Table to use.": "Seleccione la Mesa Grande de diapositivas a utilizar.",
   "Provide an array of JSON objects where each object matches the Glide table columns.": "Proporciona un array de objetos JSON donde cada objeto coincide con las columnas de la tabla Glide.",

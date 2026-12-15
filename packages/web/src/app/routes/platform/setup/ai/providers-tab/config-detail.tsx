@@ -19,7 +19,6 @@ import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { KeyRound, RefreshCw, Trash2 } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import {
@@ -44,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Tooltip,
@@ -90,7 +90,10 @@ export function ConfigDetail({
   info: AiProviderInfo;
   projects: Project[];
   isSaving: boolean;
-  onSave: (request: UpdateAIProviderRequest) => Promise<{ error: unknown }>;
+  onSave: (
+    request: UpdateAIProviderRequest,
+    options: { inlineError: boolean },
+  ) => Promise<void>;
   onDelete: () => Promise<unknown>;
   onReplaceCredentials: () => void;
   initialTab?: ConfigDetailTab;
@@ -120,20 +123,17 @@ export function ConfigDetail({
   ];
   const { mutate: refreshModels, isPending: isRefreshing } =
     aiProviderMutations.useRefreshAiProviderModels({
-      onSuccess: async () => {
-        await refetchConfigs();
-        toast.success(t('Models refreshed'));
-      },
+      onSuccess: () => refetchConfigs(),
       onError: (error) => {
-        const data = error.response?.data;
-        toast.error(
-          data?.params?.message ??
-            data?.message ??
-            t('Could not refresh the models'),
-        );
+        internalErrorToast({ error, title: t("Couldn't refresh models") });
       },
     });
-  const { data: models = [], isLoading: isLoadingModels } = useQuery({
+  const {
+    data: models = [],
+    isLoading: isLoadingModels,
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = useQuery({
     queryKey: aiProviderKeys.configModels(config.id),
     queryFn: () => aiProviderApi.listModelsForConfig(config.id),
     enabled: !manualModels,
@@ -207,10 +207,10 @@ export function ConfigDetail({
       setScopeImpact(impact);
       return;
     }
-    return save();
+    save({ inlineError: false }).catch(() => undefined);
   };
 
-  const save = async (): Promise<boolean> => {
+  const save = async ({ inlineError }: { inlineError: boolean }) => {
     const manualConfigParse =
       manualModels || (syncsModels && modelsChanged({ draft, config }))
         ? ManualProviderConfig.safeParse(config.config)
@@ -218,33 +218,32 @@ export function ConfigDetail({
     const manualConfig = manualConfigParse?.success
       ? manualConfigParse.data
       : undefined;
-    if (nameMissing || saveInFlight.current) {
-      return false;
-    }
     saveInFlight.current = true;
     try {
-      const { error } = await onSave({
-        displayName: draft.name.trim(),
-        modelScope: draft.modelScope,
-        modelIds: manualModels
-          ? manualModelIdsToSave({
-              draft,
-              config,
-              sendsConfig: !isNil(manualConfig),
-            })
-          : draft.modelIds,
-        projectScope: draft.projectScope,
-        projectIds: draft.projectIds,
-        ...(manualConfig
-          ? {
-              config: {
-                ...manualConfig,
-                models: [...draft.models, ...syncedModelsOf(config)],
-              },
-            }
-          : {}),
-      });
-      return error === null || error === undefined;
+      await onSave(
+        {
+          displayName: draft.name.trim(),
+          modelScope: draft.modelScope,
+          modelIds: manualModels
+            ? manualModelIdsToSave({
+                draft,
+                config,
+                sendsConfig: !isNil(manualConfig),
+              })
+            : draft.modelIds,
+          projectScope: draft.projectScope,
+          projectIds: draft.projectIds,
+          ...(manualConfig
+            ? {
+                config: {
+                  ...manualConfig,
+                  models: [...draft.models, ...syncedModelsOf(config)],
+                },
+              }
+            : {}),
+        },
+        { inlineError },
+      );
     } finally {
       saveInFlight.current = false;
     }
@@ -330,6 +329,8 @@ export function ConfigDetail({
                   modelIds: draft.modelIds,
                 }}
                 isLoading={isLoadingModels || isRefreshing}
+                isError={isModelsError}
+                onRetry={refetchModels}
                 action={
                   syncsModels && (
                     <Button
@@ -491,13 +492,16 @@ export function ConfigDetail({
               </Button>
             </SettingsRow>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete key")}
+              buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
+              successVerb="deleted"
               open={deleteOpen}
               onOpenChange={setDeleteOpen}
               title={t('Delete {name}', { name: config.name })}
               message={t('Flows and agents that use this key will fail.')}
               entityName={config.name}
               showToast={true}
-              onError={() => undefined}
               controlId={AdminControl.AI_PROVIDER_KEY_DELETE_CONFIRM}
               mutationFn={async () => {
                 await onDelete();
@@ -536,6 +540,7 @@ export function ConfigDetail({
       )}
 
       <ConfirmationDeleteDialog
+        errorTitle={t("Couldn't save key")}
         open={scopeImpact.length > 0}
         onOpenChange={(open) => {
           if (!open) {
@@ -555,12 +560,9 @@ export function ConfigDetail({
         entityName={config.name}
         isDanger={false}
         buttonText={t('Save anyway')}
+        pendingText={t('Saving…')}
         showToast={false}
-        mutationFn={async () => {
-          if (!(await save())) {
-            throw new Error('Saving the key failed');
-          }
-        }}
+        mutationFn={() => save({ inlineError: true })}
       />
 
       <LeaveWithoutSavingDialog

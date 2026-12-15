@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "操作数据结构的工具",
+  "Reshape data from earlier steps into a new object.": "将前面步骤中的数据重构为一个新对象。",
   "Advanced Mapping": "高级映射",
-  "Map data from one format to another": "将数据从一个格式映射到另一个格式",
+  "Rename, pick or nest fields from earlier steps into one object.": "从前面步骤中重命名、选择或嵌套字段到一个对象中。",
+  "Markdown": "Markdown",
   "Mapping": "映射",
-  "The mapping to use": "要使用的映射",
+  "This step returns the object below, with inserted values filled in.": "此步骤返回下面的对象，并填入插入的值。",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "键会变成输出字段。将插入的文本值放在“引号”中。",
   "Data Mapper": "数据映射器"
 }
