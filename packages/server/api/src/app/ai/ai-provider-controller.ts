@@ -7,6 +7,7 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { knowledgeBaseReembedJob } from '../knowledge-base/knowledge-base-reembed.job'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiModelOptionsService } from './ai-model-options-service'
 import { aiProviderService } from './ai-provider-service'
@@ -87,6 +88,7 @@ export const aiProviderController: FastifyPluginAsyncZod = async (app) => {
     app.delete('/:id', DeleteAIProvider, async (request, reply) => {
         const platformId = request.principal.platform.id
         await aiProviderService(app.log).delete(platformId, request.params.id)
+        await knowledgeBaseReembedJob(app.log).enqueue({ platformId })
         return reply.status(StatusCodes.NO_CONTENT).send()
     })
 }

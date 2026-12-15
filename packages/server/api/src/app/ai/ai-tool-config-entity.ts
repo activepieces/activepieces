@@ -13,6 +13,7 @@ const AiToolConfigEncrypted = z.object({
     auth: EncryptedObject,
     config: AiToolProviderConfig.nullable(),
     enabled: z.boolean().default(false),
+    isDefault: z.boolean().default(true),
 })
 type AiToolConfigEncrypted = z.infer<typeof AiToolConfigEncrypted>
 
@@ -49,12 +50,23 @@ export const AiToolConfigEntity = new EntitySchema<AiToolConfigSchema>({
             nullable: false,
             default: false,
         },
+        isDefault: {
+            type: Boolean,
+            nullable: false,
+            default: true,
+        },
     },
     indices: [
         {
-            name: 'idx_ai_tool_config_platform_capability',
+            name: 'idx_ai_tool_config_platform_capability_provider',
+            columns: ['platformId', 'capability', 'provider'],
+            unique: true,
+        },
+        {
+            name: 'idx_ai_tool_config_platform_capability_default',
             columns: ['platformId', 'capability'],
             unique: true,
+            where: '"isDefault" = true',
         },
     ],
     relations: {
