@@ -264,6 +264,7 @@ export const apBuildFlowTool = ({ mcp, userId }: McpToolContext, log: FastifyBas
 
                 const skippedHint = skippedSteps.length > 0 ? ` Skipped: ${skippedSteps.join(', ')}.` : ''
                 const flowUrl = await domainHelper.getPublicUrl({ path: `/projects/${projectId}/flows/${flowId}` })
+                const setupTexts = await buildFlowReview.stepSetupTexts({ trigger: currentFlow.version.trigger, problems, platformId, log })
                 const structured = {
                     flowId: flowId!,
                     externalId: flow.externalId,
@@ -272,7 +273,7 @@ export const apBuildFlowTool = ({ mcp, userId }: McpToolContext, log: FastifyBas
                     displayName: flowName,
                     stepCount: allSteps.length,
                     validCount,
-                    flowSteps: buildFlowReview.flowStepStates({ trigger: currentFlow.version.trigger, problemStepNames: new Set(problems.map((problem) => problem.step)), skippedDisplayNames: [...skippedDisplayNames] }),
+                    flowSteps: buildFlowReview.flowStepStates({ trigger: currentFlow.version.trigger, problems, setupTexts, skippedDisplayNames: [...skippedDisplayNames] }),
                     invalidSteps,
                     skippedSteps,
                     unknownProps: unknownPropFindings,

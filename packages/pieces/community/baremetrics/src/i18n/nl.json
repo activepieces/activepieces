@@ -1,5 +1,9 @@
 {
   "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.": "Analytics en statistieken platform voor abonnementsbedrijven. Creëer klanten, plannen en abonnementen om uw inkomsten en klantgegevens te volgen.",
+  "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.": "Verbind je Baremetrics-account via OAuth2. Vereist goedkeuring van Baremetrics-ondersteuning om Client ID en Client Secret te verkrijgen.",
+  "API key found in Baremetrics Settings area": "API-sleutel gevonden in het Baremetrics-instellingengebied",
+  "Connection": "Koppeling",
+  "API Key": "API Sleutel",
   "Create Customer": "Klant aanmaken",
   "Create Plan": "Maak Plan aan",
   "Create Subscription": "Abonnement aanmaken",
@@ -57,5 +61,9 @@
   "Unix timestamp of when this customer was created": "Unix tijdstempel van wanneer deze klant is gemaakt",
   "Day": "dag",
   "Month": "maand",
-  "Year": "jaar"
+  "Year": "jaar",
+  "Addon ID": "Addon-ID",
+  "Your unique ID for this addon": "Je unieke ID voor deze addon",
+  "Addon amount (in cents)": "Addon-bedrag (in centen)",
+  "Addon quantity": "Addon-hoeveelheid"
 }

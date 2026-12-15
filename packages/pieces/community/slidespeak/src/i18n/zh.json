@@ -1,5 +1,5 @@
 {
-  "You can obtain your API key by navigating to [API Settings](https://app.slidespeak.co/settings/developer).": "You can obtain your API key by navigating to [API Settings](https://app.slidespeak.co/settings/developer).",
+  "You can obtain your API key by navigating to [API Settings](https://app.slidespeak.co/settings/developer).": "您可以通过访问[API 设置](https://app.slidespeak.co/settings/developer)来获取您的 API 密钥。",
   "Create Presentation": "Create Presentation",
   "Edit Presentation": "编辑演示文稿",
   "Get Task Status": "Get Task Status",
@@ -32,8 +32,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Topic of presentation.": "3. 发言主题。",
   "Uploaded docuemts to use in presentation.": "上传文档供演示使用。",

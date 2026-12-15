@@ -1,5 +1,6 @@
 {
   "VLM Run is a visual AI platform that extracts data from images, videos, audio, and documents. It helps automate analysis workflows, such as object detection, transcription, image/audio analysis, and document parsing.": "VLM Run is a visual AI platform that extracts data from images, videos, audio, and documents. It helps automate analysis workflows, such as object detection, transcription, image/audio analysis, and document parsing.",
+  "API Key": "API Key",
   "Your VLM Run API Key": "Your VLM Run API Key",
   "Analyze Audio": "Analyze Audio",
   "Analyze Image": "Analyze Image",

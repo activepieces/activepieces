@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import fs, { rm } from 'node:fs/promises'
 import path from 'node:path'
-import { isNil, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { codeStepSyntax, isNil, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { type ApLogger, cryptoUtils, fileSystemUtils, wideEvent } from '@activepieces/server-utils'
 import { ExecutionMode } from '@activepieces/shared'
 import { CodeArtifact, SandboxSettings } from '../../../types'
@@ -35,7 +35,7 @@ const TS_CONFIG_CONTENT = `
 }
 `
 
-const DENO_TRANSPILER_VERSION = 'sucrase-v1'
+const DENO_TRANSPILER_VERSION = 'sucrase-v2'
 
 const INVALID_ARTIFACT_ERROR_PLACEHOLDER = '__AP_ERROR_MESSAGE__'
 
@@ -120,6 +120,9 @@ export const codeBuilder = (log: ApLogger, getSettings: () => SandboxSettings) =
                         name: 'codeCompile',
                         fn: async () => {
                             await fs.writeFile(entryPath, sourceCode.code, 'utf8')
+                            if (!codeStepSyntax.needsTranspile(sourceCode.code)) {
+                                return
+                            }
                             const { data: transpiled, error } = await tryCatch(() => denoStepTranspiler.toCommonJs({ source: sourceCode.code }))
                             if (error !== null || transpiled.fallbackToEsm === true) {
                                 const fallbackError = error ?? transpiled?.error

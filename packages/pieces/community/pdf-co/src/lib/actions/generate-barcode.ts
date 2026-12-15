@@ -19,21 +19,27 @@ export const generateBarcode = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'barcode', display: 'section', label: 'Barcode', icon: 'tag', props: ['value', 'type', 'decorationImage'] },
+	],
 	props: {
 		value: Property.ShortText({
 			displayName: 'Value',
 			description: 'The text, number or link to encode.',
+			placeholder: 'https://example.com',
 			required: true,
 		}),
 		type: Property.StaticDropdown({
 			displayName: 'Barcode Type',
+			description: 'Kind of code to generate.',
 			required: true,
 			defaultValue: 'QRCode',
 			options: { disabled: false, options: BARCODE_TYPES },
 		}),
 		decorationImage: Property.ShortText({
 			displayName: 'Logo URL',
-			description: 'QR codes only: public link to a small logo placed in the middle.',
+			description: 'QR codes only: link to a small logo for the middle.',
+			placeholder: 'https://example.com/logo.png',
 			required: false,
 		}),
 		...pdfCoProps.output(),

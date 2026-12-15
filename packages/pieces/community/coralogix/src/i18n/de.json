@@ -1,4 +1,5 @@
 {
+  "Coralogix Credentials": "Coralogix-Anmeldedaten",
   "Personal/Team API Key": "Personal/Team API-Schlüssel",
   "Send-Your-Data API Key": "Send-Your-Daten API Schlüssel",
   "Ingestion Region Domain": "Verdauungsregion-Domain",
@@ -59,8 +60,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "The log message text or a JSON string.": "Der Log-Text oder ein JSON-String.",
   "The application name for this log.": "Der Name der Anwendung für dieses Protokoll.",

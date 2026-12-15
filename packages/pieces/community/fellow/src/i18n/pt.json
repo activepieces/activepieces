@@ -1,5 +1,6 @@
 {
   "AI Meeting Assistant and Notetaker": "Assistente de Reunião IA e Notetaker",
+  "Connection": "Conexão",
   "API Key": "Chave de API",
   "Subdomain": "Subdomínio",
   "You can obtain API key by navigating to **User Settings -> Developer Tools**.": "Você pode obter a chave de API navegando até **Configurações do Usuário -> Ferramentas de Desenvolvedor**.",
@@ -15,8 +16,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Authorization headers are injected automatically from your connection.": "Os cabeçalhos de autorização são inseridos automaticamente a partir da sua conexão.",
   "Appended to the URL as ?key=value.": "Adicionado à URL como ?key=value.",

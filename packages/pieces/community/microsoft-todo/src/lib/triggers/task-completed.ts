@@ -20,7 +20,7 @@ export const taskCompletedTrigger = createTrigger({
     name: 'task_completed',
     classification: 'READ',
     displayName: 'Task Completed',
-    description: 'Triggers when a task is completed in a specific list.',
+    description: 'Triggers when a task in the list is marked completed.',
     aiMetadata: {
         description: 'Fires when a task in the selected Microsoft To Do task list is marked completed. Backed by a Microsoft Graph change-notification webhook on the list; each event represents one task whose status became completed.',
     },
@@ -28,7 +28,7 @@ export const taskCompletedTrigger = createTrigger({
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The list to watch for completed tasks.',
+            description: 'The list to watch.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
