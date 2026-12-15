@@ -1,40 +1,54 @@
 import { ChildProcess } from 'child_process'
 import { EventEmitter } from 'node:events'
+import { Server as HttpServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { io as ioClient, type Socket as ClientSocket } from 'socket.io-client'
 import { ActivepiecesError, ErrorCode } from '@activepieces/core-utils'
-import { EngineResponseStatus } from '@activepieces/shared'
+import { type ApLogger } from '@activepieces/server-utils'
+import { ApEnvironment, EngineResponseStatus, ExecutionMode, NetworkMode } from '@activepieces/shared'
+import { createSandboxForJob } from '../../../src/lib/create-sandbox-for-job'
 import { createSandbox } from '../../../src/lib/sandbox/sandbox'
-import { Sandbox, SandboxLogger, SandboxMount, SandboxProcessMaker } from '../../../src/lib/sandbox/types'
+import { Sandbox, SandboxMount, SandboxProcessMaker } from '../../../src/lib/sandbox/types'
+import { SandboxSettings } from '../../../src/lib/types'
+import { testLogger } from '../../helpers/logger'
 
-const { treeKillMock } = vi.hoisted(() => ({
+const { treeKillMock, isolateProcessMock, mkdirMock, chmodMock } = vi.hoisted(() => ({
     treeKillMock: vi.fn((_pid: number, _signal: string, cb: (err?: Error) => void) => cb()),
+    isolateProcessMock: vi.fn(),
+    mkdirMock: vi.fn(async () => undefined),
+    chmodMock: vi.fn(async () => undefined),
 }))
 
 vi.mock('tree-kill', () => ({
     default: treeKillMock,
 }))
 
+vi.mock('fs/promises', () => ({
+    mkdir: mkdirMock,
+    chmod: chmodMock,
+}))
+
+vi.mock('../../../src/lib/sandbox/isolate', () => ({
+    isolateProcess: isolateProcessMock,
+}))
+
 vi.mock('../../../src/lib/cache/cache-paths', () => ({
     cacheUtils: vi.fn(() => ({
         getGlobalCachePathLatestVersion: vi.fn(() => '/tmp/test-cache'),
+        getGlobalCacheCommonPath: vi.fn(() => '/tmp/test-cache/common'),
+        getEnginePath: vi.fn(() => '/tmp/test-cache/common/main.js'),
         getGlobalCodeCachePath: vi.fn(() => '/tmp/test-cache/codes'),
         getCustomPiecesPath: vi.fn((platformId: string) => `/tmp/test-cache/custom_pieces/${platformId}`),
     })),
 }))
 
-function createMockLogger(): SandboxLogger {
-    return {
-        info: vi.fn(),
-        debug: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-    }
-}
+const createMockLogger = (): ApLogger => testLogger.noop
 
 function createTestProcessMaker() {
     let client: ClientSocket | null = null
     let child: (ChildProcess & EventEmitter) | null = null
+    let handshake: { pingTimeout: number, pingInterval: number } | null = null
 
     const maker: SandboxProcessMaker = {
         create: vi.fn(async (params) => {
@@ -53,6 +67,9 @@ function createTestProcessMaker() {
                 reconnection: false,
                 auth: { sandboxId: params.sandboxId, connectionToken: token },
             })
+            client.io.engine.once('handshake', (data) => {
+                handshake = data
+            })
 
             return child as ChildProcess
         }),
@@ -62,6 +79,7 @@ function createTestProcessMaker() {
         maker,
         getClient: () => client!,
         getChild: () => child!,
+        getHandshake: () => handshake,
     }
 }
 
@@ -79,6 +97,21 @@ const startOptions = {
     flowVersionId: 'fv-1',
     platformId: 'plat-1',
     mounts: [],
+}
+
+const isolateSettings: SandboxSettings = {
+    EXECUTION_MODE: ExecutionMode.SANDBOX_PROCESS,
+    DEV_PIECES: [],
+    ENVIRONMENT: ApEnvironment.PRODUCTION,
+    REUSE_SANDBOX: undefined,
+    FLOW_TIMEOUT_SECONDS: 300,
+    MAX_FILE_SIZE_MB: 10,
+    MAX_FLOW_RUN_LOG_SIZE_MB: 10,
+    NETWORK_MODE: NetworkMode.UNRESTRICTED,
+    SANDBOX_MEMORY_LIMIT: '1048576',
+    SANDBOX_PROPAGATED_ENV_VARS: [],
+    SSRF_ALLOW_LIST: [],
+    ENFORCE_CONNECTION_PIECE_BINDING: false,
 }
 
 describe('createSandbox', () => {
@@ -295,7 +328,7 @@ describe('createSandbox', () => {
             expect(testPM.maker.create).not.toHaveBeenCalled()
         })
 
-        it('composes mounts in order: baseMounts, codeMount, callerMounts, customPieceMounts', async () => {
+        it('composes mounts in order: baseMounts, codeMount, denoCacheMount, callerMounts, customPieceMounts', async () => {
             const log = createMockLogger()
             testPM = createTestProcessMaker()
             const baseMounts: SandboxMount[] = [{ hostPath: '/host/common', sandboxPath: '/root/common' }]
@@ -308,9 +341,55 @@ describe('createSandbox', () => {
             expect(createCall.mounts).toEqual([
                 { hostPath: '/host/common', sandboxPath: '/root/common' },
                 { hostPath: '/tmp/test-cache/codes/fv-1', sandboxPath: '/root/codes/fv-1', optional: true },
+                { hostPath: '/tmp/test-cache/codes/fv-1/.deno-cache', sandboxPath: '/root/codes/fv-1/.deno-cache', rw: true },
                 { hostPath: '/host/x', sandboxPath: '/root/x' },
                 { hostPath: '/tmp/test-cache/custom_pieces/plat-1', sandboxPath: '/root/custom_pieces', optional: true },
             ])
+        })
+
+        it('mounts a writable deno-cache dir next to the code mount when non-reusable, pre-creates it, and opens its permissions for the sandbox\'s unprivileged per-box UID', async () => {
+            const log = createMockLogger()
+            testPM = createTestProcessMaker()
+            sandbox = createSandbox(log, 'sb-deno-cache', { ...defaultOptions, reusable: false }, testPM.maker)
+
+            await sandbox.start({ flowVersionId: 'fv-1', platformId: '', mounts: [] })
+
+            const createCall = (testPM.maker.create as ReturnType<typeof vi.fn>).mock.calls[0][0]
+            const denoCacheMount = createCall.mounts.find((m: SandboxMount) => m.sandboxPath.endsWith('.deno-cache'))
+            expect(denoCacheMount).toEqual({
+                hostPath: '/tmp/test-cache/codes/fv-1/.deno-cache',
+                sandboxPath: '/root/codes/fv-1/.deno-cache',
+                rw: true,
+            })
+            expect(mkdirMock).toHaveBeenCalledWith('/tmp/test-cache/codes/fv-1/.deno-cache', { recursive: true })
+            expect(chmodMock).toHaveBeenCalledWith('/tmp/test-cache/codes/fv-1/.deno-cache', 0o777)
+            expect(createCall.env.AP_DENO_CACHE_MOUNTED).toBe('true')
+        })
+
+        it('omits the deno-cache mount and env flag when reusable, even with a flowVersionId', async () => {
+            const log = createMockLogger()
+            testPM = createTestProcessMaker()
+            sandbox = createSandbox(log, 'sb-deno-cache-reusable', { ...defaultOptions, reusable: true }, testPM.maker)
+
+            await sandbox.start({ flowVersionId: 'fv-1', platformId: '', mounts: [] })
+
+            const createCall = (testPM.maker.create as ReturnType<typeof vi.fn>).mock.calls[0][0]
+            const denoCacheMount = createCall.mounts.find((m: SandboxMount) => m.sandboxPath.endsWith('.deno-cache'))
+            expect(denoCacheMount).toBeUndefined()
+            expect(createCall.env.AP_DENO_CACHE_MOUNTED).toBeUndefined()
+        })
+
+        it('omits the deno-cache mount when non-reusable without a flowVersionId', async () => {
+            const log = createMockLogger()
+            testPM = createTestProcessMaker()
+            sandbox = createSandbox(log, 'sb-deno-cache-no-fv', { ...defaultOptions, reusable: false }, testPM.maker)
+
+            await sandbox.start({ flowVersionId: undefined, platformId: '', mounts: [] })
+
+            const createCall = (testPM.maker.create as ReturnType<typeof vi.fn>).mock.calls[0][0]
+            const denoCacheMount = createCall.mounts.find((m: SandboxMount) => m.sandboxPath.endsWith('.deno-cache'))
+            expect(denoCacheMount).toBeUndefined()
+            expect(createCall.env.AP_DENO_CACHE_MOUNTED).toBeUndefined()
         })
 
         it('never exposes host /etc, /root, or / as a sandbox mount', async () => {
@@ -340,34 +419,70 @@ describe('createSandbox', () => {
             expect(createCall.env.AP_CUSTOM_PIECES_PATHS).toBeUndefined()
         })
 
-        it('does NOT crash the process when a fixed ws port is already bound — fails just that sandbox', async () => {
-            // Isolate mode pins a fixed ws port per box. Two boxes contending the same port must not
-            // let the EADDRINUSE 'error' event become an uncaught exception that kills the whole worker.
-            const log = createMockLogger()
-            const fixedPort = 53777
-            const pmA = createTestProcessMaker()
-            const pmB = createTestProcessMaker()
-            const sandboxA = createSandbox(log, 'sb-port-a', { ...defaultOptions, wsRpcPort: fixedPort }, pmA.maker)
-            const sandboxB = createSandbox(log, 'sb-port-b', { ...defaultOptions, wsRpcPort: fixedPort }, pmB.maker)
-
-            await sandboxA.start(startOptions)
-
-            let code: ErrorCode | undefined
+        it('isolate mode starts on an ephemeral port while 52001, the old fixed port for box 1, is held by another socket', async () => {
+            const blocker = createNetServer()
+            await new Promise<void>((resolve) => {
+                blocker.once('error', () => resolve())
+                blocker.listen(52001, '127.0.0.1', resolve)
+            })
             try {
-                await sandboxB.start(startOptions)
-            }
-            catch (err) {
-                code = (err as ActivepiecesError).error.code
-            }
-            // A catchable error, NOT an uncaught crash (the test process is still running).
-            expect(code).toBe(ErrorCode.SANDBOX_INTERNAL_ERROR)
-            // A keeps working on its port.
-            expect(pmA.getClient().connected).toBe(true)
+                testPM = createTestProcessMaker()
+                isolateProcessMock.mockReturnValue(testPM.maker)
+                sandbox = createSandboxForJob({ log: createMockLogger(), boxId: 1, reusable: false, basePath: '/tmp', getSettings: () => isolateSettings })
 
-            await sandboxA.shutdown()
-            const clientB = pmB.getClient()
-            if (clientB?.connected) clientB.disconnect()
-        }, 20_000)
+                await sandbox.start(startOptions)
+
+                const createCall = (testPM.maker.create as ReturnType<typeof vi.fn>).mock.calls[0][0]
+                expect(Number(createCall.env.AP_SANDBOX_WS_PORT)).not.toBe(52001)
+                expect(sandbox.isReady()).toBe(true)
+            }
+            finally {
+                await new Promise<void>((resolve) => blocker.close(() => resolve()))
+            }
+        })
+
+        it('fails just that sandbox with SANDBOX_INTERNAL_ERROR when the ws listener cannot bind', async () => {
+            const listenSpy = vi.spyOn(HttpServer.prototype, 'listen').mockImplementation(function (this: HttpServer) {
+                process.nextTick(() => this.emit('error', Object.assign(new Error('listen EMFILE'), { code: 'EMFILE' })))
+                return this
+            })
+            try {
+                testPM = createTestProcessMaker()
+                sandbox = createSandbox(createMockLogger(), 'sb-bind-fail', defaultOptions, testPM.maker)
+
+                await expect(sandbox.start(startOptions)).rejects.toMatchObject({
+                    error: { code: ErrorCode.SANDBOX_INTERNAL_ERROR },
+                    message: expect.stringContaining('EMFILE'),
+                })
+                expect(testPM.maker.create).not.toHaveBeenCalled()
+            }
+            finally {
+                listenSpy.mockRestore()
+            }
+        })
+
+        it('keeps the heartbeat alive while the engine event loop is busy for the whole time limit', async () => {
+            testPM = createTestProcessMaker()
+            sandbox = createSandbox(createMockLogger(), 'sb-heartbeat', defaultOptions, testPM.maker)
+
+            await sandbox.start(startOptions)
+
+            const handshake = testPM.getHandshake()
+            expect(handshake).not.toBeNull()
+            expect(handshake!.pingTimeout).toBeGreaterThanOrEqual(defaultOptions.timeLimitSeconds * 1000)
+        })
+
+        it('keeps the heartbeat timer within what Node can schedule when the time limit is huge', async () => {
+            testPM = createTestProcessMaker()
+            const thirtyDaysSeconds = 30 * 24 * 60 * 60
+            sandbox = createSandbox(createMockLogger(), 'sb-heartbeat-cap', { ...defaultOptions, timeLimitSeconds: thirtyDaysSeconds }, testPM.maker)
+
+            await sandbox.start(startOptions)
+
+            const handshake = testPM.getHandshake()!
+            expect(handshake.pingInterval + handshake.pingTimeout).toBeLessThanOrEqual(2 ** 31 - 1)
+            expect(sandbox.isReady()).toBe(true)
+        })
 
         it('is idempotent when already connected', async () => {
             const log = createMockLogger()
@@ -846,6 +961,38 @@ describe('createSandbox', () => {
             sandbox = null // already shut down
 
             expect(treeKillMock).toHaveBeenCalledWith(12345, 'SIGKILL', expect.any(Function))
+        })
+
+        it('does not create the process when shutdown lands before start reaches it', async () => {
+            const log = createMockLogger()
+            testPM = createTestProcessMaker()
+            const shutDownSandbox = createSandbox(log, 'sb-shutdown-early', defaultOptions, testPM.maker)
+
+            const starting = shutDownSandbox.start(startOptions).catch((e: unknown) => e)
+            await shutDownSandbox.shutdown()
+
+            expect(await starting).toBeInstanceOf(ActivepiecesError)
+            expect(testPM.maker.create).not.toHaveBeenCalled()
+        })
+
+        it('kills the process when shutdown lands while it is being created', async () => {
+            const log = createMockLogger()
+            let finishCreate: (child: ChildProcess) => void = () => undefined
+            const create = vi.fn(() => new Promise<ChildProcess>((resolve) => {
+                finishCreate = resolve
+            }))
+            const shutDownSandbox = createSandbox(log, 'sb-shutdown-mid-create', defaultOptions, { create })
+
+            const starting = shutDownSandbox.start(startOptions).catch((e: unknown) => e)
+            await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1))
+            await shutDownSandbox.shutdown()
+            const lateChild = new EventEmitter() as ChildProcess & EventEmitter
+            ;(lateChild as ChildProcess).pid = 777
+            finishCreate(lateChild)
+
+            expect(await starting).toBeInstanceOf(ActivepiecesError)
+            expect(treeKillMock).toHaveBeenCalledWith(777, 'SIGKILL', expect.any(Function))
+            expect(shutDownSandbox.getPid()).toBeNull()
         })
     })
 })

@@ -1,149 +1,104 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { googleSearchConsoleAuth } from '../auth';
-import { createAuthClient } from '../../';
 import { commonProps } from '../common';
-import dayjs from 'dayjs';
-
+import { gscInputs } from '../common/inputs';
+import { gscOps } from '../common/operations';
+import { gscOutputSchemas } from '../output-schemas';
 
 export const searchAnalytics = createAction({
   auth: googleSearchConsoleAuth,
   name: 'search_analytics',
   classification: 'SEARCH',
   displayName: 'Search Analytics',
-  description:
-    'Query traffic data for your site using the Google Search Console API.',
-  audience: 'both',
-  aiMetadata: { description: 'Query Google Search Console search-performance metrics (clicks, impressions, CTR, position) for a verified site over a date range, optionally grouped by dimensions (query, page, country, device, searchAppearance, date, hour), filtered by search type, and narrowed with dimension filters. Choose this to analyze or report on a site\'s organic search traffic. Requires a verified siteUrl and a start/end date; read-only and idempotent.', idempotent: true },
+  description: 'Gets clicks, impressions, CTR and position for a site.',
+  audience: 'human',
+  aiMetadata: {
+    description:
+      'Queries clicks, impressions, CTR and position for a property picked from a list. Agents use Search Analytics (by Site URL). Read-only and safe to retry.',
+    idempotent: true,
+  },
   props: {
     siteUrl: commonProps.siteUrl,
+    info: Property.MarkDown({
+      value: 'Search Console data lags 2–3 days and is kept for about 16 months.',
+      variant: MarkdownVariant.INFO,
+    }),
     startDate: Property.DateTime({
       displayName: 'Start Date',
-      description:
-        'The start date of the date range to query (in YYYY-MM-DD format).',
+      description: 'First day of the range, in Pacific Time.',
+      placeholder: '2026-01-01',
+      width: 'half',
       required: true,
-      defaultValue: new Date().toISOString().split('T')[0],
     }),
     endDate: Property.DateTime({
       displayName: 'End Date',
-      description:
-        'The end date of the date range to query (in YYYY-MM-DD format).',
+      description: 'Last day of the range, inclusive.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: true,
-      defaultValue: new Date().toISOString().split('T')[0],
     }),
     dimensions: Property.Array({
       displayName: 'Dimensions',
       description:
-        'The dimensions to group results by. Valid values: "query", "page", "country", "device", "searchAppearance", "date", "hour".',
+        'Group rows by query, page, country, device, searchAppearance, date or hour, in order. Empty: one totals row.',
       required: false,
     }),
-    searchType: Property.StaticDropdown({
-      displayName: 'Search Type',
-      description:
-        'Filter results by search type. Defaults to "web".',
-      required: false,
-      options: {
-        options: [
-          { label: 'Web', value: 'web' },
-          { label: 'Discover', value: 'discover' },
-          { label: 'Google News', value: 'googleNews' },
-          { label: 'News', value: 'news' },
-          { label: 'Image', value: 'image' },
-          { label: 'Video', value: 'video' },
-        ],
-      },
-    }),
-    filters: Property.Array({
-      displayName: 'Filters',
-      description:
-        'Optional filters to apply to the data. All filters are AND-ed together.',
-      properties: {
-        dimension: Property.StaticDropdown({
-          displayName: 'Dimension',
-          description: 'The dimension to filter by.',
-          required: true,
-          options: {
-            options: [
-              { label: 'Query', value: 'query' },
-              { label: 'Page', value: 'page' },
-              { label: 'Country (ISO 3166-1 alpha-3, e.g. "ind")', value: 'country' },
-              { label: 'Device', value: 'device' },
-              { label: 'Search Appearance', value: 'searchAppearance' },
-            ],
-          },
-        }),
-        operator: Property.StaticDropdown({
-          displayName: 'Operator',
-          description: 'The filter operator to apply.',
-          required: true,
-          options: {
-            options: [
-              { label: 'Equals', value: 'equals' },
-              { label: 'Not Equals', value: 'notEquals' },
-              { label: 'Contains', value: 'contains' },
-              { label: 'Not Contains', value: 'notContains' },
-              { label: 'Including Regex', value: 'includingRegex' },
-              { label: 'Excluding Regex', value: 'excludingRegex' },
-            ],
-          },
-        }),
-        expression: Property.ShortText({
-          displayName: 'Expression',
-          description:
-            'The value to compare against. For "country" use ISO 3166-1 alpha-3 (e.g. "ind"). For "device" use DESKTOP, MOBILE, or TABLET.',
-          required: true,
-        }),
-      },
-      required: false,
-    }),
-    aggregationType: Property.StaticDropdown({
-      displayName: 'Aggregation Type',
-      description: 'How data is aggregated. Defaults to "auto".',
-      required: false,
-      options: {
-        options: [
-          { label: 'Auto', value: 'auto' },
-          { label: 'By Page', value: 'byPage' },
-          { label: 'By Property', value: 'byProperty' },
-          { label: 'By News Showcase Panel', value: 'byNewsShowcasePanel' },
-        ],
-      },
-    }),
+    searchType: commonProps.searchType({ description: 'Default: Web. Discover and Google News have no search queries.' }),
+    filters: commonProps.filters({ description: 'Only rows that match every filter are returned.', humanLabels: true }),
     rowLimit: Property.Number({
       displayName: 'Row Limit',
-      description: 'The maximum number of rows to return. Min: 1, Max: 5,000. Defaults to 1,000.',
+      description: 'Rows to return, from 1 to 25,000. Default: 1,000.',
       required: false,
+    }),
+    aggregationType: commonProps.aggregationType({
+      description: 'Default: Auto. By Property cannot be used with page dimensions or filters.',
+      advanced: true,
+    }),
+    dataState: commonProps.dataState({
+      description: 'Default: Final. Hourly is needed for, and set by, the hour dimension.',
+      advanced: true,
+      humanLabels: true,
     }),
     startRow: Property.Number({
       displayName: 'Start Row',
-      description:
-        'Zero-based index of the first row to return. Use with Row Limit to paginate results. Defaults to 0.',
+      description: 'Rows to skip, to page through results. Default: 0.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'period',
+      display: 'section',
+      label: 'Site and Dates',
+      icon: 'calendar',
+      props: ['siteUrl', 'info', 'startDate', 'endDate'],
+    },
+    {
+      key: 'report',
+      display: 'section',
+      label: 'Report',
+      icon: 'filter',
+      props: ['dimensions', 'searchType', 'filters', 'rowLimit'],
+    },
+  ],
+  outputSchema: gscOutputSchemas.searchAnalytics,
   async run(context) {
-    const webmasters = createAuthClient(context.auth.access_token);
-    const filters = context.propsValue.filters as any;
-    const res = await webmasters.searchanalytics.query({
-      siteUrl: context.propsValue.siteUrl,
-      requestBody: {
-        startDate: dayjs(context.propsValue.startDate).format('YYYY-MM-DD'),
-        endDate: dayjs(context.propsValue.endDate).format('YYYY-MM-DD'),
-        dimensions: context.propsValue.dimensions as string[],
-        searchType: context.propsValue.searchType,
-        dimensionFilterGroups: filters?.length
-          ? [{
-              filters: filters.map((filter: any) => ({
-                dimension: filter.dimension,
-                operator: filter.operator,
-                expression: filter.expression,
-              })),
-            }]
-          : undefined,
-        aggregationType: context.propsValue.aggregationType,
-        rowLimit: context.propsValue.rowLimit,
-        startRow: context.propsValue.startRow,
-      },
+    const props = context.propsValue;
+    const siteUrl = gscInputs.siteUrl({ value: props.siteUrl });
+    const { startDate, endDate } = gscInputs.requiredDateRange({ startDate: props.startDate, endDate: props.endDate });
+    const query = gscInputs.analyticsQuery({
+      startDate,
+      endDate,
+      dimensions: gscInputs.dimensions({ value: props.dimensions }),
+      searchType: props.searchType,
+      filters: gscInputs.filters({ value: props.filters }),
+      aggregationType: props.aggregationType,
+      dataState: props.dataState,
+      rowLimit: gscInputs.optionalInteger({ value: props.rowLimit, label: 'Row Limit', min: 1, max: gscInputs.HUMAN_MAX_ROW_LIMIT }),
+      startRow: gscInputs.optionalInteger({ value: props.startRow, label: 'Start Row', min: 0, max: gscInputs.MAX_START_ROW }),
     });
-    return res;
+    const result = await gscOps.searchAnalytics({ auth: context.auth, siteUrl, query });
+    return { data: result.data, status: result.status, rows: result.rows, row_count: result.rows.length };
   },
 });

@@ -1,9 +1,10 @@
 {
-  "Manage your WhatsApp business account": "WhatsAppビジネスアカウントの管理",
-  "The auth token for Whatsable": "Whatsableの認証トークン",
+  "Send WhatsApp messages from your WhatsAble account": "WhatsAble アカウントから WhatsApp メッセージを送信",
+  "To get your API key:\n1. Log in to your WhatsAble dashboard.\n2. Open **API keys** in the sidebar.\n3. Select **Reveal** on a key, or **Create API key**, and copy it.\n\nYou need a Pro or Agency plan and a connected WhatsApp number.": "API キーを取得するには:\n1. WhatsAble ダッシュボードにログインします。\n2. サイドバーで **API keys** を開きます。\n3. キーの **Reveal** を選択するか、**Create API key** を選択して、コピーします。\n\nPro または Agency プランと、接続済みの WhatsApp 番号が必要です。",
   "Send Message": "メッセージを送信",
+  "Send a WhatsApp text message to a phone number.": "WhatsAppテキストメッセージを電話番号に送信します。",
   "To": "終了日",
   "Message": "メッセージ",
-  "The recipient of the message": "メッセージの受信者",
-  "The message to send": "送信するメッセージ"
+  "Phone number with country code, starting with +.": "国コード付きの電話番号。+ から始めます。",
+  "Delivers only if the recipient messaged you in the last 24 hours.": "受信者が過去 24 時間以内にあなたにメッセージを送信している場合のみ配信されます。"
 }

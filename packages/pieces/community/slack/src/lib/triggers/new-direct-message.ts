@@ -2,6 +2,7 @@ import { Property, TriggerStrategy, createTrigger } from '@activepieces/pieces-f
 import { slackAuth } from '../auth';
 import { getTeamId, getUserId, SlackAuthValue } from '../common/auth-helpers';
 import { appWebhookSetupInfo } from '../common/props';
+import { isNewMessageEvent } from '../common/utils';
 import { newDirectMessageTriggerOutputSchema } from '../output-schemas';
 
 
@@ -16,16 +17,27 @@ export const newDirectMessageTrigger = createTrigger({
 		description:
 			'Fires when a new message is posted in a direct message (im) channel with the connected Slack app. Bot messages and the connected user\'s own messages can be optionally ignored. The event payload is the Slack message event, including its channel, text, and sender.',
 	},
+	propertyGroups: [
+		{
+			key: 'filters',
+			display: 'section',
+			label: 'Filters',
+			icon: 'filter',
+			props: ['info', 'ignoreBots', 'ignoreSelfMessages'],
+		},
+	],
 	props: {
 		info: appWebhookSetupInfo,
 		ignoreBots: Property.Checkbox({
-			displayName: 'Ignore Bot Messages ?',
-			required: true,
+			displayName: 'Ignore Bot Messages',
+			description: 'Skip messages posted by bots and apps.',
+			required: false,
 			defaultValue: false,
 		}),
 		ignoreSelfMessages: Property.Checkbox({
-			displayName: 'Ignore Message from Yourself ?',
-			required: true,
+			displayName: 'Ignore My Own Messages',
+			description: 'Skip messages sent by the connected user. Needs a user token.',
+			required: false,
 			defaultValue: false,
 		}),
 	},
@@ -46,15 +58,16 @@ export const newDirectMessageTrigger = createTrigger({
 
 	async run(context) {
 		const payloadBody = context.payload.body as PayloadBody;
-		const userId = await getUserId(context.auth as SlackAuthValue)
 
-		if (payloadBody.event.channel_type !== 'im') {
+		if (payloadBody.event.channel_type !== 'im' || !isNewMessageEvent(payloadBody.event)) {
 			return [];
 		}
-		// check for bot messages
+		if (context.propsValue.ignoreBots && payloadBody.event.bot_id) {
+			return [];
+		}
 		if (
-			(context.propsValue.ignoreBots && payloadBody.event.bot_id) ||
-			(context.propsValue.ignoreSelfMessages && payloadBody.event.user === userId)
+			context.propsValue.ignoreSelfMessages &&
+			payloadBody.event.user === (await getUserId(context.auth as SlackAuthValue))
 		) {
 			return [];
 		}
@@ -69,5 +82,7 @@ type PayloadBody = {
 		bot_id?: string;
 		user: string;
 		channel_type: string;
+		subtype?: string;
+		hidden?: boolean;
 	};
 };

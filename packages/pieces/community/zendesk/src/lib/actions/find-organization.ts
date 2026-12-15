@@ -1,77 +1,91 @@
 import {
   createAction,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
+import { findOrganizationOutputSchema } from '../output-schemas';
 
 export const findOrganizationAction = createAction({
   auth: zendeskAuth,
   name: 'find-organization',
+  outputSchema: findOrganizationOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Find Organization(s)',
+  displayName: 'Find Organizations',
   description: 'Search organizations by name, domain, external ID, or other criteria.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Searches Zendesk organizations and returns matching records. A required search-type selector chooses the mode: match by name, domain, external ID, tag, or details, or pass a raw Zendesk search-syntax string via the Custom Query mode for arbitrary filters. Use to look up an organization or its ID before creating/updating tickets or users; results can be sorted by relevance, created, or updated date. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['search_type', 'search_info', 'name', 'domain', 'external_id', 'tag', 'details', 'custom_query'],
+    },
+  ],
   props: {
     search_type: Property.StaticDropdown({
       displayName: 'Search Type',
-      description: 'Choose how to search for organizations',
       required: true,
       options: {
         disabled: false,
         options: [
-          { label: 'Search by Name', value: 'name' },
-          { label: 'Search by Domain', value: 'domain' },
-          { label: 'Search by External ID', value: 'external_id' },
-          { label: 'Search by Tag', value: 'tag' },
-          { label: 'Search by Details', value: 'details' },
+          { label: 'Name', value: 'name' },
+          { label: 'Domain', value: 'domain' },
+          { label: 'External ID', value: 'external_id' },
+          { label: 'Tag', value: 'tag' },
+          { label: 'Details', value: 'details' },
           { label: 'Custom Query', value: 'custom' },
         ],
       },
     }),
+    search_info: Property.MarkDown({
+      value: 'Fill only the field that matches Search Type.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Organization Name',
-      description: 'The name of the organization to search for',
+      placeholder: 'Acme Inc',
       required: false,
     }),
     domain: Property.ShortText({
       displayName: 'Domain',
-      description: 'Search organizations by domain name',
+      placeholder: 'example.com',
       required: false,
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Search organizations by external ID',
       required: false,
     }),
     tag: Property.ShortText({
       displayName: 'Tag',
-      description: 'Search organizations containing this tag',
       required: false,
     }),
     details: Property.ShortText({
       displayName: 'Details',
-      description: 'Search in organization details/notes',
+      description: "Words in the organization's details.",
       required: false,
     }),
     custom_query: Property.LongText({
       displayName: 'Custom Query',
-      description: 'Custom search query using Zendesk search syntax (e.g., "type:organization domain:example.com")',
+      description: 'Zendesk search syntax. Used instead of the search fields above.',
+      placeholder: 'type:organization domain:example.com',
       required: false,
     }),
     sort_by: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'How to sort the results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Relevance',
         options: [
-          { label: 'Relevance (Default)', value: 'relevance' },
+          { label: 'Relevance', value: 'relevance' },
           { label: 'Created Date', value: 'created_at' },
           { label: 'Updated Date', value: 'updated_at' },
         ],
@@ -79,12 +93,12 @@ export const findOrganizationAction = createAction({
     }),
     sort_order: Property.StaticDropdown({
       displayName: 'Sort Order',
-      description: 'Sort order for results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Descending',
         options: [
-          { label: 'Descending (Default)', value: 'desc' },
+          { label: 'Descending', value: 'desc' },
           { label: 'Ascending', value: 'asc' },
         ],
       },
@@ -160,13 +174,9 @@ export const findOrganizationAction = createAction({
 
     try {
       const response = await httpClient.sendRequest({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/search.json?${searchParams.toString()}`,
+        url: `${getZendeskBaseUrl(authentication)}/search.json?${searchParams.toString()}`,
         method: HttpMethod.GET,
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
       });
 
       const responseBody = response.body as {

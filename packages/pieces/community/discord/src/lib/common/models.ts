@@ -10,6 +10,7 @@ export interface Guild {
 export interface Channel {
   id: string;
   name: string;
+  type: number;
 }
 
 export interface Member {
@@ -17,6 +18,11 @@ export interface Member {
     id: string;
     username: string;
   };
+}
+
+export interface Role {
+  id: string;
+  name: string;
 }
 
 export interface Message {

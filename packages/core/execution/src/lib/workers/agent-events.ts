@@ -1,3 +1,5 @@
+import { AdminChangeSummary } from '@activepieces/core-utils'
+
 export enum AgentEventType {
     CHUNK = 'CHUNK',
     FINISHED = 'FINISHED',
@@ -9,6 +11,7 @@ export enum AgentEventType {
     IMAGE = 'IMAGE',
     FILE = 'FILE',
     BUILD_PLAN = 'BUILD_PLAN',
+    SUBAGENT_PROGRESS = 'SUBAGENT_PROGRESS',
 }
 
 export type ToolProgressEvent = {
@@ -34,11 +37,14 @@ export type ActionPreviewEvent = {
     isBatch: boolean
     batchCount?: number
     batchSamples?: Record<string, unknown>[]
+    taskTitle?: string
+    adminChange?: AdminChangeSummary
 }
 
 export type ActionReceiptEvent = {
     toolCallId: string
     actionDisplayName: string
+    title?: string
     pieceName: string
     connectionLabel?: string
     status: 'success' | 'failed'
@@ -77,6 +83,9 @@ export type BuildPlanStep = {
     id: string
     label: string
     status: BuildPlanStepStatus
+    error?: string
+    flowName?: string
+    flowId?: string
 }
 
 export type BuildPlanEvent = {
@@ -91,6 +100,41 @@ export type BuildPlanEvent = {
     updatedAt: string
 }
 
+export type SubagentLink = {
+    url: string
+    title?: string
+}
+
+export type SubagentTimelineEntry =
+    | { kind: 'status', text: string, failed?: boolean }
+    | { kind: 'search', query: string, results: SubagentLink[] }
+    | { kind: 'read', url: string, title?: string }
+
+export type SubagentActivity = {
+    taskId?: string
+    title: string
+    status: 'running' | 'done' | 'blocked' | 'failed'
+    statusLine?: string
+    timeline?: SubagentTimelineEntry[]
+    stepCount: number
+    pieces?: string[]
+    artifacts?: { type: string, id: string, name: string }[]
+    needs?: string
+    summary?: string
+    startedAt: string
+    durationMs?: number
+}
+
+export const subagentProgressId = {
+    forSubject: ({ toolCallId, index }: { toolCallId: string, index: number }): string => `${toolCallId}:${index}`,
+    baseOf: (progressId: string): string => progressId.split(':')[0],
+}
+
+export type SubagentProgressEvent = {
+    toolCallId: string
+    data: SubagentActivity
+}
+
 export type AgentEvent =
     | { type: AgentEventType.CHUNK, data: unknown }
     | { type: AgentEventType.FINISHED, data: { conversationId: string } }
@@ -102,3 +146,4 @@ export type AgentEvent =
     | { type: AgentEventType.IMAGE, data: ImageGeneratedEvent }
     | { type: AgentEventType.FILE, data: FileProducedEvent }
     | { type: AgentEventType.BUILD_PLAN, data: BuildPlanEvent }
+    | { type: AgentEventType.SUBAGENT_PROGRESS, data: SubagentProgressEvent }

@@ -51,9 +51,10 @@ const polling: Polling<
 export const newTransfer = createTrigger({
   auth: quickbooksAuth,
   name: 'new_transfer',
+  classification: 'READ',
   displayName: 'New Transfer',
   description:
-    'Triggers when a Transfer is created.',
+    'Triggers when a new transfer is created.',
   aiMetadata: {
     description: 'Fires when a new transfer is created in the connected QuickBooks company, emitting the newly created transfer record. Use to react to funds being moved between two accounts.',
   },

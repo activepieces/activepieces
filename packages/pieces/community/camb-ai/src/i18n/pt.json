@@ -1,4 +1,5 @@
 {
+  "API Key": "Chave de API",
   "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ": "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ",
   "Create Text-to-Sound": "Criar texto-para-som",
   "Create Text-to-Speech": "Criar texto-para-voz",
@@ -31,9 +32,9 @@
   "Query Parameters": "Parâmetros da consulta",
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
-  "Response is Binary ?": "A resposta é binária ?",
-  "No Error on Failure": "Nenhum erro no Failure",
-  "Timeout (in seconds)": "Tempo limite (em segundos)",
+  "Response is Binary": "A resposta é binária ?",
+  "Return Error as Output": "Retornar Erro como Saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "A clear, descriptive explanation of the desired audio effect. Concise prompts yield more accurate results.": "Uma explicação clara e descritiva do efeito de áudio desejado. Prompts concisos produzem resultados mais precisos.",
   "The desired length of the audio in seconds (max 10). Defaults to 8 if not set.": "O comprimento desejado do áudio em segundos (máximo 10). O padrão é 8, se não for definido.",
@@ -52,7 +53,11 @@
   "Helps adjust vocabulary and expressions to be age-appropriate.": "Ajuda a ajustar vocabulário e expressões para serem apropriadas.",
   "Choose whether to upload a file or provide a URL.": "Escolha se deseja enviar um arquivo ou fornecer uma URL.",
   "Authorization headers are injected automatically from your connection.": "Os cabeçalhos de autorização são inseridos automaticamente a partir da sua conexão.",
+  "Appended to the URL as ?key=value.": "Adicionado à URL como ?key=value.",
   "Enable for files like PDFs, images, etc.": "Habilitar para arquivos como PDFs, imagens, etc.",
+  "On a failed request, output the error instead of failing the step.": "Se a requisição falhar, retorna o erro em vez de falhar a etapa.",
+  "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera pela resposta. Vazio: até o limite do fluxo (10 min).",
+  "Follow 3xx redirects instead of returning them as the response.": "Seguir redirecionamentos 3xx em vez de retorná-los como resposta.",
   "Male": "Masculino",
   "Female": "Feminino",
   "Neutral": "Neutro",
@@ -67,8 +72,6 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "None": "Nenhuma",
-  "JSON": "JSON",
-  "Form Data": "Dados de Formulário",
-  "Raw": "RAW"
+  "Request": "Solicitação",
+  "Data to send": "Dados a enviar"
 }

@@ -1,20 +1,25 @@
 import { ActivepiecesError, apId, assertNotNullOrUndefined, ErrorCode, isNil, LocalesEnum, PlatformId } from '@activepieces/core-utils'
 import { PieceMetadata, PieceMetadataModel, PieceMetadataModelSummary, PiecePackageInformation, pieceTranslation } from '@activepieces/pieces-framework'
 import { apVersionUtil } from '@activepieces/server-utils'
-import { EXACT_VERSION_REGEX, flowPieceUtil, PackageType, PieceAudienceFilter, PieceCategory, PieceOrderBy, PiecePackage, PieceSortBy, PieceType, PrivatePiecePackage, PublicPiecePackage, SuggestionType } from '@activepieces/shared'
+import { ActionExistence, EXACT_VERSION_REGEX, flowPieceUtil, PackageType, PieceAudienceFilter, PieceCategory, PieceOrderBy, PiecePackage, PieceSortBy, PieceType, PrivatePiecePackage, PublicPiecePackage, SuggestionType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import semVer from 'semver'
-import { EntityManager, In, IsNull } from 'typeorm'
+import { EntityManager, FindOptionsSelect, In, IsNull, Not } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
-import { resolveVisibility } from '../../ee/pieces/filters/piece-filtering-utils'
+import { transaction } from '../../core/db/transaction'
+import { distributedStore } from '../../database/redis-connections'
+import { resolveVisibility, VisibilityPolicy } from '../../ee/pieces/filters/piece-filtering-utils'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
 import { projectService } from '../../project/project-service'
 import { pieceCache, PieceRegistryEntry } from './piece-cache'
 import { PieceMetadataEntity, PieceMetadataSchema } from './piece-metadata-entity'
+import { pieceTranslationService } from './piece-translation-service'
 import { filterActionsByAudience, filterPieceBasedOnType, isNewerVersion, isSupportedRelease, lastVersionOfEachPiece, loadDevPiecesIfEnabled, pieceListUtils } from './utils'
 
 export const pieceRepos = repoFactory(PieceMetadataEntity)
+
+const NEW_OFFICIAL_PIECE_TTL_SECONDS = 60 * 60
 
 export const pieceMetadataService = (log: FastifyBaseLogger) => {
     return {
@@ -23,7 +28,7 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
         },
         async list(params: ListParams): Promise<PieceMetadataModelSummary[]> {
             const locale = params.locale ?? LocalesEnum.ENGLISH
-            const translatedPieces = await dedupe(`list:${params.platformId ?? ''}:${locale}`, () => fetchLatestPieces({
+            const { pieces: translatedPieces, untranslatedNames } = await dedupe(`list:${params.platformId ?? ''}:${locale}`, () => fetchLatestPieces({
                 platformId: params.platformId,
                 locale,
                 log,
@@ -34,12 +39,13 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             const sortedPieces = await pieceListUtils(log).sortAndSearchPieces({
                 ...params,
                 pieces: audiencePieces,
+                untranslatedNames,
                 suggestionType: params.suggestionType,
             })
             const visiblePieces = params.includeHidden ? sortedPieces : sortedPieces.filter((piece) => !piece.deprecated)
             const filteredPieces = params.includeHidden || isNil(policy) ? visiblePieces : policy.filterPieces(visiblePieces)
 
-            const summaries = toPieceMetadataModelSummary(filteredPieces, audiencePieces, params.suggestionType)
+            const summaries = toPieceMetadataModelSummary({ pieces: filteredPieces, originalPieces: audiencePieces, suggestionType: params.suggestionType })
             return params.includeHidden || isNil(policy) ? summaries : policy.filterComponents(summaries)
         },
         async registry(params: RegistryParams): Promise<PiecePackageInformation[]> {
@@ -52,7 +58,10 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
                 version: piece.version,
             }))
         },
-        async get({ projectId, platformId, version, name }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
+        async getVisibility({ projectId, platformId }: GetVisibilityParams): Promise<VisibilityPolicy | null> {
+            return resolveVisibility({ platformId, projectId, log })
+        },
+        async get({ projectId, platformId, version, name, locale, visibility }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
             const bestMatch = await findExactVersion(log, { name, version, platformId })
             if (isNil(bestMatch)) {
                 return undefined
@@ -67,18 +76,46 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             if (isNil(piece)) {
                 return undefined
             }
+            const resolvedPiece = await resolveTranslations({ piece, locale: locale ?? LocalesEnum.ENGLISH })
 
-            const policy = await resolveVisibility({ platformId, projectId, log })
+            const policy = visibility === undefined ? await resolveVisibility({ platformId, projectId, log }) : visibility
             if (isNil(policy)) {
-                return piece
+                return resolvedPiece
             }
-            if (!policy.isPieceVisible(piece.name)) {
+            if (!policy.isPieceVisible(resolvedPiece.name)) {
                 return undefined
             }
-            return policy.filterPieceComponents(piece)
+            return policy.filterPieceComponents(resolvedPiece)
+        },
+        async checkActionsExist({ actions, platformId }: CheckActionsExistParams): Promise<ActionExistence> {
+            const latestVersions = await Promise.all(Object.keys(actions).map((name) => findExactVersion(log, { name, version: undefined, platformId })))
+            const lookups = latestVersions.flatMap((latest) => isNil(latest) ? [] : actions[latest.name].map((actionName) => ({ ...latest, actionName })))
+            if (lookups.length === 0) {
+                return {}
+            }
+            const rows: { pieceName: string, actionName: string, exists: boolean }[] = await pieceRepos().query(
+                `
+                SELECT lookup.piece_name AS "pieceName",
+                       lookup.action_name AS "actionName",
+                       (pm."actions" -> lookup.action_name) IS NOT NULL
+                       AND (pm."actions" -> lookup.action_name ->> 'audience') IS DISTINCT FROM 'ai' AS "exists"
+                FROM unnest($1::varchar[], $2::varchar[], $3::varchar[], $4::varchar[]) AS lookup(piece_name, version, platform_id, action_name)
+                LEFT JOIN "piece_metadata" AS pm
+                  ON pm."name" = lookup.piece_name
+                 AND pm."version" = lookup.version
+                 AND pm."platformId" IS NOT DISTINCT FROM lookup.platform_id
+                `,
+                [
+                    lookups.map((lookup) => lookup.name),
+                    lookups.map((lookup) => lookup.version),
+                    lookups.map((lookup) => lookup.platformId ?? null),
+                    lookups.map((lookup) => lookup.actionName),
+                ],
+            )
+            return rows.reduce<ActionExistence>((acc, row) => ({ ...acc, [row.pieceName]: { ...acc[row.pieceName], [row.actionName]: row.exists } }), {})
         },
         async getOrThrow({ version, name, platformId, locale }: GetOrThrowParams): Promise<PieceMetadataModel> {
-            const piece = await this.get({ version, name, platformId })
+            const piece = await this.get({ version, name, platformId, locale })
             if (isNil(piece)) {
                 throw new ActivepiecesError({
                     code: ErrorCode.ENTITY_NOT_FOUND,
@@ -87,10 +124,7 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
                     },
                 })
             }
-            if (isNil(locale) || locale === LocalesEnum.ENGLISH) {
-                return piece
-            }
-            return pieceTranslation.translatePiece<PieceMetadataModel>({ piece, locale, mutate: false })
+            return piece
         },
         async updateUsage({ id, usage }: UpdateUsage): Promise<void> {
             const existingMetadata = await pieceRepos().findOneByOrFail({
@@ -124,37 +158,17 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             pieceType,
             archiveId,
             publishCacheRefresh = true,
-        }: CreateParams): Promise<PieceMetadataSchema> {
-            const existingMetadata = await pieceRepos().findOneBy({
-                name: pieceMetadata.name,
-                version: pieceMetadata.version,
-                platformId: platformId ?? IsNull(),
-            })
-            if (!isNil(existingMetadata)) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.VALIDATION,
-                    params: {
-                        message: `piece_metadata_already_exists name=${pieceMetadata.name} version=${pieceMetadata.version}`,
-                    },
-                })
-            }
-            const createdDate = await findOldestCreatedDate({
-                name: pieceMetadata.name,
-                platformId,
-            })
-            const savedPiece = await pieceRepos().save({
-                id: apId(),
-                packageType,
-                pieceType,
-                archiveId,
-                platformId,
-                created: createdDate,
-                ...pieceMetadata,
-            })
+        }: CreateParams): Promise<CreatedPieceVersion> {
+            const { piece, previousVersion: previousVersionSeenBeforeInsert } = await insertPieceVersion({ pieceMetadata, platformId, packageType, pieceType, archiveId })
+            const noOfficialVersionBeforeInsert = isNil(previousVersionSeenBeforeInsert) && isNil(platformId)
+            const previousVersion = noOfficialVersionBeforeInsert && !(await isFirstToAnnounceNewPiece({ piece }))
+                ? await findPreviousOfficialVersion({ piece })
+                : previousVersionSeenBeforeInsert
+            log.info({ piece: { name: pieceMetadata.name, version: pieceMetadata.version, previousVersion, type: pieceType }, platform: { id: platformId } }, '[pieceMetadataService#create] Piece version installed')
             if (publishCacheRefresh) {
                 await pieceCache(log).invalidate()
             }
-            return savedPiece
+            return { piece, previousVersion }
         },
 
         async bulkDelete(pieces: { name: string, version: string }[]): Promise<void> {
@@ -164,31 +178,40 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             await pieceCache(log).invalidate()
         },
 
+        getDeletableOrThrow: async ({ id, platformId }: DeleteParams) => getDeletableOrThrow({ id, platformId, log }),
+
+        flowsUsing: async ({ pieceName, platformId }: Omit<FindFlowsUsingPieceParams, 'log'>) => findFlowsUsingPiece({ pieceName, platformId, log }),
+
         async delete({ id, platformId }: DeleteParams): Promise<void> {
-            const piece = await pieceRepos().findOneBy({ id })
-            if (isNil(piece) || piece.platformId !== platformId) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: { entityType: 'piece', entityId: id },
-                })
-            }
-            if (piece.pieceType !== PieceType.CUSTOM) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.AUTHORIZATION,
-                    params: { message: 'Only custom pieces can be deleted' },
-                })
-            }
-            const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
-            if (flowsUsingPiece.length > 0) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.VALIDATION,
-                    params: { message: buildPieceInUseMessage(flowsUsingPiece) },
-                })
-            }
+            const piece = await getDeletableOrThrow({ id, platformId, log })
             await pieceRepos().delete({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
             await pieceCache(log).invalidate()
         },
     }
+}
+
+async function getDeletableOrThrow({ id, platformId, log }: DeleteParams & { log: FastifyBaseLogger }) {
+    const piece = await pieceRepos().findOneBy({ id })
+    if (isNil(piece) || piece.platformId !== platformId) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'piece', entityId: id },
+        })
+    }
+    if (piece.pieceType !== PieceType.CUSTOM) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: { message: 'Only custom pieces can be deleted' },
+        })
+    }
+    const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
+    if (flowsUsingPiece.length > 0) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: buildPieceInUseMessage(flowsUsingPiece) },
+        })
+    }
+    return piece
 }
 
 async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsingPieceParams): Promise<string[]> {
@@ -217,6 +240,15 @@ async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsin
         }
     }
     return [...flowNamesById.values()]
+}
+
+function pieceAlreadyExistsError({ name, version }: PieceAlreadyExistsErrorParams): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.VALIDATION,
+        params: {
+            message: `piece_metadata_already_exists name=${name} version=${version}`,
+        },
+    })
 }
 
 function buildPieceInUseMessage(flowNames: string[]): string {
@@ -276,37 +308,87 @@ export const getPiecePackageWithoutArchive = async (
     }
 }
 
-export function toPieceMetadataModelSummary<T extends PieceMetadataSchema | PieceMetadataModel>(
-    pieceMetadataEntityList: T[],
-    originalMetadataList: T[],
-    suggestionType?: SuggestionType,
-): PieceMetadataModelSummary[] {
-    return pieceMetadataEntityList.map((pieceMetadataEntity) => {
-        const originalMetadata = originalMetadataList.find((p) => p.name === pieceMetadataEntity.name)
-        assertNotNullOrUndefined(originalMetadata, `Original metadata not found for ${pieceMetadataEntity.name}`)
+export function toPieceMetadataModelSummary<T extends PieceMetadataSchema | PieceMetadataModel>({ pieces, originalPieces, suggestionType }: ToPieceMetadataModelSummaryParams<T>): PieceMetadataModelSummary[] {
+    const originalPieceByName = new Map(originalPieces.map((piece) => [piece.name, piece]))
+    return pieces.map((piece) => {
+        const originalPiece = originalPieceByName.get(piece.name)
+        assertNotNullOrUndefined(originalPiece, `Original metadata not found for ${piece.name}`)
         return {
-            ...pieceMetadataEntity,
-            actions: Object.keys(originalMetadata.actions).length,
-            triggers: Object.keys(originalMetadata.triggers).length,
+            ...piece,
+            actions: Object.keys(originalPiece.actions).length,
+            triggers: Object.keys(originalPiece.triggers).length,
             suggestedActions: suggestionType === SuggestionType.ACTION || suggestionType === SuggestionType.ACTION_AND_TRIGGER ?
-                Object.values(pieceMetadataEntity.actions) : undefined,
+                Object.values(piece.actions) : undefined,
             suggestedTriggers: suggestionType === SuggestionType.TRIGGER || suggestionType === SuggestionType.ACTION_AND_TRIGGER ?
-                Object.values(pieceMetadataEntity.triggers) : undefined,
+                Object.values(piece.triggers) : undefined,
         }
     })
 }
 
-const findOldestCreatedDate = async ({ name, platformId }: { name: string, platformId?: string }): Promise<string> => {
-    const piece = await pieceRepos().findOne({
-        where: {
-            name,
-            platformId: platformId ?? IsNull(),
-        },
-        order: {
-            created: 'ASC',
-        },
+async function isFirstToAnnounceNewPiece({ piece }: PieceParams): Promise<boolean> {
+    return distributedStore.putIfAbsent(`official-piece-added:${piece.name}`, true, NEW_OFFICIAL_PIECE_TTL_SECONDS)
+}
+
+async function findPreviousOfficialVersion({ piece }: PieceParams): Promise<string | null> {
+    const otherVersions = await pieceRepos().find({
+        select: { version: true },
+        where: { name: piece.name, platformId: IsNull(), version: Not(piece.version) },
     })
-    return piece?.created ?? dayjs().toISOString()
+    return previousVersionOf({ versions: otherVersions, version: piece.version })
+}
+
+function previousVersionOf({ versions, version }: PreviousVersionOfParams): string | null {
+    const olderVersions = versions.filter((existing) => isNewerVersion(version, existing.version))
+    return newestVersion(olderVersions.length > 0 ? olderVersions : versions)
+}
+
+function newestVersion(versions: Pick<PieceMetadataSchema, 'version'>[]): string | null {
+    return versions.reduce<string | null>((newest, { version }) => isNil(newest) || isNewerVersion(version, newest) ? version : newest, null)
+}
+
+async function insertPieceVersion({ pieceMetadata, platformId, packageType, pieceType, archiveId }: InsertPieceVersionParams): Promise<CreatedPieceVersion> {
+    const existingVersions = await pieceRepos().find({
+        select: { version: true, created: true },
+        where: { name: pieceMetadata.name, platformId: platformId ?? IsNull() },
+    })
+    if (existingVersions.some((existing) => existing.version === pieceMetadata.version)) {
+        throw pieceAlreadyExistsError({ name: pieceMetadata.name, version: pieceMetadata.version })
+    }
+    const previousVersion = previousVersionOf({ versions: existingVersions, version: pieceMetadata.version })
+    const oldestCreated = existingVersions.reduce<string | null>((oldest, existing) => isNil(oldest) || existing.created < oldest ? existing.created : oldest, null)
+    const pieceRow: Omit<PieceMetadataSchema, 'updated'> = {
+        id: pieceType === PieceType.OFFICIAL ? pieceMetadata.id ?? apId() : apId(),
+        created: oldestCreated ?? dayjs().toISOString(),
+        projectUsage: pieceType === PieceType.OFFICIAL ? pieceMetadata.projectUsage ?? 0 : 0,
+        name: pieceMetadata.name,
+        displayName: pieceMetadata.displayName,
+        logoUrl: pieceMetadata.logoUrl,
+        description: pieceMetadata.description,
+        version: pieceMetadata.version,
+        authors: pieceMetadata.authors,
+        auth: pieceMetadata.auth,
+        actions: pieceMetadata.actions,
+        triggers: pieceMetadata.triggers,
+        categories: pieceMetadata.categories,
+        deprecated: pieceMetadata.deprecated,
+        minimumSupportedRelease: pieceMetadata.minimumSupportedRelease,
+        maximumSupportedRelease: pieceMetadata.maximumSupportedRelease,
+        contextInfo: pieceMetadata.contextInfo,
+        i18n: pieceMetadata.i18n,
+        packageType,
+        pieceType,
+        archiveId,
+        platformId,
+    }
+    const piece = await transaction(async (entityManager) => {
+        const { raw: insertedRows } = await pieceRepos(entityManager).createQueryBuilder().insert().into('piece_metadata').values(pieceRow).orIgnore().returning('id').execute()
+        if (!Array.isArray(insertedRows) || insertedRows.length === 0) {
+            throw pieceAlreadyExistsError({ name: pieceMetadata.name, version: pieceMetadata.version })
+        }
+        await pieceTranslationService.save({ pieceMetadataId: pieceRow.id, i18n: pieceMetadata.i18n, entityManager })
+        return pieceRepos(entityManager).findOneByOrFail({ id: pieceRow.id })
+    })
+    return { piece, previousVersion }
 }
 
 const sortByVersionDescending = <T extends { version: string }>(a: T, b: T): number => {
@@ -403,22 +485,25 @@ const increaseMajorVersion = (version: string): string => {
     return incrementedVersion
 }
 
-async function fetchLatestPieces({ platformId, locale = LocalesEnum.ENGLISH, log }: FetchLatestPiecesParams): Promise<PieceMetadataSchema[]> {
+async function fetchLatestPieces({ platformId, locale = LocalesEnum.ENGLISH, log }: FetchLatestPiecesParams): Promise<LatestPieces> {
     const currentRelease = apVersionUtil.getCurrentRelease()
 
     const latestPieces = await dedupe(`latest-pieces:${currentRelease}`, () => fetchLatestCompatiblePiecesFromDB(currentRelease))
-    const translatedPieces = translatePieces(latestPieces, locale)
-
     const devPieces = await loadDevPiecesIfEnabled(log)
-    const translatedDevPieces = devPieces.map((piece) =>
-        pieceTranslation.translatePiece<PieceMetadataSchema>({ piece, locale, mutate: true }),
-    )
 
-    const devPieceNames = new Set(translatedDevPieces.map((p) => p.name))
-    const merged = [...translatedPieces.filter((p) => !devPieceNames.has(p.name)), ...translatedDevPieces]
+    const devPieceNames = new Set(devPieces.map((p) => p.name))
+    const merged = [...latestPieces.filter((p) => !devPieceNames.has(p.name)), ...devPieces]
         .filter((piece) => filterPieceBasedOnType(platformId, piece))
         .filter((piece) => isSupportedRelease(currentRelease, piece))
-    return lastVersionOfEachPiece(merged)
+    const newestVersions = lastVersionOfEachPiece(merged)
+    const translatedPieces = await translatePieces({ pieces: newestVersions, locale })
+    return { pieces: translatedPieces, untranslatedNames: untranslatedNamesOf({ originalPieces: newestVersions, translatedPieces }) }
+}
+
+function untranslatedNamesOf({ originalPieces, translatedPieces }: UntranslatedNamesOfParams): Map<string, string> {
+    return new Map(originalPieces
+        .filter((piece, index) => piece.displayName !== translatedPieces[index].displayName)
+        .map((piece) => [piece.name, piece.displayName]))
 }
 
 async function fetchPieceVersion({ pieceName, version, platformId, log }: FetchPieceVersionParams): Promise<PieceMetadataSchema | null> {
@@ -434,6 +519,7 @@ async function fetchPieceVersion({ pieceName, version, platformId, log }: FetchP
             version,
             platformId: platformId ?? IsNull(),
         },
+        select: PIECE_COLUMNS_WITHOUT_TRANSLATIONS,
     })
     return foundPiece ?? null
 }
@@ -446,7 +532,34 @@ export async function fetchLatestCompatiblePiecesFromDB(currentRelease: string):
 
     const compatibleKeys = allKeys.filter((piece) => isSupportedRelease(currentRelease, piece))
     const latestIds = pickLatestVersionIds(compatibleKeys)
-    return latestIds.length > 0 ? pieceRepos().find({ where: { id: In(latestIds) } }) : []
+    if (latestIds.length === 0) {
+        return []
+    }
+    return pieceRepos().find({ where: { id: In(latestIds) }, select: PIECE_COLUMNS_WITHOUT_TRANSLATIONS })
+}
+
+const PIECE_COLUMNS_WITHOUT_TRANSLATIONS: FindOptionsSelect<PieceMetadataSchema> = {
+    id: true,
+    created: true,
+    updated: true,
+    name: true,
+    authors: true,
+    displayName: true,
+    logoUrl: true,
+    projectUsage: true,
+    description: true,
+    platformId: true,
+    version: true,
+    minimumSupportedRelease: true,
+    maximumSupportedRelease: true,
+    auth: true,
+    actions: true,
+    triggers: true,
+    pieceType: true,
+    categories: true,
+    deprecated: true,
+    packageType: true,
+    archiveId: true,
 }
 
 function pickLatestVersionIds(pieces: PieceKey[]): string[] {
@@ -461,13 +574,30 @@ function pickLatestVersionIds(pieces: PieceKey[]): string[] {
     return Array.from(latest.values()).map((p) => p.id)
 }
 
-function translatePieces(pieces: PieceMetadataSchema[], locale: LocalesEnum): PieceMetadataSchema[] {
+async function resolveTranslations({ piece, locale }: ResolveTranslationsParams): Promise<PieceMetadataSchema> {
+    if (locale === 'all') {
+        const i18n = await pieceTranslationService.getAllLocales({ pieceMetadataId: piece.id })
+        return { ...piece, i18n: i18n ?? piece.i18n }
+    }
+    const [translatedPiece] = await translatePieces({ pieces: [piece], locale })
+    return translatedPiece
+}
+
+async function translatePieces({ pieces, locale }: TranslatePiecesParams): Promise<PieceMetadataSchema[]> {
+    if (locale === LocalesEnum.ENGLISH) {
+        return pieces.map((piece) => ({ ...piece, i18n: undefined }))
+    }
+    const translationsByPieceId = await pieceTranslationService.getForLocale({ pieceIds: pieces.map((piece) => piece.id), locale })
     return pieces.map((piece) => {
-        const translated = locale === LocalesEnum.ENGLISH
-            ? { ...piece }
-            : pieceTranslation.translatePiece<PieceMetadataSchema>({ piece, locale, mutate: false })
-        translated.i18n = undefined
-        return translated
+        const translations = translationsByPieceId.get(piece.id) ?? piece.i18n?.[locale]
+        if (isNil(translations)) {
+            return { ...piece, i18n: undefined }
+        }
+        const translated = pieceTranslation.translatePiece<PieceMetadataSchema>({
+            piece: { ...piece, i18n: { [locale]: translations } },
+            locale,
+        })
+        return { ...translated, i18n: undefined }
     })
 }
 
@@ -500,8 +630,6 @@ function filterRegistry(registry: PieceRegistryEntry[], params: { release: strin
         .filter((piece) => isNil(params.release) || isSupportedRelease(params.release, piece))
 }
 
-
-
 type ListParams = {
     projectId?: string
     platformId?: string
@@ -515,18 +643,34 @@ type ListParams = {
     audience?: PieceAudienceFilter
 }
 
+type CheckActionsExistParams = {
+    actions: Record<string, string[]>
+    platformId: string
+}
+
 type GetOrThrowParams = {
     name: string
     version?: string
     entityManager?: EntityManager
     projectId?: string
     platformId?: string
-    locale?: LocalesEnum
+    locale?: LocalesEnum | 'all'
+    visibility?: VisibilityPolicy | null
+}
+
+type GetVisibilityParams = {
+    projectId: string | undefined
+    platformId: string | undefined
 }
 
 type DeleteParams = {
     id: string
     platformId: string
+}
+
+type PieceAlreadyExistsErrorParams = {
+    name: string
+    version: string
 }
 
 type FindFlowsUsingPieceParams = {
@@ -535,8 +679,19 @@ type FindFlowsUsingPieceParams = {
     log: FastifyBaseLogger
 }
 
+type PieceParams = {
+    piece: PieceMetadataSchema
+}
+
+type PreviousVersionOfParams = {
+    versions: Pick<PieceMetadataSchema, 'version'>[]
+    version: string
+}
+
+type InsertPieceVersionParams = Omit<CreateParams, 'publishCacheRefresh' | 'projectId'>
+
 type CreateParams = {
-    pieceMetadata: PieceMetadata
+    pieceMetadata: PieceMetadata & { projectUsage?: number }
     platformId?: string
     projectId?: string
     packageType: PackageType
@@ -574,6 +729,32 @@ type FetchPieceVersionParams = {
     log: FastifyBaseLogger
 }
 
+type ToPieceMetadataModelSummaryParams<T extends PieceMetadataSchema | PieceMetadataModel> = {
+    pieces: T[]
+    originalPieces: T[]
+    suggestionType?: SuggestionType
+}
+
+type LatestPieces = {
+    pieces: PieceMetadataSchema[]
+    untranslatedNames: Map<string, string>
+}
+
+type UntranslatedNamesOfParams = {
+    originalPieces: PieceMetadataSchema[]
+    translatedPieces: PieceMetadataSchema[]
+}
+
+type ResolveTranslationsParams = {
+    piece: PieceMetadataSchema
+    locale: LocalesEnum | 'all'
+}
+
+type TranslatePiecesParams = {
+    pieces: PieceMetadataSchema[]
+    locale: LocalesEnum
+}
+
 type PieceKey = {
     id: string
     name: string
@@ -583,3 +764,7 @@ type PieceKey = {
     maximumSupportedRelease?: string
 }
 
+export type CreatedPieceVersion = {
+    piece: PieceMetadataSchema
+    previousVersion: string | null
+}

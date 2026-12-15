@@ -7,9 +7,10 @@ import { projectId, taskId } from '../common/props';
 export const deleteTaskAction = createAction({
 	auth: ticktickAuth,
 	name: 'delete_task',
+	classification: 'DESTRUCTIVE',
 	displayName: 'Delete Task',
-	description: 'Deletes an existing task.',
-	audience: 'both',
+	description: 'Deletes a task.',
+	audience: 'human',
 	aiMetadata: {
 		description:
 			'Permanently deletes a TickTick task identified by its list (project) ID and task ID. Use to remove a task you no longer need; this is destructive and cannot be undone. Idempotent on the end state: re-deleting the same task leaves it gone.',
@@ -18,12 +19,12 @@ export const deleteTaskAction = createAction({
 	props: {
 		projectId: projectId({
 			displayName: 'List',
-			description: 'The list the task belongs to.',
+			description: 'The list that holds the task.',
 			required: true,
 		}),
 		taskId: taskId({
-			displayName: 'Task ID',
-			description: 'The ID of the task to delete.',
+			displayName: 'Task',
+			description: 'Shows the open tasks in the chosen list.',
 			required: true,
 		}),
 	},

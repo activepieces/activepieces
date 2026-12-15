@@ -15,10 +15,10 @@ export const googleForms = createPiece({
   displayName: 'Google Forms',
   description: 'Receive form responses from Google Forms',
 
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/google-forms.png',
   categories: [PieceCategory.FORMS_AND_SURVEYS],
-  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud","Startouf"],
+  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud","Startouf","OdaiAhmed99"],
   auth: googleFormsAuth,
   actions: [
     formsGetForm,
@@ -30,6 +30,12 @@ export const googleForms = createPiece({
       authMapping: async (auth) => ({
         Authorization: `Bearer ${await getAccessToken(auth as any)}`,
       }),
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to https://forms.googleapis.com/v1',
+          placeholder: '/forms/{formId}/responses',
+        },
+      },
     }),
   ],
   triggers: [newResponse],

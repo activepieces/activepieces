@@ -1,12 +1,22 @@
-import { FlowOperationType, FlowStatus } from '@activepieces/core-execution'
+import { AgentRunSource, FlowOperationType, FlowStatus } from '@activepieces/core-execution'
 import { apId, PlatformId, ProjectId } from '@activepieces/core-utils'
+import { UserIdentityProvider } from '../../core/authentication/user-identity'
+import { PlatformRole } from '../../core/user/index'
+import { InvitationType } from '../../management/invitations'
 import {
+    AgentActionExecutedEvent,
+    AgentActionKind,
+    AgentActionOutcome,
     AgentAuditEvent,
     ApplicationEvent,
     ApplicationEventName,
+    AuditLogRetentionUpdatedEvent,
+    AuthenticationDomainEvent,
     AuthenticationEvent,
+    AuthenticationSettingEvent,
     ConnectionEvent,
     FlowActivatedEvent,
+    FlowApprovalEvent,
     FlowCreatedEvent,
     FlowDeactivatedEvent,
     FlowDeletedEvent,
@@ -16,39 +26,68 @@ import {
     FlowRunEvent,
     FlowUpdatedEvent,
     FolderEvent,
+    OfficialPieceAddedEvent,
+    OfficialPieceEventData,
+    OfficialPieceMinorVersionAddedEvent,
+    OfficialPiecePatchVersionAddedEvent,
     ProjectReleaseEvent,
     ProjectReplacedEvent,
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
+    UserEmailChangedEvent,
+    UserInvitationEvent,
+    UserSignedInEvent,
     VariableEvent,
 } from './index'
 
 export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventParams): ApplicationEvent => {
     const isoNow = new Date().toISOString()
-    const baseEnvelope = {
+    const project = { displayName: 'Dream Department' }
+    const user = {
+        id: apId(),
+        email: 'sample@example.com',
+        firstName: 'Sample',
+        lastName: 'User',
+    }
+    const workerEnvelope = {
         id: apId(),
         created: isoNow,
         updated: isoNow,
-        ip: '127.0.0.1',
         platformId,
         projectId,
-        userId: apId(),
     }
-    const project = { displayName: 'Dream Department' }
+    const baseEnvelope = {
+        ...workerEnvelope,
+        ip: '127.0.0.1',
+        userId: user.id,
+        userEmail: user.email,
+        projectDisplayName: project.displayName,
+    }
     const flow = { id: apId(), externalId: apId(), created: isoNow, updated: isoNow }
+    const pieceEnvelope = {
+        id: apId(),
+        created: isoNow,
+        updated: isoNow,
+        platformId,
+    }
+    const piece: OfficialPieceEventData['piece'] = {
+        name: '@activepieces/piece-gmail',
+        displayName: 'Gmail',
+        version: '0.9.0',
+        previousVersion: '0.8.3',
+        changeType: 'minor',
+        pieceType: 'OFFICIAL',
+        minimumSupportedRelease: '0.88.2',
+        maximumSupportedRelease: null,
+        deprecated: false,
+    }
     const flowVersion = {
         id: apId(),
         displayName: 'Sample flow',
         flowId: flow.id,
         created: isoNow,
         updated: isoNow,
-    }
-    const user = {
-        id: apId(),
-        email: 'sample@example.com',
-        firstName: 'Sample',
-        lastName: 'User',
     }
 
     switch (event) {
@@ -57,7 +96,7 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
         case ApplicationEventName.FLOW_RUN_RESUMED:
         case ApplicationEventName.FLOW_RUN_RETRIED: {
             const mock: FlowRunEvent = {
-                ...baseEnvelope,
+                ...workerEnvelope,
                 action: event,
                 data: {
                     flowRun: {
@@ -180,7 +219,8 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             return mock
         }
         case ApplicationEventName.CONNECTION_UPSERTED:
-        case ApplicationEventName.CONNECTION_DELETED: {
+        case ApplicationEventName.CONNECTION_DELETED:
+        case ApplicationEventName.CONNECTION_FAILED: {
             const mock: ConnectionEvent = {
                 ...baseEnvelope,
                 action: event,
@@ -190,7 +230,7 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                         displayName: 'Sample connection',
                         externalId: 'sample-connection',
                         pieceName: '@activepieces/piece-sample',
-                        status: 'ACTIVE',
+                        status: event === ApplicationEventName.CONNECTION_FAILED ? 'ERROR' : 'ACTIVE',
                         type: 'CUSTOM_AUTH',
                         created: isoNow,
                         updated: isoNow,
@@ -217,6 +257,22 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             }
             return mock
         }
+        case ApplicationEventName.AGENT_ACTION_EXECUTED: {
+            const mock: AgentActionExecutedEvent = {
+                ...baseEnvelope,
+                action: event,
+                data: {
+                    source: AgentRunSource.FLOW_STEP,
+                    flow: { id: apId(), runId: apId() },
+                    conversation: { id: apId(), source: AgentRunSource.FLOW_STEP },
+                    agent: { id: apId(), displayName: 'Marketing agent' },
+                    action: { kind: AgentActionKind.PIECE, pieceName: '@activepieces/piece-gmail', pieceDisplayName: 'Gmail', actionName: 'send_email', displayName: 'Send Email' },
+                    outcome: AgentActionOutcome.SUCCEEDED,
+                    connection: { externalId: apId(), label: 'marketing@acme.com' },
+                },
+            }
+            return mock
+        }
         case ApplicationEventName.VARIABLE_UPSERTED:
         case ApplicationEventName.VARIABLE_DELETED:
         case ApplicationEventName.VARIABLE_VALUE_REVEALED: {
@@ -235,7 +291,14 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             }
             return mock
         }
-        case ApplicationEventName.USER_SIGNED_IN:
+        case ApplicationEventName.USER_SIGNED_IN: {
+            const mock: UserSignedInEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.USER_SIGNED_IN,
+                data: { user, method: UserIdentityProvider.EMAIL },
+            }
+            return mock
+        }
         case ApplicationEventName.USER_PASSWORD_RESET:
         case ApplicationEventName.USER_EMAIL_VERIFIED: {
             const mock: AuthenticationEvent = {
@@ -245,11 +308,19 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             }
             return mock
         }
+        case ApplicationEventName.USER_EMAIL_CHANGED: {
+            const mock: UserEmailChangedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.USER_EMAIL_CHANGED,
+                data: { user, previousEmail: 'old@example.com', newEmail: 'new@example.com' },
+            }
+            return mock
+        }
         case ApplicationEventName.USER_SIGNED_UP: {
             const mock: SignUpEvent = {
                 ...baseEnvelope,
                 action: ApplicationEventName.USER_SIGNED_UP,
-                data: { source: 'credentials', user },
+                data: { source: 'credentials', method: UserIdentityProvider.EMAIL, user },
             }
             return mock
         }
@@ -264,6 +335,69 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                         created: isoNow,
                         updated: isoNow,
                     },
+                },
+            }
+            return mock
+        }
+        case ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED: {
+            const mock: AuditLogRetentionUpdatedEvent = {
+                ...baseEnvelope,
+                action: ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED,
+                data: {
+                    previousRetentionDays: 365,
+                    retentionDays: 90,
+                    instanceLimitDays: null,
+                },
+            }
+            return mock
+        }
+        case ApplicationEventName.EMAIL_SIGN_IN_ENABLED:
+        case ApplicationEventName.EMAIL_SIGN_IN_DISABLED:
+        case ApplicationEventName.GOOGLE_SIGN_IN_ENABLED:
+        case ApplicationEventName.GOOGLE_SIGN_IN_DISABLED:
+        case ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_ENABLED:
+        case ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_DISABLED:
+        case ApplicationEventName.SAML_CONNECTED:
+        case ApplicationEventName.SAML_CONNECTION_REPLACED:
+        case ApplicationEventName.SSO_DISABLED:
+        case ApplicationEventName.SAML_ENABLED:
+        case ApplicationEventName.SAML_SETUP_REMOVED: {
+            const mock: AuthenticationSettingEvent = {
+                ...baseEnvelope,
+                action: event,
+                data: {},
+            }
+            return mock
+        }
+        case ApplicationEventName.ALLOWED_DOMAIN_ADDED:
+        case ApplicationEventName.ALLOWED_DOMAIN_REMOVED:
+        case ApplicationEventName.SSO_DOMAIN_ADDED:
+        case ApplicationEventName.SSO_DOMAIN_VERIFIED:
+        case ApplicationEventName.SSO_DOMAIN_VERIFICATION_CANCELLED:
+        case ApplicationEventName.SSO_DOMAIN_REMOVED:
+        case ApplicationEventName.SSO_DOMAIN_EXPIRED: {
+            const mock: AuthenticationDomainEvent = {
+                ...baseEnvelope,
+                action: event,
+                data: { domain: 'acme.com' },
+            }
+            return mock
+        }
+        case ApplicationEventName.USER_INVITATION_SENT:
+        case ApplicationEventName.USER_INVITATION_ACCEPTED:
+        case ApplicationEventName.USER_INVITATION_DELETED: {
+            const mock: UserInvitationEvent = {
+                ...baseEnvelope,
+                action: event,
+                data: {
+                    invitation: {
+                        id: apId(),
+                        email: 'sam@acme.com',
+                        type: InvitationType.PLATFORM,
+                        platformRole: PlatformRole.MEMBER,
+                        projectId: null,
+                    },
+                    projectRole: null,
                 },
             }
             return mock
@@ -329,6 +463,47 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
                     outcome: 'SUCCESS',
                     durationMs: 1234,
                 },
+            }
+            return mock
+        }
+        case ApplicationEventName.FLOW_APPROVAL_REQUESTED:
+        case ApplicationEventName.FLOW_APPROVAL_GRANTED:
+        case ApplicationEventName.FLOW_APPROVAL_REJECTED:
+        case ApplicationEventName.FLOW_APPROVAL_WITHDRAWN: {
+            const mock: FlowApprovalEvent = {
+                ...baseEnvelope,
+                action: event,
+                data: {
+                    approvalRequestId: apId(),
+                    flowId: flow.id,
+                    flowVersionId: flowVersion.id,
+                    flowDisplayName: flowVersion.displayName,
+                    rejectionReason: event === ApplicationEventName.FLOW_APPROVAL_REJECTED ? 'Needs stricter validation' : null,
+                },
+            }
+            return mock
+        }
+        case ApplicationEventName.OFFICIAL_PIECE_ADDED: {
+            const mock: OfficialPieceAddedEvent = {
+                ...pieceEnvelope,
+                action: ApplicationEventName.OFFICIAL_PIECE_ADDED,
+                data: { piece: { ...piece, previousVersion: null, changeType: 'new' } },
+            }
+            return mock
+        }
+        case ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED: {
+            const mock: OfficialPieceMinorVersionAddedEvent = {
+                ...pieceEnvelope,
+                action: ApplicationEventName.OFFICIAL_PIECE_MINOR_VERSION_ADDED,
+                data: { piece },
+            }
+            return mock
+        }
+        case ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED: {
+            const mock: OfficialPiecePatchVersionAddedEvent = {
+                ...pieceEnvelope,
+                action: ApplicationEventName.OFFICIAL_PIECE_PATCH_VERSION_ADDED,
+                data: { piece: { ...piece, version: '0.9.1', previousVersion: '0.9.0', changeType: 'patch' } },
             }
             return mock
         }

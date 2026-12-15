@@ -18,7 +18,7 @@ export const apUpdateBranchTool = ({ mcp, userId }: McpToolContext, log: Fastify
     return {
         title: 'ap_update_branch',
         permission: Permission.WRITE_FLOW,
-        description: 'Update the conditions and/or name of an existing router branch. Does not affect the steps inside the branch.',
+        description: 'Update the conditions and/or name of a branch on an existing flow\'s router. Does not affect the steps inside the branch. A new flow defines its routers and branches inside ap_build_flow instead.',
         inputSchema: {
             flowId: z.string().describe('The id of the flow'),
             routerStepName: z.string().describe('The name of the ROUTER step. Use ap_flow_structure to get valid values.'),
@@ -26,7 +26,7 @@ export const apUpdateBranchTool = ({ mcp, userId }: McpToolContext, log: Fastify
             branchName: z.string().optional().describe('New display name for the branch'),
             conditions: mcpUtils.BRANCH_CONDITIONS_INPUT_SCHEMA.optional().describe('New conditions array (outer array = OR groups, inner array = AND conditions). Replaces the existing conditions entirely.'),
         },
-        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         execute: async (args) => {
             try {
                 const { flowId, routerStepName, branchIndex, branchName, conditions } = updateBranchInput.parse(args)
@@ -49,6 +49,9 @@ export const apUpdateBranchTool = ({ mcp, userId }: McpToolContext, log: Fastify
                     return resolved.error
                 }
                 const routerStep = resolved.routerStep
+                if (routerStep.type === FlowActionType.AI_ROUTER) {
+                    return { content: [{ type: 'text', text: `❌ "${routerStepName}" is an AI Router. Its routes have descriptions, not conditions, and can only be edited in the builder for now.` }] }
+                }
 
                 const branches = [...routerStep.settings.branches]
 

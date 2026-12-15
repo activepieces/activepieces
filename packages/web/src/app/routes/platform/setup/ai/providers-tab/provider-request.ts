@@ -1,6 +1,7 @@
 import { AIProviderName } from '@activepieces/core-utils';
 import {
   AIProviderConfig,
+  AIProviderModelType,
   AIProviderWithoutSensitiveData,
   CreateAIProviderRequest,
   ProviderModelConfig,
@@ -39,7 +40,19 @@ function buildCreateRequest({
         auth: {
           accessKeyId: value('accessKeyId'),
           secretAccessKey: value('secretAccessKey'),
+          sessionToken: optional('sessionToken'),
         },
+      };
+    case AIProviderName.VERTEX:
+      return {
+        provider,
+        displayName,
+        config: {
+          project: value('project'),
+          region: value('region'),
+          models,
+        },
+        auth: { serviceAccountJson: value('serviceAccountJson') },
       };
     case AIProviderName.CLOUDFLARE_GATEWAY:
       return {
@@ -61,8 +74,21 @@ function buildCreateRequest({
         config: {
           baseUrl: value('baseUrl'),
           apiKeyHeader: value('apiKeyHeader'),
+          apiStyle: value('apiStyle') === 'responses' ? 'responses' : undefined,
           defaultHeaders: Object.keys(headers).length > 0 ? headers : undefined,
           models,
+        },
+        auth: { apiKey: value('apiKey') },
+      };
+    case AIProviderName.LITELLM:
+      return {
+        provider,
+        displayName,
+        config: {
+          baseUrl: value('baseUrl'),
+          apiKeyHeader: value('apiKeyHeader'),
+          defaultHeaders: Object.keys(headers).length > 0 ? headers : undefined,
+          models: withTypedModels({ models, typed: value('typedModels') }),
         },
         auth: { apiKey: value('apiKey') },
       };
@@ -77,6 +103,10 @@ function buildCreateRequest({
     case AIProviderName.QWEN:
     case AIProviderName.MINIMAX:
     case AIProviderName.MOONSHOT:
+    case AIProviderName.META:
+    case AIProviderName.NVIDIA:
+    case AIProviderName.COHERE:
+    case AIProviderName.VERCEL_GATEWAY:
       return {
         provider,
         displayName,
@@ -121,6 +151,33 @@ function existingModelsOf({
     return existingConfig.models;
   }
   return [];
+}
+
+function withTypedModels({
+  models,
+  typed,
+}: {
+  models: ProviderModelConfig[];
+  typed: string;
+}): ProviderModelConfig[] {
+  const typedIds = [
+    ...new Set(
+      typed
+        .split(',')
+        .map((modelId) => modelId.trim())
+        .filter((modelId) => modelId.length > 0),
+    ),
+  ];
+  return [
+    ...models,
+    ...typedIds
+      .filter((modelId) => !models.some((model) => model.modelId === modelId))
+      .map((modelId) => ({
+        modelId,
+        modelName: modelId,
+        modelType: AIProviderModelType.TEXT,
+      })),
+  ];
 }
 
 export const providerRequestUtils = {

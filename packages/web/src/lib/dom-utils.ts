@@ -69,15 +69,6 @@ export const wait = (ms: number) => {
   return new Promise((resolve) => setTimeout(resolve, ms));
 };
 
-export const scrollToElementAndClickIt = (elementId: string) => {
-  const element = document.getElementById(elementId);
-  element?.scrollIntoView({
-    behavior: 'instant',
-    block: 'start',
-  });
-  element?.click();
-};
-
 export const isMac = () => {
   return /(Mac)/i.test(navigator.userAgent);
 };
@@ -89,6 +80,24 @@ export const isEditableTarget = (target: EventTarget | null): boolean => {
       target.tagName === 'INPUT' ||
       target.tagName === 'TEXTAREA' ||
       target.tagName === 'SELECT')
+  );
+};
+
+const isPlainLeftClick = (event: {
+  defaultPrevented: boolean;
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean => {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
   );
 };
 
@@ -116,3 +125,7 @@ type DownloadFileProps =
       fileName: string;
       extension: 'zip';
     };
+
+export const domUtils = {
+  isPlainLeftClick,
+};

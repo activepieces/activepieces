@@ -1,60 +1,79 @@
 import {
   createAction,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 import { organizationIdDropdown, groupIdDropdown } from '../common/props';
+import { createOrganizationOutputSchema } from '../output-schemas';
 
 export const updateOrganizationAction = createAction({
   auth: zendeskAuth,
   name: 'update-organization',
+  outputSchema: createOrganizationOutputSchema,
   classification: 'WRITE',
   displayName: 'Update Organization',
   description: 'Update existing organization fields.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Updates an existing organization identified by organization ID, changing fields such as name, details, notes, domain names, tags, group, visibility settings, or custom fields. Use to edit an account record already in Zendesk. Note that the domain names and tags arrays REPLACE all existing values rather than appending. At least one field must be provided. Idempotent: re-applying the same field values leaves the organization in the same state.', idempotent: true },
   props: {
-    organization_id: organizationIdDropdown,
+    changes_info: Property.MarkDown({
+      value: 'Fields left empty keep their current value. The sharing switches and custom checkbox fields are always saved.',
+      variant: MarkdownVariant.INFO,
+    }),
+    organization_id: organizationIdDropdown({ required: true }),
     name: Property.ShortText({
       displayName: 'Organization Name',
-      description: 'New name for the organization (must be unique)',
-      required: false,
-    }),
-    details: Property.LongText({
-      displayName: 'Details',
-      description: 'Additional details about the organization',
-      required: false,
-    }),
-    notes: Property.LongText({
-      displayName: 'Notes',
-      description: 'Internal notes about the organization',
+      description: 'New name. Must be unique.',
+      placeholder: 'Acme Inc',
       required: false,
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'External ID for integration purposes',
+      description: 'Your own ID, to link it to another system.',
       required: false,
     }),
     group_id: groupIdDropdown,
+    details: Property.LongText({
+      displayName: 'Details',
+      description: 'Shown to agents on the organization.',
+      required: false,
+    }),
+    notes: Property.LongText({
+      displayName: 'Notes',
+      description: 'Internal notes for agents.',
+      required: false,
+    }),
     domain_names: Property.Array({
       displayName: 'Domain Names',
-      description: 'Domain names for the organization (replaces all existing)',
+      description: 'Replaces every domain.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags for the organization (replaces all existing)',
+      description: 'Replaces every tag.',
+      required: false,
+    }),
+    shared_tickets: Property.Checkbox({
+      displayName: 'Shared Tickets',
+      description: "Members can see each other's tickets.",
+      required: false,
+    }),
+    shared_comments: Property.Checkbox({
+      displayName: 'Shared Comments',
+      description: "Members can see each other's comments.",
       required: false,
     }),
     organization_fields: Property.DynamicProperties({
       auth: zendeskAuth,
       displayName: 'Organization Fields',
-      description: 'Custom organization field values',
+      description: 'Values for your custom organization fields.',
+      advanced: true,
       required: false,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -65,13 +84,9 @@ export const updateOrganizationAction = createAction({
         try {
           const authentication = auth;
           const response = await httpClient.sendRequest({
-            url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organization_fields.json`,
+            url: `${getZendeskBaseUrl(authentication)}/organization_fields.json`,
             method: HttpMethod.GET,
-            authentication: {
-              type: AuthenticationType.BASIC,
-              username: authentication.props.email + '/token',
-              password: authentication.props.token,
-            },
+            authentication: getZendeskAuthentication(authentication),
           });
 
           const fields = (response.body as { organization_fields: Array<{
@@ -186,17 +201,31 @@ export const updateOrganizationAction = createAction({
         }
       },
     }),
-    shared_tickets: Property.Checkbox({
-      displayName: 'Shared Tickets',
-      description: 'Allow users to see each other\'s tickets',
-      required: false,
-    }),
-    shared_comments: Property.Checkbox({
-      displayName: 'Shared Comments',
-      description: 'Allow users to see each other\'s comments',
-      required: false,
-    }),
   },
+  propertyGroups: [
+    {
+      key: 'organization',
+      display: 'section',
+      label: 'Organization',
+      icon: 'users',
+      props: ['changes_info', 'organization_id', 'name', 'external_id', 'group_id', 'details', 'notes'],
+    },
+    {
+      key: 'tags',
+      display: 'section',
+      label: 'Domains and Tags',
+      icon: 'tag',
+      props: ['domain_names', 'tags'],
+    },
+    {
+      key: 'sharing',
+      display: 'section',
+      label: 'Sharing',
+      icon: 'sliders',
+      props: ['shared_tickets', 'shared_comments'],
+    },
+  ],
+
   async run({ propsValue, auth }) {
     const authentication = auth;
     const {
@@ -231,7 +260,7 @@ export const updateOrganizationAction = createAction({
     };
 
     for (const [key, value] of Object.entries(optionalParams)) {
-      if (value !== null && value !== undefined && value !== '') {
+      if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
         organization[key] = value;
       }
     }
@@ -239,13 +268,9 @@ export const updateOrganizationAction = createAction({
     if (organization_fields && typeof organization_fields === 'object') {
       try {
         const fieldsResponse = await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organization_fields.json`,
+          url: `${getZendeskBaseUrl(authentication)}/organization_fields.json`,
           method: HttpMethod.GET,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
 
         const fieldDefinitions = (fieldsResponse.body as { organization_fields: Array<{
@@ -257,7 +282,7 @@ export const updateOrganizationAction = createAction({
         const orgFieldsObj: Record<string, any> = {};
 
         for (const [propKey, value] of Object.entries(organization_fields)) {
-          if (value !== null && value !== undefined && value !== '') {
+          if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
             const fieldKey = propKey.startsWith('field_') ? propKey.substring(6) : propKey;
             
             const fieldDef = fieldDefinitions.find(f => f.key === fieldKey);
@@ -286,16 +311,12 @@ export const updateOrganizationAction = createAction({
 
     try {
       const response = await httpClient.sendRequest({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organizations/${organization_id}.json`,
+        url: `${getZendeskBaseUrl(authentication)}/organizations/${organization_id}.json`,
         method: HttpMethod.PUT,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           organization,
         },

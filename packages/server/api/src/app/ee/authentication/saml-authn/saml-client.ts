@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { ActivepiecesError, ErrorCode, tryCatch } from '@activepieces/core-utils'
 import { safeHttp } from '@activepieces/server-utils'
 import { SAMLAttributeMapping, SAMLAuthnProviderConfig } from '@activepieces/shared'
@@ -6,21 +7,26 @@ import * as saml from 'samlify'
 import { resolveSamlAttributes, SamlAttributes } from './saml-attributes'
 
 export const createSamlClient = async ({ platformId, samlProvider, acsUrl }: CreateSamlClientArgs): Promise<SamlClient> => {
+    const configHash = hashSamlSetup({ samlProvider, acsUrl })
     const cached = instanceCache.get(platformId)
-    if (cached) {
-        return cached
+    if (cached?.configHash === configHash) {
+        return cached.client
     }
     saml.setSchemaValidator(validator)
     const metadataXml = await resolveIdpMetadata(samlProvider.idpMetadata)
     const idp = createIdp(metadataXml)
     const sp = createSp({ privateKey: samlProvider.idpCertificate, acsUrl })
     const client = samlClient({ idp, sp, attributeMapping: samlProvider.attributeMapping })
-    instanceCache.set(platformId, client)
+    instanceCache.set(platformId, { configHash, client })
     return client
 }
 
 export const invalidateSamlClientCache = (platformId: string): void => {
     instanceCache.delete(platformId)
+}
+
+function hashSamlSetup({ samlProvider, acsUrl }: HashSamlSetupArgs): string {
+    return createHash('sha256').update(JSON.stringify({ samlProvider, acsUrl })).digest('hex')
 }
 
 const samlClient = ({ idp, sp, attributeMapping }: SamlClientArgs) => ({
@@ -92,7 +98,7 @@ const resolveIdpMetadata = async (idpMetadata: string): Promise<string> => {
 
 const createSp = ({ privateKey, acsUrl }: CreateSpArgs): saml.ServiceProviderInstance => {
     return saml.ServiceProvider({
-        entityID: 'Activepieces',
+        entityID: SAML_SP_ENTITY_ID,
         authnRequestsSigned: false,
         wantMessageSigned: true,
         wantLogoutResponseSigned: true,
@@ -130,9 +136,21 @@ const toStringRecord = (input: Record<string, unknown>): Record<string, string |
 const LOGIN_REQUEST_BINDING = 'redirect'
 const LOGIN_RESPONSE_BINDING = 'post'
 
-const instanceCache = new Map<string, SamlClient>()
+const instanceCache = new Map<string, CachedSamlClient>()
+
+export const SAML_SP_ENTITY_ID = 'Activepieces'
 
 type SamlClient = ReturnType<typeof samlClient>
+
+type CachedSamlClient = {
+    configHash: string
+    client: SamlClient
+}
+
+type HashSamlSetupArgs = {
+    samlProvider: SAMLAuthnProviderConfig
+    acsUrl: string
+}
 
 type SamlClientArgs = {
     idp: saml.IdentityProviderInstance

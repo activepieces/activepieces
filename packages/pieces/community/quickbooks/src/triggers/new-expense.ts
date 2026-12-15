@@ -51,8 +51,9 @@ const polling: Polling<
 export const newExpense = createTrigger({
   auth: quickbooksAuth,
   name: 'new_expense',
-  displayName: 'New Expense (Purchase)',
-  description: 'Triggers when an Expense (Purchase) is created.',
+  classification: 'READ',
+  displayName: 'New Expense',
+  description: 'Triggers when a new expense is recorded.',
   aiMetadata: {
     description: 'Fires when a new expense (purchase transaction) is created in the connected QuickBooks company, emitting the newly created purchase record. Use to react to money being spent or a bill being recorded.',
   },

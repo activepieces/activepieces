@@ -1,51 +1,72 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 import { ticketIdDropdown } from '../common/props';
+import { addCommentToTicketOutputSchema } from '../output-schemas';
 
 export const addCommentToTicketAction = createAction({
   auth: zendeskAuth,
   name: 'add-comment-to-ticket',
+  outputSchema: addCommentToTicketOutputSchema,
   classification: 'WRITE',
   displayName: 'Add Comment to Ticket',
-  description: 'Append a public/private comment to a ticket.',
-  audience: 'both',
+  description: 'Add a public comment or internal note to a ticket.',
+  audience: 'human',
   aiMetadata: { description: 'Appends a comment to an existing ticket identified by ticket ID, as either plain text or HTML, defaulting to public (visible to the requester) unless marked private. Use to reply on a ticket, post an internal note, or attach files via upload tokens. The author is the authenticated user unless an author email is supplied (resolved to a user ID). Not idempotent: each call adds a new comment.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'ticket',
+      display: 'section',
+      label: 'Ticket',
+      icon: 'inbox',
+      props: ['ticket_id'],
+    },
+    {
+      key: 'comment',
+      display: 'section',
+      label: 'Comment',
+      icon: 'text',
+      props: ['comment_body', 'comment_html_body', 'public'],
+    },
+  ],
   props: {
     ticket_id: ticketIdDropdown,
     comment_body: Property.LongText({
-      displayName: 'Comment Body',
-      description: 'The comment text content',
+      displayName: 'Comment',
+      description: 'Plain text. Fill this or HTML Comment.',
       required: false,
     }),
     comment_html_body: Property.LongText({
-      displayName: 'Comment HTML Body',
-      description: 'HTML formatted comment (takes precedence over text)',
+      displayName: 'HTML Comment',
+      description: 'Sent instead of Comment when both are set.',
       required: false,
     }),
     public: Property.Checkbox({
       displayName: 'Public Comment',
-      description: 'Make comment visible to requester (default: true)',
-      required: false,
-    }),
-    author_email: Property.ShortText({
-      displayName: 'Author Email',
-      description: 'Email of comment author (defaults to authenticated user)',
+      description: 'Off: an internal note the requester cannot see.',
       required: false,
     }),
     uploads: Property.Array({
       displayName: 'Attachment Tokens',
-      description: 'Upload tokens for file attachments',
+      description: 'Upload tokens from the Zendesk Uploads API.',
       required: false,
     }),
-    via_followup_source_id: Property.Number({
-      displayName: 'Via Followup Source ID',
-      description: 'Original ticket ID if this is from a follow-up',
+    author_email: Property.ShortText({
+      displayName: 'Author Email',
+      description: 'Empty: the connected account is the author.',
+      placeholder: 'agent@example.com',
       required: false,
+      advanced: true,
+    }),
+    via_followup_source_id: Property.Number({
+      displayName: 'Follow-up Source Ticket ID',
+      description: 'ID of the closed ticket this one follows up.',
+      required: false,
+      advanced: true,
     }),
   },
   async run({ propsValue, auth }) {
@@ -67,17 +88,11 @@ export const addCommentToTicketAction = createAction({
     const resolveUserByEmail = async (email: string) => {
       try {
         const response = await httpClient.sendRequest({
-          url: `https://${
-            authentication.props.subdomain
-          }.zendesk.com/api/v2/users/search.json?query=email:${encodeURIComponent(
+          url: `${getZendeskBaseUrl(authentication)}/users/search.json?query=email:${encodeURIComponent(
             email
           )}`,
           method: HttpMethod.GET,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
 
         const users = (response.body as { users: Array<{ id: number }> }).users;
@@ -126,16 +141,12 @@ export const addCommentToTicketAction = createAction({
 
     try {
       const response = await httpClient.sendRequest({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/tickets/${ticket_id}.json`,
+        url: `${getZendeskBaseUrl(authentication)}/tickets/${ticket_id}.json`,
         method: HttpMethod.PUT,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           ticket,
         },

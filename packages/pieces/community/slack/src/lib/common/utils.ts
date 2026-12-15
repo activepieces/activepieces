@@ -1,5 +1,5 @@
 import { ApFile } from '@activepieces/pieces-framework';
-import { Block, KnownBlock, WebClient } from '@slack/web-api';
+import { Block, ConversationsRepliesResponse, KnownBlock, WebClient, WebClientOptions } from '@slack/web-api';
 
 const SLACK_SECTION_TEXT_MAX_LENGTH = 3000;
 
@@ -60,8 +60,9 @@ export const slackSendMessage = async ({
   file,
   replyBroadcast,
   unfurlLinks,
+  clientOptions,
 }: SlackSendMessageParams) => {
-  const client = new WebClient(token);
+  const client = new WebClient(token, clientOptions);
 
   if (file) {
     return await client.files.uploadV2({
@@ -110,6 +111,7 @@ type SlackSendMessageParams = {
   threadTs?: string;
   replyBroadcast?: boolean;
   unfurlLinks?: boolean;
+  clientOptions?: WebClientOptions;
 };
 
 export function processMessageTimestamp(input: string) {
@@ -161,7 +163,7 @@ export function parseCommand(
  }
 
  // Extract the text after the mention
- const commandText = mentionMatch[1].trim();
+ const commandText = decodeSlackText(mentionMatch[1].trim());
 
  // Split into command and arguments (first word is command, rest are args)
  const parts = commandText.split(/\s+/);
@@ -169,7 +171,8 @@ export function parseCommand(
  const args = parts.slice(1);
 
  // Check if it's a valid command
- if (!validCommands.includes(command)) {
+ const normalizedCommands = validCommands.map((validCommand) => validCommand.trim().toLowerCase());
+ if (!normalizedCommands.includes(command)) {
    return null;
  }
 
@@ -177,4 +180,60 @@ export function parseCommand(
    command,
    args,
  };
+}
+
+export function isNewMessageEvent(event: { subtype?: string; hidden?: boolean }): boolean {
+  return !event.hidden && !NOT_NEW_MESSAGE_SUBTYPES.includes(event.subtype ?? '');
+}
+
+export function isChannelNoticeEvent(event: { subtype?: string }): boolean {
+  return CHANNEL_NOTICE_SUBTYPES.includes(event.subtype ?? '');
+}
+
+function decodeSlackText(text: string): string {
+  return text
+    .replace(/<([a-z][a-z0-9+.-]*:[^|>]+)(?:\|[^>]*)?>/gi, (_, target: string) => target.replace(/^mailto:/i, ''))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+const NOT_NEW_MESSAGE_SUBTYPES = ['message_changed', 'message_deleted', 'message_replied'];
+
+const CHANNEL_NOTICE_SUBTYPES = ['channel_join', 'channel_leave', 'channel_topic', 'channel_purpose', 'channel_name', 'channel_archive', 'channel_unarchive', 'group_join', 'group_leave', 'group_topic', 'group_purpose', 'group_name', 'group_archive', 'group_unarchive'];
+
+const THREAD_REPLIES_PAGE_SIZE = 200;
+const THREAD_REPLIES_MAX_PAGES = 50;
+
+export async function fetchAllThreadReplies({ client, channel, ts, cursor: startCursor }: { client: WebClient; channel: string; ts: string; cursor?: string }): Promise<ConversationsRepliesResponse> {
+  const firstPage = await client.conversations.replies({ channel, ts, limit: THREAD_REPLIES_PAGE_SIZE, ...(startCursor ? { cursor: startCursor } : {}) });
+  const seen = new Set<string>();
+  const messages: NonNullable<ConversationsRepliesResponse['messages']> = [];
+  const append = (page: ConversationsRepliesResponse) => {
+    for (const message of page.messages ?? []) {
+      const key = message.ts ?? '';
+      if (key && seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      messages.push(message);
+    }
+  };
+  append(firstPage);
+  let cursor = firstPage.response_metadata?.next_cursor;
+  const usedCursors = new Set<string>(startCursor ? [startCursor] : []);
+  let pages = 1;
+  while (cursor && !usedCursors.has(cursor) && pages < THREAD_REPLIES_MAX_PAGES) {
+    usedCursors.add(cursor);
+    const page = await client.conversations.replies({ channel, ts, limit: THREAD_REPLIES_PAGE_SIZE, cursor });
+    append(page);
+    cursor = page.response_metadata?.next_cursor;
+    pages += 1;
+  }
+  return {
+    ...firstPage,
+    messages,
+    has_more: Boolean(cursor),
+    response_metadata: { ...firstPage.response_metadata, next_cursor: cursor ?? '' },
+  };
 }

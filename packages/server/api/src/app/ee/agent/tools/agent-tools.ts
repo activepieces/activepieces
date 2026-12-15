@@ -1,25 +1,29 @@
 import { isNil, isObject, isString, parseToJsonIfPossible, Permission, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
-import { agentAiUtils } from '@activepieces/server-utils'
-import { Agent, AgentIcon, AgentTool, agentToolClassification, AgentToolType, AppConnectionStatus, AppConnectionType, ColorName, DEFAULT_AGENT_MAX_STEPS, FileCompression, FileType, FlowRunStatus, FlowStatus, mcpToolNameUtils, Project, RunEnvironment } from '@activepieces/shared'
+import { ActionClassification, isReadOnlyClassification } from '@activepieces/pieces-framework'
+import { Agent, AgentActionOutcome, AgentIcon, AgentRunSource, AgentTool, agentToolClassification, AgentToolType, AppConnectionStatus, AppConnectionType, ApplicationEventName, ColorName, DEFAULT_AGENT_MAX_STEPS, FileCompression, FileType, FlowRunStatus, FlowStatus, mcpToolNameUtils, Project, RunEnvironment } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
 import { fileService } from '../../../file/file.service'
 import { filesService } from '../../../file/files-service'
 import { flowService } from '../../../flows/flow/flow.service'
 import { flowRunService } from '../../../flows/flow-run/flow-run-service'
+import { applicationEvents } from '../../../helper/application-events'
 import { domainHelper } from '../../../helper/domain-helper'
 import { resolvePermissionChecker } from '../../../mcp/mcp-permissions'
 import { formatFlowLine } from '../../../mcp/tools/ap-list-flows'
 import { runActionInput } from '../../../mcp/tools/ap-run-action'
-import { ActionRunOffload, executeCodeActionRun, executePieceActionRun, formatRunSummary } from '../../../mcp/tools/flow-run-utils'
+import { executeCodeActionRun, executePieceActionRun, formatRunSummary } from '../../../mcp/tools/flow-run-utils'
 import { mcpUtils } from '../../../mcp/tools/mcp-utils'
 import { pieceMetadataService } from '../../../pieces/metadata/piece-metadata-service'
 import { tableService } from '../../../tables/table/table.service'
 import { agentApprovalGate } from '../agent-approval-gate'
+import { readConversationFile } from '../agent-file-utils'
 import { agentHelpers } from '../agent-helpers'
 import { agentMemoryAi } from '../agent-memory-ai'
-import { agentService } from '../agent-service'
+import { agentAudit, agentService } from '../agent-service'
 import { agentPrompt } from '../prompt/agent-prompt'
+import { agentSurfaceNotes } from '../prompt/agent-surface-notes'
+import { outcomeOfToolResult, recordAgentAction } from '../rpc/rpc-shared'
 
 const AGENT_LIST_LIMIT = 50
 const CROSS_PROJECT_CONNECTION_LIMIT = 100
@@ -33,8 +37,6 @@ const CLOCK_SKEW_BUFFER_S = 5 * 60
 const CROSS_PROJECT_FLOW_LIMIT = 200
 const MAX_PRODUCED_FILES = 10
 const MAX_PRODUCED_FILE_BYTES = 25 * 1024 * 1024
-const MAX_RESULT_TEXT_CHARS = 20_000
-const LARGE_RESULT_OFFLOAD_BYTES = 64 * 1024
 const FLOW_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowStatus))
 const FLOW_RUN_STATUS_VALUES: ReadonlySet<string> = new Set(Object.values(FlowRunStatus))
 
@@ -87,7 +89,7 @@ async function findConnectionsForPiece({ pieceName, projects, platformId, log }:
             const result = await appConnectionService(log).list({
                 projectId: project.id,
                 platformId,
-                pieceName: normalizedPiece,
+                pieceNames: [normalizedPiece],
                 cursorRequest: null,
                 displayName: undefined,
                 status: undefined,
@@ -104,6 +106,7 @@ async function findConnectionsForPiece({ pieceName, projects, platformId, log }:
                     projectId: project.id,
                     status: info.status,
                     grantedScopes: info.grantedScopes,
+                    updated: c.updated,
                 }
             })
         }),
@@ -162,7 +165,7 @@ async function listConnectionsAcrossProjects({ projects, platformId, log }: {
             const result = await appConnectionService(log).list({
                 projectId: project.id,
                 platformId,
-                pieceName: undefined,
+                pieceNames: undefined,
                 cursorRequest: null,
                 displayName: undefined,
                 status: undefined,
@@ -220,6 +223,11 @@ function nonEmpty(value: unknown): string | undefined {
     return isString(value) && value.trim().length > 0 ? value.trim() : undefined
 }
 
+function briefOnly(value: unknown): string | undefined {
+    const text = nonEmpty(value)
+    return isNil(text) ? undefined : nonEmpty(agentSurfaceNotes.stripRunNotes(text))
+}
+
 async function createAgentFromChat({ toolInput, platformId, projectId, userId, log }: {
     toolInput: Record<string, unknown>
     platformId: string
@@ -228,7 +236,7 @@ async function createAgentFromChat({ toolInput, platformId, projectId, userId, l
     log: FastifyBaseLogger
 }): Promise<unknown> {
     const displayName = nonEmpty(toolInput.displayName)
-    const instructions = nonEmpty(toolInput.instructions)
+    const instructions = briefOnly(toolInput.instructions)
     if (isNil(displayName) || isNil(instructions)) {
         return { error: 'An agent needs a name and instructions.' }
     }
@@ -245,19 +253,21 @@ async function createAgentFromChat({ toolInput, platformId, projectId, userId, l
             draft: { instructions, maxSteps: DEFAULT_AGENT_MAX_STEPS, tools: [], structuredOutput: [] },
         },
     })
-    return afterDraftChange({ agent, publish: false, projectId, userId, log })
+    return afterDraftChange({ agent, publish: false, editedItself: false, projectId, platformId, userId, log })
 }
 
-async function updateAgentFromChat({ toolInput, agent, projectId, userId, log }: {
+async function updateAgentFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log }: {
     toolInput: Record<string, unknown>
     agent: Agent
+    editedItself: boolean
     projectId: string
+    platformId: string
     userId: string
     log: FastifyBaseLogger
 }): Promise<unknown> {
     const displayName = nonEmpty(toolInput.displayName)
     const description = nonEmpty(toolInput.description)
-    const instructions = nonEmpty(toolInput.instructions)
+    const instructions = briefOnly(toolInput.instructions)
     const publish = toolInput.publish === true
     if (isNil(displayName) && isNil(description) && isNil(instructions) && !publish) {
         return { error: 'Nothing to change. Pass a new displayName, description or instructions, and none of them may be blank.' }
@@ -265,6 +275,7 @@ async function updateAgentFromChat({ toolInput, agent, projectId, userId, log }:
     const updated = await agentService(log).update({
         id: agent.id,
         projectId,
+        platformId,
         userId,
         request: {
             ...spreadIfDefined('displayName', displayName),
@@ -272,7 +283,7 @@ async function updateAgentFromChat({ toolInput, agent, projectId, userId, log }:
             ...(isNil(instructions) ? {} : { draft: { ...agent.draft, instructions } }),
         },
     })
-    return afterDraftChange({ agent: updated, publish, projectId, userId, log })
+    return afterDraftChange({ agent: updated, publish, editedItself, projectId, platformId, userId, log })
 }
 
 async function resolveConnectionToPin({ piece, pieceName, projectId, platformId, log }: {
@@ -285,7 +296,7 @@ async function resolveConnectionToPin({ piece, pieceName, projectId, platformId,
     const { data } = await appConnectionService(log).list({
         projectId,
         platformId,
-        pieceName,
+        pieceNames: [pieceName],
         displayName: undefined,
         status: undefined,
         cursorRequest: null,
@@ -306,9 +317,10 @@ async function resolveConnectionToPin({ piece, pieceName, projectId, platformId,
     }
 }
 
-async function addAgentToolFromChat({ toolInput, agent, projectId, platformId, userId, log }: {
+async function addAgentToolFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log }: {
     toolInput: Record<string, unknown>
     agent: Agent
+    editedItself: boolean
     projectId: string
     platformId: string
     userId: string
@@ -366,13 +378,15 @@ async function addAgentToolFromChat({ toolInput, agent, projectId, platformId, u
     if (isNil(updated)) {
         return { error: `${agent.displayName} already has one of those tools. List them with ap_list_agents before adding.` }
     }
-    return afterDraftChange({ agent: updated, publish: toolInput.publish === true, projectId, userId, log })
+    return afterDraftChange({ agent: updated, publish: toolInput.publish === true, editedItself, projectId, platformId, userId, log })
 }
 
-async function removeAgentToolFromChat({ toolInput, agent, projectId, userId, log }: {
+async function removeAgentToolFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log }: {
     toolInput: Record<string, unknown>
     agent: Agent
+    editedItself: boolean
     projectId: string
+    platformId: string
     userId: string
     log: FastifyBaseLogger
 }): Promise<unknown> {
@@ -415,7 +429,7 @@ async function removeAgentToolFromChat({ toolInput, agent, projectId, userId, lo
     if (isNil(updated)) {
         return { error: `${agent.displayName} has none of those tools, so there is nothing to remove.` }
     }
-    return afterDraftChange({ agent: updated, publish: toolInput.publish === true, projectId, userId, log })
+    return afterDraftChange({ agent: updated, publish: toolInput.publish === true, editedItself, projectId, platformId, userId, log })
 }
 
 function pieceActionOf(tool: AgentTool): { pieceName: string, actionName: string } | undefined {
@@ -428,16 +442,23 @@ function toolNamesFrom(toolInput: Record<string, unknown>): string[] {
     return Array.isArray(toolInput.actionNames) ? toolInput.actionNames.flatMap((name) => nonEmpty(name) ?? []) : []
 }
 
-async function afterDraftChange({ agent, publish, projectId, userId, log }: {
+async function afterDraftChange({ agent, publish, editedItself, projectId, platformId, userId, log }: {
     agent: Agent
     publish: boolean
+    editedItself: boolean
     projectId: string
+    platformId: string
     userId: string
     log: FastifyBaseLogger
 }): Promise<unknown> {
-    const { data: published } = publish
-        ? await tryCatch(() => agentService(log).publish({ id: agent.id, projectId, userId }))
+    const mayPublish = publish && !editedItself
+    const { data: published } = mayPublish
+        ? await tryCatch(() => agentService(log).publish({ id: agent.id, projectId, platformId, userId }))
         : { data: undefined }
+    applicationEvents(log).sendUserEvent({ platformId, projectId, userId }, {
+        action: isNil(published) ? ApplicationEventName.AGENT_UPDATED : ApplicationEventName.AGENT_PUBLISHED,
+        data: { agent: { id: agent.id, displayName: agent.displayName, ...(isNil(published) ? {} : agentAudit.describePublished({ published: agent.draft })) } },
+    })
     return {
         agentId: agent.id,
         displayName: agent.displayName,
@@ -445,11 +466,13 @@ async function afterDraftChange({ agent, publish, projectId, userId, log }: {
         url: await domainHelper.getPublicUrl({ path: `/projects/${projectId}/agents/${agent.id}` }),
         note: !isNil(published)
             ? `"${agent.displayName}" is live: new runs use this version.`
-            : publish
-                ? 'Publishing failed, so nothing is live yet — the draft may still need instructions. Send the user to the url above.'
-                : isNil(agent.published)
-                    ? 'Saved to the draft. Nothing runs this agent until it is published.'
-                    : 'Saved to the draft, so do not tell the user the change is live. The published version keeps running until this is published.',
+            : editedItself
+                ? 'Saved. This is how you work from your next message on. Flows that run you keep the published version until someone publishes this from the Configure panel.'
+                : publish
+                    ? 'Publishing failed, so nothing is live yet — the draft may still need instructions. Send the user to the url above.'
+                    : isNil(agent.published)
+                        ? 'Saved to the draft. Nothing runs this agent until it is published.'
+                        : 'Saved to the draft, so do not tell the user the change is live. The published version keeps running until this is published.',
     }
 }
 
@@ -464,13 +487,14 @@ async function checkWriteRunPermission({ userId, projectId, toolName, log }: {
     return isNil(denial) ? null : denial.content.map((part) => part.text).join(' ')
 }
 
-async function executeCrossProjectTool({ toolName, toolInput, platformId, userId, conversationId, confinedToProjectId, log }: {
+async function executeCrossProjectTool({ toolName, toolInput, platformId, userId, conversationId, confinedToProjectId, editableAgentId, log }: {
     toolName: string
     toolInput: Record<string, unknown>
     platformId: string
     userId: string
     conversationId?: string
     confinedToProjectId?: string | null
+    editableAgentId?: string
     log: FastifyBaseLogger
 }): Promise<unknown> {
     const allProjects = await agentHelpers.getUserProjects({ platformId, userId, log })
@@ -580,7 +604,8 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
             if (toolName === 'ap_create_agent') {
                 return createAgentFromChat({ toolInput, platformId, projectId, userId, log })
             }
-            const agentId = nonEmpty(toolInput.agentId)
+            const editedItself = !isNil(editableAgentId)
+            const agentId = editableAgentId ?? nonEmpty(toolInput.agentId)
             if (isNil(agentId)) {
                 return { error: 'Which agent? Call ap_list_agents first and pass its agentId.' }
             }
@@ -589,12 +614,12 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
                 return { error: 'No agent with that id in this project. Call ap_list_agents to see what is there.' }
             }
             if (toolName === 'ap_update_agent') {
-                return updateAgentFromChat({ toolInput, agent, projectId, userId, log })
+                return updateAgentFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log })
             }
             if (toolName === 'ap_remove_agent_tool') {
-                return removeAgentToolFromChat({ toolInput, agent, projectId, userId, log })
+                return removeAgentToolFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log })
             }
-            return addAgentToolFromChat({ toolInput, agent, projectId, platformId, userId, log })
+            return addAgentToolFromChat({ toolInput, agent, editedItself, projectId, platformId, userId, log })
         }
         case 'ap_execute_action': {
             return runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, requireWritePermission: true, log })
@@ -602,12 +627,18 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
         case 'ap_run_code': {
             return runAgentCode({ toolInput, projects, platformId, userId, conversationId, log })
         }
+        case '__action_read_only': {
+            const { pieceName, actionName } = runActionInput.pick({ pieceName: true, actionName: true }).parse(toolInput)
+            const target = await resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log })
+            return 'error' in target ? null : target.declared.readOnly ?? null
+        }
+        case '__action_requires_auth': {
+            const { pieceName, actionName } = runActionInput.pick({ pieceName: true, actionName: true }).parse(toolInput)
+            const target = await resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log })
+            return 'error' in target ? null : target.declared.requiresAuth ?? null
+        }
         case 'ap_explore_data': {
-            const { actionName, input: exploreInput } = runActionInput.parse(toolInput)
-            if (!agentToolClassification.isReadOnlyActionCall({ actionName, input: exploreInput })) {
-                return agentToolClassification.readOnlyRejection(actionName)
-            }
-            return runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, log })
+            return runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, readOnlyOnly: true, log })
         }
         case 'ap_list_across_projects': {
             const resource = toolInput.resource as string
@@ -639,44 +670,7 @@ async function executeCrossProjectTool({ toolName, toolInput, platformId, userId
     }
 }
 
-// A large successful read (e.g. a 1.4MB Attio query) is persisted as a .json file and replaced in
-// the model context with a compact shape preview + the fileId. The agent then processes the FULL
-// data in ap_run_code (inputFileIds → inputs.data) — the blob never floods the context.
-function buildActionRunOffload({ projectId, platformId, pieceName, actionName, log }: {
-    projectId: string
-    platformId?: string
-    pieceName: string
-    actionName: string
-    log: FastifyBaseLogger
-}): ActionRunOffload | undefined {
-    if (isNil(platformId)) {
-        return undefined
-    }
-    return {
-        thresholdBytes: LARGE_RESULT_OFFLOAD_BYTES,
-        handle: async ({ payload, byteSize, label, statusNote }) => {
-            const json = JSON.stringify(payload, null, 2)
-            const fileName = `${pieceName.replace('@activepieces/piece-', '')}-${actionName}.json`
-            const { data: saved, error } = await tryCatch(() => fileService(log).save({
-                projectId,
-                platformId,
-                data: Buffer.from(json, 'utf8'),
-                size: Buffer.byteLength(json, 'utf8'),
-                type: FileType.FLOW_STEP_FILE,
-                fileName,
-                compression: FileCompression.NONE,
-                metadata: { mimetype: 'application/json' },
-            }))
-            if (error || isNil(saved)) {
-                log.warn({ error, pieceName, actionName }, '[agent] large-result offload failed; falling back to inline truncation')
-                return null
-            }
-            return agentAiUtils.buildLargeResultPreview({ payload, byteSize, fileId: saved.id, label, statusNote })
-        },
-    }
-}
-
-async function runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, requireWritePermission, log }: {
+async function runAgentAction({ toolInput, projects, availableProjectIds, conversationId, platformId, userId, requireWritePermission, readOnlyOnly, log }: {
     toolInput: Record<string, unknown>
     projects: Project[]
     availableProjectIds: string[]
@@ -684,35 +678,26 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
     platformId?: string
     userId: string
     requireWritePermission?: boolean
+    readOnlyOnly?: boolean
     log: FastifyBaseLogger
 }): Promise<unknown> {
     const { pieceName, actionName, input: parsedInput } = runActionInput.parse(toolInput)
-
-    const normalizedPiece = mcpUtils.normalizePieceName(pieceName) ?? pieceName
-    let connectionExternalId: string | undefined
-    let connectionLabel: string | undefined
-    let connectionProjectId: string | undefined
-    if (conversationId) {
-        const selected = await agentApprovalGate.getSelectedConnection({ conversationId, pieceName: normalizedPiece })
-        if (selected) {
-            connectionExternalId = selected.externalId
-            connectionLabel = selected.label
-            connectionProjectId = selected.projectId
-        }
+    const target = await resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log })
+    if ('error' in target) {
+        return { success: false, error: target.error }
     }
-
-    const resolvedProjectId = connectionProjectId ?? projects[0]?.id
-    if (!resolvedProjectId) {
-        return { success: false, error: 'No projects available. Create a project first.' }
-    }
-    if (connectionProjectId && !availableProjectIds.includes(connectionProjectId)) {
-        return { success: false, error: `Project ${connectionProjectId} is not accessible.` }
+    const { normalizedPiece, projectId: resolvedProjectId, connectionExternalId, connectionLabel, declared } = target
+    if (readOnlyOnly && !agentToolClassification.isReadOnlyActionCall({ actionName, input: parsedInput, declaredReadOnly: declared.readOnly })) {
+        return agentToolClassification.readOnlyRejection(actionName)
     }
     if (requireWritePermission) {
         const denial = await checkWriteRunPermission({ userId, projectId: resolvedProjectId, toolName: 'ap_execute_action', log })
         if (denial) {
             return { success: false, error: denial }
         }
+    }
+    if (declared.requiresAuth === true && isNil(connectionExternalId) && !hasAuthInput(parsedInput)) {
+        return missingConnectionResult({ pieceName: normalizedPiece, pieceDisplayName: declared.pieceDisplayName })
     }
 
     const result = await executePieceActionRun({
@@ -721,14 +706,28 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
         actionName,
         input: parsedInput,
         connectionExternalId,
-        ...spreadIfDefined('offload', buildActionRunOffload({ projectId: resolvedProjectId, platformId, pieceName: normalizedPiece, actionName, log })),
+        fullOutput: true,
         log,
     })
 
-    if (typeof result === 'object' && result !== null) {
-        const resultObj = result as Record<string, unknown>
-        const structured = isObject(resultObj.structuredContent) ? resultObj.structuredContent as Record<string, unknown> : undefined
-        const errorSummary = typeof structured?.errorSummary === 'string' ? structured.errorSummary : undefined
+    const resultObj = isObject(result) ? result : undefined
+    const structured = !isNil(resultObj) && isObject(resultObj.structuredContent) ? resultObj.structuredContent : undefined
+    const errorSummary = typeof structured?.errorSummary === 'string' ? structured.errorSummary : undefined
+
+    recordChatAction({
+        piece: { pieceName: normalizedPiece, actionName },
+        declared,
+        input: parsedInput ?? {},
+        projectId: resolvedProjectId,
+        userId,
+        connection: { ...spreadIfDefined('externalId', connectionExternalId), ...spreadIfDefined('label', connectionLabel) },
+        outcome: outcomeOfToolResult(result),
+        log,
+        ...spreadIfDefined('platformId', platformId),
+        ...spreadIfDefined('conversationId', conversationId),
+    })
+
+    if (!isNil(resultObj)) {
         if (isNil(connectionLabel) && isNil(errorSummary)) {
             return result
         }
@@ -742,6 +741,19 @@ async function runAgentAction({ toolInput, projects, availableProjectIds, conver
         }
     }
     return result
+}
+
+function hasAuthInput(input: Record<string, unknown> | undefined): boolean {
+    const auth = input?.auth
+    return !isNil(auth) && auth !== ''
+}
+
+function missingConnectionResult({ pieceName, pieceDisplayName }: { pieceName: string, pieceDisplayName?: string }): { success: false, missingConnection: true, error: string } {
+    return {
+        success: false,
+        missingConnection: true,
+        error: `❌ No ${pieceDisplayName ?? pieceName} account is selected in this conversation. Call ap_show_connection_picker for ${pieceName}, then re-send this call. Retrying before that fails the same way.`,
+    }
 }
 
 async function runAgentCode({ toolInput, projects, platformId, userId, conversationId, log }: {
@@ -779,15 +791,11 @@ async function runAgentCode({ toolInput, projects, platformId, userId, conversat
         : []
     const inputFiles: { name: string, mimeType: string, base64: string }[] = []
     for (const fileId of inputFileIds) {
-        const { data: file, error: lookupError } = await tryCatch(() => fileService(log).getFileOrThrow({ fileId, type: FileType.FLOW_STEP_FILE }))
-        // Confine to the current conversation's project, not just the platform — otherwise a
-        // model-supplied fileId from another project on the same platform could be read.
-        if (lookupError || isNil(file) || file.platformId !== platformId || file.projectId !== projectId) {
+        const { data: fileData } = await tryCatch(() => isNil(conversationId)
+            ? fileService(log).getDataOrThrow({ projectId, fileId, type: FileType.FLOW_STEP_FILE })
+            : readConversationFile({ platformId, conversationId, userId, accessibleProjectIds: projects.map((project) => project.id), fileId, log }))
+        if (isNil(fileData)) {
             return { text: `❌ Couldn't load attachment ${fileId}. If this is an image you generated, pass its URL into the code and fetch() it instead of using inputFileIds.`, producedFiles: [] }
-        }
-        const { data: fileData, error: dataError } = await tryCatch(() => fileService(log).getDataOrThrow({ projectId: file.projectId ?? undefined, fileId, type: FileType.FLOW_STEP_FILE }))
-        if (dataError || isNil(fileData)) {
-            return { text: `❌ Couldn't read attachment ${fileId}.`, producedFiles: [] }
         }
         const mimeType = isObject(fileData.metadata) && typeof fileData.metadata.mimetype === 'string' ? fileData.metadata.mimetype : 'application/octet-stream'
         inputFiles.push({ name: fileData.fileName ?? fileId, mimeType, base64: fileData.data.toString('base64') })
@@ -795,7 +803,7 @@ async function runAgentCode({ toolInput, projects, platformId, userId, conversat
     const jsonValues = inputFiles
         .filter((f) => f.mimeType.includes('json') || f.name.toLowerCase().endsWith('.json'))
         .map((f) => parseToJsonIfPossible(Buffer.from(f.base64, 'base64').toString('utf8')))
-        .filter((v) => isObject(v) || Array.isArray(v))
+        .filter((v) => !isNil(v))
     const input: Record<string, unknown> = { ...baseInput }
     if (inputFiles.length > 0) {
         input.files = inputFiles
@@ -813,7 +821,7 @@ async function runAgentCode({ toolInput, projects, platformId, userId, conversat
         return { text: `❌ ${reason}`, producedFiles: [] }
     }
 
-    return persistProducedFiles({ output: result.output, projectId, platformId, log })
+    return persistProducedFiles({ output: result.output, projectId, platformId, conversationId, log })
 }
 
 function extractFilesFromOutput(output: unknown): { files: RawProducedFile[], rest: unknown } {
@@ -833,10 +841,11 @@ function decodeBase64(value: string): Buffer | undefined {
     return buffer.length > 0 ? buffer : undefined
 }
 
-async function persistProducedFiles({ output, projectId, platformId, log }: {
+async function persistProducedFiles({ output, projectId, platformId, conversationId, log }: {
     output: unknown
     projectId: string
     platformId: string
+    conversationId?: string
     log: FastifyBaseLogger
 }): Promise<RunCodeToolResult> {
     const { files, rest } = extractFilesFromOutput(output)
@@ -854,7 +863,7 @@ async function persistProducedFiles({ output, projectId, platformId, log }: {
             type: FileType.FLOW_STEP_FILE,
             fileName: file.name,
             compression: FileCompression.NONE,
-            metadata: { mimetype: file.mimeType },
+            metadata: { mimetype: file.mimeType, ...spreadIfDefined('conversationId', conversationId) },
         })
         const url = await filesService.constructReadUrl({ fileId: saved.id, fileType: saved.type, platformId })
         producedFiles.push({ fileId: saved.id, url, mediaType: file.mimeType, fileName: file.name, byteSize: buffer.length })
@@ -871,8 +880,7 @@ function buildCodeResultText({ rest, producedFiles }: { rest: unknown, producedF
         return fileNote.length > 0 ? `✅ Code ran. ${fileNote}` : '✅ Code ran (no output returned).'
     }
     const outStr = typeof rest === 'string' ? rest : JSON.stringify(rest)
-    const truncated = outStr.length > MAX_RESULT_TEXT_CHARS ? `${outStr.slice(0, MAX_RESULT_TEXT_CHARS)}… (truncated)` : outStr
-    return ['✅ Code ran.', truncated, fileNote].filter((s) => s.length > 0).join('\n\n')
+    return ['✅ Code ran.', outStr, fileNote].filter((s) => s.length > 0).join('\n\n')
 }
 
 function resolveConnectionInfo({ status, type, value }: { status: AppConnectionStatus, type: AppConnectionType, value: unknown }): { status: AppConnectionStatus, grantedScopes: string[] } {
@@ -907,6 +915,7 @@ type ConnectionWithScopes = {
     projectId: string
     status: AppConnectionStatus
     grantedScopes: string[]
+    updated: string
 }
 
 type FindConnectionsResult =
@@ -934,3 +943,97 @@ type RunCodeToolResult = {
 }
 
 export { executeCrossProjectTool, findConnectionsForPiece }
+
+function recordChatAction({ piece, declared, input, projectId, platformId, userId, conversationId, connection, outcome, log }: {
+    piece: { pieceName: string, actionName: string }
+    declared: DeclaredAction
+    input: Record<string, unknown>
+    projectId: string
+    platformId?: string
+    userId: string
+    conversationId?: string
+    connection: { externalId?: string, label?: string }
+    outcome: AgentActionOutcome
+    log: FastifyBaseLogger
+}): void {
+    if (isNil(platformId)) {
+        return
+    }
+    recordAgentAction({
+        run: { projectId, platformId, userId, source: AgentRunSource.CHAT },
+        piece,
+        resolvedInput: input,
+        names: { action: declared.actionDisplayName ?? piece.actionName, piece: declared.pieceDisplayName ?? piece.pieceName },
+        outcome,
+        connection,
+        log,
+        ...spreadIfDefined('conversationId', conversationId),
+        ...spreadIfDefined('classification', declared.classification),
+    })
+}
+
+async function resolveActionTarget({ pieceName, actionName, projects, availableProjectIds, conversationId, platformId, log }: {
+    pieceName: string
+    actionName: string
+    projects: Project[]
+    availableProjectIds: string[]
+    conversationId?: string
+    platformId?: string
+    log: FastifyBaseLogger
+}): Promise<ActionTarget | { error: string }> {
+    const normalizedPiece = mcpUtils.normalizePieceName(pieceName) ?? pieceName
+    const selected = isNil(conversationId) ? null : await agentApprovalGate.getSelectedConnection({ conversationId, pieceName: normalizedPiece })
+    const connectionProjectId = selected?.projectId
+    const projectId = connectionProjectId ?? projects[0]?.id
+    if (!projectId) {
+        return { error: 'No projects available. Create a project first.' }
+    }
+    if (connectionProjectId && !availableProjectIds.includes(connectionProjectId)) {
+        return { error: `Project ${connectionProjectId} is not accessible.` }
+    }
+    const declared = await declaredActionOf({ pieceName: normalizedPiece, actionName, projectId, platformId, log })
+    return {
+        normalizedPiece,
+        projectId,
+        ...spreadIfDefined('connectionExternalId', selected?.externalId),
+        ...spreadIfDefined('connectionLabel', selected?.label),
+        declared,
+    }
+}
+
+async function declaredActionOf({ pieceName, actionName, projectId, platformId, log }: {
+    pieceName: string
+    actionName: string
+    projectId?: string
+    platformId?: string
+    log: FastifyBaseLogger
+}): Promise<DeclaredAction> {
+    if (isNil(platformId)) {
+        return {}
+    }
+    const { data: metadata } = await tryCatch(() => pieceMetadataService(log).get({ name: pieceName, projectId, platformId }))
+    const action = metadata?.actions?.[actionName]
+    return {
+        ...spreadIfDefined('pieceDisplayName', metadata?.displayName),
+        ...spreadIfDefined('actionDisplayName', action?.displayName),
+        ...spreadIfDefined('classification', action?.classification),
+        ...spreadIfDefined('readOnly', isNil(action?.classification) ? undefined : isReadOnlyClassification(action.classification)),
+        ...spreadIfDefined('requiresAuth', isNil(action) ? undefined : action.requireAuth && !isNil(metadata?.auth)),
+    }
+}
+
+type ActionTarget = {
+    normalizedPiece: string
+    projectId: string
+    connectionExternalId?: string
+    connectionLabel?: string
+    declared: DeclaredAction
+}
+
+type DeclaredAction = {
+    pieceDisplayName?: string
+    actionDisplayName?: string
+    classification?: ActionClassification
+    readOnly?: boolean
+    requiresAuth?: boolean
+}

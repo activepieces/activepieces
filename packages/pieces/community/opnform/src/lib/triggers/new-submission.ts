@@ -1,18 +1,30 @@
-import { opnformCommon, workspaceIdProp, formIdProp } from '../common';
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { opnformAuth } from '../auth';
+import { opnformApi } from '../common/api';
+import { opnformProps } from '../common/props';
+import type { OpnformAuthValue } from '../common/types';
+import { newSubmissionOutputSchema } from '../output-schemas';
 
-export const opnformNewSubmission = createTrigger({
+export const newSubmissionTrigger = createTrigger({
     auth: opnformAuth,
     name: 'new_submission',
+    outputSchema: newSubmissionOutputSchema,
+    classification: 'READ',
     displayName: 'New Submission',
-    description: 'Triggers when Opnform receives a new submission.',
+    description: 'Triggers when someone submits the selected form.',
     aiMetadata: {
         description: 'Fires whenever the specified OpnForm form receives a new submission (someone fills out and submits the form). The event payload contains the form title, slug, and the submitted answers keyed by field id, each with its value and field name. Use it to react to incoming form responses such as contact requests, signups, or survey answers.',
     },
     props: {
-        workspaceId: workspaceIdProp,
-        formId: formIdProp,
+        workspaceId: opnformProps.workspaceId({ required: true }),
+        formId: opnformProps.formId({
+            required: true,
+            description: 'Form whose new submissions start this flow.',
+        }),
+        integrationNote: Property.MarkDown({
+            variant: MarkdownVariant.INFO,
+            value: 'Testing or turning on this flow connects it to this form in Opnform. Turning the flow off removes the connection.',
+        }),
     },
     type: TriggerStrategy.WEBHOOK,
     sampleData: {
@@ -40,16 +52,16 @@ export const opnformNewSubmission = createTrigger({
             context.project.id
         }/flows/${context.flows.current.id}`;
 
-        const integrationId = await opnformCommon.createOrUpdateIntegration(
-            context.auth,
+        const integrationId = await createOrUpdateIntegration({
+            auth: context.auth,
             formId,
             webhookUrl,
             flowUrl,
-        );
+        });
 
         if (integrationId) {
             await context.store?.put<WebhookInformation>('_new_submission_trigger', {
-                integrationId: integrationId as number,
+                integrationId,
             });
         } else {
             throw new Error('Failed to create integration');
@@ -62,7 +74,11 @@ export const opnformNewSubmission = createTrigger({
             if (!formId) {
                 throw new Error('Form is required');
             }
-            await opnformCommon.deleteIntegration(context.auth, formId, response.integrationId);
+            await opnformApi.deleteIntegration({
+                auth: context.auth,
+                formId,
+                integrationId: response.integrationId,
+            });
         }
     },
     async run(context) {
@@ -70,6 +86,34 @@ export const opnformNewSubmission = createTrigger({
     },
 });
 
-interface WebhookInformation {
-    integrationId: number;
+async function createOrUpdateIntegration({
+    auth,
+    formId,
+    webhookUrl,
+    flowUrl,
+}: {
+    auth: OpnformAuthValue;
+    formId: string;
+    webhookUrl: string;
+    flowUrl: string;
+}): Promise<number | null> {
+    const integrations = await opnformApi.listIntegrations({ auth, formId });
+    const existingIntegration = integrations.find(
+        (integration) =>
+            integration.integration_id === 'activepieces' &&
+            integration.data?.provider_url === flowUrl,
+    );
+
+    if (existingIntegration) {
+        if (existingIntegration.data?.webhook_url === webhookUrl) {
+            return existingIntegration.id;
+        }
+        await opnformApi.deleteIntegration({ auth, formId, integrationId: existingIntegration.id });
+    }
+
+    return await opnformApi.createIntegration({ auth, formId, webhookUrl, flowUrl });
 }
+
+type WebhookInformation = {
+    integrationId: number;
+};

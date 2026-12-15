@@ -1,7 +1,10 @@
 {
-  "tools to manipulate data structure": "herramientas para manipular la estructura de datos",
+  "Reshape data from earlier steps into a new object.": "Reestructura los datos de pasos anteriores en un nuevo objeto.",
   "Advanced Mapping": "Mapeo avanzado",
-  "Map data from one format to another": "Mapear datos de un formato a otro",
+  "Rename, pick or nest fields from earlier steps into one object.": "Renombra, selecciona o anida campos de pasos anteriores en un solo objeto.",
+  "Markdown": "Markdown",
   "Mapping": "Mapeo",
-  "The mapping to use": "El mapeo a usar"
+  "This step returns the object below, with inserted values filled in.": "Este paso devuelve el objeto a continuación, con los valores insertados completados.",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "Las claves se convierten en campos de salida. Coloca los valores de texto insertados entre \"comillas\".",
+  "Data Mapper": "Mapeador de datos"
 }

@@ -7,10 +7,12 @@ import {
 } from '@activepieces/pieces-common';
 import { xeroAuth } from '../..';
 import { props } from '../common/props';
+import { xeroOutputSchemas } from '../output-schemas';
 
 export const xeroCreateBankTransfer = createAction({
   auth: xeroAuth,
   name: 'xero_create_bank_transfer',
+  classification: 'WRITE',
   displayName: 'Create Bank Transfer',
   description: 'Transfers money between two bank accounts in Xero.',
   audience: 'both',
@@ -19,18 +21,22 @@ export const xeroCreateBankTransfer = createAction({
       'Record a transfer of money between two of the organization\'s own Xero bank accounts (the two account currencies must match). Pick this for internal account-to-account movements, not for paying invoices (use Create Payment). Not idempotent: each call records another transfer, so re-running duplicates it.',
     idempotent: false,
   },
+  outputSchema: xeroOutputSchemas.bankTransferEnvelope,
   props: {
     tenant_id: props.tenant_id,
-    from_bank_account_id: props.bank_account_id(true),
-    to_bank_account_id: props.bank_account_id(true),
+    from_bank_account_id: props.bank_account_id(true, { displayName: 'From Bank Account', description: 'The bank account the money leaves.' }),
+    to_bank_account_id: props.bank_account_id(true, { displayName: 'To Bank Account', description: 'The bank account the money arrives in.' }),
     amount: Property.Number({
       displayName: 'Amount',
       description: 'Amount to transfer. Currencies must match between accounts.',
+      width: 'half',
       required: true,
     }),
     date: Property.ShortText({
       displayName: 'Transfer Date',
-      description: 'YYYY-MM-DD. Defaults to today if not provided.',
+      description: 'YYYY-MM-DD. Defaults to today.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     reference: Property.ShortText({
@@ -39,18 +45,34 @@ export const xeroCreateBankTransfer = createAction({
       required: false,
     }),
     from_is_reconciled: Property.Checkbox({
-      displayName: 'From Is Reconciled',
-      description: 'Mark source account transaction as reconciled.',
+      displayName: 'Reconcile From',
+      description: 'Marks the money out as reconciled.',
       required: false,
       defaultValue: false,
     }),
     to_is_reconciled: Property.Checkbox({
-      displayName: 'To Is Reconciled',
-      description: 'Mark destination account transaction as reconciled.',
+      displayName: 'Reconcile To',
+      description: 'Marks the money in as reconciled.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'accounts',
+      display: 'section',
+      label: 'Accounts',
+      icon: 'inbox',
+      props: ['tenant_id', 'from_bank_account_id', 'to_bank_account_id'],
+    },
+    {
+      key: 'transfer',
+      display: 'section',
+      label: 'Transfer',
+      icon: 'send',
+      props: ['amount', 'date', 'reference', 'from_is_reconciled', 'to_is_reconciled'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

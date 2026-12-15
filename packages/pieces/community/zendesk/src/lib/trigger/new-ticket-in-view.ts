@@ -5,21 +5,23 @@ import {
   AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   DedupeStrategy,
   httpClient,
   HttpMethod,
   Polling,
   pollingHelper,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
+import { zendeskCreateTicketOutputSchema } from '../output-schemas';
 
 export const newTicketInView = createTrigger({
   auth: zendeskAuth,
   name: 'new_ticket_in_view',
+  outputSchema: zendeskCreateTicketOutputSchema,
   classification: 'READ',
-  displayName: 'New ticket in view',
-  description: 'Triggers when a new ticket is created in a view',
+  displayName: 'New Ticket in View',
+  description: 'Fires when a newly created ticket appears in a view.',
   aiMetadata: {
     description: 'Fires when a new ticket appears in a selected Zendesk view (polled on a schedule). Represents a ticket newly matching that view\'s criteria; the view to monitor is required.',
   },
@@ -28,7 +30,7 @@ export const newTicketInView = createTrigger({
     view_id: Property.Dropdown({
       auth: zendeskAuth,
       displayName: 'View',
-      description: 'The view to monitor for new tickets',
+      description: 'Newly created tickets in this view start the flow.',
       refreshers: [],
       required: true,
       options: async ({ auth }) => {
@@ -37,19 +39,15 @@ export const newTicketInView = createTrigger({
           !authentication
         ) {
           return {
-            placeholder: 'Fill your authentication first',
+            placeholder: 'Connect your Zendesk account first',
             disabled: true,
             options: [],
           };
         }
         const response = await httpClient.sendRequest<{ views: any[] }>({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/views.json`,
+          url: `${getZendeskBaseUrl(auth)}/views.json`,
           method: HttpMethod.GET,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(auth),
         });
         return {
           placeholder: 'Select a view',
@@ -109,34 +107,16 @@ export const newTicketInView = createTrigger({
     from_messaging_channel: false,
   },
   onEnable: async (context) => {
-    await pollingHelper.onEnable(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-    });
+    await pollingHelper.onEnable(polling, context);
   },
   onDisable: async (context) => {
-    await pollingHelper.onDisable(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-    });
+    await pollingHelper.onDisable(polling, context);
   },
   run: async (context) => {
-    return await pollingHelper.poll(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-      files: context.files,
-    });
+    return await pollingHelper.poll(polling, context);
   },
   test: async (context) => {
-    return await pollingHelper.test(polling, {
-      auth: context.auth,
-      store: context.store,
-      propsValue: context.propsValue,
-      files: context.files,
-    });
+    return await pollingHelper.test(polling, context);
   },
 });
 
@@ -154,15 +134,10 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof zendeskAuth>, { 
 };
 
 async function getTickets(authentication: AppConnectionValueForAuthProperty<typeof zendeskAuth>, view_id: string) {
-  const { email, token, subdomain } = authentication.props;
   const response = await httpClient.sendRequest<{ tickets: any[] }>({
-    url: `https://${subdomain}.zendesk.com/api/v2/views/${view_id}/tickets.json?sort_order=desc&sort_by=created_at&per_page=200`,
+    url: `${getZendeskBaseUrl(authentication)}/views/${view_id}/tickets.json?sort_order=desc&sort_by=created_at&per_page=100`,
     method: HttpMethod.GET,
-    authentication: {
-      type: AuthenticationType.BASIC,
-      username: email + '/token',
-      password: token,
-    },
+    authentication: getZendeskAuthentication(authentication),
   });
   return response.body.tickets;
 }

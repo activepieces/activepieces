@@ -2,13 +2,16 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { ticktickAuth } from '../auth';
 import { tickTickApiCall } from '../common/client';
+import { getProjectOutputSchema } from '../output-schemas';
 
 export const getProjectAction = createAction({
 	auth: ticktickAuth,
 	name: 'get_project',
-	displayName: 'Get Task List',
-	description: 'Retrieves the details of a specific task list by ID.',
-	audience: 'both',
+	outputSchema: getProjectOutputSchema,
+	classification: 'READ',
+	displayName: 'Get List',
+	description: 'Gets the name, color and view settings of a list.',
+	audience: 'human',
 	aiMetadata: {
 		description:
 			'Fetches the details of a single TickTick task list (project) by its list ID. Use when you have a list ID and need its metadata. Read-only and idempotent.',
@@ -17,7 +20,8 @@ export const getProjectAction = createAction({
 	props: {
 		projectId: Property.ShortText({
 			displayName: 'List ID',
-			description: 'Select the list to retrieve details for.',
+			description: 'Open the list on ticktick.com; the ID follows #p/ in the URL.',
+			placeholder: 'e.g. 6226ff9877acee87727f6bca',
 			required: true,
 		}),
 	},

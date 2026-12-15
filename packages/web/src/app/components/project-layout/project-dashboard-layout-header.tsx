@@ -1,23 +1,24 @@
-import { Permission } from '@activepieces/core-utils';
+import { isNil, Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { useRef } from 'react';
+import { ComponentType, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { BoxIcon } from '@/components/icons/box';
 import { ConnectIcon } from '@/components/icons/connect';
 import { HistoryIcon } from '@/components/icons/history';
+import { ShieldIcon } from '@/components/icons/shield';
 import { VariableIcon } from '@/components/icons/variable';
 import { WorkflowIcon } from '@/components/icons/workflow';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { flowApprovalsHooks } from '@/features/flow-approvals';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { ProjectDashboardPageHeader } from './project-dashboard-page-header';
-
-import { ProjectDashboardLayoutHeaderTab } from '.';
 
 type AnimatedIconHandle = {
   startAnimation: () => void;
@@ -45,17 +46,22 @@ const AnimatedTab = ({
     <TabsTrigger
       value={tab.to}
       variant="outline"
-      className="pb-3"
+      className="pb-3 whitespace-nowrap"
       onClick={onClick}
       data-state={isActive ? 'active' : 'inactive'}
       onMouseEnter={() => iconRef.current?.startAnimation()}
       onMouseLeave={() => iconRef.current?.stopAnimation()}
     >
-      <IconComponent ref={iconRef} size={16} className="mr-2" />
+      <IconComponent ref={iconRef} size={16} className="mr-2 @max-xl:hidden" />
       {tab.label}
       {tab.beta && (
-        <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary">
+        <span className="ml-1.5 rounded-full bg-accent-3 px-1.5 py-0.5 text-xs font-medium leading-none text-accent-11">
           Beta
+        </span>
+      )}
+      {!isNil(tab.badgeCount) && tab.badgeCount > 0 && (
+        <span className="ml-1.5 rounded-full bg-accent-9 px-1.5 py-0.5 text-xs font-medium leading-none text-on-accent">
+          {tab.badgeCount > 10 ? '10+' : tab.badgeCount}
         </span>
       )}
     </TabsTrigger>
@@ -64,11 +70,15 @@ const AnimatedTab = ({
 
 export const ProjectDashboardLayoutHeader = () => {
   const { project } = projectCollectionUtils.useCurrentProject();
-  const { checkAccess } = useAuthorization();
+  const { checkAccess, isFetchingProjectRole } = useAuthorization();
+  const { platform } = platformHooks.useCurrentPlatform();
   const { embedState } = useEmbedding();
   const location = useLocation();
   const navigate = useNavigate();
   const isEmbedded = embedState.isEmbedded;
+  const { data: pendingApprovalsBadge } =
+    flowApprovalsHooks.usePendingApprovalsBadge();
+  const pendingCount = pendingApprovalsBadge?.data.length ?? 0;
 
   const primaryTabs: ProjectDashboardLayoutHeaderTab[] = [
     {
@@ -112,6 +122,16 @@ export const ProjectDashboardLayoutHeader = () => {
         !isEmbedded,
       show: project.releasesEnabled,
     },
+    {
+      to: authenticationSession.appendProjectRoutePrefix('/approvals'),
+      icon: ShieldIcon,
+      label: t('Pending approvals'),
+      hasPermission:
+        !isFetchingProjectRole &&
+        checkAccess(Permission.PUBLISH_SENSITIVE_FLOW_ACCESS),
+      show: !!platform.plan.environmentsEnabled && !!project.sensitive,
+      badgeCount: pendingCount,
+    },
   ];
 
   const visiblePrimaryTabs = primaryTabs.filter(
@@ -125,8 +145,8 @@ export const ProjectDashboardLayoutHeader = () => {
     <div className="flex flex-col">
       {!isEmbedded && <ProjectDashboardPageHeader />}
       {!embedState.hideSideNav && (
-        <Tabs className="px-3 pt-2 border-b">
-          <TabsList variant="outline">
+        <Tabs className="@container px-3 pt-2 border-b">
+          <TabsList variant="outline" className="flex-wrap">
             {visiblePrimaryTabs.map((tab) => (
               <AnimatedTab
                 key={tab.to}
@@ -159,4 +179,12 @@ export const ProjectDashboardLayoutHeader = () => {
 
 ProjectDashboardLayoutHeader.displayName = 'ProjectDashboardLayoutHeader';
 
-export default ProjectDashboardLayoutHeader;
+type ProjectDashboardLayoutHeaderTab = {
+  to: string;
+  label: string;
+  icon: ComponentType<{ className?: string; size?: number }>;
+  hasPermission: boolean;
+  show: boolean;
+  beta?: boolean;
+  badgeCount?: number;
+};

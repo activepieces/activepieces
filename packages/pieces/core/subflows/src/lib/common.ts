@@ -12,6 +12,7 @@ export type CallableFlowRequest = {
 export type CallableFlowResponse = {
     status: 'success' | 'error';
     data: unknown;
+    runId?: string;
 }
 
 export const MOCK_CALLBACK_IN_TEST_FLOW_URL = 'MOCK';
@@ -134,6 +135,28 @@ export async function dispatchToSubflow({
     return response.body;
 }
 
+export async function deliverSubflowResponse({
+    callbackUrl,
+    response,
+    runId,
+}: DeliverSubflowResponseParams): Promise<void> {
+    const acknowledgement = await httpClient.sendRequest<SubflowCallbackAck>({
+        method: HttpMethod.POST,
+        url: callbackUrl,
+        body: {
+            status: 'success',
+            data: response,
+            runId,
+        },
+        retries: 10,
+    });
+    if (acknowledgement.body?.discarded === true) {
+        throw new Error(
+            'The calling flow was no longer waiting for a response, so this response was discarded. Open the calling run to see why it stopped waiting.'
+        );
+    }
+}
+
 type ListParams = {
     flowsContext: FlowsContext,
     params?: ListFlowsContextParams
@@ -147,4 +170,15 @@ type DispatchToSubflowParams = {
     data: unknown;
     callbackUrl?: string;
     retries?: number;
+}
+
+type DeliverSubflowResponseParams = {
+    callbackUrl: string;
+    response: unknown;
+    runId: string;
+}
+
+type SubflowCallbackAck = {
+    message?: string;
+    discarded?: boolean;
 }

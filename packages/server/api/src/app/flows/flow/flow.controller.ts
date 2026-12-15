@@ -1,5 +1,5 @@
 import { ApId, Permission, SeekPage, UserId } from '@activepieces/core-utils'
-import { CountFlowsRequest, CreateFlowRequest, FlowOperationRequest, FlowOperationType, FlowStatus, flowStructureUtil, FlowTrigger, GetFlowQueryParamsRequest, GetFlowTemplateRequestQuery, GitPushOperationType, ListFlowsRequest, PopulatedFlow, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, SharedTemplate } from '@activepieces/shared'
+import { CountFlowsRequest, CreateFlowRequest, FlowActionType, FlowOperationRequest, FlowOperationType, FlowStatus, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, GetFlowQueryParamsRequest, GetFlowTemplateRequestQuery, GitPushOperationType, ListFlowsRequest, PopulatedFlow, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, SharedTemplate, Step } from '@activepieces/shared'
 import { FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -14,6 +14,7 @@ import { gitRepoService } from '../../ee/projects/project-release/git-sync/git-s
 import { networkUtils } from '../../helper/network-utils'
 import { userService } from '../../user/user-service'
 import { migrateFlowVersionTemplate } from '../flow-version/migrations'
+import { editorSession } from './editor-session'
 import { FlowEntity } from './flow.entity'
 import { flowService } from './flow.service'
 
@@ -28,6 +29,7 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
             ownerId: actorUserId(request),
             templateId: request.body.templateId,
             ip: networkUtils.clientIp(request),
+            externalId: request.body.externalId,
         })
 
         return reply.status(StatusCodes.CREATED).send(newFlow)
@@ -94,11 +96,12 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
             operation: cleanOperation(request.body),
             previousFlow: flow,
             ip: networkUtils.clientIp(request),
+            editorSessionId: editorSession.idFromRequest(request),
         })
     })
 
     app.get('/', ListFlowsRequestOptions, async (request) => {
-        return flowService(request.log).list({
+        const page = await flowService(request.log).list({
             projectIds: [request.projectId],
             folderId: request.query.folderId,
             folderIds: request.query.folderIds,
@@ -110,7 +113,16 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
             externalIds: request.query.externalIds,
             connectionExternalIds: request.query.connectionExternalIds,
             agentExternalIds: request.query.agentExternalIds,
+            sortBy: request.query.sortBy,
+            order: request.query.order,
         })
+        if (!request.query.summary) {
+            return page
+        }
+        return {
+            ...page,
+            data: page.data.map((flow) => ({ ...flow, version: summarizeVersion(flow.version) })),
+        }
     })
 
     app.get('/count', CountFlowsRequestOptions, async (request) => {
@@ -142,6 +154,7 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
         const flow = await flowService(request.log).getOnePopulatedOrThrow({
             id: request.params.id,
             projectId: request.projectId,
+            includeDeleting: true,
         })
         await gitRepoService(request.log).onDeleted({
             type: GitPushOperationType.DELETE_FLOW,
@@ -192,6 +205,26 @@ function cleanOperation(operation: FlowOperationRequest): FlowOperationRequest {
         }
     }
     return operation
+}
+
+function summarizeVersion(version: FlowVersion): FlowVersion {
+    return {
+        ...flowStructureUtil.transferFlow(version, summarizeStep),
+        backupFiles: null,
+        notes: [],
+    }
+}
+
+function summarizeStep(step: Step): Step {
+    switch (step.type) {
+        case FlowActionType.PIECE:
+        case FlowTriggerType.PIECE:
+            return { ...step, settings: { ...step.settings, input: {}, propertySettings: {}, sampleData: undefined } }
+        case FlowActionType.CODE:
+            return { ...step, settings: { ...step.settings, input: {}, sourceCode: { code: '', packageJson: '' }, sampleData: undefined } }
+        default:
+            return step
+    }
 }
 
 const CreateFlowRequestOptions = {
@@ -295,7 +328,7 @@ const GetFlowRequestOptions = {
 const DeleteFlowRequestOptions = {
     config: {
         security: securityAccess.project(
-            [PrincipalType.USER, PrincipalType.SERVICE], 
+            [PrincipalType.USER, PrincipalType.SERVICE],
             Permission.WRITE_FLOW, {
                 type: ProjectResourceType.TABLE,
                 tableName: FlowEntity,
@@ -313,3 +346,4 @@ const DeleteFlowRequestOptions = {
         },
     },
 }
+

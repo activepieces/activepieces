@@ -1,4 +1,4 @@
-import { ApErrorParams, ErrorCode } from '@activepieces/core-utils';
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   ConnectSecretManagerRequest,
   ConnectSecretManagerRequestSchema,
@@ -12,6 +12,9 @@ import { t } from 'i18next';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
+import { adminLayout } from '@/app/components/admin';
+import { FailureAlert } from '@/components/custom/failure-alert';
+import { LogoPlate } from '@/components/custom/logo-plate';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,7 +27,6 @@ import {
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
   SelectContent,
@@ -32,6 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { internalErrorMessage } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
@@ -39,7 +42,9 @@ import {
 } from '@/components/ui/tooltip';
 import { ProjectSelector } from '@/features/connections';
 import { secretManagersHooks } from '@/features/secret-managers';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
+import { apiErrors } from '@/lib/api-errors';
 
 import { secretManagersUtils } from './util';
 
@@ -57,7 +62,7 @@ const AddEditSecretManagerConnectionDialog = ({
         </TooltipTrigger>
         <TooltipContent>{t('Edit')}</TooltipContent>
       </Tooltip>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={adminLayout.dialog.md}>
         <DialogHeader>
           <DialogTitle>
             {connection
@@ -126,140 +131,141 @@ const AddEditSecretManagerForm = ({
         className="grid space-y-4"
         onSubmit={form.handleSubmit(handleSubmit)}
       >
-        <ScrollArea className="max-h-[500px]">
-          <div className="grid space-y-3">
-            {!isEdit && (
-              <FormField
-                name="providerId"
-                render={({ field }) => (
-                  <FormItem className="space-y-2">
-                    <Label htmlFor="provider-select" showRequiredIndicator>
-                      {t('Provider')}
-                    </Label>
-                    <Select
-                      value={field.value ?? ''}
-                      onValueChange={(val) => {
-                        const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
-                          (p) => p.id === val,
+        <div className="grid space-y-3">
+          {!isEdit && (
+            <FormField
+              name="providerId"
+              render={({ field }) => (
+                <FormItem className="space-y-2">
+                  <Label htmlFor="provider-select" showRequiredIndicator>
+                    {t('Provider')}
+                  </Label>
+                  <Select
+                    value={field.value ?? ''}
+                    onValueChange={(val) => {
+                      const provider = SECRET_MANAGER_PROVIDERS_METADATA.find(
+                        (p) => p.id === val,
+                      );
+                      field.onChange(val);
+                      if (provider) {
+                        form.setValue(
+                          'config',
+                          secretManagersUtils.getEmptySecretManagerConfig(
+                            provider.id,
+                          ),
                         );
-                        field.onChange(val);
-                        if (provider) {
-                          form.setValue(
-                            'config',
-                            secretManagersUtils.getEmptySecretManagerConfig(
-                              provider.id,
-                            ),
-                          );
-                        }
-                      }}
-                    >
-                      <SelectTrigger id="provider-select">
-                        <SelectValue placeholder={t('Select a provider')} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SECRET_MANAGER_PROVIDERS_METADATA.map((provider) => (
-                          <SelectItem key={provider.id} value={provider.id}>
-                            <div className="flex items-center gap-2">
-                              <img
-                                src={provider.logo}
-                                alt={provider.name}
-                                className="w-4 h-4 object-contain"
-                              />
-                              <span>{provider.name}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            )}
-
-            <FormField
-              name="name"
-              render={({ field }) => (
-                <FormItem className="space-y-2">
-                  <Label htmlFor="connection-name" showRequiredIndicator>
-                    {t('Name')}
-                  </Label>
-                  <Input
-                    {...field}
-                    id="connection-name"
-                    placeholder={t('e.g. Production HashiCorp')}
-                    className="rounded-sm"
-                  />
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-
-            <FormField
-              name="scope"
-              render={({ field }) => (
-                <FormItem className="space-y-2">
-                  <Label htmlFor="connection-scope" showRequiredIndicator>
-                    {t('Scope')}
-                  </Label>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="connection-scope">
-                      <SelectValue placeholder={t('Select scope')} />
+                      }
+                    }}
+                  >
+                    <SelectTrigger id="provider-select">
+                      <SelectValue placeholder={t('Select a provider')} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={SecretManagerConnectionScope.PLATFORM}>
-                        {t('Platform')}
-                      </SelectItem>
-                      <SelectItem value={SecretManagerConnectionScope.PROJECT}>
-                        {t('Project')}
-                      </SelectItem>
+                      {SECRET_MANAGER_PROVIDERS_METADATA.map((provider) => (
+                        <SelectItem key={provider.id} value={provider.id}>
+                          <div className="flex items-center gap-2">
+                            <LogoPlate
+                              src={provider.logo}
+                              alt={provider.name}
+                              size="xxs"
+                            />
+                            <span>{provider.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />
                 </FormItem>
               )}
             />
+          )}
 
-            {watchedScope === SecretManagerConnectionScope.PROJECT && (
-              <ProjectSelector control={form.control} name="projectIds" />
+          <FormField
+            name="name"
+            render={({ field }) => (
+              <FormItem className="space-y-2">
+                <Label htmlFor="connection-name" showRequiredIndicator>
+                  {t('Name')}
+                </Label>
+                <Input
+                  {...field}
+                  id="connection-name"
+                  placeholder={t('e.g. Production HashiCorp')}
+                />
+                <FormMessage />
+              </FormItem>
             )}
+          />
 
-            {selectedProvider &&
-              Object.entries(selectedProvider.fields).map(
-                ([fieldId, field]) => (
-                  <FormField
-                    key={fieldId}
-                    name={`config.${fieldId}`}
-                    render={({ field: formField }) => (
-                      <FormItem className="space-y-2">
-                        <Label
-                          htmlFor={fieldId}
-                          showRequiredIndicator={!field.optional}
-                        >
-                          {field.displayName}
-                        </Label>
-                        <div className="flex gap-2 items-center justify-center">
-                          <Input
-                            {...formField}
-                            id={fieldId}
-                            placeholder={field.placeholder}
-                            className="rounded-sm"
-                            type={field.type}
-                            value={formField.value}
-                          />
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                ),
-              )}
-          </div>
-        </ScrollArea>
+          <FormField
+            name="scope"
+            render={({ field }) => (
+              <FormItem className="space-y-2">
+                <Label htmlFor="connection-scope" showRequiredIndicator>
+                  {t('Scope')}
+                </Label>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="connection-scope">
+                    <SelectValue placeholder={t('Select scope')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={SecretManagerConnectionScope.PLATFORM}>
+                      {t('Platform')}
+                    </SelectItem>
+                    <SelectItem value={SecretManagerConnectionScope.PROJECT}>
+                      {t('Project')}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          {watchedScope === SecretManagerConnectionScope.PROJECT && (
+            <ProjectSelector control={form.control} name="projectIds" />
+          )}
+
+          {selectedProvider &&
+            Object.entries(selectedProvider.fields).map(([fieldId, field]) => (
+              <FormField
+                key={fieldId}
+                name={`config.${fieldId}`}
+                render={({ field: formField }) => (
+                  <FormItem className="space-y-2">
+                    <Label
+                      htmlFor={fieldId}
+                      showRequiredIndicator={!field.optional}
+                    >
+                      {field.displayName}
+                    </Label>
+                    <div className="flex gap-2 items-center justify-center">
+                      <Input
+                        {...formField}
+                        id={fieldId}
+                        placeholder={field.placeholder}
+                        type={field.type}
+                        value={formField.value}
+                      />
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ))}
+        </div>
         {form.formState.errors.root?.serverError && (
-          <FormMessage>
-            {form.formState.errors.root.serverError.message}
-          </FormMessage>
+          <FailureAlert
+            title={
+              selectedProvider
+                ? t("Couldn't connect to {name}", {
+                    name: selectedProvider.name,
+                  })
+                : t("Couldn't connect to the secret manager")
+            }
+            reason={form.formState.errors.root.serverError.message}
+          />
         )}
 
         <DialogFooter className="mt-1">
@@ -274,7 +280,11 @@ const AddEditSecretManagerForm = ({
           >
             {t('Cancel')}
           </Button>
-          <Button loading={isPending} type="submit">
+          <Button
+            loading={isPending}
+            type="submit"
+            {...adminControl(AdminControl.SECRET_MANAGERS_CONNECTION_SUBMIT)}
+          >
             {t('Save')}
           </Button>
         </DialogFooter>
@@ -288,22 +298,25 @@ function handleMutationError(
   error: Error,
   form: ReturnType<typeof useForm<any>>,
 ): void {
-  if (api.isError(error)) {
-    const apError = error.response?.data as ApErrorParams;
-    if (apError?.code === ErrorCode.SECRET_MANAGER_CONNECTION_FAILED) {
-      form.setError('root.serverError', {
-        type: 'manual',
-        message: t('Failed to connect to secret manager with error: "{msg}"', {
-          msg: apError.params?.message,
-        }),
-      });
-    }
-  } else {
-    form.setError('root.serverError', {
-      type: 'manual',
-      message: t('Failed to connect to secret manager, please check console'),
-    });
+  const reason = api.isApError(
+    error,
+    ErrorCode.SECRET_MANAGER_CONNECTION_FAILED,
+  )
+    ? asSentence(api.serverErrorMessage(error))
+    : apiErrors.userFacingMessage(error, '');
+  form.setError('root.serverError', {
+    type: 'manual',
+    message: reason || internalErrorMessage(),
+  });
+}
+
+function asSentence(text: string | undefined): string {
+  if (!text) {
+    return '';
   }
+  const trimmed = text.trim();
+  const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
 }
 
 type AddEditSecretManagerConnectionDialogProps = {

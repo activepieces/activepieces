@@ -1,4 +1,4 @@
-import { AgentRunSource, mcpToolNameUtils, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
+import { AGENT_SELF_EDIT_TOOLS, AgentRunSource, mcpToolNameUtils, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
 import { ToolSet } from 'ai'
 
 const UNATTENDED_WEB_TOOLS = ['ap_fetch_url', 'ap_web_search', 'ap_scrape_url']
@@ -34,11 +34,11 @@ function selectToolsForSource({ source, groups }: { source: AgentRunSource, grou
     if (source === AgentRunSource.CHAT) {
         return {
             ...groups.local,
+            ...groups.result,
             ...groups.display,
             ...groups.crossProject,
             ...groups.web,
             ...groups.thinking,
-            ...groups.phase,
             ...groups.buildPlan,
             ...groups.email,
             ...groups.agentSurface,
@@ -56,14 +56,17 @@ function selectToolsForSource({ source, groups }: { source: AgentRunSource, grou
             ...pick({ tools: groups.display, names: ['ap_show_questions', 'ap_show_quick_replies', 'ap_show_connection_picker', 'ap_show_connection_required'] }),
             ...pick({ tools: groups.mcp, names: ['ap_research_pieces', 'ap_list_connections'] }),
             ...groups.thinking,
+            ...groups.result,
         }
     }
     if (source === AgentRunSource.AGENT) {
         return {
             ...configured,
             ...pick({ tools: groups.display, names: ['ap_show_questions', 'ap_show_quick_replies', 'ap_show_showcase', 'ap_show_connection_picker'] }),
+            ...pick({ tools: groups.agentSurface, names: [...AGENT_SELF_EDIT_TOOLS] }),
             ...groups.web,
             ...groups.thinking,
+            ...groups.result,
             ...groups.completion,
         }
     }
@@ -71,6 +74,7 @@ function selectToolsForSource({ source, groups }: { source: AgentRunSource, grou
     return {
         ...configured,
         ...pick({ tools: groups.web, names: UNATTENDED_WEB_TOOLS }),
+        ...groups.result,
         ...groups.completion,
     }
 }
@@ -80,11 +84,11 @@ export { UNATTENDED_WEB_TOOLS }
 
 export type AgentToolGroups = {
     local: ToolSet
+    result: ToolSet
     display: ToolSet
     crossProject: ToolSet
     web: ToolSet
     thinking: ToolSet
-    phase: ToolSet
     buildPlan: ToolSet
     email: ToolSet
     agentSurface: ToolSet

@@ -1,9 +1,20 @@
 {
+  "Stop or fail a running flow, or get a link to the current run.": "Einen laufenden Flow anhalten oder fehlschlagen lassen oder einen Link zum aktuellen Lauf abrufen.",
   "Get Run Info": "Starte Infos",
   "Fail Flow": "Fehlschlag",
   "Stop Flow": "Flow stoppen",
-  "Fails the flow execution with a custom message.": "Fehler bei der Ausführung des Workflows mit einer benutzerdefinierten Nachricht.",
-  "Stops the flow immediately this step is reached.": "Stoppt den Fluss sofort wird dieser Schritt erreicht.",
+  "Gets this run's ID and a link to open it.": "Ruft die ID dieses Laufs und einen Link zum Öffnen ab.",
+  "Fails this step with your error message.": "Lässt diesen Schritt mit Ihrer Fehlermeldung fehlschlagen.",
+  "Ends the run at this step and marks it as succeeded.": "Beendet den Lauf an diesem Schritt und markiert ihn als erfolgreich.",
+  "Markdown": "Markdown",
   "Error Message": "Fehlermeldung",
-  "The error message to show when the flow fails.": "Die Fehlermeldung, die angezeigt wird, wenn der Fluss fehlschlägt."
+  "Outputs this run's ID and a link that opens the run.": "Gibt die ID dieses Laufs und einen Link aus, der den Lauf öffnet.",
+  "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "Der Lauf schlägt hier fehl und spätere Schritte werden nicht ausgeführt. Wenn Fehlerbehandlung hinzufügen aktiviert ist, schlägt nur dieser Schritt fehl. Der Fehlerzweig wird ausgeführt und der Flow wird fortgesetzt.",
+  "Shown as the step's error. Can include data from earlier steps.": "Wird als Fehler des Schritts angezeigt. Kann Daten aus früheren Schritten enthalten.",
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "Der Lauf endet hier und wird als erfolgreich markiert. Schritte nach diesem werden nicht ausgeführt.",
+  "e.g. Order total is missing": "z. B. Fehlender Gesamtbetrag der Bestellung",
+  "Run ID": "Ausführungs-ID",
+  "Run URL": "Ausführungs-URL",
+  "Success": "Erfolg",
+  "Message": "Nachricht"
 }

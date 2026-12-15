@@ -1,5 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { hubspotAuth } from '../auth';
+import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { Client } from '@hubspot/api-client';
 import { getOwnerByEmailOutputSchema } from '../output-schemas';
 
@@ -19,12 +19,14 @@ export const getOwnerByEmailAction = createAction({
 	props: {
 		email: Property.ShortText({
 			displayName: 'Owner Email',
+			description: 'The email of the HubSpot user who owns records.',
+			placeholder: 'jane@example.com',
 			required: true,
 		}),
 	},
 	async run(context) {
 		const { email } = context.propsValue;
-		const client = new Client({ accessToken: context.auth.access_token });
+		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
 
 		const response = await client.crm.owners.ownersApi.getPage(email);
 		return response;

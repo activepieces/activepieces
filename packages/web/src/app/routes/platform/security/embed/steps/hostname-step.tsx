@@ -7,7 +7,6 @@ import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { toast } from 'sonner';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -20,7 +19,8 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { embedSubdomainMutations } from '@/features/platform-admin';
-import { api } from '@/lib/api';
+import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 import { StepShell } from '../stepper';
 
@@ -46,30 +46,24 @@ export const HostnameStep = ({
 };
 
 const EmbedHostnameForm = () => {
-  const { mutate, isPending } = embedSubdomainMutations.useUpsert();
-
   const form = useForm<GenerateEmbedSubdomainRequest>({
     resolver: zodResolver(GenerateEmbedSubdomainRequest),
     defaultValues: { hostname: '' },
     mode: 'onChange',
   });
 
+  const { mutate, isPending } = embedSubdomainMutations.useUpsert({
+    onError: (error) => {
+      form.setError('root.serverError', {
+        type: 'manual',
+        message: apiErrors.userFacingMessage(error, t("Couldn't save domain")),
+      });
+    },
+  });
+
   const handleSubmit = (values: GenerateEmbedSubdomainRequest) => {
     form.clearErrors('root.serverError');
-    mutate(values, {
-      onSuccess: () => {
-        toast.success(t('Domain saved'));
-      },
-      onError: (error) => {
-        form.setError('root.serverError', {
-          type: 'manual',
-          message: api.extractServerErrorMessage(
-            error,
-            t("Couldn't save domain"),
-          ),
-        });
-      },
-    });
+    mutate(values);
   };
 
   return (
@@ -84,7 +78,7 @@ const EmbedHostnameForm = () => {
             <FormItem>
               <FormLabel>{t('Domain')}</FormLabel>
               <Input {...field} placeholder="flows.acme.com" />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-gray-11">
                 {t('Use a subdomain you control, like flows.acme.com')}
               </p>
               <FormMessage />
@@ -92,12 +86,17 @@ const EmbedHostnameForm = () => {
           )}
         />
         {form.formState.errors.root?.serverError && (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-danger-11">
             {form.formState.errors.root.serverError.message}
           </p>
         )}
         <div className="flex justify-end mt-6">
-          <Button type="submit" size="sm" disabled={isPending}>
+          <Button
+            {...adminControl(AdminControl.EMBEDDING_HOSTNAME_SUBMIT)}
+            type="submit"
+            size="sm"
+            disabled={isPending}
+          >
             {isPending && <Loader2 className="size-4 animate-spin mr-2" />}
             {t('Save domain')}
           </Button>
@@ -109,8 +108,9 @@ const EmbedHostnameForm = () => {
 
 const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert();
+  const { mutateAsync, isPending } = embedSubdomainMutations.useUpsert({
+    meta: { inlineError: true },
+  });
 
   const form = useForm<GenerateEmbedSubdomainRequest>({
     resolver: zodResolver(GenerateEmbedSubdomainRequest),
@@ -122,16 +122,7 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
   const isDirty = hostnameValue.trim() !== subdomain.hostname;
 
   const handleConfirm = async () => {
-    setErrorMessage(null);
-    try {
-      await mutateAsync({ hostname: hostnameValue.trim() });
-      toast.success(t('Domain updated'));
-    } catch (error) {
-      setErrorMessage(
-        api.extractServerErrorMessage(error, t("Couldn't update domain")),
-      );
-      throw error;
-    }
+    await mutateAsync({ hostname: hostnameValue.trim() });
   };
 
   return (
@@ -146,23 +137,26 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
             <FormItem>
               <FormLabel>{t('Domain')}</FormLabel>
               <Input {...field} placeholder="flows.acme.com" />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-gray-11">
                 {t('Use a subdomain you control, like flows.acme.com')}
               </p>
               <FormMessage />
             </FormItem>
           )}
         />
-        {errorMessage && (
-          <p className="text-sm text-destructive">{errorMessage}</p>
-        )}
         <div className="flex justify-end mt-6">
-          <Button type="submit" size="sm" disabled={!isDirty || isPending}>
+          <Button
+            {...adminControl(AdminControl.EMBEDDING_HOSTNAME_UPDATE_OPEN)}
+            type="submit"
+            size="sm"
+            disabled={!isDirty || isPending}
+          >
             {isPending && <Loader2 className="size-4 animate-spin mr-2" />}
             {t('Update')}
           </Button>
         </div>
         <ConfirmationDeleteDialog
+          errorTitle={t("Couldn't change domain")}
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
           title={t('Change embed domain?')}
@@ -171,8 +165,10 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
           )}
           warning={t('This action cannot be undone.')}
           buttonText={t('Update domain')}
+          pendingText={t('Updating…')}
           entityName={t('domain')}
           mutationFn={handleConfirm}
+          controlId={AdminControl.EMBEDDING_HOSTNAME_UPDATE_CONFIRM}
         />
       </form>
     </Form>

@@ -1,33 +1,28 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
-import { convertkitAuth } from '../..';
+import { convertkitAuth } from '../auth';
 import { tag } from '../common/tags';
 import { formId } from '../common/forms';
 import { sequenceIdDropdown } from '../common/sequences';
 import { productId } from '../common/purchases';
 import { initiatorValue } from '../common/webhooks';
-import { createWebhook, removeWebhook } from '../common/service';
-
-interface WebhookInformation {
-  ruleId: number;
-}
+import { kitWebhookLifecycle } from '../common/service';
 
 const sampleData = {
-  rule: {
-    id: 1,
-    account_id: 2,
-    event: {
-      name: 'course_complete',
-      sequence_id: 3,
-    },
-  },
+  id: 1234567,
+  first_name: 'Jane',
+  email_address: 'jane@example.com',
+  state: 'active',
+  created_at: '2026-01-31T14:30:00.000Z',
+  fields: {},
 };
 
 // Tested
 export const addTag = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_tag_add',
-  displayName: 'Tag added to subscriber',
-  description: 'Trigger when a tag is added to a subscriber',
+  classification: 'READ',
+  displayName: 'Tag Added To Subscriber',
+  description: 'Fires when a tag is added to a subscriber.',
   aiMetadata: {
     description:
       'Fires when the selected tag is added to a subscriber in ConvertKit (Kit), via webhook. Returns the tagged subscriber record; use it to react to segmentation changes such as enrolling the subscriber elsewhere or syncing the tag to another system.',
@@ -48,23 +43,19 @@ export const addTag = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_tag_add`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_tag_add',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_tag_add'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_tag_add',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -76,8 +67,9 @@ export const addTag = createTrigger({
 export const removeTag = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_tag_remove',
-  displayName: 'Tag removed from subscriber',
-  description: 'Trigger when a tag is removed from a subscriber',
+  classification: 'READ',
+  displayName: 'Tag Removed From Subscriber',
+  description: 'Fires when a tag is removed from a subscriber.',
   aiMetadata: {
     description:
       'Fires when the selected tag is removed from a subscriber in ConvertKit (Kit), via webhook. Returns the affected subscriber record; useful for reversing automations or updating external systems when a subscriber leaves a segment.',
@@ -98,23 +90,19 @@ export const removeTag = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_tag_remove`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_tag_remove',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_tag_remove'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_tag_remove',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -126,9 +114,9 @@ export const removeTag = createTrigger({
 export const subscriberActivated = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_activated',
-  displayName: 'Subscriber activated',
-  description:
-    'Trigger when a subscriber is activated. This happens when a subscriber confirms their subscription.',
+  classification: 'READ',
+  displayName: 'Subscriber Activated',
+  description: 'Fires when a subscriber confirms their subscription.',
   aiMetadata: {
     description:
       'Fires when a subscriber becomes active in ConvertKit (Kit), i.e. they confirm their subscription (double opt-in), via webhook. Returns the activated subscriber record; use it to welcome new confirmed subscribers or add them to downstream systems.',
@@ -144,23 +132,19 @@ export const subscriberActivated = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_activated`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_activated',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_activated'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_activated',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -172,8 +156,9 @@ export const subscriberActivated = createTrigger({
 export const subscriberUnsubscribed = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_unsubscribed',
-  displayName: 'Subscriber unsubscribed',
-  description: 'Trigger when a subscriber is unsubscribed',
+  classification: 'READ',
+  displayName: 'Subscriber Unsubscribed',
+  description: 'Fires when a subscriber unsubscribes.',
   aiMetadata: {
     description:
       'Fires when a subscriber unsubscribes from the ConvertKit (Kit) account, via webhook. Returns the unsubscribed subscriber record; use it to suppress the contact in other tools or record the opt-out.',
@@ -189,23 +174,19 @@ export const subscriberUnsubscribed = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_unsubscribed`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_unsubscribed',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_unsubscribed'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_unsubscribed',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -217,9 +198,9 @@ export const subscriberUnsubscribed = createTrigger({
 export const subscriberBounced = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_bounced',
-  displayName: 'Subscriber bounced',
-  description:
-    'Trigger when a subscriber bounced. This happens when an email is sent to a subscriber and the email bounces.',
+  classification: 'READ',
+  displayName: 'Subscriber Bounced',
+  description: 'Fires when an email to a subscriber bounces.',
   aiMetadata: {
     description:
       "Fires when an email sent to a subscriber bounces in ConvertKit (Kit), marking the subscriber as bounced, via webhook. Returns the bounced subscriber record; use it to clean lists or flag invalid email addresses.",
@@ -235,23 +216,19 @@ export const subscriberBounced = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_bounced`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_bounced',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_bounced'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_bounced',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -266,9 +243,9 @@ export const subscriberBounced = createTrigger({
 export const subscriberComplained = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_subscriber_complained',
-  displayName: 'Subscriber complained',
-  description:
-    'Trigger when a subscriber complained. This happens when a subscriber marks an email as spam.',
+  classification: 'READ',
+  displayName: 'Subscriber Complained',
+  description: 'Fires when a subscriber marks an email as spam.',
   aiMetadata: {
     description:
       'Fires when a subscriber marks an email as spam, putting them in the complained state in ConvertKit (Kit), via webhook. Returns the complaining subscriber record; use it to suppress the contact and protect sender reputation.',
@@ -284,23 +261,19 @@ export const subscriberComplained = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_subscriber_complained`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_complained',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_subscriber_complained'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_subscriber_complained',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -312,8 +285,9 @@ export const subscriberComplained = createTrigger({
 export const formSubscribed = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_form_subscribed',
-  displayName: 'Form subscribed',
-  description: 'Trigger when a form is subscribed',
+  classification: 'READ',
+  displayName: 'New Form Subscriber',
+  description: 'Fires when someone subscribes through a form.',
   aiMetadata: {
     description:
       'Fires when someone subscribes through the selected ConvertKit (Kit) form, via webhook. Returns the new subscriber record; use it to start onboarding sequences or sync new sign-ups to a CRM.',
@@ -334,20 +308,19 @@ export const formSubscribed = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(`_webhook_form_subscribed`, {
-      ruleId,
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_form_subscribed',
+      payload,
     });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_form_subscribed'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_form_subscribed',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -359,8 +332,9 @@ export const formSubscribed = createTrigger({
 export const sequenceSubscribed = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_sequence_subscribed',
-  displayName: 'Sequence subscribed',
-  description: 'Trigger when a sequence is subscribed',
+  classification: 'READ',
+  displayName: 'New Sequence Subscriber',
+  description: 'Fires when someone is added to a sequence.',
   aiMetadata: {
     description:
       'Fires when a subscriber is added to the selected email sequence (course) in ConvertKit (Kit), via webhook. Returns the enrolled subscriber record; use it to track enrollments or mirror them in other systems.',
@@ -381,23 +355,19 @@ export const sequenceSubscribed = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_sequence_subscribed`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_sequence_subscribed',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_sequence_subscribed'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_sequence_subscribed',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -409,8 +379,9 @@ export const sequenceSubscribed = createTrigger({
 export const sequenceCompleted = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_sequence_completed',
-  displayName: 'Sequence completed',
-  description: 'Trigger when a sequence is completed',
+  classification: 'READ',
+  displayName: 'Sequence Completed',
+  description: 'Fires when a subscriber finishes a sequence.',
   aiMetadata: {
     description:
       'Fires when a subscriber finishes the last email of the selected sequence (course) in ConvertKit (Kit), via webhook. Returns the subscriber record; use it to follow up after a course ends, e.g. with an offer or a next sequence.',
@@ -431,23 +402,19 @@ export const sequenceCompleted = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(
-      `_webhook_sequence_completed`,
-      {
-        ruleId,
-      }
-    );
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_sequence_completed',
+      payload,
+    });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_sequence_completed'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_sequence_completed',
+    });
   },
   async run(context) {
     const body = context.payload.body as { subscriber: unknown };
@@ -459,11 +426,12 @@ export const sequenceCompleted = createTrigger({
 export const linkClicked = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_link_clicked',
-  displayName: 'Link clicked',
-  description: 'Trigger when a link is clicked',
+  classification: 'READ',
+  displayName: 'Link Clicked',
+  description: 'Fires when a subscriber clicks a link in an email.',
   aiMetadata: {
     description:
-      'Fires when a subscriber clicks the specified link URL in a ConvertKit (Kit) email, via webhook. Returns the clicking subscriber record plus the watched link URL; use it to score engagement or trigger interest-based follow-ups.',
+      'Fires when a subscriber clicks the specified link URL in a ConvertKit (Kit) email, via webhook. Returns the clicking subscriber record; use it to score engagement or trigger interest-based follow-ups.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
@@ -481,25 +449,23 @@ export const linkClicked = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(`_webhook_link_clicked`, {
-      ruleId,
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_link_clicked',
+      payload,
     });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_link_clicked'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_link_clicked',
+    });
   },
   async run(context) {
-    const { initiatorValue } = context.propsValue;
     const body = context.payload.body as { subscriber: unknown };
-    return [body.subscriber, initiatorValue];
+    return [body.subscriber];
   },
 });
 
@@ -508,11 +474,12 @@ export const linkClicked = createTrigger({
 export const productPurchased = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_product_purchased',
-  displayName: 'Product purchased',
-  description: 'Trigger when a product is purchased',
+  classification: 'READ',
+  displayName: 'Product Purchased',
+  description: 'Fires when a subscriber buys a specific product.',
   aiMetadata: {
     description:
-      'Fires when a subscriber purchases the selected ConvertKit (Kit) Commerce product, via webhook. Returns the purchasing subscriber record plus the product ID; use it to deliver the product, tag buyers, or record the sale elsewhere.',
+      'Fires when a subscriber purchases the selected ConvertKit (Kit) Commerce product, via webhook. Returns the purchasing subscriber record; use it to deliver the product, tag buyers, or record the sale elsewhere.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
@@ -529,25 +496,23 @@ export const productPurchased = createTrigger({
       },
       target_url: context.webhookUrl,
     };
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(`_webhook_product_purchased`, {
-      ruleId,
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_product_purchased',
+      payload,
     });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_product_purchased'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_product_purchased',
+    });
   },
   async run(context) {
-    const { productId } = context.propsValue;
     const body = context.payload.body as { subscriber: unknown };
-    return [body.subscriber, productId];
+    return [body.subscriber];
   },
 });
 
@@ -555,8 +520,9 @@ export const productPurchased = createTrigger({
 export const purchaseCreated = createTrigger({
   auth: convertkitAuth,
   name: 'webhook_purchase_created',
-  displayName: 'Purchase created',
-  description: 'Trigger when a purchase is created',
+  classification: 'READ',
+  displayName: 'New Purchase',
+  description: 'Fires on any new purchase.',
   aiMetadata: {
     description:
       'Fires when any new purchase record is created in the ConvertKit (Kit) account (across all products), via webhook. Returns the subscriber associated with the purchase; use it for account-wide sales notifications or bookkeeping.',
@@ -572,20 +538,19 @@ export const purchaseCreated = createTrigger({
       target_url: context.webhookUrl,
     };
 
-    const response = await createWebhook(context.auth.secret_text, payload);
-    const ruleId = response.id;
-
-    await context.store?.put<WebhookInformation>(`_webhook_purchase_created`, {
-      ruleId,
+    await kitWebhookLifecycle.enable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_purchase_created',
+      payload,
     });
   },
   async onDisable(context) {
-    const response = await context.store?.get<WebhookInformation>(
-      '_webhook_purchase_created'
-    );
-    if (response !== null && response !== undefined) {
-      await removeWebhook(context.auth.secret_text, response.ruleId);
-    }
+    await kitWebhookLifecycle.disable({
+      apiSecret: context.auth.secret_text,
+      store: context.store,
+      storeKey: '_webhook_purchase_created',
+    });
   },
   async run(context) {
     const body = context.payload.body as {

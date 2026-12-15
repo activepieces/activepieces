@@ -4,7 +4,6 @@ import {
 } from '@activepieces/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { toast } from 'sonner';
 
 import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -15,11 +14,9 @@ export const secretManagersHooks = {
   useListSecretManagerConnections: ({
     connectedOnly,
     listForPlatform,
-    showErrorDialog,
   }: {
     connectedOnly?: boolean;
     listForPlatform?: boolean;
-    showErrorDialog?: boolean;
   } = {}) => {
     const { platform } = platformHooks.useCurrentPlatform();
     const projectId = listForPlatform
@@ -37,9 +34,6 @@ export const secretManagersHooks = {
         return result.data;
       },
       enabled: platform.plan.secretManagersEnabled,
-      meta: showErrorDialog
-        ? { showErrorDialog: true, loadSubsetOptions: {} }
-        : undefined,
     });
   },
   useCreateSecretManagerConnection: ({
@@ -58,10 +52,15 @@ export const secretManagersHooks = {
       mutationFn: secretManagersApi.create,
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['secret-managers'] });
-        toast.success(t('Connected successfully'));
         onSuccess();
       },
       onError,
+      meta: {
+        success: (_: unknown, created: SecretManagerConnectionWithStatus) => ({
+          verb: 'added',
+          name: created.name,
+        }),
+      },
     });
   },
   useUpdateSecretManagerConnection: ({
@@ -80,19 +79,27 @@ export const secretManagersHooks = {
       mutationFn: ({ id, config }) => secretManagersApi.update(id, config),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['secret-managers'] });
-        toast.success(t('Updated successfully'));
         onSuccess();
       },
       onError,
+      meta: {
+        success: (_: unknown, updated: SecretManagerConnectionWithStatus) => ({
+          verb: 'updated',
+          name: updated.name,
+        }),
+      },
     });
   },
   useDeleteSecretManagerConnection: () => {
     const queryClient = useQueryClient();
-    return useMutation<void, Error, string>({
-      mutationFn: (id) => secretManagersApi.delete(id),
+    return useMutation<void, Error, { id: string; name: string }>({
+      mutationFn: ({ id }) => secretManagersApi.delete(id),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['secret-managers'] });
-        toast.success(t('Deleted successfully'));
+      },
+      meta: {
+        inlineError: true,
+        success: ({ name }: { name: string }) => ({ verb: 'deleted', name }),
       },
     });
   },
@@ -102,8 +109,8 @@ export const secretManagersHooks = {
       mutationFn: (connectionId) => secretManagersApi.clearCache(connectionId),
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['secret-managers'] });
-        toast.success(t('Cache cleared successfully'));
       },
+      meta: { success: { verb: 'cleared', name: t('Cache') } },
     });
   },
 };

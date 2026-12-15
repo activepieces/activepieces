@@ -1,44 +1,85 @@
+import { ErrorCode } from '@activepieces/core-utils';
 import {
   CreatePieceSetRequestBody,
+  PieceSet,
+  pieceSetConfigUtil,
   UpdatePieceSetRequestBody,
 } from '@activepieces/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
-import { toast } from 'sonner';
+import { z } from 'zod';
 
 import { pieceCacheUtils } from '@/features/pieces';
 import { projectCollectionUtils } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { api } from '@/lib/api';
+import { runEach } from '@/lib/run-each';
 
 import { pieceSetsApi } from '../api/piece-sets-api';
 
 export const pieceSetKeys = {
   all: ['piece-sets'] as const,
-  page: (cursor: string | undefined, limit: number | undefined) =>
-    ['piece-sets', 'page', cursor ?? null, limit ?? null] as const,
+  page: ({ cursor, limit, name }: PieceSetsPageParams) =>
+    [
+      'piece-sets',
+      'page',
+      cursor ?? null,
+      limit ?? null,
+      name ?? null,
+    ] as const,
   one: (id: string) => ['piece-sets', id] as const,
+  project: (projectId: string) => ['piece-sets', 'project', projectId] as const,
+  update: ['piece-sets', 'update'] as const,
+};
+
+export const pieceSetQueryOptions = {
+  project: (projectId: string) => ({
+    queryKey: pieceSetKeys.project(projectId),
+    queryFn: () => pieceSetsApi.getForProject(projectId),
+  }),
 };
 
 export const pieceSetQueries = {
-  usePieceSets: ({
-    cursor,
-    limit,
-  }: { cursor?: string; limit?: number } = {}) => {
+  usePieceSets: ({ cursor, limit, name }: PieceSetsPageParams = {}) => {
     const { platform } = platformHooks.useCurrentPlatform();
     return useQuery({
-      queryKey: pieceSetKeys.page(cursor, limit),
-      queryFn: () => pieceSetsApi.list({ cursor, limit }),
+      queryKey: pieceSetKeys.page({ cursor, limit, name }),
+      queryFn: () => pieceSetsApi.list({ cursor, limit, name }),
       enabled: platform.plan.managePiecesEnabled,
-      meta: { showErrorDialog: true, loadSubsetOptions: {} },
     });
   },
   usePieceSet: (id: string) => {
     const { platform } = platformHooks.useCurrentPlatform();
-    return useQuery({
+    const query = useQuery({
       queryKey: pieceSetKeys.one(id),
       queryFn: () => pieceSetsApi.get(id),
       enabled: platform.plan.managePiecesEnabled && !!id,
-      // meta: { showErrorDialog: true },
+      retry: (failureCount, error) =>
+        !api.isApError(error, ErrorCode.ENTITY_NOT_FOUND) && failureCount < 3,
+    });
+    const pendingUpdates = useMutationState({
+      filters: { mutationKey: pieceSetKeys.update, status: 'pending' },
+      select: (mutation) =>
+        UpdatePieceSetVariables.safeParse(mutation.state.variables),
+    });
+    const pendingRequests = pendingUpdates.flatMap((parsed) =>
+      parsed.success && parsed.data.id === id ? [parsed.data.request] : [],
+    );
+    const data = query.data
+      ? applyPendingRequests({ pieceSet: query.data, pendingRequests })
+      : undefined;
+    return { ...query, data };
+  },
+  useProjectPieceSet: (projectId: string | null) => {
+    const { platform } = platformHooks.useCurrentPlatform();
+    return useQuery({
+      ...pieceSetQueryOptions.project(projectId ?? ''),
+      enabled: platform.plan.managePiecesEnabled && !!projectId,
     });
   },
 };
@@ -50,17 +91,22 @@ export const pieceSetMutations = {
       mutationFn: (request: CreatePieceSetRequestBody) =>
         pieceSetsApi.create(request),
       onSuccess: () => {
-        toast.success(t('Piece set created'));
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
       },
-      onError: () => {
-        toast.error(t('Failed to create piece set. Please try again.'));
+      meta: {
+        errorTitle: t("Couldn't create piece set"),
+        success: (_: unknown, created: PieceSet) => ({
+          verb: 'created',
+          name: created.name,
+        }),
       },
     });
   },
   useUpdatePieceSet: () => {
     const queryClient = useQueryClient();
     return useMutation({
+      mutationKey: pieceSetKeys.update,
+      scope: { id: 'piece-set-update' },
       mutationFn: ({
         id,
         request,
@@ -68,29 +114,34 @@ export const pieceSetMutations = {
         id: string;
         request: UpdatePieceSetRequestBody;
       }) => pieceSetsApi.update(id, request),
-      onSuccess: (_, { id }) => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
+      onSuccess: async (_, { id }) => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: pieceSetKeys.all }),
+          queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) }),
+        ]);
       },
-      onError: () => {
-        toast.error(t('Failed to save changes. Please try again.'));
+      meta: {
+        errorTitle: t("Couldn't save changes"),
+        success: (_: unknown, updated: PieceSet) => ({
+          verb: 'updated',
+          name: updated.name,
+        }),
       },
     });
   },
   useDeletePieceSet: () => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: (id: string) => pieceSetsApi.delete(id),
+      mutationFn: ({ id }: PieceSetRef) => pieceSetsApi.delete(id),
       onSuccess: () => {
-        toast.success(t('Piece set deleted'));
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
         pieceCacheUtils.invalidatePieceCaches(queryClient);
         projectCollectionUtils.refetchProjects();
       },
-      onError: () => {
-        toast.error(t('Failed to delete piece set. Please try again.'));
+      meta: {
+        inlineError: true,
+        success: ({ name }: PieceSetRef) => ({ verb: 'deleted', name }),
       },
     });
   },
@@ -100,58 +151,81 @@ export const pieceSetMutations = {
       mutationFn: ({ id, name }: { id: string; name: string }) =>
         pieceSetsApi.duplicate(id, { name }),
       onSuccess: () => {
-        toast.success(t('Piece set duplicated'));
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
+      },
+      meta: {
+        errorTitle: t("Couldn't duplicate piece set"),
+        success: (_: unknown, created: PieceSet) => ({
+          verb: 'created',
+          name: created.name,
+        }),
       },
     });
   },
-  useAssignProjects: () => {
+  useSaveProjects: () => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) =>
-        pieceSetsApi.assignProjects(id, { projectIds }),
-      onSuccess: (_, { id }) => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
-        queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
-        pieceCacheUtils.invalidatePieceCaches(queryClient);
-        projectCollectionUtils.refetchProjects();
-      },
-    });
-  },
-  useRemoveProject: () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: ({ id, projectId }: { id: string; projectId: string }) =>
-        pieceSetsApi.removeProject(id, projectId),
-      onSuccess: (_, { id }) => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
-        queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
-        queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
-        pieceCacheUtils.invalidatePieceCaches(queryClient);
-        projectCollectionUtils.refetchProjects();
-      },
-    });
-  },
-  useBulkRemoveProjects: () => {
-    const queryClient = useQueryClient();
-    return useMutation({
-      mutationFn: ({ id, projectIds }: { id: string; projectIds: string[] }) =>
-        Promise.all(
-          projectIds.map((projectId) =>
-            pieceSetsApi.removeProject(id, projectId),
-          ),
+      mutationFn: ({ id, added, removed }: SaveProjectsParams) =>
+        runEach(
+          [
+            ...(added.length > 0 ? [{ projectIds: added, assign: true }] : []),
+            ...removed.map((projectId) => ({
+              projectIds: [projectId],
+              assign: false,
+            })),
+          ],
+          ({ projectIds, assign }) =>
+            assign
+              ? pieceSetsApi.assignProjects(id, { projectIds })
+              : pieceSetsApi.removeProject(id, projectIds[0]),
         ),
-      onSuccess: (_, { id }) => {
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
+      onSettled: (_, __, { id }) => {
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.all });
         queryClient.invalidateQueries({ queryKey: pieceSetKeys.one(id) });
         queryClient.invalidateQueries({ queryKey: ['projects-for-platforms'] });
         pieceCacheUtils.invalidatePieceCaches(queryClient);
         projectCollectionUtils.refetchProjects();
       },
+      meta: { errorTitle: t("Couldn't save changes") },
     });
   },
+};
+
+function applyPendingRequests({
+  pieceSet,
+  pendingRequests,
+}: {
+  pieceSet: PieceSet;
+  pendingRequests: UpdatePieceSetRequestBody[];
+}): PieceSet {
+  return pendingRequests.reduce<PieceSet>(
+    (current, request) => ({
+      ...current,
+      name: request.name ?? current.name,
+      config: pieceSetConfigUtil.applyUpdate({
+        current: current.config,
+        request,
+      }),
+    }),
+    pieceSet,
+  );
+}
+
+const UpdatePieceSetVariables = z.object({
+  id: z.string(),
+  request: UpdatePieceSetRequestBody,
+});
+
+type PieceSetRef = { id: string; name: string };
+
+type PieceSetsPageParams = {
+  cursor?: string;
+  limit?: number;
+  name?: string;
+};
+
+type SaveProjectsParams = {
+  id: string;
+  added: string[];
+  removed: string[];
 };

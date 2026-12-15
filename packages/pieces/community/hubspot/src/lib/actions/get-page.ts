@@ -1,4 +1,4 @@
-import { hubspotAuth } from '../auth';
+import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { Client } from '@hubspot/api-client';
 import { pageType } from '../common/props';
@@ -9,7 +9,7 @@ export const getPageAction = createAction({
 	name: 'get-page',
 	classification: 'READ',
 	displayName: 'Get Page',
-	description: 'Gets landing/site page Details.',
+	description: 'Gets a landing page or site page by its ID.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -17,17 +17,26 @@ export const getPageAction = createAction({
 		idempotent: true,
 	},
 	outputSchema: pageOutputSchema,
+	propertyGroups: [
+		{
+			key: 'page',
+			display: 'section',
+			label: 'Page',
+			icon: 'file',
+			props: ['pageType', 'pageId'],
+		},
+	],
 	props: {
 		pageType: pageType,
 		pageId: Property.ShortText({
 			displayName: 'Page ID',
-			description: 'The ID of the page to get.',
+			description: 'Map it from an earlier step like Create Page.',
 			required: true,
 		}),
 	},
 	async run(context) {
 		const { pageId, pageType } = context.propsValue;
-		const client = new Client({ accessToken: context.auth.access_token });
+		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
 
 		if (pageType === 'site_page') {
 			return await client.cms.pages.sitePagesApi.getById(pageId);

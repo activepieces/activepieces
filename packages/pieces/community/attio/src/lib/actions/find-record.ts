@@ -1,30 +1,60 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { attioAuth } from '../auth';
 import { formatInputFields, objectFields, objectTypeIdDropdown } from '../common/props';
 import { attioApiCall, attioPaginatedApiCall, buildMembersMap, normalizeRecord } from '../common/client';
 import { AttioRecordResponse } from '../common/types';
+import { findRecordOutputSchema } from '../output-schemas';
 
 export const findRecordAction = createAction({
 	name: 'find_record',
+	outputSchema: findRecordOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find Record',
-	description: 'Search for records in Attio using filters and return matching results.',
-	audience: 'both',
-	aiMetadata: { description: 'Looks up records of a chosen Attio object type. Operates in two modes: supply a Record ID to fetch that exact record (all attribute filters are then ignored), or leave it empty and provide attribute filters to query for matching records (empty filters return all records). Use this to resolve a record before updating or referencing it. Read-only and idempotent.', idempotent: true },
+	description: 'Finds records by ID or by matching field values.',
+	audience: 'human',
+	aiMetadata: { description: 'Looks up records of a chosen Attio object type. Operates in two modes: supply a Record ID to fetch that exact record (all attribute filters are then ignored), or leave it empty and provide at least one attribute filter to query for matching records (fails when no filter is given). Use this to resolve a record before updating or referencing it. Read-only and idempotent.', idempotent: true },
 	auth: attioAuth,
 	props: {
 		objectTypeId: objectTypeIdDropdown({
 			displayName: 'Object',
 			required: true,
 		}),
+		matchNote: Property.MarkDown({
+			value: 'Fill a Record ID or at least one field. Records must match every field you fill, exactly.',
+			variant: MarkdownVariant.INFO,
+		}),
 		recordId: Property.ShortText({
 			displayName: 'Record ID',
-			description: 'Look up a record by its exact ID. When provided, all attribute filters are ignored.',
+			description: 'When filled, the field filters below are ignored.',
+			placeholder: 'bf071e1f-6035-429d-b874-d83ea64ea13b',
 			required: false,
 		}),
 		attributes: objectFields(true),
 	},
+	propertyGroups: [
+		{
+			key: 'object',
+			display: 'section',
+			label: 'Records to Search',
+			icon: 'inbox',
+			props: ['objectTypeId', 'matchNote'],
+		},
+		{
+			key: 'by_id',
+			display: 'section',
+			label: 'Find by ID',
+			icon: 'tag',
+			props: ['recordId'],
+		},
+		{
+			key: 'by_fields',
+			display: 'section',
+			label: 'Find by Fields',
+			icon: 'filter',
+			props: ['attributes'],
+		},
+	],
 	async run(context) {
 		const accessToken = context.auth.secret_text;
 		const objectTypeId = context.propsValue.objectTypeId;
@@ -56,6 +86,10 @@ export const findRecordAction = createAction({
 			inputFields,
 			true,
 		);
+
+		if (Object.keys(formattedFields).length === 0) {
+			throw new Error('Provide a Record ID or at least one attribute filter.');
+		}
 
 		// https://docs.attio.com/rest-api/endpoint-reference/records/list-records
 		const records = await attioPaginatedApiCall<AttioRecordResponse>({

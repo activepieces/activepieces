@@ -3,6 +3,7 @@ import {
   AppConnectionValueForAuthProperty,
   Property,
   DynamicPropsValue,
+  isNil,
 } from '@activepieces/pieces-framework';
 import { AppConnectionType } from '@activepieces/pieces-framework';
 import { Client } from '@notionhq/client';
@@ -26,14 +27,13 @@ export const notionCommon = {
     auth: notionAuth,
     displayName: 'Database',
     required: true,
-    description:
-      'Choose the Notion database you want to work with from your workspace',
+    description: 'Only databases shared with your integration are listed.',
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect your Notion account first',
+          placeholder: 'Connect your Notion account first',
           options: [],
         };
       }
@@ -61,15 +61,21 @@ export const notionCommon = {
   database_item_id: Property.Dropdown({
     auth: notionAuth,
     displayName: 'Database Item',
-    description: 'Select the item you want to update',
+    description: 'Items in the selected database, listed by title.',
     required: true,
     refreshers: ['database_id'],
     options: async ({ auth, database_id }) => {
-      if (!auth || !database_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder:
-            'Please connect your Notion account first and select database',
+          placeholder: 'Connect your Notion account first',
+          options: [],
+        };
+      }
+      if (!database_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a database first',
           options: [],
         };
       }
@@ -96,16 +102,21 @@ export const notionCommon = {
   archived_database_item_id: Property.Dropdown({
     auth: notionAuth,
     displayName: 'Archived Item',
-    description:
-      'Choose which archived item to restore from the selected database',
+    description: 'Archived items in the selected database.',
     required: true,
     refreshers: ['database_id'],
     options: async ({ auth, database_id }) => {
-      if (!auth || !database_id) {
+      if (!auth) {
         return {
           disabled: true,
-          placeholder:
-            'Please connect your Notion account first and select a database',
+          placeholder: 'Connect your Notion account first',
+          options: [],
+        };
+      }
+      if (!database_id) {
+        return {
+          disabled: true,
+          placeholder: 'Select a database first',
           options: [],
         };
       }
@@ -126,7 +137,7 @@ export const notionCommon = {
           return {
             disabled: false,
             options: [],
-            placeholder: 'No archived items found in this database',
+            placeholder: 'No archived items in this database',
           };
         }
 
@@ -146,7 +157,7 @@ export const notionCommon = {
         return {
           disabled: true,
           placeholder:
-            'Error loading archived items. Please check your database permissions.',
+            'Could not load items. Check the integration has access.',
           options: [],
         };
       }
@@ -159,12 +170,7 @@ export const notionCommon = {
     refreshers: ['database_id'],
     props: async ({ auth, database_id }) => {
       if (!auth || !database_id) {
-        return {
-          disabled: true,
-          placeholder:
-            'Please connect your Notion account first and select database',
-          options: [],
-        };
+        return {};
       }
       const fields: DynamicPropsValue = {};
       try {
@@ -240,12 +246,7 @@ export const notionCommon = {
     refreshers: ['database_id'],
     props: async ({ auth, database_id }) => {
       if (!auth || !database_id) {
-        return {
-          disabled: true,
-          placeholder:
-            'Please connect your Notion account first and select database',
-          options: [],
-        };
+        return {};
       }
       const fields: DynamicPropsValue = {};
       try {
@@ -318,13 +319,13 @@ export const notionCommon = {
     displayName: 'Page',
     required: true,
     description:
-      'Choose the Notion page you want to work with. This list shows your 100 most recently edited pages for easy selection.',
+      'Your 100 most recently edited pages shared with the integration.',
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Please connect your Notion account first',
+          placeholder: 'Connect your Notion account first',
           options: [],
         };
       }
@@ -348,7 +349,6 @@ export async function getPages(
   auth: NotionAuthValue,
   search?: {
     editedAfter?: Date;
-    createdAfter?: Date;
   },
   sort?: {
     property: string;
@@ -360,49 +360,34 @@ export async function getPages(
     notionVersion: '2022-02-22',
   });
 
-  let filter: any = {
-    property: 'object',
-    value: 'page',
-  };
-  if (search?.editedAfter)
-    filter = {
-      and: [
-        {
-          property: 'object',
-          value: 'page',
-        },
-        {
-          timestamp: 'last_edited_time',
-          last_edited_time: {
-            after: search.editedAfter,
-          },
-        },
-      ],
-    };
-  if (search?.createdAfter)
-    filter = {
-      and: [
-        {
-          property: 'object',
-          value: 'page',
-        },
-        {
-          timestamp: 'created_time',
-          created_time: {
-            after: search.createdAfter,
-          },
-        },
-      ],
-    };
-
   const sortObj: any = {
     direction: sort?.direction ?? 'descending',
     timestamp: sort?.property ?? 'last_edited_time',
   };
 
-  const pages = await notion.search({
-    filter: filter,
-    sort: sortObj,
-  });
-  return pages.results as any[];
+  const editedAfter = search?.editedAfter;
+  const isAfterCheckpoint = (page: object) =>
+    isNil(editedAfter) ||
+    ('last_edited_time' in page &&
+      new Date(String(page.last_edited_time)).getTime() >
+        editedAfter.getTime());
+
+  const results: unknown[] = [];
+  let cursor: string | undefined;
+  let readMore = true;
+  while (readMore) {
+    const response = await notion.search({
+      start_cursor: cursor,
+      filter: { property: 'object', value: 'page' },
+      sort: sortObj,
+    });
+    const newer = response.results.filter(isAfterCheckpoint);
+    results.push(...newer);
+    cursor = response.next_cursor ?? undefined;
+    readMore =
+      !isNil(editedAfter) &&
+      response.has_more &&
+      newer.length === response.results.length;
+  }
+  return results;
 }

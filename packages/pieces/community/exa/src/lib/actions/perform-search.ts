@@ -2,39 +2,56 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from '../common';
 import { exaAuth } from '../auth';
+import { exaInput } from '../common/client';
+import { searchResultsOutputSchema } from '../output-schemas';
 
 export const performSearchAction = createAction({
   name: 'perform_search',
+  classification: 'SEARCH',
   displayName: 'Perform Search',
   description: "Search the web using semantic or keyword-based search.",
-  audience: 'both',
+  audience: 'human',
   aiMetadata: {
-    description: 'Runs a web search through Exa and returns matching results with page text. Use when an agent needs to discover relevant URLs/content for a query; the search type can be auto, neural (semantic), or keyword, and results can be narrowed by category, domain include/exclude lists, crawl/publish date ranges, and required/forbidden text. Requires a query string. Read-only and idempotent.',
+    description: 'Runs a web search through Exa and returns matching results with page text. Use when an agent needs to discover relevant URLs/content for a query; the search type ranges from instant and fast to auto and the deep research modes, and results can be narrowed by category, domain include/exclude lists, publish date range, and country, optionally adding highlights. Requires a query string. Read-only and idempotent.',
     idempotent: true,
   },
   auth: exaAuth,
+  outputSchema: searchResultsOutputSchema,
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'text', props: ['query', 'type', 'category', 'numResults'] },
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['includeDomains', 'excludeDomains', 'startPublishedDate', 'endPublishedDate', 'userLocation', 'moderation', 'includeText', 'excludeText'] },
+    { key: 'content', display: 'section', label: 'Page Content', icon: 'file', props: ['textMaxCharacters', 'maxAgeHours', 'highlights'] },
+  ],
   props: {
     query: Property.ShortText({
       displayName: 'Query',
-      description: 'Search query to find related articles and data.',
+      description: 'What to search for, in plain words.',
+      placeholder: 'AI startups building developer tools',
       required: true,
     }),
     type: Property.StaticDropdown({
       displayName: 'Search Type',
-      description: 'Type of search to perform.',
+      description: 'Auto suits most searches. Deep options research more and cost more.',
+      width: 'half',
       required: false,
       defaultValue: 'auto',
       options: {
         options: [
           { label: 'Auto', value: 'auto' },
-          { label: 'Keyword', value: 'keyword' },
-          { label: 'Neural', value: 'neural' },
+          { label: 'Keyword (legacy)', value: 'keyword' },
+          { label: 'Neural (legacy)', value: 'neural' },
+          { label: 'Instant', value: 'instant' },
+          { label: 'Fast', value: 'fast' },
+          { label: 'Deep Lite', value: 'deep-lite' },
+          { label: 'Deep', value: 'deep' },
+          { label: 'Deep Reasoning', value: 'deep-reasoning' },
         ],
       },
     }),
     category: Property.StaticDropdown({
       displayName: 'Category',
-      description: 'Category of data to focus the search on.',
+      description: 'Company and People do not support date filters or Exclude Domains.',
+      width: 'half',
       required: false,
       options: {
         options: [
@@ -47,64 +64,122 @@ export const performSearchAction = createAction({
           { label: 'Personal Site', value: 'personal site' },
           { label: 'LinkedIn Profile', value: 'linkedin profile' },
           { label: 'Financial Report', value: 'financial report' },
+          { label: 'Publication', value: 'publication' },
+          { label: 'People', value: 'people' },
         ],
       },
     }),
     numResults: Property.Number({
       displayName: 'Number of Results',
-      description: 'Number of results to return (max 100).',
+      description: 'How many results to return, up to 100.',
       required: false,
       defaultValue: 10,
     }),
     includeDomains: Property.Array({
       displayName: 'Include Domains',
-      description: 'Limit results to only these domains.',
+      description: 'Only return results from these domains.',
+      width: 'half',
       required: false,
     }),
     excludeDomains: Property.Array({
       displayName: 'Exclude Domains',
-      description: 'Exclude results from these domains.',
+      description: 'Never return results from these domains.',
+      width: 'half',
       required: false,
     }),
     startCrawlDate: Property.DateTime({
       displayName: 'Start Crawl Date',
-      description: 'Only include results crawled after this ISO date.',
+      description: 'Exa now ignores this filter. Use the published dates instead.',
+      advanced: true,
       required: false,
     }),
     endCrawlDate: Property.DateTime({
       displayName: 'End Crawl Date',
-      description: 'Only include results crawled before this ISO date.',
+      description: 'Exa now ignores this filter. Use the published dates instead.',
+      advanced: true,
       required: false,
     }),
     startPublishedDate: Property.DateTime({
       displayName: 'Start Published Date',
-      description: 'Only include results published after this ISO date.',
+      description: 'Only results published after this date.',
+      width: 'half',
       required: false,
     }),
     endPublishedDate: Property.DateTime({
       displayName: 'End Published Date',
-      description: 'Only include results published before this ISO date.',
+      description: 'Only results published before this date.',
+      width: 'half',
       required: false,
     }),
     includeText: Property.Array({
       displayName: 'Include Text',
-      description: 'Strings that must be present in the text of results.',
+      description: 'Deprecated by Exa. Results must contain this phrase.',
+      width: 'half',
       required: false,
     }),
     excludeText: Property.Array({
       displayName: 'Exclude Text',
-      description: 'Strings that must not be present in the text of results.',
+      description: 'Deprecated by Exa. Results must not contain this phrase.',
+      width: 'half',
       required: false,
+    }),
+    textMaxCharacters: Property.Number({
+      displayName: 'Max Text Characters',
+      description: "Cut each page's text to this many characters. Empty: full text.",
+      width: 'half',
+      required: false,
+    }),
+    highlights: Property.Checkbox({
+      displayName: 'Include Highlights',
+      description: 'Also return the most relevant snippets from each page.',
+      required: false,
+      defaultValue: false,
+    }),
+    maxAgeHours: Property.Number({
+      displayName: 'Max Content Age',
+      description: 'Max cache age in hours, up to 720. 0: always fresh, -1: always cached.',
+      width: 'half',
+      required: false,
+    }),
+    userLocation: Property.ShortText({
+      displayName: 'User Country',
+      description: 'Two-letter country code to localize results.',
+      placeholder: 'US',
+      required: false,
+    }),
+    moderation: Property.Checkbox({
+      displayName: 'Filter Unsafe Content',
+      description: 'Remove unsafe content from the results.',
+      required: false,
+      defaultValue: false,
     }),
   },
   async run(context) {
     const apiKey = context.auth.secret_text;
 
+    const textMaxCharacters = exaInput.optionalInteger({
+      value: context.propsValue.textMaxCharacters,
+      name: 'Max Text Characters',
+      min: 1,
+      max: 1000000,
+    });
+    const maxAgeHours = exaInput.optionalInteger({
+      value: context.propsValue.maxAgeHours,
+      name: 'Max Content Age (hours)',
+      min: -1,
+      max: 720,
+    });
+    const userLocation = exaInput.optionalCountry({ value: context.propsValue.userLocation, name: 'User Country' });
+
     const body: Record<string, unknown> = {
       query: context.propsValue.query,
-       contents:{
-        text:true
-       }
+      contents: {
+        text: textMaxCharacters !== undefined ? { maxCharacters: textMaxCharacters } : true,
+        ...(context.propsValue.highlights ? { highlights: true } : {}),
+        ...(maxAgeHours !== undefined ? { maxAgeHours } : {}),
+      },
+      ...(userLocation ? { userLocation } : {}),
+      ...(context.propsValue.moderation ? { moderation: true } : {}),
     };
 
     const optionalProps = [

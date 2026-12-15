@@ -1,34 +1,27 @@
-import { PieceAuth, Property } from '@activepieces/pieces-framework';
-import { opnformCommon } from './common';
-import { AppConnectionType } from '@activepieces/pieces-framework';
+import { AppConnectionType, PieceAuth, Property, tryCatch } from '@activepieces/pieces-framework';
+import { opnformApi } from './common/api';
 
 export const opnformAuth = PieceAuth.CustomAuth({
     description:
-        'Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)',
+        'Connect with an Opnform access token (your API key).\n\n1. In Opnform, open [Settings → Access Tokens](https://opnform.com/home?user-settings=access-tokens).\n2. Create a token with the abilities your steps need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.\n3. Paste the token below.',
     required: true,
     props: {
-        baseApiUrl: Property.ShortText({
-            displayName: `Base URL`,
-            description: `Default value is 'https://api.opnform.com'.`,
-            required: false,
-        }),
         apiKey: PieceAuth.SecretText({
             displayName: 'API Key',
+            description: 'The access token you created in Opnform.',
             required: true,
         }),
+        baseApiUrl: Property.ShortText({
+            displayName: `Base URL`,
+            description: 'Only for self-hosted Opnform. Leave empty for opnform.com.',
+            placeholder: 'https://forms.example.com/api',
+            required: false,
+        }),
     },
-    validate: async ({ auth }): Promise<{ valid: true } | { valid: false; error: string }> => {
-        try {
-            const isValid = await opnformCommon.validateAuth({
-                props: auth,
-                type: AppConnectionType.CUSTOM_AUTH,
-            });
-            if (isValid) {
-                return { valid: true };
-            }
-            return { valid: false, error: 'Invalid API Key' };
-        } catch (e) {
-            return { valid: false, error: 'Invalid API Key' };
-        }
+    validate: async ({ auth }) => {
+        const { error } = await tryCatch(() =>
+            opnformApi.listWorkspaces({ auth: { type: AppConnectionType.CUSTOM_AUTH, props: auth } }),
+        );
+        return error ? { valid: false, error: 'Invalid API Key' } : { valid: true };
     },
 });

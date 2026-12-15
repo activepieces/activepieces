@@ -12,6 +12,7 @@ import { paginationHelper } from '../../helper/pagination/pagination-utils'
 import { Order } from '../../helper/pagination/paginator'
 import { SystemJobName } from '../../helper/system-jobs/common'
 import { systemJobsSchedule } from '../../helper/system-jobs/system-job'
+import { mcpGrantRevocation } from '../../mcp/oauth/token/mcp-grant-revocation'
 import { platformService } from '../../platform/platform.service'
 import { ProjectEntity } from '../../project/project-entity'
 import { applyProjectsAccessFilters, projectService } from '../../project/project-service'
@@ -79,6 +80,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
                 externalId: params.externalId,
                 metadata: params.metadata,
                 maxConcurrentJobs: params.maxConcurrentJobs,
+                sensitive: params.sensitive,
                 type: ProjectType.TEAM,
                 callPostCreateHooks: false,
                 entityManager,
@@ -127,7 +129,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
     }: UpdateParams): Promise<ProjectWithLimits> {
         const project = await projectService(log).getOneOrThrow(projectId)
         const platformPlan = await platformPlanService(log).getOrCreateForPlatform(project.platformId)
-        const { globalConnectionExternalIds, maxConcurrentJobs, workerGroupId, ...rest } = request
+        const { globalConnectionExternalIds, maxConcurrentJobs, ...rest } = request
         let resolvedPoolId: string | null | undefined
         await transaction(async (entityManager) => {
             resolvedPoolId = await resolvePoolId({ platformId: project.platformId, projectId, maxConcurrentJobs, log })
@@ -136,7 +138,6 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
                 ...rest,
                 ...(resolvedPoolId !== undefined ? { poolId: resolvedPoolId } : {}),
                 ...(maxConcurrentJobs !== undefined ? { maxConcurrentJobs } : {}),
-                ...(platformPlan.workerGroupsEnabled && workerGroupId !== undefined ? { workerGroupId } : {}),
             }, entityManager)
             if (platformPlan.globalConnectionsEnabled && globalConnectionExternalIds) {
                 const projectGlobalConnections = await appConnectionsRepo(entityManager).find({
@@ -219,17 +220,28 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
             await projectRepo(entityManager).softDelete({ id: personalProject.id, platformId })
         })
         await scheduleHardDeleteProjectJob({ id: personalProject.id, platformId, log })
+        await mcpGrantRevocation.revokeActiveGrants({ scope: { projectId: personalProject.id, platformId }, log })
     },
 
-    async markForDeletion({ id, platformId }: DeleteProjectParams): Promise<void> {
-        const result = await projectRepo()
+    async markForDeletion({ id, platformId, enforceDefaultGuard = false }: DeleteProjectParams): Promise<void> {
+        const query = projectRepo()
             .createQueryBuilder()
             .softDelete()
             .where('"id" = :id AND "platformId" = :platformId', { id, platformId })
-            .returning('id')
-            .execute()
+        if (enforceDefaultGuard) {
+            query.andWhere('"isDefault" = false')
+        }
+        const result = await query.returning('id').execute()
         const deletedRows: unknown[] = result.raw ?? []
         if (deletedRows.length === 0) {
+            if (enforceDefaultGuard && await projectRepo().existsBy({ id, platformId, isDefault: true })) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.VALIDATION,
+                    params: {
+                        message: 'Remove this project from default projects before deleting it',
+                    },
+                })
+            }
             throw new ActivepiecesError({
                 code: ErrorCode.ENTITY_NOT_FOUND,
                 params: {
@@ -239,6 +251,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
             })
         }
         await scheduleHardDeleteProjectJob({ id, platformId, log })
+        await mcpGrantRevocation.revokeActiveGrants({ scope: { projectId: id, platformId }, log })
     },
 })
 
@@ -384,15 +397,21 @@ type CreateProjectParams = {
     maxConcurrentJobs?: number
     globalConnectionExternalIds?: string[]
     alertReceiverEmail?: string | null
+    sensitive?: boolean
 }
 
 type DeleteProjectParams = {
     id: ProjectId
     platformId: PlatformId
+    enforceDefaultGuard?: boolean
 }
 
 type ScheduleHardDeleteProjectJobParams = {
     id: ProjectId
     platformId: PlatformId
     log: FastifyBaseLogger
+}
+
+export const platformProjectJobs = {
+    scheduleHardDeleteProjectJob,
 }

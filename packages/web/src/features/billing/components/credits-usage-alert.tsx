@@ -1,32 +1,35 @@
 import { isNil } from '@activepieces/core-utils';
 import { ApEdition, ApFlagId } from '@activepieces/shared';
-import dayjs from 'dayjs';
 import { t } from 'i18next';
 import { CircleAlert, TriangleAlert, X } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { CreditsSeverity } from '@/lib/statuses';
 import { cn, DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { billingQueries } from '../hooks/billing-hooks';
 import { useCreditsUsage } from '../hooks/use-credits-usage';
-import { billingUtils, BILLING_DATE_FORMAT } from '../utils/billing-utils';
+import { billingUtils } from '../utils/billing-utils';
 import { creditsAlertDismissal } from '../utils/credits-alert-dismissal';
 
 import { CreditsActionButton } from './credits-action-button';
 
 const PROJECT_PATH_PREFIX = '/projects/';
 
-export const CreditsUsageAlert = React.memo(() => {
+export const CreditsUsageAlert = React.memo(CreditsUsageAlertContent);
+
+CreditsUsageAlert.displayName = 'CreditsUsageAlert';
+
+function CreditsUsageAlertContent({ extraAction }: CreditsUsageAlertProps) {
   const {
     platformId,
     usage,
     isPlatformAdmin,
-    isPaid,
     isBillingEnforced,
     creditsRemaining,
     isUnlimited,
@@ -36,9 +39,7 @@ export const CreditsUsageAlert = React.memo(() => {
   const location = useLocation();
   const { embedState } = useEmbedding();
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const [dismissedAt, setDismissedAt] = useState(() =>
-    creditsAlertDismissal.read({ platformId }),
-  );
+  const alertDismissal = creditsAlertDismissal.useDismissal({ platformId });
 
   const visible = billingUtils.shouldShowCreditsAlert({
     edition,
@@ -47,7 +48,7 @@ export const CreditsUsageAlert = React.memo(() => {
     isUnlimited,
     isBillingEnforced,
     severity,
-    isDismissalActive: creditsAlertDismissal.isActive({ dismissedAt }),
+    isDismissalActive: alertDismissal.isDismissed,
   });
   const { data: info } = billingQueries.usePlatformSubscription(
     platformId,
@@ -62,10 +63,8 @@ export const CreditsUsageAlert = React.memo(() => {
     creditsNextResetAt: usage?.creditsNextResetAt,
     creditsResetInterval: info?.creditsResetInterval,
     nextBillingDate: info?.nextBillingDate,
-    isPaid,
-    dateFormat: BILLING_DATE_FORMAT,
   });
-  const isDanger = severity === 'error';
+  const isDanger = severity === CreditsSeverity.ERROR;
   const Icon = isDanger ? CircleAlert : TriangleAlert;
 
   const message = [
@@ -81,21 +80,13 @@ export const CreditsUsageAlert = React.memo(() => {
       : [t('Contact a platform admin to get more credits.')]),
   ].join(' ');
 
-  const dismissAlert = () => {
-    const timestamp = dayjs().toISOString();
-    setDismissedAt(timestamp);
-    creditsAlertDismissal.write({ platformId, dismissedAt: timestamp });
-  };
-
   return (
     <div className={cn(DASHBOARD_CONTENT_PADDING_X, 'w-full pt-3')}>
       <Alert
         variant={isDanger ? 'destructive' : 'warning'}
         className={cn(
-          'flex items-center gap-2 py-2',
-          isDanger
-            ? 'border-destructive/50 bg-destructive-100/10'
-            : 'bg-warning-100/10',
+          'flex items-center gap-2 py-2 *:[svg]:translate-y-0',
+          isDanger ? 'border-danger-7 bg-danger-3' : 'bg-warning-3',
         )}
       >
         <Icon className="size-4 shrink-0" />
@@ -103,14 +94,15 @@ export const CreditsUsageAlert = React.memo(() => {
           {message}
         </AlertDescription>
         <div className="ms-auto flex shrink-0 items-center gap-1">
-          <CreditsActionButton variant="accent" />
+          {extraAction}
+          <CreditsActionButton />
           {!isDanger && (
             <Button
               variant="ghost"
               size="icon-xs"
               aria-label={t('Dismiss')}
               className="text-current"
-              onClick={dismissAlert}
+              onClick={alertDismissal.dismiss}
             >
               <X className="size-3.5" />
             </Button>
@@ -119,6 +111,8 @@ export const CreditsUsageAlert = React.memo(() => {
       </Alert>
     </div>
   );
-});
+}
 
-CreditsUsageAlert.displayName = 'CreditsUsageAlert';
+type CreditsUsageAlertProps = {
+  extraAction?: ReactNode;
+};

@@ -1,18 +1,42 @@
-import React, { Suspense } from 'react';
-import { Navigate } from 'react-router-dom';
+import React, { Suspense, useMemo } from 'react';
+import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { Error, Success } from '@/features/billing';
+import { lazyWithRetry } from '@/lib/lazy-with-retry';
+import { shellHandles } from '@/lib/shell-handle';
 
-import { PlatformLayout } from '../components/platform-layout';
+import { PlatformAdminGuard } from '../guards/platform-admin-guard';
 
-const SettingsBilling = React.lazy(() => import('./platform/billing'));
-const SettingsUsage = React.lazy(() => import('./platform/usage'));
+import { LegacyPathRedirect } from './platform/legacy-path-redirect';
+import { LegacyTabRedirect } from './platform/legacy-tab-redirect';
+import {
+  PlanFeatureGuard,
+  PlanFeatureSample,
+} from './platform/plan-feature-sample';
+import { useAdminControlClicks } from './platform/use-admin-control-clicks';
+import { useAdminPageViewed } from './platform/use-admin-page-viewed';
+
+const AnalyticsPage = lazyWithRetry(() => import('./impact'), 'analytics');
+const SettingsBilling = React.lazy(() =>
+  import('./platform/billing').then((m) => ({ default: m.BillingPlanTab })),
+);
+const SettingsUsage = React.lazy(() =>
+  import('./platform/billing').then((m) => ({ default: m.BillingUsageTab })),
+);
 const EventDestinationsPage = React.lazy(
   () => import('./platform/infra/event-destinations'),
 );
+const EventDestinationFormPage = React.lazy(
+  () => import('./platform/infra/event-destinations/destination-form'),
+);
 const SettingsHealthPage = React.lazy(() => import('./platform/infra/health'));
+const PlatformConfigurationsPage = React.lazy(() =>
+  import('./platform/infra/configurations').then((m) => ({
+    default: m.ConfigurationsPage,
+  })),
+);
 const TriggerHealthPage = React.lazy(() => import('./platform/infra/triggers'));
 const SettingsWorkersPage = React.lazy(
   () => import('./platform/infra/workers'),
@@ -42,6 +66,11 @@ const EmbedPage = React.lazy(() =>
 const SSOPage = React.lazy(() =>
   import('./platform/security/sso').then((m) => ({ default: m.SSOPage })),
 );
+const SamlSetupPage = React.lazy(() =>
+  import('./platform/security/sso/saml-setup-page').then((m) => ({
+    default: m.SamlSetupPage,
+  })),
+);
 const AIProvidersPage = React.lazy(() => import('./platform/setup/ai'));
 const PlatformMcpPage = React.lazy(() => import('./platform/setup/mcp'));
 const GeneralPage = React.lazy(() =>
@@ -54,9 +83,14 @@ const GlobalConnectionsTable = React.lazy(() =>
     default: m.GlobalConnectionsTable,
   })),
 );
-const PlatformPiecesPage = React.lazy(() =>
+const PiecesListPage = React.lazy(() =>
   import('./platform/setup/pieces').then((m) => ({
-    default: m.PlatformPiecesPage,
+    default: m.PiecesListTab,
+  })),
+);
+const PieceSetsPage = React.lazy(() =>
+  import('./platform/setup/pieces/piece-sets/piece-sets-tab').then((m) => ({
+    default: m.PieceSetsTab,
   })),
 );
 const PieceSetDetailsPage = React.lazy(() =>
@@ -74,341 +108,588 @@ const PlatformConnectionsPage = React.lazy(
   () => import('./platform/connections'),
 );
 
-function SuspenseWrapper({ children }: { children: React.ReactNode }) {
-  return <Suspense fallback={<RouteLoadingBar />}>{children}</Suspense>;
-}
+const HEALTH_TAB_PATHS = { system: '', runs: 'runs', queue: 'queue' };
+const WORKERS_TAB_PATHS = { health: '', 'worker-groups': 'groups' };
+const AI_TAB_PATHS = {
+  providers: '',
+  capabilities: 'capabilities',
+  tiers: 'tiers',
+  usage: 'usage',
+};
+const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
 
 export const platformRoutes = [
   {
     path: '/platform',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Platform">
           <Navigate to="/platform/projects" />
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
     path: '/platform/projects',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Projects">
           <SuspenseWrapper>
             <ProjectsPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
     path: '/platform/users',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Users">
+      <PlatformAdminGuard>
+        <PageTitle title="Members">
           <SuspenseWrapper>
             <UsersPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
     path: '/platform/connections',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Connections">
           <SuspenseWrapper>
             <PlatformConnectionsPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup',
+    path: '/platform/ai',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Platform Setup">
-          <Navigate to="/platform/setup/ai" replace />
-        </PageTitle>
-      </PlatformLayout>
-    ),
-  },
-  {
-    path: '/platform/setup/ai',
-    element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="AI Center">
-          <SuspenseWrapper>
-            <AIProvidersPage />
-          </SuspenseWrapper>
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <SuspenseWrapper>
+              <AIProvidersPage section="providers" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/ai-capabilities',
-    element: <Navigate to="/platform/setup/ai?tab=capabilities" replace />,
-  },
-  {
-    path: '/platform/setup/mcp',
+    path: '/platform/ai/capabilities',
     element: (
-      <PlatformLayout>
-        <PageTitle title="MCP Server">
-          <SuspenseWrapper>
-            <PlatformMcpPage />
-          </SuspenseWrapper>
+      <PlatformAdminGuard>
+        <PageTitle title="AI Capabilities">
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <PlanFeatureSample feature="aiProviders">
+              <SuspenseWrapper>
+                <AIProvidersPage section="capabilities" />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/pieces',
+    path: '/platform/ai/tiers',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
+        <PageTitle title="AI Tiers">
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <PlanFeatureSample feature="aiProviders">
+              <SuspenseWrapper>
+                <AIProvidersPage section="tiers" />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/ai/usage',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="AI Usage">
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <PlanFeatureSample feature="aiProviders">
+              <SuspenseWrapper>
+                <AIProvidersPage section="usage" />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/ai/usage/:dimension',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="AI Usage">
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <PlanFeatureSample feature="aiProviders">
+              <SuspenseWrapper>
+                <AIProvidersPage section="usage-list" />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/ai/usage/:dimension/:id',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="AI Usage">
+          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
+            <PlanFeatureSample feature="aiProviders">
+              <SuspenseWrapper>
+                <AIProvidersPage section="usage-detail" />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/mcp',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="MCP Tools">
+          <SuspenseWrapper>
+            <PlatformMcpPage section="access" />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/mcp/tools',
+    element: <Navigate to="/platform/mcp" replace />,
+  },
+  {
+    path: '/platform/mcp/activity',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="MCP Activity">
+          <SuspenseWrapper>
+            <PlatformMcpPage section="activity" />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/pieces',
+    element: (
+      <PlatformAdminGuard>
         <PageTitle title="Pieces">
-          <SuspenseWrapper>
-            <PlatformPiecesPage />
-          </SuspenseWrapper>
+          <LegacyTabRedirect
+            basePath="/platform/pieces"
+            tabPaths={PIECES_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <PiecesListPage />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/pieces/piece-sets/:id',
+    path: '/platform/pieces/piece-sets',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
+        <PageTitle title="Piece Sets">
+          <LegacyTabRedirect
+            basePath="/platform/pieces"
+            tabPaths={PIECES_TAB_PATHS}
+          >
+            <PlanFeatureSample feature="pieces">
+              <SuspenseWrapper>
+                <PieceSetsPage />
+              </SuspenseWrapper>
+            </PlanFeatureSample>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/pieces/piece-sets/:id',
+    element: (
+      <PlatformAdminGuard>
         <PageTitle title="Piece Set">
-          <SuspenseWrapper>
-            <PieceSetDetailsPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="pieces">
+            <SuspenseWrapper>
+              <PieceSetDetailsPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/connections',
+    path: '/platform/connections/global',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Connections">
-          <SuspenseWrapper>
-            <GlobalConnectionsTable />
-          </SuspenseWrapper>
+      <PlatformAdminGuard>
+        <PageTitle title="Global Connections">
+          <PlanFeatureSample feature="globalConnections">
+            <SuspenseWrapper>
+              <GlobalConnectionsTable />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/templates',
+    path: '/platform/templates',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Templates">
-          <SuspenseWrapper>
-            <PlatformTemplatesPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="templates">
+            <SuspenseWrapper>
+              <PlatformTemplatesPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/general',
+    path: '/platform/general',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="General">
           <SuspenseWrapper>
             <GeneralPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/branding',
-    element: <Navigate to="/platform/setup/general" replace />,
-  },
-  {
-    path: '/platform/setup/billing',
+    path: '/platform/billing',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Billing">
           <SuspenseWrapper>
             <SettingsBilling />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/usage',
+    path: '/platform/analytics',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
+        <PageTitle title="Analytics">
+          <SuspenseWrapper>
+            <AnalyticsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/usage',
+    element: (
+      <PlatformAdminGuard>
         <PageTitle title="Usage">
           <SuspenseWrapper>
             <SettingsUsage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/billing/success',
+    path: '/platform/billing/success',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Billing">
           <Success />
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/setup/billing/error',
+    path: '/platform/billing/error',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Billing">
           <Error />
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security',
+    path: '/platform/api-keys',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Platform Security">
-          <Navigate to="/platform/security/audit-logs" replace />
-        </PageTitle>
-      </PlatformLayout>
-    ),
-  },
-  {
-    path: '/platform/security/api-keys',
-    element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="API Keys">
-          <SuspenseWrapper>
-            <ApiKeysPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="apiKeys">
+            <SuspenseWrapper>
+              <ApiKeysPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security/secret-managers',
+    path: '/platform/secret-managers',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Secret managers">
-          <SuspenseWrapper>
-            <SecretManagersPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="secretManagers">
+            <SuspenseWrapper>
+              <SecretManagersPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security/audit-logs',
+    path: '/platform/audit-log',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Audit Logs">
-          <SuspenseWrapper>
-            <AuditLogsPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="auditLogs">
+            <SuspenseWrapper>
+              <AuditLogsPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security/embed',
+    path: '/platform/embedding',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Embedding">
-          <SuspenseWrapper>
-            <EmbedPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="embedding">
+            <SuspenseWrapper>
+              <EmbedPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security/sso',
+    path: '/platform/sso',
     element: (
-      <PlatformLayout>
-        <PageTitle title="SSO">
-          <SuspenseWrapper>
-            <SSOPage />
-          </SuspenseWrapper>
+      <PlatformAdminGuard>
+        <PageTitle title="Authentication">
+          <PlanFeatureSample feature="sso">
+            <SuspenseWrapper>
+              <SSOPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/security/project-roles',
+    path: '/platform/sso/saml',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Project Roles">
-          <SuspenseWrapper>
-            <ProjectRolePage />
-          </SuspenseWrapper>
+      <PlatformAdminGuard>
+        <PageTitle title="Single sign-on">
+          <PlanFeatureGuard feature="sso">
+            <SuspenseWrapper>
+              <SamlSetupPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/infrastructure',
+    path: '/platform/users/roles',
     element: (
-      <PlatformLayout>
-        <PageTitle title="Platform Infrastructure">
-          <Navigate to="/platform/infrastructure/workers" replace />
+      <PlatformAdminGuard>
+        <PageTitle title="Roles & Access">
+          <PlanFeatureSample feature="projectRoles">
+            <SuspenseWrapper>
+              <ProjectRolePage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/infrastructure/workers',
+    path: '/platform/workers',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Workers">
-          <SuspenseWrapper>
-            <SettingsWorkersPage />
-          </SuspenseWrapper>
+          <LegacyTabRedirect
+            basePath="/platform/workers"
+            tabPaths={WORKERS_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <SettingsWorkersPage section="health" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/infrastructure/health',
+    path: '/platform/workers/groups',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
+        <PageTitle title="Worker Groups">
+          <LegacyTabRedirect
+            basePath="/platform/workers"
+            tabPaths={WORKERS_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <SettingsWorkersPage section="worker-groups" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/health',
+    element: (
+      <PlatformAdminGuard>
         <PageTitle title="Health">
-          <SuspenseWrapper>
-            <SettingsHealthPage />
-          </SuspenseWrapper>
+          <LegacyTabRedirect
+            basePath="/platform/health"
+            tabPaths={HEALTH_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <SettingsHealthPage section="system" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/infrastructure/triggers',
+    path: '/platform/health/runs',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
+        <PageTitle title="Runs Health">
+          <LegacyTabRedirect
+            basePath="/platform/health"
+            tabPaths={HEALTH_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <SettingsHealthPage section="runs" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/health/queue',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Queue Health">
+          <LegacyTabRedirect
+            basePath="/platform/health"
+            tabPaths={HEALTH_TAB_PATHS}
+          >
+            <SuspenseWrapper>
+              <SettingsHealthPage section="queue" />
+            </SuspenseWrapper>
+          </LegacyTabRedirect>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/configurations',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Configurations">
+          <SuspenseWrapper>
+            <PlatformConfigurationsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/triggers',
+    element: (
+      <PlatformAdminGuard>
         <PageTitle title="Trigger Health">
           <SuspenseWrapper>
             <TriggerHealthPage />
           </SuspenseWrapper>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
   {
-    path: '/platform/infrastructure/event-destinations',
+    path: '/platform/audit-log/streaming',
     element: (
-      <PlatformLayout>
+      <PlatformAdminGuard>
         <PageTitle title="Event Streaming">
-          <SuspenseWrapper>
-            <EventDestinationsPage />
-          </SuspenseWrapper>
+          <PlanFeatureSample feature="eventStreaming">
+            <SuspenseWrapper>
+              <EventDestinationsPage />
+            </SuspenseWrapper>
+          </PlanFeatureSample>
         </PageTitle>
-      </PlatformLayout>
+      </PlatformAdminGuard>
     ),
   },
-];
+  ...[
+    { path: '/platform/audit-log/streaming/new', title: 'New Destination' },
+    { path: '/platform/audit-log/streaming/:id', title: 'Edit Destination' },
+  ].map(({ path, title }) => ({
+    path,
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title={title}>
+          <PlanFeatureGuard feature="eventStreaming">
+            <SuspenseWrapper>
+              <EventDestinationFormPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  })),
+  ...[
+    '/platform/setup/*',
+    '/platform/security/*',
+    '/platform/infrastructure/*',
+    '/impact',
+  ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
+].map((route) => ({ ...route, handle: shellHandles.platform }));
+
+function SuspenseWrapper({ children }: { children: React.ReactNode }) {
+  const page = useAdminPage();
+  useAdminPageViewed(page);
+  useAdminControlClicks(page);
+  return <Suspense fallback={<RouteLoadingBar />}>{children}</Suspense>;
+}
+
+function useAdminPage(): string {
+  const { pathname } = useLocation();
+  return useMemo(
+    () => matchRoutes(platformRoutes, pathname)?.[0]?.route.path ?? pathname,
+    [pathname],
+  );
+}

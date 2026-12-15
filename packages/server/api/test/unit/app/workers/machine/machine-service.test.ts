@@ -1,4 +1,4 @@
-import { ExecutionMode } from '@activepieces/shared'
+import { ApEdition, ExecutionMode } from '@activepieces/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../../../../src/app/workers/machine/machine-cache', () => ({
@@ -12,8 +12,23 @@ vi.mock('../../../../../src/app/helper/system/system', () => ({
     system: {
         getOrThrow: vi.fn().mockReturnValue('test-value'),
         getNumberOrThrow: vi.fn().mockReturnValue(60),
+        globalLogger: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() })),
+        getEdition: vi.fn().mockReturnValue(ApEdition.COMMUNITY),
+        getBoolean: vi.fn().mockReturnValue(undefined),
         get: vi.fn().mockReturnValue(undefined),
+        getList: vi.fn().mockReturnValue([]),
     },
+}))
+
+vi.mock('../../../../../src/app/helper/pubsub', () => ({
+    pubsub: {
+        publish: vi.fn().mockResolvedValue(undefined),
+        subscribe: vi.fn().mockResolvedValue(undefined),
+    },
+}))
+
+vi.mock('../../../../../src/app/database/redis-connections', () => ({
+    redisConnections: { getRedisType: vi.fn().mockReturnValue('MEMORY') },
 }))
 
 vi.mock('../../../../../src/app/helper/domain-helper', () => ({
@@ -36,19 +51,6 @@ const mockLog = {
     level: 'info',
 } as any
 
-const mockHealthcheck = {
-    workerId: 'test-worker-1',
-    cpuUsagePercentage: 10,
-    ramUsagePercentage: 20,
-    totalAvailableRamInBytes: 1024,
-    diskInfo: {
-        total: 1000,
-        free: 500,
-        used: 500,
-        percentage: 50,
-    },
-}
-
 describe('machineService — execution mode', () => {
     beforeEach(() => {
         vi.clearAllMocks()
@@ -59,7 +61,7 @@ describe('machineService — execution mode', () => {
         vi.mocked(system.getOrThrow).mockReturnValue(ExecutionMode.SANDBOX_PROCESS as any)
 
         const { machineService: freshMachineService } = await import('../../../../../src/app/workers/machine/machine-service')
-        const result = await freshMachineService(mockLog).onConnection(mockHealthcheck)
+        const result = await freshMachineService(mockLog).getSettings()
 
         expect(result.EXECUTION_MODE).toBe(ExecutionMode.SANDBOX_PROCESS)
     })
@@ -68,7 +70,7 @@ describe('machineService — execution mode', () => {
         vi.mocked(system.getOrThrow).mockReturnValue(ExecutionMode.SANDBOX_CODE_AND_PROCESS as any)
 
         const { machineService: freshMachineService } = await import('../../../../../src/app/workers/machine/machine-service')
-        const result = await freshMachineService(mockLog).onConnection(mockHealthcheck, 'my-worker-group')
+        const result = await freshMachineService(mockLog).getSettings()
 
         expect(result.EXECUTION_MODE).toBe(ExecutionMode.SANDBOX_CODE_AND_PROCESS)
     })

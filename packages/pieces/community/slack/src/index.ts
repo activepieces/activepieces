@@ -11,6 +11,7 @@ import { requestActionMessageAction } from './lib/actions/request-action-message
 import { requestApprovalDirectMessageAction } from './lib/actions/request-approval-direct-message';
 import { requestSendApprovalMessageAction } from './lib/actions/request-approval-message';
 import { slackSendDirectMessageAction } from './lib/actions/send-direct-message-action';
+import { slackSendMessageToMultipleUsersAction } from './lib/actions/send-message-to-multiple-users';
 import { slackSendMessageAction } from './lib/actions/send-message-action';
 import { newReactionAdded } from './lib/triggers/new-reaction-added';
 import { newReactionRemoved } from './lib/triggers/new-reaction-removed';
@@ -45,6 +46,7 @@ import { inviteUserToChannelAction } from './lib/actions/invite-user-to-channel'
 import { listUsers } from './lib/actions/list-users';
 import { deleteMessageAction } from './lib/actions/delete-message';
 import { newModalInteractionTrigger } from './lib/triggers/new-modal-interaction';
+import { newButtonClickTrigger } from './lib/triggers/new-button-click';
 import { slackAuth } from './lib/auth';
 import { getBotToken, getUserToken } from './lib/common/auth-helpers';
 import type { SlackAuthValue } from './lib/common/auth-helpers';
@@ -100,12 +102,15 @@ export { slackAuth, slackOAuth2Auth } from './lib/auth';
 export const slack = createPiece({
   displayName: 'Slack',
   description: 'Channel-based messaging platform',
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.94.0',
   logoUrl: 'https://cdn.activepieces.com/pieces/slack.png',
   categories: [PieceCategory.COMMUNICATION],
   auth: slackAuth,
   events: {
     parseAndReply: ({ payload, server }) => {
+      if (!isFreshSlackRequest({ headers: payload.headers })) {
+        return { reply: { headers: {}, body: {} } };
+      }
       if (payload.headers['content-type'] === 'application/x-www-form-urlencoded') {
         if (payload.body && typeof payload.body == 'object' && 'payload' in payload.body) {
           const interactionPayloadBody = JSON.parse(
@@ -118,12 +123,23 @@ export const slack = createPiece({
               action.type === 'button' &&
               action.value?.startsWith(server.publicUrl)
             ) {
-              // We don't await the promise as we don't handle the response anyway
-              httpClient.sendRequest({
-                url: action.value,
-                method: HttpMethod.POST,
-                body: interactionPayloadBody,
-              });
+              httpClient
+                .sendRequest({
+                  url: action.value,
+                  method: HttpMethod.POST,
+                  body: interactionPayloadBody,
+                })
+                .catch((error: unknown) => {
+                  console.error('[Slack#parseAndReply] failed to forward button click to resume url', error);
+                });
+            } else {
+              const teamId = interactionPayloadBody.team?.id ?? interactionPayloadBody.user?.team_id;
+              if (teamId) {
+                return {
+                  event: interactionPayloadBody.type,
+                  identifierValue: teamId,
+                };
+              }
             }
           } else if (
             interactionPayloadBody.type === 'view_submission' ||
@@ -168,7 +184,6 @@ export const slack = createPiece({
       }
     },
     verify: ({ webhookSecret, payload }) => {
-      // Construct the signature base string
       const timestamp = payload.headers['x-slack-request-timestamp'];
       const signature = payload.headers['x-slack-signature'];
       const signatureBaseString = `v0:${timestamp}:${payload.rawBody}`;
@@ -191,6 +206,7 @@ export const slack = createPiece({
   actions: [
     addRectionToMessageAction,
     slackSendDirectMessageAction,
+    slackSendMessageToMultipleUsersAction,
     slackSendMessageAction,
     requestApprovalDirectMessageAction,
     requestSendApprovalMessageAction,
@@ -281,10 +297,11 @@ export const slack = createPiece({
       },
       extraProps: {
         useUserToken: Property.Checkbox({
-          displayName: 'Use user token',
-          description: 'Use user token instead of bot token',
-          required: true,
+          displayName: 'Use User Token',
+          description: 'Authenticate with the user token instead of the bot token.',
+          required: false,
           defaultValue: false,
+          advanced: true,
         }),
       },
     }),
@@ -304,8 +321,16 @@ export const slack = createPiece({
     newSavedMessageTrigger,
     newTeamCustomEmojiTrigger,
     newModalInteractionTrigger,
+    newButtonClickTrigger,
   ],
 });
+
+function isFreshSlackRequest({ headers }: { headers: Record<string, string> }): boolean {
+  const ageSeconds = Math.abs(Date.now() / 1000 - Number(headers['x-slack-request-timestamp']));
+  return !Number.isNaN(ageSeconds) && ageSeconds <= SLACK_MAX_REQUEST_AGE_SECONDS;
+}
+
+const SLACK_MAX_REQUEST_AGE_SECONDS = 5 * 60;
 
 type EventPayloadBody = {
   // Event payload
@@ -318,6 +343,12 @@ type EventPayloadBody = {
 type InteractionPayloadBody = {
   // Interaction payload
   type?: string;
+  team?: {
+    id?: string;
+  };
+  user?: {
+    team_id?: string;
+  };
   actions?: {
     type: string;
     value: string;

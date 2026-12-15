@@ -1,18 +1,18 @@
-import { isNil, isString } from '@activepieces/core-utils'
+import { isNil } from '@activepieces/core-utils'
 import { BaseStepOutput, FlowAction, FlowRunStatus, StepOutputStatus } from '@activepieces/shared'
 import { utils } from '../utils'
 import { EngineConstants } from './context/engine-constants'
 import { FlowExecutorContext } from './context/flow-execution-context'
 
 export async function failStep({ action, executionState, stepOutput, error, durationMs }: FailStepParams): Promise<FlowExecutorContext> {
-    const message = isString(error) ? error : utils.formatError(error)
+    const message = utils.formatError(error)
     const failed = stepOutput.setStatus(StepOutputStatus.FAILED).setErrorMessage(message)
     const withDuration = isNil(durationMs) ? failed : failed.setDuration(durationMs)
     return (await executionState.upsertStep(action.name, withDuration)).setVerdict({
         status: FlowRunStatus.FAILED,
         failedStep: {
             name: action.name,
-            displayName: action.displayName,
+            displayName: action.displayName ?? action.name,
             message,
         },
     })
@@ -32,6 +32,6 @@ type FailStepParams = {
     action: Pick<FlowAction, 'name' | 'displayName'>
     executionState: FlowExecutorContext
     stepOutput: BaseStepOutput
-    error: Error | string
+    error: Error
     durationMs?: number
 }

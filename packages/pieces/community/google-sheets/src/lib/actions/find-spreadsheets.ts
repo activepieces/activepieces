@@ -9,6 +9,7 @@ import { googleSheetsAuth } from '../common/common';
 import { includeTeamDrivesProp } from '../common/props';
 import { getAccessToken } from '../common/common';
 import { findSpreadsheetsActionOutputSchema } from '../output-schemas';
+import { driveQuery } from '../common/drive-query';
 
 export const findSpreadsheets = createAction({
 	name: 'find_spreadsheets',
@@ -23,7 +24,7 @@ export const findSpreadsheets = createAction({
 	},
 	auth: googleSheetsAuth,
 	props: {
-		includeTeamDrives: includeTeamDrivesProp(),
+		includeTeamDrives: includeTeamDrivesProp({ advanced: false }),
 		spreadsheet_name: Property.ShortText({
 			displayName: 'Spreadsheet Name',
 			description: 'Enter the name of the spreadsheet to search for',
@@ -32,7 +33,7 @@ export const findSpreadsheets = createAction({
 		exact_match: Property.Checkbox({
 			displayName: 'Exact Match',
 			description:
-				'If true, only return spreadsheets that exactly match the name. If false, return spreadsheets that contain the name.',
+				'Only return spreadsheets whose name matches exactly.',
 			required: false,
 			defaultValue: false,
 		}),
@@ -43,9 +44,9 @@ export const findSpreadsheets = createAction({
 		const queries = ["mimeType='application/vnd.google-apps.spreadsheet'", 'trashed=false'];
 
 		if (propsValue.exact_match) {
-			queries.push(`name = '${searchValue}'`);
+			queries.push(`name = '${driveQuery.escapeLiteral(searchValue)}'`);
 		} else {
-			queries.push(`name contains '${searchValue}'`);
+			queries.push(`name contains '${driveQuery.escapeLiteral(searchValue)}'`);
 		}
 
 		const files = [];

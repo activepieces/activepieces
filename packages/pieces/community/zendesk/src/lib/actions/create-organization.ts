@@ -1,56 +1,69 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 import { groupIdDropdown } from '../common/props';
+import { createOrganizationOutputSchema } from '../output-schemas';
 
 export const createOrganizationAction = createAction({
   auth: zendeskAuth,
   name: 'create-organization',
+  outputSchema: createOrganizationOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Organization',
   description: 'Create a new organization record.',
-  audience: 'both',
+  audience: 'human',
   aiMetadata: { description: 'Creates a new organization in Zendesk; the organization name is required and must be unique. Use to onboard a new company or account, optionally setting domain names, tags, group, shared-ticket/comment visibility, and custom organization fields. Not idempotent: each call creates a distinct organization, and a duplicate name will fail validation.', idempotent: false },
   props: {
     name: Property.ShortText({
       displayName: 'Organization Name',
-      description: 'Unique name for the organization',
+      description: 'Must be unique.',
+      placeholder: 'Acme Inc',
       required: true,
     }),
+    external_id: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID, to link it to another system.',
+      required: false,
+    }),
+    group_id: groupIdDropdown,
     details: Property.LongText({
       displayName: 'Details',
-      description: 'Additional details about the organization',
+      description: 'Shown to agents on the organization.',
       required: false,
     }),
     notes: Property.LongText({
       displayName: 'Notes',
-      description: 'Internal notes about the organization',
+      description: 'Internal notes for agents.',
       required: false,
     }),
-    external_id: Property.ShortText({
-      displayName: 'External ID',
-      description: 'External ID for integration purposes',
-      required: false,
-    }),
-    group_id: groupIdDropdown,
     domain_names: Property.Array({
       displayName: 'Domain Names',
-      description: 'Domain names associated with the organization',
+      description: 'Users with these email domains join it.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags to apply to the organization',
+      required: false,
+    }),
+    shared_tickets: Property.Checkbox({
+      displayName: 'Shared Tickets',
+      description: "Members can see each other's tickets.",
+      required: false,
+    }),
+    shared_comments: Property.Checkbox({
+      displayName: 'Shared Comments',
+      description: "Members can see each other's comments.",
       required: false,
     }),
     organization_fields: Property.DynamicProperties({
       auth: zendeskAuth,
       displayName: 'Organization Fields',
-      description: 'Custom organization field values',
+      description: 'Values for your custom organization fields.',
+      advanced: true,
       required: false,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -61,13 +74,9 @@ export const createOrganizationAction = createAction({
         try {
           const authentication = auth;
           const response = await httpClient.sendRequest({
-            url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organization_fields.json`,
+            url: `${getZendeskBaseUrl(authentication)}/organization_fields.json`,
             method: HttpMethod.GET,
-            authentication: {
-              type: AuthenticationType.BASIC,
-              username: authentication.props.email + '/token',
-              password: authentication.props.token,
-            },
+            authentication: getZendeskAuthentication(authentication),
           });
 
           const fields = (response.body as { organization_fields: Array<{
@@ -182,17 +191,31 @@ export const createOrganizationAction = createAction({
         }
       },
     }),
-    shared_tickets: Property.Checkbox({
-      displayName: 'Shared Tickets',
-      description: 'Allow users to see each other\'s tickets',
-      required: false,
-    }),
-    shared_comments: Property.Checkbox({
-      displayName: 'Shared Comments',
-      description: 'Allow users to see each other\'s comments',
-      required: false,
-    }),
   },
+  propertyGroups: [
+    {
+      key: 'organization',
+      display: 'section',
+      label: 'Organization',
+      icon: 'users',
+      props: ['name', 'external_id', 'group_id', 'details', 'notes'],
+    },
+    {
+      key: 'tags',
+      display: 'section',
+      label: 'Domains and Tags',
+      icon: 'tag',
+      props: ['domain_names', 'tags'],
+    },
+    {
+      key: 'sharing',
+      display: 'section',
+      label: 'Sharing',
+      icon: 'sliders',
+      props: ['shared_tickets', 'shared_comments'],
+    },
+  ],
+
   async run({ propsValue, auth }) {
     const authentication = auth;
     const {
@@ -232,13 +255,9 @@ export const createOrganizationAction = createAction({
     if (organization_fields && typeof organization_fields === 'object') {
       try {
         const fieldsResponse = await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organization_fields.json`,
+          url: `${getZendeskBaseUrl(authentication)}/organization_fields.json`,
           method: HttpMethod.GET,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
 
         const fieldDefinitions = (fieldsResponse.body as { organization_fields: Array<{
@@ -275,16 +294,12 @@ export const createOrganizationAction = createAction({
 
     try {
       const response = await httpClient.sendRequest({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/organizations.json`,
+        url: `${getZendeskBaseUrl(authentication)}/organizations.json`,
         method: HttpMethod.POST,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           organization,
         },

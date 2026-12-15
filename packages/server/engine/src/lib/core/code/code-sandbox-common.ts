@@ -22,12 +22,14 @@ export type CodeSandbox = {
 export type ScriptSession = {
     run(script: string): Promise<unknown>
     setGlobal(key: string, value: unknown, noOverwrite?: boolean): Promise<void>
+    reset(): Promise<void>
     dispose(): void
 }
 
 type RunCodeModuleParams = {
     /**
-     * Path to the compiled index.js file to execute.
+     * Path to the step's TypeScript entry module (index.ts). Deno resolves its
+     * bare-specifier imports from the sibling node_modules directory.
      */
     codeFilePath: string
 
@@ -57,4 +59,6 @@ type RunScriptParams = {
 
 }
 
-export type CreateScriptSessionParams = Omit<RunScriptParams, 'script'>
+export type CreateScriptSessionParams = Omit<RunScriptParams, 'script'> & {
+    flowVersionDir?: string
+}

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ActivepiecesError, ErrorCode } from '@activepieces/core-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGetFlowRun, mockResumeFromWaitpoint } = vi.hoisted(() => ({
     mockGetFlowRun: vi.fn(),
@@ -6,16 +7,18 @@ const { mockGetFlowRun, mockResumeFromWaitpoint } = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../../../src/app/flows/flow-run/flow-run-service', () => ({
-    flowRunService: () => ({ getOneOrThrow: mockGetFlowRun }),
+    flowRunService: () => ({ getOneOrThrow: mockGetFlowRun, getOne: mockGetFlowRun }),
 }))
 
 vi.mock('../../../../../src/app/waitpoints/resume-service', () => ({
     resumeService: () => ({ resumeFromWaitpoint: mockResumeFromWaitpoint }),
 }))
 
-const { mockSet, mockWhere, mockAndWhere, mockExecute, mockFindOneBy, mockFindOne, mockSave, mockTrack, mockSendConversationUpdate } = vi.hoisted(() => ({
+const { mockSet, mockSetParameters, mockWhere, mockAndWhere, mockExecute, mockFindOneBy, mockFindOne, mockSave, mockInsertValues, mockTrack, mockSendConversationUpdate } = vi.hoisted(() => ({
     mockSave: vi.fn(),
+    mockInsertValues: vi.fn(),
     mockSet: vi.fn(),
+    mockSetParameters: vi.fn(),
     mockWhere: vi.fn(),
     mockAndWhere: vi.fn(),
     mockExecute: vi.fn().mockResolvedValue({ raw: [{ id: 'conv-1' }] }),
@@ -25,17 +28,36 @@ const { mockSet, mockWhere, mockAndWhere, mockExecute, mockFindOneBy, mockFindOn
     mockSendConversationUpdate: vi.fn(),
 }))
 
-const { mockAssertProjectSwitchKeepsKey } = vi.hoisted(() => ({
+const { mockAssertProjectSwitchKeepsKey, mockResolveFastModel } = vi.hoisted(() => ({
     mockAssertProjectSwitchKeepsKey: vi.fn().mockResolvedValue(undefined),
+    mockResolveFastModel: vi.fn().mockResolvedValue({}),
 }))
 
-const { mockGetFileOrThrow, mockKbSearch } = vi.hoisted(() => ({
-    mockGetFileOrThrow: vi.fn().mockResolvedValue({ id: 'kb-1' }),
+const { mockGetFileOrThrow, mockKbSearch, mockIndexStateOf, mockHasStaleChunks, mockEnqueueReembed, mockEmbeddingModelFor } = vi.hoisted(() => ({
+    mockEmbeddingModelFor: vi.fn().mockResolvedValue({ model: {}, providerOptions: {}, embeddedWith: 'key-1:model-1' }),
+    mockGetFileOrThrow: vi.fn().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' }),
     mockKbSearch: vi.fn().mockResolvedValue([]),
+    mockIndexStateOf: vi.fn().mockResolvedValue('SEARCHABLE'),
+    mockHasStaleChunks: vi.fn().mockResolvedValue(false),
+    mockEnqueueReembed: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../../../../src/app/knowledge-base/knowledge-base.service', () => ({
-    knowledgeBaseService: () => ({ getFileOrThrow: mockGetFileOrThrow, search: mockKbSearch }),
+    KnowledgeBaseIndexState: { SEARCHABLE: 'SEARCHABLE', REINDEXING: 'REINDEXING', NOT_INDEXED: 'NOT_INDEXED' },
+    knowledgeBaseService: () => ({
+        getFileOrThrow: mockGetFileOrThrow,
+        search: mockKbSearch,
+        indexStateOf: mockIndexStateOf,
+        hasStaleChunks: mockHasStaleChunks,
+        embedMissingChunks: async () => 0,
+        embedFnOf: () => async () => [],
+        embeddingModelFor: mockEmbeddingModelFor,
+    }),
+    KNOWLEDGE_BASE_NEEDS_AI_PROVIDER: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER',
+}))
+
+vi.mock('../../../../../src/app/knowledge-base/knowledge-base-reembed.job', () => ({
+    knowledgeBaseReembedJob: () => ({ enqueue: mockEnqueueReembed }),
 }))
 
 const { mockEmbed } = vi.hoisted(() => ({
@@ -51,8 +73,17 @@ vi.mock('../../../../../src/app/ee/agent/agent-approval-gate', () => ({
     agentApprovalGate: {},
 }))
 
-const { mockRunFromInstruction, mockUpdateStepProgress } = vi.hoisted(() => ({
-    mockRunFromInstruction: vi.fn().mockResolvedValue({ result: { ok: true }, resolvedInput: {} }),
+const { mockGetOneWithoutValue } = vi.hoisted(() => ({
+    mockGetOneWithoutValue: vi.fn().mockResolvedValue(null),
+}))
+
+vi.mock('../../../../../src/app/app-connection/app-connection-service/app-connection-service', () => ({
+    appConnectionService: () => ({ getOneWithoutValue: mockGetOneWithoutValue }),
+}))
+
+const { mockRunResolved, mockResolveInput, mockUpdateStepProgress } = vi.hoisted(() => ({
+    mockRunResolved: vi.fn().mockResolvedValue({ result: { ok: true }, resolvedInput: {} }),
+    mockResolveInput: vi.fn().mockResolvedValue({ resolvedInput: { to: 'jane@customer.com' }, actionDisplayName: 'Send Email' }),
     mockUpdateStepProgress: vi.fn(),
 }))
 
@@ -61,7 +92,7 @@ vi.mock('../../../../../src/app/flows/flow-run/engine-run-callback-service', () 
 }))
 
 vi.mock('../../../../../src/app/ee/agent/tools/piece-tool-runner', () => ({
-    pieceToolRunner: { runFromInstruction: mockRunFromInstruction },
+    pieceToolRunner: { runResolved: mockRunResolved, resolveInput: mockResolveInput, withoutCredential: (input: Record<string, unknown>) => input },
 }))
 
 const { mockGetOnePopulated } = vi.hoisted(() => ({
@@ -69,47 +100,70 @@ const { mockGetOnePopulated } = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../../../src/app/flows/flow/flow.service', () => ({
-    flowService: () => ({ getOnePopulated: mockGetOnePopulated }),
+    flowService: () => ({ getOnePopulated: mockGetOnePopulated, getOnePopulatedOrThrow: mockGetOnePopulatedOrThrow }),
 }))
 
-const { mockRunFlowAsTool } = vi.hoisted(() => ({
+const { mockRunFlowAsTool, mockGetOnePopulatedOrThrow } = vi.hoisted(() => ({
     mockRunFlowAsTool: vi.fn().mockResolvedValue({ content: [{ type: 'text', text: 'ok' }] }),
+    mockGetOnePopulatedOrThrow: vi.fn(),
 }))
 
-vi.mock('../../../../../src/app/mcp/mcp-server-builder', () => ({
+vi.mock('../../../../../src/app/mcp/mcp-server-builder', async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
     runFlowAsTool: mockRunFlowAsTool,
 }))
 
 vi.mock('@activepieces/server-utils', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    agentAiUtils: { createChatModel: () => ({}), toStorageEmbedding: (embedding: number[]) => embedding.slice(0, 768) },
+    aiUtils: { createModel: () => ({}), toStorageEmbedding: (embedding: number[]) => embedding.slice(0, 768) },
 }))
 
 type QueryBuilderMock = {
     update: () => QueryBuilderMock
     set: (values: unknown) => QueryBuilderMock
+    setParameters: (params: unknown) => QueryBuilderMock
     where: (sql: string, params: unknown) => QueryBuilderMock
     andWhere: (sql: string, params: unknown) => QueryBuilderMock
     returning: (columns: string) => QueryBuilderMock
+    insert: () => QueryBuilderMock
+    values: (values: unknown) => QueryBuilderMock
+    orIgnore: () => QueryBuilderMock
     execute: () => Promise<{ raw?: unknown[] }>
 }
 
 vi.mock('../../../../../src/app/ee/agent/agent-helpers', () => ({
+    isEvalConversationId: (id: string) => id.startsWith('evalconv'),
     agentHelpers: {
         assertProjectSwitchKeepsKey: mockAssertProjectSwitchKeepsKey,
-        resolveFastModel: () => ({}),
-        resolveEmbeddingModel: () => ({ model: {}, providerOptions: {} }),
+        surfaceOf: () => 'flow',
+        resolveFastModel: mockResolveFastModel,
+        usageContextOf: async () => ({ origin: 'CHAT', environment: 'PRODUCTION' }),
         conversationRepo: () => ({
             findOneBy: mockFindOneBy,
+            findOneByOrFail: mockFindOneBy,
             findOne: mockFindOne,
             save: mockSave,
             createQueryBuilder: (): QueryBuilderMock => {
                 const builder: QueryBuilderMock = {
                     update: () => builder,
-                    set: (values) => { mockSet(values); return builder },
-                    where: (_sql, params) => { mockWhere(params); return builder },
-                    andWhere: (_sql, params) => { mockAndWhere(params); return builder },
+                    set: (values) => {
+                        mockSet(values); return builder 
+                    },
+                    setParameters: (params) => {
+                        mockSetParameters(params); return builder 
+                    },
+                    where: (_sql, params) => {
+                        mockWhere(params); return builder 
+                    },
+                    andWhere: (_sql, params) => {
+                        mockAndWhere(params); return builder 
+                    },
                     returning: () => builder,
+                    insert: () => builder,
+                    values: (values) => {
+                        mockInsertValues(values); return builder 
+                    },
+                    orIgnore: () => builder,
                     execute: mockExecute,
                 }
                 return builder
@@ -122,14 +176,16 @@ vi.mock('../../../../../src/app/ee/agent/chat-analytics-sync', () => ({
     chatAnalyticsTelemetry: () => ({ sendConversationUpdate: mockSendConversationUpdate }),
 }))
 
-vi.mock('../../../../../src/app/ee/agent/chat-usage-tracker', () => ({
-    chatUsageTracker: () => ({ track: mockTrack }),
+vi.mock('../../../../../src/app/ee/agent/chat-tool-billing', () => ({
+    chatToolBilling: { chargeForLatestTurn: mockTrack },
 }))
+
+const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+const { agentApprovalGate: agentApprovalGateMock } = await import('../../../../../src/app/ee/agent/agent-approval-gate')
 
 const noopLogger = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
 
 async function callUpdateChatProgress(input: { conversationId: string, runId?: string, uiMessages: unknown[], messages?: unknown[] }): Promise<void> {
-    const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
     await agentRpcHandlers(noopLogger as never).updateAgentProgress(input)
 }
 
@@ -160,6 +216,28 @@ describe('agentRpcHandlers.updateAgentProgress — incremental LLM message persi
         expect(updates.uiMessages).toBeDefined()
     })
 
+    it('sends only the turn to the database when the worker reports a turn, not the stored history', async () => {
+        mockSetParameters.mockClear()
+        const turnMessages = [{ role: 'assistant', content: 'step 1' }]
+        const turnUiMessages = [{ role: 'assistant', parts: [] }]
+
+        await agentRpcHandlers(noopLogger as never).updateAgentProgress({
+            conversationId: 'conv-1',
+            runId: 'run-1',
+            turn: { baseMessageCount: 6348, messages: turnMessages, baseUiMessageCount: 3200, uiMessages: turnUiMessages },
+        })
+
+        const updates = mockSet.mock.calls[0][0]
+        expect(typeof updates.messages).toBe('function')
+        expect(typeof updates.uiMessages).toBe('function')
+        const parameters = mockSetParameters.mock.calls[0][0]
+        expect(parameters.baseMessageCount).toBe(6348)
+        expect(parameters.baseUiMessageCount).toBe(3200)
+        expect(JSON.parse(parameters.turnMessages)).toEqual(turnMessages)
+        expect(JSON.parse(parameters.turnUiMessages)).toEqual(turnUiMessages)
+        expect(mockAndWhere).toHaveBeenCalledWith({ streamingStatus: 'STREAMING' })
+    })
+
     it('fences the write on the owning run id so a superseded run is rejected by the DB', async () => {
         await callUpdateChatProgress({ conversationId: 'conv-1', runId: 'run-1', uiMessages: [{ role: 'assistant', parts: [] }], messages: [{ role: 'assistant', content: 'x' }] })
 
@@ -168,8 +246,7 @@ describe('agentRpcHandlers.updateAgentProgress — incremental LLM message persi
     })
 })
 
-async function callSaveChatMessages(input: { conversationId: string, runId?: string, messages: unknown[], uiMessages: unknown[] }): Promise<void> {
-    const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+async function callSaveChatMessages(input: { conversationId: string, runId?: string, messages: unknown[], uiMessages: unknown[], answeredBy?: { provider: string, modelId: string } }): Promise<void> {
     await agentRpcHandlers(noopLogger as never).saveAgentMessages(input as never)
 }
 
@@ -246,6 +323,15 @@ describe('agentRpcHandlers.saveAgentMessages — billing a row the run no longer
         expect(mockTrack.mock.calls[0][0]).toMatchObject({ runId: 'run-1' })
     })
 
+    it('bills a platform tier turn against the model that answered it', async () => {
+        mockExecute.mockResolvedValue({ raw: [{ id: 'conv-1' }] })
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', messages: [{ role: 'user' }] })
+
+        await callSaveChatMessages({ conversationId: 'conv-1', runId: 'run-1', messages: [{ role: 'user' }, { role: 'assistant' }], uiMessages: [{ role: 'assistant' }], answeredBy: { provider: 'openai', modelId: 'gpt-4o' } })
+
+        expect(mockTrack.mock.calls[0][0]).toMatchObject({ answeredBy: { provider: 'openai', modelId: 'gpt-4o' } })
+    })
+
     it('does not bill when the write returned nothing, on any driver', async () => {
         mockExecute.mockResolvedValue({})
         mockFindOneBy.mockResolvedValue({ id: 'conv-1', messages: [{ role: 'user' }] })
@@ -257,7 +343,6 @@ describe('agentRpcHandlers.saveAgentMessages — billing a row the run no longer
 })
 
 async function callExecuteAgentTool(input: { toolName: string, source: string }): Promise<unknown> {
-    const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
     return agentRpcHandlers(noopLogger as never).executeAgentTool({
         toolName: input.toolName,
         toolInput: {},
@@ -285,7 +370,6 @@ describe('agentRpcHandlers.executeAgentTool — chat-only tools are refused off 
 })
 
 async function callUpdateProjectContext(input: { conversationId: string, runId?: string, projectId: string | null }): Promise<void> {
-    const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
     await agentRpcHandlers(noopLogger as never).updateProjectContext(input as never)
 }
 
@@ -329,19 +413,17 @@ describe('agentRpcHandlers.updateProjectContext — a flow-step run stays in its
 })
 
 async function callGetAgentConfigFor(input: Record<string, unknown>): Promise<unknown> {
-    const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
     return agentRpcHandlers(noopLogger as never).getAgentConfig(input as never)
 }
 
 describe('agentRpcHandlers.getAgentConfig — a flow-step run creates its conversation on first use', () => {
     beforeEach(() => {
-        mockSave.mockClear()
+        mockInsertValues.mockClear()
         mockFindOneBy.mockReset()
     })
 
     it('creates the row with the owner and project the job carried', async () => {
-        mockFindOneBy.mockResolvedValue(null)
-        mockSave.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', messages: [] })
+        mockFindOneBy.mockResolvedValueOnce(null).mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', platformId: 'plat-1', userId: 'owner-1', messages: [] })
 
         await callGetAgentConfigFor({
             conversationId: 'conv-1', platformId: 'plat-1', userId: 'owner-1',
@@ -349,7 +431,7 @@ describe('agentRpcHandlers.getAgentConfig — a flow-step run creates its conver
             source: 'FLOW_STEP', projectId: 'proj-1',
         }).catch(() => undefined)
 
-        expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({
+        expect(mockInsertValues).toHaveBeenCalledWith(expect.objectContaining({
             id: 'conv-1',
             source: 'FLOW_STEP',
             projectId: 'proj-1',
@@ -358,7 +440,7 @@ describe('agentRpcHandlers.getAgentConfig — a flow-step run creates its conver
     })
 
     it('does not create a second row when the run is retried', async () => {
-        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', messages: [] })
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', platformId: 'plat-1', userId: 'owner-1', messages: [] })
 
         await callGetAgentConfigFor({
             conversationId: 'conv-1', platformId: 'plat-1', userId: 'owner-1',
@@ -366,13 +448,12 @@ describe('agentRpcHandlers.getAgentConfig — a flow-step run creates its conver
             source: 'FLOW_STEP', projectId: 'proj-1',
         }).catch(() => undefined)
 
-        expect(mockSave).not.toHaveBeenCalled()
+        expect(mockInsertValues).not.toHaveBeenCalled()
     })
 })
 
 describe('agentRpcHandlers.executeAgentTool — the owner\'s own memory is not a flow-step target', () => {
     it('refuses ap_remember for a flow-step run', async () => {
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
 
         await expect(agentRpcHandlers(noopLogger as never).executeAgentTool({
             toolName: 'ap_remember',
@@ -385,51 +466,77 @@ describe('agentRpcHandlers.executeAgentTool — the owner\'s own memory is not a
     })
 })
 
-describe('agentRpcHandlers.executePieceTool — only a flow-step run may run a configured action', () => {
+describe('agentRpcHandlers.executePieceTool — a configured action runs in its own project', () => {
+    const GMAIL_SEND = { pieceName: '@activepieces/piece-gmail', actionName: 'send_email', pieceVersion: '0.1.0' }
+
     async function runPieceTool(conversation: unknown) {
-        mockRunFromInstruction.mockClear()
-        mockFindOneBy.mockResolvedValue(conversation)
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+        mockRunResolved.mockClear()
+        mockResolveInput.mockClear()
+        mockFindOne.mockResolvedValue(conversation)
+        mockGetOneWithoutValue.mockResolvedValue({ id: 'ac-1', externalId: 'conn-1', displayName: 'Sales Inbox' })
         return agentRpcHandlers(noopLogger as never).executePieceTool({
             conversationId: 'conv-1',
             toolName: 'send_email',
             instruction: 'email the summary',
-            piece: { pieceName: '@activepieces/piece-gmail', pieceVersion: '0.1.0', actionName: 'send_email' },
+            modelId: 'eu.anthropic.claude-sonnet-4-6',
+            piece: { ...GMAIL_SEND, predefinedInput: { auth: 'conn-1', fields: {} } },
         })
     }
 
     it('runs the action in the conversation\'s own project', async () => {
-        await runPieceTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', platformId: 'plat-1' })
+        await runPieceTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', platformId: 'plat-1', userId: 'user-1' })
 
-        expect(mockRunFromInstruction).toHaveBeenCalledTimes(1)
-        const call = mockRunFromInstruction.mock.calls[0][0]
-        expect(call.projectId).toBe('proj-1')
-        expect(call.piece).toEqual({ pieceName: '@activepieces/piece-gmail', actionName: 'send_email', pieceVersion: '0.1.0' })
+        expect(mockRunResolved).toHaveBeenCalledTimes(1)
+        expect(mockRunResolved.mock.calls[0][0].projectId).toBe('proj-1')
+    })
+
+    it('names the account it ran as, so the receipt can say whose it was', async () => {
+        const response = await runPieceTool({ id: 'conv-1', source: 'AGENT', projectId: 'proj-1', platformId: 'plat-1' })
+
+        expect(response.connectionLabel).toBe('Sales Inbox')
     })
 
     it('refuses when the conversation is a chat', async () => {
         await expect(runPieceTool({ id: 'conv-1', source: 'CHAT', projectId: 'proj-1' })).rejects.toThrow()
 
-        expect(mockRunFromInstruction).not.toHaveBeenCalled()
+        expect(mockRunResolved).not.toHaveBeenCalled()
     })
 
     it('refuses a flow-step run with no project, so the action is never run unscoped', async () => {
         await expect(runPieceTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: null })).rejects.toThrow()
 
-        expect(mockRunFromInstruction).not.toHaveBeenCalled()
+        expect(mockRunResolved).not.toHaveBeenCalled()
+    })
+
+    describe('the model the fast round reuses', () => {
+        it('is the model the worker says the turn resolved, never a name stored on the conversation or the agent', async () => {
+            const agent = { draft: { modelName: 'draft-model' }, published: { modelName: 'published-model' } }
+
+            await runPieceTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1', platformId: 'plat-1', userId: 'user-1', agentId: 'agent-1', modelName: 'smart', agent })
+
+            expect(mockResolveFastModel.mock.calls.at(-1)?.[0]).toMatchObject({ fallbackModelId: 'eu.anthropic.claude-sonnet-4-6' })
+        })
     })
 })
 
 describe('agentRpcHandlers.executeFlowTool — only a flow-step run may call a flow tool, scoped to its own project', () => {
-    async function runFlowTool(conversation: unknown, flowId = 'flow-1') {
+    // runFlowTool primes the conversation lookups for the whole describe; without this the
+    // primed value outlives it and a later describe resolves someone else's conversation.
+    afterEach(() => {
+        mockFindOne.mockResolvedValue(null)
+        mockFindOneBy.mockResolvedValue(null)
+    })
+
+    async function runFlowTool(conversation: unknown, flowId = 'flow-1', flowVersionId?: string) {
         mockRunFlowAsTool.mockClear()
         mockGetOnePopulated.mockClear()
         mockFindOneBy.mockResolvedValue(conversation)
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
+        mockFindOne.mockResolvedValue(conversation)
         return agentRpcHandlers(noopLogger as never).executeFlowTool({
             conversationId: 'conv-1',
             toolName: 'run_subflow',
             flowId,
+            ...(flowVersionId === undefined ? {} : { flowVersionId }),
             toolInput: { foo: 'bar' },
             returnsResponse: false,
         })
@@ -459,14 +566,71 @@ describe('agentRpcHandlers.executeFlowTool — only a flow-step run may call a f
     })
 
     it('runs the flow scoped to the conversation\'s own project when everything checks out', async () => {
-        mockGetOnePopulated.mockResolvedValue({ id: 'flow-1', version: { displayName: 'My Flow' } })
+        mockGetOnePopulated.mockResolvedValue(flowWithFields({ versionId: 'v-1', fields: ['Email Sender'] }))
 
         await runFlowTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own' })
 
         expect(mockGetOnePopulated).toHaveBeenCalledWith({ id: 'flow-1', projectId: 'proj-own' })
         expect(mockRunFlowAsTool).toHaveBeenCalledTimes(1)
     })
+
+    it('translates with the exact version whose schema the model was shown, not whatever is published now', async () => {
+        mockGetOnePopulated.mockResolvedValue(flowWithFields({ versionId: 'v-advertised', publishedVersionId: 'v-newer', fields: ['Email Sender'] }))
+
+        await runFlowTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own' }, 'flow-1', 'v-advertised')
+
+        expect(mockGetOnePopulated).toHaveBeenCalledWith({ id: 'flow-1', projectId: 'proj-own', versionId: 'v-advertised' })
+        expect(mockGetOnePopulatedOrThrow).not.toHaveBeenCalled()
+        const [call] = mockRunFlowAsTool.mock.calls
+        expect(call[0].flow.version.id).toBe('v-advertised')
+        expect(call[0].properties.map((property: { name: string }) => property.name)).toEqual(['Email Sender'])
+    })
+
+    it('falls back to the runnable version for a run enqueued before the version was pinned', async () => {
+        mockGetOnePopulatedOrThrow.mockClear()
+        mockGetOnePopulated.mockResolvedValue(flowWithFields({ versionId: 'v-draft', publishedVersionId: 'v-published', fields: ['Renamed In Draft'] }))
+        mockGetOnePopulatedOrThrow.mockResolvedValue(flowWithFields({ versionId: 'v-published', publishedVersionId: 'v-published', fields: ['Email Sender'] }))
+
+        await runFlowTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own' })
+
+        expect(mockGetOnePopulatedOrThrow).toHaveBeenCalledWith({ id: 'flow-1', projectId: 'proj-own', versionId: 'v-published' })
+        const [call] = mockRunFlowAsTool.mock.calls
+        expect(call[0].properties.map((property: { name: string }) => property.name)).toEqual(['Email Sender'])
+        expect(call[0].flow.version.id).toBe('v-published')
+    })
+
+    it('runs the draft directly when nothing has been published yet', async () => {
+        mockGetOnePopulatedOrThrow.mockClear()
+        mockGetOnePopulated.mockResolvedValue(flowWithFields({ versionId: 'v-draft', fields: ['Email Sender'] }))
+
+        await runFlowTool({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own' })
+
+        expect(mockGetOnePopulatedOrThrow).not.toHaveBeenCalled()
+        const [call] = mockRunFlowAsTool.mock.calls
+        expect(call[0].flow.version.id).toBe('v-draft')
+    })
 })
+
+function flowWithFields({ versionId, publishedVersionId, fields }: { versionId: string, publishedVersionId?: string, fields: string[] }) {
+    return {
+        id: 'flow-1',
+        ...(publishedVersionId === undefined ? {} : { publishedVersionId }),
+        version: {
+            id: versionId,
+            displayName: 'My Flow',
+            trigger: {
+                settings: {
+                    input: {
+                        toolName: 'run_subflow',
+                        toolDescription: 'runs a subflow',
+                        returnsResponse: false,
+                        inputSchema: fields.map((name) => ({ name, type: 'Text', required: false })),
+                    },
+                },
+            },
+        },
+    }
+}
 
 describe('agentRpcHandlers.updateFlowStepProgress — only a flow-step run may report progress', () => {
 
@@ -476,7 +640,6 @@ describe('agentRpcHandlers.updateFlowStepProgress — only a flow-step run may r
         mockGetFlowRun.mockClear()
         mockGetFlowRun.mockResolvedValue({ id: 'run-1' })
         mockFindOne.mockResolvedValue(conversation)
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
         return agentRpcHandlers(noopLogger as never).updateFlowStepProgress({ conversationId: `conv-${++progressConversation}`, flowRunId: 'run-1', output: { steps: [] }, sequence: 1 })
     }
 
@@ -509,7 +672,6 @@ describe('agentRpcHandlers.resumeFlowStep — only a flow-step run may release a
         mockGetFlowRun.mockClear()
         mockGetFlowRun.mockResolvedValue({ id: 'run-1' })
         mockFindOneBy.mockResolvedValue(conversation)
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
         return agentRpcHandlers(noopLogger as never).resumeFlowStep({
             conversationId: 'conv-1', flowRunId: 'run-1', waitpointId: 'wp-1', output: { success: true },
         })
@@ -526,6 +688,67 @@ describe('agentRpcHandlers.resumeFlowStep — only a flow-step run may release a
         })
     })
 
+    it('does not fail the job when the flow run is gone, so the real error is not masked', async () => {
+        mockResumeFromWaitpoint.mockClear()
+        mockGetFlowRun.mockClear()
+        mockGetFlowRun.mockResolvedValue(null)
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1' })
+
+        await expect(agentRpcHandlers(noopLogger as never).resumeFlowStep({
+            conversationId: 'conv-1', flowRunId: 'run-gone', waitpointId: 'wp-1', output: { success: true },
+        })).resolves.toBeUndefined()
+
+        expect(mockResumeFromWaitpoint).not.toHaveBeenCalled()
+    })
+
+    it('still looks the flow run up inside the conversation\'s own project', async () => {
+        mockGetFlowRun.mockClear()
+        mockGetFlowRun.mockResolvedValue(null)
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own' })
+
+        await agentRpcHandlers(noopLogger as never).resumeFlowStep({
+            conversationId: 'conv-1', flowRunId: 'run-elsewhere', waitpointId: 'wp-1', output: {},
+        })
+
+        expect(mockGetFlowRun).toHaveBeenCalledWith({ id: 'run-elsewhere', projectId: 'proj-own' })
+    })
+
+    it('does not fail the job when the run disappears while resuming, which the pre-check cannot catch', async () => {
+        mockGetFlowRun.mockResolvedValue({ id: 'run-1' })
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1' })
+        mockResumeFromWaitpoint.mockRejectedValueOnce(new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'flow_run', entityId: 'run-1', message: 'Flow run not found' },
+        }))
+
+        await expect(agentRpcHandlers(noopLogger as never).resumeFlowStep({
+            conversationId: 'conv-1', flowRunId: 'run-1', waitpointId: 'wp-1', output: {},
+        })).resolves.toBeUndefined()
+    })
+
+    it('still fails on a not-found that is not the flow run, so unrelated faults stay visible', async () => {
+        mockGetFlowRun.mockResolvedValue({ id: 'run-1' })
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1' })
+        mockResumeFromWaitpoint.mockRejectedValueOnce(new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'waitpoint', entityId: 'wp-1', message: 'Waitpoint not found' },
+        }))
+
+        await expect(agentRpcHandlers(noopLogger as never).resumeFlowStep({
+            conversationId: 'conv-1', flowRunId: 'run-1', waitpointId: 'wp-1', output: {},
+        })).rejects.toThrow(ActivepiecesError)
+    })
+
+    it('still fails on any other resume error, so a real fault is never swallowed', async () => {
+        mockGetFlowRun.mockResolvedValue({ id: 'run-1' })
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1' })
+        mockResumeFromWaitpoint.mockRejectedValueOnce(new Error('lock timed out'))
+
+        await expect(agentRpcHandlers(noopLogger as never).resumeFlowStep({
+            conversationId: 'conv-1', flowRunId: 'run-1', waitpointId: 'wp-1', output: {},
+        })).rejects.toThrow('lock timed out')
+    })
+
     it('sends an empty queryParams, so this path can never approve anything', async () => {
         await resume({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-1' })
 
@@ -539,9 +762,10 @@ describe('agentRpcHandlers.resumeFlowStep — only a flow-step run may release a
         expect(mockResumeFromWaitpoint).not.toHaveBeenCalled()
     })
 
-    it('refuses when the conversation does not exist', async () => {
-        await expect(resume(null)).rejects.toThrow()
+    it('does not fail the job when the conversation was deleted with its agent, and resumes nothing', async () => {
+        await expect(resume(null)).resolves.toBeUndefined()
 
+        expect(mockGetFlowRun).not.toHaveBeenCalled()
         expect(mockResumeFromWaitpoint).not.toHaveBeenCalled()
     })
 
@@ -558,7 +782,6 @@ describe('agentRpcHandlers.executeKnowledgeBaseTool — only a flow-step run may
         mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1' })
         mockKbSearch.mockClear().mockResolvedValue([])
         mockFindOneBy.mockResolvedValue(conversation)
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
         return agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({
             conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything',
         })
@@ -586,18 +809,196 @@ describe('agentRpcHandlers.executeKnowledgeBaseTool — only a flow-step run may
     })
 })
 
+describe('agentRpcHandlers.executeKnowledgeBaseTool — the embedding model changed', () => {
+    it('searches only the current model\'s chunks and queues the re-embed when some are stale', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear().mockResolvedValue([])
+        mockHasStaleChunks.mockResolvedValueOnce(true)
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(mockEnqueueReembed).toHaveBeenCalledWith({ platformId: 'plat-1' })
+        expect(mockKbSearch).toHaveBeenCalledWith(expect.objectContaining({ embeddedWith: 'key-1:model-1' }))
+    })
+
+    it('tells the model the file is being re-indexed instead of searching old vectors', async () => {
+        mockKbSearch.mockClear()
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('re-indexed')
+        expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+})
+
+describe('agentRpcHandlers.executeKnowledgeBaseTool — no embedding model is set up', () => {
+    it('tells the model to say search is not set up instead of throwing for an indexed file', async () => {
+        mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1', displayName: 'Employee Handbook' })
+        mockKbSearch.mockClear()
+        mockEmbeddingModelFor.mockRejectedValueOnce(new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'KNOWLEDGE_BASE_NEEDS_AI_PROVIDER' } }))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        const response = await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })
+
+        expect(JSON.stringify(response.result)).toContain('no embedding model is set up')
+        expect(JSON.stringify(response.result)).toContain('Employee Handbook')
+        expect(mockKbSearch).not.toHaveBeenCalled()
+    })
+
+    it('still throws when the embedding model fails for another reason', async () => {
+        mockEmbeddingModelFor.mockRejectedValueOnce(new Error('provider is down'))
+        mockIndexStateOf.mockResolvedValueOnce('REINDEXING')
+        mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
+
+        await expect(agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({ conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything' })).rejects.toThrow('provider is down')
+    })
+})
+
 describe('agentRpcHandlers.executeKnowledgeBaseTool — an oversized embedding is truncated to what the knowledge base stores', () => {
     it('searches with a vector cut to the stored size rather than the provider\'s own', async () => {
         mockEmbed.mockResolvedValueOnce({ embedding: new Array(1536).fill(0.1) })
         mockGetFileOrThrow.mockClear().mockResolvedValue({ id: 'kb-1' })
         mockKbSearch.mockClear().mockResolvedValue([])
         mockFindOneBy.mockResolvedValue({ id: 'conv-1', source: 'FLOW_STEP', projectId: 'proj-own', platformId: 'plat-1' })
-        const { agentRpcHandlers } = await import('../../../../../src/app/ee/agent/agent-rpc-handlers')
 
         await agentRpcHandlers(noopLogger as never).executeKnowledgeBaseTool({
             conversationId: 'conv-1', toolName: 'search_kb', knowledgeBaseFileId: 'kb-1', query: 'anything',
         })
 
         expect(mockKbSearch).toHaveBeenCalledWith(expect.objectContaining({ queryEmbedding: expect.objectContaining({ length: 768 }) }))
+    })
+})
+
+describe('agentRpcHandlers.executePieceTool — which account a configured action runs as', () => {
+    const AGENT_CHAT = { id: 'conv-1', source: 'AGENT', projectId: 'proj-1', platformId: 'plat-1', userId: 'user-1' }
+    const PINNED = 'conn-author-pinned'
+
+    async function run({ pinnedExists, pinnedAuth = PINNED }: { pinnedExists: boolean, pinnedAuth?: string }) {
+        mockResolveInput.mockClear()
+        mockGetOneWithoutValue.mockClear()
+        mockFindOne.mockResolvedValue(AGENT_CHAT)
+        mockGetOneWithoutValue.mockResolvedValue(pinnedExists ? { id: 'ac-1', externalId: PINNED, displayName: 'Sales Inbox' } : null)
+        const response = await agentRpcHandlers(noopLogger as never).executePieceTool({
+            conversationId: 'conv-1',
+            toolName: 'gmail-send_email',
+            instruction: 'email the summary',
+            piece: { pieceName: '@activepieces/piece-gmail', pieceVersion: '0.1.0', actionName: 'send_email', predefinedInput: { auth: pinnedAuth, fields: {} } },
+        })
+        return { call: mockResolveInput.mock.calls[0][0], response, lookup: mockGetOneWithoutValue.mock.calls[0]?.[0] }
+    }
+
+    it('hands the pinned account to dynamic property resolution, so a dropdown has one to list options with', async () => {
+        const { call } = await run({ pinnedExists: true })
+
+        expect(call.connectionExternalId).toBe(PINNED)
+    })
+
+    it('looks the account up inside the conversation project only', async () => {
+        const { lookup } = await run({ pinnedExists: true })
+
+        expect(lookup).toMatchObject({ projectId: 'proj-1', platformId: 'plat-1', externalId: PINNED })
+    })
+
+    it('still runs as the pinned account when it cannot be named, rather than picking another one', async () => {
+        const { call, response } = await run({ pinnedExists: false })
+
+        expect(call.connectionExternalId).toBe(PINNED)
+        expect(response.connectionLabel).toBeUndefined()
+    })
+
+    it('asks for no account when the author pinned none', async () => {
+        const { call } = await run({ pinnedExists: false, pinnedAuth: '' })
+
+        expect(call.connectionExternalId).toBeUndefined()
+    })
+})
+
+describe('agentRpcHandlers.saveAgentMessages: a failed turn leaves a visible reply', () => {
+    beforeEach(() => {
+        mockSet.mockClear()
+        mockSetParameters.mockClear()
+        mockAndWhere.mockClear()
+        mockFindOneBy.mockReset()
+    })
+
+    it('appends the failure and restores a user message that never got stored, in the transcript and the model context', async () => {
+        mockFindOneBy.mockResolvedValue({ messages: [], uiMessages: [] })
+
+        await agentRpcHandlers(noopLogger as never).saveAgentMessages({
+            conversationId: 'conv-1', runId: 'run-1', messages: [], uiMessages: [],
+            failure: { message: 'provider is down', userMessage: 'Do my hiring' },
+        } as never)
+
+        const updates = mockSet.mock.calls[0][0]
+        const params = mockSetParameters.mock.calls[0][0]
+        expect(updates.status).toBe('ERROR')
+        expect(typeof updates.uiMessages).toBe('function')
+        expect(typeof updates.messages).toBe('function')
+        expect(JSON.parse(params.failureUiMessages)).toEqual([
+            { role: 'user', parts: [{ type: 'text', text: 'Do my hiring' }] },
+            { role: 'assistant', parts: [{ type: 'text', text: 'provider is down' }] },
+        ])
+        expect(JSON.parse(params.failureModelMessages)).toEqual([{ role: 'user', content: 'Do my hiring' }])
+    })
+
+    it('appends only the failure reply when the user message is already the last stored one', async () => {
+        const storedUser = { role: 'user', parts: [{ type: 'text', text: 'Do my hiring' }] }
+        mockFindOneBy.mockResolvedValue({ messages: [{ role: 'user' }], uiMessages: [storedUser] })
+
+        await agentRpcHandlers(noopLogger as never).saveAgentMessages({
+            conversationId: 'conv-1', runId: 'run-1', messages: [], uiMessages: [],
+            failure: { message: 'boom', userMessage: 'Do my hiring' },
+        } as never)
+
+        expect(mockSet.mock.calls[0][0].messages).toBeUndefined()
+        expect(JSON.parse(mockSetParameters.mock.calls[0][0].failureUiMessages)).toEqual([
+            { role: 'assistant', parts: [{ type: 'text', text: 'boom' }] },
+        ])
+    })
+
+    it('only saves progress while the turn is still streaming, so a late progress save cannot wipe the failure reply', async () => {
+        await agentRpcHandlers(noopLogger as never).updateAgentProgress({
+            conversationId: 'conv-1', runId: 'run-1', uiMessages: [],
+        } as never)
+
+        expect(mockAndWhere).toHaveBeenCalledWith({ streamingStatus: 'STREAMING' })
+    })
+})
+
+describe('agentRpcHandlers.executeAgentTool — an admin write the card can\'t show is declined, never left waiting', () => {
+    const approvalGate = agentApprovalGateMock as Record<string, unknown>
+    const storePendingGate = vi.fn()
+    const resolveGate = vi.fn()
+
+    beforeEach(() => {
+        storePendingGate.mockClear()
+        resolveGate.mockClear()
+        Object.assign(approvalGate, { storePendingGate, resolveGate })
+    })
+
+    async function storeGate(gate: Record<string, unknown>): Promise<unknown> {
+        return agentRpcHandlers(noopLogger as never).executeAgentTool({
+            toolName: '__store_pending_gate',
+            toolInput: { conversationId: 'conv-1', gateId: 'gate-1', displayName: 'Change settings', toolInput: { method: 'POST', path: '/v1/platforms/plat-1' }, ...gate },
+            platformId: 'plat-1',
+            userId: 'user-1',
+            source: 'CHAT' as never,
+        })
+    }
+
+    it('declines an admin write that comes without a summary (a worker older than the web)', async () => {
+        await storeGate({ toolName: 'ap_platform_write' })
+        expect(resolveGate).toHaveBeenCalledWith(expect.objectContaining({ gateId: 'gate-1', approved: false }))
+        expect(storePendingGate).not.toHaveBeenCalled()
+    })
+
+    it('stores other gates and waits for the user', async () => {
+        await storeGate({ toolName: 'ap_delete_flow' })
+        expect(storePendingGate).toHaveBeenCalled()
+        expect(resolveGate).not.toHaveBeenCalled()
     })
 })

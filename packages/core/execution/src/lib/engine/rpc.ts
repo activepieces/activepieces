@@ -3,6 +3,7 @@ import { ActivepiecesError, isObject, spreadIfNotUndefined, toError } from '@act
 const RPC_EVENT = 'rpc'
 const NOTIFY_EVENT = 'rpc-notify'
 const AP_ERROR_PROP = 'apError'
+const SOCKET_DISCONNECTED_MESSAGE = 'socket has been disconnected'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Contract = Record<string, (input: any) => any>
 
@@ -37,7 +38,7 @@ export function createRpcClient<T extends Contract>(
                     if (error instanceof Error && error.message.startsWith('RPC [')) {
                         throw error
                     }
-                    throw new Error(`RPC [${method}] failed (timeout: ${timeoutMs}ms): ${toError(error).message}`)
+                    throw new RpcTimeoutError({ method, timeoutMs, cause: error })
                 }
             }
         },
@@ -97,12 +98,30 @@ export function apErrorOf(error: unknown): RpcApError | undefined {
     if (!isObject(source) || typeof source['code'] !== 'string') {
         return undefined
     }
-    const entityType = (isObject(source['params']) ? source['params'] : source)['entityType']
-    return { code: source['code'], ...spreadIfNotUndefined('entityType', typeof entityType === 'string' ? entityType : undefined) }
+    const params = isObject(source['params']) ? source['params'] : source
+    const entityType = params['entityType']
+    const message = params['message']
+    return {
+        code: source['code'],
+        ...spreadIfNotUndefined('entityType', typeof entityType === 'string' ? entityType : undefined),
+        ...spreadIfNotUndefined('message', typeof message === 'string' ? message : undefined),
+    }
 }
 
 function isRpcErrorEnvelope(value: unknown): value is { __rpcError: string, __rpcApError?: unknown } {
     return isObject(value) && '__rpcError' in value
+}
+
+export class RpcTimeoutError extends Error {
+    readonly method: string
+    readonly timeoutMs: number
+    readonly disconnected: boolean
+    constructor({ method, timeoutMs, cause }: { method: string, timeoutMs: number, cause: unknown }) {
+        super(`RPC [${method}] failed (timeout: ${timeoutMs}ms): ${toError(cause).message}`)
+        this.method = method
+        this.timeoutMs = timeoutMs
+        this.disconnected = toError(cause).message === SOCKET_DISCONNECTED_MESSAGE
+    }
 }
 
 export type RpcTimeout = number | ((method: string) => number)
@@ -110,6 +129,7 @@ export type RpcTimeout = number | ((method: string) => number)
 export type RpcApError = {
     code: string
     entityType?: string
+    message?: string
 }
 
 type RpcLog = {

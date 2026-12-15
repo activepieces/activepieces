@@ -15,21 +15,29 @@ import { useKnowledgeBaseToolDialogStore } from '../stores/knowledge-base-tools'
 
 type AddKnowledgeBaseDropdownProps = {
   disabled?: boolean;
+  children?: React.ReactNode;
 };
 
 export const AddKnowledgeBaseDropdown = ({
   disabled,
+  children,
 }: AddKnowledgeBaseDropdownProps) => {
   const [open, setOpen] = useState(false);
   const { setShowAddKbDialog } = useKnowledgeBaseToolDialogStore();
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger disabled={disabled} asChild>
-        <Button variant="outline" size="sm">
-          <Plus className="size-4 mr-2" />
-          {t('Add')}
-        </Button>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        asChild
+        data-testid="agent-knowledge-base-add"
+      >
+        {children ?? (
+          <Button variant="outline" size="sm">
+            <Plus className="size-4 mr-2" />
+            {t('Add')}
+          </Button>
+        )}
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start">

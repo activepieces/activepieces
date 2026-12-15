@@ -1,8 +1,7 @@
-import { hubspotAuth } from '../auth';
+import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
 import {
 	createAction,
 	DropdownOption,
-	PiecePropValueSchema,
 	Property,
 } from '@activepieces/pieces-framework';
 import { Client } from '@hubspot/api-client';
@@ -17,6 +16,22 @@ export const uploadFileAction = createAction({
 	audience: 'both',
 	aiMetadata: { description: 'Upload a file into a chosen folder in the HubSpot File Manager with a given name and access level. Each call uploads a new file rather than replacing an existing one, so it is not idempotent.', idempotent: false },
 	outputSchema: uploadFileOutputSchema,
+	propertyGroups: [
+		{
+			key: 'file',
+			display: 'section',
+			label: 'File',
+			icon: 'paperclip',
+			props: ['file', 'fileName'],
+		},
+		{
+			key: 'destination',
+			display: 'section',
+			label: 'Save To',
+			icon: 'inbox',
+			props: ['folderId', 'accessLevel'],
+		},
+	],
 	props: {
 		folderId: Property.Dropdown({
 			auth: hubspotAuth,
@@ -32,8 +47,8 @@ export const uploadFileAction = createAction({
 					};
 				}
 
-				const authValue = auth as PiecePropValueSchema<typeof hubspotAuth>;
-				const client = new Client({ accessToken: authValue.access_token });
+				const authValue = auth as HubspotAuthValue;
+				const client = new Client({ accessToken: getHubspotAccessToken(authValue) });
 
 				const limit = 100;
 				const options: DropdownOption<string>[] = [];
@@ -64,23 +79,25 @@ export const uploadFileAction = createAction({
 		}),
 		fileName: Property.ShortText({
 			displayName: 'File Name',
+			placeholder: 'report.pdf',
 			required: true,
 		}),
 		accessLevel: Property.StaticDropdown({
 			displayName: 'Access Level',
+			description: 'Indexable files can appear in search engine results.',
 			required: true,
 			options: {
 				disabled: false,
 				options: [
 					{
 						value: 'PUBLIC_INDEXABLE',
-						label: 'PUBLIC_INDEXABLE',
+						label: 'Public and indexable',
 					},
 					{
 						value: 'PUBLIC_NOT_INDEXABLE',
-						label: 'PUBLIC_NOT_INDEXABLE',
+						label: 'Public but not indexable',
 					},
-					{ label: 'PRIVATE', value: 'PRIVATE' },
+					{ label: 'Private', value: 'PRIVATE' },
 				],
 			},
 		}),
@@ -91,7 +108,7 @@ export const uploadFileAction = createAction({
 	},
 	async run(context) {
 		const { accessLevel, fileName, folderId, file } = context.propsValue;
-		const client = new Client({ accessToken: context.auth.access_token });
+		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
 
 		const response = await client.files.filesApi.upload(
 			{

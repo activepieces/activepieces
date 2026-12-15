@@ -1,13 +1,18 @@
-import { isNil } from '@activepieces/core-utils';
+import { isNil, parseToJsonIfPossible } from '@activepieces/core-utils';
 import {
   PieceProperty,
   PiecePropertyMap,
   PropertyType,
 } from '@activepieces/pieces-framework';
-import { PropertySettings } from '@activepieces/shared';
+import {
+  AgentPieceProps,
+  AI_PIECE_NAME,
+  PropertySettings,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ControllerRenderProps, UseFormReturn } from 'react-hook-form';
 
+import { AgentModelField } from '@/app/builder/step-settings/agent-settings/agent-model-field';
 import { SecretInput } from '@/app/connections/secret-input';
 import { ColorPicker } from '@/components/custom/color-picker';
 import { DictionaryInput } from '@/components/custom/dictionary-input';
@@ -30,7 +35,10 @@ import { DynamicProperties } from './dynamic-piece-property';
 import { NumberStepper } from './number-stepper';
 import { RichTextProperty } from './rich-text-property';
 import { StaticDropdownCards } from './static-dropdown-cards';
-import { TextInputWithMentions } from './text-input-with-mentions';
+import {
+  FormFieldMentionInput,
+  TextInputWithMentions,
+} from './text-input-with-mentions';
 
 export const selectGenericFormComponentForProperty = ({
   field,
@@ -71,6 +79,38 @@ export const selectGenericFormComponentForProperty = ({
         </AutoFormFieldWrapper>
       );
     case PropertyType.OBJECT:
+      if (
+        dynamicPropsInfo?.pieceName === AI_PIECE_NAME &&
+        propertyName === AgentPieceProps.AI_PROVIDER_MODEL
+      ) {
+        const modelField = (
+          <AgentModelField
+            value={field.value}
+            onChange={field.onChange}
+            pieceVersion={dynamicPropsInfo.pieceVersion}
+            actionName={dynamicPropsInfo.actionOrTriggerName}
+            disabled={disabled}
+            hideHeading={allowDynamicValues}
+          />
+        );
+        if (!allowDynamicValues) {
+          return modelField;
+        }
+        return (
+          <AutoFormFieldWrapper
+            property={property}
+            propertyName={propertyName}
+            field={field}
+            hideLabel={hideLabel}
+            inputName={inputName}
+            disabled={disabled}
+            allowDynamicValues={allowDynamicValues}
+            dynamicInputModeToggled={dynamicInputModeToggled}
+          >
+            {modelField}
+          </AutoFormFieldWrapper>
+        );
+      }
       return (
         <AutoFormFieldWrapper
           property={property}
@@ -94,6 +134,7 @@ export const selectGenericFormComponentForProperty = ({
                       initialValue={value}
                       disabled={disabled}
                       onChange={onChange}
+                      ariaLabel={t('Value')}
                     />
                   )
                 : undefined
@@ -117,7 +158,7 @@ export const selectGenericFormComponentForProperty = ({
           <FormControl>
             <Switch
               id={propertyName}
-              checked={field.value}
+              checked={parseToJsonIfPossible(field.value) === true}
               disabled={disabled}
               onCheckedChange={field.onChange}
             />
@@ -292,20 +333,23 @@ export const selectGenericFormComponentForProperty = ({
           dynamicInputModeToggled={dynamicInputModeToggled}
         >
           {useMentionTextInput ? (
-            <TextInputWithMentions
+            <FormFieldMentionInput
               disabled={disabled}
               initialValue={field.value}
               onChange={field.onChange}
               enableMarkdown={enableMarkdownForInputWithMention}
-            ></TextInputWithMentions>
+              ariaLabel={property.displayName}
+            ></FormFieldMentionInput>
           ) : (
-            <SecretInput
-              ref={field.ref}
-              value={field.value}
-              onChange={field.onChange}
-              disabled={disabled}
-              type="text"
-            ></SecretInput>
+            <FormControl>
+              <SecretInput
+                ref={field.ref}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={disabled}
+                type="text"
+              ></SecretInput>
+            </FormControl>
           )}
         </AutoFormFieldWrapper>
       );
@@ -348,7 +392,7 @@ export const selectGenericFormComponentForProperty = ({
           dynamicInputModeToggled={dynamicInputModeToggled}
         >
           {useMentionTextInput ? (
-            <TextInputWithMentions
+            <FormFieldMentionInput
               disabled={disabled}
               initialValue={field.value}
               onChange={field.onChange}
@@ -356,20 +400,30 @@ export const selectGenericFormComponentForProperty = ({
                 'placeholder' in property ? property.placeholder : undefined
               }
               enableMarkdown={enableMarkdownForInputWithMention}
-            ></TextInputWithMentions>
+              ariaLabel={property.displayName}
+              minHeightClassName={
+                property.type === PropertyType.LONG_TEXT
+                  ? 'min-h-20'
+                  : undefined
+              }
+            ></FormFieldMentionInput>
           ) : (
-            <SecretInput
-              ref={field.ref}
-              value={field.value}
-              onChange={field.onChange}
-              disabled={disabled}
-              placeholder={
-                'placeholder' in property ? property.placeholder : undefined
-              }
-              type={
-                property.type === PropertyType.SECRET_TEXT ? 'password' : 'text'
-              }
-            ></SecretInput>
+            <FormControl>
+              <SecretInput
+                ref={field.ref}
+                value={field.value}
+                onChange={field.onChange}
+                disabled={disabled}
+                placeholder={
+                  'placeholder' in property ? property.placeholder : undefined
+                }
+                type={
+                  property.type === PropertyType.SECRET_TEXT
+                    ? 'password'
+                    : 'text'
+                }
+              ></SecretInput>
+            </FormControl>
           )}
         </AutoFormFieldWrapper>
       );

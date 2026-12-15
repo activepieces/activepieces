@@ -1,14 +1,15 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 
 const WEBHOOK_TRIGGER_KEY = 'zendesk_suspended_ticket_webhook';
 
@@ -30,15 +31,20 @@ export const newSuspendedTicket = createTrigger({
   name: 'new_suspended_ticket',
   classification: 'READ',
   displayName: 'New Suspended Ticket',
-  description: 'Fires when a ticket is suspended. Requires a Zendesk Trigger with Notify active webhook. Suspended tickets auto-delete after 14 days.',
+  description: 'Fires when a ticket is suspended.',
   aiMetadata: {
     description: 'Fires when a ticket transitions to suspended status in Zendesk, delivered via a registered webhook. Represents a ticket flagged as suspended (which auto-deletes after 14 days); can optionally be scoped to a single organization ID. Requires a Zendesk Trigger configured to notify the active webhook.',
   },
   auth: zendeskAuth,
   props: {
+    setup: Property.MarkDown({
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket should start this flow. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces Suspended Ticket Webhook**, and send a JSON body with a `ticket` object holding `status` from `ticket.status`, and `organization_id` from `ticket.organization.id` to use the Organization ID filter.",
+      variant: MarkdownVariant.INFO,
+    }),
     organization_filter: Property.ShortText({
-      displayName: 'Organization ID Filter (Optional)',
-      description: 'Only trigger for tickets from this organization ID. Leave empty for all organizations.',
+      displayName: 'Organization ID',
+      description: 'Only tickets from this organization. Empty: all.',
+      placeholder: '360001234567',
       required: false,
     }),
   },
@@ -112,16 +118,12 @@ export const newSuspendedTicket = createTrigger({
       const response = await httpClient.sendRequest<{
         webhook: { id: string };
       }>({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks`,
+        url: `${getZendeskBaseUrl(authentication)}/webhooks`,
         method: HttpMethod.POST,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           webhook: {
             name: `Activepieces Suspended Ticket Webhook - ${Date.now()}`,
@@ -147,13 +149,9 @@ export const newSuspendedTicket = createTrigger({
     if (webhookId) {
       try {
         await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks/${webhookId}`,
+          url: `${getZendeskBaseUrl(authentication)}/webhooks/${webhookId}`,
           method: HttpMethod.DELETE,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
       } catch (error) {
         console.warn(`Warning: Failed to delete webhook ${webhookId}:`, (error as Error).message);

@@ -17,7 +17,6 @@ export const healthMetricsQueries = {
       ],
       queryFn: () => healthMetricsApi.getRunMetrics(range),
       enabled,
-      meta: { showErrorDialog: true, loadSubsetOptions: {} },
     });
   },
   useQueueMetrics: (
@@ -32,7 +31,10 @@ export const healthMetricsQueries = {
       ],
       queryFn: () => healthMetricsApi.getQueueMetrics(range),
       enabled,
-      refetchInterval: LIVE_REFETCH_INTERVAL_MS,
+      refetchInterval: (query) =>
+        query.state.status === 'error' && query.state.data === undefined
+          ? false
+          : LIVE_REFETCH_INTERVAL_MS,
     });
   },
   useHealthHistory: (enabled = true) => {

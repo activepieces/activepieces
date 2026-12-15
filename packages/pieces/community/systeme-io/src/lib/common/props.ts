@@ -1,6 +1,7 @@
 import { Property } from '@activepieces/pieces-framework';
 import { systemeIoCommon } from './client';
 import { systemeIoAuth } from './auth';
+import { contactDropdownOptions, contactLabel } from './dropdowns';
 
 export const systemeIoProps = {
   contactDropdown: Property.Dropdown({
@@ -174,11 +175,12 @@ export const systemeIoProps = {
 
   contactIdDropdown: Property.Dropdown({
     auth: systemeIoAuth,
-    displayName: 'Contact ID',
-    description: 'Select a contact by ID',
+    displayName: 'Contact',
+    description: 'Type a name, a full email address or a contact ID to search.',
     required: true,
     refreshers: [],
-    options: async ({ auth }) => {
+    refreshOnSearch: true,
+    options: async ({ auth }, ctx) => {
       if (!auth) {
         return {
           disabled: true,
@@ -186,46 +188,11 @@ export const systemeIoProps = {
           options: [],
         };
       }
-
-      try {
-        const response = await systemeIoCommon.getContacts({
-          auth: auth.secret_text,
-          limit: 100,
-        });
-
-        let contacts: any[] = [];
-        if (Array.isArray(response)) {
-          contacts = response;
-        } else if (response && typeof response === 'object' && response !== null) {
-          const responseAny = response as any;
-          if (responseAny.items && Array.isArray(responseAny.items)) {
-            contacts = responseAny.items;
-          }
-        }
-
-        if (contacts.length > 0) {
-          return {
-            disabled: false,
-            options: contacts.map((contact: any) => ({
-              label: `ID: ${contact.id} - ${contact.first_name || ''} ${contact.last_name || ''} (${contact.email})`.trim(),
-              value: contact.id,
-            })),
-          };
-        }
-
-        return {
-          disabled: true,
-          placeholder: 'No contacts found',
-          options: [],
-        };
-      } catch (error) {
-        console.error('Error fetching contacts:', error);
-        return {
-          disabled: true,
-          placeholder: 'Error loading contacts',
-          options: [],
-        };
-      }
+      return contactDropdownOptions({
+        apiKey: auth.secret_text,
+        searchValue: ctx?.searchValue,
+        label: (contact) => contactLabel(contact),
+      });
     },
   }),
 
@@ -287,17 +254,17 @@ export const systemeIoProps = {
 
   contactFields: Property.Array({
     displayName: 'Custom Contact Fields',
-    description: 'Add custom contact field values (e.g., country, company, etc.)',
+    description: 'Fields not listed above, set by their slug.',
     required: false,
     properties: {
       field: Property.ShortText({
         displayName: 'Field Slug',
-        description: 'Enter the field slug (e.g., country, company, custom1)',
+        placeholder: 'country',
         required: true,
       }),
       value: Property.ShortText({
         displayName: 'Value',
-        description: 'Enter the field value',
+        placeholder: 'Germany',
         required: false,
       }),
     },

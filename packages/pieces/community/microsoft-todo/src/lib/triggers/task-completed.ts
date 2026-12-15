@@ -1,6 +1,7 @@
-import { OAuth2PropertyValue, Property, TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { OAuth2PropertyValue, Property, TriggerStrategy, WebhookHandshakeStrategy, createTrigger } from '@activepieces/pieces-framework';
 import { getTaskListsDropdown, createTodoClient } from '../common';
 import { microsoftToDoAuth } from '../auth';
+import { taskCompletedOutputSchema } from '../output-schemas';
 import dayjs from 'dayjs';
 import { TodoTask } from '@microsoft/microsoft-graph-types';
 
@@ -19,7 +20,7 @@ export const taskCompletedTrigger = createTrigger({
     name: 'task_completed',
     classification: 'READ',
     displayName: 'Task Completed',
-    description: 'Triggers when a task is completed in a specific list.',
+    description: 'Triggers when a task in the list is marked completed.',
     aiMetadata: {
         description: 'Fires when a task in the selected Microsoft To Do task list is marked completed. Backed by a Microsoft Graph change-notification webhook on the list; each event represents one task whose status became completed.',
     },
@@ -27,7 +28,7 @@ export const taskCompletedTrigger = createTrigger({
         task_list_id: Property.Dropdown({
    auth: microsoftToDoAuth,
             displayName: 'Task List',
-            description: 'The list to watch for completed tasks.',
+            description: 'The list to watch.',
             required: true,
             refreshers: [],
             options: async ({ auth }) => {
@@ -39,7 +40,19 @@ export const taskCompletedTrigger = createTrigger({
             },
         }),
     },
+    outputSchema: taskCompletedOutputSchema,
     type: TriggerStrategy.WEBHOOK,
+    handshakeConfiguration: {
+        strategy: WebhookHandshakeStrategy.QUERY_PRESENT,
+        paramName: 'validationToken',
+    },
+    async onHandshake(context) {
+        return {
+            status: 200,
+            body: context.payload.queryParams['validationToken'],
+            headers: { 'Content-Type': 'text/plain' },
+        };
+    },
     sampleData: {
         '@odata.etag': 'W/"vVwdQvxCiE6779iYhchMrAAGgwrltg=="',
         importance: 'normal',

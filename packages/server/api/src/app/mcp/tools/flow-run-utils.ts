@@ -1,4 +1,5 @@
-import { FlowId, formatPieceError, isNil, isObject, ProjectId, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
+import { FlowId, formatPieceError, isNil, isObject, omit, ProjectId, spreadIfDefined, tryCatch, tryCatchSync, tryParseFriendlyPieceError, UserId } from '@activepieces/core-utils'
+import { piecePropertiesUtils } from '@activepieces/pieces-framework'
 import { largeResultUtils, MAX_TOOL_RESULT_BYTES } from '@activepieces/server-utils'
 import { CodeAction, createKeyForFormInput, FlowActionType, FlowOperationType, FlowRun, FlowRunStatus, flowStructureUtil, FlowTriggerType, isFlowRunStateTerminal, McpToolResult, PieceAction, RunEnvironment, SampleDataFileType, Step, StepOutputStatus, UpdateActionRequest } from '@activepieces/shared'
 import dayjs from 'dayjs'
@@ -19,11 +20,6 @@ const MAX_WAIT_MS = 120_000
 // The actionable part of an API error (which field, what format, allowed values) often lands past
 // 300 chars, so the agent never saw it. Keep the head but allow enough to carry the real guidance.
 const ERROR_SUMMARY_MAX_LENGTH = 900
-
-type PieceActionRunResult = {
-    text: string
-    errorSummary?: string
-}
 
 export async function executeFlowTest({ flowId, projectId, userId, stepName, triggerTestData, log }: {
     flowId: FlowId
@@ -129,7 +125,7 @@ export async function executePieceActionRun({
     actionName,
     input,
     connectionExternalId,
-    offload,
+    fullOutput,
     log,
 }: {
     projectId: string
@@ -138,11 +134,11 @@ export async function executePieceActionRun({
     actionName: string
     input?: Record<string, unknown>
     connectionExternalId?: string
-    offload?: ActionRunOffload
+    fullOutput?: boolean
     log: FastifyBaseLogger
 }): Promise<McpToolResult> {
-    const { auth: inlineAuth, ...inputWithoutAuth } = input ?? {}
-    const effectiveExternalId = connectionExternalId ?? (typeof inlineAuth === 'string' ? inlineAuth : undefined)
+    const inputWithoutAuth = omit(input ?? {}, ['auth'])
+    const effectiveExternalId = mcpUtils.resolveConnectionExternalId({ connectionExternalId, input })
 
     const authError = mcpUtils.validateAuth(effectiveExternalId)
     if (authError) {
@@ -159,6 +155,7 @@ export async function executePieceActionRun({
         componentName: actionName,
         componentType: 'action',
         projectId,
+        ...spreadIfDefined('version', pieceVersion),
         log,
     })
     if ('error' in lookup && lookup.error) {
@@ -178,7 +175,7 @@ export async function executePieceActionRun({
 
     // Empty-able container props (OBJECT/ARRAY) like custom_api_call's required headers/queryParams
     // mean "none" when omitted — fill them so a first-shot call isn't bounced for an empty bag.
-    const coercedInput = mcpUtils.coerceEmptyContainerInputs({ props: action.props, input: resolvedInput })
+    const coercedInput = piecePropertiesUtils.coerceInput({ props: action.props, input: mcpUtils.coerceEmptyContainerInputs({ props: action.props, input: resolvedInput }) })
 
     const diagnosis = mcpUtils.diagnosePieceProps({
         props: action.props,
@@ -188,10 +185,10 @@ export async function executePieceActionRun({
         componentType: 'action',
     })
     if (diagnosis.unknownKeys.length > 0) {
-        return { content: [{ type: 'text', text: `❌ ${diagnosis.parts.join(' ')}` }] }
+        return { content: [{ type: 'text', text: `❌ ${diagnosis.parts.join(' ')}` }], isError: true }
     }
     if (diagnosis.missing.length > 0 || diagnosis.invalidEnums.length > 0) {
-        return { content: [{ type: 'text', text: `❌ Cannot run action: ${diagnosis.parts.join(' ')}` }] }
+        return { content: [{ type: 'text', text: `❌ Cannot run action: ${diagnosis.parts.join(' ')}` }], isError: true }
     }
 
     const { data: project, error: projectError } = await tryCatch(
@@ -201,11 +198,9 @@ export async function executePieceActionRun({
         return mcpUtils.mcpToolError('Failed to load project', projectError)
     }
 
-    const resolvedPieceVersion = pieceVersion ?? piece.version
-
     const pieceSettings: Record<string, unknown> = {
         pieceName: resolvedPieceName,
-        pieceVersion: resolvedPieceVersion,
+        pieceVersion: piece.version,
         actionName: action.name,
         input: coercedInput,
         propertySettings: {},
@@ -224,7 +219,7 @@ export async function executePieceActionRun({
         const message = parsedAction.success
             ? 'expected a piece action'
             : parsedAction.error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join('; ')
-        return { content: [{ type: 'text', text: `❌ Invalid action configuration: ${message}` }] }
+        return { content: [{ type: 'text', text: `❌ Invalid action configuration: ${message}` }], isError: true }
     }
     const step: PieceAction = { ...parsedAction.data, lastUpdatedDate: dayjs().toISOString() }
 
@@ -245,6 +240,7 @@ export async function executePieceActionRun({
                 text: `⏳ ${action.displayName} never started — nothing ran and nothing was written. Run ID: ${actionRun.id}. Safe to retry as-is.`,
             }],
             structuredContent: { errorSummary: 'The action never started, so nothing ran.' },
+            isError: true,
         }
     }
 
@@ -254,7 +250,8 @@ export async function executePieceActionRun({
                 type: 'text',
                 text: `⏳ ${action.displayName} timed out before it finished. Run ID: ${actionRun.id}. It may have partially completed, so do not re-run it blindly — check the app for a write from this attempt first, or ask the user.`,
             }],
-            structuredContent: { errorSummary: 'The action timed out before it finished and may have partially completed.' },
+            structuredContent: { errorSummary: 'The action timed out before it finished and may have partially completed.', runId: actionRun.id },
+            isError: true,
         }
     }
 
@@ -264,22 +261,12 @@ export async function executePieceActionRun({
                 type: 'text',
                 text: `❌ ${action.displayName} failed with INTERNAL_ERROR — the engine crashed while loading or executing the piece. Run ID: ${actionRun.id}.`,
             }],
-            structuredContent: { errorSummary: 'The step couldn’t start — something went wrong loading it.' },
+            structuredContent: { errorSummary: 'The step couldn\'t start — something went wrong loading it.', ...(actionRun.neverStarted ? {} : { runId: actionRun.id }) },
+            isError: true,
         }
     }
 
-    if (offload !== undefined) {
-        const offloaded = await maybeOffloadLargeResult({ outcome: actionRun, actionName: action.name, displayName: action.displayName, offload })
-        if (offloaded !== null) {
-            return offloaded
-        }
-    }
-
-    const formatted = formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name })
-    return {
-        content: [{ type: 'text', text: formatted.text }],
-        ...(formatted.errorSummary !== undefined ? { structuredContent: { errorSummary: formatted.errorSummary } } : {}),
-    }
+    return formatPieceActionRunResult({ outcome: actionRun, runId: actionRun.id, displayName: action.displayName, actionName: action.name, fullOutput })
 }
 
 export async function executeCodeActionRun({
@@ -422,45 +409,12 @@ function slimCustomApiCallOutput(output: unknown): { payload: unknown, statusNot
     return { payload: output.body, statusNote: ok ? '' : ` (HTTP ${output.status})` }
 }
 
-// A large successful result (e.g. a 1.4MB Attio query) is offloaded to a file via the caller's
-// handler, which returns a compact preview + fileId in place of the blob. Returns null to fall
-// through to normal formatting (result small, empty, failed, or persistence declined/failed).
-async function maybeOffloadLargeResult({ outcome, actionName, displayName, offload }: {
-    outcome: ActionRunResult
-    actionName: string
-    displayName: string
-    offload: ActionRunOffload
-}): Promise<McpToolResult | null> {
-    if (outcome.status !== FlowRunStatus.SUCCEEDED) {
-        return null
-    }
-    const { payload, statusNote } = actionName === 'custom_api_call'
-        ? slimCustomApiCallOutput(outcome.output)
-        : { payload: outcome.output, statusNote: '' }
-    if (payload === undefined || looksEmpty(payload)) {
-        return null
-    }
-    const { data: serialized } = tryCatchSync(() => JSON.stringify(payload))
-    if (isNil(serialized)) {
-        return null
-    }
-    const byteSize = Buffer.byteLength(serialized, 'utf8')
-    if (byteSize <= offload.thresholdBytes) {
-        return null
-    }
-    const { data: text, error } = await tryCatch(() => offload.handle({ payload, byteSize, label: displayName, statusNote }))
-    if (error || isNil(text)) {
-        return null
-    }
-    return { content: [{ type: 'text', text }] }
-}
-
 // The output is stringified into the tool result here, so this is the last place it can be trimmed
 // with its shape intact. Past this point it is one long string, and a consumer that has to shorten
 // it can only cut a prefix — which is how a five-email search arrived as 2KB of DKIM headers.
 function serializeOutput({ payload, summary }: { payload: unknown, summary: string }): string {
     if (payload === undefined) return `${summary}(no output)`
-    const { data: inline } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    const inline = inlineText(payload)
     const size = isNil(inline) ? undefined : Buffer.byteLength(inline, 'utf8')
     if (!isNil(inline) && size !== undefined && size <= MAX_TOOL_RESULT_BYTES) {
         return `${summary}${inline}`
@@ -469,31 +423,43 @@ function serializeOutput({ payload, summary }: { payload: unknown, summary: stri
     const fitted = largeResultUtils.fitToBudget({
         value: payload,
         maxBytes: MAX_TOOL_RESULT_BYTES,
-        wrap: (json) => `${summary}${json}\n\n(Long values above end with "…[truncated]" — shortened, not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
+        wrap: (json) => `${summary}${json}\n\n(Long values above are shortened and marked "…[N chars omitted]", not missing. Every field and record is still listed.${sizeNote} Ask for fewer items or a narrower filter to see a shortened value in full.)`,
     })
     return fitted ?? `${summary}The output was too large to include.${sizeNote} Retry with a narrower filter or fewer items.`
 }
 
-function formatPieceActionRunResult({ outcome, runId, displayName, actionName }: {
+function inlineText(payload: unknown): string | null {
+    const { data } = tryCatchSync(() => typeof payload === 'string' ? payload : JSON.stringify(payload))
+    return data ?? null
+}
+
+export function formatPieceActionRunResult({ outcome, runId, displayName, actionName, fullOutput = false }: {
     outcome: ActionRunResult
     runId: string
     displayName: string
     actionName?: string
-}): PieceActionRunResult {
+    fullOutput?: boolean
+}): McpToolResult {
     if (outcome.status === FlowRunStatus.SUCCEEDED) {
         const { payload, statusNote } = actionName === 'custom_api_call'
             ? slimCustomApiCallOutput(outcome.output)
             : { payload: outcome.output, statusNote: '' }
-        const text = serializeOutput({ payload, summary: `✅ ${displayName} completed (run ${runId})${statusNote}.\n\n` })
-        if (looksEmpty(payload)) {
-            return { text: `${text}\n\n${emptyResultNote(actionName)}` }
+        const summary = `✅ ${displayName} completed (run ${runId})${statusNote}.`
+        if (fullOutput) {
+            const texts = [summary, inlineText(payload) ?? '(no output)', ...(looksEmpty(payload) ? [emptyResultNote(actionName)] : [])]
+            return { content: texts.map((text) => ({ type: 'text', text })) }
         }
-        return { text }
+        const text = serializeOutput({ payload, summary: `${summary}\n\n` })
+        if (looksEmpty(payload)) {
+            return { content: [{ type: 'text', text: `${text}\n\n${emptyResultNote(actionName)}` }] }
+        }
+        return { content: [{ type: 'text', text }] }
     }
     const summary = isNil(outcome.errorMessage) ? 'The step failed without an error message.' : summarizeActionError(outcome.errorMessage)
     return {
-        text: `❌ ${displayName} failed (run ${runId}): ${summary}\n\nRetry suggestion: Check the error above. If it mentions missing criteria, try adding a broad filter (e.g., after_date with a recent date, or a common search term). If it mentions auth, verify the connection.`,
-        errorSummary: summary,
+        content: [{ type: 'text', text: `❌ ${displayName} failed (run ${runId}): ${summary}\n\nRetry suggestion: Check the error above. If it mentions missing criteria, try adding a broad filter (e.g., after_date with a recent date, or a common search term). If it mentions auth, verify the connection.` }],
+        structuredContent: { errorSummary: summary, runId },
+        isError: true,
     }
 }
 
@@ -607,9 +573,3 @@ export type CodeActionRunResult = {
     errorMessage?: string
     runId?: string
 }
-
-export type ActionRunOffload = {
-    thresholdBytes: number
-    handle: (args: { payload: unknown, byteSize: number, label: string, statusNote: string }) => Promise<string | null>
-}
-

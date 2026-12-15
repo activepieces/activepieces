@@ -4,15 +4,17 @@ import { attioApiCall, verifyWebhookSignature } from '../common/client';
 import { attioAuth } from '../auth';
 import { CallRecordingResponse, CallRecordingWebhookPayload, MeetingResponse, WebhookResponse } from '../common/types';
 import { isNil } from '@activepieces/pieces-framework';
+import { callRecordingCreatedOutputSchema } from '../output-schemas';
 
 const TRIGGER_KEY = 'call-recording-created-trigger';
 
 export const callRecordingCreatedTrigger = createTrigger({
 	auth: attioAuth,
 	name: 'call_recording_created',
+	outputSchema: callRecordingCreatedOutputSchema,
 	classification: 'READ',
 	displayName: 'Call Recording Created',
-	description: 'Triggers when a call recording finishes and its media upload is complete.',
+	description: 'Triggers when a call recording finishes uploading.',
 	aiMetadata: {
 		description: 'Fires when a call recording finishes and its media upload completes in Attio, across all meetings in the workspace. Represents a newly available recording whose transcript can then be fetched.',
 	},
@@ -114,14 +116,14 @@ export const callRecordingCreatedTrigger = createTrigger({
 		}
 
 		const payload = context.payload.body as CallRecordingWebhookPayload;
-		const event = payload.events[0];
+		const uniqueEvents = new Map(
+			(payload.events ?? []).map((event) => [event.id.call_recording_id, event]),
+		);
 
-		return [
-			{
-				workspace_id: event.id.workspace_id,
-				meeting_id: event.id.meeting_id,
-				call_recording_id: event.id.call_recording_id,
-			},
-		];
+		return [...uniqueEvents.values()].map((event) => ({
+			workspace_id: event.id.workspace_id,
+			meeting_id: event.id.meeting_id,
+			call_recording_id: event.id.call_recording_id,
+		}));
 	},
 });

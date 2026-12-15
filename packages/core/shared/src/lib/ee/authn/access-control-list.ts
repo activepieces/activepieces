@@ -5,6 +5,7 @@ export const rolePermissions: Record<DefaultProjectRole, Permission[]> = {
     [DefaultProjectRole.ADMIN]: [
         Permission.READ_APP_CONNECTION,
         Permission.WRITE_APP_CONNECTION,
+        Permission.REPLACE_APP_CONNECTION,
         Permission.READ_FLOW,
         Permission.WRITE_FLOW,
         Permission.UPDATE_FLOW_STATUS,
@@ -32,10 +33,12 @@ export const rolePermissions: Record<DefaultProjectRole, Permission[]> = {
         Permission.WRITE_VARIABLE,
         Permission.READ_AGENT,
         Permission.WRITE_AGENT,
+        Permission.PUBLISH_SENSITIVE_FLOW_ACCESS,
     ],
     [DefaultProjectRole.EDITOR]: [
         Permission.READ_APP_CONNECTION,
         Permission.WRITE_APP_CONNECTION,
+        Permission.REPLACE_APP_CONNECTION,
         Permission.READ_FLOW,
         Permission.WRITE_FLOW,
         Permission.UPDATE_FLOW_STATUS,

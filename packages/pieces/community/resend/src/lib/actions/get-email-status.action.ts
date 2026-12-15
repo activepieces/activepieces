@@ -1,10 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import {
-  AuthenticationType,
-  HttpMethod,
-  httpClient,
-} from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { resendAuth } from '../..';
+import { resendClient } from '../common/client';
 import { getEmailStatusOutputSchema } from '../output-schemas';
 
 export const getEmailStatus = createAction({
@@ -19,19 +16,12 @@ export const getEmailStatus = createAction({
   props: {
     email_id: Property.ShortText({
       displayName: 'Email ID',
-      description: 'The ID returned when you sent the email',
+      description: 'The ID returned by Send Email or List Sent Emails.',
+      placeholder: '4ef9a417-02e9-4d39-ad75-9611e0fcc33c',
       required: true,
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `https://api.resend.com/emails/${propsValue.email_id}`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: auth.secret_text,
-      },
-    });
-    return response.body;
+    return await resendClient.sendRequest({ auth: auth.secret_text, method: HttpMethod.GET, path: `/emails/${propsValue.email_id}` });
   },
 });

@@ -1,10 +1,12 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { HttpMethod, QueryParams, httpClient } from '@activepieces/pieces-common';
-import { supadataAuth } from '../..';
-import { supadataConfig } from '../config';
+import { supadataAuth } from '../auth';
+import { supadataClient } from '../common/client';
+import { getTranscriptOutputSchema } from '../output-schemas';
 
 export const getTranscriptAction = createAction({
   name: 'get_transcript',
+  outputSchema: getTranscriptOutputSchema,
+  classification: 'READ',
   displayName: 'Get Transcript',
   description: 'Fetches transcript of a YouTube video.',
   audience: 'both',
@@ -13,41 +15,30 @@ export const getTranscriptAction = createAction({
   props: {
     url: Property.ShortText({
       displayName: 'YouTube URL',
-      description: 'The URL of a single YouTube video.',
+      description: 'A single video, not a playlist or channel.',
+      placeholder: 'https://youtu.be/dQw4w9WgXcQ',
       required: true,
     }),
     lang: Property.ShortText({
-      displayName: 'Language Preference',
-      description: 'Preferred language of the transcript. If not available, the first available language will be returned.',
+      displayName: 'Language',
+      description: 'ISO 639-1 code. Falls back to the first available language.',
+      placeholder: 'en',
       required: false,
     }),
     text: Property.Checkbox({
       displayName: 'Merge Text',
-      description: 'If true, the transcript will be merged into a single text instead of timestamped chunks.',
+      description: 'Off returns timestamped chunks instead of one block of text.',
       required: false,
       defaultValue: true,
     })
   },
   async run(context) {
     const { url, text, lang } = context.propsValue;
-    const qs:QueryParams = {
-      url,
-      text: text ? 'true' : 'false',
-    }
-
-    if (lang) {
-      qs['lang'] = lang;
-    }
-
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `${supadataConfig.baseUrl}/youtube/transcript`,
-      headers: {
-        [supadataConfig.accessTokenHeaderKey]: context.auth.secret_text,
-      },
-      queryParams: qs,
+    return supadataClient.request({
+      apiKey: context.auth.secret_text,
+      method: supadataClient.GET,
+      path: '/youtube/transcript',
+      query: { url, text: text ? 'true' : 'false', lang },
     });
-
-    return response.body;
   },
-}); 
+});

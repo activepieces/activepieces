@@ -5,14 +5,16 @@ import { attioAuth } from '../auth';
 import { listIdDropdown } from '../common/props';
 import { ListWebhookPayload, WebhookResponse } from '../common/types';
 import { isNil } from '@activepieces/pieces-framework';
+import { createEntryOutputSchema } from '../output-schemas';
 
 const TRIGGER_KEY = 'new-list-entry-trigger';
 
 export const listEntryCreatedTrigger = createTrigger({
 	name: 'list_entry_created',
+	outputSchema: createEntryOutputSchema,
 	classification: 'READ',
 	displayName: 'List Entry Created',
-	description: 'Triggers when a new entry is added.',
+	description: 'Triggers when a record is added to the chosen list.',
 	aiMetadata: {
 		description: 'Fires when a new entry is added to the selected Attio list (i.e. a record is added to that list). Represents a record entering a list; scoped to one list chosen per trigger.',
 	},
@@ -20,6 +22,7 @@ export const listEntryCreatedTrigger = createTrigger({
 	props: {
 		listId: listIdDropdown({
 			displayName: 'List',
+			description: 'The list to watch.',
 			required: true,
 		}),
 	},
@@ -95,13 +98,19 @@ export const listEntryCreatedTrigger = createTrigger({
 		}
 
 		const payload = context.payload.body as ListWebhookPayload;
-		const entryId = payload.events[0].id.entry_id;
+		const entryIds = [...new Set((payload.events ?? []).map((event) => event.id.entry_id))];
 
-		const response = await attioApiCall<{ data: Record<string, any> }>({
-			accessToken: context.auth.secret_text,
-			method: HttpMethod.GET,
-			resourceUri: `/lists/${context.propsValue.listId}/entries/${entryId}`,
-		});
-		return [response.data];
+		if (entryIds.length === 0) return [];
+
+		return Promise.all(
+			entryIds.map((entryId) =>
+				attioApiCall<{ data: Record<string, unknown> }>({
+					accessToken: context.auth.secret_text,
+					method: HttpMethod.GET,
+					resourceUri: `/lists/${context.propsValue.listId}/entries/${entryId}`,
+					retries: 2,
+				}).then((response) => response.data),
+			),
+		);
 	},
 });

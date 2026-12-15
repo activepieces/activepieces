@@ -4,11 +4,12 @@ import {
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
+import { newUserOutputSchema } from '../output-schemas';
 
 const WEBHOOK_TRIGGER_KEY = 'zendesk_new_user_webhook';
 
@@ -60,26 +61,27 @@ interface ZendeskUser {
 
 export const newUser = createTrigger({
   name: 'new_user',
+  outputSchema: newUserOutputSchema,
   classification: 'READ',
   displayName: 'New User',
-  description: 'Fires when a new user is created. Uses Zendesk event webhook (no Trigger needed).',
+  description: 'Fires when a user is created.',
   aiMetadata: {
     description: 'Fires when a new user is created in Zendesk. Represents a newly added account; can optionally be scoped to a single role (end-user, agent, or admin), otherwise fires for all roles. Uses a Zendesk event-type webhook registered automatically, so no manual Zendesk Trigger setup is needed.',
   },
   auth: zendeskAuth,
   props: {
     user_role: Property.StaticDropdown({
-      displayName: 'User Role (Optional)',
-      description: 'Filter users by role. Leave empty to trigger for all user types.',
+      displayName: 'Role',
+      display: 'cards',
+      defaultValue: 'all',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select a user role (optional)',
         options: [
-          { label: 'All Roles', value: 'all' },
-          { label: 'End User', value: 'end-user' },
-          { label: 'Agent', value: 'agent' },
-          { label: 'Admin', value: 'admin' },
+          { label: 'All Roles', value: 'all', icon: 'users', description: 'Any user' },
+          { label: 'End User', value: 'end-user', icon: 'user', description: 'Customers' },
+          { label: 'Agent', value: 'agent', icon: 'user', description: 'Support staff' },
+          { label: 'Admin', value: 'admin', icon: 'sliders', description: 'Full access' },
         ],
       },
     }),
@@ -123,16 +125,12 @@ export const newUser = createTrigger({
       const response = await httpClient.sendRequest<{
         webhook: { id: string };
       }>({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks`,
+        url: `${getZendeskBaseUrl(authentication)}/webhooks`,
         method: HttpMethod.POST,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           webhook: {
             name: `Activepieces New User Webhook - ${Date.now()}`,
@@ -158,13 +156,9 @@ export const newUser = createTrigger({
     if (webhookId) {
       try {
         await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks/${webhookId}`,
+          url: `${getZendeskBaseUrl(authentication)}/webhooks/${webhookId}`,
           method: HttpMethod.DELETE,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
       } catch (error) {
         console.warn(`Warning: Failed to delete webhook ${webhookId}:`, (error as Error).message);

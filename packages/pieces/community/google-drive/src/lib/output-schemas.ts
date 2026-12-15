@@ -128,6 +128,12 @@ export const listFilesActionOutputSchema: OutputSchema = {
           label: 'Parent Folder ID',
           value: 'parents[0]',
         },
+        {
+          key: 'downloadedFile',
+          label: 'Downloaded File URL',
+          value: 'downloadedFile',
+          format: 'url',
+        },
       ],
     },
     {
@@ -453,6 +459,14 @@ export const trashGdriveFileActionOutputSchema: OutputSchema = {
 export const newFileTriggerOutputSchema: OutputSchema = {
   fields: [
     {
+      key: 'content',
+      label: 'File Content',
+    },
+    {
+      key: 'contentError',
+      label: 'File Content Error',
+    },
+    {
       key: 'name',
       label: 'File Name',
     },
@@ -724,6 +738,11 @@ export const driveListFilesOutputSchema: OutputSchema = {
           key: 'shared',
           label: 'Shared',
           format: 'boolean',
+        },
+        {
+          key: 'downloadedFile',
+          label: 'Downloaded File URL',
+          format: 'url',
         },
       ],
     },

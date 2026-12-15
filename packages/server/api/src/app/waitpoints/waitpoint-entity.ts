@@ -60,6 +60,19 @@ export const WaitpointEntity = new EntitySchema<WaitpointSchema>({
             type: 'jsonb',
             nullable: true,
         },
+        sealed: {
+            type: Boolean,
+            nullable: false,
+            default: false,
+        },
+        policy: {
+            type: 'jsonb',
+            nullable: true,
+        },
+        deadLetteredAt: {
+            type: 'timestamp with time zone',
+            nullable: true,
+        },
     },
     indices: [
         {
@@ -70,6 +83,20 @@ export const WaitpointEntity = new EntitySchema<WaitpointSchema>({
         {
             name: 'idx_waitpoint_project_id',
             columns: ['projectId'],
+        },
+        {
+            name: 'idx_waitpoint_flow_run_id_status_created',
+            columns: ['flowRunId', 'status', 'created'],
+        },
+        {
+            name: 'idx_waitpoint_live_deadline',
+            columns: ['resumeDateTime', 'id'],
+            where: '"status" = \'PENDING\' AND "resumeDateTime" IS NOT NULL AND "deadLetteredAt" IS NULL',
+        },
+        {
+            name: 'idx_waitpoint_undelivered_barrier',
+            columns: ['updated', 'id'],
+            where: '"type" = \'BARRIER\' AND "status" = \'COMPLETED\'',
         },
     ],
     relations: {

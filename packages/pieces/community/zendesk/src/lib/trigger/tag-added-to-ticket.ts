@@ -1,14 +1,15 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import {
-  AuthenticationType,
   HttpMethod,
   httpClient,
 } from '@activepieces/pieces-common';
-import { zendeskAuth } from '../..';
+import { zendeskAuth } from '../auth';
+import { getZendeskAuthentication, getZendeskBaseUrl } from '../common/client';
 
 const WEBHOOK_TRIGGER_KEY = 'zendesk_tag_added_webhook';
 
@@ -30,15 +31,20 @@ export const tagAddedToTicket = createTrigger({
   name: 'tag_added_to_ticket',
   classification: 'READ',
   displayName: 'Tag Added to Ticket',
-  description: 'Fires when a ticket update includes the specified tag. Requires a Zendesk Trigger with Notify active webhook.',
+  description: 'Fires when an updated ticket carries a tag.',
   aiMetadata: {
     description: 'Fires when a ticket update carries a tag, delivered via a registered webhook. If a specific tag is configured, fires only when that tag is present on the updated ticket; if left empty, fires on any ticket update that has at least one tag. Requires a Zendesk Trigger configured to notify the active webhook.',
   },
   auth: zendeskAuth,
   props: {
+    setup: Property.MarkDown({
+      value: "After you publish, open Zendesk **Admin Center → Objects and rules → Business rules → Triggers** and add a trigger that runs when a ticket's tags change. Set its action to **Notify active webhook**, pick the webhook whose name starts with **Activepieces Tag Added Webhook**, and send a JSON body with a `ticket` object whose `tags` come from the `ticket.tags` placeholder.",
+      variant: MarkdownVariant.INFO,
+    }),
     specific_tag: Property.ShortText({
-      displayName: 'Specific Tag (Optional)',
-      description: 'Only trigger when this specific tag is added. Leave empty to trigger for any tag addition.',
+      displayName: 'Tag',
+      description: 'Only tickets that carry this tag. Empty: any tag.',
+      placeholder: 'vip',
       required: false,
     }),
   },
@@ -112,16 +118,12 @@ export const tagAddedToTicket = createTrigger({
       const response = await httpClient.sendRequest<{
         webhook: { id: string };
       }>({
-        url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks`,
+        url: `${getZendeskBaseUrl(authentication)}/webhooks`,
         method: HttpMethod.POST,
         headers: {
           'Content-Type': 'application/json',
         },
-        authentication: {
-          type: AuthenticationType.BASIC,
-          username: authentication.props.email + '/token',
-          password: authentication.props.token,
-        },
+        authentication: getZendeskAuthentication(authentication),
         body: {
           webhook: {
             name: `Activepieces Tag Added Webhook - ${Date.now()}`,
@@ -147,13 +149,9 @@ export const tagAddedToTicket = createTrigger({
     if (webhookId) {
       try {
         await httpClient.sendRequest({
-          url: `https://${authentication.props.subdomain}.zendesk.com/api/v2/webhooks/${webhookId}`,
+          url: `${getZendeskBaseUrl(authentication)}/webhooks/${webhookId}`,
           method: HttpMethod.DELETE,
-          authentication: {
-            type: AuthenticationType.BASIC,
-            username: authentication.props.email + '/token',
-            password: authentication.props.token,
-          },
+          authentication: getZendeskAuthentication(authentication),
         });
       } catch (error) {
         console.warn(`Warning: Failed to delete webhook ${webhookId}:`, (error as Error).message);

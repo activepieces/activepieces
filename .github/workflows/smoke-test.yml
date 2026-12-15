@@ -3,6 +3,15 @@ name: Smoke Test
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      image:
+        description: 'Image to test, e.g. ghcr.io/activepieces/activepieces-cloud@<digest>. Empty builds the checked-out commit.'
+        type: string
+        default: ''
+      ref:
+        description: 'Commit to take the test scripts from. Empty uses the commit that triggered the run.'
+        type: string
+        default: ''
 
 jobs:
   smoke-test:
@@ -35,9 +44,32 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup Bun (for benchmark/setup.ts)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
 
       - name: Build Docker image
+        if: ${{ !inputs.image }}
         run: docker build -t activepieces-benchmark:local .
+
+      - uses: docker/login-action@v4
+        if: inputs.image
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull the image under test
+        if: inputs.image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: |
+          docker pull "$IMAGE"
+          docker tag "$IMAGE" activepieces-benchmark:local
 
       - name: Start stack
         run: |
@@ -51,8 +83,7 @@ jobs:
       - name: Setup flow
         id: setup
         run: |
-          chmod +x benchmark/setup.sh
-          FLOW_ID=$(benchmark/setup.sh)
+          FLOW_ID=$(bun run benchmark/setup.ts)
           echo "flow_id=$FLOW_ID" >> "$GITHUB_OUTPUT"
           echo "Flow ID: $FLOW_ID"
 
@@ -61,17 +92,26 @@ jobs:
           chmod +x smoke-test/verify.sh
           smoke-test/verify.sh "${{ steps.setup.outputs.flow_id }}"
 
+      # The release can test a commit older than this file, so a step skips when that commit lacks its script.
       - name: Run memory stability test
-        if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-memory.sh') != ''
         run: |
           chmod +x smoke-test/verify-memory.sh
           smoke-test/verify-memory.sh "${{ steps.setup.outputs.flow_id }}"
 
       - name: Run delay flow smoke test
-        if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-delay.sh') != ''
         run: |
           chmod +x smoke-test/verify-delay.sh
           smoke-test/verify-delay.sh
+
+      # A worker stopped mid-run (SIGTERM) must finish its flow before it exits, not hand it
+      # back to start over from the first step.
+      - name: Run graceful stop smoke test (worker)
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-graceful-stop.sh') != ''
+        run: |
+          chmod +x smoke-test/verify-graceful-stop.sh
+          SERVICE=worker smoke-test/verify-graceful-stop.sh
 
       # NOTE: The SANDBOX_PROCESS filesystem-isolation gate runs LOCAL only.
       # The sandbox hides host paths (e.g. /usr/src/app) with mount namespaces, which need
@@ -79,20 +119,19 @@ jobs:
       # can't exercise isolation here (it returns no data and the gate fails spuriously). Run it
       # locally with `benchmark/probe-fs.js` + `smoke-test/verify-isolation.sh` (both kept in repo).
 
-      # Memory-limit detection gate (same SANDBOX_CODE_ONLY stack): the OOM input expression blows
-      # the ENGINE heap via the isolate->engine result copy, and AP_WORKER_CONCURRENCY=1 (job env)
-      # gives that single sandbox the full 1G worker container. Every run must end
-      # MEMORY_LIMIT_EXCEEDED — this pins the detection path for production code-only engine OOMs.
+      # Memory-limit gate (same SANDBOX_CODE_ONLY stack): the OOM code step fills the 128MB heap
+      # of its Deno process. Every run must end FAILED with an out-of-memory error on the code
+      # step, which pins that a code step cannot take the engine down with it.
       - name: Setup OOM flow
         if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
         id: setup-oom
         run: |
-          FLOW_ID=$(CODE_INPUT_SUM="$(cat benchmark/oom-expression.txt)" benchmark/setup.sh)
+          FLOW_ID=$(CODE_BODY_FILE=benchmark/oom-code.js bun run benchmark/setup.ts)
           echo "flow_id=$FLOW_ID" >> "$GITHUB_OUTPUT"
           echo "Flow ID: $FLOW_ID"
 
       - name: Run memory-limit smoke test
-        if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-memory-limit.sh') != ''
         run: |
           chmod +x smoke-test/verify-memory-limit.sh
           smoke-test/verify-memory-limit.sh "${{ steps.setup-oom.outputs.flow_id }}"
@@ -120,13 +159,13 @@ jobs:
         if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
         id: setup-s3
         run: |
-          chmod +x benchmark/setup.sh
-          FLOW_ID=$(benchmark/setup.sh)
+          
+          FLOW_ID=$(bun run benchmark/setup.ts)
           echo "flow_id=$FLOW_ID" >> "$GITHUB_OUTPUT"
           echo "Flow ID: $FLOW_ID"
 
       - name: Run S3 smoke test (no signed URLs)
-        if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-s3.sh') != ''
         run: |
           chmod +x smoke-test/verify.sh smoke-test/verify-s3.sh
           smoke-test/verify.sh "${{ steps.setup-s3.outputs.flow_id }}"
@@ -155,13 +194,13 @@ jobs:
         if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
         id: setup-s3-signed
         run: |
-          chmod +x benchmark/setup.sh
-          FLOW_ID=$(benchmark/setup.sh)
+          
+          FLOW_ID=$(bun run benchmark/setup.ts)
           echo "flow_id=$FLOW_ID" >> "$GITHUB_OUTPUT"
           echo "Flow ID: $FLOW_ID"
 
       - name: Run S3 smoke test (signed URLs)
-        if: matrix.executionMode == 'SANDBOX_CODE_ONLY'
+        if: matrix.executionMode == 'SANDBOX_CODE_ONLY' && hashFiles('smoke-test/verify-s3.sh') != ''
         run: |
           chmod +x smoke-test/verify.sh smoke-test/verify-s3.sh
           smoke-test/verify.sh "${{ steps.setup-s3-signed.outputs.flow_id }}"
@@ -172,7 +211,7 @@ jobs:
       # the bottleneck, not our code), permanently below the 40 req/s threshold, so it would fail
       # every release. It is not measuring a code regression. Run it on controlled hardware:
       #   docker compose -f benchmark/docker-compose.yml -f benchmark/docker-compose.perf.yml up -d
-      #   benchmark/setup.sh && smoke-test/verify-perf.sh <flow-id>
+      #   bun run benchmark/setup.ts && smoke-test/verify-perf.sh <flow-id>
       # (both verify-perf.sh and docker-compose.perf.yml are kept in the repo for that.)
 
       # All overlays are listed so logs + teardown resolve regardless of which stack

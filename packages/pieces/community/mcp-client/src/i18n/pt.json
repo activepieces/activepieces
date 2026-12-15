@@ -1,0 +1,8 @@
+{
+  "Call tools on an external MCP server deterministically, without an LLM.": "Chame ferramentas em um servidor MCP externo de forma determinística, sem um LLM.",
+  "Call Tool": "Chamar ferramenta",
+  "Invoke a specific tool on an external MCP server and return its result.": "Chame uma ferramenta específica em um servidor MCP externo e retorne o resultado dela.",
+  "Tool": "Ferramenta",
+  "Tool Inputs": "Entradas da ferramenta",
+  "The tool to call. The list is loaded from the MCP server.": "A ferramenta a ser chamada. A lista é carregada do servidor MCP."
+}

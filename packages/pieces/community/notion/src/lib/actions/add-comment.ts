@@ -9,20 +9,34 @@ export const addComment = createAction({
   name: 'add_comment',
   classification: 'WRITE',
   displayName: 'Add Comment',
-  description:
-    'Add a comment to any Notion page to start discussions, provide feedback, or leave notes for team collaboration.',
+  description: 'Add a comment to a page.',
   audience: 'human',
   aiMetadata: {
     description:
       'Posts a new comment thread on a Notion page. Use when an agent must leave feedback or a note on a page for collaborators; requires the page id and comment text, and the integration must have comment-insert capability. Not idempotent: each call posts a separate comment.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'page',
+      display: 'section',
+      label: 'Page',
+      icon: 'file',
+      props: ['page_id'],
+    },
+    {
+      key: 'comment',
+      display: 'section',
+      label: 'Comment',
+      icon: 'text',
+      props: ['comment_text'],
+    },
+  ],
   props: {
     page_id: notionCommon.page,
     comment_text: Property.LongText({
       displayName: 'Comment Text',
-      description:
-        'Enter your comment text. Supports plain text and will be posted as a new comment thread on the selected page.',
+      description: 'Posted as a new comment thread on the page.',
       required: true,
     }),
   },

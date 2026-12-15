@@ -1,155 +1,28 @@
-import { AIProviderName, isNil, observedProviderFetch, ProviderOutcomeReporter, spreadIfDefined } from '@activepieces/core-utils';
-import { createLanguageModel } from '@activepieces/ai-providers';
-import { AI_PROVIDER_CAPABILITIES, BaseAIProviderAuthConfig, agentPersistenceUtils, agentToolClassification, CloudflareGatewayProviderConfig, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus, splitCloudflareGatewayModelId } from '@activepieces/shared';
-import { createAnthropic } from '@ai-sdk/anthropic'
-import { createAzure } from '@ai-sdk/azure'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { createOpenAI } from '@ai-sdk/openai'
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { SharedV3ProviderOptions } from '@ai-sdk/provider'
-import { createOpenRouter, OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
-import { EmbeddingModel, LanguageModel, ModelMessage, SystemModelMessage, TelemetryOptions, ToolSet } from 'ai'
+import { ActivepiecesAiBilling, AIProviderName, isNil, isObject, spreadIfDefined, toError } from '@activepieces/core-utils';
+import { agentPersistenceUtils, agentReceiptTitle, aiProviderUtils, agentToolClassification, agentToolSkills, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus } from '@activepieces/shared';
+import { agentProviderOptions } from './agent-provider-options'
+import { AI_TRACE_RUNTIME_CONTEXT, AiTraceContext, aiObservability } from './ai-observability'
+import { ModelMessage, TelemetryOptions } from 'ai'
 import { createEvlogIntegration } from 'evlog/ai'
+import { largeResultUtils, READ_RESULT_TOOL_NAME } from './large-result-utils'
+import { modelCatalog } from './model-catalog'
 import { wideEvent } from './wide-event'
 
-const MAX_WEB_SEARCH_RESULTS = 5
-export const EMBEDDING_DIMENSIONS = 768
-const OPENAI_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
+const MAX_RESPONSE_OUTPUT_TOKENS = 32_000
+const UNKNOWN_MODEL_OUTPUT_CEILING: Partial<Record<AIProviderName, number>> = {
+    [AIProviderName.COHERE]: 4_000,
 }
-
-const OPENROUTER_EMBEDDING_PROVIDER_OPTIONS: SharedV3ProviderOptions = {
-    openrouter: { dimensions: EMBEDDING_DIMENSIONS },
-    openai: { dimensions: EMBEDDING_DIMENSIONS },
+const TOOL_OUTPUT_CLEARING: ToolOutputClearingConfig = {
+    triggerRatio: 0.6,
+    keepRecentRatio: 0.25,
+    keepRecentMaxChars: 160_000,
+    minFreedRatio: 0.1,
+    minClearableChars: 600,
+    pinnedTools: new Set(['ap_get_piece_props', 'ap_prepare_action', 'ap_load_skill', 'ap_get_tool_schema']),
 }
-
-const KEEP_RECENT_TOOL_RESULTS = 6
-const COLLAPSE_OUTPUT_OVER_CHARS = 600
-// Tool results that are the agent's working memory of an action's input schema — never collapsed,
-// so it doesn't re-discover or guess a schema it already fetched (A5 pin-discovered-schemas).
-const SCHEMA_TOOL_NAMES = new Set(['ap_get_piece_props', 'ap_prepare_action'])
 const CHARS_PER_TOKEN_ESTIMATE = 4
-
-// OpenAI is absent on purpose: its web search needs the Responses API, which breaks legacy BYOK models.
-// Which providers support web search (and how) is declared in AI_PROVIDER_CAPABILITIES; the native
-// tool builders below stay here because they need the provider SDKs.
-const NATIVE_WEB_SEARCH_TOOLS: Partial<Record<AIProviderName, (auth: BaseAIProviderAuthConfig) => ToolSet>> = {
-    [AIProviderName.ANTHROPIC]: ({ apiKey }) => ({ web_search: createAnthropic({ apiKey }).tools.webSearch_20250305({ maxUses: MAX_WEB_SEARCH_RESULTS }) }),
-    [AIProviderName.GOOGLE]: ({ apiKey }) => ({ google_search: createGoogleGenerativeAI({ apiKey }).tools.googleSearch({}) }),
-}
-
-function supportsWebSearch(provider: AIProviderName): boolean {
-    return AI_PROVIDER_CAPABILITIES[provider].webSearch !== undefined
-}
-
-function buildWebSearchTools({ provider, auth }: {
-    provider: AIProviderName
-    auth: Record<string, unknown>
-}): ToolSet {
-    return NATIVE_WEB_SEARCH_TOOLS[provider]?.(auth as BaseAIProviderAuthConfig) ?? {}
-}
-
-function openRouterModelSettings(provider: AIProviderName, webSearchEnabled: boolean): OpenRouterChatSettings | undefined {
-    if (!webSearchEnabled || AI_PROVIDER_CAPABILITIES[provider].webSearch !== 'plugin') {
-        return undefined
-    }
-    return { plugins: [{ id: 'web', max_results: MAX_WEB_SEARCH_RESULTS }] }
-}
-
-function createChatModel({ provider, auth, config, modelId, metadata, webSearchEnabled = false, onOutcome }: {
-    provider: AIProviderName
-    auth: Record<string, unknown>
-    config: Record<string, unknown>
-    modelId: string
-    metadata?: ChatModelMetadata
-    webSearchEnabled?: boolean
-    onOutcome?: ProviderOutcomeReporter
-}): LanguageModel {
-    if (provider === AIProviderName.CLOUDFLARE_GATEWAY) {
-        const { apiKey } = auth as BaseAIProviderAuthConfig
-        const { accountId, gatewayId } = config as CloudflareGatewayProviderConfig
-        const { model: actualModelId } = splitCloudflareGatewayModelId(modelId)
-        return createOpenAICompatible({
-            name: 'cloudflare',
-            baseURL: `https://gateway.ai.cloudflare.com/v1/${accountId}/${gatewayId}/compat`,
-            headers: { 'cf-aig-authorization': `Bearer ${apiKey}` },
-            ...spreadIfDefined('fetch', observedProviderFetch(onOutcome)),
-        }).chatModel(actualModelId)
-    }
-    return createLanguageModel({
-        provider,
-        auth,
-        config,
-        modelId,
-        options: {
-            openRouterSettings: openRouterModelSettings(provider, webSearchEnabled),
-            mistralViaOpenRouter: true,
-            ...spreadIfDefined('extraHeaders', managedProviderMetadataHeaders({ provider, metadata })),
-            ...spreadIfDefined('onOutcome', onOutcome),
-        },
-    })
-}
-
-function readStringField(source: Record<string, unknown>, key: string): string {
-    const value = source[key]
-    return typeof value === 'string' ? value : ''
-}
-
-function toStorageEmbedding(embedding: number[]): number[] {
-    if (embedding.length < EMBEDDING_DIMENSIONS) {
-        throw new Error(`This embedding model returns ${embedding.length} dimensions, fewer than the ${EMBEDDING_DIMENSIONS} a knowledge base stores`)
-    }
-    const truncated = embedding.slice(0, EMBEDDING_DIMENSIONS)
-    const magnitude = Math.sqrt(truncated.reduce((sum, value) => sum + value * value, 0))
-    return magnitude === 0 ? truncated : truncated.map((value) => value / magnitude)
-}
-
-function createEmbeddingModel({ provider, auth, config, onOutcome }: {
-    provider: AIProviderName
-    auth: Record<string, unknown>
-    config: Record<string, unknown>
-    onOutcome?: ProviderOutcomeReporter
-}): { model: EmbeddingModel, providerOptions: SharedV3ProviderOptions } {
-    const embeddingModelId = AI_PROVIDER_CAPABILITIES[provider].defaultEmbeddingModel
-    if (isNil(embeddingModelId)) {
-        throw new Error(`Provider ${provider} does not support knowledge base search`)
-    }
-    const apiKey = readStringField(auth, 'apiKey')
-    const fetch = observedProviderFetch(onOutcome)
-    switch (provider) {
-        case AIProviderName.OPENAI:
-            return { model: createOpenAI({ apiKey, ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
-        case AIProviderName.GOOGLE:
-            return { model: createGoogleGenerativeAI({ apiKey, ...spreadIfDefined('fetch', fetch) }).textEmbeddingModel(embeddingModelId), providerOptions: {} }
-        case AIProviderName.AZURE: {
-            const resourceName = readStringField(config, 'resourceName')
-            const apiVersion = readStringField(config, 'apiVersion')
-            return {
-                model: createAzure({ resourceName, apiKey, ...spreadIfDefined('apiVersion', apiVersion || undefined), ...spreadIfDefined('fetch', fetch) }).embeddingModel(embeddingModelId),
-                providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS,
-            }
-        }
-        case AIProviderName.ACTIVEPIECES:
-        case AIProviderName.OPENROUTER:
-            return { model: createOpenRouter({ apiKey, ...spreadIfDefined('fetch', fetch) }).textEmbeddingModel(embeddingModelId), providerOptions: OPENROUTER_EMBEDDING_PROVIDER_OPTIONS }
-        default:
-            throw new Error(`Provider ${provider} does not support knowledge base search`)
-    }
-}
-
-function managedProviderMetadataHeaders({ provider, metadata }: {
-    provider: AIProviderName
-    metadata?: ChatModelMetadata
-}): Record<string, string> | undefined {
-    if (isNil(metadata) || provider !== AIProviderName.ACTIVEPIECES) {
-        return undefined
-    }
-    return {
-        'x-ap-platform-id': metadata.platformId,
-        'x-ap-conversation-id': metadata.conversationId,
-        ...spreadIfDefined('x-ap-run-id', metadata.runId),
-    }
-}
+const OUTPUT_STATS_CACHE = new WeakMap<object, OutputStats>()
+const CLEARED_MARKER_PATTERN = /^\[Earlier \S+ result cleared to save context\./
 
 /**
  * Strips for ALL providers (not just non-thinking ones) because Anthropic rejects
@@ -168,7 +41,7 @@ function stripThinkingBlocks(messages: ModelMessage[], _provider: AIProviderName
     )
     if (!hasThinking) return messages
 
-    return messages
+    const stripped = messages
         .map((msg) => {
             if (msg.role !== 'assistant' || !Array.isArray(msg.content)) return msg
             const filtered = (msg.content as Array<Record<string, unknown>>).filter(
@@ -179,6 +52,13 @@ function stripThinkingBlocks(messages: ModelMessage[], _provider: AIProviderName
             return { ...msg, content: filtered }
         })
         .filter((msg): msg is ModelMessage => msg !== null)
+    return keepAtLeastOne({ transformed: stripped })
+}
+
+const CONTINUATION_NUDGE: ModelMessage = { role: 'user', content: 'Continue.' }
+
+function keepAtLeastOne({ transformed }: { transformed: ModelMessage[] }): ModelMessage[] {
+    return transformed.length === 0 ? [CONTINUATION_NUDGE] : transformed
 }
 
 function sanitizeTruncatedAssistantTail(messages: ModelMessage[]): ModelMessage[] {
@@ -205,7 +85,7 @@ function sanitizeTruncatedAssistantTail(messages: ModelMessage[]): ModelMessage[
 
     const head = messages.slice(0, -1)
     if (sanitizedParts.length === 0) {
-        return head
+        return keepAtLeastOne({ transformed: head })
     }
     if (sanitizedParts.length === last.content.length) {
         return messages
@@ -213,88 +93,138 @@ function sanitizeTruncatedAssistantTail(messages: ModelMessage[]): ModelMessage[
     return [...head, { ...last, content: sanitizedParts }]
 }
 
-/**
- * The response messages of a streamText turn. Each step's `response.messages` is
- * CUMULATIVE — it already contains every prior step's assistant/tool messages — so the
- * last step holds the complete set. Flat-mapping all steps instead would re-emit earlier
- * steps in a 4,3,2,1 staircase, persisting (and re-sending to the model) the same tool
- * call and reasoning block multiple times. Take the last step only.
- */
 function collectStepMessages(steps: Array<{ response: { messages: ModelMessage[] } }>): ModelMessage[] {
-    return steps[steps.length - 1]?.response.messages ?? []
+    return steps.flatMap((step) => step.response.messages)
 }
 
 function estimateTokenCount({ messages, systemPromptLength }: { messages: ModelMessage[], systemPromptLength: number }): number {
-    return Math.ceil((JSON.stringify(messages).length + systemPromptLength) / CHARS_PER_TOKEN_ESTIMATE)
+    const { text, attachmentTokens } = textForEstimate(messages)
+    return Math.ceil((text.length + systemPromptLength) / CHARS_PER_TOKEN_ESTIMATE) + attachmentTokens
 }
 
-/**
- * A tool result's full payload is only needed while the model is acting on it;
- * older oversized results just dilute the context and can overflow the window.
- * Keeps the most recent results intact and replaces older oversized ones with a
- * short marker. Never removes a message (keeps tool_use/tool_result pairing
- * valid) and never mutates the input. Pure.
- */
-function collapseStaleToolOutputs({ messages }: { messages: ModelMessage[] }): ModelMessage[] {
-    const totalToolResults = messages.reduce((count, message) => {
-        if (message.role !== 'tool' || !Array.isArray(message.content)) return count
-        return count + message.content.filter((part) => part.type === 'tool-result').length
-    }, 0)
+function clearStaleToolOutputs({ messages, clearBefore, maxContextTokens, systemPromptLength, config = TOOL_OUTPUT_CLEARING }: {
+    messages: ModelMessage[]
+    clearBefore: number
+    maxContextTokens: number
+    systemPromptLength: number
+    config?: ToolOutputClearingConfig
+}): { messages: ModelMessage[], clearBefore: number } {
+    const results = clearableResults({ messages, config })
+    const current = withClearedOutputs({ messages, cleared: results.slice(0, clearBefore) })
+    if (estimateTokenCount({ messages: current, systemPromptLength }) <= maxContextTokens * config.triggerRatio) {
+        return { messages: current, clearBefore }
+    }
+    const windowChars = maxContextTokens * CHARS_PER_TOKEN_ESTIMATE
+    const sizes = results.map((result) => result.size)
+    const cut = Math.min(
+        newestKeptStart({ sizes, keepChars: Math.min(config.keepRecentMaxChars, windowChars * config.keepRecentRatio) }),
+        newestStepStart({ messages, results }),
+    )
+    const freed = sizes.slice(clearBefore, cut).reduce((sum, size) => sum + size, 0)
+    if (freed < windowChars * config.minFreedRatio) {
+        return { messages: current, clearBefore }
+    }
+    return { messages: withClearedOutputs({ messages, cleared: results.slice(0, cut) }), clearBefore: cut }
+}
 
-    const staleCount = totalToolResults - KEEP_RECENT_TOOL_RESULTS
-    if (staleCount <= 0) return messages
+function clearableResults({ messages, config }: { messages: ModelMessage[], config: ToolOutputClearingConfig }): ClearableResult[] {
+    const effectiveNames = effectiveToolNamesByCallId(messages)
+    return messages.flatMap((message, messageIndex) => {
+        if (message.role !== 'tool' || !Array.isArray(message.content)) return []
+        return message.content.flatMap((part, partIndex) => {
+            if (part.type !== 'tool-result') return []
+            const toolName = effectiveNames.get(part.toolCallId) ?? part.toolName
+            if (config.pinnedTools.has(toolName) || isClearedMarker(part.output)) return []
+            const { size, savedFileId } = outputStatsOf(part.output)
+            return size > config.minClearableChars ? [{ key: `${messageIndex}:${partIndex}`, messageIndex, toolName, size, savedFileId }] : []
+        })
+    })
+}
 
-    let seen = 0
-    return messages.map((message) => {
+function outputStatsOf(output: unknown): OutputStats {
+    if (!isObject(output)) {
+        return computeOutputStats(output)
+    }
+    const cached = OUTPUT_STATS_CACHE.get(output)
+    if (!isNil(cached)) {
+        return cached
+    }
+    const stats = computeOutputStats(output)
+    OUTPUT_STATS_CACHE.set(output, stats)
+    return stats
+}
+
+function computeOutputStats(output: unknown): OutputStats {
+    const serialized = JSON.stringify(output) ?? ''
+    return { size: serialized.length, savedFileId: largeResultUtils.savedFileIdOf(serialized) }
+}
+
+function isClearedMarker(output: unknown): boolean {
+    return isObject(output) && output['type'] === 'text' && typeof output['value'] === 'string' && CLEARED_MARKER_PATTERN.test(output['value'])
+}
+
+function withClearedOutputs({ messages, cleared }: { messages: ModelMessage[], cleared: ClearableResult[] }): ModelMessage[] {
+    if (cleared.length === 0) return messages
+    const byKey = new Map(cleared.map((result) => [result.key, result]))
+    return messages.map((message, messageIndex) => {
         if (message.role !== 'tool' || !Array.isArray(message.content)) return message
-        const content = message.content.map((part) => {
-            if (part.type !== 'tool-result') return part
-            // Pin discovered schemas: never collapse a piece-props/prepare result. These are the
-            // agent's memory of an action's inputs — collapsing them makes it re-discover (or guess)
-            // a schema it already fetched. They don't consume a stale slot either.
-            if (SCHEMA_TOOL_NAMES.has(part.toolName)) return part
-            const isStale = seen++ < staleCount
-            if (!isStale) return part
-            const serialized = typeof part.output === 'string' ? part.output : JSON.stringify(part.output)
-            if (serialized.length <= COLLAPSE_OUTPUT_OVER_CHARS) return part
-            return {
-                ...part,
-                output: { type: 'text' as const, value: `[earlier ${part.toolName} result omitted to save context — it was used at the time]` },
-            }
+        const content = message.content.map((part, partIndex) => {
+            const result = byKey.get(`${messageIndex}:${partIndex}`)
+            return part.type === 'tool-result' && !isNil(result) ? { ...part, output: { type: 'text' as const, value: clearedMarker(result) } } : part
         })
         return { ...message, content }
     })
 }
 
-function buildProviderOptions({ provider, tier, disableThinking = false }: { provider: AIProviderName, tier: { id: string, thinkingBudget: number }, disableThinking?: boolean }): SharedV3ProviderOptions {
-    switch (provider) {
-        case AIProviderName.ANTHROPIC:
-        case AIProviderName.BEDROCK:
-            return { anthropic: { thinking: disableThinking ? { type: 'disabled' } : { type: 'enabled', budgetTokens: tier.thinkingBudget } } }
-        case AIProviderName.ACTIVEPIECES:
-        case AIProviderName.OPENROUTER:
-            return { openrouter: { cache_control: { type: 'ephemeral' }, reasoning: disableThinking ? { enabled: false } : { max_tokens: tier.thinkingBudget } } }
-        default:
-            return {}
+function newestKeptStart({ sizes, keepChars }: { sizes: number[], keepChars: number }): number {
+    let kept = 0
+    for (let index = sizes.length - 1; index >= 0; index--) {
+        kept += sizes[index]
+        if (kept > keepChars) return index + 1
     }
+    return 0
 }
 
-function buildSystemPromptWithCaching({ systemPrompt, provider }: { systemPrompt: string, provider: AIProviderName }): string | SystemModelMessage {
-    switch (provider) {
-        case AIProviderName.ANTHROPIC:
-        case AIProviderName.BEDROCK:
-            return { role: 'system', content: systemPrompt, providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } } }
-        default:
-            return systemPrompt
-    }
+function newestStepStart({ messages, results }: { messages: ModelMessage[], results: ClearableResult[] }): number {
+    const lastToolMessageIndex = messages.reduce((last, message, index) => message.role === 'tool' ? index : last, -1)
+    const start = results.findIndex((result) => result.messageIndex === lastToolMessageIndex)
+    return start === -1 ? results.length : start
 }
 
-function buildTelemetry({ functionId }: { functionId: string }): TelemetryOptions | undefined {
+function clearedMarker({ toolName, savedFileId }: ClearableResult): string {
+    if (isNil(savedFileId)) {
+        return `[Earlier ${toolName} result cleared to save context. Call the tool again if you need it.]`
+    }
+    return `[Earlier ${toolName} result cleared to save context. Its full output is still saved: read it with ${READ_RESULT_TOOL_NAME}({ fileId: "${savedFileId}" }) instead of calling the tool again.]`
+}
+
+function effectiveToolNamesByCallId(messages: ModelMessage[]): Map<string, string> {
+    return new Map(messages.flatMap((message) => {
+        if (message.role !== 'assistant' || !Array.isArray(message.content)) return []
+        return message.content
+            .filter((part) => part.type === 'tool-call')
+            .map((part): [string, string] => [part.toolCallId, agentToolSkills.effectiveToolCall({ toolName: part.toolName, input: part.input }).toolName])
+    }))
+}
+
+function buildTelemetry({ functionId, billing }: { functionId: string, billing?: ActivepiecesAiBilling }): AgentTelemetry {
     const logger = wideEvent.current()
-    if (isNil(logger)) {
-        return undefined
+    const posthog = aiObservability.integration()
+    if (isNil(logger) && isNil(posthog)) {
+        return {}
     }
-    return { functionId, integrations: [createEvlogIntegration(logger)] }
+    const integrations = [
+        ...(isNil(logger) ? [] : [createEvlogIntegration(logger)]),
+        ...(isNil(posthog) ? [] : [posthog]),
+        ...(globalThis.AI_SDK_TELEMETRY_INTEGRATIONS ?? []),
+    ]
+    if (isNil(posthog)) {
+        return { telemetry: { functionId, integrations } }
+    }
+    return {
+        telemetry: { functionId, integrations, includeRuntimeContext: AI_TRACE_RUNTIME_CONTEXT },
+        runtimeContext: aiObservability.runtimeContextOf({ billing, functionId }),
+    }
 }
 
 function toRecord(value: unknown): Record<string, unknown> {
@@ -303,6 +233,8 @@ function toRecord(value: unknown): Record<string, unknown> {
 
 type ContentPartLike = {
     type: string
+    invalid?: boolean
+    error?: unknown
     text?: string
     toolCallId?: string
     toolName?: string
@@ -317,8 +249,9 @@ type ContentPartLike = {
     filename?: string
 }
 
-function buildStepParts({ content }: {
+function buildStepParts({ content, rawOutputs }: {
     content: ContentPartLike[]
+    rawOutputs?: ReadonlyMap<string, unknown>
 }): PersistedAgentPart[] {
     const resultMap = new Map<string, ContentPartLike>()
     for (const part of content) {
@@ -356,8 +289,9 @@ function buildStepParts({ content }: {
                 }
                 break
             case 'tool-call': {
-                const toolName = part.toolName ?? ''
-                const input = toRecord(part.args ?? part.input)
+                const effectiveCall = agentToolSkills.effectiveToolCall({ toolName: part.toolName ?? '', input: part.args ?? part.input })
+                const toolName = effectiveCall.toolName
+                const input = toRecord(effectiveCall.input)
                 if (toolName === 'ap_update_thinking_status') {
                     const statusText = typeof input['status'] === 'string' ? input['status'] : ''
                     if (statusText) {
@@ -366,7 +300,9 @@ function buildStepParts({ content }: {
                     break
                 }
                 const result = part.toolCallId ? resultMap.get(part.toolCallId) : undefined
+                const threw = result?.type === 'tool-error'
                 const rawOutput = result?.output ? agentPersistenceUtils.unwrapToolOutput(result.output) : undefined
+                const cardOutput = (part.toolCallId ? rawOutputs?.get(part.toolCallId) : undefined) ?? rawOutput
                 const title = typeof input['title'] === 'string' ? input['title'] : undefined
                 const description = typeof input['description'] === 'string' ? input['description'] : undefined
                 parts.push({
@@ -377,26 +313,29 @@ function buildStepParts({ content }: {
                     ...spreadIfDefined('description', description),
                     input,
                     output: rawOutput,
-                    status: result ? PersistedToolCallStatus.COMPLETED : PersistedToolCallStatus.ERROR,
+                    status: result && !threw && part.invalid !== true ? PersistedToolCallStatus.COMPLETED : PersistedToolCallStatus.ERROR,
+                    ...spreadIfDefined('errorText', threw && !isNil(result.error) ? toError(result.error).message : undefined),
                 })
-                if (toolName === 'ap_execute_action' && typeof rawOutput === 'object' && rawOutput !== null && 'batchProgress' in rawOutput) {
+                if (toolName === 'ap_execute_action' && typeof cardOutput === 'object' && cardOutput !== null && 'batchProgress' in cardOutput) {
                     parts.push({
                         type: PersistedAgentPartType.BATCH_PROGRESS,
-                        data: (rawOutput as Record<string, unknown>)['batchProgress'] as Record<string, unknown>,
+                        toolCallId: part.toolCallId ?? '',
+                        data: (cardOutput as Record<string, unknown>)['batchProgress'] as Record<string, unknown>,
                     })
                 }
                 if (toolName === 'ap_set_build_plan') {
-                    const buildId = typeof toRecord(rawOutput)['buildId'] === 'string' ? toRecord(rawOutput)['buildId'] : undefined
+                    const buildId = typeof toRecord(cardOutput)['buildId'] === 'string' ? toRecord(cardOutput)['buildId'] : undefined
+                    const plan = toRecord(cardOutput)['plan']
                     if (typeof buildId === 'string') {
                         parts.push({
                             type: PersistedAgentPartType.BUILD_PLAN,
                             buildId,
-                            data: { ...input, updatedAt: new Date().toISOString() },
+                            data: { ...(isObject(plan) ? plan : input), updatedAt: new Date().toISOString() },
                         })
                     }
                 }
                 if (toolName === 'ap_generate_image' && result) {
-                    const out = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
+                    const out = typeof cardOutput === 'object' && cardOutput !== null ? cardOutput as Record<string, unknown> : {}
                     const imageUrl = typeof out['url'] === 'string' ? out['url'] : undefined
                     const imageFileId = typeof out['fileId'] === 'string' ? out['fileId'] : undefined
                     if (imageUrl && imageFileId) {
@@ -414,7 +353,7 @@ function buildStepParts({ content }: {
                     }
                 }
                 if (toolName === 'ap_run_code' && result) {
-                    const out = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
+                    const out = typeof cardOutput === 'object' && cardOutput !== null ? cardOutput as Record<string, unknown> : {}
                     const producedFiles = Array.isArray(out['producedFiles']) ? out['producedFiles'] : []
                     for (const file of producedFiles) {
                         if (typeof file !== 'object' || file === null) continue
@@ -437,7 +376,8 @@ function buildStepParts({ content }: {
                 }
                 if (toolName === 'ap_execute_action' && result) {
                     const outputRecord = typeof rawOutput === 'object' && rawOutput !== null ? rawOutput as Record<string, unknown> : {}
-                    const meta = typeof outputRecord['_meta'] === 'object' && outputRecord['_meta'] !== null ? outputRecord['_meta'] as Record<string, unknown> : undefined
+                    const cardMeta = toRecord(cardOutput)['_meta']
+                    const meta = isObject(cardMeta) ? cardMeta : undefined
                     const connectionLabel = typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined
                     const firstContentText = Array.isArray(outputRecord['content']) && typeof outputRecord['content'][0]?.['text'] === 'string' ? outputRecord['content'][0]['text'] as string : ''
                     const isAppSuccess = result.type === 'tool-result'
@@ -452,6 +392,7 @@ function buildStepParts({ content }: {
                         type: PersistedAgentPartType.ACTION_RECEIPT,
                         toolCallId: part.toolCallId ?? '',
                         actionDisplayName: title ?? toolName,
+                        ...spreadIfDefined('title', agentReceiptTitle.of(input['resultTitle'])),
                         pieceName: typeof input['pieceName'] === 'string' ? input['pieceName'] : '',
                         ...spreadIfDefined('connectionLabel', connectionLabel),
                         status: isAppSuccess ? 'success' : 'failed',
@@ -467,101 +408,104 @@ function buildStepParts({ content }: {
     return parts
 }
 
-const DATA_ARRAY_KEYS = ['data', 'results', 'records', 'items', 'value', 'rows', 'entries']
-const PREVIEW_RECORD_COUNT = 5
+const IMAGE_TOKEN_ESTIMATE = 1_600
 
-function findDataArray(payload: unknown): { array: unknown[], path: string } | null {
-    if (Array.isArray(payload)) {
-        return { array: payload, path: 'root' }
-    }
-    if (!isPlainObject(payload)) {
-        return null
-    }
-    for (const key of DATA_ARRAY_KEYS) {
-        const value = payload[key]
-        if (Array.isArray(value)) {
-            return { array: value, path: key }
+const MAX_FILE_TOKEN_ESTIMATE = 60_000
+
+const BYTES_PER_FILE_TOKEN = 16
+
+const BASE64_DECODED_RATIO = 0.75
+
+const ATTACHMENT_PLACEHOLDER = '[attachment]'
+
+async function affordableOutputTokens({ provider, modelIds, thinkingBudget }: { provider: AIProviderName, modelIds: (string | undefined)[], thinkingBudget: number }): Promise<number> {
+    const catalog = await modelCatalog.load()
+    const ceilings = modelIds.map((modelId) => isNil(modelId) ? undefined : catalog.lookup({ provider, modelId })?.maxOutputTokens ?? UNKNOWN_MODEL_OUTPUT_CEILING[provider])
+    return clampOutputTokens({ thinkingBudget, ceilings })
+}
+
+async function maxContextTokens({ provider, modelId }: { provider: AIProviderName, modelId: string }): Promise<number> {
+    const catalog = await modelCatalog.load()
+    const providerWindow = aiProviderUtils.getMaxContextTokens({ provider })
+    const contextTokens = catalog.lookup({ provider, modelId })?.contextTokens
+    return isNil(contextTokens) || contextTokens <= 0 ? providerWindow : Math.min(contextTokens, providerWindow)
+}
+
+function clampOutputTokens({ thinkingBudget, ceilings }: { thinkingBudget: number, ceilings: (number | undefined)[] }): number {
+    const known = ceilings.filter((ceiling) => !isNil(ceiling))
+    return Math.min(thinkingBudget + MAX_RESPONSE_OUTPUT_TOKENS, ...known)
+}
+
+function textForEstimate(value: unknown): { text: string, attachmentTokens: number } {
+    let attachmentTokens = 0
+    const text = JSON.stringify(value, (_key, entry: unknown) => {
+        if (!isAttachmentPart(entry)) {
+            return entry
         }
-    }
-    return null
+        attachmentTokens += attachmentTokenCost(entry)
+        return { ...entry, data: ATTACHMENT_PLACEHOLDER, image: undefined }
+    }) ?? ''
+    return { text, attachmentTokens }
 }
 
-// Depth-capped, value-clipped copy of a value — shows the SHAPE of a record (so the model can
-// see how to project it) without dragging the full payload (incl. deep history) into context.
-function shrinkForPreview(value: unknown, opts: { maxDepth: number, maxString: number, maxArray: number, depth?: number }): unknown {
-    const depth = opts.depth ?? 0
-    if (typeof value === 'string') {
-        return value.length <= opts.maxString ? value : `${value.slice(0, opts.maxString)}…`
+function attachmentTokenCost(part: AttachmentPart): number {
+    const mediaType = typeof part.mediaType === 'string' ? part.mediaType : typeof part.mimeType === 'string' ? part.mimeType : ''
+    if (part.type === 'image' || mediaType.startsWith('image/')) {
+        return IMAGE_TOKEN_ESTIMATE
     }
-    if (Array.isArray(value)) {
-        if (depth >= opts.maxDepth) return `[${value.length} items]`
-        const kept = value.slice(0, opts.maxArray).map((item) => shrinkForPreview(item, { ...opts, depth: depth + 1 }))
-        return value.length > opts.maxArray ? [...kept, `…+${value.length - opts.maxArray} more`] : kept
-    }
-    if (isPlainObject(value)) {
-        if (depth >= opts.maxDepth) return '{…}'
-        return Object.fromEntries(Object.entries(value).map(([key, val]) => [key, shrinkForPreview(val, { ...opts, depth: depth + 1 })]))
-    }
-    return value
+    const payload = part.data ?? part.image
+    const encodedLength = typeof payload === 'string' ? payload.length : 0
+    const decodedBytes = Math.ceil(encodedLength * BASE64_DECODED_RATIO)
+    return Math.min(MAX_FILE_TOKEN_ESTIMATE, Math.max(IMAGE_TOKEN_ESTIMATE, Math.ceil(decodedBytes / BYTES_PER_FILE_TOKEN)))
 }
 
-// Builds a compact, never-mangled preview of a large tool result: a depth-capped shape sample of
-// the first few records + a clear instruction to process the FULL data with ap_run_code via the
-// offloaded fileId (so the giant payload never enters the model context). When there is no fileId
-// (backstop path), it instead steers toward narrowing/paginating.
-function buildLargeResultPreview({ payload, byteSize, fileId, label = 'Result', statusNote = '' }: {
-    payload: unknown
-    byteSize: number
-    fileId?: string
-    label?: string
-    statusNote?: string
-}): string {
-    const kb = Math.round(byteSize / 1024)
-    const found = findDataArray(payload)
-    if (found) {
-        const previewCount = Math.min(found.array.length, PREVIEW_RECORD_COUNT)
-        const preview = found.array.slice(0, previewCount).map((record) => shrinkForPreview(record, { maxDepth: 4, maxString: 200, maxArray: 4 }))
-        const how = fileId !== undefined
-            ? `→ Full result (all ${found.array.length} records) saved as file ${fileId}. Process it with ap_run_code: pass inputFileIds:['${fileId}'] and read inputs.data (parsed JSON) — pull just the fields you need (e.g. name, stage, value, owner), then return a compact summary. Do NOT re-run this call or regex the preview.`
-            : `→ Narrow with a filter/limit or paginate (offset/cursor) to get the rest — or process it in ap_run_code.`
-        return `✅ ${label} completed${statusNote}. ${found.array.length} record(s) at "${found.path}", ~${kb}KB — too large to load inline.\nShape preview (first ${previewCount}, values clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
+function isAttachmentPart(value: unknown): value is AttachmentPart {
+    if (!isObject(value)) {
+        return false
     }
-    const preview = shrinkForPreview(payload, { maxDepth: 3, maxString: 300, maxArray: 5 })
-    const how = fileId !== undefined
-        ? `→ Full result saved as file ${fileId}. Inspect/process it with ap_run_code via inputFileIds:['${fileId}'] (read inputs.data).`
-        : '→ Process it in ap_run_code or request a narrower slice.'
-    return `✅ ${label} completed${statusNote}. Large result ~${kb}KB — too large to load inline.\nShape preview (clipped):\n${JSON.stringify(preview, null, 2)}\n\n${how}`
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
+    return (value['type'] === 'file' && 'data' in value) || (value['type'] === 'image' && 'image' in value)
 }
 
 export const agentAiUtils = {
-    createChatModel,
-    createEmbeddingModel,
-    toStorageEmbedding,
-    supportsWebSearch,
-    buildWebSearchTools,
+    textForEstimate,
+    affordableOutputTokens,
+    maxContextTokens,
+    clampOutputTokens,
     stripThinkingBlocks,
     sanitizeTruncatedAssistantTail,
     collectStepMessages,
     estimateTokenCount,
-    collapseStaleToolOutputs,
-    buildProviderOptions,
-    buildSystemPromptWithCaching,
+    clearStaleToolOutputs,
+    TOOL_OUTPUT_CLEARING,
+    ...agentProviderOptions,
     buildTelemetry,
     buildStepParts,
-    findDataArray,
-    buildLargeResultPreview,
 }
 
 export type { ContentPartLike }
 
-type ChatModelMetadata = {
-    platformId: string
-    conversationId: string
-    runId?: string
+type AttachmentPart = {
+    type: string
+    data?: unknown
+    image?: unknown
+    mediaType?: unknown
+    mimeType?: unknown
 }
 
-export type { ChatModelMetadata }
+export type AgentTelemetry = {
+    telemetry?: TelemetryOptions<AiTraceContext>
+    runtimeContext?: AiTraceContext
+}
+
+type ToolOutputClearingConfig = {
+    triggerRatio: number
+    keepRecentRatio: number
+    keepRecentMaxChars: number
+    minFreedRatio: number
+    minClearableChars: number
+    pinnedTools: ReadonlySet<string>
+}
+
+type OutputStats = { size: number, savedFileId: string | null }
+
+type ClearableResult = { key: string, messageIndex: number, toolName: string, size: number, savedFileId: string | null }

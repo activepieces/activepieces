@@ -1,34 +1,46 @@
 import { describe, expect, it } from 'vitest'
 import { UNATTENDED_WEB_TOOLS } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-tool-policy'
 import { stepResultFrom } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-step-result'
-import { decideLoopAction, shouldRetryStream } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
+import { decideLoopAction, shouldRetryStream, stepEndsWithReply } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
 
 describe('decideLoopAction', () => {
     it('finishes when a normal step produced visible output', () => {
-        expect(decideLoopAction({ finishReason: 'stop', producedVisibleOutput: true, continuations: 0, emptyContinuations: 0 })).toBe('finish')
-        expect(decideLoopAction({ finishReason: 'tool-calls', producedVisibleOutput: true, continuations: 0, emptyContinuations: 0 })).toBe('finish')
+        expect(decideLoopAction({ finishReason: 'stop', endedWithReply: true, continuations: 0, emptyContinuations: 0 })).toBe('finish')
+        expect(decideLoopAction({ finishReason: 'tool-calls', endedWithReply: true, continuations: 0, emptyContinuations: 0 })).toBe('finish')
     })
 
     it('nudges (continue_empty) when a step produced no visible output, within the cap', () => {
-        expect(decideLoopAction({ finishReason: 'stop', producedVisibleOutput: false, continuations: 0, emptyContinuations: 0 })).toBe('continue_empty')
-        expect(decideLoopAction({ finishReason: 'stop', producedVisibleOutput: false, continuations: 0, emptyContinuations: 1 })).toBe('continue_empty')
+        expect(decideLoopAction({ finishReason: 'stop', endedWithReply: false, continuations: 0, emptyContinuations: 0 })).toBe('continue_empty')
+        expect(decideLoopAction({ finishReason: 'stop', endedWithReply: false, continuations: 0, emptyContinuations: 1 })).toBe('continue_empty')
     })
 
     it('stops nudging empty steps once the empty cap is reached', () => {
-        expect(decideLoopAction({ finishReason: 'stop', producedVisibleOutput: false, continuations: 0, emptyContinuations: 2 })).toBe('finish')
+        expect(decideLoopAction({ finishReason: 'stop', endedWithReply: false, continuations: 0, emptyContinuations: 2 })).toBe('finish')
     })
 
     it('auto-continues on truncation until the truncation cap', () => {
-        expect(decideLoopAction({ finishReason: 'length', producedVisibleOutput: false, continuations: 0, emptyContinuations: 0 })).toBe('continue_truncation')
-        expect(decideLoopAction({ finishReason: 'length', producedVisibleOutput: true, continuations: 2, emptyContinuations: 0 })).toBe('continue_truncation')
+        expect(decideLoopAction({ finishReason: 'length', endedWithReply: false, continuations: 0, emptyContinuations: 0 })).toBe('continue_truncation')
+        expect(decideLoopAction({ finishReason: 'length', endedWithReply: true, continuations: 2, emptyContinuations: 0 })).toBe('continue_truncation')
     })
 
     it('finishes once the truncation cap is reached', () => {
-        expect(decideLoopAction({ finishReason: 'length', producedVisibleOutput: false, continuations: 3, emptyContinuations: 0 })).toBe('finish')
+        expect(decideLoopAction({ finishReason: 'length', endedWithReply: false, continuations: 3, emptyContinuations: 0 })).toBe('finish')
     })
 
     it('treats truncation as higher priority than emptiness', () => {
-        expect(decideLoopAction({ finishReason: 'length', producedVisibleOutput: false, continuations: 0, emptyContinuations: 2 })).toBe('continue_truncation')
+        expect(decideLoopAction({ finishReason: 'length', endedWithReply: false, continuations: 0, emptyContinuations: 2 })).toBe('continue_truncation')
+    })
+})
+
+describe('stepEndsWithReply', () => {
+    it('is false for a thinking-only final step after earlier tool calls', () => {
+        expect(stepEndsWithReply({ text: '', toolCallCount: 0 })).toBe(false)
+        expect(stepEndsWithReply({ text: '  \n', toolCallCount: 0 })).toBe(false)
+    })
+
+    it('is true when the final step has text or calls a tool', () => {
+        expect(stepEndsWithReply({ text: 'Renamed the step.', toolCallCount: 0 })).toBe(true)
+        expect(stepEndsWithReply({ text: '', toolCallCount: 1 })).toBe(true)
     })
 })
 
@@ -81,14 +93,14 @@ describe('stepResultFrom', () => {
     })
 })
 
-describe('stepResultFrom — a turn that produced output must not fail the flow step', () => {
+describe('stepResultFrom — an incomplete turn stops the flow step', () => {
     const at = '2026-08-05T00:00:00.000Z'
 
-    it('leaves the fatal signal unset even when it reports an incomplete reason', () => {
-        const result = stepResultFrom({ tools: [], prompt: 'do it', uiParts: [], timestamp: at, failure: 'The response reached the output limit before the agent finished' })
+    it('carries the reason as the failure the run-agent action throws, so later steps do not run on partial output', () => {
+        const result = stepResultFrom({ tools: [], prompt: 'do it', uiParts: [], timestamp: at, failure: 'The agent run was stopped before it finished' })
 
         expect(result.status).toBe('FAILED')
-        expect(result.failure).toBeUndefined()
+        expect(result.failure).toBe('The agent run was stopped before it finished')
     })
 })
 
@@ -153,17 +165,19 @@ describe('stepResultFrom — structured output reaches the flow', () => {
         expect(result.structuredOutput).toEqual({ sentiment: 'positive', score: 8 })
     })
 
-    it('carries it even when the run failed, so a later step is not left guessing', () => {
+    it('carries it even when the run failed, and lets the flow continue since later steps have what they need', () => {
         const result = stepResultFrom({ prompt: 'summarise', uiParts: [], timestamp: at, tools: [], structuredOutput: { score: 1 }, failure: 'ran out of room' })
 
         expect(result.structuredOutput).toEqual({ score: 1 })
         expect(result.status).toBe('FAILED')
+        expect(result).not.toHaveProperty('failure')
     })
 
     it('omits the key entirely when the step configured no fields', () => {
         const result = stepResultFrom({ prompt: 'summarise', uiParts: [], timestamp: at, tools: [] })
 
         expect(result).not.toHaveProperty('structuredOutput')
+        expect(result).not.toHaveProperty('failure')
     })
 })
 
@@ -181,7 +195,7 @@ describe('UNATTENDED_WEB_TOOLS — the unattended set is listed, not subtracted'
     })
 
     it('excludes every tool that asks the user something', () => {
-        for (const chatTool of ['ap_show_connection_picker', 'ap_show_quick_replies', 'ap_discover_action_auth', 'ap_load_guide', 'ap_execute_action', 'ap_run_code', 'ap_explore_data', 'ap_list_across_projects']) {
+        for (const chatTool of ['ap_show_connection_picker', 'ap_show_quick_replies', 'ap_discover_action_auth', 'ap_execute_action', 'ap_run_code', 'ap_explore_data', 'ap_list_across_projects']) {
             expect(UNATTENDED_WEB_TOOLS).not.toContain(chatTool)
         }
     })

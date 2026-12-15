@@ -14,7 +14,11 @@ import {
   UIMessage,
 } from 'ai';
 
-export type ChatUIMessage = UIMessage & { feedback?: AgentMessageFeedback };
+export type ChatUIMessage = UIMessage & {
+  feedback?: AgentMessageFeedback;
+  thinkingDurationMs?: number;
+  toolDurationMs?: number;
+};
 
 export type AnyToolPart = ToolUIPart | DynamicToolUIPart;
 
@@ -42,6 +46,8 @@ const HIDDEN_TOOL_NAMES = new Set([
   'ap_deselect_project',
   'ap_load_guide',
   'ap_set_phase',
+  'ap_load_skill',
+  'ap_get_tool_schema',
 ]);
 
 const DISPLAY_TOOL_NAMES = new Set([
@@ -297,6 +303,7 @@ export type CardSkeletonPhase = 'pending' | 'failed';
 
 export type ThinkingStep =
   | { kind: 'thinking-status'; text: string }
+  | { kind: 'reasoning'; text: string }
   | { kind: 'tool'; part: AnyToolPart; description: string | null };
 
 export type ToolStatus = 'running' | 'completed' | 'failed' | 'stopped';

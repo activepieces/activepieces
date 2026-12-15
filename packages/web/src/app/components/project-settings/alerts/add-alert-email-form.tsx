@@ -43,9 +43,11 @@ export const AddAlertEmailForm = () => {
                 <Input
                   {...field}
                   id="alert-email"
+                  data-testid="alert-email-input"
+                  aria-label={t('Email')}
                   type="text"
                   placeholder="joe@doe.com"
-                  className="h-10 rounded-r-none"
+                  className="rounded-r-none"
                   disabled={writeAlertPermission === false}
                 />
                 <Tooltip>
@@ -53,8 +55,9 @@ export const AddAlertEmailForm = () => {
                     <span>
                       <Button
                         type="submit"
+                        data-testid="alert-email-add"
                         variant="default"
-                        className="h-10 rounded-l-none border-l-0 flex items-center gap-2"
+                        className="rounded-l-none border-l-0"
                         loading={isPending}
                         disabled={writeAlertPermission === false}
                       >
@@ -70,7 +73,7 @@ export const AddAlertEmailForm = () => {
                   )}
                 </Tooltip>
               </div>
-              <FormMessage />
+              <FormMessage data-testid="alert-email-error" />
             </FormItem>
           )}
         />

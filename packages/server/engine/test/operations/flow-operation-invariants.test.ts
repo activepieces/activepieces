@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils'
 import {
     ConnectionNotFoundError,
     EngineFileNotFoundError,
@@ -14,6 +15,7 @@ import {
     StreamStepProgress,
 } from '@activepieces/shared'
 import type { BeginExecuteFlowOperation, FlowAction, FlowVersion, ResumeExecuteFlowOperation } from '@activepieces/shared'
+import dayjs from 'dayjs'
 import { describe, expect, it, vi } from 'vitest'
 
 const { mockSendUpdate, mockBackup } = vi.hoisted(() => ({
@@ -31,8 +33,8 @@ vi.mock('../../src/lib/helper/flow-run-progress-reporter', () => ({
 const { mockExecuteTrigger } = vi.hoisted(() => ({
     mockExecuteTrigger: vi.fn(),
 }))
-vi.mock('../../src/lib/core/piece/trigger-runner', () => ({
-    triggerRunner: {
+vi.mock('../../src/lib/helper/trigger-helper', () => ({
+    triggerHelper: {
         executeTrigger: mockExecuteTrigger,
         executeOnStart: vi.fn().mockResolvedValue(undefined),
     },
@@ -49,9 +51,16 @@ vi.mock('../../src/lib/api/engine-file-api', () => ({
     },
 }))
 
+const { mockCreateWaitpoint } = vi.hoisted(() => ({
+    mockCreateWaitpoint: vi.fn(),
+}))
+vi.mock('../../src/lib/piece-context/waitpoint-client', () => ({
+    waitpointClient: {
+        create: mockCreateWaitpoint,
+    },
+}))
 
 import { flowOperation } from '../../src/lib/operations/flow.operation'
-import { EngineApiStub, startEngineApiStub } from '../helpers/engine-api-stub'
 
 function makeFlowVersion(): FlowVersion {
     return {
@@ -82,7 +91,7 @@ function makeBeginOperation(overrides?: Partial<BeginExecuteFlowOperation>): Beg
     return {
         projectId: 'proj-1',
         engineToken: 'test-token',
-        internalApiUrl: engineApi.url,
+        internalApiUrl: 'http://localhost:3000/',
         publicApiUrl: 'http://localhost:4200/api/',
         timeoutInSeconds: 600,
         platformId: 'plat-1',
@@ -147,11 +156,48 @@ function makeFlowVersionWithTwoApprovals(): FlowVersion {
     }
 }
 
+function makeFlowVersionWithBatchBody(): FlowVersion {
+    const loopAction = (name: string): FlowAction => ({
+        name,
+        displayName: name,
+        type: FlowActionType.LOOP_ON_ITEMS,
+        skip: false,
+        valid: true,
+        settings: {
+            items: '{{ step_1[\'output\'].items }}',
+        },
+    })
+    const batchStep: FlowAction = {
+        name: 'step_1',
+        displayName: 'Process in Batches',
+        type: FlowActionType.PROCESS_IN_BATCHES,
+        skip: false,
+        valid: true,
+        settings: {
+            items: '{{ step_1[\'output\'].items }}',
+            batchSize: 2,
+        },
+        firstLoopAction: loopAction('step_2'),
+        nextAction: loopAction('step_3'),
+    }
+    return {
+        ...makeFlowVersion(),
+        trigger: {
+            name: 'trigger_1',
+            valid: true,
+            displayName: 'Test Trigger',
+            type: FlowTriggerType.EMPTY,
+            settings: {},
+            nextAction: batchStep,
+        },
+    }
+}
+
 function makeResumeOperation(overrides?: Partial<ResumeExecuteFlowOperation>): ResumeExecuteFlowOperation {
     return {
         projectId: 'proj-1',
         engineToken: 'test-token',
-        internalApiUrl: engineApi.url,
+        internalApiUrl: 'http://localhost:3000/',
         publicApiUrl: 'http://localhost:4200/api/',
         timeoutInSeconds: 600,
         platformId: 'plat-1',
@@ -170,18 +216,7 @@ function makeResumeOperation(overrides?: Partial<ResumeExecuteFlowOperation>): R
     }
 }
 
-let engineApi: EngineApiStub
-
 describe('flow operation invariants', () => {
-    beforeEach(async () => {
-        engineApi = await startEngineApiStub({
-            'POST /v1/waitpoints': { id: 'wp-new', resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-new' },
-        })
-    })
-
-    afterEach(async () => {
-        await engineApi.close()
-    })
     describe('RESUME execution state hydration', () => {
         it('throws EngineGenericError when RESUME has empty execution state in logs file', async () => {
             mockDownload.mockReset()
@@ -272,6 +307,11 @@ describe('flow operation invariants', () => {
             // (waitpoint path). With the fix, step_1 stays FAILED in the restored state,
             // `isCompleted` short-circuits piece-executor, and no new waitpoint is created.
             mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-new',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-new',
+            })
 
             mockDownload.mockResolvedValue(
                 new TextEncoder().encode(JSON.stringify({
@@ -312,7 +352,7 @@ describe('flow operation invariants', () => {
 
             await flowOperation.execute(operation)
 
-            expect(engineApi.requestsFor('/v1/waitpoints')).toHaveLength(0)
+            expect(mockCreateWaitpoint).not.toHaveBeenCalled()
         })
 
         it('drops FAILED steps on a retry resume (resumeReason=RETRY — FlowRetryStrategy.FROM_FAILED_STEP)', async () => {
@@ -321,6 +361,11 @@ describe('flow operation invariants', () => {
             // engine to replay the failed step. Preserving FAILED on this path would silently turn
             // retry into a no-op. The discriminator is the explicit `resumeReason` field.
             mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-retry',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-retry',
+            })
 
             mockDownload.mockResolvedValue(
                 new TextEncoder().encode(JSON.stringify({
@@ -355,7 +400,7 @@ describe('flow operation invariants', () => {
 
             // step_1 (FAILED) was dropped because resumeReason=RETRY → engine replayed it from
             // BEGIN, which creates a waitpoint via the approval piece.
-            expect(engineApi.requestsFor('/v1/waitpoints').length).toBeGreaterThan(0)
+            expect(mockCreateWaitpoint).toHaveBeenCalled()
         })
 
         it('drops non-terminal statuses (e.g. RUNNING from a mid-step crash) on any resume', async () => {
@@ -364,6 +409,11 @@ describe('flow operation invariants', () => {
             // whether resumePayload is present. Only SUCCEEDED, PAUSED, and FAILED (the last
             // conditionally) survive restoration.
             mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-replay',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-replay',
+            })
 
             mockDownload.mockResolvedValue(
                 new TextEncoder().encode(JSON.stringify({
@@ -403,7 +453,7 @@ describe('flow operation invariants', () => {
 
             await flowOperation.execute(operation)
 
-            expect(engineApi.requestsFor('/v1/waitpoints')).toHaveLength(1)
+            expect(mockCreateWaitpoint).toHaveBeenCalledTimes(1)
         })
 
         it('preserves FAILED steps on a delay-piece waitpoint resume even though resumePayload is null', async () => {
@@ -413,6 +463,11 @@ describe('flow operation invariants', () => {
             // engine would drop FAILED — replaying any `continueOnFailure` step that preceded
             // the delay. With `resumeReason: WAITPOINT`, FAILED is preserved correctly.
             mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-delay',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-delay',
+            })
 
             mockDownload.mockResolvedValue(
                 new TextEncoder().encode(JSON.stringify({
@@ -451,7 +506,134 @@ describe('flow operation invariants', () => {
 
             await flowOperation.execute(operation)
 
-            expect(engineApi.requestsFor('/v1/waitpoints')).toHaveLength(0)
+            expect(mockCreateWaitpoint).not.toHaveBeenCalled()
+        })
+
+        it('reports a start time for a run entered at a step, so a batch child is not left without one', async () => {
+            mockSendUpdate.mockClear()
+
+            await flowOperation.execute(makeBeginOperation({
+                flowVersion: makeFlowVersionWithBatchBody(),
+                entryStepName: 'step_2',
+                triggerPayload: {
+                    type: 'inline',
+                    value: {
+                        step_1: { type: FlowActionType.PROCESS_IN_BATCHES, status: StepOutputStatus.SUCCEEDED, input: {}, output: { items: [1, 2] } },
+                    },
+                },
+            }))
+
+            const started = mockSendUpdate.mock.calls.filter((call) => !isNil(call[0].startTime))
+            expect(started).toHaveLength(1)
+            expect(dayjs(started[0][0].startTime).isValid()).toBe(true)
+            const finalCtx = mockSendUpdate.mock.calls[mockSendUpdate.mock.calls.length - 1][0].flowExecutorContext
+            expect(finalCtx.verdict.status).toBe(FlowRunStatus.SUCCEEDED)
+            expect(finalCtx.steps.step_2.output.iterations).toHaveLength(2)
+        })
+
+        it('fails a run entered at a step with malformed seeded steps instead of throwing for a retry', async () => {
+            mockSendUpdate.mockClear()
+
+            const response = await flowOperation.execute(makeBeginOperation({
+                flowVersion: makeFlowVersionWithBatchBody(),
+                entryStepName: 'step_2',
+                triggerPayload: { type: 'inline', value: { step_1: 'not a step output' } },
+            }))
+
+            expect(response.status).toBe(EngineResponseStatus.OK)
+            const finalCtx = mockSendUpdate.mock.calls[mockSendUpdate.mock.calls.length - 1][0].flowExecutorContext
+            expect(finalCtx.verdict.status).toBe(FlowRunStatus.FAILED)
+            expect(finalCtx.verdict.failedStep.message).toEqual(expect.stringContaining('needs the steps it starts after'))
+        })
+
+        it('does not re-report a start time when a run entered at a step resumes', async () => {
+            mockSendUpdate.mockClear()
+            mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-after-batch',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-after-batch',
+            })
+            mockDownload.mockResolvedValue(
+                new TextEncoder().encode(JSON.stringify({
+                    executionState: {
+                        steps: {
+                            step_1: {
+                                type: FlowActionType.PROCESS_IN_BATCHES,
+                                status: StepOutputStatus.SUCCEEDED,
+                                input: {},
+                                output: { items: [1, 2] },
+                            },
+                            step_2: {
+                                type: FlowActionType.LOOP_ON_ITEMS,
+                                status: StepOutputStatus.PAUSED,
+                                input: {},
+                                output: { item: null, index: 0, iterations: [] },
+                            },
+                        },
+                        tags: [],
+                        entryStepName: 'step_2',
+                    },
+                })),
+            )
+
+            await flowOperation.execute(makeResumeOperation({
+                flowVersion: makeFlowVersionWithBatchBody(),
+                resumePayload: {
+                    type: 'inline',
+                    value: { queryParams: { action: 'approve' }, body: {}, headers: {} },
+                },
+            }))
+
+            expect(mockSendUpdate.mock.calls.filter((call) => !isNil(call[0].startTime))).toHaveLength(0)
+        })
+
+        it('resumes a batch child run from its entry step instead of walking the flow from the trigger', async () => {
+            mockDownload.mockReset()
+            mockSendUpdate.mockClear()
+            mockCreateWaitpoint.mockReset()
+            mockCreateWaitpoint.mockResolvedValue({
+                id: 'wp-after-batch',
+                resumeUrl: 'http://localhost:4200/api/v1/flow-runs/run-1/waitpoints/wp-after-batch',
+            })
+
+            mockDownload.mockResolvedValue(
+                new TextEncoder().encode(JSON.stringify({
+                    executionState: {
+                        steps: {
+                            step_1: {
+                                type: FlowActionType.PROCESS_IN_BATCHES,
+                                status: StepOutputStatus.SUCCEEDED,
+                                input: {},
+                                output: { items: [1, 2] },
+                            },
+                            step_2: {
+                                type: FlowActionType.LOOP_ON_ITEMS,
+                                status: StepOutputStatus.PAUSED,
+                                input: {},
+                                output: { item: null, index: 0, iterations: [] },
+                            },
+                        },
+                        tags: [],
+                        entryStepName: 'step_2',
+                    },
+                })),
+            )
+
+            const operation: ResumeExecuteFlowOperation = {
+                ...makeResumeOperation(),
+                flowVersion: makeFlowVersionWithBatchBody(),
+                resumePayload: {
+                    type: 'inline',
+                    value: { queryParams: { action: 'approve' }, body: {}, headers: {} },
+                },
+            }
+
+            await flowOperation.execute(operation)
+
+            const finalCtx = mockSendUpdate.mock.calls[mockSendUpdate.mock.calls.length - 1][0].flowExecutorContext
+            expect(finalCtx.steps.step_2.output.iterations).toHaveLength(2)
+            expect(finalCtx.steps.step_3).toBeUndefined()
         })
     })
 
@@ -487,7 +669,7 @@ describe('flow operation invariants', () => {
             }
 
             expect(mockDownload).toHaveBeenCalledWith({
-                apiUrl: engineApi.url,
+                apiUrl: 'http://localhost:3000/',
                 engineToken: 'test-token',
                 fileId: 'payload-file-1',
             })
@@ -570,6 +752,25 @@ describe('flow operation invariants', () => {
             expect(finalCtx.verdict.failedStep.name).toBe('trigger_1')
             expect(finalCtx.steps.trigger_1.errorMessage).toEqual(expect.stringContaining('toLowerCase'))
         })
+
+        it('fails the run without executing any step when the trigger run() returns no payload', async () => {
+            mockSendUpdate.mockClear()
+            mockExecuteTrigger.mockResolvedValue({ output: [] })
+            const operation = makeBeginOperation({
+                flowVersion: makeFlowVersionWithTwoApprovals(),
+                triggerPayload: { type: 'inline', value: {} },
+                executeTrigger: true,
+            })
+
+            const response = await flowOperation.execute(operation)
+
+            expect(response.status).toBe(EngineResponseStatus.OK)
+            const finalCtx = mockSendUpdate.mock.calls[mockSendUpdate.mock.calls.length - 1][0].flowExecutorContext
+            expect(finalCtx.verdict.status).toBe(FlowRunStatus.FAILED)
+            expect(finalCtx.verdict.failedStep.name).toBe('trigger_1')
+            expect(finalCtx.steps.trigger_1.errorMessage).toEqual(expect.stringContaining('no payload'))
+            expect(finalCtx.steps.step_1).toBeUndefined()
+        })
     })
 
     describe('trigger success output shape', () => {
@@ -617,6 +818,7 @@ describe('flow operation invariants', () => {
     describe('RESUME payload hydration', () => {
         it('resolves a ref resumePayload via the engine file client', async () => {
             mockDownload.mockReset()
+            mockCreateWaitpoint.mockReset()
             mockDownload.mockImplementation(({ fileId }: { fileId: string }) => {
                 if (fileId === 'logs-file-1') {
                     return Promise.resolve(new TextEncoder().encode(JSON.stringify({
@@ -648,7 +850,7 @@ describe('flow operation invariants', () => {
             }
 
             expect(mockDownload).toHaveBeenCalledWith({
-                apiUrl: engineApi.url,
+                apiUrl: 'http://localhost:3000/',
                 engineToken: 'test-token',
                 fileId: 'resume-file-1',
             })
