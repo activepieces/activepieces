@@ -19,15 +19,21 @@ export const makePdfSearchable = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo', 'pages'] },
+		{ key: 'ocr', display: 'section', label: 'OCR', icon: 'text', props: ['lang'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
+		pages: pdfCoProps.pages({ base: 0 }),
 		lang: Property.ShortText({
 			displayName: 'OCR Language',
-			description: 'Language of the text, e.g. "eng", "deu", or "eng+deu" for several. Default "eng".',
+			description: 'Language codes; join with + for several. Default eng.',
+			placeholder: 'eng',
 			required: false,
 		}),
-		pages: pdfCoProps.pages({ base: 0 }),
 		...pdfCoProps.password(),
 		...pdfCoProps.httpAuth(),
 		...pdfCoProps.output(),

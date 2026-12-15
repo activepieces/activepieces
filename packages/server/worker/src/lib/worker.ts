@@ -7,7 +7,7 @@ import { ApEdition, ApiToWorkerContract, ConsumeJobRequest, createNotifyServer, 
 import { nanoid } from 'nanoid'
 import { io, Socket } from 'socket.io-client'
 import { createApiToWorkerHandlers } from './api-notify-service'
-import { getApiUrl, system, WorkerSystemProp } from './config/configs'
+import { getApiUrl, system, validateWorkerEnv, WorkerSystemProp } from './config/configs'
 import { logger } from './config/logger'
 import { shutdownBudget } from './config/shutdown-budget'
 import { workerSettings } from './config/worker-settings'
@@ -65,6 +65,7 @@ let cacheSweepFirstRunTimeout: NodeJS.Timeout | null = null
 export const worker = {
     async start({ apiUrl, socketUrl, workerToken, withHealthServer = false }: WorkerStartParams): Promise<void> {
         stopping = false
+        validateWorkerEnv()
         versionChecker.assertReleaseReadable()
         modelCatalog.load().catch(() => undefined)
         await modelTierCatalog.warmUp()

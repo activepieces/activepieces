@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "NoSQL-Dokumenten-Datenbank für moderne Anwendungen",
+  "Connection": "Verbindung",
   "Connection String": "Verbindungszeichenkette",
   "Username": "Benutzername",
   "Password": "Kennwort",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "Mehrheits- und Dauerhaft auf Master",
   "Persist to Majority (Safest)": "Dauerhaft auf Mehrheitsbeteiligung (Safest)",
   "Not Bounded (Fastest)": "Nicht begrenzt (fastest)",
-  "Request Plus (Consistent)": "Anfrage Plus (Beständig)"
+  "Request Plus (Consistent)": "Anfrage Plus (Beständig)",
+  "Vector Expression": "Vektor-Ausdruck",
+  "Target Vector": "Zielvektor",
+  "Similarity Metric": "Ähnlichkeitsmetrik",
+  "Max Distance": "Maximale Distanz",
+  "Use Precise Distance": "Präzise Distanz verwenden",
+  "Field path returning a vector (e.g., data.embedding)": "Feldpfad, der einen Vektor zurückgibt (z. B. data.embedding)",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "Array von Zahlen, mit denen verglichen werden soll (z. B. [0.1, 0.2, ...])",
+  "Maximum distance threshold": "Maximaler Distanzschwellenwert",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "Verwende VECTOR_DISTANCE statt APPROX_VECTOR_DISTANCE (langsamer, aber genauer)",
+  "Cosine": "Cosinus",
+  "Dot Product": "Skalarprodukt",
+  "Euclidean (L2)": "Euklidisch (L2)",
+  "Squared Euclidean": "Quadriertes Euklidisch"
 }

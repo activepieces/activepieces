@@ -1,5 +1,6 @@
 {
   "Detect AI-generated text with GPTZero API": "用GPTZero API 检测AI生成的文本",
+  "GPTZero API Key": "GPTZero API 密钥",
   "https://app.gptzero.me/app/api to get your API key": "https://app.gptzero.me/app/api获取您的 API 密钥",
   "Scan File": "扫描文件",
   "Scan Text": "扫描文本",

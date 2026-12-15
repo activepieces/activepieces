@@ -49,7 +49,7 @@ export const propsProcessor = {
             if (property.type === PropertyType.DYNAMIC) {
                 const valueWithOriginalKeys = dynamicPropKeys.unescapeInputKeys(value)
                 processedInput[key] = valueWithOriginalKeys
-                if (!isNil(dynamaicPropertiesSchema?.[key])) {
+                if (!isNil(dynamaicPropertiesSchema?.[key]) && !isNil(valueWithOriginalKeys)) {
                     const { processedInput: itemProcessedInput, errors: itemErrors } = await propsProcessor.applyProcessorsAndValidators(
                         valueWithOriginalKeys,
                         dynamicPropKeys.unescapePropsKeys(dynamaicPropertiesSchema[key]),
@@ -151,6 +151,10 @@ const validateProperty = (property: PieceProperty, value: unknown, originalValue
             return [`Expected JSON, received: ${originalValue}`]
         }
         return []
+    }
+
+    if (property.type === PropertyType.OBJECT && !isNil(originalValue) && isNil(value) && !(typeof originalValue === 'string' && originalValue.trim() === '')) {
+        return [`Expected object, received: ${typeof originalValue === 'string' ? originalValue : JSON.stringify(originalValue)}`]
     }
 
     if (!property.required && isNil(value)) {

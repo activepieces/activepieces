@@ -9,62 +9,67 @@ export const createActivitie = createAction({
   name: 'createActivitie',
   classification: 'WRITE',
   displayName: "Créer une activité",
-  description: "Permet de créer une activité d'un dossier (Dossier de formation / Dossier de certification)",
+  description: "Crée une activité sur un dossier de formation, de certification ou une proposition.",
   audience: 'both',
   aiMetadata: {
     description:
       'Create a new activity (task) on a Wedof file, identified by the file type (certification folder, registration/training folder, or commercial proposal) and its externalId. Each call appends a fresh activity, so it is not idempotent and repeated calls create duplicates. Requires a title, owner email, and start date.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['entityClass', 'externalId'] },
+    { key: 'activity', display: 'section', label: 'Activité', icon: 'text', props: ['title', 'type', 'qualiopiIndicators', 'description'] },
+    { key: 'owner', display: 'section', label: 'Responsable', icon: 'user', props: ['userEmail', 'link'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['eventTime', 'eventEndTime'] },
+  ],
   props: {
     entityClass: Property.StaticDropdown({
-      displayName: "Choisir le type de dossier",
-      description: "Permet de n'obtenir que les dossiers dans le type considéré - par défaut tous les types sont retournés",
+      displayName: 'Type de dossier',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          {label: "Dossier de certification", value: "CertificationFolder"},
-          {label: "Dossier de formation", value: "RegistrationFolder"},
-          {label: "Proposition commerciale", value: "Proposal"}
+          { label: 'Certification', value: 'CertificationFolder' },
+          { label: 'Formation', value: 'RegistrationFolder' },
+          { label: 'Proposition', value: 'Proposal' },
         ],
         disabled: false,
       },
     }),
     externalId: Property.ShortText({
       displayName: 'N° du dossier',
-      description:
-        'Sélectionner la propriété {externalId} du dossier',
+      description: 'Numéro externalId du dossier, souvent repris d\'une étape précédente.',
       required: true,
     }),
     title: Property.ShortText({
-        displayName: "Titre de l'activité",
-        required: true,
-    }),
-    type:wedofCommon.tasks,
-    qualiopiIndicators:wedofCommon.qualiopiIndicators,
-    description: Property.ShortText({
-        displayName: 'Description',
-        required: false,
-    }),
-    userEmail: Property.ShortText({
-        displayName: "Responsable (email de l'utilisateur)",
-        required: true,
-    }),
-    eventTime: Property.DateTime({
-      displayName: "Date de début",
-      description: 'Date au format YYYY-MM-DDTHH:mm:ssZ.',
+      displayName: "Titre de l'activité",
       required: true,
     }),
-    eventEndTime: Property.DateTime({
-     displayName: "Date d'échéance",
-     description: 'Date au format YYYY-MM-DDTHH:mm:ssZ.',
-     required: false,
+    type: wedofCommon.tasks,
+    qualiopiIndicators: wedofCommon.qualiopiIndicators,
+    description: Property.ShortText({
+      displayName: 'Description',
+      required: false,
+    }),
+    userEmail: Property.ShortText({
+      displayName: 'E-mail du responsable',
+      placeholder: 'nom@organisme.fr',
+      required: true,
     }),
     link: Property.ShortText({
-        displayName: "Lien (url) vers la tâche",
-        required: false,
+      displayName: 'Lien',
+      required: false,
     }),
-
+    eventTime: Property.DateTime({
+      displayName: 'Date de début',
+      required: true,
+      width: 'half',
+    }),
+    eventEndTime: Property.DateTime({
+      displayName: 'Date de fin',
+      required: false,
+      width: 'half',
+    }),
   },
   async run(context) {
     const message = {

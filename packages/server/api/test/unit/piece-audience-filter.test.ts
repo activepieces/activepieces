@@ -21,6 +21,10 @@ describe('filterActionsByAudience', () => {
         expect(names(PieceAudienceFilter.HUMAN)).toEqual(['slack_list_channels', 'slack_send_message'])
     })
 
+    it('drops audience:human actions for AI', () => {
+        expect(names(PieceAudienceFilter.AI)).toEqual(['slack_list_channels', 'slack_search_messages'])
+    })
+
     it('keeps every action for ALL', () => {
         expect(names(PieceAudienceFilter.ALL)).toEqual(['slack_list_channels', 'slack_search_messages', 'slack_send_message'])
     })

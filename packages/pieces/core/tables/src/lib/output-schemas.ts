@@ -32,7 +32,13 @@ export const updateRecordActionOutputSchema: OutputSchema = { fields: recordFiel
 export const createRecordsActionOutputSchema = recordListOutputSchema('Created Records');
 export const findRecordsActionOutputSchema = recordListOutputSchema('Found Records');
 
-export const deleteRecordActionOutputSchema: OutputSchema = { fields: successFields };
+export const deleteRecordActionOutputSchema: OutputSchema = {
+  fields: [
+    ...successFields,
+    { key: 'deleted', label: 'Deleted Record IDs', description: 'IDs sent for deletion that the server accepted.' },
+    { key: 'notFound', label: 'Not Found Record IDs', description: 'IDs that did not exist, for example because they were already deleted.' },
+  ],
+};
 export const deleteTableActionOutputSchema: OutputSchema = { fields: successFields };
 export const clearTableActionOutputSchema: OutputSchema = { fields: successFields };
 
