@@ -154,6 +154,9 @@ function subjectSummary({
   );
   return {
     flows: countOf((finding) => finding.subject.flowId),
+    projects: countOf((finding) =>
+      isNil(finding.subject.flowId) ? finding.subject.projectId : undefined,
+    ),
     connections: countOf((finding) =>
       isNil(finding.subject.connectionId) && isNil(finding.subject.flowId)
         ? finding.subject.pieceName
@@ -192,6 +195,10 @@ function flowPath({
   flowId: string;
 }): string {
   return `/projects/${projectId}/flows/${flowId}`;
+}
+
+function projectPath({ projectId }: { projectId: string }): string {
+  return `/projects/${projectId}/automations`;
 }
 
 function affectsInstance({
@@ -458,6 +465,7 @@ export type ReportSections = {
 
 export type SubjectSummary = {
   flows: number;
+  projects: number;
   connections: number;
   envOnApp: boolean;
   envOnWorkers: boolean;
@@ -478,6 +486,7 @@ export const upgradesUtils = {
   subjectSummary,
   goingBack,
   flowPath,
+  projectPath,
   whatYouNeedToDo,
   releasesInRange,
   checkedAgo,

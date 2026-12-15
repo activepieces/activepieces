@@ -162,7 +162,7 @@ describe('upgradesUtils.isOpenAction', () => {
 });
 
 describe('upgradesUtils.subjectSummary', () => {
-  it('counts flows and connections once each, names where an env var is set, and ignores findings that are not matches', () => {
+  it('counts flows, projects and connections once each, leaves a flow\'s own project out of projects, names where an env var is set, and ignores findings that are not matches', () => {
     const summary = upgradesUtils.subjectSummary({
       findings: [
         finding({ subject: { flowId: 'f1', stepName: 'step_1', projectId: 'p1' } }),
@@ -170,13 +170,15 @@ describe('upgradesUtils.subjectSummary', () => {
         finding({ subject: { flowId: 'f2', stepName: 'step_1', projectId: 'p1' } }),
         finding({ subject: { connectionId: 'c1', pieceName: 'slack' } }),
         finding({ subject: { pieceName: 'gmail' } }),
+        finding({ subject: { projectId: 'p2' } }),
+        finding({ subject: { projectId: 'p3' } }),
         finding({ subject: { envVar: 'AP_X', workerId: 'w1' } }),
         finding({ subject: { setting: 'statement_timeout' } }),
         finding({ subject: { envVar: 'AP_Y' }, level: UpgradeFindingLevel.ERROR }),
       ],
     });
 
-    expect(summary).toEqual({ flows: 2, connections: 2, envOnApp: false, envOnWorkers: true, settings: ['statement_timeout'], findings: 7 });
+    expect(summary).toEqual({ flows: 2, projects: 2, connections: 2, envOnApp: false, envOnWorkers: true, settings: ['statement_timeout'], findings: 9 });
   });
 });
 

@@ -202,6 +202,7 @@ export enum AdminControl {
   TRIAL_START_OPEN = 'trial.start.open',
   TRIAL_START_SUBMIT = 'trial.start.submit',
   UPGRADES_FINDING_FLOW_LINK = 'upgrades.finding-flow.link',
+  UPGRADES_FINDING_PROJECT_LINK = 'upgrades.finding-project.link',
   UPGRADES_GITHUB_RELEASE_LINK = 'upgrades.github-release.link',
   UPGRADES_ITEM_DONE_RUN = 'upgrades.item-done.run',
   UPGRADES_ITEM_NOT_APPLICABLE_RUN = 'upgrades.item-not-applicable.run',

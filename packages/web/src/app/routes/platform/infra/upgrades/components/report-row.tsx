@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleCheck,
   Database,
+  FolderOpen,
   Info,
   LucideIcon,
   Plug,
@@ -152,6 +153,11 @@ export function summaryText({
           count: summary.flows,
         })
       : null,
+    summary.projects > 0
+      ? t('{count, plural, =1 {# project} other {# projects}}', {
+          count: summary.projects,
+        })
+      : null,
     summary.connections > 0
       ? t('{count, plural, =1 {# connection} other {# connections}}', {
           count: summary.connections,
@@ -218,6 +224,8 @@ function SubjectIcon({ finding }: { finding: UpgradeFinding }) {
   const { subject } = finding;
   const Icon = !isNil(subject.flowId)
     ? Workflow
+    : !isNil(subject.projectId)
+    ? FolderOpen
     : !isNil(subject.connectionId) || !isNil(subject.pieceName)
     ? Plug
     : !isNil(subject.envVar) || !isNil(subject.workerId)
@@ -253,6 +261,19 @@ function SubjectText({ finding }: { finding: UpgradeFinding }) {
         className="underline underline-offset-4 hover:text-accent-11"
       >
         {finding.detail}
+      </Link>
+    );
+  }
+  if (!isNil(subject.projectId)) {
+    return (
+      <Link
+        {...adminControl(AdminControl.UPGRADES_FINDING_PROJECT_LINK)}
+        to={upgradesUtils.projectPath({ projectId: subject.projectId })}
+        target="_blank"
+        rel="noreferrer"
+        className="underline underline-offset-4 hover:text-accent-11"
+      >
+        {t('Project {project}', { project: subject.projectId })}
       </Link>
     );
   }

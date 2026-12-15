@@ -21,7 +21,6 @@ export const UpgradeFindingSubject = z.strictObject({
     projectId: z.string().optional(),
     workerId: z.string().optional(),
     pieceName: z.string().optional(),
-    projectId: z.string().optional(),
     envVar: z.string().optional(),
     setting: z.string().optional(),
 })
