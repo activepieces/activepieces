@@ -171,22 +171,17 @@ function subjectSummary({
 }
 
 function goingBack({
-  report,
   migrations,
 }: {
-  report: UpgradeReport;
   migrations: UpgradeReportItem[];
 }): GoingBack {
   const breaking = migrations.flatMap(
     (item) => item.migrations?.breaking ?? [],
   );
-  if (breaking.length > 0) {
-    return { kind: GoingBackKind.BREAKING, breaking };
-  }
-  if (releasesInRange({ report }).length > 1) {
-    return { kind: GoingBackKind.SEVERAL_RELEASES, breaking };
-  }
-  return { kind: GoingBackKind.REDEPLOY, breaking };
+  return {
+    kind: breaking.length > 0 ? GoingBackKind.RESTORE : GoingBackKind.ROLLBACK,
+    breaking,
+  };
 }
 
 function flowPath({
@@ -446,9 +441,8 @@ export enum BeforeRowKind {
 }
 
 export enum GoingBackKind {
-  BREAKING = 'breaking',
-  SEVERAL_RELEASES = 'several-releases',
-  REDEPLOY = 'redeploy',
+  RESTORE = 'restore',
+  ROLLBACK = 'rollback',
 }
 
 export type BeforeRow =

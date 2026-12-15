@@ -138,7 +138,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     await upgradesPage.expandRow(upgradesPage.migrationsRow(), 'Database changes');
     await expect(upgradesPage.migrationsRow().getByRole('row', { name: /0\.95\.0 to 0\.97\.0/ })).toContainText('3');
-    await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('E2EDropColumn1765000000000 cannot be rolled back');
+    await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('Restore the database backup you took before upgrading');
   });
 
   test('an unsupported check shows under Needs your review', async ({ page, upgradesReport }) => {
