@@ -1,5 +1,6 @@
 {
   "AI-powered meeting notes — automatically captures and summarizes your meetings.": "AI-powered meeting notes - automatisch capturen en somt uw vergaderingen samen.",
+  "API Key": "API Sleutel",
   "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.": "Om uw API-sleutel te verkrijgen:\n1. Open de **Granola desktop app**.\n2. Ga naar **Instellingen > API**.\n3. Klik **Creëer API-sleutel**.\n4. Kopieer en plak de sleutel hier.\n\n**Opmerking:** U heeft een bedrijfs- of Enterprise-plan nodig om API-sleutels te gebruiken.",
   "List Notes": "Lijst notities",
   "Get Note": "Notitie ophalen",

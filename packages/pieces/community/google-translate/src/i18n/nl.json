@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "Tekst vertalen en talen detecteren met Google Cloud Translation.",
+  "Connection": "Koppeling",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "Verbind met een OAuth-client vanuit **je eigen** Google Cloud-project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/) selecteer of maak je een project met **facturering ingeschakeld** (Cloud Translation heeft een gratis limiet van 500.000 tekens/maand).\n2. **API's en services → Bibliotheek**: schakel **Cloud Translation API** in.\n3. **API's en services → OAuth-toestemmingsscherm**: voeg de scope `https://www.googleapis.com/auth/cloud-translation` toe. Terwijl de app in *Testen* staat, voeg je de Google-accounts toe die verbinding gaan maken als testgebruikers.\n4. **API's en services → Inloggegevens → Inloggegevens maken → OAuth-client-ID**, type *Webapplicatie*. Voeg de **hieronder getoonde omleidings-URL** toe aan *Geautoriseerde omleidings-URI's*.\n5. Plak hier de **Client-ID** en het **Client-geheim**, en meld je vervolgens aan met een Google-account van dat project.",
   "Translate Text": "Tekst vertalen",
   "Detect Language": "Taal detecteren",
@@ -44,5 +45,12 @@
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
   "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden"
+  "Data to send": "Gegevens om te verzenden",
+  "Translated Text": "Vertaalde tekst",
+  "Language": "Taal",
+  "Language Name": "Taalnaam",
+  "Confidence": "Betrouwbaarheid",
+  "Languages": "Talen",
+  "Language Code": "Taalcode",
+  "Name": "Naam"
 }

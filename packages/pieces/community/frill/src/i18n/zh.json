@@ -1,5 +1,6 @@
 {
   "Collect feedback, manage ideas, and publish announcements with Frill.": "收集反馈，管理想法，并发布与 Frill 的公告。",
+  "API Key": "API 密钥",
   "To get your Frill API key:\n1. Log in to your Frill dashboard at https://app.frill.co\n2. Go to **Settings > API**\n3. Click **Create API Key**\n4. Copy the key and paste it here\n\nThe key is used in the Authorization header as a Bearer token.": "要获取你的 Frill API key：\n1. 登录到你的 Frill 控制台 https://app.frill.co\n2. 前往 **Settings > API**\n3. 点击 **Create API Key**\n4. 复制该密钥并粘贴到此处\n\n该密钥用于 Authorization header 中，作为 Bearer token。",
   "Create Idea": "创建意见",
   "Update Idea": "更新意见",
@@ -93,6 +94,10 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "Company ID": "公司ID",
+  "Company Name": "公司名",
+  "The unique identifier for the company in Frill (found in the company URL or via the API).": "Frill 中公司在 Frill 中的唯一标识符（可在公司 URL 中找到，或通过 API 获取）。",
+  "The display name for the company.": "公司的显示名称。",
   "Request": "请求",
   "Data to send": "要发送的数据",
   "New Idea": "新意见",

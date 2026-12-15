@@ -19,14 +19,16 @@ export const findListByName = createAction({
     search_query: Property.LongText({
       displayName: 'List Name',
       description:
-        'Enter the exact list name',
+        'Exact list name.',
+      placeholder: 'Newsletter Subscribers',
       required: true,
     }),
 
     include_additional_data: Property.Checkbox({
-      displayName: 'Include Additional Data',
-      description: 'Include the tags of each list',
+      displayName: 'Include Tags',
+      description: "Adds the lists' tags to the raw response.",
       required: false,
+      advanced: true,
       defaultValue: false,
     }),
   },

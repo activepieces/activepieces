@@ -6,8 +6,8 @@ export const registrationFolderPaid = createTrigger({
   auth: wedofAuth,
   name: 'registrationFolderPaid',
   classification: 'READ',
-  displayName: 'Dossier de formation payé (acompte ou payé totalement)',
-  description: "Se déclenche lorsqu'un dossier de formation est payé",
+  displayName: 'Dossier de formation payé',
+  description: 'Se déclenche quand un dossier de formation est payé, en partie ou en totalité.',
   aiMetadata: {
     description:
       'Fires when a Wedof training registration folder (dossier de formation) is paid, either as a deposit or in full. Represents a billing payment event on the registration folder and emits the full folder record including attendee, billing, and training details.',

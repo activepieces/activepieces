@@ -9,7 +9,7 @@ export const searchRowsAction = createAction({
   classification: 'SEARCH',
   displayName: 'Search Rows',
   description:
-    'Search for rows in a Snowflake table using an optional WHERE condition, ordering, and row limit.',
+    'Find rows with an optional condition, sort order and row limit.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -18,29 +18,44 @@ export const searchRowsAction = createAction({
   },
   outputSchema: rawRowsOutputSchema,
   auth: snowflakeAuth,
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'inbox',
+      props: ['database', 'schema', 'table'],
+    },
+    {
+      key: 'filter',
+      display: 'section',
+      label: 'Filter',
+      icon: 'filter',
+      props: ['where_clause', 'order_by', 'limit'],
+    },
+  ],
   props: {
     database: snowflakeCommonProps.database,
     schema: snowflakeCommonProps.schema,
     table: snowflakeCommonProps.table,
     where_clause: Property.ShortText({
-      displayName: 'Filter Condition',
+      displayName: 'WHERE Condition',
       description:
-        "Optional SQL WHERE condition to narrow down results (e.g. `status = 'active' AND age > 18`). " +
-        'Leave empty to return all rows (subject to the row limit). ' +
-        '**Security note:** this value is embedded directly in SQL. Only use static values or data from trusted, internal steps — never pass unvalidated end-user input here.',
+        'SQL condition, inserted as written: use only values you trust.',
+      placeholder: "status = 'active'",
       required: false,
     }),
     order_by: Property.ShortText({
       displayName: 'Sort By',
-      description:
-        'Optional column(s) to sort results by (SQL ORDER BY clause). Examples: `created_at DESC` sorts newest first; `name ASC, age DESC` sorts by name then age. ' +
-        '**Security note:** this value is embedded directly in SQL. Only use static values or data from trusted, internal steps — never pass unvalidated end-user input here.',
+      description: 'Columns and direction, inserted as written.',
+      placeholder: 'created_at DESC',
+      width: 'half',
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Row Limit',
-      description:
-        'Maximum number of rows to return (1–10 000). Defaults to 100.',
+      description: 'Most rows to return, 1 to 10000. Empty: 100.',
+      width: 'half',
       required: false,
       defaultValue: 100,
     }),

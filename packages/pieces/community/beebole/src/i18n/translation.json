@@ -1,5 +1,6 @@
 {
   "Time tracking and project management. Create companies, projects, people, and log time entries.": "Time tracking and project management. Create companies, projects, people, and log time entries.",
+  "API Token": "API Token",
   "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api",
   "Create Person": "Create Person",
   "Create Company": "Create Company",
@@ -90,6 +91,10 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Time Entry ID": "Time Entry ID",
+  "Date": "Date",
+  "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.": "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.",
+  "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").": "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").",
   "Request": "Request",
   "Data to send": "Data to send"
 }

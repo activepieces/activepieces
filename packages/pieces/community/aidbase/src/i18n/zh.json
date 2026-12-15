@@ -1,4 +1,5 @@
 {
+  "API Key": "API 密钥",
   "\n    To get your API Key:\n    1. Log in to your Aidbase dashboard.\n    2. Navigate to **Settings** in the sidebar.\n    3. Click on the **API** section.\n    4. Generate and copy your new API Key.\n    ": "\n    要获取你的 API Key：\n    1. 登录到你的 Aidbase 仪表板。\n    2. 在侧边栏中导航到 **Settings**。\n    3. 点击 **API** 部分。\n    4. 生成并复制你的新 API Key。\n    ",
   "Add Video": "添加视频",
   "Add Website": "添加网站",

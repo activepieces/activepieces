@@ -8,7 +8,7 @@ export const refuseRegistrationFolder = createAction({
   name: 'refuseRegistrationFolder',
   classification: 'DESTRUCTIVE',
   displayName: 'Refuser le dossier de formation',
-  description: 'Refuser le dossier de formation',
+  description: 'Refuse le dossier de formation en indiquant le motif.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,13 +19,12 @@ export const refuseRegistrationFolder = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de formation',
       description:
-        'Sélectionner la propriété {externalId} du dossier de formation',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     code: Property.Dropdown({
       auth: wedofAuth,
-      displayName: 'Raison du refus du dossier de formation',
-      description: 'Sélectionner la raison du refus',
+      displayName: 'Motif du refus',
       required: true,
       refreshers: ['auth'],
       refreshOnSearch: false,
@@ -59,11 +58,14 @@ export const refuseRegistrationFolder = createAction({
       },
     }),
     description: Property.LongText({
-      displayName: 'Description',
-      description: ' Texte expliquant les raisons du refus',
+      displayName: 'Explication',
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'reason', display: 'section', label: 'Motif', icon: 'tag', props: ['code', 'description'] },
+  ],
   async run(context) {
     const message = {
       code: context.propsValue.code,

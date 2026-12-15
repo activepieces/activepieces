@@ -1,5 +1,6 @@
 {
   "Appfollow helps to manage and improve app reviews and ratings.": "Appfollow helpt bij het beheren en verbeteren van app beoordelingen en beoordelingen.",
+  "Appfollow API Key": "Appfollow API-sleutel",
   "\nTo get your API Key:\n\n1. Go to [Appfollow platform](https://watch.appfollow.io/apps/)\n2. Sign up or log in to your account\n3. Click on the \"Integrations\" from  the left sidebar\n4. Navigate to the \"API Dashboard\" section\n5. Create a new API token or the use existing one\n6. Copy and save your API token\n": "\nOm uw API-sleutel te verkrijgen:\n\n1. Ga naar [Appfollow platform](https://watch.appfollow.io/apps/)\n2. Registreer of log in op je account\n3. Klik op de \"Integraties\" van de linker sidebar\n4. Navigeer naar het \"API Dashboard\" gedeelte\n5. Maak een nieuwe API-sleutel of gebruik een bestaande\n6. Kopieer en sla uw API-token\n",
   "Add user": "Gebruiker toevoegen",
   "Reply to Review": "Reageer op beoordeling",

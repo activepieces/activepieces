@@ -1,5 +1,6 @@
 {
   "Self-hosted Git service": "自我托管Git服务",
+  "Connection": "连接",
   "Base URL": "基本网址",
   "Enter your Gitea instance URL (e.g., https://gitea.com)": "输入您的 Gitea 实例 URL (如：https://gitea.com)",
   "To connect Gitea, create an OAuth2 application in your Gitea instance: **Settings → Applications → Manage OAuth2 Applications → Create Application**. Set the redirect URI to the one provided by Activepieces, then copy the Client ID and Client Secret here.": "要连接 Gitea, 请在您的 Gitea 实例中创建 OAuth2 应用程序： **设置 -> 管理 OAuth2 应用程序 -> 创建应用程序** 。 设置重定向URI为Activeges提供的重定向，然后在此复制客户端ID和客户端保密。",

@@ -16,6 +16,8 @@ import {
   GoogleCalendarEventList,
   GetColorsResponse,
 } from './types';
+import { calendarIdUtils } from './calendar-id';
+import { googleApiError } from './google-error';
 
 const SYNC_SERIES_PARAMS: Record<string, string> = {
   maxResults: '2500',
@@ -23,6 +25,10 @@ const SYNC_SERIES_PARAMS: Record<string, string> = {
 const CALENDAR_LIST_PAGE_SIZE = '250';
 const REQUEST_TIMEOUT_MS = 10_000;
 const SAMPLE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+const DROPDOWN_MAX_EVENTS = 250;
+const DROPDOWN_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+const DROPDOWN_MAX_PAGES = 10;
+const DROPDOWN_DEADLINE_MS = 45_000;
 
 export async function stopWatchEvent(
   body: GoogleWatchResponse,
@@ -51,9 +57,7 @@ export async function watchEvent(
   const sixDaysFromNowMs = Date.now() + 6 * 24 * 60 * 60 * 1000;
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-      calendarId
-    )}/events/watch`,
+    url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/watch`,
     body: {
       id: randomUUID(),
       type: GoogleWatchType.WEBHOOK,
@@ -122,7 +126,7 @@ export async function listEventsForFullSync({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
       queryParams: qParams,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
@@ -172,7 +176,7 @@ export async function listEventsWithSyncToken({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
       queryParams: qParams,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
@@ -278,75 +282,122 @@ export async function listRecentLiveEvents({
 export async function getEventsForDropdown(
   authProp: GoogleCalendarAuthValue,
   calendarId?: string,
-  maxResults = 50
+  maxResults = DROPDOWN_MAX_EVENTS
 ): Promise<{ label: string; value: string }[]> {
+  const state = await getEventDropdownState({ authProp, calendarId, maxResults });
+  return state.options;
+}
+
+export async function getEventDropdownState({
+  authProp,
+  calendarId,
+  maxResults = DROPDOWN_MAX_EVENTS,
+}: {
+  authProp: GoogleCalendarAuthValue;
+  calendarId?: string;
+  maxResults?: number;
+}): Promise<EventDropdownState> {
   if (!calendarId) {
-    return [];
+    return { options: [], incomplete: false, capped: false };
   }
 
   try {
-    const now = new Date();
-    const futureDate = new Date();
-    futureDate.setDate(now.getDate() + 30);
+    const token = await getAccessToken(authProp);
+    const { items, incomplete, capped } = await readDropdownEvents({ token, calendarId, maxResults });
+    return {
+      options: items
+        .slice(0, maxResults)
+        .map(toDropdownOption)
+        .filter((item) => item.value !== ''),
+      incomplete,
+      capped,
+    };
+  } catch (error) {
+    console.error('Error fetching events for dropdown:', error);
+    return { options: [], incomplete: false, capped: false, error: googleApiError.describe(error).slice(0, 120) };
+  }
+}
 
+async function readDropdownEvents({
+  token,
+  calendarId,
+  maxResults,
+}: {
+  token: string;
+  calendarId: string;
+  maxResults: number;
+}): Promise<{ items: GoogleCalendarEvent[]; incomplete: boolean; capped: boolean }> {
+  const now = new Date();
+  const futureDate = new Date(now.getTime() + DROPDOWN_WINDOW_MS);
+  const deadline = Date.now() + DROPDOWN_DEADLINE_MS;
+  const items: GoogleCalendarEvent[] = [];
+  let pageToken: string | undefined = undefined;
+  let pages = 0;
+  do {
+    if (pages > 0 && deadline - Date.now() < REQUEST_TIMEOUT_MS) {
+      return { items, incomplete: true, capped: false };
+    }
     const queryParams: Record<string, string> = {
       singleEvents: 'true',
       orderBy: 'startTime',
       timeMin: now.toISOString(),
       timeMax: futureDate.toISOString(),
-      maxResults: maxResults.toString(),
+      maxResults: String(Math.min(maxResults - items.length, 250)),
       showDeleted: 'false',
     };
-
+    if (pageToken) {
+      queryParams['pageToken'] = pageToken;
+    }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(
         calendarId
       )}/events`,
-      queryParams: queryParams,
+      queryParams,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
-        token: await getAccessToken(authProp),
+        token,
       },
+      timeout: REQUEST_TIMEOUT_MS,
     };
-
-    const response = await httpClient.sendRequest<GoogleCalendarEventList>(
-      request
-    );
-
-    if (!response.body.items || response.body.items.length === 0) {
-      return [];
+    try {
+      const response: HttpResponse<GoogleCalendarEventList> =
+        await httpClient.sendRequest<GoogleCalendarEventList>(request);
+      items.push(...(response.body.items ?? []));
+      pageToken = response.body.nextPageToken;
+    } catch (error) {
+      if (pages === 0) {
+        throw error;
+      }
+      console.error('Error fetching a later page of events for dropdown:', error);
+      return { items, incomplete: true, capped: false };
     }
+    pages += 1;
+  } while (pageToken && items.length < maxResults && pages < DROPDOWN_MAX_PAGES);
+  const more = Boolean(pageToken);
+  return { items, incomplete: more && items.length < maxResults, capped: more && items.length >= maxResults };
+}
 
-    return response.body.items
-      .map((event) => {
-        const startTime = event.start?.dateTime || event.start?.date || '';
-        const startDate = startTime
-          ? new Date(startTime).toLocaleDateString()
-          : '';
-        const startTimeFormatted = startTime
-          ? new Date(startTime).toLocaleTimeString()
-          : '';
+function toDropdownOption(event: GoogleCalendarEvent): { label: string; value: string } {
+  const startTime = event.start?.dateTime || event.start?.date || '';
+  const startDate = startTime ? new Date(startTime).toLocaleDateString() : '';
+  const startTimeFormatted = startTime
+    ? new Date(startTime).toLocaleTimeString()
+    : '';
 
-        let label = event.summary || 'Untitled Event';
-        if (startDate) {
-          label += ` (${startDate}`;
-          if (event.start?.dateTime) {
-            label += ` at ${startTimeFormatted}`;
-          }
-          label += ')';
-        }
-
-        return {
-          label: label,
-          value: event.id || '',
-        };
-      })
-      .filter((item) => item.value !== '');
-  } catch (error) {
-    console.error('Error fetching events for dropdown:', error);
-    return [];
+  let label = event.summary || 'Untitled Event';
+  if (startDate) {
+    label += ` (${startDate}`;
+    if (event.start?.dateTime) {
+      label += ` at ${startTimeFormatted}`;
+    }
+    label += ')';
   }
+
+  return {
+    label: label,
+    value: event.id || '',
+  };
 }
 
 async function listEventsUpdatedSince({
@@ -375,7 +426,7 @@ async function listEventsUpdatedSince({
     const response: HttpResponse<EventListPage> =
       await httpClient.sendRequest<EventListPage>({
         method: HttpMethod.GET,
-        url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+        url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
         queryParams: qParams,
         authentication: {
           type: AuthenticationType.BEARER_TOKEN,
@@ -402,4 +453,11 @@ type CalendarListPage = {
 type EventListPage = {
   items?: GoogleCalendarEvent[];
   nextPageToken?: string;
+};
+
+type EventDropdownState = {
+  options: { label: string; value: string }[];
+  incomplete: boolean;
+  capped: boolean;
+  error?: string;
 };

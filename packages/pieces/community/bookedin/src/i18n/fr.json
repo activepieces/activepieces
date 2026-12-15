@@ -1,5 +1,6 @@
 {
   "AI agents for lead conversion and appointment booking.": "Des agents d'Amnesty International pour la conversion de prospects et la réservation de rendez-vous.",
+  "API Key": "Clé API",
   "To connect your Bookedin account, please follow these steps to retrieve your API Key:\n\n    1. Log in to your Bookedin Dashboard: dashboard.bookedin.ai\n    2. From the left menu, go to **Business**\n    3. Open **Settings**\n    4. Click on **API Key**\n    5. Copy your API Key (starts with **sk_…**)\n    6. Paste the key below to authorize the integration\n\n    Your API Key allows Activepieces to securely access your Bookedin leads, agents, and booking data.\n    ": "Pour connecter votre compte Bookedin, veuillez suivre ces étapes pour récupérer votre clé API :\n\n    1. Connectez-vous à votre tableau de bord Bookedin: tableau de bord. ookedin.ai\n    2. À partir du menu de gauche, allez à **Business**\n    3. Ouvrez **Paramètres**\n    4. Cliquez sur **Clé API**\n    5. Copiez votre clé API (commence par **sk_…**)\n    6. Collez la clé ci-dessous pour autoriser l'intégration\n\n    Votre clé d'API permet à Activepieces d'accéder de manière sécurisée à vos prospects Bookedin, les agents et les données de réservation.\n    ",
   "Get Leads": "Obtenir des prospects",
   "Create Lead": "Créer Prospect",

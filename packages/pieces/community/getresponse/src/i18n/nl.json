@@ -1,5 +1,10 @@
 {
   "Email marketing and automation platform for contacts, campaigns, and newsletters.": "Email marketing en automatisering platform voor contacten, campagnes en nieuwsbrieven.",
+  "API Key": "API Sleutel",
+  "Your GetResponse API key.": "Jouw GetResponse API-sleutel.",
+  "Connect your GetResponse account using OAuth2.": "Verbind je GetResponse-account met OAuth2.",
+  "Authenticate using a GetResponse API key.\n\nTo get your API key:\n1. Sign in to your GetResponse account.\n2. Go to **Tools > Integrations and API > API**.\n3. Create or copy an API key.\n4. Paste it below.": "Authenticeer met een GetResponse API-sleutel.\n\nZo krijg je je API-sleutel:\n1. Meld je aan bij je GetResponse-account.\n2. Ga naar **Tools > Integraties en API > API**.\n3. Maak een API-sleutel aan of kopieer er een.\n4. Plak deze hieronder.",
+  "Connection": "Koppeling",
   "Create Contact": "Contactpersoon aanmaken",
   "Create or Update Contact": "Maken of bijwerken van contactpersoon",
   "Find Contact": "Contactpersoon zoeken",

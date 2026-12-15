@@ -1,5 +1,13 @@
 {
   "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse": "Google BigQuery へのクエリ、分析、およびデータのストリーム化 — 完全に管理されたサーバーレスデータ倉庫",
+  "Markdown": "Markdown",
+  "Service Account JSON": "サービスアカウントJSON",
+  "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Cl": "**サービスアカウントキーの作成方法：**\n\n1. [Google Cloud Console](https://console.cloud.google.com/) を開き、上部のドロップダウンからプロジェクトを選択します。\n2. 左側のサイドバーで **IAM & Admin** → **Service Accounts** に移動します。\n3. **Create Service Account** をクリックするか、既存のものを開きます。\n4. 名前を付け（例: `activepieces-bigquery`）、**Create and Continue** をクリックします。\n5. **Grant this service account access** で、**BigQuery User** ロール（フルアクセスが必要な場合は **BigQuery Admin**）を追加します。**Done** をクリックします。\n6. 作成したサービスアカウントをクリックし、**Keys** タブを開きます。\n7. **Add Key** → **Create new key** → **JSON** を選択 → **Create** をクリックします。\n8. `.json` ファイルがダウンロードされます — テキストエディタで開き、内容全体を下のフィールドに貼り付けてください。",
+  "Paste the full contents of the downloaded .json key file here": "ダウンロードした .json キーファイルの内容全体をここに貼り付けてください",
+  "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`": "Google アカウントでサインインします。独自の OAuth2 認証情報を使用している場合は、次のスコープを必ず含めてください: `https://www.googleapis.com/auth/bigquery`",
+  "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.": "自動化されたサーバー間アクセスには GCP サービスアカウントを使用してください — ユーザーのサインインは不要です。本番ワークフローに推奨されます。",
+  "Connection": "接続",
+  "Service Account": "サービスアカウント",
   "Run a Query": "クエリの実行",
   "Create Row": "行を作成",
   "Create Rows": "行を作成",

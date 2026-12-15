@@ -1,4 +1,5 @@
 {
+  "API Key": "API 密钥",
   "\n\t\tEnter your Airtop API key. You can get your API key from the [Airtop Dashboard](https://portal.airtop.ai/api-keys).\n\t\t\n\t\t**How to get your API key:**\n\t\t1. Go to the [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. Sign in to your account\n\t\t3. Navigate to API Keys section\n\t\t4. Create a new API key or copy an existing one\n\t\t5. Paste the key here\n\t": "\n\t\t输入你的 Airtop API 密钥。你可以从 [Airtop Dashboard](https://portal.airtop.ai/api-keys) 获取你的 API 密钥。\n\t\t\n\t\t**如何获取你的 API 密钥：**\n\t\t1. 前往 [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. 登录你的账户\n\t\t3. 进入 API Keys 部分\n\t\t4. 创建一个新的 API 密钥或复制已有的密钥\n\t\t5. 将密钥粘贴到此处\n\t",
   "Create Session": "创建会话",
   "Terminate Session": "终止会话",

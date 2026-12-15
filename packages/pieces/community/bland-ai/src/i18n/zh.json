@@ -1,5 +1,6 @@
 {
   "AI phone calling platform for outbound and conversational voice workflows.": "AI 电话平台用于外出和会话语音工作流。",
+  "API Key": "API 密钥",
   "To get your API key:\n1. Log in to your [Bland AI dashboard](https://app.bland.ai)\n2. Go to **Profile** (bottom-left menu) -> **Settings**\n3. Click **API Keys** and copy your key": "若要获取您的 API 密钥：\n1. 登录到您的 [Bland AI 仪表板](https://app.bland.ai)\n2。 转到**Profile** (底部左侧菜单) -> **Settings**\n点击**API 密钥** 并复制您的密钥",
   "Send Call": "发送来电",
   "Get Call Details": "获取通话详情",
