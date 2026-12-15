@@ -1,27 +1,25 @@
 import {
   PieceSelectionMode,
   PieceSet,
-  ProjectWithLimits,
   RequiredActionsMode,
 } from '@activepieces/shared';
 import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { ChevronRight, Layers } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useDebouncedCallback } from 'use-debounce';
 
 import {
   AdminDataTable,
   AdminPage,
   AdminPageHeader,
   adminPageResources,
+  SearchParamInput,
 } from '@/app/components/admin';
 import {
   CURSOR_QUERY_PARAM,
   RowDataWithActions,
 } from '@/components/custom/data-table';
-import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,19 +27,20 @@ import { pieceSetQueries, pieceSetUtils } from '@/features/piece-sets';
 import { platformHooks } from '@/hooks/platform-hooks';
 
 import { CreatePieceSetDialog } from './create-piece-set-dialog';
+import { usePieceSetAssignedProjects } from './piece-set-projects-sheet';
 
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_PARAM = 'name';
 
 export const PieceSetsTab = () => {
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.managePiecesEnabled;
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const cursor = searchParams.get(CURSOR_QUERY_PARAM) ?? undefined;
   const limitParam = searchParams.get('limit');
   const limit = limitParam ? parseInt(limitParam, 10) : undefined;
-  const name = searchParams.get('name') ?? undefined;
+  const name = searchParams.get(SEARCH_PARAM) ?? undefined;
 
   const {
     data: pieceSetsPage,
@@ -50,11 +49,6 @@ export const PieceSetsTab = () => {
     refetch,
   } = pieceSetQueries.usePieceSets({ cursor, limit, name });
   const { data: defaultSet } = pieceSetQueries.useDefaultPieceSet();
-  const {
-    projects,
-    isLoading: isProjectsLoading,
-    isLoadingError: projectsFailedToLoad,
-  } = pieceSetQueries.usePlatformProjects();
 
   const pieceSets = useMemo<PieceSet[]>(
     () => (isSample ? SAMPLE_PIECE_SETS : pieceSetsPage?.data ?? []),
@@ -68,7 +62,7 @@ export const PieceSetsTab = () => {
     () => [
       {
         accessorKey: 'name',
-        header: t('Set'),
+        header: t('Piece set'),
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-2">
             <TextWithTooltip tooltipMessage={row.original.name}>
@@ -103,13 +97,7 @@ export const PieceSetsTab = () => {
         id: 'projects',
         header: t('Projects'),
         cell: ({ row }) => (
-          <ProjectsCell
-            pieceSet={row.original}
-            projects={projects}
-            isSample={isSample}
-            isLoading={isProjectsLoading}
-            failedToLoad={projectsFailedToLoad}
-          />
+          <ProjectsCell pieceSet={row.original} isSample={isSample} />
         ),
       },
       {
@@ -122,7 +110,7 @@ export const PieceSetsTab = () => {
         ),
       },
     ],
-    [projects, isSample, isProjectsLoading, projectsFailedToLoad],
+    [isSample],
   );
 
   return (
@@ -145,24 +133,10 @@ export const PieceSetsTab = () => {
           emptyStateIcon={<Layers />}
           columns={columns}
           customFilters={[
-            <PieceSetsSearch
+            <SearchParamInput
               key="search"
-              value={name ?? ''}
-              onChange={(value) =>
-                setSearchParams(
-                  (prev) => {
-                    const next = new URLSearchParams(prev);
-                    next.delete(CURSOR_QUERY_PARAM);
-                    if (value) {
-                      next.set('name', value);
-                    } else {
-                      next.delete('name');
-                    }
-                    return next;
-                  },
-                  { replace: true },
-                )
-              }
+              param={SEARCH_PARAM}
+              placeholder={t('Search sets')}
             />,
           ]}
           page={{
@@ -188,55 +162,24 @@ export const PieceSetsTab = () => {
   );
 };
 
-const PieceSetsSearch = ({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) => {
-  const [query, setQuery] = useState(value);
-  const debouncedChange = useDebouncedCallback(onChange, SEARCH_DEBOUNCE_MS);
-  return (
-    <div className="w-full max-w-xs">
-      <SearchInput
-        placeholder={t('Search sets')}
-        value={query}
-        onChange={(next) => {
-          setQuery(next);
-          debouncedChange(next);
-        }}
-      />
-    </div>
-  );
-};
-
 const ProjectsCell = ({
   pieceSet,
-  projects,
   isSample,
-  isLoading,
-  failedToLoad,
 }: {
   pieceSet: PieceSet;
-  projects: ProjectWithLimits[];
   isSample: boolean;
-  isLoading: boolean;
-  failedToLoad: boolean;
 }) => {
+  const { projects, isLoading, isLoadingError } =
+    usePieceSetAssignedProjects(pieceSet);
   if (isLoading) {
     return <Skeleton className="h-4 w-24" />;
   }
-  if (failedToLoad) {
+  if (isLoadingError) {
     return <span className="text-gray-10">—</span>;
   }
   const names = isSample
     ? SAMPLE_PROJECT_NAMES[pieceSet.id] ?? []
-    : projects
-        .filter((project) =>
-          pieceSetUtils.isProjectInSet({ pieceSet, project }),
-        )
-        .map((project) => project.displayName);
+    : projects.map((project) => project.displayName);
 
   if (pieceSet.isDefault) {
     return (

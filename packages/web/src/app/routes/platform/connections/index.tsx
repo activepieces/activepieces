@@ -20,15 +20,15 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
-import { ComponentType, useEffect, useState } from 'react';
+import { ComponentType, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useDebouncedCallback } from 'use-debounce';
 
 import {
   AdminDataTable,
   AdminEmpty,
   AdminPage,
   AdminPageHeader,
+  SearchParamInput,
   StatusDot,
   adminPageResources,
 } from '@/app/components/admin';
@@ -40,7 +40,6 @@ import {
 import { DataTableFilter } from '@/components/custom/data-table/data-table-filter';
 import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
 import { FormattedDate } from '@/components/custom/formatted-date';
-import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
@@ -352,7 +351,11 @@ export default function PlatformConnectionsPage() {
             errorStateEntity={t('connections')}
             onRetry={refresh}
             customFilters={[
-              <ConnectionsSearch key="search" />,
+              <SearchParamInput
+                key="search"
+                param={SEARCH_PARAM}
+                placeholder={t('Search by name or piece')}
+              />,
               <DataTableFilter
                 key="status"
                 type="select"
@@ -448,43 +451,6 @@ function ClearFiltersLink() {
     >
       {t('Clear')}
     </Button>
-  );
-}
-
-function ConnectionsSearch() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const applied = searchParams.get(SEARCH_PARAM);
-  const [value, setValue] = useState(applied ?? '');
-  useEffect(() => {
-    if (applied === null) {
-      setValue('');
-    }
-  }, [applied]);
-  const apply = useDebouncedCallback((next: string) => {
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev);
-        params.delete(SEARCH_PARAM);
-        params.delete(CURSOR_QUERY_PARAM);
-        if (next.trim().length > 0) {
-          params.set(SEARCH_PARAM, next.trim());
-        }
-        return params;
-      },
-      { replace: true },
-    );
-  }, 300);
-  return (
-    <div className="w-64">
-      <SearchInput
-        value={value}
-        placeholder={t('Search by name or piece')}
-        onChange={(next) => {
-          setValue(next);
-          apply(next);
-        }}
-      />
-    </div>
   );
 }
 
