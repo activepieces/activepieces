@@ -110,9 +110,7 @@ export default function UpgradesPage() {
           />
           {report.target === report.runningTag || !sections ? (
             <NoNewerPanel
-              action={
-                <RecheckButton report={report} selectedTarget={target} />
-              }
+              action={<RecheckButton report={report} selectedTarget={target} />}
             />
           ) : (
             <>
