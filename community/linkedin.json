@@ -84,7 +84,7 @@
   "actions.custom_api_call.props.failsafe.displayName": "Return Error as Output",
   "actions.custom_api_call.props.followRedirects.description": "Follow 3xx redirects instead of returning them as the response.",
   "actions.custom_api_call.props.followRedirects.displayName": "Follow redirects",
-  "actions.custom_api_call.props.headers.description": "Calls to /rest/ need LinkedIn-Version: 202511 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.",
+  "actions.custom_api_call.props.headers.description": "Calls to /rest/ need LinkedIn-Version: 202611 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.",
   "actions.custom_api_call.props.headers.displayName": "Headers",
   "actions.custom_api_call.props.method.displayName": "Method",
   "actions.custom_api_call.props.method.options.options[value=DELETE].label": "DELETE",
