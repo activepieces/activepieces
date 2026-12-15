@@ -128,7 +128,9 @@ const RunInfoWidget = () => {
         <div className="flex min-w-0 items-center text-sm">
           <Icon className="size-5 mr-2 shrink-0" />
           <TextWithTooltip tooltipMessage={fullText}>
-            <span className="min-w-0 shrink-[0.01] font-medium text-gray-12">{statusText}</span>
+            <span className="min-w-0 shrink-[0.01] font-medium text-gray-12">
+              {statusText}
+            </span>
           </TextWithTooltip>
           {failedIterations > 0 && (
             <>
