@@ -1,5 +1,6 @@
 {
   "Powerful AI tools from Microsoft": "Powerful AI tools from Microsoft",
+  "Connection": "Connection",
   "Endpoint": "Endpoint",
   "API Key": "API Key",
   "https://<resource name>.openai.azure.com/": "https://<resource name>.openai.azure.com/",
@@ -43,6 +44,9 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "e.g. gpt-4o-prod": "e.g. gpt-4o-prod",
+  "e.g. Summarize this email in three bullet points": "e.g. Summarize this email in three bullet points",
+  "e.g. support-chat-42": "e.g. support-chat-42",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

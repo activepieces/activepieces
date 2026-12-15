@@ -1,5 +1,6 @@
 {
   "Automate your web scraping and web automation tasks": "Automate your web scraping and web automation tasks",
+  "API Token": "API Token",
   "\n1. Login to your Pushbullet Dashboard.\n2. Go to **https://phantombuster.com/workspace-settings**.\n3. change to the **API Keys** tab and **Add API Key**.\n4. Copy the API Key to the clipboard and paste it.\n": "\n1. Login to your Pushbullet Dashboard.\n2. Go to **https://phantombuster.com/workspace-settings**.\n3. change to the **API Keys** tab and **Add API Key**.\n4. Copy the API Key to the clipboard and paste it.\n",
   "Launch Phantom": "Launch Phantom",
   "Custom API Call": "Custom API Call",

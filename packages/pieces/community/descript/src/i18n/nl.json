@@ -1,5 +1,6 @@
 {
   "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.": "Video- en podcast op AI-kracht. Importeer media, voer AI bewerkingen uit met Underlord, en publiceer.",
+  "API Token": "API Token",
   "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.": "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.",
   "Import Media": "Importeer media",
   "Agent Edit (Underlord)": "Agent bewerken (Onderlord)",
@@ -49,8 +50,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Create a new project or import into an existing one.": "Maak een nieuw project aan of importeer in een bestaand project.",
   "Select the project to import media into.": "Selecteer het project om media in te importeren.",

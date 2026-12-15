@@ -1,9 +1,10 @@
 {
   "Create beautiful online forms and surveys with unlimited fields and submissions": "Erstelle schöne Online-Formulare und Umfragen mit unbegrenzten Feldern und Einreichungen",
-  "Base URL": "Basis-URL",
   "API Key": "API-Schlüssel",
-  "Default value is 'https://api.opnform.com'.": "Standardwert ist 'https://api.opnform.com'.",
-  "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.": "Please use your Opnform API Key. [Click here for create API Key](https://opnform.com/home?user-settings=access-tokens)\n\nGrant the abilities the steps you use need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.",
+  "Base URL": "Basis-URL",
+  "The access token you created in Opnform.": "Der Zugriffstoken, den du in Opnform erstellt hast.",
+  "Only for self-hosted Opnform. Leave empty for opnform.com.": "Nur für selbst gehostetes Opnform. Für opnform.com leer lassen.",
+  "Connect with an Opnform access token (your API key).\n\n1. In Opnform, open [Settings → Access Tokens](https://opnform.com/home?user-settings=access-tokens).\n2. Create a token with the abilities your steps need: workspaces-read/write, workspace-users-read/write, forms-read/write and manage-integrations.\n3. Paste the token below.": "Verbinden Sie sich mit einem Opnform-Zugriffstoken (Ihrem API-Schlüssel).\n\n1. Öffnen Sie in Opnform [Einstellungen → Zugriffstoken](https://opnform.com/home?user-settings=access-tokens).\n2. Erstellen Sie ein Token mit den Berechtigungen, die Ihre Schritte benötigen: workspaces-read/write, workspace-users-read/write, forms-read/write und manage-integrations.\n3. Fügen Sie das Token unten ein.",
   "Get Current User": "Aktuellen Benutzer abrufen",
   "List Workspaces": "Arbeitsbereiche auflisten",
   "Update Workspace": "Arbeitsbereich aktualisieren",
@@ -67,7 +68,7 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
+  "Return Error as Output": "Rückgabewert Fehler als Ausgabe",
   "Timeout": "Timeout",
   "Follow redirects": "Weiterleitungen folgen",
   "Numeric workspace ID, e.g. \"12\". Use List Workspaces to find it.": "Numerische Arbeitsbereichs-ID, z. B. \"12\". Verwenden Sie Arbeitsbereiche auflisten, um sie zu finden.",
@@ -126,9 +127,11 @@
   "Request": "Anfrage",
   "Data to send": "Zu sendende Daten",
   "New Submission": "Neue Einreichung",
-  "Triggers when Opnform receives a new submission.": "Wird ausgelöst, wenn Opnform eine neue Einreichung erhält.",
+  "Triggers when someone submits the selected form.": "Wird ausgelöst, wenn jemand das ausgewählte Formular absendet.",
   "Workspace": "Arbeitsbereich",
   "Form": "Formular",
-  "Workspace Name": "Name des Arbeitsbereichs",
-  "Form Name": "Formularname"
+  "Markdown": "Markdown",
+  "Workspace the form belongs to.": "Arbeitsbereich, zu dem das Formular gehört.",
+  "Form whose new submissions start this flow.": "Formular, dessen neue Einsendungen diesen Flow starten.",
+  "Testing or turning on this flow connects it to this form in Opnform. Turning the flow off removes the connection.": "Das Testen oder Aktivieren dieses Flows verbindet ihn mit diesem Formular in Opnform. Das Deaktivieren des Flows entfernt die Verbindung."
 }

@@ -10,7 +10,7 @@ export const getTimeline = createAction({
   name: 'get_timeline',
   classification: 'SEARCH',
   displayName: 'Get Home Timeline',
-  description: 'List the posts in your home (Following) timeline',
+  description: 'List the posts in your Following timeline',
   audience: 'both',
   outputSchema: feedListOutputSchema,
   aiMetadata: {

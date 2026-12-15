@@ -8,7 +8,7 @@ export const resetPartnership = createAction({
   name: 'resetPartnership',
   classification: 'WRITE',
   displayName: "Réinitialiser un partenariat",
-  description: "Permet de réinitialiser les données du partenariat en état 'Demande en traitement'",
+  description: "Réinitialise les données d'un partenariat à l'état « Demande en traitement ».",
   audience: 'both',
   aiMetadata: {
     description:
@@ -16,19 +16,25 @@ export const resetPartnership = createAction({
     idempotent: false,
   },
 
+  propertyGroups: [
+    { key: 'partnership', display: 'section', label: 'Partenariat', icon: 'users', props: ['certifInfo', 'siret'] },
+  ],
   props: {
     certifInfo: Property.ShortText({
       displayName: 'N° certifInfo',
-      description: 'Identifiant de la certification',
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
+      width: 'half',
     }),
     siret: Property.ShortText({
-      displayName: 'N° siret',
-      description: 'Numéro SIRET du partenaire à réinitialiser',
+      displayName: 'SIRET du partenaire',
+      description: "SIRET à 14 chiffres de l'organisme partenaire.",
+      placeholder: '12345678900012',
       required: true,
+      width: 'half',
     }),
   },
-  
+
   async run(context) {
     return (
       await httpClient.sendRequest({

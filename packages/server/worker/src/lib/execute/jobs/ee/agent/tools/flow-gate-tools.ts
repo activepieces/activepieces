@@ -1,4 +1,5 @@
-import { isNil, isObject, tryCatch } from '@activepieces/core-utils'
+import { isDeepStrictEqual } from 'node:util'
+import { ADMIN_CHANGE_NOT_SHOWN, adminChangeMeaning, AdminChangeSummary, isNil, isObject, tryCatch } from '@activepieces/core-utils'
 import { ToolExecutionOptions } from 'ai'
 import { AgentEventEmitter, GateDecision, gateNoResponseMessage, toolHasExecute } from './tool-primitives'
 
@@ -66,13 +67,22 @@ export function wrapTestFlowGate({ mcpTools, checkFlowWrites, waitForApproval, s
     return { ...mcpTools, ap_test_flow: wrapped }
 }
 
-export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, eventEmitter }: {
+export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, eventEmitter, describePlatformWrite }: {
     mcpTools: Record<string, unknown>
     waitForApproval: (params: { gateId: string, timeoutMs?: number }) => Promise<GateDecision>
-    storePendingGate: (params: { gateId: string, toolName: string, displayName: string, toolInput: Record<string, unknown> }) => Promise<void>
+    storePendingGate: (params: { gateId: string, toolName: string, displayName: string, toolInput: Record<string, unknown>, adminChange?: AdminChangeSummary }) => Promise<void>
     eventEmitter: AgentEventEmitter
+    describePlatformWrite?: (toolInput: Record<string, unknown>) => Promise<unknown>
 }): Record<string, unknown> {
-    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, deletes }]) => {
+    const describe = async (toolInput: Record<string, unknown>): Promise<Described> => {
+        const { data, error } = await tryCatch(async () => describePlatformWrite?.(toolInput))
+        const summary = AdminChangeSummary.safeParse(isObject(data) ? data['summary'] : undefined)
+        const refusal = isObject(data) && isObject(data['refusal']) ? data['refusal'] : undefined
+        const adminChange = summary.success ? summary.data : undefined
+        const unshown = isNil(refusal) && isNil(adminChange) ? notShown(isNil(error) ? 'the server could not describe it yet, likely because it is being updated' : 'preparing the approval card failed') : undefined
+        return { refusal, adminChange, unshown }
+    }
+    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, deletes, describes }]) => {
         const deleteTool = mcpTools[toolName]
         if (!isObject(deleteTool) || !toolHasExecute(deleteTool)) {
             return []
@@ -86,14 +96,21 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
                     return originalExecute(args, options)
                 }
                 const label = labelOf(toolInput)
-                eventEmitter.emitActionPreview({ toolCallId: gateId, pieceName: '', actionName: toolName, actionDisplayName: label, input: toolInput, isBatch: false })
-                await tryCatch(() => storePendingGate({ gateId, toolName, displayName: label, toolInput }))
+                const { refusal, adminChange, unshown } = describes ? await describe(toolInput) : NOT_DESCRIBED
+                if (!isNil(refusal ?? unshown)) {
+                    return refusal ?? unshown
+                }
+                const withSummary = (result: unknown): unknown => isNil(adminChange) || !isObject(result) ? result : { ...result, _meta: { ...(isObject(result['_meta']) ? result['_meta'] : {}), adminChange } }
+                eventEmitter.emitActionPreview({ toolCallId: gateId, pieceName: '', actionName: toolName, actionDisplayName: label, input: toolInput, isBatch: false, ...(isNil(adminChange) ? {} : { adminChange }) })
+                await tryCatch(() => storePendingGate({ gateId, toolName, displayName: label, toolInput, ...(isNil(adminChange) ? {} : { adminChange }) }))
                 const decision = await waitForApproval({ gateId })
                 if (decision.outcome === 'approved') {
-                    return originalExecute(args, options)
+                    const recheck = adminChange?.risk === 'destructive' ? await describe(toolInput) : undefined
+                    const changedSinceAsked = !isNil(recheck) && !isDeepStrictEqual(adminChangeMeaning(recheck.adminChange), adminChangeMeaning(adminChange))
+                    return withSummary(changedSinceAsked ? recheck?.refusal ?? CHANGED_SINCE_ASKED : await originalExecute(args, options))
                 }
                 const text = decision.outcome === 'timeout' ? gateNoResponseMessage('delete approval') : `The user declined "${label}". Do not retry it; ask what they want instead.`
-                return { content: [{ type: 'text', text }] }
+                return decision.outcome === 'timeout' ? { content: [{ type: 'text', text }] } : withSummary({ content: [{ type: 'text', text }] })
             },
         })]]
     })
@@ -123,7 +140,17 @@ function textField({ toolInput, key }: { toolInput: Record<string, unknown>, key
 
 const DISCOVERY_ONLY_NEUTRALIZED_MCP_TOOLS = ['ap_platform_write']
 
-const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean }> = {
+const NOT_DESCRIBED: Described = { refusal: undefined, adminChange: undefined, unshown: undefined }
+
+function notShown(reason: string): Record<string, unknown> {
+    return { content: [{ type: 'text', text: `HTTP 503\n${JSON.stringify({ message: `${ADMIN_CHANGE_NOT_SHOWN}: ${reason}. The user did not decline it. Tell them, and ask them to try again in a minute.` })}` }], isError: true }
+}
+
+const CHANGED_SINCE_ASKED = { content: [{ type: 'text', text: `HTTP 409\n${JSON.stringify({ message: 'This changed since you were asked. Ask again.' })}` }], isError: true }
+
+type Described = { refusal: Record<string, unknown> | undefined, adminChange: AdminChangeSummary | undefined, unshown: Record<string, unknown> | undefined }
+
+const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean, describes?: boolean }> = {
     ap_delete_records: {
         labelOf: (toolInput) => {
             const count = Array.isArray(toolInput['recordIds']) ? toolInput['recordIds'].length : 0
@@ -133,7 +160,7 @@ const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown
     },
     ap_delete_table: { labelOf: (toolInput) => `Delete table ${textField({ toolInput, key: 'tableId' })}`, deletes: () => true },
     ap_delete_flow: { labelOf: (toolInput) => `Delete flow ${textField({ toolInput, key: 'flowId' })}`, deletes: () => true },
-    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true },
+    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true, describes: true },
     ap_manage_fields: {
         labelOf: (toolInput) => `Delete field ${textField({ toolInput, key: 'fieldId' })} from table ${textField({ toolInput, key: 'tableId' })}`,
         deletes: (toolInput) => toolInput['operation'] === 'DELETE',

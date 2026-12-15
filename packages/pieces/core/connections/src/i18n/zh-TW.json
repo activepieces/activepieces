@@ -1,10 +1,10 @@
 {
-  "Look up a connection's credentials while the flow runs": "Look up a connection's credentials while the flow runs",
+  "Look up a connection's credentials while the flow runs": "在流程執行時查找連線的憑證",
   "Read Connection": "Read Connection",
-  "Get a connection's credentials by its external ID": "Get a connection's credentials by its external ID",
+  "Get a connection's credentials by its external ID": "依其外部 ID 取得連線的憑證",
   "Markdown": "Markdown",
   "Connection External ID": "Connection External ID",
-  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n",
-  "Hover the app icon on the Connections page to copy it.": "Hover the app icon on the Connections page to copy it.",
+  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\n當流程只有在執行時才知道要使用哪個連線時，請使用此步驟，例如從 webhook 取得。\n\n它會回傳該連線的憑證。若要在後續步驟中使用，請在該步驟的連線欄位上開啟 **Dynamic value**，並插入此步驟的輸出。\n",
+  "Hover the app icon on the Connections page to copy it.": "將滑鼠停留在 Connections 頁面上的應用程式圖示上即可複製。",
   "Connections": "连接"
 }

@@ -56,8 +56,7 @@ export const gmailNewLabelTrigger = createTrigger({
     return getFirstFiveOrAll(labels);
   },
   async run(context) {
-    const existingIds = (await context.store.get<string>(TRIGGER_KEY)) ?? '[]';
-    const parsedExistingIds = JSON.parse(existingIds) as string[];
+    const storedIds = await context.store.get<string>(TRIGGER_KEY);
 
     const authClient = await createGoogleClient(context.auth);
 
@@ -67,24 +66,21 @@ export const gmailNewLabelTrigger = createTrigger({
       userId: 'me',
     });
 
-    if (isNil(response.data.labels) || response.data.labels.length === 0) {
-      await context.store.put(TRIGGER_KEY, '[]');
+    const labels = response.data.labels ?? [];
+
+    await context.store.put(
+      TRIGGER_KEY,
+      JSON.stringify(labels.map((label) => label.id))
+    );
+
+    if (isNil(storedIds)) {
       return [];
     }
 
-    const allCurrentIds = response.data.labels.map((label) => label.id);
+    const knownIds = JSON.parse(storedIds) as string[];
 
-    const newLables = response.data.labels.filter((label) => {
-      const labelId = label.id ?? undefined;
-      return labelId !== undefined && !parsedExistingIds.includes(labelId);
-    });
-
-    await context.store.put(TRIGGER_KEY, JSON.stringify(allCurrentIds));
-
-    if (newLables.length === 0) {
-      return [];
-    }
-
-    return newLables;
+    return labels.filter(
+      (label) => !isNil(label.id) && !knownIds.includes(label.id)
+    );
   },
 });

@@ -1,6 +1,7 @@
 import { isNil } from '@activepieces/core-utils';
 import {
   AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
   AI_TOOL_SERVICES,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
@@ -112,7 +113,7 @@ function providerCovers({
     case AiToolCapability.IMAGE_GENERATION:
       return !isNil(providerCapabilities.defaultImageModel);
     case AiToolCapability.EMBEDDINGS:
-      return providerCapabilities.supportsEmbedding;
+      return aiProviderUtils.embeddingModelIds(provider).length > 0;
     case AiToolCapability.WEB_SCRAPING:
       return false;
   }
