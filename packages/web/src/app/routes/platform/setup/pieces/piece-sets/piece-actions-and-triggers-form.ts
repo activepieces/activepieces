@@ -96,21 +96,26 @@ function pickNamesForQuickSelect({
     .map((component) => component.name);
 }
 
-function toggleAllInGroup({
+function toggleAllVisible({
   checkedNames,
   allNames,
+  visibleNames,
   requiredNames,
 }: {
   checkedNames: string[];
   allNames: string[];
+  visibleNames: string[];
   requiredNames: string[];
 }): string[] {
-  const isEverythingChecked = allNames.every((name) =>
+  const isEveryVisibleChecked = visibleNames.every((name) =>
     checkedNames.includes(name),
   );
-  return isEverythingChecked
-    ? allNames.filter((name) => requiredNames.includes(name))
-    : allNames;
+  return allNames.filter((name) => {
+    if (!visibleNames.includes(name)) {
+      return checkedNames.includes(name);
+    }
+    return !isEveryVisibleChecked || requiredNames.includes(name);
+  });
 }
 
 function matchesQuickSelect({
@@ -153,7 +158,7 @@ export const pieceActionsAndTriggersForm = {
   buildDefaultValues,
   toUpdateRequest,
   toggleName,
-  toggleAllInGroup,
+  toggleAllVisible,
   pickNamesForQuickSelect,
 };
 

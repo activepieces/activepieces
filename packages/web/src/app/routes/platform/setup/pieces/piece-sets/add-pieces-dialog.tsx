@@ -9,6 +9,7 @@ import {
 import { t } from 'i18next';
 import { useMemo, useState } from 'react';
 
+import { AdminEmpty } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
@@ -149,16 +150,6 @@ function AddPiecesForm({
     await save(request);
   };
 
-  const submitLabel = isBlockMode
-    ? t('blockPiecesCount', { count: selected.length })
-    : t('addPiecesCount', { count: selected.length });
-  const buttonLabel =
-    selected.length === 0
-      ? isBlockMode
-        ? t('Block pieces')
-        : t('Add pieces')
-      : submitLabel;
-
   return (
     <>
       <DialogHeader>
@@ -224,7 +215,7 @@ function AddPiecesForm({
             loading={isPending}
             onClick={handleSubmit}
           >
-            {buttonLabel}
+            {formatSubmitLabel({ isBlockMode, count: selected.length })}
           </Button>
         </div>
       </DialogFooter>
@@ -285,10 +276,10 @@ function CandidatesList({
     );
   }
   if (!hasCandidates) {
-    return <EmptyListMessage message={noCandidatesMessage} />;
+    return <AdminEmpty title={noCandidatesMessage} />;
   }
   if (visibleCandidates.length === 0) {
-    return <EmptyListMessage message={t('No pieces found')} />;
+    return <AdminEmpty title={t('No pieces found')} />;
   }
   const listHeight = Math.min(
     visibleCandidates.length * ROW_HEIGHT,
@@ -339,12 +330,19 @@ function CandidatesList({
   );
 }
 
-function EmptyListMessage({ message }: { message: string }) {
-  return (
-    <div className="flex items-center justify-center rounded-lg border py-10 text-sm text-gray-11">
-      {message}
-    </div>
-  );
+function formatSubmitLabel({
+  isBlockMode,
+  count,
+}: {
+  isBlockMode: boolean;
+  count: number;
+}): string {
+  if (count === 0) {
+    return isBlockMode ? t('Block pieces') : t('Add pieces');
+  }
+  return isBlockMode
+    ? t('blockPiecesCount', { count })
+    : t('addPiecesCount', { count });
 }
 
 function buildAddPiecesRequest({

@@ -1,6 +1,7 @@
 import {
   isNil,
   PieceSet,
+  PieceUsageFlow,
   ProjectWithLimits,
   tryCatch,
 } from '@activepieces/shared';
@@ -26,6 +27,7 @@ import {
   pieceSetMutations,
   pieceSetQueries,
   pieceSetUtils,
+  pieceUsageQueries,
   SaveProjectsFailure,
 } from '@/features/piece-sets';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -74,6 +76,28 @@ export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
     [allProjects, pieceSet],
   );
   return { projects, isLoading };
+}
+
+export function useLiveFlowsInSet({
+  pieceName,
+  pieceSet,
+  enabled,
+}: {
+  pieceName: string;
+  pieceSet: PieceSet;
+  enabled: boolean;
+}): { flows: PieceUsageFlow[]; isLoading: boolean } {
+  const { projects, isLoading: isLoadingProjects } =
+    usePieceSetAssignedProjects(pieceSet);
+  const { data: usage, isLoading: isLoadingUsage } =
+    pieceUsageQueries.usePieceUsage({ pieceName, enabled });
+  const flows = useMemo(() => {
+    const projectIds = new Set(projects.map((project) => project.id));
+    return (usage?.flows ?? []).filter(
+      (flow) => flow.published && projectIds.has(flow.projectId),
+    );
+  }, [projects, usage]);
+  return { flows, isLoading: isLoadingUsage || isLoadingProjects };
 }
 
 function ProjectsSheetBody({
