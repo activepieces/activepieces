@@ -87,15 +87,10 @@ function ComponentsSummaryText({
   const { selected, total, limited } =
     pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece });
   if (!limited) {
-    return <>{t('All actions')}</>;
+    return <>{t('All actions & triggers')}</>;
   }
   return (
-    <>
-      {t('{count} of {total} actions', {
-        count: selected,
-        total,
-      })}
-    </>
+    <>{t('{selected} of {total} actions & triggers', { selected, total })}</>
   );
 }
 

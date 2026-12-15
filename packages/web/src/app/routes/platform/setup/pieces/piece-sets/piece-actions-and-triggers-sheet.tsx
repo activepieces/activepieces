@@ -10,7 +10,7 @@ import { ChevronDown, CircleAlert, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { adminLayout } from '@/app/components/admin';
+import { AdminEmpty, adminLayout } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -35,12 +35,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  pieceSetMutations,
-  pieceSetQueries,
-  pieceSetUtils,
-  pieceUsageQueries,
-} from '@/features/piece-sets';
+import { pieceSetMutations } from '@/features/piece-sets';
 import { PieceIcon, piecesHooks } from '@/features/pieces';
 import { ACTION_CLASSIFICATION_BADGES } from '@/features/pieces/utils/action-classification';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -56,6 +51,7 @@ import {
   QuickSelect,
 } from './piece-actions-and-triggers-form';
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
+import { useLiveFlowsInSet } from './piece-set-projects-sheet';
 import { RemovePieceFromSetDialog } from './remove-piece-from-set-dialog';
 
 export const PieceActionsAndTriggersSheet = ({
@@ -234,6 +230,11 @@ function PieceActionsAndTriggersEditor({
   const checkedCount =
     values.selectedActions.length + values.selectedTriggers.length;
   const totalCount = actionNames.length + triggerNames.length;
+  const visibleTriggers = filterBySearch({ components: triggers, search });
+  const visibleActions = filterBySearch({ components: actions, search });
+  const isSearching = search.trim().length > 0;
+  const hasVisibleComponents =
+    visibleTriggers.length > 0 || visibleActions.length > 0;
 
   return (
     <>
@@ -256,9 +257,7 @@ function PieceActionsAndTriggersEditor({
               )}
             />
             {isEmpty ? (
-              <div className="flex items-center justify-center py-10 text-sm text-gray-11">
-                {t('No actions or triggers found')}
-              </div>
+              <AdminEmpty title={t('No actions or triggers found')} />
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-3">
@@ -269,7 +268,7 @@ function PieceActionsAndTriggersEditor({
                     <SearchInput
                       value={search}
                       onChange={setSearch}
-                      placeholder={t('Search {count} actions', {
+                      placeholder={t('Search {count} actions & triggers', {
                         count: totalCount,
                       })}
                     />
@@ -295,58 +294,62 @@ function PieceActionsAndTriggersEditor({
                     </Button>
                   </div>
                 )}
-                <div className="flex flex-col rounded-lg border divide-y overflow-hidden">
-                  {triggers.length > 0 && (
-                    <FormField
-                      control={form.control}
-                      name="selectedTriggers"
-                      render={({ field }) => (
-                        <ComponentsGroup
-                          title={t('Triggers')}
-                          subtitle={t('Events that start a flow')}
-                          components={triggers}
-                          search={search}
-                          open={openGroup === 'triggers'}
-                          onOpenChange={(open) =>
-                            setOpenGroup(open ? 'triggers' : null)
-                          }
-                          showCheckboxes={isCustom}
-                          checkedNames={field.value}
-                          savedNames={savedValues.selectedTriggers}
-                          liveFlowCounts={liveFlowCounts}
-                          requiredNames={[]}
-                          onChange={field.onChange}
-                          allNames={triggerNames}
-                        />
-                      )}
-                    />
-                  )}
-                  {actions.length > 0 && (
-                    <FormField
-                      control={form.control}
-                      name="selectedActions"
-                      render={({ field }) => (
-                        <ComponentsGroup
-                          title={t('Actions')}
-                          subtitle={t('Steps that run in a flow')}
-                          components={actions}
-                          search={search}
-                          open={openGroup === 'actions'}
-                          onOpenChange={(open) =>
-                            setOpenGroup(open ? 'actions' : null)
-                          }
-                          showCheckboxes={isCustom}
-                          checkedNames={field.value}
-                          savedNames={savedValues.selectedActions}
-                          liveFlowCounts={liveFlowCounts}
-                          requiredNames={requiredActionNames}
-                          onChange={field.onChange}
-                          allNames={actionNames}
-                        />
-                      )}
-                    />
-                  )}
-                </div>
+                {hasVisibleComponents ? (
+                  <div className="flex flex-col rounded-lg border divide-y overflow-hidden">
+                    {visibleTriggers.length > 0 && (
+                      <FormField
+                        control={form.control}
+                        name="selectedTriggers"
+                        render={({ field }) => (
+                          <ComponentsGroup
+                            title={t('Triggers')}
+                            subtitle={t('Events that start a flow')}
+                            visibleComponents={visibleTriggers}
+                            isSearching={isSearching}
+                            open={openGroup === 'triggers'}
+                            onOpenChange={(open) =>
+                              setOpenGroup(open ? 'triggers' : null)
+                            }
+                            showCheckboxes={isCustom}
+                            checkedNames={field.value}
+                            savedNames={savedValues.selectedTriggers}
+                            liveFlowCounts={liveFlowCounts}
+                            requiredNames={[]}
+                            onChange={field.onChange}
+                            allNames={triggerNames}
+                          />
+                        )}
+                      />
+                    )}
+                    {visibleActions.length > 0 && (
+                      <FormField
+                        control={form.control}
+                        name="selectedActions"
+                        render={({ field }) => (
+                          <ComponentsGroup
+                            title={t('Actions')}
+                            subtitle={t('Steps that run in a flow')}
+                            visibleComponents={visibleActions}
+                            isSearching={isSearching}
+                            open={openGroup === 'actions'}
+                            onOpenChange={(open) =>
+                              setOpenGroup(open ? 'actions' : null)
+                            }
+                            showCheckboxes={isCustom}
+                            checkedNames={field.value}
+                            savedNames={savedValues.selectedActions}
+                            liveFlowCounts={liveFlowCounts}
+                            requiredNames={requiredActionNames}
+                            onChange={field.onChange}
+                            allNames={actionNames}
+                          />
+                        )}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <AdminEmpty title={t('No actions or triggers found')} />
+                )}
                 <p className="text-xs text-gray-11">
                   {t('AI agents can use every action of this piece.')}
                 </p>
@@ -440,16 +443,19 @@ function ModeCards({
       options={[
         {
           value: 'all',
-          label: t('All actions'),
+          label: t('All actions & triggers'),
           description: t('Builders can use everything'),
         },
         {
           value: 'selected',
           label: t('Custom'),
-          description: t('You pick below · {count} of {total} on', {
-            count: checkedCount,
-            total: totalCount,
-          }),
+          description: t(
+            'You pick below · {count} of {total} on. New actions and triggers stay off.',
+            {
+              count: checkedCount,
+              total: totalCount,
+            },
+          ),
         },
       ]}
       onChange={onChange}
@@ -460,8 +466,8 @@ function ModeCards({
 function ComponentsGroup({
   title,
   subtitle,
-  components,
-  search,
+  visibleComponents,
+  isSearching,
   open,
   onOpenChange,
   showCheckboxes,
@@ -474,8 +480,8 @@ function ComponentsGroup({
 }: {
   title: string;
   subtitle: string;
-  components: (ActionBase | TriggerBase)[];
-  search: string;
+  visibleComponents: ActionOrTrigger[];
+  isSearching: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   showCheckboxes: boolean;
@@ -486,17 +492,8 @@ function ComponentsGroup({
   allNames: string[];
   onChange: (names: string[]) => void;
 }) {
-  const query = search.trim().toLowerCase();
-  const visibleComponents =
-    query.length === 0
-      ? components
-      : components.filter((component) =>
-          component.displayName.toLowerCase().includes(query),
-        );
-  if (visibleComponents.length === 0) {
-    return null;
-  }
-  const isOpen = open || query.length > 0;
+  const visibleNames = visibleComponents.map((component) => component.name);
+  const isOpen = open || isSearching;
   return (
     <Collapsible open={isOpen} onOpenChange={onOpenChange}>
       <div className="flex items-center gap-3 px-4">
@@ -504,14 +501,17 @@ function ComponentsGroup({
           <Checkbox
             aria-label={t('Select all {group}', { group: title })}
             checked={pieceSetInclusionUtils.determineSelectionCheckboxState({
-              checkedCount: checkedNames.length,
-              totalCount: allNames.length,
+              checkedCount: visibleNames.filter((name) =>
+                checkedNames.includes(name),
+              ).length,
+              totalCount: visibleNames.length,
             })}
             onCheckedChange={() =>
               onChange(
-                pieceActionsAndTriggersForm.toggleAllInGroup({
+                pieceActionsAndTriggersForm.toggleAllVisible({
                   checkedNames,
                   allNames,
+                  visibleNames,
                   requiredNames,
                 }),
               )
@@ -581,7 +581,7 @@ function ComponentRow({
   required,
   onToggle,
 }: {
-  component: ActionBase | TriggerBase;
+  component: ActionOrTrigger;
   showCheckbox: boolean;
   checked: boolean;
   wasSaved: boolean;
@@ -668,26 +668,32 @@ function useLiveFlowCountsByComponent({
   pieceName: string;
   pieceSet: PieceSet;
 }): Record<string, number> {
-  const { data: usage } = pieceUsageQueries.usePieceUsage({
-    pieceName,
-    enabled: true,
-  });
-  const { projects } = pieceSetQueries.usePlatformProjects();
-  const setProjectIds = new Set(
-    projects
-      .filter((project) => pieceSetUtils.isProjectInSet({ pieceSet, project }))
-      .map((project) => project.id),
-  );
-  const liveFlows = (usage?.flows ?? []).filter(
-    (flow) => flow.published && setProjectIds.has(flow.projectId),
-  );
-  return liveFlows
+  const { flows } = useLiveFlowsInSet({ pieceName, pieceSet, enabled: true });
+  return flows
     .flatMap((flow) => flow.actionNames)
     .reduce<Record<string, number>>(
       (counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }),
       {},
     );
 }
+
+function filterBySearch({
+  components,
+  search,
+}: {
+  components: ActionOrTrigger[];
+  search: string;
+}): ActionOrTrigger[] {
+  const query = search.trim().toLowerCase();
+  if (query.length === 0) {
+    return components;
+  }
+  return components.filter((component) =>
+    component.displayName.toLowerCase().includes(query),
+  );
+}
+
+type ActionOrTrigger = ActionBase | TriggerBase;
 
 type GroupId = 'actions' | 'triggers';
 

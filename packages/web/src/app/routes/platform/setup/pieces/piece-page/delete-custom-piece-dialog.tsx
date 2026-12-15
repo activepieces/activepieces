@@ -1,10 +1,9 @@
 import { PieceMetadataModel } from '@activepieces/pieces-framework';
 import { PieceUsageFlow } from '@activepieces/shared';
-import i18next, { t } from 'i18next';
+import { t } from 'i18next';
 import { Code, Package } from 'lucide-react';
-import { ReactNode } from 'react';
 
-import { adminLayout } from '@/app/components/admin';
+import { adminLayout, ImpactRow } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { pieceUsageQueries } from '@/features/piece-sets';
 import { piecesApi } from '@/features/pieces';
 import { AdminControl } from '@/lib/admin-control';
+import { formatUtils } from '@/lib/format-utils';
 
 import { piecesV5Queries, piecesV5Utils } from '../pieces-v5-api';
 
@@ -73,7 +73,7 @@ export function DeleteCustomPieceDialog({
               >
                 <p className="text-xs text-gray-11">
                   {t('Builders in {projects} need to replace the step.', {
-                    projects: formatList(projectNames(flows)),
+                    projects: formatUtils.formatList(projectNames(flows)),
                   })}
                 </p>
                 <ul className="mt-1 flex max-h-40 flex-col gap-0.5 overflow-y-auto">
@@ -144,7 +144,7 @@ export function DeleteCustomPieceDialog({
               <p className="text-xs text-gray-11">
                 {t('{piece} disappears from {sets}.', {
                   piece: piece.displayName,
-                  sets: formatList(setNames),
+                  sets: formatUtils.formatList(setNames),
                 })}
               </p>
             )}
@@ -160,33 +160,6 @@ export function DeleteCustomPieceDialog({
   );
 }
 
-function ImpactRow({
-  icon,
-  title,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex items-start gap-3 px-3.5 py-3">
-      <span className="flex h-5 shrink-0 items-center">{icon}</span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-medium text-gray-12">{title}</span>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function projectNames(flows: PieceUsageFlow[]): string[] {
   return [...new Set(flows.map((flow) => flow.projectName))].filter(Boolean);
-}
-
-function formatList(items: string[]): string {
-  return new Intl.ListFormat(i18next.language, {
-    style: 'long',
-    type: 'conjunction',
-  }).format(items);
 }
