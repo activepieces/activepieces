@@ -8,15 +8,25 @@ export const findVendorAction = createAction({
 	name: 'find_vendor',
 	classification: 'READ',
 	displayName: 'Find Vendor',
-	description: 'Search for a vendor in QuickBooks by display name, email address, or account number.',
+	description: 'Finds a vendor by exact name, email or account number.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Look up a single QuickBooks vendor by exact display name, email address, or account number (external ID), returning the first match. Use to resolve a vendor to its full record (including its Id) before referencing it elsewhere; the match is exact, not fuzzy. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'search',
+			display: 'section',
+			label: 'Search',
+			icon: 'filter',
+			props: ['searchBy', 'search_term'],
+		},
+	],
 	props: {
 		searchBy: Property.StaticDropdown({
 			displayName: 'Search By',
+			description: 'Which vendor field to match.',
 			required: false,
 			defaultValue: 'DisplayName',
 			options: {
@@ -29,7 +39,7 @@ export const findVendorAction = createAction({
 		}),
 		search_term: Property.ShortText({
 			displayName: 'Search Value',
-			description: 'The exact vendor display name, email address, or account number to search for, depending on Search By.',
+			description: 'The exact value to look for.',
 			required: true,
 		}),
 	},

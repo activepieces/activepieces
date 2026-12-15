@@ -20,39 +20,50 @@ export const createOrganizationAction = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Organization Name',
-      description: 'Unique name for the organization',
+      description: 'Must be unique.',
+      placeholder: 'Acme Inc',
       required: true,
     }),
+    external_id: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID, to link it to another system.',
+      required: false,
+    }),
+    group_id: groupIdDropdown,
     details: Property.LongText({
       displayName: 'Details',
-      description: 'Additional details about the organization',
+      description: 'Shown to agents on the organization.',
       required: false,
     }),
     notes: Property.LongText({
       displayName: 'Notes',
-      description: 'Internal notes about the organization',
+      description: 'Internal notes for agents.',
       required: false,
     }),
-    external_id: Property.ShortText({
-      displayName: 'External ID',
-      description: 'External ID for integration purposes',
-      required: false,
-    }),
-    group_id: groupIdDropdown,
     domain_names: Property.Array({
       displayName: 'Domain Names',
-      description: 'Domain names associated with the organization',
+      description: 'Users with these email domains join it.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags to apply to the organization',
+      required: false,
+    }),
+    shared_tickets: Property.Checkbox({
+      displayName: 'Shared Tickets',
+      description: "Members can see each other's tickets.",
+      required: false,
+    }),
+    shared_comments: Property.Checkbox({
+      displayName: 'Shared Comments',
+      description: "Members can see each other's comments.",
       required: false,
     }),
     organization_fields: Property.DynamicProperties({
       auth: zendeskAuth,
       displayName: 'Organization Fields',
-      description: 'Custom organization field values',
+      description: 'Values for your custom organization fields.',
+      advanced: true,
       required: false,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -180,17 +191,31 @@ export const createOrganizationAction = createAction({
         }
       },
     }),
-    shared_tickets: Property.Checkbox({
-      displayName: 'Shared Tickets',
-      description: 'Allow users to see each other\'s tickets',
-      required: false,
-    }),
-    shared_comments: Property.Checkbox({
-      displayName: 'Shared Comments',
-      description: 'Allow users to see each other\'s comments',
-      required: false,
-    }),
   },
+  propertyGroups: [
+    {
+      key: 'organization',
+      display: 'section',
+      label: 'Organization',
+      icon: 'users',
+      props: ['name', 'external_id', 'group_id', 'details', 'notes'],
+    },
+    {
+      key: 'tags',
+      display: 'section',
+      label: 'Domains and Tags',
+      icon: 'tag',
+      props: ['domain_names', 'tags'],
+    },
+    {
+      key: 'sharing',
+      display: 'section',
+      label: 'Sharing',
+      icon: 'sliders',
+      props: ['shared_tickets', 'shared_comments'],
+    },
+  ],
+
   async run({ propsValue, auth }) {
     const authentication = auth;
     const {

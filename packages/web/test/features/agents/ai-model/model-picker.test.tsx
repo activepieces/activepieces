@@ -247,3 +247,58 @@ describe('modelPickerUtils.isUnavailable', () => {
     ).toBe(false);
   });
 });
+
+describe('modelPickerUtils.blocksSend', () => {
+  it('blocks a pick that is gone or hidden by the admin, but not a live one', () => {
+    const gone = {
+      type: 'model',
+      provider: AIProviderName.CUSTOM,
+      providerConfigId: 'deleted-key',
+      modelId: 'old',
+    } as const;
+
+    expect(modelPickerUtils.blocksSend({ options, value: gone })).toBe(true);
+    expect(
+      modelPickerUtils.blocksSend({
+        options: { ...options, keys: [], specificModelsHidden: true },
+        value: gone,
+      }),
+    ).toBe(true);
+    expect(
+      modelPickerUtils.blocksSend({
+        options,
+        value: { type: 'tier', tierId: 'tier-expert' },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('modelPickerUtils.pillView', () => {
+  it('tags only the row the server will start a new chat on as Default', () => {
+    const defaults = (value: ModelOptions) =>
+      modelPickerUtils
+        .pillView({ options: value, shown: null })
+        .groups.flatMap((group) => group.rows)
+        .filter((row) => row.isDefault)
+        .map((row) => row.id);
+
+    expect(defaults(options)).toEqual(['tier:tier-expert']);
+    expect(
+      defaults({
+        ...options,
+        defaultChoice: {
+          type: 'model',
+          provider: AIProviderName.ANTHROPIC,
+          providerConfigId: 'key-b',
+          modelId: 'claude',
+        },
+      }),
+    ).toEqual(['model:key-b:claude']);
+    expect(
+      defaults({
+        ...options,
+        defaultChoice: { type: 'tier', tierId: 'tier-old' },
+      }),
+    ).toEqual(['tier:tier-expert']);
+  });
+});

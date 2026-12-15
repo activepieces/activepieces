@@ -28,25 +28,45 @@ export const xeroCreatePayment = createAction({
     account_id: props.bank_account_id(true),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'Payment amount (must be <= amount due).',
+      description: 'Up to the amount still due.',
+      width: 'half',
       required: true,
     }),
     date: Property.ShortText({
       displayName: 'Payment Date',
-      description: 'YYYY-MM-DD.',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: true,
     }),
     reference: Property.ShortText({
       displayName: 'Reference',
+      description: 'Shown on the payment.',
       required: false,
     }),
     is_reconciled: Property.Checkbox({
-      displayName: 'Is Reconciled',
-      description: 'Mark payment as reconciled (optional).',
+      displayName: 'Reconciled',
+      description: 'Marks the payment as reconciled.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['tenant_id', 'invoice_id'],
+    },
+    {
+      key: 'payment',
+      display: 'section',
+      label: 'Payment',
+      icon: 'send',
+      props: ['account_id', 'amount', 'date', 'reference', 'is_reconciled'],
+    },
+  ],
   async run(context) {
     const { tenant_id, invoice_id, account_id, amount, date, reference, is_reconciled } =
       context.propsValue;

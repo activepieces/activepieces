@@ -1,5 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
+  MarkdownVariant,
   Property,
   StaticPropsValue,
   TriggerStrategy,
@@ -18,19 +19,21 @@ const triggerProps = {
   tenant_id: props.tenant_id,
   contact_id: props.contact_dropdown(false),
   states: Property.StaticMultiSelectDropdown({
-    displayName: 'States (optional)',
+    displayName: 'States',
+    description: 'Only these states. Empty: all.',
     required: false,
     options: {
       options: [
-        { label: 'INPROGRESS', value: 'INPROGRESS' },
-        { label: 'CLOSED', value: 'CLOSED' },
+        { label: 'In Progress', value: 'INPROGRESS' },
+        { label: 'Closed', value: 'CLOSED' },
       ],
     },
   }),
   page_size: Property.Number({
-    displayName: 'Page Size (1-500)',
-    description: 'No longer used: the trigger reads projects 500 at a time.',
+    displayName: 'Page Size',
+    description: 'Not used; projects are read 500 at a time.',
     required: false,
+    advanced: true,
   }),
 };
 
@@ -50,17 +53,24 @@ export const xeroNewProject = createTrigger({
   name: 'xero_new_project',
   classification: 'READ',
   displayName: 'New Project',
-  description: 'Fires when a new project is created.',
+  description: 'Fires once for each new project.',
   aiMetadata: {
     description:
       'Fires once per Xero Projects project created after the trigger is enabled (projects that already existed when it was enabled are skipped), optionally filtered by contact or state (INPROGRESS, CLOSED). Each item is one project with its name, contact, status, deadline and estimate.',
   },
   props: {
     tenant_id: triggerProps.tenant_id,
+    info: Property.MarkDown({
+      value: 'Checks Xero every few minutes. Projects that exist when the trigger is turned on are not sent.',
+      variant: MarkdownVariant.INFO,
+    }),
     contact_id: triggerProps.contact_id,
     states: triggerProps.states,
     page_size: triggerProps.page_size,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['tenant_id', 'info', 'contact_id', 'states'] },
+  ],
   type: TriggerStrategy.POLLING,
   outputSchema: xeroOutputSchemas.project,
   sampleData: xeroSamples.project,

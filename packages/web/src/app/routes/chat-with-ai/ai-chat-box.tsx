@@ -3,9 +3,11 @@ import {
   AgentMessageSource,
   AgentPageContext,
   ChatPersonalizationStatus,
+  ModelChoice,
   ModelOptions,
   PlatformRole,
 } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   AnimatePresence,
@@ -16,7 +18,6 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStickToBottomContext } from 'use-stick-to-bottom';
 
-import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import {
   ChatContainerContent,
   ChatContainerRoot,
@@ -48,6 +49,7 @@ import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { userHooks } from '@/hooks/user-hooks';
 import { cn } from '@/lib/utils';
 
+import { AdminLimitStrip } from './components/admin-limit-strip';
 import { AssistantMessage } from './components/assistant-message';
 import { ChatBottomBar } from './components/chat-bottom-bar';
 import {
@@ -72,6 +74,8 @@ import { ReplyFailedLine, ReplyStoppedLine } from './components/reply-lines';
 import { TaskPanelLayout } from './components/task-panel';
 import { UserMessage } from './components/user-message';
 import { getTextFromParts } from './lib/message-parsers';
+import { platformWriteRefresh } from './lib/platform-write-refresh';
+import { useReadOnlyAdminChat } from './lib/use-read-only-admin-chat';
 
 export function AIChatBox(props: AIChatBoxProps) {
   return (
@@ -114,6 +118,7 @@ function ChatBoxContent({
     projectId: sessionProjectId,
   });
 
+  const queryClient = useQueryClient();
   const {
     session,
     conversationId,
@@ -140,9 +145,16 @@ function ChatBoxContent({
     projectId: sessionProjectId,
     onTitleUpdate,
     onConversationCreated,
-    onTurnEnd,
+    onTurnEnd: () => {
+      queryClient
+        .invalidateQueries({ queryKey: ['chat-card-flow'] })
+        .catch(() => undefined);
+      onTurnEnd?.();
+    },
     onConversationMissing,
     onCreditsExhausted: () => credits.setCreditsExhausted(true),
+    onToolChunks: platformWriteRefresh.onChunks,
+    onPendingGate: platformWriteRefresh.onPendingGate,
   });
 
   const setStoreConversationId = useChatStoreContext(
@@ -196,11 +208,21 @@ function ChatBoxContent({
     tierId: modelPick?.modelTierId ?? undefined,
     enabled: showsPicker,
   });
-  const shownChoice = isNil(modelOptions)
-    ? null
-    : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
-      modelOptions.defaultChoice ??
-      null;
+  const shownChoice = useMemo(
+    () =>
+      isNil(modelOptions)
+        ? null
+        : chatUtils.choiceOf({ pick: modelPick, options: modelOptions }) ??
+          modelOptions.defaultChoice ??
+          null,
+    [modelOptions, modelPick],
+  );
+  const pickModel = useCallback(
+    (choice: ModelChoice) => {
+      setModelPick(chatUtils.pickOf({ choice })).catch(() => undefined);
+    },
+    [setModelPick],
+  );
   const awaitingSavedPick =
     !isNil(initialConversationId) &&
     (isLoadingHistory ||
@@ -212,7 +234,7 @@ function ChatBoxContent({
   const pickUnavailable =
     showsPicker &&
     !isNil(modelOptions) &&
-    modelPickerUtils.isUnavailable({
+    modelPickerUtils.blocksSend({
       options: modelOptions,
       value: shownChoice,
     });
@@ -229,15 +251,15 @@ function ChatBoxContent({
         messageSource?: AgentMessageSource;
         pageContext?: AgentPageContext | null;
       },
-    ) => {
-      if (!text.trim() && (!files || files.length === 0)) return;
-      if (pickUnavailable || historyFailed || historyLoading) return;
+    ): Promise<boolean> => {
+      if (!text.trim() && (!files || files.length === 0)) return false;
+      if (pickUnavailable || historyFailed || historyLoading) return false;
       if (isNil(conversationId) && isNil(modelPick) && !isNil(shownChoice)) {
         await setModelPick(chatUtils.pickOf({ choice: shownChoice }));
       }
       setHasSentMessage(true);
       scrollToBottomRef.current?.();
-      await sendMessage(text.trim(), files, options);
+      return sendMessage(text.trim(), files, options);
     },
     [
       sendMessage,
@@ -253,8 +275,8 @@ function ChatBoxContent({
 
   const handleSendRef = useRef(handleSend);
   handleSendRef.current = handleSend;
-  const sendPrompt = useCallback((text: string) => {
-    handleSendRef.current(text).catch(() => undefined);
+  const sendPrompt = useCallback((text: string): Promise<boolean> => {
+    return handleSendRef.current(text).catch(() => false);
   }, []);
 
   const [hasInput, setHasInput] = useState(false);
@@ -280,7 +302,11 @@ function ChatBoxContent({
   const handleRetry = useCallback(() => {
     const lastUser = messages.findLast((m) => m.role === 'user');
     if (lastUser && !pickUnavailable)
-      retryLastMessage(getTextFromParts(lastUser.parts)).catch(() => undefined);
+      retryLastMessage(getTextFromParts(lastUser.parts))
+        .then((result) => {
+          if (result === 'sent') composerRef.current?.dropFailedDraft();
+        })
+        .catch(() => undefined);
   }, [messages, retryLastMessage, pickUnavailable]);
 
   const lastMessage = messages[messages.length - 1];
@@ -311,6 +337,7 @@ function ChatBoxContent({
   );
 
   const showBanner = credits.creditsExhausted || credits.showLowCreditsWarning;
+  const adminLimit = useReadOnlyAdminChat();
 
   const { platform } = platformHooks.useCurrentPlatform();
   const { data: currentUser } = userHooks.useCurrentUser();
@@ -395,6 +422,27 @@ function ChatBoxContent({
 
   const hasConversations = useHasConversations();
 
+  const loadingReason = historyLoading ? t('Loading…') : undefined;
+  const reloadText = t('Load this chat again before you reply.');
+  const sendBlock = historyFailed
+    ? {
+        note: {
+          text: reloadText,
+          action: { label: t('Reload'), onClick: reloadHistory },
+        },
+        reason: reloadText,
+      }
+    : pickUnavailable
+    ? {
+        note: {
+          text: t(
+            'Your model is no longer offered. Pick another model to send.',
+          ),
+        },
+        reason: loadingReason ?? t('Pick another model to continue'),
+      }
+    : { note: null, reason: loadingReason };
+
   if (gate === 'loading') {
     return <MessageSkeletons />;
   }
@@ -451,13 +499,6 @@ function ChatBoxContent({
               >
                 {showHistorySkeleton && <MessageSkeletons />}
 
-                {historyFailed && (
-                  <DataFetchErrorState
-                    entity={t('this chat')}
-                    onRetry={reloadHistory}
-                  />
-                )}
-
                 {messages.map((msg, idx) => {
                   if (msg.role === 'user') {
                     return (
@@ -473,6 +514,8 @@ function ChatBoxContent({
                     isStreaming && idx === messages.length - 1;
 
                   const isLastAssistant = idx === messages.length - 1;
+                  const claimedBuilds = claimedBuildIdsByMessage.get(msg.id);
+                  const hasBuild = !!claimedBuilds && claimedBuilds.size > 0;
 
                   return (
                     <AssistantMessage
@@ -482,7 +525,9 @@ function ChatBoxContent({
                       isResumed={isLastStreamingAssistant && isResumedStream}
                       isLastMessage={isLastAssistant}
                       onSendPrompt={sendPrompt}
-                      claimedBuildIds={claimedBuildIdsByMessage.get(msg.id)}
+                      chatBusy={hasBuild ? isStreaming : undefined}
+                      chatFailed={hasBuild ? failed || wasCancelled : undefined}
+                      claimedBuildIds={claimedBuilds}
                       conversationId={conversationId}
                       messageIndex={idx}
                     />
@@ -577,28 +622,19 @@ function ChatBoxContent({
             recede={showOnboardingCard}
             modelPicker={
               showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full" />
+                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
                 <ModelPicker
                   variant="pill"
                   surface="chat"
                   projectId={chatProjectId}
                   value={shownChoice}
-                  onChange={(choice) =>
-                    void setModelPick(chatUtils.pickOf({ choice }))
-                  }
+                  onChange={pickModel}
                 />
               ) : null
             }
-            sendBlockedReason={
-              historyFailed
-                ? t('Load this chat again before you reply.')
-                : historyLoading
-                ? t('Loading…')
-                : pickUnavailable
-                ? t('Pick another model to continue')
-                : undefined
-            }
+            blockedNote={sendBlock.note}
+            sendBlockedReason={sendBlock.reason}
             lastAssistantMessage={lastAssistantMessage}
             lastMessageId={lastMessage?.id}
             placeholder={
@@ -612,10 +648,13 @@ function ChatBoxContent({
             banner={
               showBanner && !hasBlockingCard ? (
                 <ChatCreditsAlert
+                  key="credits"
                   creditsExhausted={credits.creditsExhausted}
                   creditsPercentUsed={credits.creditsPercentUsed}
                   onDismiss={credits.dismissCreditsWarning}
                 />
+              ) : adminLimit !== null && !hasBlockingCard ? (
+                <AdminLimitStrip key="admin-limit" limit={adminLimit} />
               ) : null
             }
           />

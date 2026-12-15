@@ -1,6 +1,6 @@
 {
   "Streamline your scheduling": "Simplifiez votre planification",
-  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.",
+  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "Pour créer un jeton d'accès personnel :\n1. Dans TidyCal, ouvrez [Gérer les clés API](https://tidycal.com/integrations/advanced) sous Intégrations.\n2. Dans l'onglet **Jetons personnels**, cliquez sur **Créer un jeton**, saisissez un nom et cliquez sur **Créer**.\n3. Copiez le jeton maintenant : TidyCal ne l'affiche qu'une seule fois.\n\nL'accès à l'API nécessite un forfait TidyCal payant.",
   "Custom API Call": "Appel d'API personnalisé",
   "Make a custom API call to a specific endpoint": "Passer un appel API personnalisé à un endpoint spécifique",
   "Method": "Méthode",
@@ -29,11 +29,11 @@
   "Booking Canceled": "Réservation annulée",
   "New Booking": "Nouvelle réservation",
   "New Contact": "Nouveau contact",
-  "Triggers when a booking is canceled": "Triggers when a booking is canceled",
+  "Triggers when a booking is canceled": "Déclenche lorsqu'une réservation est annulée",
   "Triggers when a new booking is created": "Déclenche quand une nouvelle réservation est créée",
   "Triggers when a new contact is created": "Déclenche lorsqu'un nouveau contact est créé",
   "Markdown": "Markdown",
-  "Checks TidyCal periodically and runs once for each canceled booking.": "Checks TidyCal periodically and runs once for each canceled booking.",
-  "Checks TidyCal periodically and runs once for each new booking.": "Checks TidyCal periodically and runs once for each new booking.",
-  "Checks TidyCal periodically and runs once for each new contact.": "Checks TidyCal periodically and runs once for each new contact."
+  "Checks TidyCal periodically and runs once for each canceled booking.": "Vérifie périodiquement TidyCal et s'exécute une fois pour chaque réservation annulée.",
+  "Checks TidyCal periodically and runs once for each new booking.": "Vérifie périodiquement TidyCal et s'exécute une fois pour chaque nouvelle réservation.",
+  "Checks TidyCal periodically and runs once for each new contact.": "Vérifie périodiquement TidyCal et s'exécute une fois pour chaque nouveau contact."
 }

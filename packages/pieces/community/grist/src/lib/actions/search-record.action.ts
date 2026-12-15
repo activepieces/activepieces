@@ -16,10 +16,26 @@ export const gristSearchRecordAction = createAction({
   name: 'grist-search-record',
   outputSchema: gristSearchRecordOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Search Record',
-  description: 'Search record by matching criteria.',
+  displayName: 'Find Records',
+  description: 'Finds records whose column exactly matches a value.',
   audience: 'human',
   aiMetadata: { description: 'Looks up records in a Grist table by filtering one chosen column against a value. Use it to find rows before reading or updating them; the match is case-sensitive, exact, and only works on Text-type columns. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'location',
+      display: 'section',
+      label: 'Location',
+      icon: 'location',
+      props: ['workspace_id', 'document_id', 'table_id'],
+    },
+    {
+      key: 'match',
+      display: 'section',
+      label: 'Match',
+      icon: 'filter',
+      props: ['column', 'value'],
+    },
+  ],
   props: {
     workspace_id: commonProps.workspace_id,
     document_id: commonProps.document_id,
@@ -30,10 +46,17 @@ export const gristSearchRecordAction = createAction({
       refreshers: ['document_id', 'table_id'],
       required: true,
       options: async ({ auth, document_id, table_id }) => {
-        if (!auth || !document_id || !table_id) {
+        if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Please connect account and select document.',
+            placeholder: 'Connect your Grist account first.',
+            options: [],
+          };
+        }
+        if (!document_id || !table_id) {
+          return {
+            disabled: true,
+            placeholder: 'Select a table first.',
             options: [],
           };
         }
@@ -52,7 +75,7 @@ export const gristSearchRecordAction = createAction({
 
         const options: DropdownOption<string>[] = [];
         for (const column of response.columns) {
-          options.push({ value: column.id, label: column.fields.label });
+          options.push({ value: column.id, label: column.fields.label || column.id });
         }
         return {
           disabled: false,
@@ -63,8 +86,8 @@ export const gristSearchRecordAction = createAction({
     value: Property.ShortText({
       displayName: 'Value',
       required: true,
-      description:
-        'Enter the search text. The search operation is case sensitive, exact text match, and supports column-type Text only.',
+      description: 'Exact, case-sensitive match. Works on text columns.',
+      placeholder: 'Jane Doe',
     }),
   },
   async run(context) {

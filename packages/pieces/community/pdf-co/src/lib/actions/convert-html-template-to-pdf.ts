@@ -10,7 +10,7 @@ export const convertHtmlTemplateToPdf = createAction({
 	auth: pdfCoAuth,
 	name: 'convert_html_template_to_pdf',
 	displayName: 'Create PDF from HTML Template',
-	description: 'Fill a saved PDF.co HTML template with your data and turn it into a PDF, e.g. an invoice.',
+	description: 'Create a PDF from one of your PDF.co HTML templates.',
 	audience: 'both',
 	classification: 'WRITE',
 	aiMetadata: {
@@ -19,11 +19,22 @@ export const convertHtmlTemplateToPdf = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'template', display: 'section', label: 'Template', icon: 'code', props: ['templateId', 'templateData'] },
+		{
+			key: 'page',
+			display: 'section',
+			label: 'Page',
+			icon: 'sliders',
+			props: ['paperSize', 'orientation', 'customPaperSize', 'margins', 'printBackground'],
+		},
+		{ key: 'headerFooter', display: 'section', label: 'Header and Footer', icon: 'text', props: ['header', 'footer'] },
+	],
 	props: {
 		templateId: pdfCoProps.templateDropdown({ kind: 'html', required: true }),
 		templateData: Property.Json({
 			displayName: 'Template Data',
-			description: 'JSON object with the values for the template macros, e.g. {"invoice_id":"123","paid":true}.',
+			description: "Values for the template's macros as JSON, e.g. {\"invoice_id\":\"123\"}.",
 			required: true,
 		}),
 		...pdfCoProps.pageLayout(),

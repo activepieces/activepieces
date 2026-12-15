@@ -1,5 +1,6 @@
 {
   "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.": "AI-powered video and podcast editor. Import media, run AI edits with Underlord, and publish.",
+  "API Token": "API Token",
   "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.": "To create an API token:\n1. Open **Settings** in Descript.\n2. Select **API tokens** from the sidebar.\n3. Click **Create token**, give it a name, select a Drive, and click **Create token**.\n4. Copy the token and paste it here — you can only view it once.",
   "Import Media": "Import Media",
   "Agent Edit (Underlord)": "Agent Edit (Underlord)",
@@ -49,8 +50,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出返回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Create a new project or import into an existing one.": "Create a new project or import into an existing one.",
   "Select the project to import media into.": "Select the project to import media into.",

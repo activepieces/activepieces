@@ -9,7 +9,7 @@ export const newSale = createTrigger({
     name: 'newSale',
     classification: 'READ',
     displayName: 'New Sale',
-    description: 'Fires when a new purchase is made within a funnel',
+    description: 'Fires when a new purchase is made in a funnel',
     aiMetadata: {
       description: 'Fires when a new sale (purchase) is completed within a Systeme.io funnel, delivering the customer (email, contact id, form fields), order, order item resources, price plan, funnel step and any coupon. Use to react to new orders or revenue events; use Sale Canceled for refunds and subscription cancellations.',
     },
