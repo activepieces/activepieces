@@ -1,5 +1,6 @@
 {
   "Generate text using Cohere AI language models": "Generate text using Cohere AI language models",
+  "API Key": "API 密钥",
   "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n": "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n",
   "Generate Text": "Generate Text",
   "Custom API Call": "自定义 API 呼叫",
@@ -28,6 +29,7 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最长为流程上限（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "e.g. Summarize this email in three bullet points": "例如：用三個重點摘要這封電子郵件",
   "GET": "获取",
   "POST": "帖子",
   "PATCH": "PATCH",

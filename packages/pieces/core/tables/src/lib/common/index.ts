@@ -1,7 +1,6 @@
 import { AuthenticationType, httpClient, HttpMethod } from "@activepieces/pieces-common";
 import { DynamicPropsValue, PieceAuth, Property } from "@activepieces/pieces-framework";
-import { assertNotNullOrUndefined, CreateTableWebhookRequest, Field, FieldType, MarkdownVariant, PopulatedRecord, SeekPage, StaticDropdownEmptyOption, Table, TableWebhookEventType, ListTablesRequest } from "@activepieces/pieces-framework";
-import * as z from 'zod/mini'
+import { CreateTableWebhookRequest, Field, FieldType, MarkdownVariant, PopulatedRecord, SeekPage, StaticDropdownEmptyOption, Table, TableWebhookEventType, ListTablesRequest } from "@activepieces/pieces-framework";
 import qs from 'qs';
 
 type FormattedRecord = {
@@ -81,96 +80,67 @@ export const tablesCommon = {
     return fieldsResponse.body as Field[];
   },
 
-  createFieldValidations(tableFields: Field[]) {
-    const fieldValidations: Record<string, z.core.$ZodType> = {};
-    tableFields.forEach(field => {
-      switch (field.type) {
-        case FieldType.NUMBER:
-          fieldValidations[field.externalId] = z.optional(z.union([z.number(), z.pipe(z.string(), z.transform(val => {
-            const num = Number(val);
-            if (isNaN(num)) throw new Error(`Invalid number for field "${field.name}"`);
-            return num;
-          }))]));
-          break;
-        case FieldType.DATE:
-        case FieldType.DATETIME:
-          fieldValidations[field.externalId] = z.optional(z.union([z.date(), z.pipe(z.string(), z.transform(val => {
-            const date = new Date(val);
-            if (isNaN(date.getTime())) throw new Error(`Invalid date for field "${field.name}"`);
-            return date;
-          }))]));
-          break;
-        default:
-          fieldValidations[field.externalId] = z.optional(z.string());
-      }
-    });
-    return fieldValidations;
-  },
-
   async createFieldProperties({ tableId, context }: { tableId: string, context: { server: { apiUrl: string, token: string } } }): Promise<DynamicPropsValue> {
-    const fields: DynamicPropsValue = {};
-
-    try {
-      const tableFields = await this.getTableFields({ tableId, context });
-      if (!Array.isArray(tableFields) || tableFields.length === 0) {
-        fields['markdown'] = Property.MarkDown({
+    const tableFields = await this.getTableFields({ tableId, context });
+    if (!Array.isArray(tableFields) || tableFields.length === 0) {
+      return {
+        markdown: Property.MarkDown({
           value: `This table has no fields yet. Add fields to the table first.`,
           variant: MarkdownVariant.INFO,
-        });
-        return fields;
-      }
-
-      for (const field of tableFields) {
-        const description = getFieldTypeText(field.type);
-
-        switch (field.type) {
-          case FieldType.NUMBER:
-            fields[field.externalId] = Property.Number({
-              displayName: field.name,
-              description,
-              required: false,
-            });
-            break;
-          case FieldType.DATE:
-          case FieldType.DATETIME:
-            fields[field.externalId] = Property.DateTime({
-              displayName: field.name,
-              description,
-              required: false,
-            });
-            break;
-          case FieldType.STATIC_DROPDOWN:
-            fields[field.externalId] = Property.StaticDropdown({
-              displayName: field.name,
-              description,
-              defaultValue:'',
-              required: false,
-              options: {
-                options:[StaticDropdownEmptyOption,...field.data.options.map(option => ({ label: option.value, value: option.value }))],
-              },
-            });
-            break;
-          default:
-            fields[field.externalId] = Property.ShortText({
-              displayName: field.name,
-              description,
-              required: false,
-              defaultValue: '',
-            });
-            break;
-        }
-      }
-
-      return fields;
-    } catch (e) {
-      console.error('Error fetching fields:', e);
-      fields['markdown'] = Property.MarkDown({
-        value: `Couldn't load the fields of this table. Try again.`,
-        variant: MarkdownVariant.INFO,
-      });
-
-      return fields;
+        }),
+      };
     }
+    return buildFieldProperties(tableFields);
+  },
+
+  buildFieldProperties(tableFields: Field[]): DynamicPropsValue {
+    return buildFieldProperties(tableFields);
+  },
+
+  parseCellValue({ field, value }: { field: Field, value: unknown }): string | undefined {
+    if (value === null || value === undefined || value === '') {
+      return undefined;
+    }
+    switch (field.type) {
+      case FieldType.NUMBER:
+        return normaliseNumber({ value, fieldName: field.name });
+      case FieldType.DATE:
+      case FieldType.DATETIME:
+        return normaliseDate({ value, fieldName: field.name });
+      case FieldType.STATIC_DROPDOWN: {
+        const options = field.data.options.map((option) => option.value);
+        const text = typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined;
+        const match = text === undefined ? undefined : options.find((option) => option === text) ?? options.find((option) => option.trim() === text.trim());
+        if (match === undefined) {
+          throw new Error(`Invalid value ${JSON.stringify(value)} for Single Select field "${field.name}". Use one of: ${options.map((option) => JSON.stringify(option)).join(', ')}.`);
+        }
+        return match;
+      }
+      default:
+        if (typeof value === 'string') {
+          return value;
+        }
+        if (typeof value === 'object') {
+          return JSON.stringify(value);
+        }
+        return String(value);
+    }
+  },
+
+  recordIdPathSegment(recordId: unknown): string {
+    const id = typeof recordId === 'string' ? recordId.trim() : '';
+    if (id.length === 0 || id === '.' || id === '..') {
+      throw new Error(`Invalid record ID ${JSON.stringify(recordId)}.`);
+    }
+    return encodeURIComponent(id);
+  },
+
+  normaliseNumber({ value, fieldName }: { value: unknown, fieldName: string }): string {
+    return normaliseNumber({ value, fieldName });
+  },
+
+  normaliseDate({ value, fieldName }: { value: unknown, fieldName: string }): string {
+    return normaliseDate({ value, fieldName });
   },
 
   async createWebhook({
@@ -234,8 +204,11 @@ export const tablesCommon = {
     webhookId: string;
     context: TablesApiContext;
   }) {
+    if (externalId.trim().length === 0) {
+      return;
+    }
     const tables = await fetchAllTables({ context, externalIds: [externalId] });
-    for (const table of tables) {
+    for (const table of tables.filter((candidate) => candidate.externalId === externalId)) {
       await this.deleteWebhook({ tableId: table.id, webhookId, server: context.server });
     }
   },
@@ -286,8 +259,12 @@ export const tablesCommon = {
   },
 
   async convertTableExternalIdToId(tableId: string, context: TablesApiContext) {
+    const externalId = typeof tableId === 'string' ? tableId.trim() : '';
+    if (externalId.length === 0) {
+      throw new Error('Select a table first.');
+    }
     const list: ListTablesRequest = {
-      externalIds: [tableId],
+      externalIds: [externalId],
       projectId: context.project.id,
     }
 
@@ -299,8 +276,10 @@ export const tablesCommon = {
         token: context.server.token,
       },
     });
-    const table = (res.body as SeekPage<Table>).data[0];
-    assertNotNullOrUndefined(table, `Table with externalId ${tableId} not found`);
+    const table = (res.body as SeekPage<Table>).data.find((candidate) => candidate.externalId === externalId);
+    if (!table) {
+      throw new Error(`Table with externalId ${externalId} not found`);
+    }
     return table.id;
   }
 }
@@ -335,6 +314,105 @@ const fetchAllTables = async ({ context, externalIds }: { context: TablesApiCont
     next = nextPageBody.next
   }
   return tables;
+}
+
+function buildFieldProperties(tableFields: Field[]): DynamicPropsValue {
+  const fields: DynamicPropsValue = {};
+  for (const field of tableFields) {
+    Object.defineProperty(fields, field.externalId, {
+      value: fieldProperty(field),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return fields;
+}
+
+function fieldProperty(field: Field) {
+  const description = `${field.name} (${getFieldTypeText(field.type)})`;
+  switch (field.type) {
+    case FieldType.NUMBER:
+      return Property.Number({
+        displayName: field.name,
+        description,
+        required: false,
+      });
+    case FieldType.DATE:
+    case FieldType.DATETIME:
+      return Property.DateTime({
+        displayName: field.name,
+        description,
+        required: false,
+      });
+    case FieldType.STATIC_DROPDOWN:
+      return Property.StaticDropdown({
+        displayName: field.name,
+        description,
+        defaultValue: '',
+        required: false,
+        options: {
+          options: [StaticDropdownEmptyOption, ...field.data.options.map(option => ({ label: option.value, value: option.value }))],
+        },
+      });
+    default:
+      return Property.ShortText({
+        displayName: field.name,
+        description,
+        required: false,
+        defaultValue: '',
+      });
+  }
+}
+
+function normaliseNumber({ value, fieldName }: { value: unknown, fieldName: string }): string {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) {
+      throw new Error(`Invalid number ${String(value)} for field "${fieldName}"`);
+    }
+    return numberToText(value);
+  }
+  const text = typeof value === 'string' ? value.trim() : '';
+  const plainDecimal = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(text);
+  if (plainDecimal && (plainDecimal[2].length > 0 || (plainDecimal[3] ?? '').length > 0)) {
+    const integerPart = plainDecimal[2].replace(/^0+(?=\d)/, '') || '0';
+    const fractionPart = (plainDecimal[3] ?? '').replace(/0+$/, '');
+    const digits = fractionPart.length > 0 ? `${integerPart}.${fractionPart}` : integerPart;
+    const isZero = /^0(\.0*)?$/.test(digits);
+    return plainDecimal[1] === '-' && !isZero ? `-${digits}` : digits;
+  }
+  const parsed = /^[+-]?(\d+\.?\d*|\.\d+)e[+-]?\d+$/i.test(text) ? Number(text) : Number.NaN;
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`Invalid number ${JSON.stringify(value)} for field "${fieldName}". Use decimal digits, for example 12.5 or 1e3.`);
+  }
+  return numberToText(parsed);
+}
+
+function numberToText(value: number): string {
+  if (Math.abs(value) >= 1e21) {
+    return BigInt(value).toString();
+  }
+  return String(value);
+}
+
+function normaliseDate({ value, fieldName }: { value: unknown, fieldName: string }): string {
+  if (value instanceof Date) {
+    if (isNaN(value.getTime())) {
+      throw new Error(`Invalid date for field "${fieldName}"`);
+    }
+    return value.toISOString();
+  }
+  const text = (typeof value === 'string' ? value.trim() : '').replace(/([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?[+-]\d{2})$/i, '$1:00');
+  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/i.exec(text);
+  if (!match || !isRealDate({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) }) || Number(match[4] ?? 0) > 23 || Number(match[5] ?? 0) > 59 || Number(match[6] ?? 0) > 59 || isNaN(new Date(text).getTime())) {
+    throw new Error(`Invalid date ${JSON.stringify(value)} for field "${fieldName}". Use ISO 8601, for example 2024-12-31 or 2024-12-31T14:30:00Z.`);
+  }
+  return text;
+}
+
+function isRealDate({ year, month, day }: { year: number, month: number, day: number }): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 type TablesApiContext = { server: { apiUrl: string, token: string }, project: { id: string } };

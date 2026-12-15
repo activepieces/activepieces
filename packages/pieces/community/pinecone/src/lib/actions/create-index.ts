@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pineconeApi } from '../common/api';
 import type { PineconeLegacyCreateIndexRequest, PineconeLegacyIndexSpec } from '../common/types';
 import { pineconeAuth } from '../auth';
@@ -10,39 +10,109 @@ export const createIndexAction = createAction({
   outputSchema: createIndexOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Index',
-  description: 'Creates a new Pinecone index with custom settings.',
+  description: 'Create a serverless or pod-based Pinecone index.',
   audience: 'human',
   aiMetadata: { description: 'Creates a new Pinecone vector index in the connected project, supporting both serverless (cloud + region) and pod-based (environment + pod type) deployments selected via the index type. Use to provision a fresh index before storing or querying vectors; not for adding data to an existing one. Requires a unique name and, for dense indexes, a positive dimension. Not idempotent: re-running creates or conflicts with an index, though enabling Suppress Conflicts lets a repeat call against an existing index avoid erroring.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'index',
+      display: 'section',
+      label: 'Index',
+      icon: 'type',
+      props: ['name', 'dimension', 'vectorType', 'metric']
+    },
+    {
+      key: 'deployment',
+      display: 'section',
+      label: 'Deployment',
+      icon: 'sliders',
+      props: [
+        'indexType',
+        'deployment_info',
+        'cloud',
+        'region',
+        'environment',
+        'podType',
+        'replicas',
+        'shards',
+        'pods'
+      ]
+    }
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Index Name',
-      description:
-        'You must pass a non-empty string for name in order to create an index',
-      required: true
+      description: 'Lowercase letters, numbers and hyphens, up to 45 characters.',
+      placeholder: 'my-index',
+      required: true,
+      width: 'half'
     }),
     dimension: Property.Number({
-      displayName: 'Dimension',
+      displayName: 'Vector Dimension',
+      description: 'Length of each vector. Required for dense, empty for sparse.',
+      required: false,
+      width: 'half'
+    }),
+    vectorType: Property.StaticDropdown<'dense' | 'sparse'>({
+      displayName: 'Vector Type',
+      description: 'Dense suits most uses; sparse is for keyword search.',
+      required: false,
+      width: 'half',
+      options: {
+        options: [
+          { label: 'Dense', value: 'dense' },
+          { label: 'Sparse', value: 'sparse' }
+        ]
+      },
+      defaultValue: 'dense'
+    }),
+    metric: Property.StaticDropdown<'cosine' | 'euclidean' | 'dotproduct'>({
+      displayName: 'Metric',
       description:
-        'You must pass a positive integer for dimension in order to create an index. For dense indexes, this is required.',
-      required: true
+        'Similarity measure. Empty: cosine (dense) or dot product (sparse).',
+      required: false,
+      width: 'half',
+      options: {
+        options: [
+          { label: 'Cosine', value: 'cosine' },
+          { label: 'Euclidean', value: 'euclidean' },
+          { label: 'Dot Product', value: 'dotproduct' }
+        ]
+      }
     }),
     indexType: Property.StaticDropdown({
       displayName: 'Index Type',
-      description: 'Choose between serverless or pod-based index deployment',
+      display: 'cards',
+      description: 'Serverless scales on its own; pod-based runs on fixed pods.',
       required: true,
       options: {
         options: [
-          { label: 'Serverless', value: 'serverless' },
-          { label: 'Pod-based', value: 'pod' }
+          {
+            label: 'Serverless',
+            value: 'serverless',
+            description: 'Cloud + region',
+            icon: 'location'
+          },
+          {
+            label: 'Pod-based',
+            value: 'pod',
+            description: 'Fixed pods',
+            icon: 'sliders'
+          }
         ]
       },
       defaultValue: 'serverless'
     }),
+    deployment_info: Property.MarkDown({
+      value:
+        'Serverless uses Cloud Provider and Region. Pod-based uses Environment and the pod fields below.',
+      variant: MarkdownVariant.INFO
+    }),
     cloud: Property.StaticDropdown<'aws' | 'gcp' | 'azure'>({
       displayName: 'Cloud Provider',
-      description:
-        'The public cloud where you would like your index hosted (for serverless)',
+      description: 'Cloud that runs a serverless index; needed for Serverless.',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'AWS', value: 'aws' },
@@ -54,21 +124,24 @@ export const createIndexAction = createAction({
     }),
     region: Property.ShortText({
       displayName: 'Region',
-      description:
-        'The region where you would like your index to be created (for serverless)',
+      description: 'Region on that cloud, e.g. us-east-1; needed for Serverless.',
       required: false,
+      width: 'half',
       defaultValue: 'us-west-2'
     }),
     environment: Property.ShortText({
       displayName: 'Environment',
-      description:
-        'The environment where the index is hosted (for pod-based indexes)',
-      required: false
+      description: 'Where a pod-based index runs; needed for Pod-based.',
+      placeholder: 'us-east1-gcp',
+      required: false,
+      width: 'half'
     }),
     podType: Property.StaticDropdown({
       displayName: 'Pod Type',
-      description: 'The type of pod to use',
+      description:
+        'Pod family (s1, p1, p2) and size (x1 to x8); needed for Pod-based.',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 's1.x1', value: 's1.x1' },
@@ -89,79 +162,53 @@ export const createIndexAction = createAction({
     }),
     replicas: Property.Number({
       displayName: 'Replicas',
-      description:
-        'The number of replicas. Replicas duplicate your index for higher availability and throughput.',
-      required: false
+      description: 'Copies of the index, for availability.',
+      required: false,
+      width: 'half'
     }),
     shards: Property.Number({
       displayName: 'Shards',
-      description:
-        'The number of shards. Shards split your data across multiple pods.',
-      required: false
+      description: 'Parts the data is split across.',
+      required: false,
+      width: 'half'
     }),
     pods: Property.Number({
       displayName: 'Pods',
-      description:
-        'The number of pods to be used in the index. This should be equal to shards x replicas.',
+      description: 'Total pods; should equal shards × replicas.',
       required: false
-    }),
-    metric: Property.StaticDropdown<'cosine' | 'euclidean' | 'dotproduct'>({
-      displayName: 'Metric',
-      description:
-        'The distance metric to use. Defaults to cosine for dense indexes, dotproduct for sparse indexes.',
-      required: false,
-      options: {
-        options: [
-          { label: 'Cosine', value: 'cosine' },
-          { label: 'Euclidean', value: 'euclidean' },
-          { label: 'Dot Product', value: 'dotproduct' }
-        ]
-      }
-    }),
-    vectorType: Property.StaticDropdown<'dense' | 'sparse'>({
-      displayName: 'Vector Type',
-      description:
-        'The type of vectors to store. Dense is default for most use cases.',
-      required: false,
-      options: {
-        options: [
-          { label: 'Dense', value: 'dense' },
-          { label: 'Sparse', value: 'sparse' }
-        ]
-      },
-      defaultValue: 'dense'
     }),
     deletionProtection: Property.Checkbox({
       displayName: 'Deletion Protection',
-      description: 'Enable deletion protection for the index',
+      description: 'Block deleting the index until this is turned off.',
       required: false,
+      advanced: true,
       defaultValue: false
     }),
     waitUntilReady: Property.Checkbox({
       displayName: 'Wait Until Ready',
-      description:
-        'Wait until the index is ready to receive data before completing',
+      description: 'Finish the step only once the index can take data.',
       required: false,
+      advanced: true,
       defaultValue: false
     }),
     suppressConflicts: Property.Checkbox({
-      displayName: 'Suppress Conflicts',
-      description:
-        'Do not throw if you attempt to create an index that already exists',
+      displayName: 'Ignore Existing Index',
+      description: "Don't fail if an index with this name already exists.",
       required: false,
+      advanced: true,
       defaultValue: false
     }),
     tags: Property.Json({
       displayName: 'Tags',
-      description:
-        'Optional tags for the index (e.g., {"team": "data-science"})',
-      required: false
+      description: 'Labels as JSON, e.g. {"team": "search"}.',
+      required: false,
+      advanced: true
     }),
     sourceCollection: Property.ShortText({
       displayName: 'Source Collection',
-      description:
-        'The name of the collection to be used as the source for the index',
-      required: false
+      description: 'Collection to create the index from.',
+      required: false,
+      advanced: true
     })
   },
   async run(context) {

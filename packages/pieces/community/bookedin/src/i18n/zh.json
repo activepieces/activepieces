@@ -1,5 +1,6 @@
 {
   "AI agents for lead conversion and appointment booking.": "AI 代理人负责领导转换和预约工作。",
+  "API Key": "API 密钥",
   "To connect your Bookedin account, please follow these steps to retrieve your API Key:\n\n    1. Log in to your Bookedin Dashboard: dashboard.bookedin.ai\n    2. From the left menu, go to **Business**\n    3. Open **Settings**\n    4. Click on **API Key**\n    5. Copy your API Key (starts with **sk_…**)\n    6. Paste the key below to authorize the integration\n\n    Your API Key allows Activepieces to securely access your Bookedin leads, agents, and booking data.\n    ": "要连接你的 Bookedin 帐户，请按照以下步骤获取你的 API Key：\n\n    1. 登录你的 Bookedin 控制面板：dashboard.bookedin.ai\n    2. 在左侧菜单中，进入 **Business**\n    3. 打开 **Settings**\n    4. 点击 **API Key**\n    5. 复制你的 API Key（以 **sk_…** 开头）\n    6. 将下面的密钥粘贴以授权该集成\n\n    你的 API Key 允许 Activepieces 安全地访问你的 Bookedin 线索、代理和预订数据。\n    ",
   "Get Leads": "获取潜在客户",
   "Create Lead": "创建潜在客户",

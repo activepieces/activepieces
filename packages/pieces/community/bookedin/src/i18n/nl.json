@@ -1,5 +1,6 @@
 {
   "AI agents for lead conversion and appointment booking.": "AI agenten voor leidende conversie en afsprakenboeking.",
+  "API Key": "API Sleutel",
   "To connect your Bookedin account, please follow these steps to retrieve your API Key:\n\n    1. Log in to your Bookedin Dashboard: dashboard.bookedin.ai\n    2. From the left menu, go to **Business**\n    3. Open **Settings**\n    4. Click on **API Key**\n    5. Copy your API Key (starts with **sk_…**)\n    6. Paste the key below to authorize the integration\n\n    Your API Key allows Activepieces to securely access your Bookedin leads, agents, and booking data.\n    ": "Om je Bookedin account te verbinden, volg deze stappen om je API-sleutel op te halen:\n\n    1. Log in op uw Bookedin Dashboard: dashboard. In.ai\n    2. Vanuit het linkermenu ga naar **Bedrijf**\n    3. Open **Instellingen**\n    4. Klik op **API Key**\n    5. Kopieer uw API Key (begint met **sk_…**)\n    6. Plak de onderstaande sleutel om integratie\n\n    te autoriseren, uw API-sleutel geeft Activepieces veilige toegang tot uw Bookedin leads, agenten, en boekingsgegevens.\n    ",
   "Get Leads": "Krijg Leads",
   "Create Lead": "Maak Lead",

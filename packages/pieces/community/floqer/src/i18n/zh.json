@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "运行 Floqer 快捷方式并将行推送到工作流表。",
+  "API Key": "API 密钥",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "你的 Floqer API 密钥。它以 `floq_` 开头。可在 [Floqer](https://app.floqer.com) 的工作区设置中创建一个。",
   "Run Shortcut": "运行快捷方式",
   "Add Rows": "添加行",
@@ -52,5 +53,23 @@
   "DELETE": "删除",
   "HEAD": "黑色",
   "Request": "请求",
-  "Data to send": "要发送的数据"
+  "Data to send": "要发送的数据",
+  "Rows Added": "已添加的行",
+  "Rows Queued For Run": "排队待运行的行",
+  "Rejected Rows": "被拒绝的行",
+  "Original Row": "原始行",
+  "Errors": "错误",
+  "Field": "字段",
+  "Code": "代码",
+  "Message": "留言",
+  "Warnings": "警告",
+  "Rows Queued": "已排队的行",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Floqer 接受并写入了多少行。等于 Row IDs 的长度。",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "按请求顺序排列的新建行 ID。被拒绝的行不包括在内。将这些传递给 Run Rows 以执行它们。",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "有多少新行已排队等待运行。当 Run After Adding 为 \"Do not run\" 时为 0。",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Floqer 无法接受的行。同一批次中的有效行仍会被写入，因此非空列表表示该批次仅部分导入——如果这很重要，请据此分支处理。",
+  "The row exactly as it was sent, so it can be fixed and resent.": "该行的原样内容，可用于修正后重新发送。",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "该行被拒绝的原因。代码包括 malformed_row 和 unknown_field。",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "整个批次中的非致命问题，例如 duplicate_row 或 value_normalized。行仍已写入。",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "通过 sheet 的 action chain 排队了多少行。Queued 表示已接受执行，而不是已完成。"
 }

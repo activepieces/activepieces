@@ -55,6 +55,7 @@
   "Runs at the start of this hour.": "Runs at the start of this hour.",
   "Months without this day are skipped.": "Months without this day are skipped.",
   "Minute, hour, day of month, month, weekday (0-6).": "Minute, hour, day of month, month, weekday (0-6).",
+  "0 9 * * 1-5": "0 9 * * 1-5",
   "1 minute": "1 minute",
   "2 minutes": "2 minutes",
   "3 minutes": "3 minutes",

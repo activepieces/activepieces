@@ -1,5 +1,6 @@
 {
   "Bokio is an accounting software platform which offers digital bookkeeping, invoicing, and financial management tools to help simplify accounting processes.": "Bokio is an accounting software platform which offers digital bookkeeping, invoicing, and financial management tools to help simplify accounting processes.",
+  "Bokio API Key": "Bokio API 金鑰",
   "Company ID": "Company ID",
   "API Key": "API 密钥",
   "Enter your Bokio Company ID ": "Enter your Bokio Company ID ",
@@ -125,6 +126,12 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "Account Number": "Account Number",
+  "Debit Amount": "借方金額",
+  "Credit Amount": "貸方金額",
+  "Account number for the journal entry item": "分錄項目的科目編號",
+  "Debit amount for the journal entry item": "分錄項目的借方金額",
+  "Credit amount for the journal entry item": "分錄項目的貸方金額",
   "Request": "請求",
   "Data to send": "要傳送的資料"
 }

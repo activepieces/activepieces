@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "Text übersetzen und Sprachen mit Google Cloud Translation erkennen.",
+  "Connection": "Verbindung",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "Verbinde dich mit einem OAuth-Client aus **deinem eigenen** Google-Cloud-Projekt:\n\n1. Wähle in der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt mit **aktivierter Abrechnung** aus oder erstelle eines (Cloud Translation hat ein kostenloses Kontingent von 500.000 Zeichen/Monat).\n2. **APIs & Services → Library**: Aktiviere **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: Füge den Scope `https://www.googleapis.com/auth/cloud-translation` hinzu. Solange sich die App im *Testing*-Modus befindet, füge die Google-Konten hinzu, die als Testnutzer verbunden werden sollen.\n4. **APIs & Services → Credentials → Create credentials → OAuth client ID**: Typ *Web application*. Füge die unten angegebene **Redirect URL** zu *Authorized redirect URIs* hinzu.\n5. Füge hier die **Client ID** und das **Client Secret** ein und melde dich dann mit einem Google-Konto aus diesem Projekt an.",
   "Translate Text": "Text übersetzen",
   "Detect Language": "Sprache erkennen",
@@ -44,5 +45,12 @@
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
   "Request": "Anfrage",
-  "Data to send": "Zu sendende Daten"
+  "Data to send": "Zu sendende Daten",
+  "Translated Text": "Übersetzter Text",
+  "Language": "Sprache",
+  "Language Name": "Sprachname",
+  "Confidence": "Vertrauen",
+  "Languages": "Sprachen",
+  "Language Code": "Sprachcode",
+  "Name": "Name"
 }
