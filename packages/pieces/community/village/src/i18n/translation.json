@@ -1,5 +1,6 @@
 {
   "The Social Capital API": "The Social Capital API",
+  "API Token": "API Token",
   "Your Village API token. Generate one from your Village settings and paste it here.": "Your Village API token. Generate one from your Village settings and paste it here.",
   "Get App Information": "Get App Information",
   "Check Company Paths": "Check Company Paths",
@@ -213,5 +214,22 @@
   "Disconnected": "Disconnected",
   "Failed": "Failed",
   "Company": "Company",
-  "Specific List": "Specific List"
+  "Specific List": "Specific List",
+  "Identifier Type": "Identifier Type",
+  "Identifier Value": "Identifier Value",
+  "Identifier": "Identifier",
+  "Score": "Score",
+  "Relationship Type": "Relationship Type",
+  "Identifier for the entity (LinkedIn URL, domain, email, or graph ID)": "Identifier for the entity (LinkedIn URL, domain, email, or graph ID)",
+  "Entity type hint (optional, inferred from identifier if not provided)": "Entity type hint (optional, inferred from identifier if not provided)",
+  "For LinkedIn URL: a LinkedIn person URL. For URL: any URL to auto-detect.": "For LinkedIn URL: a LinkedIn person URL. For URL: any URL to auto-detect.",
+  "Email address or LinkedIn URL": "Email address or LinkedIn URL",
+  "Relationship score (0-10). Falls back to \"Default Score\" or the system default.": "Relationship score (0-10). Falls back to \"Default Score\" or the system default.",
+  "Optional category for how you know this person": "Optional category for how you know this person",
+  "URL (auto-detected)": "URL (auto-detected)",
+  "Met in person": "Met in person",
+  "Worked together": "Worked together",
+  "Studied together": "Studied together",
+  "Attended event": "Attended event",
+  "Introduced by someone": "Introduced by someone"
 }

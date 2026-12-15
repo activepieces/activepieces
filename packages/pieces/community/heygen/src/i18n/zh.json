@@ -1,5 +1,6 @@
 {
   "Generate and manage AI avatar videos using HeyGen.": "使用 HeyGen生成和管理 AI 头像视频。",
+  "API Key": "API 密钥",
   "You can obtain your API key by navigating to your Space Settings in HeyGen App.": "您可以通过 HeyGen 应用程序中的空间设置获取您的 API 密钥。",
   "Create Video from Template": "从模板创建视频",
   "Retrieve Translated Video Status": "检索已翻译的视频状态",

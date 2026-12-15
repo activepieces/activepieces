@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Add Blocked Off Time": "Add Blocked Off Time",
   "Create Appointment": "Create Appointment",
   "Create Client": "Create Client",
@@ -91,6 +92,12 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "America/New_York": "America/New_York",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "SPRING10": "SPRING10",
   "Scheduled": "Scheduled",
   "Canceled": "Canceled",
   "Scheduled and Canceled": "Scheduled and Canceled",

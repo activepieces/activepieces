@@ -1,5 +1,6 @@
 {
   "Email delivery and marketing platform for sending emails, managing contacts, campaigns, and segments.": "E-mail bezorg- en marketingplatform voor het verzenden van e-mails, het beheren van contacten, campagnes en segmenten.",
+  "API Key": "API Sleutel",
   "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ": "\nOm uw Elastic E-mail API sleutel te verkrijgen:\n1. Log in op je Elastic Email account\n2. Navigeer naar **Instellingen → API-sleutels**\n3. Klik **Maak API Key**\n4. Zorg ervoor dat de sleutel de vereiste machtigingen heeft (contacten, campagnes, E-mails, Segments)\n5. Kopieer de sleutel en plak deze hier\n  ",
   "Add Contact to Mailing List": "Contact toevoegen aan mailinglijst",
   "Create Campaign": "Nieuwe campagne",

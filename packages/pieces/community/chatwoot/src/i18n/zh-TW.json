@@ -1,5 +1,6 @@
 {
   "Receive and reply to customer messages with Chatwoot": "Receive and reply to customer messages with Chatwoot",
+  "Chatwoot Connection": "Chatwoot 連線",
   "Chatwoot URL": "Chatwoot URL",
   "API Access Token": "API Access Token",
   "Account ID": "Account ID",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最长为流程上限（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "Thanks for reaching out! We're looking into it.": "感謝您的聯繫！我們正在調查中。",
   "GET": "获取",
   "POST": "帖子",
   "PATCH": "PATCH",

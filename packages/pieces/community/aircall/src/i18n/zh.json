@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "API ID": "API ID",
   "API Token": "API Token",
   "You can create API key by naviagting to **Integrations & API** menu.": "你可以通过 naviaging 到 **Integrations & API** 菜单创建 API 密钥。",
@@ -63,6 +64,12 @@
   "PUT": "弹出",
   "DELETE": "删除",
   "HEAD": "黑色",
+  "Label": "标签",
+  "Email Address": "电子邮件地址",
+  "Label for the phone number (e.g., Work, Mobile, Home).": "电话号码的标签（例如：工作、手机、家庭）。",
+  "Phone number with country code (e.g., +19001112222).": "带国家代码的电话号码（例如：+19001112222）。",
+  "Label for the email (e.g., Office, Personal)": "电子邮件的标签（例如：办公室、个人）",
+  "Email address": "电子邮件地址",
   "Request": "请求",
   "Data to send": "要发送的数据",
   "Call Ended": "呼叫结束",

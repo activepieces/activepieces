@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Voer Floqer-snelkoppelingen uit en schrijf rijen naar workflow-sheets.",
+  "API Key": "API Sleutel",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Je Floqer-API-sleutel. Deze begint met `floq_`. Maak er een aan via je werkruimte-instellingen in [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Snelkoppeling uitvoeren",
   "Add Rows": "Rijen toevoegen",
@@ -52,5 +53,23 @@
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
   "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden"
+  "Data to send": "Gegevens om te verzenden",
+  "Rows Added": "Rijen toegevoegd",
+  "Rows Queued For Run": "Rijen in wachtrij voor uitvoering",
+  "Rejected Rows": "Geweigerde rijen",
+  "Original Row": "Oorspronkelijke rij",
+  "Errors": "Fouten",
+  "Field": "Veld",
+  "Code": "Code",
+  "Message": "bericht",
+  "Warnings": "Waarschuwingen",
+  "Rows Queued": "Rijen in wachtrij",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Hoeveel rijen Floqer heeft geaccepteerd en weggeschreven. Komt overeen met de lengte van Row IDs.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "ID's van de nieuw aangemaakte rijen, in aanvraagvolgorde. Geweigerde rijen worden niet meegenomen. Geef deze door aan Run Rows om ze uit te voeren.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "Hoeveel van de nieuwe rijen in de wachtrij zijn gezet om uit te voeren. 0 wanneer Run After Adding is \"Do not run\".",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Rijen die Floqer niet kon accepteren. De geldige rijen in dezelfde batch zijn nog steeds weggeschreven, dus een niet-lege lijst betekent dat de batch slechts gedeeltelijk is geïmporteerd — gebruik hiervoor een branch als dat belangrijk is.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "De rij precies zoals verzonden, zodat deze kan worden hersteld en opnieuw verzonden.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Waarom de rij is geweigerd. Codes zijn onder andere malformed_row en unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Niet-fatale problemen binnen de batch, zoals duplicate_row of value_normalized. De rijen zijn nog steeds weggeschreven.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "Hoeveel rijen via de actieketen van het sheet in de wachtrij zijn gezet. In wachtrij gezet betekent geaccepteerd voor uitvoering, niet voltooid."
 }

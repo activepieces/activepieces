@@ -1,5 +1,6 @@
 {
   "Build powerful forms and automate your workflow with Deftform.": "使用 Deftform生成强大的表单并实现工作流程自动化。",
+  "API Key": "API 密钥",
   "To get your Deftform API key:\n1. Log in to your Deftform workspace at https://deftform.com\n2. Go to **Settings > API** (https://deftform.com/settings/api)\n3. Click **Create API Key**\n4. Copy the key and paste it here\n\nNeed help? See https://deftform.com/docs/api": "要获取您的 Deftform API 密钥：\n1. 登录到您的 Deftform 工作区 https://deftform.com\n2. 前往 **设置 > API** (https://deftform.com/settings/api)\n3. 点击 **创建 API 密钥**\n4. 复制密钥并粘贴到这里\n\n需要帮助？请参见 https://deftform.com/docs/api",
   "Get Workspace Details": "获取工作区详细信息",
   "Get All Forms and Fields": "获取所有表单和字段",

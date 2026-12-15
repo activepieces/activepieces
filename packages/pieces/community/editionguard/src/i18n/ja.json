@@ -1,5 +1,6 @@
 {
   "Secure eBook DRM and fulfillment — protect and deliver EPUB, MOBI, and PDF files with Adobe DRM, Readium LCP, or Social DRM.": "安全なeBook DRMとフルフィルメント - Adobe DRM、Readium LCP、またはSocial DRMを使用してEPUB、MOBI、およびPDFファイルを保護し、配信します。",
+  "API Token": "APIトークン",
   "Your EditionGuard API token.\n\n**How to get your API token:**\n1. Log in to your [EditionGuard dashboard](https://app.editionguard.com)\n2. Go to **Settings** (top-bar menu)\n3. Find the **API** section and copy your **Rest API Token**": "EditionGuard の API トークンです。\n\n**API トークンの取得方法:**\n1. [EditionGuard ダッシュボード](https://app.editionguard.com) にログインします\n2. **設定**（トップバーのメニュー）に移動します\n3. **API** セクションを見つけ、**Rest API Token** をコピーします",
   "Send eBook Download Links": "eBookダウンロードリンクを送信",
   "Custom API Call": "カスタムAPI呼び出し",

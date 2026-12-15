@@ -1,5 +1,6 @@
 {
   "Recruiting and onboarding software": "征聘和登机软件",
+  "Greenhouse": "Greenhouse",
   "To connect Greenhouse, you need OAuth2 credentials from a registered Greenhouse partner application.\n\n**Steps to get credentials:**\n1. Contact **partner-support@greenhouse.io** to register your integration.\n2. Provide: integration name, required scopes, and your redirect URI.\n3. Greenhouse will issue a **Client ID** and **Client Secret**.\n\n**Required scopes:** `harvest:candidates:list`, `harvest:candidates:create`, `harvest:candidates:update`, `harvest:applications:list`, `harvest:jobs:list`, `harvest:job_p": "要连接 Greenhouse，您需要来自已注册的 Greenhouse 合作伙伴应用程序的 OAuth2 凭据。\n\n**获取凭据的步骤：**\n1. 联系 **partner-support@greenhouse.io** 以注册您的集成。\n2. 提供：集成名称、所需作用域以及您的重定向 URI。\n3. Greenhouse 将发放 **Client ID** 和 **Client Secret**。\n\n**所需作用域：** `harvest:candidates:list`、`harvest:candidates:create`、`harvest:candidates:update`、`harvest:applications:list`、`harvest:jobs:list`、`harvest:job_posts:list`、`harvest:interviews:list`、`harvest:scorecards:list`、`harvest:notes:create`",
   "Create Candidate": "创建候选项",
   "Create Candidate Note": "创建候选笔记",

@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "Converteer, combineer en splits documenten, afbeeldingen en PDF's met 300+ bestandsconverters.",
+  "API Token": "API Token",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "Om je API-token te krijgen:\n1. Meld je aan bij [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Kopieer een bestaande **API Token**, of maak een nieuwe aan, en plak die hier.",
   "Merge PDF Files": "PDF-bestanden samenvoegen",
   "Split PDF File": "PDF-bestand splitsen",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "Bij een mislukte aanvraag de fout uitvoeren in plaats van de stap te laten mislukken.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconden om op een antwoord te wachten. Leeg: tot de flowlimiet (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Volg 3xx-omleidingen in plaats van ze als antwoord terug te geven.",
+  "e.g. combined": "bijv. gecombineerd",
+  "e.g. 1-3,5,7-9": "bijv. 1-3,5,7-9",
+  "e.g. invoice": "bijv. factuur",
   "No bookmarks": "Geen bladwijzers",
   "Use file names": "Bestandsnamen gebruiken",
   "Use PDF titles": "PDF-titels gebruiken",
@@ -83,5 +87,18 @@
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
   "Request": "Verzoek",
-  "Data to send": "Gegevens om te verzenden"
+  "Data to send": "Gegevens om te verzenden",
+  "File Name": "File Name",
+  "File Extension": "Bestandsextensie",
+  "File Size": "Bestandsgrootte",
+  "Conversion Cost": "Converteerkosten",
+  "PDF Parts": "PDF-onderdelen",
+  "Converted Files": "Geconverteerde bestanden",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "Het geconverteerde bestand, opgeslagen in Activepieces. Geef dit door aan elke stap die een bestandsinvoer accepteert.",
+  "Name of the output file, including its extension.": "Naam van het uitvoerbestand, inclusief de extensie.",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "Extensie van het uitvoerbestand zonder de punt, zoals pdf of jpg. Leeg wanneer ConvertAPI er geen rapporteert.",
+  "Size of the output file in bytes.": "Grootte van het uitvoerbestand in bytes.",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "Hoeveel ConvertAPI-conversies deze samenvoeging heeft gebruikt. Leeg wanneer ConvertAPI dit niet rapporteert.",
+  "One stored PDF per part, in page order.": "Eén opgeslagen PDF per onderdeel, in paginavolgorde.",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "Eén opgeslagen bestand per uitvoer. De meeste conversies produceren één bestand; sommige, zoals PDF naar JPG, produceren er één per pagina."
 }

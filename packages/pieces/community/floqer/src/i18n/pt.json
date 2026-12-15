@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Executar atalhos do Floqer e enviar linhas para planilhas de workflow.",
+  "API Key": "Chave de API",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Sua chave de API do Floqer. Ela começa com `floq_`. Crie uma nas configurações do seu workspace em [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Executar atalho",
   "Add Rows": "Adicionar linhas",
@@ -52,5 +53,23 @@
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
   "Request": "Solicitação",
-  "Data to send": "Dados a enviar"
+  "Data to send": "Dados a enviar",
+  "Rows Added": "Linhas adicionadas",
+  "Rows Queued For Run": "Linhas enfileiradas para execução",
+  "Rejected Rows": "Linhas rejeitadas",
+  "Original Row": "Linha original",
+  "Errors": "Erros",
+  "Field": "Campo",
+  "Code": "Código",
+  "Message": "mensagem",
+  "Warnings": "Avisos",
+  "Rows Queued": "Linhas enfileiradas",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Quantas linhas o Floqer aceitou e gravou. É igual ao comprimento dos IDs das linhas.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "IDs das linhas recém-criadas, na ordem da solicitação. Linhas rejeitadas não estão incluídas. Passe estas para Executar linhas para executá-las.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "Quantas das novas linhas foram enfileiradas para execução. 0 quando Executar após adicionar for \"Não executar\".",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Linhas que o Floqer não pôde aceitar. As linhas válidas no mesmo lote ainda foram gravadas, então uma lista não vazia significa que o lote foi importado apenas parcialmente — faça uma ramificação com base nisso se isso importar.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "A linha exatamente como foi enviada, para que possa ser corrigida e reenviada.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Por que a linha foi rejeitada. Os códigos incluem malformed_row e unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Problemas não fatais em todo o lote, como duplicate_row ou value_normalized. As linhas ainda foram gravadas.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "Quantas linhas foram enfileiradas pela cadeia de ações da planilha. Enfileiradas significa aceitas para execução, não concluídas."
 }

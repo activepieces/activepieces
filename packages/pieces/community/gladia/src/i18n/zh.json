@@ -1,4 +1,5 @@
 {
+  "Gladia API Key": "Gladia API 密钥",
   "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n": "\n  输入您的 Gladia API 密钥。您可以在您的 Gladia 账户中找到它（https://app.gladia.io/apikeys）。\n",
   "Create Transcription": "创建翻译",
   "Upload Audio File": "上传音频文件",

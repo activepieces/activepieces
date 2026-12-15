@@ -1,5 +1,6 @@
 {
   "Create and manage bills and collections with Billplz API": "Billplz API を使用して、請求書とコレクションを作成および管理します",
+  "API Secret Key": "API シークレットキー",
   "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.": "Billplz API シークレットキーを入力してください。これは Billplz アカウントの設定で確認できます。",
   "Create Bill": "請求書を作成",
   "Get Bill": "請求書を取得",
