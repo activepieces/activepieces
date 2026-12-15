@@ -87,11 +87,6 @@ export const deepgramCustomApiCall = createAction({
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
       {
-        key: 'headers',
-        label: 'Response Headers',
-        description: 'The response headers, keyed by lowercase header name.',
-      },
-      {
         key: 'body',
         label: 'Response Body',
         description:
