@@ -636,7 +636,7 @@ function ChatRow({
       </span>
       {waiting && (
         <Dot variant="primary" className="size-1.5 shrink-0">
-          <span className="sr-only">{t('Waiting for your input')}</span>
+          <span className="sr-only">{t('Needs you')}</span>
         </Dot>
       )}
       <time

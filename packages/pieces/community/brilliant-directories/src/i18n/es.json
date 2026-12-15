@@ -1,5 +1,6 @@
 {
   "All-in-one membership software": "Software de membresía Todo en uno",
+  "Connection": "Conexión",
   "API Key": "Clave API",
   "Instance Url": "Url de Instancia",
   "The api key of the brilliant directories account account": "La clave api de la cuenta de los directorios brillantes",
@@ -19,8 +20,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Email address for the users account": "Dirección de correo para la cuenta de usuarios",
   "Password for the new user account": "Contraseña para la nueva cuenta de usuario",

@@ -1,4 +1,5 @@
 {
+  "Connection": "Koppeling",
   "Company domain": "Domein bedrijf",
   "API key": "API sleutel",
   "The subdomain used to access BambooHR. If you access BambooHR at https://mycompany.bamboohr.com, then the companyDomain is \"mycompany\"": "De subdomein die wordt gebruikt om BambooHR te benaderen. Als u BambooHR opent op https://mijnbedrijf.bamboohr.com dan is het bedrijfdomein \"mijnbedrijf\"",
@@ -11,8 +12,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fout retourneren als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Authorization headers are injected automatically from your connection.": "Autorisatie headers worden automatisch geïnjecteerd vanuit uw verbinding.",
   "Appended to the URL as ?key=value.": "Toegevoegd aan de URL als ?key=value.",

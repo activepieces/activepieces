@@ -170,6 +170,12 @@ export const aiProviderService = (log: FastifyBaseLogger) => ({
         })
         return toConfigResponse({ row: saved, enabledForChat: isFirstKey })
     },
+    async assertCanUpdate({ platformId, providerId, request }: { platformId: PlatformId, providerId: string, request: UpdateAIProviderRequest }): Promise<void> {
+        const aiProvider = await aiProviderRepo().findOneByOrFail({ platformId, id: providerId })
+        await this.assertAiProvidersPlan(platformId)
+        await assertDisplayNameIsFree({ platformId, provider: aiProvider.provider, displayName: request.displayName, exceptId: providerId })
+        await transaction((manager) => assertKeyKeepsUsers({ manager, platformId, providerId, request }))
+    },
     async update(platformId: PlatformId, providerId: string, request: UpdateAIProviderRequest): Promise<void> {
         await withKeyUpdateLock({ providerId, log, fn: () => this.updateKey({ platformId, providerId, request, syncMode: 'save' }) })
     },
@@ -243,17 +249,7 @@ export const aiProviderService = (log: FastifyBaseLogger) => ({
         const changesModelScope = !isNil(request.modelScope) || !isNil(request.modelIds) || !isNil(aiKeyScope.manualModelIdsOf({ config: nextConfig }))
         await transaction(async (manager) => {
             await platformModelTierService.lockPlatform({ manager, platformId })
-            await assertCapabilitiesKeepKey({ manager, platformId, providerId, request: { ...request, config: nextConfig } })
-            if (changesModelScope) {
-                await platformModelTierService.assertKeyScopeKeepsTiers({
-                    manager,
-                    platformId,
-                    configId: providerId,
-                    modelScope: request.modelScope,
-                    modelIds: request.modelIds,
-                    config: nextConfig,
-                })
-            }
+            await assertKeyKeepsUsers({ manager, platformId, providerId, request: { ...request, config: nextConfig } })
             if (request.enabledForChat === true) {
                 await manager.update(AIProviderEntity, { platformId }, { enabledForChat: false })
             }
@@ -574,6 +570,13 @@ async function findRunKeyCandidates({ platformId, provider, configId, scope, log
     return [chatRow, namedRow].reduce<AIProviderSchema[]>((acc, row) => (
         isNil(row) || acc.some((seen) => seen.id === row.id) ? acc : [...acc, row]
     ), [])
+}
+
+async function assertKeyKeepsUsers({ manager, platformId, providerId, request }: { manager: EntityManager, platformId: PlatformId, providerId: string, request: UpdateAIProviderRequest }): Promise<void> {
+    await assertCapabilitiesKeepKey({ manager, platformId, providerId, request })
+    if (!isNil(request.modelScope) || !isNil(request.modelIds) || !isNil(aiKeyScope.manualModelIdsOf({ config: request.config }))) {
+        await platformModelTierService.assertKeyScopeKeepsTiers({ manager, platformId, configId: providerId, modelScope: request.modelScope, modelIds: request.modelIds, config: request.config })
+    }
 }
 
 async function assertCapabilitiesKeepKey({ manager, platformId, providerId, request }: { manager: EntityManager, platformId: PlatformId, providerId: string, request: UpdateAIProviderRequest }): Promise<void> {

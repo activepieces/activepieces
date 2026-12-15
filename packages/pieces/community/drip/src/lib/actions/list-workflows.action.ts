@@ -16,11 +16,15 @@ export const listWorkflowsAction = createAction({
       'Lists Drip workflows (visual automations) one page at a time with ID, name and status (draft, active, paused). Use to find a Workflow ID for Start Workflow for Subscriber; pass the next page while hasMore is true. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['status'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['page', 'perPage'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Only workflows with this status. Defaults to all.',
+      description: 'Empty: every status.',
       required: false,
       options: {
         disabled: false,

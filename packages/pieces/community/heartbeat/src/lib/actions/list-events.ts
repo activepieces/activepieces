@@ -16,10 +16,14 @@ export const listEventsAction = createAction({
     description: 'Lists community events (ID, name, description, start/end time, recurring flag, invited users and groups), optionally only those for a group ID or starting within a time range. Use to find upcoming events or an event ID. Recurring events show their original start time. totalMatching counts all matches even when the list is cut at the limit. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['groupId', 'startsAfter', 'startsBefore'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     groupId: heartbeatProps.id({ displayName: 'Group ID', description: 'Only events assigned to this group. Use List Groups to find the ID.', required: false }),
-    startsAfter: Property.DateTime({ displayName: 'Starts After', description: 'Only events whose start time is at or after this time.', required: false }),
-    startsBefore: Property.DateTime({ displayName: 'Starts Before', description: 'Only events whose start time is before this time.', required: false }),
+    startsAfter: Property.DateTime({ displayName: 'Starts After', description: 'Only events starting at or after this time.', required: false, width: 'half' }),
+    startsBefore: Property.DateTime({ displayName: 'Starts Before', description: 'Only events starting before this time.', required: false, width: 'half' }),
     limit: heartbeatProps.limit({ max: 1000, defaultValue: 100 }),
   },
   outputSchema: heartbeatOutputSchemas.eventList,

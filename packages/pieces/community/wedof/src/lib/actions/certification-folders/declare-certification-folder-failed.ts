@@ -7,8 +7,8 @@ export const declareCertificationFolderFailed = createAction({
   auth: wedofAuth,
   name: 'declareCertificationFolderFailed',
   classification: 'WRITE',
-  displayName: 'Passer un dossier de certification à l’état : Échoué',
-  description: "Change l'état d'un dossier de certification vers : Échoué",
+  displayName: 'Passer à « Échoué » le dossier de certification',
+  description: "Enregistre l'échec du candidat et le résultat détaillé de l'examen.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +19,7 @@ export const declareCertificationFolderFailed = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de certification',
       description:
-        'Sélectionner la propriété {externalId} du dossier de certification',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     detailedResult: Property.ShortText({
@@ -29,9 +29,16 @@ export const declareCertificationFolderFailed = createAction({
     europeanLanguageLevel: wedofCommon.europeanLanguageLevel,
     comment: Property.LongText({
       displayName: 'Commentaire',
+      description: "Note libre enregistrée avec le changement d'état.",
       required: false,
+      advanced: true,
     }),
   },
+
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'result', display: 'section', label: 'Résultat', icon: 'file', props: ['detailedResult', 'europeanLanguageLevel'] },
+  ],
 
   async run(context) {
     const message = {

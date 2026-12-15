@@ -145,11 +145,7 @@ export const createBill = createAction({
       ...(propsValue.reference_2 && { reference_2: propsValue.reference_2 })
     };
 
-    try {
-      const response = await billplzApi.createBill(auth.secret_text, billData);
-      return response.body;
-    } catch (error: unknown) {
-      throw new Error(`Failed to create bill: ${(error as Error).message}`);
-    }
+    const response = await billplzApi.createBill(auth.secret_text, billData);
+    return response.body;
   }
 });

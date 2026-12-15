@@ -95,6 +95,7 @@ export const listActivityLogActionOutputSchema: OutputSchema = {
       ],
     },
     { key: 'count', label: 'Count', format: 'number' },
+    { key: 'has_more', label: 'Has More', format: 'boolean' },
   ],
 };
 

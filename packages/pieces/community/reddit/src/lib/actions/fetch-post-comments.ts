@@ -10,18 +10,19 @@ export const fetchPostComments = createAction({
   outputSchema: fetchPostCommentsOutputSchema,
   classification: 'SEARCH',
   displayName: 'Fetch Post Comments',
-  description: 'Fetch comments from a specific Reddit post.',
+  description: 'Get the comments on a post, with their replies.',
   audience: 'human',
   aiMetadata: { description: 'Retrieves the threaded comments of one Reddit post identified by its ID, including nested replies. Use it to read discussion on a known post; the sort option (new, top, hot, best, old, controversial) and a limit on top-level comments are configurable. Accepts the post ID with or without the t3_ prefix. Read-only and idempotent.', idempotent: true },
   props: {
     post_id: Property.ShortText({
       displayName: 'Post ID',
-      description: 'The ID of the Reddit post (e.g. "abc123" or "t3_abc123").',
+      description: "The ID after /comments/ in the post's link.",
+      placeholder: 'abc123',
       required: true,
     }),
     sort: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'Sorting method for comments',
+      description: 'Newest first unless you pick another order.',
       defaultValue: 'new',
       required: false,
       options: {
@@ -36,8 +37,8 @@ export const fetchPostComments = createAction({
       },
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of top-level comments to fetch',
+      displayName: 'Number of Comments',
+      description: 'The most comments to return.',
       defaultValue: 10,
       required: false,
     }),

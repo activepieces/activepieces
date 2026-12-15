@@ -3,6 +3,7 @@ export type ToolCategory = {
   label: string;
   tools: ToolMeta[];
   locked?: boolean;
+  platformOnly?: boolean;
 };
 
 // NOTE: Keep this list in sync with ALL_CONTROLLABLE_TOOL_NAMES and LOCKED_TOOL_NAMES in
@@ -109,6 +110,14 @@ const TOOL_CATEGORIES: ToolCategory[] = [
         name: 'ap_setup_guide',
         description:
           'Get instructions for setting up connections or AI providers',
+      },
+      {
+        name: 'ap_list_agents',
+        description: 'List the saved agents you can see in the project',
+      },
+      {
+        name: 'ap_get_agent_run',
+        description: 'Get the reply of an agent run started over MCP',
       },
     ],
   },
@@ -255,24 +264,49 @@ const TOOL_CATEGORIES: ToolCategory[] = [
         description:
           'Run a single piece action once without saving a flow — for one-shot tasks like "check my inbox"',
       },
+      {
+        name: 'ap_run_agent',
+        description: 'Send a prompt to a published agent and get its reply',
+      },
+    ],
+  },
+  {
+    label: 'Platform admin',
+    platformOnly: true,
+    tools: [
+      {
+        name: 'ap_platform_read',
+        description: 'Read platform admin settings, users, projects and usage',
+      },
+      {
+        name: 'ap_platform_write',
+        description:
+          'Change platform admin settings, with approval in the in-app chat',
+      },
     ],
   },
 ];
 
 const TOOL_SEARCH_TOOL_NAMES = ['ap_search_actions', 'ap_search_triggers'];
+const AGENT_TOOL_NAMES = ['ap_list_agents', 'ap_run_agent', 'ap_get_agent_run'];
 
 export function getToolCategories({
   toolSearchEnabled,
+  agentsEnabled,
+  scope = 'project',
 }: {
   toolSearchEnabled: boolean;
+  agentsEnabled: boolean;
+  scope?: 'platform' | 'project';
 }): ToolCategory[] {
-  if (toolSearchEnabled) {
-    return TOOL_CATEGORIES;
-  }
-  return TOOL_CATEGORIES.map((category) => ({
+  const hidden = [
+    ...(toolSearchEnabled ? [] : TOOL_SEARCH_TOOL_NAMES),
+    ...(agentsEnabled ? [] : AGENT_TOOL_NAMES),
+  ];
+  return TOOL_CATEGORIES.filter(
+    (category) => scope === 'platform' || category.platformOnly !== true,
+  ).map((category) => ({
     ...category,
-    tools: category.tools.filter(
-      (tool) => !TOOL_SEARCH_TOOL_NAMES.includes(tool.name),
-    ),
+    tools: category.tools.filter((tool) => !hidden.includes(tool.name)),
   }));
 }

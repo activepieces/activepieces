@@ -1,7 +1,8 @@
-import { Platform, SsoDomainVerification, SsoDomainVerificationRecordType, SsoDomainVerificationStatus } from '@activepieces/shared'
+import { Platform, SsoDomainVerification, SsoDomainVerificationRecordType, SsoDomainVerificationStatus, SsoProviderStatus } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { emailDomainRepo } from '../../../../src/app/ee/authentication/email-domain/email-domain.service'
+import { ssoProviderRepo } from '../../../../src/app/ee/authentication/sso-provider/sso-provider.service'
 import { platformRepo } from '../../../../src/app/platform/platform.service'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -31,7 +32,7 @@ describe('Last sign-in method guard on self-hosted EE', () => {
         expect(await readSignInSettings({ platformId: ctx.platform.id })).toEqual(before)
     })
 
-    it('refuses removing a verified domain when SSO is the only method, because it also deletes SAML', async () => {
+    it('refuses removing a verified domain when SSO is the only method, because it also turns SAML off', async () => {
         const ctx = await createTestContext(app, {
             platform: onlySso({ domain: 'ee-remove-domain.example.com', status: SsoDomainVerificationStatus.VERIFIED }),
             plan: { ssoEnabled: true },
@@ -44,6 +45,22 @@ describe('Last sign-in method guard on self-hosted EE', () => {
         expect(response.statusCode).toBe(StatusCodes.CONFLICT)
         expect(response.json()).toEqual(expect.objectContaining({ code: 'VALIDATION', params: { message: LAST_METHOD_MESSAGE } }))
         expect(await readSignInSettings({ platformId: ctx.platform.id })).toEqual(before)
+    })
+
+    it('refuses turning SAML off when it is the only working method', async () => {
+        const ctx = await createTestContext(app, {
+            platform: onlySso({ domain: 'ee-switch-off.example.com', status: SsoDomainVerificationStatus.VERIFIED }),
+            plan: { ssoEnabled: true },
+        })
+        const before = await readSignInSettings({ platformId: ctx.platform.id })
+        const provider = await ssoProviderRepo().findOneByOrFail({ platformId: ctx.platform.id })
+
+        const response = await ctx.post(`/v1/sso-providers/${provider.id}`, { status: SsoProviderStatus.DISABLED })
+
+        expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(response.json()).toEqual(expect.objectContaining({ code: 'VALIDATION', params: { message: LAST_METHOD_MESSAGE } }))
+        expect(await readSignInSettings({ platformId: ctx.platform.id })).toEqual(before)
+        expect((await ssoProviderRepo().findOneByOrFail({ platformId: ctx.platform.id })).status).toBe(SsoProviderStatus.ENABLED)
     })
 })
 

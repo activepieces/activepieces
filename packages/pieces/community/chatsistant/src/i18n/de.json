@@ -1,4 +1,5 @@
 {
+  "Chatsistant API Key": "Chatsistant API-Schlüssel",
   "\nTo get your API Key:\n\n1. Go to [Chatsistant platform](https://app.chatsistant.com/)\n2. Sign up or log in to your account\n3. Click on the \"Account\" menu in the navigation bar\n4. Navigate to the \"API Keys\" section\n5. Click \"Generate new key\"\n6. Enter a description for your key and click \"Generate\"\n7. Copy and save your API key securely\n": "\nUm deinen API-Schlüssel zu erhalten:\n\n1. Gehe zu [Chatsistant platform](https://app.chatsistant.com/)\n2. Melden Sie sich an oder melden Sie sich bei Ihrem Konto\n3. Klicken Sie auf das Menü \"Konto\" in der Navigationsleiste\n4. Navigieren Sie zum Abschnitt \"API-Schlüssel\"\n5. Klicken Sie auf \"Neuen Schlüssel generieren\"\n6. Geben Sie eine Beschreibung für Ihren Schlüssel ein und klicken Sie auf \"Generieren\"\n7. Kopieren und speichern Sie Ihren API-Schlüssel sicher\n",
   "Send Message": "Nachricht senden",
   "Custom API Call": "Eigener API-Aufruf",
@@ -13,8 +14,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "The UUID of the chatbot to send the message to": "Die UUID des Chatbots, an den die Nachricht gesendet werden soll",
   "The message to send to the chatbot": "Die Nachricht zum Chatbot",

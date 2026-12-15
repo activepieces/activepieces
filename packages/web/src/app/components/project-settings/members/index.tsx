@@ -26,13 +26,13 @@ export const MembersSettings = () => {
     isError: projectMembersFailed,
     refetch: refetchProjectMembers,
   } = projectMembersHooks.useProjectMembers();
+  const currentProjectId = authenticationSession.getProjectId();
   const {
     invitations,
     isLoading: invitationsIsPending,
     isError: invitationsFailed,
     refetch: refetchInvitations,
-  } = userInvitationsHooks.useInvitations();
-  const currentProjectId = authenticationSession.getProjectId();
+  } = userInvitationsHooks.useInvitations({ projectId: currentProjectId });
   const {
     data: platformInvitations,
     isLoading: platformInvitationsIsPending,

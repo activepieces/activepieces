@@ -1,6 +1,4 @@
-import { isNil } from '@activepieces/core-utils'
-import { ApplicationEventName, AuthenticationDomainEvent, AuthenticationSettingEvent, Platform, PlatformWithoutFederatedAuth, SAMLAuthnProviderConfig } from '@activepieces/shared'
-import deepEqual from 'deep-equal'
+import { ApplicationEventName, AuthenticationDomainEvent, AuthenticationSettingEvent, Platform, PlatformWithoutFederatedAuth } from '@activepieces/shared'
 
 function buildAuthenticationEvents({ before, after }: AuthenticationEventsParams): AuthenticationAuditEventParams[] {
     return [
@@ -23,7 +21,6 @@ function buildAuthenticationEvents({ before, after }: AuthenticationEventsParams
             enabledAction: ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_ENABLED,
             disabledAction: ApplicationEventName.ALLOWED_DOMAIN_ENFORCEMENT_DISABLED,
         }),
-        ...samlEvents({ before, after }),
     ]
 }
 
@@ -43,25 +40,6 @@ function allowedDomainEvents({ before, after }: AuthenticationEventsParams): Aut
         ...added.map((domain): AuthenticationAuditEventParams => ({ action: ApplicationEventName.ALLOWED_DOMAIN_ADDED, data: { domain } })),
         ...removed.map((domain): AuthenticationAuditEventParams => ({ action: ApplicationEventName.ALLOWED_DOMAIN_REMOVED, data: { domain } })),
     ]
-}
-
-function samlEvents({ before, after }: AuthenticationEventsParams): AuthenticationAuditEventParams[] {
-    const previous = readSaml(before)
-    const next = readSaml(after)
-    if (previous === undefined || next === undefined || deepEqual(previous, next)) {
-        return []
-    }
-    if (isNil(previous)) {
-        return [{ action: ApplicationEventName.SAML_CONNECTED, data: {} }]
-    }
-    if (isNil(next)) {
-        return [{ action: ApplicationEventName.SSO_DISABLED, data: {} }]
-    }
-    return [{ action: ApplicationEventName.SAML_CONNECTION_REPLACED, data: {} }]
-}
-
-function readSaml(platform: AuthenticationEventsPlatform): SAMLAuthnProviderConfig | null | undefined {
-    return 'federatedAuthProviders' in platform ? platform.federatedAuthProviders?.saml ?? null : undefined
 }
 
 export const authenticationAuditEvents = {

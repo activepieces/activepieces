@@ -1,4 +1,4 @@
-import { BaseModelSchema, DateOrString, Nullable } from '@activepieces/core-utils'
+import { BaseModelSchema, DateOrString, Nullable, SAFE_STRING_PATTERN } from '@activepieces/core-utils'
 import { z } from 'zod'
 
 export enum PlatformRole {
@@ -74,6 +74,13 @@ export const UpdateMeRequestBody = z.object({
 })
 
 export type UpdateMeRequestBody = z.infer<typeof UpdateMeRequestBody>
+
+export const UpdateMyNameRequestBody = z.object({
+    firstName: z.string().trim().max(100).regex(new RegExp(SAFE_STRING_PATTERN)),
+    lastName: z.string().trim().max(100).regex(new RegExp(SAFE_STRING_PATTERN)),
+})
+
+export type UpdateMyNameRequestBody = z.infer<typeof UpdateMyNameRequestBody>
 
 export const UpdateMeResponse = z.object({
     email: z.string(),

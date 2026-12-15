@@ -1,9 +1,10 @@
 import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { ActionPreviewEvent, agentToolClassification } from '@activepieces/shared'
+import { largeResultUtils } from '@activepieces/server-utils'
+import { ActionPreviewEvent, agentReceiptTitle, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
-import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, stableStringify, TaintState, truncateLargeResult } from './tool-primitives'
+import { AgentEventEmitter, cardTitleFields, extractUserFacingError, GateDecision, gateNoResponseMessage, isMissingConnectionResult, isSuccessResult, normalizePieceName, receiptTitleFields, stableStringify, TaintState } from './tool-primitives'
 
 export function createProgressGuard() {
     const failureCounts = new Map<string, number>()
@@ -117,6 +118,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             description: 'Execute a piece action once or in batch. Before the FIRST call to an action you have not already inspected this conversation, call ap_get_piece_props to get the exact prop names, required fields, dropdown values, and dynamic sub-field shapes — never guess the input shape (guessing fails validation and wastes turns). Get the connection through ap_show_connection_picker, which also checks whether the piece needs one. A piece that needs an account fails until one is picked with ap_show_connection_picker. If a call fails, fix the input from the returned error and retry ONCE; do not re-send a near-identical call repeatedly. For batch execution, provide an items array where each element is a complete input object for one invocation.',
             inputSchema: z.object({
                 ...cardTitleFields,
+                ...receiptTitleFields,
                 pieceName: z.string().describe('Piece name, e.g. "@activepieces/piece-gmail"'),
                 actionName: z.string().describe('Action to run, e.g. "gmail_search_mail"'),
                 input: z.record(z.string(), z.unknown()).optional().describe('Input for the action (single-item mode)'),
@@ -161,7 +163,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         input: toolInput.input ?? {},
                         isBatch: !!isBatch,
                         batchCount: isBatch ? toolInput.items!.length : undefined,
-                        batchSamples: isBatch ? gatedInputs.slice(0, 3) : undefined,
+                        batchSamples: isBatch ? gatedInputs.slice(0, MAX_PREVIEW_SAMPLES) : undefined,
                     }
                     eventEmitter.emitActionPreview(previewData)
                     if (onGateOpened) {
@@ -173,7 +175,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                                 pieceName: toolInput.pieceName,
                                 actionName: toolInput.actionName,
                                 input: toolInput.input ?? {},
-                                items: isBatch ? gatedInputs.slice(0, 3) : undefined,
+                                items: isBatch ? gatedInputs.slice(0, MAX_PREVIEW_SAMPLES) : undefined,
                                 batchCount: isBatch ? toolInput.items!.length : undefined,
                             },
                         }))
@@ -198,6 +200,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         actionName: toolInput.actionName,
                         items: toolInput.items!,
                         description: toolInput.description,
+                        abortSignal: options.abortSignal,
                     })
                 }
                 const rawResult = await executeTool('ap_execute_action', toolInput)
@@ -211,7 +214,6 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                         success: rawSuccess,
                     })
                 }
-                const result = truncateLargeResult(rawResult)
                 const resultObj = isObject(rawResult) ? rawResult as Record<string, unknown> : {}
                 const meta = isObject(resultObj['_meta']) ? resultObj['_meta'] as Record<string, unknown> : undefined
                 // A card means something *happened*. Read-only lookups (read-verb actions,
@@ -227,15 +229,16 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                     eventEmitter.emitActionReceipt({
                         toolCallId: options.toolCallId,
                         actionDisplayName: toolInput.title ?? toolInput.actionName,
+                        ...spreadIfDefined('title', agentReceiptTitle.of(toolInput.resultTitle)),
                         pieceName: toolInput.pieceName,
                         connectionLabel: typeof meta?.['connectionLabel'] === 'string' ? meta['connectionLabel'] : undefined,
                         status: rawSuccess ? 'success' : 'failed',
-                        output: result,
+                        output: await largeResultUtils.boundToolResult({ result: rawResult, toolName: 'ap_execute_action' }),
                         errorMessage: !rawSuccess ? extractUserFacingError({ result: rawResult, meta }) : undefined,
                         timestamp: new Date().toISOString(),
                     })
                 }
-                return result
+                return rawResult
             },
         }),
 
@@ -248,7 +251,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
             }),
             execute: async (input) => {
                 taintState.tainted = true
-                return truncateLargeResult(await executeTool('ap_list_across_projects', input))
+                return executeTool('ap_list_across_projects', input)
             },
         }),
 
@@ -268,12 +271,12 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 taintState.tainted = true
                 const rawResult = await executeTool('ap_explore_data', toolInput)
                 progressGuard.recordConnectionResult({ pieceName: toolInput.pieceName, result: rawResult })
-                return truncateLargeResult(rawResult)
+                return rawResult
             },
         }),
 
         ap_run_code: tool({
-            description: 'Write and run JavaScript/TypeScript in a secure sandbox to compute, transform data, parse content, or manipulate files/images when no piece fits or code is simpler. Reach for this when a task is best solved with code (e.g. resize/convert an image, parse a CSV, do a calculation, reformat JSON) and there is no suitable piece action. Your code MUST export a function named `code`: `export const code = async (inputs) => { ... }`. The value you return becomes the result. To use npm packages, pass a `packageJson` string with a `dependencies` map — pure-JS packages only (e.g. "papaparse", "jimp"); native/binary modules like "sharp" or "canvas" will NOT load. To create an image/graphic from scratch, build an SVG string and return it as a `.svg` file (no dependency needed). To read user attachments OR an offloaded large tool result, pass their fileIds in `inputFileIds` — each becomes `inputs.files[i]` as `{ name, mimeType, base64 }`, and any JSON file is ALSO parsed for you as `inputs.data` (the object/array directly — no decoding needed; if you pass several JSON files it is an array in order). This is how you process a big result that came back as a preview + fileId: pass that fileId, read `inputs.data`, pull just the fields you need, and return a compact summary. For an image you generated earlier, pass its URL into `input` and `fetch()` it instead. To return files/images to the user, return an object with a `files` array of `{ name, mimeType, base64 }`; those are shown to the user automatically (do not also paste them into your reply). Prefer dedicated pieces for third-party integrations and authenticated API calls.',
+            description: 'Write and run JavaScript/TypeScript in a secure sandbox to compute, transform data, parse content, or manipulate files/images when no piece fits or code is simpler. Reach for this when a task is best solved with code (e.g. resize/convert an image, parse a CSV, do a calculation, reformat JSON) and there is no suitable piece action. Your code MUST export a function named `code`: `export const code = async (inputs) => { ... }`. The value you return becomes the result. To use npm packages, pass a `packageJson` string with a `dependencies` map — pure-JS packages only (e.g. "papaparse", "jimp"); native/binary modules like "sharp" or "canvas" will NOT load. To create an image/graphic from scratch, build an SVG string and return it as a `.svg` file (no dependency needed). To read user attachments, pass their fileIds in `inputFileIds` — each becomes `inputs.files[i]` as `{ name, mimeType, base64 }`, and any JSON file is ALSO parsed for you as `inputs.data` (the parsed value directly, an object, array or string — no decoding needed; if you pass several JSON files it is an array in order). To look into a big result that came back cut with a saved fileId, use ap_read_result instead. For an image you generated earlier, pass its URL into `input` and `fetch()` it instead. To return files/images to the user, return an object with a `files` array of `{ name, mimeType, base64 }`; those are shown to the user automatically (do not also paste them into your reply). Prefer dedicated pieces for third-party integrations and authenticated API calls.',
             inputSchema: z.object({
                 title: z.string().optional().describe('Short human-friendly label for the tool card, e.g. "Resize image", "Parse CSV", "Compute totals"'),
                 recipe: z.array(z.string()).optional().describe('Plain-English lines describing what the code does, written for a non-technical user. 3-6 short lines, no numbering, no code/syntax/variable names — each line is one human step of the logic (what it does and why) at a high altitude, NOT a line-by-line translation. E.g. ["Open up your spreadsheet", "Add together every value in the Amount column", "Round the total to two decimal places", "Hand back the final number"].'),
@@ -305,7 +308,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 if (typeof text === 'string') {
                     return { text, producedFiles }
                 }
-                return truncateLargeResult(rawResult)
+                return rawResult
             },
         }),
 
@@ -348,6 +351,7 @@ function hasAuthInput(input: Record<string, unknown>): boolean {
 }
 
 const MAX_MISSING_CONNECTION_FAILURES = 2
+const MAX_PREVIEW_SAMPLES = 50
 
 export type ProgressGuard = ReturnType<typeof createProgressGuard>
 

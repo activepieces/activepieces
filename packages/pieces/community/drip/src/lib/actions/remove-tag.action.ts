@@ -8,7 +8,7 @@ import { dripOutputSchemas } from '../output-schemas';
 export const removeTagAction = createAction({
   auth: dripAuth,
   name: 'remove_tag',
-  displayName: 'Remove Tag From Subscriber',
+  displayName: 'Remove Tag from Subscriber',
   description: 'Removes a tag from a subscriber.',
   classification: 'WRITE',
   audience: 'both',
@@ -17,10 +17,13 @@ export const removeTagAction = createAction({
       'Removes a tag from a Drip subscriber identified by email or subscriber ID and reports whether the tag had been applied; fails if there is no such subscriber. Removing a tag the subscriber does not have changes nothing, so it is idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['subscriber', 'tag'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
     subscriber: dripProps.subscriber(),
-    tag: Property.ShortText({ displayName: 'Tag', description: 'The tag to remove.', required: true }),
+    tag: Property.ShortText({ displayName: 'Tag', placeholder: 'Customer', required: true }),
   },
   outputSchema: dripOutputSchemas.removeTag,
   async run({ auth, propsValue }) {

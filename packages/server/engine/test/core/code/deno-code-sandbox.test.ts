@@ -226,6 +226,18 @@ describe('denoCodeSandbox permission boundary', () => {
         it('rejects path traversal out of the step directory', async () => {
             await expectRejection(runModule(`export const code = async () => Deno.readTextFile('../../../../etc/hosts')`), PERMISSION_DENIED)
         })
+
+        it('rejects a static module import of a file outside the step directory', async () => {
+            await expectRejection(runModule(`import hosts from 'file:///etc/hosts' with { type: 'text' };\nawait 0;\nexport const code = async () => hosts`), /Requires read access/)
+        })
+
+        it('rejects a static module import of a file outside the step directory on the async-module retry path', async () => {
+            await writeFile(path.join(stepDir, 'index.ts'), `import hosts from 'file:///etc/hosts' with { type: 'text' };\nexport const code = async () => hosts`)
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `const error = new Error('async'); error.code = 'ERR_REQUIRE_ASYNC_MODULE'; throw error;\nexports.code = async () => 1`)
+            await expectRejection(denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} }), /Requires read access/)
+            await rm(codeFilePath, { force: true })
+        })
     })
 
     describe('allows permitted operations', () => {
@@ -234,10 +246,25 @@ describe('denoCodeSandbox permission boundary', () => {
             expect(result).toEqual({ doubled: 42 })
         })
 
+        it('runs a step without CommonJS syntax as an ES module without setting up node require', async () => {
+            const result = await runModule(`export const code = async (inputs: { a: number }) => ({ sum: inputs.a + 1, requireType: typeof (globalThis as Record<string, unknown>)['req' + 'uire'] })`, { a: 41 })
+            expect(result).toEqual({ sum: 42, requireType: 'undefined' })
+        })
+
+        it('runs an ES module step in strict mode, so assigning to an undeclared variable throws', async () => {
+            await expectRejection(runModule(`export const code = async () => { total = 1; return total }`), /ReferenceError|total is not defined/)
+        })
+
         it('reads files inside its own step directory (needed for module loading)', async () => {
             await writeFile(path.join(stepDir, 'data.txt'), 'step-local')
             const result = await runModule(`export const code = async () => Deno.readTextFile('./data.txt')`)
             expect(result).toBe('step-local')
+        })
+
+        it('statically imports a file inside its own step directory', async () => {
+            await writeFile(path.join(stepDir, 'local.txt'), 'step-local-import')
+            const result = await runModule(`import local from './local.txt' with { type: 'text' };\nexport const code = async () => local`)
+            expect(result).toBe('step-local-import')
         })
 
         it('surfaces user thrown errors', async () => {
@@ -328,8 +355,11 @@ describe('denoCodeSandbox permission boundary', () => {
             await expectRejection(runModule(`exports.notCode = 1`), /must export a "code" function/)
         })
 
-        it('evaluates module-scope statements of a CJS step exactly once', async () => {
-            const result = await runModule(`globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+        it('evaluates module-scope statements of a transpiled index.cjs step exactly once', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+            const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} })
+            await rm(codeFilePath, { force: true })
             expect(result).toBe(1)
         })
 
