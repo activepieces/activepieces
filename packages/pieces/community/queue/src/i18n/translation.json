@@ -25,5 +25,17 @@
   "How many items to read from the front. Defaults to 1.": "How many items to read from the front. Defaults to 1.",
   "Counts the items without reading or removing them. A queue that was never used counts as empty.\nTesting this step on its own uses a separate test queue. Test Flow and published runs use the real one.": "Counts the items without reading or removing them. A queue that was never used counts as empty.\nTesting this step on its own uses a separate test queue. Test Flow and published runs use the real one.",
   "Testing this step on its own clears only the separate test queue. Test Flow and published runs clear the real one.": "Testing this step on its own clears only the separate test queue. Test Flow and published runs clear the real one.",
-  "Deletes every item in this queue permanently, for every flow in the project that uses it.": "Deletes every item in this queue permanently, for every flow in the project that uses it."
+  "Deletes every item in this queue permanently, for every flow in the project that uses it.": "Deletes every item in this queue permanently, for every flow in the project that uses it.",
+  "new-leads": "new-leads",
+  "Queue Item": "Queue Item",
+  "Pulled Item": "Pulled Item",
+  "Item": "Item",
+  "Items Returned": "Items Returned",
+  "Total Items in Queue": "Total Items in Queue",
+  "Items in Queue": "Items in Queue",
+  "Is Empty": "Is Empty",
+  "Cleared": "Cleared",
+  "Every item now in the queue, oldest first, including the ones just pushed.": "Every item now in the queue, oldest first, including the ones just pushed.",
+  "Items removed from the front of the queue, oldest first. Empty when the queue was empty.": "Items removed from the front of the queue, oldest first. Empty when the queue was empty.",
+  "The oldest items in the queue, oldest first. They stay in the queue.": "The oldest items in the queue, oldest first. They stay in the queue."
 }

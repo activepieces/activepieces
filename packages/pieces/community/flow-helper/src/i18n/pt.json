@@ -11,5 +11,10 @@
   "Outputs this run's ID and a link that opens the run.": "Exibe o ID desta execução e um link que abre a execução.",
   "The run fails here and later steps do not run. If Add Error Handler is on, only this step fails. The Failure branch runs and the flow continues.": "A execução falha aqui e as etapas posteriores não são executadas. Se Adicionar Manipulador de Erro estiver ativado, apenas esta etapa falha. A ramificação de Falha é executada e o fluxo continua.",
   "Shown as the step's error. Can include data from earlier steps.": "Exibido como o erro da etapa. Pode incluir dados de etapas anteriores.",
-  "The run ends here and is marked as succeeded. Steps after this one do not run.": "A execução termina aqui e é marcada como bem-sucedida. As etapas após esta não são executadas."
+  "The run ends here and is marked as succeeded. Steps after this one do not run.": "A execução termina aqui e é marcada como bem-sucedida. As etapas após esta não são executadas.",
+  "e.g. Order total is missing": "ex.: O total do pedido está faltando",
+  "Run ID": "ID da execução",
+  "Run URL": "URL da execução",
+  "Success": "Bem-sucedido",
+  "Message": "mensagem"
 }

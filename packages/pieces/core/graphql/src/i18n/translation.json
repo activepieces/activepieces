@@ -22,6 +22,8 @@
   "Route this request through an HTTP proxy.": "Route this request through an HTTP proxy.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
+  "https://api.example.com/graphql": "https://api.example.com/graphql",
+  "query { viewer { login } }": "query { viewer { login } }",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

@@ -7,8 +7,7 @@ export const certificationFolderToControl = createTrigger({
   name: 'certificationFolderToControl',
   classification: 'READ',
   displayName: 'Dossier de certification à contrôler',
-  description:
-    "Se déclenche lorsqu'un dossier de certification passe à controler",
+  description: 'Se déclenche quand un dossier de certification est à contrôler.',
   aiMetadata: {
     description:
       "Fires when a Wedof certification folder (dossier de certification) transitions to the 'to control' (à contrôler) state, meaning it is awaiting review or verification. Emits the full certification-folder record.",

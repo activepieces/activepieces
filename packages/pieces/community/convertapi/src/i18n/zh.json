@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "将文档、图像和 PDF 通过 300+ 个文件转换器进行转换、合并和拆分。",
+  "API Token": "API Token",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "要获取您的 API 令牌：\n1. 登录 [ConvertAPI](https://www.convertapi.com/a)。\n2. 打开 **Authentication** (https://www.convertapi.com/a/authentication)。\n3. 复制现有的 **API Token**，或创建一个新的，然后将其粘贴到这里。",
   "Merge PDF Files": "合并 PDF 文件",
   "Split PDF File": "拆分 PDF 文件",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时，输出错误而不是使步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最多到流程限制（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "e.g. combined": "例如，组合",
+  "e.g. 1-3,5,7-9": "例如，1-3,5,7-9",
+  "e.g. invoice": "例如，发票",
   "No bookmarks": "无书签",
   "Use file names": "使用文件名",
   "Use PDF titles": "使用 PDF 标题",
@@ -83,5 +87,18 @@
   "DELETE": "删除",
   "HEAD": "黑色",
   "Request": "请求",
-  "Data to send": "要发送的数据"
+  "Data to send": "要发送的数据",
+  "File Name": "文件名称",
+  "File Extension": "文件扩展名",
+  "File Size": "文件大小",
+  "Conversion Cost": "转换成本",
+  "PDF Parts": "PDF 部分",
+  "Converted Files": "已转换文件",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "转换后的文件，存储在 Activepieces 中。将其传递给任何接受文件输入的步骤。",
+  "Name of the output file, including its extension.": "输出文件的名称，包括其扩展名。",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "输出文件的扩展名，不含点，例如 pdf 或 jpg。ConvertAPI 未报告时为空。",
+  "Size of the output file in bytes.": "输出文件的大小（字节）。",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "此合并使用了多少次 ConvertAPI 转换。ConvertAPI 未报告时为空。",
+  "One stored PDF per part, in page order.": "按页顺序，每个部分一个已存储的 PDF。",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "每个输出一个已存储文件。大多数转换会生成单个文件；某些转换，如 PDF 转 JPG，会按页生成一个文件。"
 }

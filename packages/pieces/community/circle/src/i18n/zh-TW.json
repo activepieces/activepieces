@@ -1,5 +1,6 @@
 {
   "Circle.so is a platform for creating and managing communities.": "Circle.so is a platform for creating and managing communities.",
+  "API Token": "API Token",
   "In Circle, open **Developers > Tokens**, create an **Admin V2** token and paste it here.": "在 Circle 中，開啟 **Developers > Tokens**，建立一個 **Admin V2** token，並將其貼到這裡。",
   "Create Post": "Create Post",
   "Create Comment": "Create Comment",
@@ -62,6 +63,9 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最长为流程上限（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "Weekly community update": "每週社群更新",
+  "2026-12-01 09:00": "2026-12-01 09:00",
+  "member@example.com": "member@example.com",
   "Draft": "草稿",
   "Published": "已发布",
   "Scheduled": "Scheduled",

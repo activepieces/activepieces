@@ -1,5 +1,6 @@
 {
   "Build chatbots for LINE": "Build chatbots for LINE",
+  "Channel Access Token": "Channel Access Token",
   "\nTo get your channel access token:\n1. Open the [LINE Developers Console](https://developers.line.biz/console/) and pick your Messaging API channel.\n2. Go to the **Messaging API** tab.\n3. Under **Channel access token (long-lived)**, click **Issue** and copy the token.\n": "\nTo get your channel access token:\n1. Open the [LINE Developers Console](https://developers.line.biz/console/) and pick your Messaging API channel.\n2. Go to the **Messaging API** tab.\n3. Under **Channel access token (long-lived)**, click **Issue** and copy the token.\n",
   "Send Message": "Send Message",
   "Custom API Call": "Custom API Call",
@@ -26,6 +27,8 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "U4af4980629...": "U4af4980629...",
+  "Thanks for your message! We'll reply soon.": "Thanks for your message! We'll reply soon.",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",
@@ -38,5 +41,18 @@
   "Data to send": "Data to send",
   "New Message": "New Message",
   "Starts the flow when your LINE bot receives a message.": "Starts the flow when your LINE bot receives a message.",
-  "\n**Connect this trigger to your LINE bot**\n\n1. **Publish this flow first.** LINE checks the URL when you click **Verify**.\n2. Open the [LINE Developers Console](https://developers.line.biz/console/), pick your Messaging API channel and go to the **Messaging API** tab.\n3. Under **Webhook settings**, click **Edit** and paste this URL:\n\n   ```text\n   {{webhookUrl}}\n   ```\n\n4. Click **Verify**, then turn on **Use webhook**.\n\nA channel has one webhook URL, so only the flow whose URL you paste receives messages.\n": "\n**Connect this trigger to your LINE bot**\n\n1. **Publish this flow first.** LINE checks the URL when you click **Verify**.\n2. Open the [LINE Developers Console](https://developers.line.biz/console/), pick your Messaging API channel and go to the **Messaging API** tab.\n3. Under **Webhook settings**, click **Edit** and paste this URL:\n\n   ```text\n   {{webhookUrl}}\n   ```\n\n4. Click **Verify**, then turn on **Use webhook**.\n\nA channel has one webhook URL, so only the flow whose URL you paste receives messages.\n"
+  "\n**Connect this trigger to your LINE bot**\n\n1. **Publish this flow first.** LINE checks the URL when you click **Verify**.\n2. Open the [LINE Developers Console](https://developers.line.biz/console/), pick your Messaging API channel and go to the **Messaging API** tab.\n3. Under **Webhook settings**, click **Edit** and paste this URL:\n\n   ```text\n   {{webhookUrl}}\n   ```\n\n4. Click **Verify**, then turn on **Use webhook**.\n\nA channel has one webhook URL, so only the flow whose URL you paste receives messages.\n": "\n**Connect this trigger to your LINE bot**\n\n1. **Publish this flow first.** LINE checks the URL when you click **Verify**.\n2. Open the [LINE Developers Console](https://developers.line.biz/console/), pick your Messaging API channel and go to the **Messaging API** tab.\n3. Under **Webhook settings**, click **Edit** and paste this URL:\n\n   ```text\n   {{webhookUrl}}\n   ```\n\n4. Click **Verify**, then turn on **Use webhook**.\n\nA channel has one webhook URL, so only the flow whose URL you paste receives messages.\n",
+  "Events": "Events",
+  "Event Type": "Event Type",
+  "Mode": "Mode",
+  "Timestamp": "Timestamp",
+  "Reply Token": "Reply Token",
+  "Webhook Event ID": "Webhook Event ID",
+  "Source": "Source",
+  "Source Type": "Source Type",
+  "User ID": "User ID",
+  "Group ID": "Group ID",
+  "Room ID": "Room ID",
+  "Delivery Context": "Delivery Context",
+  "Is Redelivery": "Is Redelivery"
 }

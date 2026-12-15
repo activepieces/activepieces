@@ -24,8 +24,7 @@ const props = {
   updated_at_column: Property.Dropdown({
     auth: snowflakeAuth,
     displayName: 'Updated At Column',
-    description:
-      'Select the column that stores when each row was last modified (e.g. `UPDATED_AT`, `LAST_MODIFIED_TIME`). Both new rows and rows updated after the last check will fire the trigger. The column must be updated by your application or a DEFAULT clause every time a row changes.',
+    description: 'Timestamp column your app sets on every insert and update.',
     refreshers: ['table'],
     required: true,
     options: async ({ auth, table }) => {
@@ -57,7 +56,7 @@ export const newOrUpdatedRowTrigger = createTrigger({
   classification: 'READ',
   displayName: 'New or Updated Row',
   description:
-    'Triggers when a row is inserted or updated in the selected table. Uses an "updated at" timestamp column you choose — any row whose timestamp is newer than the last check will fire the trigger.',
+    'Fires for each row whose updated-at time is newer than the last check.',
   aiMetadata: {
     description:
       'Fires once per row whose chosen "updated at" timestamp moved past the newest one already seen (inserts and updates alike), oldest first, up to 1000 rows per poll (all rows sharing one exact timestamp are sent together, up to 10,000). The column must be refreshed on every change; a row updated without advancing it does not fire.',

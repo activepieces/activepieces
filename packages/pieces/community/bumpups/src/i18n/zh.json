@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Bumpups API 密钥",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**输入你的 Bumpups API 密钥。**\n---\n### 如何获取你的 API 密钥\n1. 在 [bumpups.com](https://bumpups.com) 注册或登录。\n2. 前往 **设置** → **API**。\n3. 启用 API 访问并生成密钥。\n4. 将其复制并粘贴到此处。\n",
   "Generate Creator Description": "生成创建者描述",
   "Generate Creator Hashtags": "生成创建者哈希标签",

@@ -1,5 +1,6 @@
 {
   "Time tracking and project management. Create companies, projects, people, and log time entries.": "時間追跡とプロジェクト管理。会社、プロジェクト、人、およびログのタイムエントリを作成します。",
+  "API Token": "APIトークン",
   "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api",
   "Create Person": "ユーザーを作成",
   "Create Company": "所属を作成",
@@ -90,6 +91,10 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Time Entry ID": "時間エントリーID",
+  "Date": "日付",
+  "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.": "削除する時間エントリーの数値IDです。これは「Time Entriesの一覧」ステップまたは、エントリーが作成されたときのBeebole APIレスポンスから取得できます。",
+  "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").": "エントリーが記録された日付で、YYYY-MM-DD形式です（例: \"2026-05-21\"）。",
   "Request": "リクエスト",
   "Data to send": "送信するデータ"
 }

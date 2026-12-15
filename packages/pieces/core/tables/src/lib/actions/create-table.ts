@@ -9,7 +9,7 @@ export const createTable = createAction({
   classification: 'WRITE',
   displayName: 'Create Table',
   description: 'Create a new table, optionally with fields.',
-  aiMetadata: { description: 'Creates a new Activepieces Table in the current project, optionally defining its columns up front - each field takes a name plus a type of text, number, date, date & time, or single select, with single-select choices supplied as one comma-separated string. Date and date & time both hold an ISO-8601 UTC timestamp; date & time additionally shows the time of day. Pick this when a flow needs somewhere to store data that does not exist yet. Only those five column types are supported; not idempotent, since each call creates another table and repeating it with the same name yields duplicates.', idempotent: false },
+  aiMetadata: { description: 'Creates a new Activepieces Table in the current project, optionally defining its columns up front - each field takes a name plus a type code: TEXT, NUMBER, DATE, DATETIME (date & time) or STATIC_DROPDOWN (single select), with single-select choices supplied as one comma-separated string. Date and date & time both hold an ISO-8601 UTC timestamp; date & time additionally shows the time of day. Pick this when a flow needs somewhere to store data that does not exist yet. Only those five column types are supported; not idempotent, since each call creates another table and repeating it with the same name yields duplicates.', idempotent: false },
   auth: PieceAuth.None(),
   propertyGroups: [
     {
@@ -71,7 +71,7 @@ export const createTable = createAction({
     const { name, fields } = context.propsValue;
 
     const fieldStates = (fields ?? []).map((field) => {
-      const { name, type, options } = z.parse(FieldInput, field);
+      const { name, type, options } = z.parse(FieldInput, withNormalizedType(field));
       return {
         name,
         type,
@@ -106,6 +106,33 @@ const FieldInput = z.object({
   type: z.enum(FieldType),
   options: z.optional(z.string()),
 });
+
+const FIELD_TYPE_ALIASES: Record<string, FieldType> = {
+  text: FieldType.TEXT,
+  number: FieldType.NUMBER,
+  date: FieldType.DATE,
+  datetime: FieldType.DATETIME,
+  dateandtime: FieldType.DATETIME,
+  singleselect: FieldType.STATIC_DROPDOWN,
+  staticdropdown: FieldType.STATIC_DROPDOWN,
+  dropdown: FieldType.STATIC_DROPDOWN,
+  select: FieldType.STATIC_DROPDOWN,
+};
+
+function withNormalizedType(field: unknown): unknown {
+  if (typeof field !== 'object' || field === null || !('type' in field)) {
+    return field;
+  }
+  return { ...field, type: normalizeFieldType(field.type) };
+}
+
+function normalizeFieldType(type: unknown): unknown {
+  if (typeof type !== 'string') {
+    return type;
+  }
+  const key = type.toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, '');
+  return FIELD_TYPE_ALIASES[key] ?? type;
+}
 
 function parseOptions(options: string | undefined): { value: string }[] {
   if (!options) {

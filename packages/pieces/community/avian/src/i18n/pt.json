@@ -1,5 +1,6 @@
 {
   "Integrate with Avian  to leverage its powerful language models for generating human-like text based on your prompts.": "Integre com Avian para aproveitar os seus poderosos modelos de linguagem para gerar um texto semelhante ao humano com base em seus prompts.",
+  "API Key": "Chave de API",
   "\n      Follow these instructions to get your Avian API Key:\n\n1. Visit https://avian.io and sign up for an account.\n2. Navigate to the API Keys section of your dashboard.\n3. Create a new API key and copy it.": "\n      Siga estas instruções para obter sua Chave de API da Avião:\n\n1. Visite https://avian.io e cadastre-se para uma conta.\n2. Navegue até a seção Chaves de API do seu painel.\n3. Crie uma nova chave de API e copie-a.",
   "Ask Avian": "Pergunte ao Avião",
   "Ask Avian anything you want!": "Pergunte à Avião o que quiser!",
