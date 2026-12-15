@@ -43,7 +43,7 @@ describe('New Event: Search Filter on a formatted description', () => {
     createEvent({ id: 'formatted', summary: 'Planning', description: 'Agenda: <b>quarterly</b> review of the roadmap' });
 
     const fired = await trigger.run(hookContext({ store, headers: pushHeaders() }));
-    const ids = fired.map((item) => String((item as { id: string }).id)).sort();
+    const ids = fired.map((item) => (typeof item === 'object' && item !== null && 'id' in item ? String(item.id) : '')).sort();
 
     expect(ids, 'the event whose description reads "Agenda: quarterly review of the roadmap" with "quarterly" in bold starts no run').toEqual(['formatted', 'plain']);
   });

@@ -7,7 +7,7 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
-function decodeEntity(match: string, name: string): string {
+function decodeEntity({ match, name }: { match: string; name: string }): string {
   const lower = name.toLowerCase();
   const code = lower.startsWith('#x')
     ? Number.parseInt(lower.slice(2), 16)
@@ -30,7 +30,7 @@ function plain(text: string | undefined | null): string {
   return text
     .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '')
-    .replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]+);/gi, decodeEntity)
+    .replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]+);/gi, (match: string, name: string) => decodeEntity({ match, name }))
     .replace(/\s+/g, ' ')
     .trim();
 }
