@@ -9,6 +9,7 @@
   { "id": "example-connections", "check": { "schemaVersion": 1, "kind": "connections", "pieceName": "@activepieces/piece-google-sheets", "authType": "PLATFORM_OAUTH2" } },
   { "id": "example-rows", "check": { "schemaVersion": 1, "kind": "rows", "entity": "app_connection", "where": [{ "op": "eq", "column": "pieceName", "value": "@activepieces/piece-slack" }, { "op": "notNull", "column": "externalId" }], "min": 1, "subject": { "field": "connectionId", "column": "id" } } },
   { "id": "example-rows-flow-json-path", "check": { "schemaVersion": 1, "kind": "rows", "entity": "flow", "where": [{ "op": "eq", "column": "metadata", "path": ["region"], "value": "eu" }], "min": 1, "subject": { "field": "flowId", "column": "id" } } },
+  { "id": "example-rows-project", "check": { "schemaVersion": 1, "kind": "rows", "entity": "project_release", "where": [], "min": 1, "subject": { "field": "projectId", "column": "projectId" } } },
   { "id": "example-infra-version", "check": { "schemaVersion": 1, "kind": "infra", "probe": "version", "component": "postgres", "min": "15" } },
   { "id": "example-infra-privilege", "check": { "schemaVersion": 1, "kind": "infra", "probe": "privilege", "privilege": "create_index_concurrently" } },
   { "id": "example-infra-setting", "check": { "schemaVersion": 1, "kind": "infra", "probe": "setting", "setting": "statement_timeout", "op": "gt", "value": 0 } },

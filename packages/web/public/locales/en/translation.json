@@ -4290,6 +4290,8 @@
   "Restore the database backup you took before upgrading, then deploy {running}.": "Restore the database backup you took before upgrading, then deploy {running}.",
   "Run the rollback command to undo this upgrade's migrations, then deploy {running}.": "Run the rollback command to undo this upgrade's migrations, then deploy {running}.",
   "{count, plural, =1 {# flow} other {# flows}}": "{count, plural, =1 {# flow} other {# flows}}",
+  "{count, plural, =1 {# project} other {# projects}}": "{count, plural, =1 {# project} other {# projects}}",
+  "Project {project}": "Project {project}",
   "{count, plural, =1 {# connection} other {# connections}}": "{count, plural, =1 {# connection} other {# connections}}",
   "On this instance": "On this instance",
   "Set on the app and the workers": "Set on the app and the workers",
