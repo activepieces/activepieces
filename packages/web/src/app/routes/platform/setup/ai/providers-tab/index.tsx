@@ -58,6 +58,7 @@ import { cn } from '@/lib/utils';
 import { ConfigDetail } from './config-detail';
 import { ConnectProviderDialog } from './connect-provider-dialog';
 import { DefaultChatModelCard } from './default-chat-model-card';
+import { KeyAbilityChips, keyAbilities } from './key-ability-chips';
 import { KeyStatusBadge, keyStatusText } from './key-status';
 import { ProjectSwatch } from './project-selection-panel';
 import { ProviderLogo } from './provider-logo';
@@ -422,6 +423,7 @@ function ConfigRow({
 
   return (
     <div
+      data-testid="ai-provider-config-row"
       role={locked ? undefined : 'button'}
       tabIndex={locked ? undefined : 0}
       onClick={locked ? undefined : onOpen}
@@ -469,6 +471,7 @@ function ConfigRow({
             </span>
           )}
         </div>
+        <KeyAbilityChips abilities={keyAbilities.of(config)} />
       </div>
 
       {config.projectScope !== 'all' && (

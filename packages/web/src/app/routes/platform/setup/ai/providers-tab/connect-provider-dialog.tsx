@@ -66,6 +66,7 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 import { apiErrors } from '@/lib/api-errors';
 import { cn } from '@/lib/utils';
 
+import { KeyAbilityChips, keyAbilities } from './key-ability-chips';
 import { CredentialField, providerCredentials } from './provider-credentials';
 import { ProviderLogo } from './provider-logo';
 import { providerRequestUtils } from './provider-request';
@@ -197,6 +198,14 @@ function ConnectProviderForm({
         <ScrollArea viewPortClassName="max-h-[65vh] p-px pr-4">
           <div className="flex flex-col gap-4">
             {info && <SetupHelp key={info.provider} info={info} />}
+            {info && keyAbilities.ofProvider(info.provider).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-11">
+                {t('This key gives you')}
+                <KeyAbilityChips
+                  abilities={keyAbilities.ofProvider(info.provider)}
+                />
+              </div>
+            )}
             <div className="flex flex-col gap-4">
               {!providerLocked && (
                 <FormField
