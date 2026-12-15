@@ -88,7 +88,7 @@ export function KeyModelList({
     capabilities,
     sort,
     selectedOnly,
-    selectedIds: listedIds.filter(isOn),
+    selectedIds: models.map((model) => model.id).filter(isOn),
   });
   const page = filtered.slice(0, shown);
   const shownIds = page

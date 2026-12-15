@@ -52,9 +52,23 @@ function ofProvider(provider: AIProviderName): KeyAbility[] {
 }
 
 function of(config: AIProviderWithoutSensitiveData): KeyAbility[] {
-  const embeds = aiProviderUtils.embeddingModelIds(config).length > 0;
-  return ofProvider(config.provider).filter(
-    (ability) => ability !== 'embeddings' || embeds,
+  const has: Record<KeyAbility, boolean> = {
+    webSearch: true,
+    images: allowsDefaultImageModel(config),
+    embeddings: aiProviderUtils.embeddingModelIds(config).length > 0,
+  };
+  return ofProvider(config.provider).filter((ability) => has[ability]);
+}
+
+function allowsDefaultImageModel(
+  config: AIProviderWithoutSensitiveData,
+): boolean {
+  const defaultImageModel =
+    AI_PROVIDER_CAPABILITIES[config.provider].defaultImageModel;
+  return (
+    config.modelScope !== 'selected' ||
+    (defaultImageModel !== undefined &&
+      config.modelIds.includes(defaultImageModel))
   );
 }
 

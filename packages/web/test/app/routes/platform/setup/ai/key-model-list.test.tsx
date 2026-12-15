@@ -107,6 +107,12 @@ describe('KeyModelList', () => {
     ).toEqual([expect.stringContaining('text-embedding-3-small')]);
   });
 
+  it('keeps embedding models under selected only, since they are always ticked', () => {
+    renderList({ models: [...MODELS, EMBEDDER] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selected only' }));
+    expect(screen.getByRole('checkbox', { name: 'text-embedding-3-small' })).toBeTruthy();
+  });
+
   it('copies the model id when its name is clicked, without ticking it', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
