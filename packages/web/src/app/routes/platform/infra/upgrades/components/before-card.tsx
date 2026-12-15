@@ -207,7 +207,7 @@ function MigrationsRow({
     (total, item) => total + (item.migrations?.background ?? 0),
     0,
   );
-  const back = upgradesUtils.goingBack({ report, migrations: withCounts });
+  const back = upgradesUtils.goingBack({ migrations: withCounts });
   return (
     <ReportRow
       testId="upgrades-migrations-row"
@@ -266,12 +266,7 @@ function MigrationsRow({
       <p data-testid="upgrades-going-back" className="max-w-[72ch] text-sm">
         <span className="font-medium text-gray-12">{t('Going back:')}</span>{' '}
         <span className="text-gray-12">
-          {goingBackText({
-            kind: back.kind,
-            breaking: back.breaking,
-            running: report.runningTag,
-            target: report.target,
-          })}
+          {goingBackText({ kind: back.kind, running: report.runningTag })}
         </span>
       </p>
     </ReportRow>
@@ -330,29 +325,20 @@ function StatementTimeoutRow({
 
 function goingBackText({
   kind,
-  breaking,
   running,
-  target,
 }: {
   kind: GoingBackKind;
-  breaking: string[];
   running: string;
-  target: string;
 }): string {
   switch (kind) {
-    case GoingBackKind.BREAKING:
+    case GoingBackKind.RESTORE:
       return t(
-        '{names} cannot be rolled back, so the way back to {running} is the database backup you take before the upgrade.',
-        { names: breaking.join(', '), running },
+        'Restore the database backup you took before upgrading, then deploy {running}.',
+        { running },
       );
-    case GoingBackKind.SEVERAL_RELEASES:
+    case GoingBackKind.ROLLBACK:
       return t(
-        '{running} is more than one release behind {target}, so the way back is the database backup you take before the upgrade.',
-        { running, target },
-      );
-    case GoingBackKind.REDEPLOY:
-      return t(
-        'No migration in this upgrade is marked as breaking, so you can redeploy {running} if you need to.',
+        "Run the rollback command to undo this upgrade's migrations, then deploy {running}.",
         { running },
       );
   }

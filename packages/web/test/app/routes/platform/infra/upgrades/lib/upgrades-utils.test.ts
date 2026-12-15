@@ -181,15 +181,14 @@ describe('upgradesUtils.subjectSummary', () => {
 });
 
 describe('upgradesUtils.goingBack', () => {
-  it('needs the backup for a breaking migration or a jump over several releases, and allows a redeploy otherwise', () => {
-    const several = buildReport({ target: '0.97.0', releases: [release({ tag: '0.97.0' }), release({ tag: '0.96.0' })] });
-    const one = buildReport({ target: '0.96.0', releases: [release({ tag: '0.96.0' })] });
+  it('needs the backup for a breaking migration and the rollback command otherwise, however many releases are in range', () => {
     const breaking = migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] });
     const plain = migrations({ release: '0.96.0', breaking: [] });
+    const later = migrations({ release: '0.97.0', breaking: [] });
 
-    expect(upgradesUtils.goingBack({ report: one, migrations: [breaking] })).toEqual({ kind: GoingBackKind.BREAKING, breaking: ['DropOldColumn1700000000000'] });
-    expect(upgradesUtils.goingBack({ report: several, migrations: [plain] }).kind).toBe(GoingBackKind.SEVERAL_RELEASES);
-    expect(upgradesUtils.goingBack({ report: one, migrations: [plain] }).kind).toBe(GoingBackKind.REDEPLOY);
+    expect(upgradesUtils.goingBack({ migrations: [breaking, later] })).toEqual({ kind: GoingBackKind.RESTORE, breaking: ['DropOldColumn1700000000000'] });
+    expect(upgradesUtils.goingBack({ migrations: [plain, later] }).kind).toBe(GoingBackKind.ROLLBACK);
+    expect(upgradesUtils.goingBack({ migrations: [plain] }).kind).toBe(GoingBackKind.ROLLBACK);
   });
 });
 
