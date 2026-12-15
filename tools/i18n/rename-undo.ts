@@ -1,9 +1,9 @@
 import { CrowdinProjectApi, crowdinProjectApi } from './crowdin-project-api'
-import { AppendJournalEntry, JournalEntry, renameJournal } from './rename-journal'
+import { AppendJournalEntry, JournalEntry, PendingEntry, RenameEntry, renameJournal, UndoEntry } from './rename-journal'
 import { ReviewIssuesOfRename, reviewIssues } from './review-issues'
 
 async function undoRenames({ crowdin, journalEntries, appendJournalEntry }: UndoRenamesParams): Promise<UndoTotals> {
-    const attemptedRenames = journalEntries.filter((entry) => entry.kind === 'pending' || (entry.kind === 'rename' && entry.status === 'renamed'))
+    const attemptedRenames = journalEntries.filter((entry): entry is PendingEntry | RenameEntry => entry.kind === 'pending' || (entry.kind === 'rename' && entry.status === 'renamed'))
     const latestEntryByRename = new Map(attemptedRenames.map((entry) => [renameJournal.renameIdentityOf({ entry }), entry]))
     let totals: UndoTotals = { undone: 0, failed: 0 }
     for (const renameEntry of [...latestEntryByRename.values()].reverse()) {
@@ -23,7 +23,7 @@ async function undoRename({ crowdin, renameEntry, reviewIssuesOfRename, appendJo
     if (stringId === undefined || textBefore === undefined || textAfter === undefined) {
         return { undone: 0, failed: 1 }
     }
-    const undoEntry: Omit<JournalEntry, 'status'> = { kind: 'undo', pieceName: renameEntry.pieceName, fileId: renameEntry.fileId, stringId, textBefore: textAfter, textAfter: textBefore }
+    const undoEntry: Omit<UndoEntry, 'status'> = { kind: 'undo', pieceName: renameEntry.pieceName, fileId: renameEntry.fileId, stringId, textBefore: textAfter, textAfter: textBefore }
     const currentText = await crowdinProjectApi.readStringText({ crowdin, stringId })
     if (currentText === null) {
         appendJournalEntry({ ...undoEntry, status: 'error', message: 'could not read the string' })
@@ -54,7 +54,7 @@ async function undoRename({ crowdin, renameEntry, reviewIssuesOfRename, appendJo
 }
 
 async function restoreApprovalsAndDeleteReviewIssues({ crowdin, renameEntry, reviewIssuesOfRename }: Omit<UndoRenameParams, 'appendJournalEntry'>): Promise<string | null> {
-    const unrestoredTranslationIds = await restoreHumanApprovals({ crowdin, translationIds: renameEntry.translationIdsToReapproveOnUndo ?? [] })
+    const unrestoredTranslationIds = await restoreHumanApprovals({ crowdin, translationIds: renameEntry.translationIdsToReapproveOnUndo })
     const reviewIssueFailure = renameEntry.stringId === undefined ? null : await reviewIssues.deleteOpenedForRename({ crowdin, stringId: renameEntry.stringId, reviewIssuesOfRename })
     const failureMessages = [
         ...(unrestoredTranslationIds.length === 0 ? [] : [`approvals not restored for translations ${unrestoredTranslationIds.join(', ')}`]),
@@ -94,7 +94,7 @@ type UndoRenamesParams = {
 
 type UndoRenameParams = {
     crowdin: CrowdinProjectApi
-    renameEntry: JournalEntry
+    renameEntry: PendingEntry | RenameEntry
     reviewIssuesOfRename: ReviewIssuesOfRename
     appendJournalEntry: AppendJournalEntry
 }

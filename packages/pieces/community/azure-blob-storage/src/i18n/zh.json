@@ -1,4 +1,5 @@
 {
+  "Azure Blob Storage Auth": "Azure Blob Storage 身份验证",
   "Connection String": "连接字符串",
   "You can obtain it from 'Security + networking -> Access Keys' menu.": "您可以从 'Security + network-> 访问密钥' 菜单获取。",
   "Authenticate with Azure Blob Storage using Account Name and Account Key": "使用账户名称和账户密钥通过 Azure Blob 存储验证",

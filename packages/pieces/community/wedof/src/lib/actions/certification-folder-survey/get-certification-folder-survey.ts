@@ -10,8 +10,8 @@ import { HttpMethod, httpClient } from '@activepieces/pieces-common';
     auth: wedofAuth,
     name: 'getCertificationFolderSurvey',
     classification: 'READ',
-    displayName: "Récupération d'une enquête",
-    description: "Permet de récupérer une enquête associée à un dossier de certification",
+    displayName: 'Récupérer une enquête',
+    description: "Récupère l'enquête d'insertion d'un dossier de certification.",
     audience: 'both',
     aiMetadata: {
       description:
@@ -20,8 +20,8 @@ import { HttpMethod, httpClient } from '@activepieces/pieces-common';
     },
     props: {
       certificationFolderExternalId: Property.ShortText({
-        displayName: 'N° de dossier de certification',
-        description: "Sélectionner la propriété {externalId} du dossier de certification",
+        displayName: 'N° du dossier de certification',
+        description: "Numéro externalId du dossier, souvent repris d'une étape précédente.",
         required: true,
       }),
     },

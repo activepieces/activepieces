@@ -8,13 +8,14 @@ export const ImageWithFallback = ({
   fallback,
   className,
   imageClassName,
+  bare = false,
   ...rest
 }: ImageWithFallbackProps) => {
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const hasError = failedSrc !== null && failedSrc === src;
-  const isLoading = !hasError && loadedSrc !== src;
+  const isLoading = !bare && !hasError && loadedSrc !== src;
   const monogram = alt?.trim().charAt(0).toUpperCase();
 
   return (
@@ -49,7 +50,8 @@ export const ImageWithFallback = ({
           onLoad={() => setLoadedSrc(src ?? null)}
           onError={() => setFailedSrc(src ?? null)}
           className={cn(
-            'h-full w-full object-contain transition-opacity duration-500',
+            'h-full w-full object-contain',
+            !bare && 'transition-opacity duration-500',
             isLoading ? 'opacity-0' : 'opacity-100',
             imageClassName,
           )}
@@ -66,5 +68,6 @@ export type ImageWithFallbackProps = Omit<
 > & {
   className?: string;
   imageClassName?: string;
+  bare?: boolean;
   fallback?: React.ReactNode;
 };

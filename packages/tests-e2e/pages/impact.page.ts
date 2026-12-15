@@ -3,7 +3,7 @@ import type { ImpactReport } from '../fixtures/impact';
 import { BasePage } from './base';
 
 export class ImpactPage extends BasePage {
-  url = '/impact?tab=details';
+  url = '/platform/analytics?tab=details';
 
   async refresh(): Promise<ImpactReport> {
     const refreshed = this.page.waitForResponse(isRefresh, { timeout: REFRESH_TIMEOUT_MS });

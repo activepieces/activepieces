@@ -1,14 +1,17 @@
 import { isNil } from '@activepieces/core-utils';
 import {
-  AI_PROVIDER_CAPABILITIES,
+  aiProviderUtils,
+  AI_TOOL_SERVICES,
   AIProviderModelType,
   AiProviderToolConfig,
   AIProviderWithoutSensitiveData,
   AiToolCapability,
   AiToolConfigWithoutSensitiveData,
   AiToolProvider,
+  AiToolServiceConfig,
   CreateAiToolConfigRequest,
   formErrors,
+  isAiToolService,
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
@@ -16,10 +19,10 @@ import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -51,6 +54,7 @@ import {
   aiToolConfigMutations,
 } from '@/features/platform-admin';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import { apiErrors } from '@/lib/api-errors';
 
 import { aiCapabilitySources, AiToolCapabilityInfo } from './catalog';
 
@@ -58,6 +62,7 @@ const formSchema = z.object({
   source: z.string().min(1, formErrors.required),
   apiKey: z.string(),
   modelId: z.string(),
+  baseUrl: z.string(),
 });
 type FormValues = z.infer<typeof formSchema>;
 
@@ -128,9 +133,12 @@ function CapabilityForm({
   const firstEmbeddingModel = (sourceId: string): string => {
     const provider = aiProviders.find((p) => p.id === sourceId);
     return isEmbeddings && !isNil(provider)
-      ? AI_PROVIDER_CAPABILITIES[provider.provider].embeddingModels[0] ?? ''
+      ? aiProviderUtils.embeddingModelIds(provider)[0] ?? ''
       : '';
   };
+  const savedServiceConfig = AiToolServiceConfig.safeParse(
+    existingConfig?.config,
+  );
   const savedKeyProvider = existingConfig?.hasApiKey
     ? existingConfig.provider
     : undefined;
@@ -139,7 +147,23 @@ function CapabilityForm({
       formSchema.superRefine((values, ctx) => {
         const aiSource = aiProviders.some((p) => p.id === values.source);
         const keepsSavedKey = values.source === savedKeyProvider;
-        if (!aiSource && !keepsSavedKey && values.apiKey.length === 0) {
+        const spec = serviceSpecOf(values.source);
+        if (
+          spec?.baseUrl &&
+          !AiToolServiceConfig.safeParse({ baseUrl: values.baseUrl }).success
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['baseUrl'],
+            message: 'Enter a valid URL',
+          });
+        }
+        if (
+          !aiSource &&
+          !spec?.keyOptional &&
+          !keepsSavedKey &&
+          values.apiKey.length === 0
+        ) {
           ctx.addIssue({
             code: 'custom',
             path: ['apiKey'],
@@ -162,19 +186,27 @@ function CapabilityForm({
       modelId:
         (existingChoice.success ? existingChoice.data.modelId : undefined) ??
         firstEmbeddingModel(defaultSource),
+      baseUrl: savedServiceConfig.success
+        ? savedServiceConfig.data.baseUrl
+        : '',
     },
   });
   const source = form.watch('source');
+  const sourceSpec = serviceSpecOf(source);
   const selectedAiProvider = aiProviders.find((p) => p.id === source);
-  const { data: models = [] } = aiProviderQueries.useConfigModels(
+  const {
+    data: models = [],
+    isLoadingError: isModelsError,
+    refetch: refetchModels,
+  } = aiProviderQueries.useConfigModels(
     needsModel && !isEmbeddings ? selectedAiProvider?.id : undefined,
   );
   const modelOptions = isNil(selectedAiProvider)
     ? []
     : isEmbeddings
-    ? AI_PROVIDER_CAPABILITIES[selectedAiProvider.provider].embeddingModels.map(
-        (id) => ({ id, name: id }),
-      )
+    ? aiProviderUtils
+        .embeddingModelIds(selectedAiProvider)
+        .map((id) => ({ id, name: id }))
     : models.filter(
         (model) =>
           model.type === AIProviderModelType.IMAGE &&
@@ -188,16 +220,16 @@ function CapabilityForm({
   const saveCallbacks: SaveCallbacks = {
     onSuccess: () => {
       onSaved();
-      toast.success(t('Saved'));
       onClose();
     },
+    success: { verb: 'saved', name: capabilityInfo.name },
     onError: (error) => {
       form.setError('root.serverError', {
         type: 'manual',
-        message:
-          error.response?.data?.params?.message ??
-          error.response?.data?.message ??
+        message: apiErrors.userFacingMessage(
+          error,
           t('Failed to save. Please check the API key and try again.'),
+        ),
       });
     },
   };
@@ -216,6 +248,7 @@ function CapabilityForm({
     form.clearErrors('root.serverError');
     const reusesSavedKey =
       !isNil(existingConfig) &&
+      !sourceSpec?.baseUrl &&
       values.source === savedKeyProvider &&
       values.apiKey.length === 0;
     if (reusesSavedKey) {
@@ -226,7 +259,12 @@ function CapabilityForm({
       ? {
           capability: capabilityInfo.capability,
           provider: z.enum(AiToolProvider).parse(values.source),
-          auth: { apiKey: values.apiKey },
+          ...(values.apiKey.length > 0
+            ? { auth: { apiKey: values.apiKey } }
+            : {}),
+          ...(sourceSpec?.baseUrl
+            ? { config: { baseUrl: values.baseUrl } }
+            : {}),
           enabled: true,
         }
       : {
@@ -273,10 +311,11 @@ function CapabilityForm({
                     onValueChange={(value) => {
                       field.onChange(value);
                       form.setValue('modelId', firstEmbeddingModel(value));
+                      form.setValue('apiKey', '');
                     }}
                   >
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="ai-capability-source">
                         <SelectValue />
                       </SelectTrigger>
                     </FormControl>
@@ -308,9 +347,13 @@ function CapabilityForm({
                   <FormLabel>
                     {isEmbeddings ? t('Embedding model') : t('Image model')}
                   </FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select
+                    key={source}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  >
                     <FormControl>
-                      <SelectTrigger>
+                      <SelectTrigger data-testid="ai-capability-model">
                         <SelectValue placeholder={t('Choose a model')}>
                           {selectedModel && (
                             <span className="flex min-w-0 items-baseline gap-2">
@@ -328,6 +371,14 @@ function CapabilityForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      {isModelsError && (
+                        <DataFetchErrorState
+                          variant="inline"
+                          entity={t('models')}
+                          onRetry={refetchModels}
+                          className="justify-between px-2"
+                        />
+                      )}
                       {modelOptions.map((model) => (
                         <SelectItem key={model.id} value={model.id}>
                           <span className="flex flex-col">
@@ -351,7 +402,7 @@ function CapabilityForm({
           {isEmbeddings && sourceCount > 0 && (
             <p className="text-xs text-gray-11">
               {t(
-                'Files already in knowledge bases keep their old vectors. Re-upload them to search with the new key or model.',
+                'Files already in knowledge bases are re-indexed with the new key or model in the background.',
               )}
             </p>
           )}
@@ -360,7 +411,7 @@ function CapabilityForm({
             <div className="flex flex-col items-start gap-2">
               <p className="text-sm text-gray-11">
                 {t(
-                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure or OpenRouter.',
+                  'Add a key that serves all projects and supports embeddings, such as OpenAI, Google, Azure, OpenRouter, or a LiteLLM or OpenAI-compatible key with an embedding model.',
                 )}
               </p>
               <Button asChild variant="outline" size="sm">
@@ -369,18 +420,44 @@ function CapabilityForm({
             </div>
           )}
 
+          {sourceSpec?.baseUrl && (
+            <FormField
+              control={form.control}
+              name="baseUrl"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Base URL')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      autoComplete="off"
+                      placeholder="http://searxng.internal:8080"
+                      data-testid="ai-capability-base-url"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
           {!selectedAiProvider && sourceCount > 0 && (
             <FormField
               control={form.control}
               name="apiKey"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{t('API Key')}</FormLabel>
+                  <FormLabel>
+                    {sourceSpec?.keyOptional
+                      ? t('API Key (optional)')
+                      : t('API Key')}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       type="password"
                       autoComplete="off"
+                      data-testid="ai-capability-api-key"
                       placeholder={
                         source === savedKeyProvider
                           ? t('Enter a new key to replace the saved one')
@@ -396,9 +473,13 @@ function CapabilityForm({
                       className="inline-flex items-center gap-1 text-xs text-gray-11 hover:underline"
                       {...adminControl(AdminControl.AI_API_KEY_LINK)}
                     >
-                      {t('Get a {provider} API key', {
-                        provider: selectedProvider.name,
-                      })}
+                      {sourceSpec?.keyOptional
+                        ? t('How to set up {provider}', {
+                            provider: selectedProvider.name,
+                          })
+                        : t('Get a {provider} API key', {
+                            provider: selectedProvider.name,
+                          })}
                       <ExternalLink className="size-3" />
                     </a>
                   )}
@@ -409,7 +490,10 @@ function CapabilityForm({
           )}
 
           {form.formState.errors.root?.serverError && (
-            <p className="text-sm text-danger-11">
+            <p
+              className="text-sm text-danger-11"
+              data-testid="ai-capability-error"
+            >
               {form.formState.errors.root.serverError.message}
             </p>
           )}
@@ -425,9 +509,13 @@ function CapabilityForm({
             </Button>
             <Button
               type="submit"
-              disabled={sourceCount === 0}
+              disabled={
+                sourceCount === 0 ||
+                (!isNil(selectedAiProvider) && needsModel && isModelsError)
+              }
               loading={saving}
               {...adminControl(AdminControl.AI_CAPABILITY_SUBMIT)}
+              data-testid="ai-capability-submit"
             >
               {t('Save')}
             </Button>
@@ -436,6 +524,10 @@ function CapabilityForm({
       </Form>
     </DialogContent>
   );
+}
+
+function serviceSpecOf(source: string) {
+  return isAiToolService(source) ? AI_TOOL_SERVICES[source] : undefined;
 }
 
 function pickDefaultSource({

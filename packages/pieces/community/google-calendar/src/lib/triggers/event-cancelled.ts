@@ -21,6 +21,7 @@ import {
 import { GoogleCalendarEvent } from '../common/types';
 import { eventScan, ListedEvent } from '../common/event-scan';
 import { eventOutputSchema } from '../output-schemas';
+import { calendarIdUtils } from '../common/calendar-id';
 
 const CHECKPOINT_STORE_KEY = 'event_cancelled_checkpoint';
 const PINNED_STORE_KEY = 'event_cancelled_pinned';
@@ -359,9 +360,7 @@ async function fetchPinnedEvent({
   const response = await tryCatch(async () =>
     httpClient.sendRequest<CancelledEvent>({
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-        calendarId
-      )}/events/${encodeURIComponent(eventId)}`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/${encodeURIComponent(eventId)}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: await getAccessToken(auth),

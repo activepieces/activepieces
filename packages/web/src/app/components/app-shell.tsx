@@ -123,6 +123,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
       ? projectId
       : null;
   const pageRef = usePageScrollReset();
+  const shellRef = useRef<HTMLDivElement>(null);
 
   if (handle.chat === 'full' && !chatOn) {
     return <Navigate to="/" replace />;
@@ -135,6 +136,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   return (
     <GlobalSearchProvider>
       <div
+        ref={shellRef}
         className={cn(
           'flex h-full w-full overflow-hidden',
           !embedded && 'max-md:h-svh max-md:flex-col',
@@ -188,7 +190,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                       })
                     }
                   >
-                    <ChatPanel />
+                    <ChatPanel pageRootRef={shellRef} />
                   </ErrorBoundary>
                 )}
                 <ChatContentColumn>

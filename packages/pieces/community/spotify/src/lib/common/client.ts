@@ -929,4 +929,9 @@ export class SpotifyWebApi {
   }
 }
 
+export const spotifyTransport = {
+  apiUrl: BASE_URL,
+  getDispatcher: verifiedTls,
+};
+
 export type SavedItemType = 'albums' | 'shows' | 'episodes';

@@ -1,4 +1,4 @@
-import { CrowdinError, ProjectsGroups, ResponseList, SourceFiles, SourceStrings, StringComments, StringTranslations } from '@crowdin/crowdin-api-client'
+import { CrowdinError, ProjectsGroups, ResponseList, SourceFiles, SourceStrings, StringComments, StringTranslations, Translations } from '@crowdin/crowdin-api-client'
 import { crowdinHttpClient, SendRequest, WaitBeforeRetry } from './crowdin-http-client'
 import { IdentifierAndText } from './rename-journal'
 
@@ -12,6 +12,7 @@ function create({ token, projectId, sendRequest, waitBeforeRetry }: CreateCrowdi
         sourceStringsApi: new SourceStrings(credentials, config),
         stringTranslationsApi: new StringTranslations(credentials, config),
         stringCommentsApi: new StringComments(credentials, config),
+        translationsApi: new Translations(credentials, config),
     }
 }
 
@@ -50,7 +51,7 @@ function shortErrorMessageOf({ error }: { error: unknown }): string {
 
 const MAX_ERROR_MESSAGE_LENGTH = 300
 
-export const crowdinProjectApi = { create, resourcesOf, readStringText, deleteUnlessAlreadyGone, shortErrorMessageOf }
+export const crowdinProjectApi = { create, resourcesOf, readStringText, deleteUnlessAlreadyGone, isNotFoundError, shortErrorMessageOf }
 
 export type CrowdinProjectApi = {
     projectId: number
@@ -59,6 +60,7 @@ export type CrowdinProjectApi = {
     sourceStringsApi: SourceStrings
     stringTranslationsApi: StringTranslations
     stringCommentsApi: StringComments
+    translationsApi: Translations
 }
 
 export type DeletionOutcome = { ok: true } | { ok: false, message: string }

@@ -219,8 +219,11 @@ function VariablesPage() {
                 message={t(
                   'This permanently deletes the selected variables. Flows that reference them will fail at runtime.',
                 )}
-                entityName={t('variable')}
+                entityName={t('variableCount', {
+                  count: selectedRows.length,
+                })}
                 buttonText={t('Delete')}
+                successVerb="deleted"
                 isDanger
                 showToast
                 open={showBulkDeleteDialog}
@@ -239,7 +242,7 @@ function VariablesPage() {
                   onClick={() => setShowBulkDeleteDialog(true)}
                 >
                   <Trash2 className="h-4 w-4 mr-1" />
-                  {t('Delete')} ({selectedRows.length})
+                  {t('Delete')}
                 </Button>
               </ConfirmationDeleteDialog>
             )}
@@ -307,6 +310,7 @@ function VariablesPage() {
           'This permanently deletes the variable. Flows that reference it will fail at runtime.',
         )}
         entityName={deleting?.name ?? ''}
+        successVerb="deleted"
         isDanger
         showToast
         open={!!deleting}

@@ -15,8 +15,22 @@ const BatchChildContextStrip = () => {
     state.run,
     state.flowVersion,
   ]);
-  if (isNil(run) || isNil(run.parentRunId) || isNil(run.dispatchIndex)) {
+  if (isNil(run) || isNil(run.parentRunId)) {
     return <></>;
+  }
+  const parentRunPath = authenticationSession.appendProjectRoutePrefix(
+    `/runs/${run.parentRunId}`,
+  );
+  if (isNil(run.dispatchIndex)) {
+    return (
+      <div className="flex min-w-0 items-center gap-2 px-1 pb-2 text-xs text-gray-11">
+        <CornerLeftUp className="size-3.5 shrink-0" />
+        <span className="shrink-0">{t('Called by run')}</span>
+        <Link className="truncate text-accent-11 underline" to={parentRunPath}>
+          {`#${run.parentRunId.slice(-6)}`}
+        </Link>
+      </div>
+    );
   }
   const batchStepDisplayName =
     Object.keys(run.steps ?? {})
@@ -41,12 +55,7 @@ const BatchChildContextStrip = () => {
             })}
       </span>
       <TextWithTooltip tooltipMessage={parentRunLabel}>
-        <Link
-          className="truncate text-accent-11 underline"
-          to={authenticationSession.appendProjectRoutePrefix(
-            `/runs/${run.parentRunId}`,
-          )}
-        >
+        <Link className="truncate text-accent-11 underline" to={parentRunPath}>
           {parentRunLabel}
         </Link>
       </TextWithTooltip>

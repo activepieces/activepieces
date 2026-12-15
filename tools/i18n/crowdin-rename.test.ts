@@ -72,6 +72,12 @@ describe('crowdinRename.commandOf', () => {
         expect(command).toEqual({ kind: 'undo', undoJournalFile: 'run.jsonl', journalFile: 'undo.jsonl' })
     })
 
+    it('finishes the renames after the sync from the rename journal and writes its own journal', () => {
+        const command = crowdinRename.commandOf({ commandLineArguments: ['--after-sync', 'run.jsonl', '--journal', 'after-sync.jsonl'] })
+
+        expect(command).toEqual({ kind: 'after-sync', renameJournalFile: 'run.jsonl', journalFile: 'after-sync.jsonl' })
+    })
+
     it('writes the journal to a default file when none is given', () => {
         const command = crowdinRename.commandOf({ commandLineArguments: ['--previous', 'old-dir', '--current', 'new-dir'] })
 
@@ -91,5 +97,14 @@ describe('crowdinRename.renameExitCodeOf', () => {
         expect(crowdinRename.renameExitCodeOf({ totals: { ...noRenames, failed: 2 } })).toBe(1)
         expect(crowdinRename.renameExitCodeOf({ totals: { ...noRenames, failed: 1, renamed: 3, crowdinWrites: 3 } })).toBe(0)
         expect(crowdinRename.renameExitCodeOf({ totals: noRenames })).toBe(0)
+    })
+})
+
+describe('crowdinRename.afterSyncExitCodeOf', () => {
+    it('passes when pre-translations are still running and fails only when something failed', () => {
+        const nothingFailed = { restored: 0, keptBySync: 0, notSynced: 0, preTranslated: 0, stillRunning: 2, failed: 0 }
+
+        expect(crowdinRename.afterSyncExitCodeOf({ totals: nothingFailed })).toBe(0)
+        expect(crowdinRename.afterSyncExitCodeOf({ totals: { ...nothingFailed, failed: 1 } })).toBe(1)
     })
 })

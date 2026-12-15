@@ -13,6 +13,7 @@ import {
 import { googleCalendarAuth, getAccessToken } from '../auth';
 import { googleCalendarCommon } from './index';
 import { GoogleCalendarEvent } from './types';
+import { calendarIdUtils } from './calendar-id';
 
 const PAGE_SIZE = '2500';
 const LEGACY_LAST_POLL_STORE_KEY = 'lastPoll';
@@ -512,7 +513,7 @@ function buildListRequest({
   updatedMinMs: number;
   pageToken: string | undefined;
 }): HttpRequest {
-  let url = `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`;
+  let url = `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`;
   if (eventTypes && eventTypes.length > 0) {
     url += `?${eventTypes
       .map((type) => `eventTypes=${encodeURIComponent(type)}`)

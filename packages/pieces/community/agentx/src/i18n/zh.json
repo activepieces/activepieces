@@ -1,4 +1,5 @@
 {
+  "AgentX API Key": "AgentX API 密钥",
   "**Enter your AgentX API Key**\n---\n### How to obtain your API key\n1. Visit [AgentX](https://www.agentx.so/) and log in.\n2. Click on your avatar (bottom-left corner).\n3. Copy your API Key from the popup window.\n4. Paste it here.\n\n": "**输入您的 AgentX API 密钥**\n---\n### 如何获取您的 API 密钥\n1. 访问 [AgentX](https://www.agentx.so/) 并登录。\n2. 点击您的头像（左下角）。\n3. 从弹出窗口中复制您的 API Key。\n4. 粘贴到此处。\n\n",
   "Create Conversation With Single Agent": "用单个代理创建对话",
   "Send Message to Existing Conversation": "发送消息到现有对话",

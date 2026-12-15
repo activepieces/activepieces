@@ -6,7 +6,7 @@ import type { EventDestination } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   eventDestinationsCollection,
@@ -80,6 +80,8 @@ function destinationRequests(): unknown[] {
     .map((call) => call[1]);
 }
 
+beforeEach(() => eventDestinationsCollection.cleanup());
+
 describe('eventDestinationsCollection', () => {
   afterEach(() => {
     vi.mocked(api.get).mockReset();
@@ -116,14 +118,30 @@ describe('eventDestinationsCollection', () => {
     );
 
     await act(() => eventDestinationsCollectionUtils.refetch());
-    expect(result.current.isError).toBe(true);
+    expect(result.current.isLoadingError).toBe(true);
     expect(destinationRequests()).toHaveLength(1);
 
     vi.mocked(api.get).mockResolvedValue(
       makePage([makeDestination({ id: 'd4' })], null),
     );
     await act(() => eventDestinationsCollectionUtils.refetch());
-    expect(result.current.isError).toBe(false);
+    expect(result.current.isLoadingError).toBe(false);
+  });
+
+  it('keeps the loaded list when a later reload fails', async () => {
+    vi.mocked(api.get).mockResolvedValue(
+      makePage([makeDestination({ id: 'd5' })], null),
+    );
+    const { result } = renderHook(() =>
+      eventDestinationsCollectionUtils.useAll(true),
+    );
+    await act(() => eventDestinationsCollectionUtils.refetch());
+
+    vi.mocked(api.get).mockRejectedValue(new Error('network down'));
+    await act(() => eventDestinationsCollectionUtils.refetch());
+
+    expect(result.current.isLoadingError).toBe(false);
+    expect(result.current.data.map((row) => row.id)).toEqual(['d5']);
   });
 
   it('sends only the changed field when a destination is toggled', async () => {
@@ -208,7 +226,7 @@ describe('eventDestinationsCollectionUtils.useSaveEventDestination', () => {
   it('reloads the list instead of patching it when a destination is created after a failed load', async () => {
     const { result } = renderListWithSave();
     await failNextLoad();
-    expect(result.current.all.isError).toBe(true);
+    expect(result.current.all.isLoadingError).toBe(true);
     vi.mocked(api.post).mockResolvedValue(makeDestination({ id: 'c2' }));
     vi.mocked(api.get).mockResolvedValue(
       makePage(
@@ -219,7 +237,7 @@ describe('eventDestinationsCollectionUtils.useSaveEventDestination', () => {
 
     await act(() => result.current.save.mutateAsync(CREATE_PARAMS));
 
-    expect(result.current.all.isError).toBe(false);
+    expect(result.current.all.isLoadingError).toBe(false);
     expect(result.current.all.data.map((row) => row.id).sort()).toEqual([
       'c1',
       'c2',
@@ -233,7 +251,7 @@ describe('eventDestinationsCollectionUtils.useSaveEventDestination', () => {
 
     await act(() => result.current.save.mutateAsync(CREATE_PARAMS));
 
-    expect(result.current.all.isError).toBe(true);
+    expect(result.current.all.isLoadingError).toBe(true);
     expect(result.current.all.data.map((row) => row.id)).not.toContain('c3');
   });
 

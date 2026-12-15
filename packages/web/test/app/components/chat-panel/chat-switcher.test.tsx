@@ -248,7 +248,7 @@ describe('ChatSwitcher', () => {
     expect(screen.getByText('Recent')).toBeTruthy();
     expect(option('Chat 1').getAttribute('aria-current')).toBe('true');
     expect(option('Chat 2').getAttribute('aria-current')).toBeNull();
-    const marks = within(switcher()).getAllByText('Waiting for your input');
+    const marks = within(switcher()).getAllByText('Needs you');
     expect(marks).toHaveLength(1);
     expect(option('Chat 3').contains(marks[0])).toBe(true);
   });

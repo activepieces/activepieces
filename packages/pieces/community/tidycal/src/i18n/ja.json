@@ -1,6 +1,6 @@
 {
   "Streamline your scheduling": "スケジュールを合理化する",
-  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.",
+  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "個人アクセストークンを作成するには:\n1. TidyCal で、Integrations の下にある [Manage API keys](https://tidycal.com/integrations/advanced) を開きます。\n2. **Personal tokens** タブで、**Create token** をクリックし、名前を入力して **Create** をクリックします。\n3. 今すぐトークンをコピーします: TidyCal では一度しか表示されません。\n\nAPI アクセスには有料の TidyCal プランが必要です。",
   "Custom API Call": "カスタムAPI通話",
   "Make a custom API call to a specific endpoint": "特定のエンドポイントへのカスタム API コールを実行します。",
   "Method": "方法",
@@ -29,11 +29,11 @@
   "Booking Canceled": "予約がキャンセルされました",
   "New Booking": "新規予約",
   "New Contact": "新しい連絡先",
-  "Triggers when a booking is canceled": "Triggers when a booking is canceled",
+  "Triggers when a booking is canceled": "予約がキャンセルされたときにトリガーします",
   "Triggers when a new booking is created": "新しい予約が作成されたときに発生する",
   "Triggers when a new contact is created": "新しい連絡先が作成されたときにトリガーします",
   "Markdown": "Markdown",
-  "Checks TidyCal periodically and runs once for each canceled booking.": "Checks TidyCal periodically and runs once for each canceled booking.",
-  "Checks TidyCal periodically and runs once for each new booking.": "Checks TidyCal periodically and runs once for each new booking.",
-  "Checks TidyCal periodically and runs once for each new contact.": "Checks TidyCal periodically and runs once for each new contact."
+  "Checks TidyCal periodically and runs once for each canceled booking.": "TidyCal を定期的に確認し、キャンセルされた予約ごとに 1 回実行します。",
+  "Checks TidyCal periodically and runs once for each new booking.": "TidyCal を定期的に確認し、新しい予約ごとに 1 回実行します。",
+  "Checks TidyCal periodically and runs once for each new contact.": "TidyCal を定期的に確認し、新しい連絡先ごとに 1 回実行します。"
 }

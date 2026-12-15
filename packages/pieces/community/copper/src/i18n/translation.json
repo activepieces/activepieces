@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Email Address": "Email Address",
   "API Key": "API Key",
   "Email Address of the Token Owner": "Email Address of the Token Owner",
@@ -261,6 +262,10 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Category (e.g., work, personal)": "Category (e.g., work, personal)",
+  "Number": "Number",
+  "Category (e.g., mobile, work, personal)": "Category (e.g., mobile, work, personal)",
+  "Tag": "Tag",
   "Request": "Request",
   "Data to send": "Data to send",
   "New Activity": "New Activity",

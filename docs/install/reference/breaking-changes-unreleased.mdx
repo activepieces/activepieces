@@ -7,3 +7,48 @@ hidden: true
 Entries here move to [Breaking Changes](/install/reference/breaking-changes) automatically when the release that contains them is tagged. Add new entries at the top, right under the heading below.
 
 ## What has changed?
+
+#### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
+
+LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.
+
+#### What you need to do
+
+- If piece sync is off (`AP_PIECES_SYNC_MODE=NONE`) or the instance has no internet access, install `@activepieces/piece-linkedin@0.6.7` before upgrading. Otherwise flows with a LinkedIn step are turned off on their next run and must be re-enabled after you install it.
+- If a **Custom API Call** step sets the `LinkedIn-Version: 202511` header itself, change it to `202611`.
+
+#### Denser.ai — Process Input Text is no longer an AI agent tool
+- **Piece:** `@activepieces/piece-denser-ai` 0.2.0
+- **Change:** **Process input text** is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action instead.
+- **Impact:** Agents that had Process input text as a tool lose it after upgrading; add Ask Chatbot to the agent. Existing flow steps keep their saved inputs, with these differences: vendor errors that Denser.ai returns with HTTP 200 (chatbot or conversation not found, quota exceeded) and a reply that is not a JSON object now fail the step instead of succeeding, so a flow that branched on the returned status code stops at this step; a model value saved with extra spaces is now sent trimmed; a new step no longer picks a model, so it uses the chatbot's own model; the connection's API key and chatbot ID are sent trimmed; empty optional fields are no longer sent; a query that takes longer than 120 seconds now fails with a timeout error; and failed requests show a clearer error message instead of "Unexpected error: …".
+
+#### Tables 0.7.0: values that used to be saved silently or dropped now fail the step
+Create Record(s), Update Record and Find Records now check values against the table's columns before saving or searching. Steps that relied on the old behaviour now fail with a message that says what to fix:
+- **Unknown columns:** a key in Records as JSON, or a saved form or filter value, for a column that no longer exists (or was deleted and recreated) fails instead of being dropped. Re-select the column in the step, or fix the JSON key to match the column name.
+- **Number columns:** blank text, `Infinity`, `NaN`, and hex, binary or octal text such as `0x10` are rejected. Send a plain decimal number.
+- **Find Records number filters:** the filter value is sent as a plain number (`5.50` is sent as `5.5`, `007` as `7`). Cells saved as text with extra zeros by Records as JSON in 0.6.x (for example `5.50`) no longer match an equals filter for that number. Re-save those cells, or filter with greater/less than.
+- **Date columns:** only ISO 8601 dates are accepted (for example `2024-12-31` or `2024-12-31T09:00:00Z`). Dates such as `31/12/2024`, `12/31/2024` or `2024-02-30` are rejected. Format the date as ISO 8601 first.
+- **Single Select columns:** a value that is not one of the column's options is rejected. Use one of the options, or add the option to the column.
+- **Records as JSON:** when the JSON holds at least one object row, a row that is not an object fails; `null` and empty rows are skipped, and nothing is saved when no row has a value.
+- **Delete Record(s):** an empty list of Record IDs now fails instead of reporting success. When none of the IDs exist (for example they were already deleted), the step no longer fails; they are listed under `notFound`, next to `deleted`.
+- **Get Record:** a record that belongs to a different table than the one selected is reported as not found.
+- **Agents and MCP:** leaving out Table no longer falls back to the newest table in any Tables action (Clear Table, Delete Table and Download Table included); the call fails and asks for a table.
+
+#### Google Calendar 0.15.0: deleted events, unreadable calendars, long event lists and guest invitations behave differently
+- **Add Attendees** has a new Send Notifications setting, like Create Event. It defaults to All guests, so Google guests now get an invitation email too (before, Google applied its own default and emailed only guests outside Google Calendar). Set it to External guests only to keep the old emails, or No one to send none.
+- **Import Event** Start and End are plain text now. A date-time with no offset needs the Time Zone field, or the step fails; add an offset (for example `+02:00`) or set Time Zone.
+- **Get Event by ID** (and the agent's Get Event tool) now fails with "Event … was deleted" for a cancelled event instead of returning it as found. Add an error path, or set the step to continue on failure, if your flow handled deleted events from the output.
+- **Find Busy/Free Periods** (and the agent's Find Busy Periods tool) now fails and names each calendar it cannot read, instead of showing that calendar as free. Share the calendar with the connected account, or remove it from the step.
+- **Get Events** now returns every event in the range up to 5,000 events, instead of stopping at 250 (the agent's List Events tool keeps a 250-event limit). It also stops early when the result passes about 10 MB or after about 60 seconds. Whenever it stops early, it sets `truncated: true` and returns the next page token. Flows that loop over the output may now process more items; narrow the date range if needed.
+- **Find Free Time Slots** now treats working hours whose end is earlier than their start (for example 22 to 6) as one window across midnight. Before, those hours were ignored and the whole day could be returned.
+- **Find Free Time Slots** now fails when Working Hours Start and End are the same hour, or when a set value is not a whole hour from 0 to 24. Before, equal working hours were ignored and the whole window was returned.
+- **New Event** and **New Event Matching Search** now also match the search text against the plain text of HTML descriptions, so they can fire for events they missed before.
+
+#### Clockodo 0.3.0: 21 actions are no longer available to AI agents, customer colors and update checkboxes changed
+Create/Get/Update/Delete Customer, Create/Get/Update/Delete Project, Get/Update/Delete Service, Create/Get/Update/Delete User, Get Team, Create/Update Entry, Create/Update Absence and Get Absences are now shown only in the flow builder. AI agents and MCP clients get new AI versions of each (for example the agent's Create Entry tool) that take IDs as text, dates in ISO 8601 and named options instead of dropdowns. Flows keep working unchanged. The piece now calls Clockodo's current API versions (the legacy endpoints were removed on 2026-05-01), and delete actions return `{ success, id }`.
+Customer **Color** now sends Clockodo's color index 1–9 (Clockodo no longer accepts RGB values). Steps saved with one of the listed colors keep working; any other numeric color value is rejected.
+Update Project, Update User, Update Customer, Update Service and Update Absence: an unticked checkbox no longer overwrites the saved value with "no"; use the new "… Status" dropdown to set a value to no. Update Project with only a new Budget amount keeps the stored hours/money and soft/hard type; use Budget in Hours Status or Soft Budget Status to change it. Update Project's **Completed** uses Clockodo's complete endpoint (needs at least one billable entry), and unticked no longer reopens a project; set the new **Completed Status** to No to reopen it.
+Get Customers and Get Projects with **Active Filter** unticked now list active and inactive records (before: only inactive ones); set the new **Active Filter Status** to No to list only inactive ones. Get Entries with **Billable** unticked no longer filters to non-billable entries; choose Billable Status = Not billable for that.
+Create Customer, Create Project and Create User send an unticked Billable or permission checkbox as Clockodo's default instead of "no", and Create Absence leaves an unticked Half Days to Clockodo. Update Entry with no field set (including a mapped value that resolved to empty or a date the engine could not read) now fails with "Nothing to update" instead of sending an empty update.
+Create/Update User **Role** accepts only worker or owner; saved steps with teamleader now fail with a clear message (Clockodo already rejected that value).
+Update Project **Billed Amount** is no longer sent: Clockodo's v4 project update has no billed amount (it is set only through the setBilled route, which Billing Complete calls without an amount).

@@ -4,6 +4,7 @@ import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { Error, Success } from '@/features/billing';
+import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { shellHandles } from '@/lib/shell-handle';
 
 import { PlatformAdminGuard } from '../guards/platform-admin-guard';
@@ -17,6 +18,7 @@ import {
 import { useAdminControlClicks } from './platform/use-admin-control-clicks';
 import { useAdminPageViewed } from './platform/use-admin-page-viewed';
 
+const AnalyticsPage = lazyWithRetry(() => import('./impact'), 'analytics');
 const SettingsBilling = React.lazy(() =>
   import('./platform/billing').then((m) => ({ default: m.BillingPlanTab })),
 );
@@ -388,6 +390,18 @@ export const platformRoutes = [
     ),
   },
   {
+    path: '/platform/analytics',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Analytics">
+          <SuspenseWrapper>
+            <AnalyticsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
     path: '/platform/usage',
     element: (
       <PlatformAdminGuard>
@@ -661,6 +675,7 @@ export const platformRoutes = [
     '/platform/setup/*',
     '/platform/security/*',
     '/platform/infrastructure/*',
+    '/impact',
   ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
 ].map((route) => ({ ...route, handle: shellHandles.platform }));
 

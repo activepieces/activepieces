@@ -76,6 +76,13 @@ test.describe('MCP server', { tag: '@feature:mcp' }, () => {
     await expect.poll(() => toolNames(client)).toEqual(expect.arrayContaining(DELETE_TOOLS));
   });
 
+  test('the Tools tab lists the piece actions MCP clients can call', async ({ page }) => {
+    const mcpPage = new McpServerPage(page);
+
+    expect(await mcpPage.visitToolsAndReadPiecesAudience()).toBe('ai');
+    expect(await mcpPage.searchPiecesAndReadAudience('store')).toBe('ai');
+  });
+
   test('the Connections tab shows its empty state and its error state', async ({ page, listResponse }) => {
     const mcpPage = new McpServerPage(page);
     const restoreGrants = await listResponse.empty({ resource: 'mcp-oauth/grants' });

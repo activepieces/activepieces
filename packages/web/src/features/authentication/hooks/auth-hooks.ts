@@ -89,10 +89,17 @@ export const authMutations = {
       onError,
     });
   },
-  useSendOtpEmail: ({ onSuccess }: { onSuccess?: () => void }) => {
+  useSendOtpEmail: ({
+    onSuccess,
+    onError,
+  }: {
+    onSuccess?: () => void;
+    onError?: (error: HttpError) => void;
+  }) => {
     return useMutation<void, HttpError, CreateOtpRequestBody>({
       mutationFn: authenticationApi.sendOtpEmail,
       onSuccess,
+      onError,
     });
   },
   useResetPassword: ({

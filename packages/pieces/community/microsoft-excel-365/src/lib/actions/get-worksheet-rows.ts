@@ -6,7 +6,7 @@ import {
 	Property,
 } from '@activepieces/pieces-framework';
 import { commonProps } from '../common/props';
-import { getDrivePath } from '../common/helpers';
+import { createRowKeyer, getDrivePath } from '../common/helpers';
 import { excelAuth } from '../auth';
 import { getHeaders } from '../common/helpers';
 import { FilterOperator, filterOperatorLabels } from '../common/constants';
@@ -24,10 +24,33 @@ dayjs.extend(isSameOrBefore);
 		auth: excelAuth,
 		name: 'get_worksheet_rows',
 		classification: 'SEARCH',
-		description: 'Retrieve rows from a worksheet',
+		description: 'Retrieve rows from a worksheet, optionally filtered.',
 		audience: 'both',
 		aiMetadata: { description: 'Read rows from a worksheet — either a specific A1-notation range or the entire used range — with optional header-row keying and column filters (text/number/date comparisons, in-list, exists). Use for general worksheet reads; for a defined Excel table use Get Table Rows, or Get Cells in Range for a fixed block. Read-only and idempotent.', idempotent: true },
 		displayName: 'Get Worksheet Rows',
+		propertyGroups: [
+			{
+				key: 'workbook',
+				display: 'section',
+				label: 'Workbook',
+				icon: 'file',
+				props: ['storageSource', 'siteId', 'documentId', 'workbookId', 'worksheetId'],
+			},
+			{
+				key: 'rows',
+				display: 'section',
+				label: 'Rows',
+				icon: 'markdown',
+				props: ['range', 'headerRow', 'firstDataRow'],
+			},
+			{
+				key: 'filter',
+				display: 'section',
+				label: 'Filter',
+				icon: 'filter',
+				props: ['useFilter'],
+			},
+		],
 		props: {
 			storageSource: commonProps.storageSource,
 			siteId: commonProps.siteId,
@@ -36,27 +59,31 @@ dayjs.extend(isSameOrBefore);
 			worksheetId: commonProps.worksheetId,
 		range: Property.ShortText({
 			displayName: 'Range',
-			description: 'Range of the rows to retrieve (e.g., A2:B2)',
+			description: 'Cells in A1 notation. Empty reads every used cell.',
+			placeholder: 'A1:C10',
 			required: false,
 		}),
 		headerRow: Property.Number({
 			displayName: 'Header Row',
-			description: 'Row number of the header',
+			description: 'Counted from the first row read. Its values become keys.',
 			required: false,
+			width: 'half',
 		}),
 		firstDataRow: Property.Number({
 			displayName: 'First Data Row',
-			description: 'Row number of the first data row',
+			description: 'Counted from the first row read. Empty starts there.',
 			required: false,
+			width: 'half',
 		}),
 		useFilter: Property.Checkbox({
-			displayName: 'Use Filters ?',
-			description: 'Enables the column wise filter.',
+			displayName: 'Filter Rows',
+			description: 'Return only rows that match every condition.',
 			required: false,
 			defaultValue: false,
+			reveals: ['filterList'],
 		}),
 		filterList: Property.DynamicProperties({
-			displayName: 'Filter',
+			displayName: 'Conditions',
 			refreshers: ['workbookId', 'worksheetId', 'useFilter', 'storageSource', 'siteId', 'documentId'],
 			required: false,
 			auth: excelAuth,
@@ -70,17 +97,17 @@ dayjs.extend(isSameOrBefore);
 				const fields: DynamicPropsValue = {};
 				const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 
-				const firstRow = await getHeaders(
-					auth['access_token'],
+				const { headers: firstRow } = await getHeaders({
+					accessToken: auth['access_token'],
 					drivePath,
-					workbookId as unknown as string,
-					worksheetId as unknown as string,
-					cloud
-				);
+					workbookId: String(workbookId),
+					worksheetId: String(worksheetId),
+					cloud,
+				});
 
 				const filterColumnOptions: DropdownOption<number>[] = firstRow.map(
-					(header:string, index:number) => ({
-						label: header as string,
+					(header, index) => ({
+						label: String(header),
 						value: index,
 					})
 				);
@@ -114,6 +141,7 @@ dayjs.extend(isSameOrBefore);
 						}),
 						filterValue: Property.ShortText({
 							displayName: 'Filter Value',
+							description: 'For In List and Not in List, separate items with commas or give a JSON array.',
 							required: false,
 						}),
 					},
@@ -156,28 +184,37 @@ dayjs.extend(isSameOrBefore);
 
 		const rows = response.text as any[][];
 		if (!rows || rows.length === 0) return [];
+		const rawRows: unknown[][] = response.values ?? rows;
 
 		const filters = (filterConfig['filter'] as ColumnFilter[]) ?? [];
 		const hasFilters = shouldApplyFilter && filters.length > 0;
+		const columnOffset = hasFilters
+			? (
+					await getHeaders({
+						accessToken: auth.access_token,
+						drivePath,
+						workbookId,
+						worksheetId,
+						cloud,
+					})
+			  ).startColumnIndex - (response.columnIndex ?? 0)
+			: 0;
 
 		const headerIdx = headerRow ? headerRow - 1 : -1;
-		const dataStartIdx = firstDataRow ? firstDataRow - 1 : 0;
+		const dataStartIdx = firstDataRow ? firstDataRow - 1 : headerIdx + 1;
 		const headers = headerIdx >= 0 ? rows[headerIdx] : null;
+		const keyRow = headers ? createRowKeyer({ headers, startColumnIndex: response.columnIndex ?? 0 }) : null;
 
 		const result = [];
 
 		for (let i = dataStartIdx; i < rows.length; i++) {
 			const row = rows[i];
 
-			if (hasFilters && !evaluateFilters(filters, row)) {
+			if (hasFilters && !evaluateFilters({ filters, row, rawRow: rawRows[i] ?? [], columnOffset })) {
 				continue;
 			}
-			if (headers) {
-				const obj: { [key: string]: any } = {};
-				for (let j = 0; j < headers.length; j++) {
-					obj[String(headers[j])] = row[j];
-				}
-				result.push(obj);
+			if (keyRow) {
+				result.push(keyRow(row));
 			} else {
 				result.push(row);
 			}
@@ -193,7 +230,17 @@ type ColumnFilter = {
 	filterValue?: string;
 };
 
-function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
+function evaluateFilters({
+	filters,
+	row,
+	rawRow,
+	columnOffset,
+}: {
+	filters: ColumnFilter[];
+	row: unknown[];
+	rawRow: unknown[];
+	columnOffset: number;
+}): boolean {
 	return filters.every((filter) => {
 		const { filterColumn: columnIndex, filterOperator: operator, filterValue: value } = filter;
 
@@ -201,7 +248,8 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			return true;
 		}
 
-		const cellValue = row[columnIndex];
+		const cellValue = row[Number(columnIndex) + columnOffset];
+		const rawValue = rawRow[Number(columnIndex) + columnOffset];
 
 		if (operator === FilterOperator.EXISTS) {
 			return cellValue !== undefined && cellValue !== null && cellValue !== '';
@@ -242,13 +290,13 @@ function evaluateFilters(filters: ColumnFilter[], row: any[]): boolean {
 			}
 
 			case FilterOperator.NUMBER_IS_GREATER_THAN:
-				return toNumber(cellValue) > toNumber(value);
+				return toNumber(rawValue) > toNumber(value);
 
 			case FilterOperator.NUMBER_IS_LESS_THAN:
-				return toNumber(cellValue) < toNumber(value);
+				return toNumber(rawValue) < toNumber(value);
 
 			case FilterOperator.NUMBER_IS_EQUAL_TO:
-				return toNumber(cellValue) === toNumber(value);
+				return toNumber(rawValue) === toNumber(value) || equalsText(cellValue, value);
 
 			case FilterOperator.DATE_IS_AFTER:
 				return isAfterDate(cellValue, value);
@@ -278,10 +326,16 @@ function equalsText(value: any, search: string): boolean {
 	return String(value).toLowerCase() === search.toLowerCase();
 }
 
-function toNumber(value: string): number | string {
-	const num = Number(value);
-	return isNaN(num) ? value : num;
+function toNumber(value: unknown): number {
+	if (typeof value === 'number') {
+		return value;
+	}
+	if (typeof value !== 'string' || value.trim() === '') {
+		return NaN;
+	}
+	return Number(value);
 }
+
 
 function isValidDate(date: unknown): boolean {
 	if (typeof date === 'string' || typeof date === 'number' || date instanceof Date) {
@@ -312,15 +366,25 @@ function isSameOrBeforeDate(a: any, b: any): boolean {
 
 function parseAndCoerceListAsArray(input: unknown): unknown[] {
 	if (typeof input === 'string') {
-		try {
-			const parsed = JSON.parse(input)
-			return Array.isArray(parsed) ? parsed : [parsed]
+		const parsed = parseJson(input)
+		if (Array.isArray(parsed)) {
+			return parsed
 		}
-		catch (e) {
-			return [input]
+		if (parsed !== undefined) {
+			return [parsed]
 		}
+		return [input, ...input.split(',').map((item) => item.trim())]
 	}
 	return Array.isArray(input) ? input : [input]
+}
+
+function parseJson(input: string): unknown {
+	try {
+		return JSON.parse(input)
+	}
+	catch {
+		return undefined
+	}
 }
 
 function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | undefined): string {
@@ -330,3 +394,4 @@ function toLowercaseIfCaseInsensitive(text: unknown, caseSensitive: boolean | un
 	const textAsString = JSON.stringify(text)
 	return caseSensitive ? textAsString : textAsString.toLowerCase()
 }
+

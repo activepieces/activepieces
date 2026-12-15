@@ -1,9 +1,10 @@
 {
-  "Add custom tags to your run for filtration": "濾過用にカスタムタグをランニングに追加する",
+  "Tag flow runs so you can filter them later": "後でフィルタできるようにフロー実行にタグを付ける",
   "Add Tag": "タグを追加",
-  "Add a tag to the current execution": "現在の実行にタグを追加",
+  "Tag the current run so you can filter runs by it later.": "現在の実行にタグを付けて、後で実行をそのタグでフィルタできるようにします。",
   "Markdown": "Markdown",
   "Tag Name": "タグ名",
-  "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n": "\nThis action add a tag to the current execution, this tag can be used to filter the execution in the **API** only at this moment.\n<br>\n<br>\n**Note:** If you are looking to use it in the user interface, please open a feature request.\n",
+  "Tags this run so you can find it later. Runs can be filtered by tag through the API; the Runs page does not show tags yet.": "後で見つけられるようにこの実行にタグを付けます。実行は API でタグによるフィルタが可能ですが、Runs ページではまだタグは表示されません。",
+  "Type a word or map a value from an earlier step, like a customer ID.": "単語を入力するか、顧客 ID など前のステップから値をマップしてください。",
   "Tags": "タグ"
 }

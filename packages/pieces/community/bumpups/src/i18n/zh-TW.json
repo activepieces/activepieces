@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Bumpups API 金鑰",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n",
   "Generate Creator Description": "Generate Creator Description",
   "Generate Creator Hashtags": "Generate Creator Hashtags",
@@ -27,8 +28,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出返回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The YouTube video URL.": "The YouTube video URL.",
   "Whether to include emojis in the generated takeaways.": "Whether to include emojis in the generated takeaways.",

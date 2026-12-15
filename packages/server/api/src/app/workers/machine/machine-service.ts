@@ -36,8 +36,8 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         FLOW_RUN_LOG_SLICE_THRESHOLD_KB: system.getNumberOrThrow(AppSystemProp.FLOW_RUN_LOG_SLICE_THRESHOLD_KB),
         MAX_FILE_SIZE_MB: system.getNumberOrThrow(AppSystemProp.MAX_FILE_SIZE_MB),
         SANDBOX_MEMORY_LIMIT: system.getOrThrow(AppSystemProp.SANDBOX_MEMORY_LIMIT),
-        SANDBOX_PROPAGATED_ENV_VARS: system.get(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS)?.split(',').map(f => f.trim()) ?? [],
-        DEV_PIECES: system.get(AppSystemProp.DEV_PIECES)?.split(',') ?? [],
+        SANDBOX_PROPAGATED_ENV_VARS: system.getList(AppSystemProp.SANDBOX_PROPAGATED_ENV_VARS),
+        DEV_PIECES: system.getList(AppSystemProp.DEV_PIECES),
         SENTRY_DSN: system.get(AppSystemProp.SENTRY_DSN),
         LOKI_PASSWORD: system.get(AppSystemProp.LOKI_PASSWORD),
         LOKI_URL: system.get(AppSystemProp.LOKI_URL),
@@ -72,7 +72,10 @@ export const machineService = (log: FastifyBaseLogger) => {
             await workerMachineCache().delete([request.workerId])
             await workerCapacity.invalidate()
         },
-        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<WorkerSettingsResponse> {
+        async getSettings(): Promise<WorkerSettingsResponse> {
+            return buildSettingsResponse(log)
+        },
+        async onConnection(request: WorkerMachineHealthcheckRequest, assignment: WorkerGroupAssignment | null = null): Promise<void> {
             const existingWorker = await workerMachineCache().findOne(request.workerId)
 
             const type = isNil(assignment) ? 'SHARED' : 'DEDICATED'
@@ -87,7 +90,6 @@ export const machineService = (log: FastifyBaseLogger) => {
             if (isNil(existingWorker)) {
                 await workerCapacity.invalidate()
             }
-            return buildSettingsResponse(log)
         },
         async list(platformId: string): Promise<WorkerMachineWithStatus[]> {
             const allWorkers = await workerMachineCache().find()

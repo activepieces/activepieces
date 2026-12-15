@@ -9,7 +9,7 @@ import { EntityManager, FindOptionsSelect, In, IsNull, Not } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
 import { distributedStore } from '../../database/redis-connections'
-import { resolveVisibility } from '../../ee/pieces/filters/piece-filtering-utils'
+import { resolveVisibility, VisibilityPolicy } from '../../ee/pieces/filters/piece-filtering-utils'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
 import { projectService } from '../../project/project-service'
 import { pieceCache, PieceRegistryEntry } from './piece-cache'
@@ -58,7 +58,10 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
                 version: piece.version,
             }))
         },
-        async get({ projectId, platformId, version, name, locale }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
+        async getVisibility({ projectId, platformId }: GetVisibilityParams): Promise<VisibilityPolicy | null> {
+            return resolveVisibility({ platformId, projectId, log })
+        },
+        async get({ projectId, platformId, version, name, locale, visibility }: GetOrThrowParams): Promise<PieceMetadataModel | undefined> {
             const bestMatch = await findExactVersion(log, { name, version, platformId })
             if (isNil(bestMatch)) {
                 return undefined
@@ -75,7 +78,7 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             }
             const resolvedPiece = await resolveTranslations({ piece, locale: locale ?? LocalesEnum.ENGLISH })
 
-            const policy = await resolveVisibility({ platformId, projectId, log })
+            const policy = visibility === undefined ? await resolveVisibility({ platformId, projectId, log }) : visibility
             if (isNil(policy)) {
                 return resolvedPiece
             }
@@ -175,31 +178,40 @@ export const pieceMetadataService = (log: FastifyBaseLogger) => {
             await pieceCache(log).invalidate()
         },
 
+        getDeletableOrThrow: async ({ id, platformId }: DeleteParams) => getDeletableOrThrow({ id, platformId, log }),
+
+        flowsUsing: async ({ pieceName, platformId }: Omit<FindFlowsUsingPieceParams, 'log'>) => findFlowsUsingPiece({ pieceName, platformId, log }),
+
         async delete({ id, platformId }: DeleteParams): Promise<void> {
-            const piece = await pieceRepos().findOneBy({ id })
-            if (isNil(piece) || piece.platformId !== platformId) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.ENTITY_NOT_FOUND,
-                    params: { entityType: 'piece', entityId: id },
-                })
-            }
-            if (piece.pieceType !== PieceType.CUSTOM) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.AUTHORIZATION,
-                    params: { message: 'Only custom pieces can be deleted' },
-                })
-            }
-            const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
-            if (flowsUsingPiece.length > 0) {
-                throw new ActivepiecesError({
-                    code: ErrorCode.VALIDATION,
-                    params: { message: buildPieceInUseMessage(flowsUsingPiece) },
-                })
-            }
+            const piece = await getDeletableOrThrow({ id, platformId, log })
             await pieceRepos().delete({ name: piece.name, platformId, pieceType: PieceType.CUSTOM })
             await pieceCache(log).invalidate()
         },
     }
+}
+
+async function getDeletableOrThrow({ id, platformId, log }: DeleteParams & { log: FastifyBaseLogger }) {
+    const piece = await pieceRepos().findOneBy({ id })
+    if (isNil(piece) || piece.platformId !== platformId) {
+        throw new ActivepiecesError({
+            code: ErrorCode.ENTITY_NOT_FOUND,
+            params: { entityType: 'piece', entityId: id },
+        })
+    }
+    if (piece.pieceType !== PieceType.CUSTOM) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: { message: 'Only custom pieces can be deleted' },
+        })
+    }
+    const flowsUsingPiece = await findFlowsUsingPiece({ pieceName: piece.name, platformId, log })
+    if (flowsUsingPiece.length > 0) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: buildPieceInUseMessage(flowsUsingPiece) },
+        })
+    }
+    return piece
 }
 
 async function findFlowsUsingPiece({ pieceName, platformId, log }: FindFlowsUsingPieceParams): Promise<string[]> {
@@ -643,6 +655,12 @@ type GetOrThrowParams = {
     projectId?: string
     platformId?: string
     locale?: LocalesEnum | 'all'
+    visibility?: VisibilityPolicy | null
+}
+
+type GetVisibilityParams = {
+    projectId: string | undefined
+    platformId: string | undefined
 }
 
 type DeleteParams = {

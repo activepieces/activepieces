@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "搜索 Clay 的 GTM 数据库，并在 Clay 中导入和导出表行。",
+  "API Key": "API 密钥",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "从 [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta) 创建一个密钥，然后将其粘贴到这里。",
   "Search Companies": "搜索公司",
   "Search People": "搜索人员",
@@ -839,6 +840,10 @@
   "HEAD": "黑色",
   "Request": "请求",
   "Data to send": "要发送的数据",
+  "Accepted": "已接受",
+  "Clay Response": "Clay 响应",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "当 Clay 接受了该行时为 true。Clay 仅确认收到，表的 enrichment 列会在之后运行，因此这并不表示 enrichment 已完成。",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "Clay 自己的确认，会原样传递。其结构遵循 webhook source 上的 Send response as 设置：JSON 时是像 {\"success\": true} 这样的对象，或 Plaintext 时是文本 OK。",
   "Row Received from Clay": "来自 Clay 的行",
   "Triggers when Clay sends a row to this flow.": "当 Clay 向此流程发送一行时触发。",
   "Markdown": "Markdown",

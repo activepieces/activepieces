@@ -40,7 +40,6 @@ jobs:
       COMPOSE_FILE: benchmark/docker-compose.yml
       AP_EDITION: ee
       AP_ENVIRONMENT: dev
-      AP_LICENSE_KEY: ${{ secrets.E2E_LICENSE_KEY }}
       AP_EVAL_BASE_URL: http://localhost:8080/api
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
       AP_POSTHOG_API_KEY: ${{ secrets.POSTHOG_EVALS_API_KEY }}
