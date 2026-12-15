@@ -33,9 +33,7 @@ import { listBillingFieldsAction } from './actions/ai/list-billing-fields';
 import { listPurchasesAction } from './actions/ai/list-purchases';
 import { listThinkModelsAction } from './actions/ai/list-think-models';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { BASE_URL } from './common/constants';
-import { deepgramClient } from './common/client';
+import { deepgramCustomApiCall } from './actions/custom-api-call';
 
 export const deepgramPiece = createPiece({
   displayName: 'Deepgram',
@@ -79,17 +77,7 @@ export const deepgramPiece = createPiece({
     listBillingFieldsAction,
     listPurchasesAction,
     listThinkModelsAction,
-    createCustomApiCallAction({
-      auth: deepgramAuth,
-      baseUrl: () => BASE_URL,
-      props: {
-        url: {
-          description: `Full URL, or a path relative to ${BASE_URL}`,
-          placeholder: '/projects',
-        },
-      },
-      authMapping: async (auth) => deepgramClient.authHeader(auth.secret_text),
-    }),
+    deepgramCustomApiCall,
   ],
   triggers: [],
 });
