@@ -10,7 +10,7 @@ export const getRecord = createAction({
   classification: 'READ',
   auth: vtigerAuth,
   displayName: 'Get Record',
-  description: 'Get a Record by value',
+  description: 'Get one record by its ID.',
   audience: 'human',
   aiMetadata: {
     description:
