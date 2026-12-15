@@ -103,6 +103,7 @@ function AddPiecesForm({
   const visibleSelectedCount = visibleNames.filter((name) =>
     selected.includes(name),
   ).length;
+  const isSearchDisabled = isLoading || isError || candidates.length === 0;
 
   const togglePiece = (name: string) => {
     setSelected((prev) =>
@@ -111,11 +112,13 @@ function AddPiecesForm({
   };
 
   const toggleAllVisible = () => {
-    const allVisibleSelected = visibleSelectedCount === visibleNames.length;
     setSelected((prev) =>
-      allVisibleSelected
-        ? prev.filter((name) => !visibleNames.includes(name))
-        : [...prev, ...visibleNames.filter((name) => !prev.includes(name))],
+      pieceSetInclusionUtils.toggleAllVisible({
+        checkedNames: prev,
+        allNames: candidates.map((piece) => piece.name),
+        visibleNames,
+        requiredNames: [],
+      }),
     );
   };
 
@@ -166,11 +169,13 @@ function AddPiecesForm({
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={t('Search {count} pieces', {
-            count: candidates.length,
-          })}
+          placeholder={
+            isSearchDisabled
+              ? t('Search pieces')
+              : t('Search {count} pieces', { count: candidates.length })
+          }
           data-testid="add-pieces-search"
-          disabled={isLoading || isError || candidates.length === 0}
+          disabled={isSearchDisabled}
         />
         <CandidatesList
           isLoading={isLoading}

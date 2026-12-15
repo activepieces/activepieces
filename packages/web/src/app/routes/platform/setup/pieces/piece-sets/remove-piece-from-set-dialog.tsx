@@ -3,6 +3,7 @@ import { t } from 'i18next';
 import { CircleAlert, ShieldCheck } from 'lucide-react';
 
 import { adminLayout, ImpactRow } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { pieceSetMutations } from '@/features/piece-sets';
@@ -10,6 +11,7 @@ import { formatUtils } from '@/lib/format-utils';
 
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 import {
+  LiveFlowsInSet,
   useLiveFlowsInSet,
   usePieceSetAssignedProjects,
 } from './piece-set-projects-sheet';
@@ -31,7 +33,7 @@ export function RemovePieceFromSetDialog({
   });
   const { projects, isLoading: isLoadingProjects } =
     usePieceSetAssignedProjects(pieceSet);
-  const { flows: liveFlows, isLoading: isLoadingFlows } = useLiveFlowsInSet({
+  const liveFlows = useLiveFlowsInSet({
     pieceName,
     pieceSet,
     enabled: open,
@@ -58,13 +60,12 @@ export function RemovePieceFromSetDialog({
         <RemovalImpact
           pieceDisplayName={pieceDisplayName}
           requiredActions={requiredActions}
-          liveFlowCount={liveFlows.length}
-          isLoadingFlows={isLoadingFlows}
+          liveFlows={liveFlows}
         />
       }
       errorTitle={t("Couldn't save changes")}
       buttonText={t('Remove {piece}', { piece: pieceDisplayName })}
-      confirmDisabled={isLoadingFlows}
+      confirmDisabled={liveFlows.isLoading || liveFlows.isError}
       mutationFn={async () => {
         await updatePieceSet({
           id: pieceSet.id,
@@ -85,16 +86,15 @@ export function RemovePieceFromSetDialog({
 function RemovalImpact({
   pieceDisplayName,
   requiredActions,
-  liveFlowCount,
-  isLoadingFlows,
+  liveFlows,
 }: {
   pieceDisplayName: string;
   requiredActions: RequiredActionSummary[];
-  liveFlowCount: number;
-  isLoadingFlows: boolean;
+  liveFlows: LiveFlowsInSet;
 }) {
   const showRequiredRow = requiredActions.length > 0;
-  const showFlowsRow = isLoadingFlows || liveFlowCount > 0;
+  const showFlowsRow =
+    liveFlows.isLoading || liveFlows.isError || liveFlows.flows.length > 0;
   if (!showRequiredRow && !showFlowsRow) {
     return null;
   }
@@ -117,28 +117,55 @@ function RemovalImpact({
           </p>
         </ImpactRow>
       )}
-      {showFlowsRow &&
-        (isLoadingFlows ? (
-          <div className="flex flex-col gap-2 px-3.5 py-3">
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="h-3 w-64" />
-          </div>
-        ) : (
-          <ImpactRow
-            icon={<CircleAlert className="size-4 text-warning-11" />}
-            title={t(
-              '{count, plural, one {# live flow uses {piece}} other {# live flows use {piece}}}',
-              { count: liveFlowCount, piece: pieceDisplayName },
-            )}
-          >
-            <p className="text-xs text-gray-11">
-              {t("The flows keep running. New steps can't use {piece}.", {
-                piece: pieceDisplayName,
-              })}
-            </p>
-          </ImpactRow>
-        ))}
+      {showFlowsRow && (
+        <LiveFlowsImpact
+          pieceDisplayName={pieceDisplayName}
+          liveFlows={liveFlows}
+        />
+      )}
     </div>
+  );
+}
+
+function LiveFlowsImpact({
+  pieceDisplayName,
+  liveFlows,
+}: {
+  pieceDisplayName: string;
+  liveFlows: LiveFlowsInSet;
+}) {
+  if (liveFlows.isLoading) {
+    return (
+      <div className="flex flex-col gap-2 px-3.5 py-3">
+        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-3 w-64" />
+      </div>
+    );
+  }
+  if (liveFlows.isError) {
+    return (
+      <DataFetchErrorState
+        variant="inline"
+        entity={t('affected projects and flows')}
+        onRetry={liveFlows.refetch}
+        className="px-3.5 py-2"
+      />
+    );
+  }
+  return (
+    <ImpactRow
+      icon={<CircleAlert className="size-4 text-warning-11" />}
+      title={t(
+        '{count, plural, one {# live flow uses {piece}} other {# live flows use {piece}}}',
+        { count: liveFlows.flows.length, piece: pieceDisplayName },
+      )}
+    >
+      <p className="text-xs text-gray-11">
+        {t("The flows keep running. New steps can't use {piece}.", {
+          piece: pieceDisplayName,
+        })}
+      </p>
+    </ImpactRow>
   );
 }
 

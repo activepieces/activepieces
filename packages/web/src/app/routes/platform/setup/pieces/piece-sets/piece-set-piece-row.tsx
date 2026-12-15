@@ -16,7 +16,7 @@ export function PieceSetPieceRow({
   pieceSet,
   leading,
   trailing,
-  selected = false,
+  checked = false,
   onOpen,
 }: PieceSetPieceRowProps) {
   const body = (
@@ -54,7 +54,7 @@ export function PieceSetPieceRow({
       className={cn(
         'flex min-h-15 items-center gap-3 px-4',
         onOpen && 'hover:bg-gray-3/50',
-        selected && 'bg-gray-3 hover:bg-gray-3',
+        checked && 'bg-gray-3 hover:bg-gray-3',
       )}
     >
       {leading}
@@ -99,6 +99,6 @@ type PieceSetPieceRowProps = {
   pieceSet: PieceSet;
   leading?: ReactNode;
   trailing?: ReactNode;
-  selected?: boolean;
+  checked?: boolean;
   onOpen?: () => void;
 };
