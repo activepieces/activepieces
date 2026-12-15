@@ -35,7 +35,8 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
             capability: request.capability,
             choice: request.provider === AiToolProvider.AI_PROVIDER ? request.config : null,
             write: async (manager) => {
-                const id = existing?.id ?? apId()
+                const current = await aiToolConfigRepo(manager).findOneBy({ platformId, capability: request.capability, provider: request.provider })
+                const id = current?.id ?? apId()
                 await demoteOtherSources({ manager, platformId, capability: request.capability, keepId: id })
                 await aiToolConfigRepo(manager).save({
                     id,
@@ -65,7 +66,7 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
                 provider: request.provider,
                 ...spreadIfDefined('auth', request.auth),
                 ...spreadIfDefined('config', request.config),
-                ...spreadIfDefined('enabled', request.enabled),
+                enabled: request.enabled ?? config.enabled,
             })
         }
         const provider = config.provider
