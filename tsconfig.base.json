@@ -195,6 +195,7 @@
       "@activepieces/piece-binance": [
         "packages/pieces/community/binance/src/index.ts"
       ],
+      "@activepieces/piece-bird": ["packages/pieces/community/bird/src/index.ts"],
       "@activepieces/piece-bitly": [
         "packages/pieces/community/bitly/src/index.ts"
       ],
