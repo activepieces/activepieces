@@ -1,5 +1,6 @@
 {
   "Manage Glide Big Tables and rows with Glide’s API.": "使用 Glide API 管理Glive 大表格和行。",
+  "Secret Token": "密钥令牌",
   "\nTo get your token:\n1. Open Glide and go to the **Data** editor.\n2. Open a Big Table and click **Show API**.\n3. Copy the **secret token** shown in the API details.\n4. Paste it below.\n\nThis piece uses Glide's Big Tables API, so the available actions work with Big Tables only.": "\n要获取你的 token：\n1. 打开 Glide 并进入 **Data** 编辑器。\n2. 打开一个 Big Table，然后点击 **Show API**。\n3. 复制 API 详情中显示的 **secret token**。\n4. 将其粘贴到下方。\n\n此 piece 使用 Glide 的 Big Tables API，因此可用操作仅适用于 Big Tables。",
   "Add Rows": "添加行",
   "Get Rows": "Get Rows",

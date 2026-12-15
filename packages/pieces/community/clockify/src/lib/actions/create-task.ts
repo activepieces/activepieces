@@ -10,18 +10,35 @@ export const createTaskAction = createAction({
 	outputSchema: taskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Task',
-	description: 'Creates a new in a specific project.',
+	description: 'Creates a new task in a project.',
 	audience: 'human',
 	aiMetadata: {
 		description:
 			'Creates a new task inside a specific Clockify project, optionally setting a status and assignees. Requires the workspace and project to target. Not idempotent: each call creates a separate task even with identical inputs.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'where',
+			label: 'Where',
+			display: 'section',
+			icon: 'location',
+			props: ['workspaceId', 'projectId'],
+		},
+		{
+			key: 'details',
+			label: 'Details',
+			display: 'section',
+			icon: 'text',
+			props: ['name', 'status', 'assigneeIds'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
 		projectId: clockifyProps.projectId({ required: true }),
 		name: Property.ShortText({
 			displayName: 'Task Name',
+			placeholder: 'Design homepage mockup',
 			required: true,
 		}),
 		status: Property.StaticDropdown({

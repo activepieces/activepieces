@@ -1,5 +1,6 @@
 {
   "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.": "一个由 AI驱动的设计合作伙伴，通过自然语言帮助用户制作演示文稿、文件、社交媒体文章、卡片等。",
+  "Connection": "连接",
   "API Key": "API 密钥",
   "Starts with sk-gamma-. Create one under Settings & Members → API Key.": "以 sk-gamma- 开头。在“设置与成员” → “API 密钥”下创建一个。",
   "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n": "\n按照以下步骤获取你的 Gamma API Key：\n\n1.  登录你的 Gamma 账户。你必须拥有 **Pro 或 Ultra 方案** 才能访问 API。\n2.  进入 **Settings & Members**（点击左上角的工作区名称）。\n3.  打开 **API Key** 选项卡。\n4.  点击 **Create API key** 并为其命名（例如，\"Activepieces\"）。\n5.  复制该密钥（它以 `sk-gamma-` 开头）并将其粘贴到下方。\n\n**API 设置直达链接：** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n",
@@ -37,6 +38,9 @@
   "Keys: dimensions, headerFooter. E.g. {\"dimensions\": \"16x9\"}": "键：dimensions、headerFooter。例如 {\"dimensions\": \"16x9\"}",
   "Keys: workspaceAccess, externalAccess, emailOptions.": "键：workspaceAccess、externalAccess、emailOptions。",
   "The generation ID returned by the Generate Gamma step.": "Generate Gamma 步骤返回的生成 ID。",
+  "A 10-card pitch deck for a coffee subscription startup": "一个包含 10 张卡片的咖啡订阅创业公司推介演示文稿",
+  "Use simple language and one image per card": "使用简单语言，每张卡片配一张图片",
+  "Don't export": "不要导出",
   "Generate": "生成",
   "Condense": "冷凝器",
   "Preserve": "保留",

@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "使用 300+ 種檔案轉換器，轉換、合併並拆分文件、圖片和 PDF。",
+  "API Token": "API Token",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "若要取得您的 API 權杖：\n1. 登入 [ConvertAPI](https://www.convertapi.com/a)。\n2. 開啟 **Authentication** (https://www.convertapi.com/a/authentication)。\n3. 複製現有的 **API Token**，或建立新的，然後貼到這裡。",
   "Merge PDF Files": "Merge PDF Files",
   "Split PDF File": "拆分 PDF 檔案",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "請求失敗時，輸出錯誤而不是讓步驟失敗。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待回應的秒數。留空：最多依流程限制（10 分鐘）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟隨 3xx 重新導向，而不是將其作為回應返回。",
+  "e.g. combined": "例如：合併",
+  "e.g. 1-3,5,7-9": "例如：1-3,5,7-9",
+  "e.g. invoice": "例如：發票",
   "No bookmarks": "沒有書籤",
   "Use file names": "使用檔名",
   "Use PDF titles": "使用 PDF 標題",
@@ -83,5 +87,18 @@
   "DELETE": "删除",
   "HEAD": "黑色",
   "Request": "請求",
-  "Data to send": "要傳送的資料"
+  "Data to send": "要傳送的資料",
+  "File Name": "File Name",
+  "File Extension": "File Extension",
+  "File Size": "檔案大小",
+  "Conversion Cost": "轉換成本",
+  "PDF Parts": "PDF 部分",
+  "Converted Files": "已轉換的檔案",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "儲存在 Activepieces 中的已轉換檔案。將此傳遞給任何需要檔案輸入的步驟。",
+  "Name of the output file, including its extension.": "輸出檔案的名稱，包含副檔名。",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "輸出檔案的副檔名，不含點號，例如 pdf 或 jpg。當 ConvertAPI 未回報時為空。",
+  "Size of the output file in bytes.": "輸出檔案的大小（以位元組為單位）。",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "這次合併使用了多少次 ConvertAPI 轉換。當 ConvertAPI 未回報時為空。",
+  "One stored PDF per part, in page order.": "每個部分各儲存一個 PDF，依頁面順序排列。",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "每個輸出各儲存一個檔案。大多數轉換會產生單一檔案；有些，例如 PDF 轉 JPG，會每頁產生一個。"
 }

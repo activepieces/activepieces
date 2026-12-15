@@ -1,5 +1,6 @@
 {
   "GuideLite is a platform that helps organizations build and utilize AI assistants": "GuideLite ist eine Plattform, die Organisationen hilft, KI-Assistenten zu bauen und zu nutzen",
+  "Guidelite API Key": "Guidelite API-Schlüssel",
   "\nTo get your API key:\n1. Sign in to your GuideLite dashboard\n2. Click on your account in the left panel\n3. Select \"Profile\" from the dropdown menu\n4. Navigate to the API Keys tab and click \"Generate API Key\"\n5. Copy your unique API key (you won't be able to view it again unless you delete and create a new one)\n\nFor more information, visit: https://docs.guidelite.ai/reference/quickstart\n": "\nUm Ihren API-Schlüssel zu erhalten:\n1. Melden Sie sich bei Ihrem GuideLite-Dashboard\n2 an. Klicken Sie auf Ihr Konto im linken Fenster\n3. Wählen Sie \"Profil\" aus dem Dropdown-Menü\naus. Navigieren Sie zum Reiter API-Schlüssel und klicken Sie auf \"API-Schlüssel generieren\"\n. Kopieren Sie Ihren eindeutigen API-Schlüssel (Sie können ihn nicht erneut anzeigen, wenn Sie ihn nicht löschen und einen neuen erstellen)\n\nFür weitere Informationen besuchen: https://docs. uidelite.ai/reference/quickstart\n",
   "Send a Prompt": "Eine Anfrage senden",
   "Custom API Call": "Eigener API-Aufruf",

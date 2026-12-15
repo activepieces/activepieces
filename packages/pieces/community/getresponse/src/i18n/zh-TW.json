@@ -1,5 +1,10 @@
 {
   "Email marketing and automation platform for contacts, campaigns, and newsletters.": "Email marketing and automation platform for contacts, campaigns, and newsletters.",
+  "API Key": "API 密钥",
+  "Your GetResponse API key.": "您的 GetResponse API 金鑰。",
+  "Connect your GetResponse account using OAuth2.": "使用 OAuth2 連接您的 GetResponse 帳戶。",
+  "Authenticate using a GetResponse API key.\n\nTo get your API key:\n1. Sign in to your GetResponse account.\n2. Go to **Tools > Integrations and API > API**.\n3. Create or copy an API key.\n4. Paste it below.": "使用 GetResponse API 金鑰進行驗證。\n\n若要取得您的 API 金鑰：\n1. 登入您的 GetResponse 帳戶。\n2. 前往 **Tools > Integrations and API > API**。\n3. 建立或複製 API 金鑰。\n4. 將其貼到下方。",
+  "Connection": "连接",
   "Create Contact": "Create Contact",
   "Create or Update Contact": "Create or Update Contact",
   "Find Contact": "Find Contact",

@@ -14,6 +14,7 @@ How to write a spec lives in one place: "Writing a spec" in `packages/tests-e2e/
 
 ## Gotchas
 
+- **The matrix logs print only totals, never test names, so a green run does not prove a new spec ran.** Each cell uploads its Playwright JSON report as the artifact `e2e-matrix-<n>` (`results.json`): `gh run download <run-id> -n e2e-matrix-0` and look up the spec title there to see its project and status. The matrix also runs only on a PR labelled `ready-for-e2e`; without it the `e2e` check shows skipped.
 - **Checkly runs the shared specs against production Cloud**, so anything the page objects assume about the login screen has to hold on Cloud too — not just on the SMTP-less instance CI boots. This is the usual reason a UI change breaks the monitors but not CI. See the auth-card gotchas on [CE Authentication](../connections-auth/ce-authentication.md).
 - **Checkly deploys only by hand.** The `Deploy-Checkly` job in `emergency-cloud-deploy.yml` is the only path; nothing has called `e2e-tests-checkly.yml` since September 2025, and the `test-checkly` / `deploy-checkly` scripts are gone. A spec merged to `main` is not monitored until someone runs that workflow.
 - **BetterStack does not read the repo — the repo pushes to it.** `.github/workflows/sync-betterstack-playwright.yml` fires on push to `main` and `PATCH`es the file's contents into the hardcoded monitor `4211060` as `playwright_script`. One-way and `main`-only: the monitor updates at *merge*, never on the PR, and any edit made in the BetterStack UI is silently overwritten by the next push.

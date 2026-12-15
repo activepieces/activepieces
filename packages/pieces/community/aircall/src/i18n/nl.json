@@ -1,4 +1,5 @@
 {
+  "Connection": "Koppeling",
   "API ID": "API ID",
   "API Token": "API Token",
   "You can create API key by naviagting to **Integrations & API** menu.": "Je kunt een API-sleutel maken door te marcheren in het **Integraties & API** menu.",
@@ -63,6 +64,12 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Label": "Omschrijving",
+  "Email Address": "Uw e-mailadres",
+  "Label for the phone number (e.g., Work, Mobile, Home).": "Label voor het telefoonnummer (bijv. Werk, Mobiel, Thuis).",
+  "Phone number with country code (e.g., +19001112222).": "Telefoonnummer met landcode (bijv. +19001112222).",
+  "Label for the email (e.g., Office, Personal)": "Label voor het e-mailadres (bijv. Werk, Privé)",
+  "Email address": "E-mailadres",
   "Request": "Verzoek",
   "Data to send": "Gegevens om te verzenden",
   "Call Ended": "Oproep beëindigd",

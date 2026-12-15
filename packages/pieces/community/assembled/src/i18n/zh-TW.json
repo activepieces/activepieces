@@ -1,5 +1,6 @@
 {
   "Workforce management platform for scheduling and forecasting": "Workforce management platform for scheduling and forecasting",
+  "API Key": "API 密钥",
   "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.": "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.",
   "Custom API Call": "自定义 API 呼叫",
   "Custom GraphQL": "Custom GraphQL",

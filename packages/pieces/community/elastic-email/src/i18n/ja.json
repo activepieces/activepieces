@@ -1,5 +1,6 @@
 {
   "Email delivery and marketing platform for sending emails, managing contacts, campaigns, and segments.": "電子メール、管理連絡先、キャンペーン、およびセグメントを送信するための電子メール配信とマーケティングプラットフォーム。",
+  "API Key": "API キー",
   "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ": "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ",
   "Add Contact to Mailing List": "メーリングリストに連絡先を追加",
   "Create Campaign": "キャンペーンを作成",

@@ -1,5 +1,6 @@
 {
   "Manage users, groups, and licenses in Microsoft Entra ID (Azure AD) via Microsoft Graph.": "Beheer gebruikers, groepen en licenties in Microsoft Entra ID (Azure AD) via Microsoft Graph.",
+  "Connection": "Koppeling",
   "Tenant ID": "Tenant ID",
   "Permissions": "Machtigingen",
   "Use \"common\" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / \"<name>.onmicrosoft.com\" domain for a single-tenant app registration.": "Use \"common\" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / \"<name>.onmicrosoft.com\" domain for a single-tenant app registration.",

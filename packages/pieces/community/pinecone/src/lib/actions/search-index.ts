@@ -8,31 +8,44 @@ export const searchIndexAction = createAction({
   name: 'search_index',
   outputSchema: searchIndexOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Search Index',
-  description: 'Search indexes by name or list all indexes in your project.',
+  displayName: 'Find Indexes',
+  description: 'List your indexes, or look one up by its exact name.',
   audience: 'human',
   aiMetadata: { description: 'Discovers indexes in the connected Pinecone project, operating in one of two modes: list all indexes (optionally narrowed by a case-insensitive partial name filter) or describe one specific index by its exact name. Use to enumerate available indexes or confirm an index exists and inspect its configuration before other operations. Idempotent read-only lookup.', idempotent: true },
   props: {
     searchMode: Property.StaticDropdown({
       displayName: 'Search Mode',
-      description: 'Choose how to search for indexes',
+      display: 'cards',
+      description: 'List every index, or look up one by name.',
       required: true,
       options: {
         options: [
-          { label: 'List All Indexes', value: 'list' },
-          { label: 'Find Specific Index', value: 'find' }
+          {
+            label: 'List All',
+            value: 'list',
+            description: 'Filter by name',
+            icon: 'filter'
+          },
+          {
+            label: 'Find One',
+            value: 'find',
+            description: 'Exact name',
+            icon: 'inbox'
+          }
         ]
       },
       defaultValue: 'list'
     }),
     indexName: Property.ShortText({
       displayName: 'Index Name',
-      description: 'The name of the specific index to search for (when using Find Specific Index mode)',
+      description: 'Exact index name. Used with Find One.',
+      placeholder: 'my-index',
       required: false
     }),
     nameFilter: Property.ShortText({
       displayName: 'Name Filter',
-      description: 'Filter indexes by name (partial match, case-insensitive)',
+      description: 'Part of the name to match. Used with List All.',
+      placeholder: 'prod',
       required: false
     })
   },
@@ -40,7 +53,7 @@ export const searchIndexAction = createAction({
     const { searchMode, indexName, nameFilter } = context.propsValue;
 
     if (searchMode === 'find' && !indexName) {
-      throw new Error('You must provide an index name when using Find Specific Index mode.');
+      throw new Error('You must provide an index name when using Find One mode.');
     }
 
     try {

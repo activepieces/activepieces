@@ -6,31 +6,32 @@ export const publishToTopic = createAction({
   name: 'publish_to_topic',
   classification: 'WRITE',
   auth: googlePubsubAuth,
-  displayName: 'Publish to topic',
-  description: 'Publish message to topic',
+  displayName: 'Publish Message',
+  description: 'Sends a message to a Pub/Sub topic.',
   audience: 'both',
   aiMetadata: { description: 'Publishes a message to a Google Cloud Pub/Sub topic, base64-encoding the provided JSON object as the message payload. Use to emit an event or hand data to downstream Pub/Sub subscribers. The topic must already exist (selected from the project), and each call delivers a new message, so it is not idempotent.', idempotent: false },
   props: {
-    message: Property.Object({
-      displayName: 'Message',
-      required: true,
-    }),
     topic: Property.Dropdown({
       displayName: 'Topic',
       required: true,
-      refreshers: ['auth'], 
+      refreshers: ['auth'],
       auth: googlePubsubAuth,
       options: async ({ auth }) => {
         if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Please connect your account first',
           };
         }
         const json = auth.props.json;
         return common.getTopics(json);
       },
+    }),
+    message: Property.Object({
+      displayName: 'Message',
+      description: 'Key-value pairs sent as the JSON message body.',
+      required: true,
     }),
   },
   async run(context) {

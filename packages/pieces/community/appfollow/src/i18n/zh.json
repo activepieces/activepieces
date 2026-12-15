@@ -1,5 +1,6 @@
 {
   "Appfollow helps to manage and improve app reviews and ratings.": "应用跟随有助于管理和改进应用的评论和评分。",
+  "Appfollow API Key": "Appfollow API 密钥",
   "\nTo get your API Key:\n\n1. Go to [Appfollow platform](https://watch.appfollow.io/apps/)\n2. Sign up or log in to your account\n3. Click on the \"Integrations\" from  the left sidebar\n4. Navigate to the \"API Dashboard\" section\n5. Create a new API token or the use existing one\n6. Copy and save your API token\n": "\n要获取您的 API Key：\n\n1. 前往 [Appfollow platform](https://watch.appfollow.io/apps/)\n2. 注册或登录您的账户\n3. 点击左侧边栏中的“Integrations”\n4. 进入“API Dashboard”部分\n5. 创建新的 API token，或使用现有的\n6. 复制并保存您的 API token\n",
   "Add user": "添加用户",
   "Reply to Review": "回复评论",

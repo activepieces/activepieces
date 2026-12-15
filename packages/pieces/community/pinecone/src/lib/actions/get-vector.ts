@@ -8,33 +8,36 @@ export const getVectorAction = createAction({
   name: 'get_vector',
   outputSchema: getVectorOutputSchema,
   classification: 'READ',
-  displayName: 'Get a Vector',
-  description: 'Look up and return vectors by ID from a namespace.',
+  displayName: 'Get Vectors',
+  description: 'Fetch vectors by ID from a namespace.',
   audience: 'human',
   aiMetadata: { description: 'Fetches one or more stored vectors by their exact IDs from a namespace of a Pinecone index. Use when you already know the vector IDs and want their values and metadata; for similarity lookups use Search Vectors instead. Requires the index name and at least one ID (IDs cannot contain spaces). Idempotent read-only lookup.', idempotent: true },
   props: {
     indexName: Property.ShortText({
       displayName: 'Index Name',
-      description: 'The name of the index to fetch vectors from',
-      required: true,
-    }),
-    indexHost: Property.ShortText({
-      displayName: 'Index Host',
-      description: 'The unique host for the index (optional, see Pinecone docs for targeting an index)',
-      required: false,
-    }),
-    ids: Property.Array({
-      displayName: 'Vector IDs',
-      description: 'The vector IDs to fetch. Does not accept values containing spaces (e.g., ["id-1", "id-2"])',
+      description: 'Name of the index, as shown in the Pinecone console.',
+      placeholder: 'my-index',
       required: true,
     }),
     namespace: Property.ShortText({
       displayName: 'Namespace',
-      description: 'The namespace containing the vectors to fetch (e.g., "example-namespace")',
+      description: 'Namespace inside the index. Clear it to use the default one.',
+      placeholder: 'my-namespace',
       required: false,
       defaultValue: 'example-namespace',
     }),
-
+    ids: Property.Array({
+      displayName: 'Vector IDs',
+      description: 'IDs of the vectors, one per item. Spaces are not allowed.',
+      required: true,
+    }),
+    indexHost: Property.ShortText({
+      displayName: 'Index Host',
+      description: 'Skips the index lookup; copy it from the index page in the console.',
+      placeholder: 'my-index-abc123.svc.aped-4627-b74a.pinecone.io',
+      required: false,
+      advanced: true,
+    }),
   },
   async run(context) {
     const {

@@ -19,6 +19,7 @@ export const postEditedTrigger = createTrigger({
     instructions: Property.MarkDown({ value: WEBHOOK_INSTRUCTIONS }),
     include_private_messages: Property.Checkbox({
       displayName: 'Include Private Messages',
+      description: 'Also trigger for edits in private messages.',
       required: false,
       defaultValue: false,
     }),

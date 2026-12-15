@@ -19,11 +19,16 @@ export const createObjectAction = createAction({
   props: {
     collection: totalcmsProps.collection(),
     object_id: totalcmsProps.objectIdText({
-      description: 'The ID (URL slug) for the new object. Leave empty to let Total CMS generate it, when the collection supports that.',
+      description: 'Leave empty to let Total CMS generate it, if the collection allows.',
+      placeholder: 'my-new-object',
       required: false,
     }),
     fields: totalcmsOperations.createFieldsProp(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'New Object', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'values', display: 'section', label: 'Field Values', icon: 'code', props: ['fields'] },
+  ],
   outputSchema: totalcmsOutputSchemas.object,
   async run(context) {
     return totalcmsOperations.createObject({
