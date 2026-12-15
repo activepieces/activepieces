@@ -4855,5 +4855,6 @@
   "Delete table": "Delete table",
   "Delete \"{name}\"?": "Delete \"{name}\"?",
   "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.": "This permanently deletes the table and all of its records. Flows that use this table will stop working. You can't undo this.",
-  "Table name": "Table name"
+  "Table name": "Table name",
+  "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}": "{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}"
 }

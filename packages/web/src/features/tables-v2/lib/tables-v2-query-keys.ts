@@ -21,6 +21,15 @@ export const tablesV2QueryKeys = {
     'records',
     { sort, filters },
   ],
+  viewRecordCount: ({
+    tableExternalId,
+    filters,
+  }: Omit<ViewQueryParams, 'sort'>) => [
+    'tables-v2',
+    tableExternalId,
+    'record-count',
+    { filters },
+  ],
   pendingChanges: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
     tableExternalId,

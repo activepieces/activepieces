@@ -74,15 +74,13 @@ function TableV2PageContent({ tableExternalId }: { tableExternalId: string }) {
             <DataGridSkeletonGrid />
           </DataGridSkeleton>
         ) : (
-          <>
-            <div className="flex min-h-0 flex-1 flex-col">
-              <TableV2Grid />
-            </div>
-            <TableV2CountsFooter
-              recordCount={table.data.recordCount}
-              fieldCount={fields.data.length}
+          <div className="flex min-h-0 flex-1 flex-col">
+            <TableV2Grid
+              footerEnd={
+                <TableV2CountsFooter fieldCount={fields.data.length} />
+              }
             />
-          </>
+          </div>
         )}
       </div>
     </TableV2ViewStoreProvider>

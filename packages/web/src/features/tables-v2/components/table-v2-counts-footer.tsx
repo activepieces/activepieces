@@ -1,22 +1,26 @@
+import { isNil } from '@activepieces/shared';
 import { t } from 'i18next';
 
-export function TableV2CountsFooter({
-  recordCount,
-  fieldCount,
-}: TableV2CountsFooterProps) {
+import { tablesV2RecordHooks } from '../hooks/tables-v2-record-hooks';
+
+export function TableV2CountsFooter({ fieldCount }: TableV2CountsFooterProps) {
+  const recordCount = tablesV2RecordHooks.useViewRecordCount();
+  if (isNil(recordCount)) {
+    return null;
+  }
   return (
-    <div
-      className="flex items-center justify-end gap-2 text-sm text-gray-11"
+    <span
+      className="text-xs whitespace-nowrap text-gray-11 tabular-nums"
       data-testid="table-v2-counts-footer"
     >
-      <span>{t('recordsCount', { recordsCount: recordCount })}</span>
-      <span>|</span>
-      <span>{t('fieldsCount', { fieldsCount: fieldCount })}</span>
-    </div>
+      {t(
+        '{recordCount, plural, =1 {1 record} other {# records}} · {fieldCount, plural, =1 {1 field} other {# fields}}',
+        { recordCount, fieldCount },
+      )}
+    </span>
   );
 }
 
 type TableV2CountsFooterProps = {
-  recordCount: number;
   fieldCount: number;
 };

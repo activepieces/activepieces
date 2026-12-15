@@ -1,11 +1,17 @@
 import { apId, chunk, SeekPage } from '@activepieces/core-utils';
-import { isNil, tableV2FilterGroup, TableV2Record } from '@activepieces/shared';
+import {
+  isNil,
+  tableV2FilterGroup,
+  TableV2FilterGroup,
+  TableV2Record,
+} from '@activepieces/shared';
 import {
   keepPreviousData,
   QueryClient,
   QueryKey,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 import { t } from 'i18next';
@@ -20,6 +26,7 @@ import { tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { RecordPages, tableV2RecordPages } from '../lib/table-v2-record-pages';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
+import { tablesV2Hooks } from './tables-v2-hooks';
 import { tablesV2UiHooks } from './tables-v2-ui-hooks';
 
 const RECORDS_PAGE_SIZE = 200;
@@ -61,14 +68,21 @@ function waitForPendingChanges({
 function refreshRecordCount({
   queryClient,
   tableExternalId,
+  filters,
 }: {
   tableExternalId: string;
+  filters: TableV2FilterGroup | undefined;
   queryClient: QueryClient;
 }): void {
   queryClient
     .invalidateQueries({
       queryKey: tablesV2QueryKeys.table({ tableExternalId }),
       exact: true,
+    })
+    .catch(() => undefined);
+  queryClient
+    .invalidateQueries({
+      queryKey: tablesV2QueryKeys.viewRecordCount({ tableExternalId, filters }),
     })
     .catch(() => undefined);
 }
@@ -100,6 +114,22 @@ async function restartRunningReloads({
 }
 
 export const tablesV2RecordHooks = {
+  useViewRecordCount: (): number | null => {
+    const { tableExternalId, filters } =
+      tablesV2UiHooks.useViewSortAndFilters();
+    const { data: table } = tablesV2Hooks.useTable({ tableExternalId });
+    const { data: filteredCount } = useQuery({
+      queryKey: tablesV2QueryKeys.viewRecordCount({ tableExternalId, filters }),
+      queryFn: () =>
+        tablesV2Api.countRecords({ tableExternalId, request: { filters } }),
+      enabled: !isNil(filters),
+      placeholderData: keepPreviousData,
+    });
+    if (isNil(filters)) {
+      return table?.recordCount ?? null;
+    }
+    return filteredCount?.count ?? null;
+  },
   useRecordPages: () => {
     const queryClient = useQueryClient();
     const { tableExternalId, sort, filters } =
@@ -138,7 +168,8 @@ export const tablesV2RecordHooks = {
 
   useInsertRecords: () => {
     const queryClient = useQueryClient();
-    const tableExternalId = tablesV2UiHooks.useTableExternalId();
+    const { tableExternalId, filters } =
+      tablesV2UiHooks.useViewSortAndFilters();
     return useMutation({
       ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
       mutationFn: async (
@@ -155,7 +186,8 @@ export const tablesV2RecordHooks = {
         return insertedRecords;
       },
       onMutate: () => restartRunningReloads({ queryClient, tableExternalId }),
-      onSuccess: () => refreshRecordCount({ queryClient, tableExternalId }),
+      onSuccess: () =>
+        refreshRecordCount({ queryClient, tableExternalId, filters }),
       onError: (_error, recordDrafts) => {
         internalErrorToast();
         const recordIds = new Set(
@@ -246,7 +278,8 @@ export const tablesV2RecordHooks = {
 
   useDeleteRecords: () => {
     const queryClient = useQueryClient();
-    const tableExternalId = tablesV2UiHooks.useTableExternalId();
+    const { tableExternalId, filters } =
+      tablesV2UiHooks.useViewSortAndFilters();
     const recordsKey = tablesV2QueryKeys.records({ tableExternalId });
     return useMutation({
       ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
@@ -272,7 +305,8 @@ export const tablesV2RecordHooks = {
               : recordPages,
         );
       },
-      onSuccess: () => refreshRecordCount({ queryClient, tableExternalId }),
+      onSuccess: () =>
+        refreshRecordCount({ queryClient, tableExternalId, filters }),
       onError: () => {
         internalErrorToast();
         queryClient
@@ -381,6 +415,14 @@ export const tablesV2RecordHooks = {
         isViewReloadNeededRef.current = false;
         queryClient
           .invalidateQueries({ queryKey: viewRecordsQueryKey })
+          .catch(() => undefined);
+        queryClient
+          .invalidateQueries({
+            queryKey: tablesV2QueryKeys.viewRecordCount({
+              tableExternalId,
+              filters,
+            }),
+          })
           .catch(() => undefined);
       },
     });

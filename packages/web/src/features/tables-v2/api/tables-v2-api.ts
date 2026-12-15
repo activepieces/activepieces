@@ -1,5 +1,7 @@
 import { SeekPage } from '@activepieces/core-utils';
 import {
+  CountTableV2RecordsRequest,
+  CountTableV2RecordsResponse,
   CreateTableV2FieldRequest,
   DeleteTableV2RecordsRequest,
   DeleteTableV2RecordsResponse,
@@ -69,6 +71,20 @@ export const tablesV2Api = {
   }): Promise<SeekPage<TableV2Record>> {
     return api.post<SeekPage<TableV2Record>>(
       `/v1/tables-v2/${tableExternalId}/records/list`,
+      request,
+      projectQuery(),
+    );
+  },
+
+  countRecords({
+    tableExternalId,
+    request,
+  }: {
+    tableExternalId: string;
+    request: CountTableV2RecordsRequest;
+  }): Promise<CountTableV2RecordsResponse> {
+    return api.post<CountTableV2RecordsResponse>(
+      `/v1/tables-v2/${tableExternalId}/records/count`,
       request,
       projectQuery(),
     );
