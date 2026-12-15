@@ -182,6 +182,22 @@ describe('upgradesUtils.subjectSummary', () => {
   });
 });
 
+describe('upgradesUtils.cannotCheck', () => {
+  it('keeps the unsupported findings that name what could not be checked, and leaves out matches and the whole-check notice', () => {
+    const worker = finding({ subject: { envVar: 'AP_X', workerId: 'w1' }, level: UpgradeFindingLevel.UNSUPPORTED });
+    const unchecked = upgradesUtils.cannotCheck({
+      findings: [
+        worker,
+        finding({ subject: {}, level: UpgradeFindingLevel.UNSUPPORTED }),
+        finding({ subject: { envVar: 'AP_X' } }),
+        finding({ subject: { envVar: 'AP_X', workerId: 'w2' }, level: UpgradeFindingLevel.ERROR }),
+      ],
+    });
+
+    expect(unchecked).toEqual([worker]);
+  });
+});
+
 describe('upgradesUtils.goingBack', () => {
   it('needs the backup for a breaking migration and the rollback command otherwise, however many releases are in range', () => {
     const breaking = migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] });

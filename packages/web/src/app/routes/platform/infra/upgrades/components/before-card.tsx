@@ -138,7 +138,7 @@ export function BeforeCard({
   );
 }
 
-function RecheckButton({
+export function RecheckButton({
   report,
   selectedTarget,
 }: {
@@ -231,7 +231,7 @@ function MigrationsRow({
           <Table className="text-sm tabular-nums">
             <TableHeader>
               <TableRow>
-                <TableHead>{t('Upgrade')}</TableHead>
+                <TableHead>{t('Release')}</TableHead>
                 <TableHead>{t('At startup')}</TableHead>
                 <TableHead>{t('In the background')}</TableHead>
               </TableRow>
@@ -240,10 +240,7 @@ function MigrationsRow({
               {withCounts.map((item) => (
                 <TableRow key={item.noteId}>
                   <TableCell className="whitespace-nowrap">
-                    {t('{running} to {release}', {
-                      running: report.runningTag,
-                      release: item.release,
-                    })}
+                    {item.release}
                   </TableCell>
                   <TableCell>{item.migrations?.blocking ?? 0}</TableCell>
                   <TableCell>{item.migrations?.background ?? 0}</TableCell>

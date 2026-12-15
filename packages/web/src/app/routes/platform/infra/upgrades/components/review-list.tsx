@@ -6,7 +6,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 
 import { adminSurface, SettingsPanel } from '@/app/components/admin';
 import {
@@ -134,9 +134,9 @@ export function NotFoundSection({
   );
 }
 
-export function NoNewerPanel() {
+export function NoNewerPanel({ action }: { action: ReactNode }) {
   return (
-    <SettingsPanel title={t('Breaking changes')} flush>
+    <SettingsPanel title={t('Breaking changes')} action={action} flush>
       <p
         data-testid="upgrades-no-notes"
         className="px-5 py-4 text-sm text-gray-11"
@@ -153,6 +153,11 @@ function reviewReason({ note }: { note: UpgradeReportItem }): string {
   }
   switch (note.reviewReason) {
     case UpgradeReviewReason.UNSUPPORTED:
+      if (upgradesUtils.cannotCheck({ findings: note.findings }).length > 0) {
+        return t(
+          'Parts of this instance could not run this check, so review this note yourself.',
+        );
+      }
       return note.runnableFrom
         ? t('This check needs {version} or later to run here.', {
             version: note.runnableFrom,
