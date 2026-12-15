@@ -292,7 +292,7 @@ function AllowedPiecesList({
             key={piece.name}
             piece={piece}
             pieceSet={pieceSet}
-            selected={selectedNames.has(piece.name)}
+            checked={selectedNames.has(piece.name)}
             onOpen={() => onOpen(piece.name)}
             leading={
               <Checkbox
