@@ -10,7 +10,7 @@ export const createCountryTargetingRuleAction = createAction({
   name: 'create-country-targeting-rule',
   classification: 'WRITE',
   displayName: 'Create Country Targeting Rule',
-  description: 'Set geographic targeting rules for a link with specific destination per country.',
+  description: 'Send visitors from one country to a different URL.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,12 +23,14 @@ export const createCountryTargetingRuleAction = createAction({
     linkId: linkIdDropdown,
     country: Property.ShortText({
       displayName: 'Country Code',
-      description: 'ISO 3166-1 alpha-2 country code (e.g., US, GB, CA, IN). Must be exactly 2 characters.',
+      description: 'Two-letter ISO country code.',
+      placeholder: 'US',
       required: true,
     }),
     originalURL: Property.ShortText({
-      displayName: 'Country-Specific Redirect URL',
-      description: 'The destination URL when users from this country access the link. Must be a valid URL.',
+      displayName: 'Country Destination URL',
+      description: 'Where visitors from this country go.',
+      placeholder: 'https://example.com/us',
       required: true,
     }),
   },
