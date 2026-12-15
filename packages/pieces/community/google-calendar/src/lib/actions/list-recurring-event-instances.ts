@@ -8,6 +8,7 @@ import {
 import { listRecurringEventInstancesActionOutputSchema } from '../output-schemas';
 import { googleApiError } from '../common/google-error';
 import dayjs from 'dayjs';
+import { calendarIdUtils } from '../common/calendar-id';
 
 export const listRecurringEventInstances = createAction({
   auth: googleCalendarAuth,
@@ -79,7 +80,7 @@ export const listRecurringEventInstances = createAction({
 
     try {
       const response = await calendar.events.instances({
-        calendarId,
+        calendarId: calendarIdUtils.decode(calendarId),
         eventId,
         timeMin: time_min ? dayjs(time_min).toISOString() : undefined,
         timeMax: time_max ? dayjs(time_max).toISOString() : undefined,

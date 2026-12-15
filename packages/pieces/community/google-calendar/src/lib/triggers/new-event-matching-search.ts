@@ -117,7 +117,7 @@ export const newEventMatchingSearch = createTrigger({
   async run(context) {
     const { calendar_id, search_term, event_types, search_fields } =
       context.propsValue;
-    if (!calendar_id || !search_term) {
+    if (!calendar_id || eventText.normalizeTerm(search_term) === '') {
       return [];
     }
     const deadlineMs = Date.now() + eventScan.listingBudgetMs;
@@ -172,7 +172,7 @@ export const newEventMatchingSearch = createTrigger({
   async test(context) {
     const { calendar_id, search_term, event_types, search_fields } =
       context.propsValue;
-    if (!calendar_id || !search_term) {
+    if (!calendar_id || eventText.normalizeTerm(search_term) === '') {
       return [];
     }
     const sampleFromMs = Date.now() - SAMPLE_WINDOW_MS;
@@ -305,24 +305,20 @@ function matchesSearchFields({
   if (!searchFields || searchFields.length === 0) {
     return true;
   }
-  const searchTermLower = searchTerm.toLowerCase();
   return searchFields.some((field) => {
     switch (field) {
       case 'summary':
-        return event.summary?.toLowerCase().includes(searchTermLower) || false;
+        return eventText.fieldIncludes({ value: event.summary, searchTerm });
       case 'description':
-        return eventText.includesText({
-          text: event.description,
-          searchTerm: searchTermLower,
-        });
+        return eventText.includesText({ text: event.description, searchTerm });
       case 'location':
-        return event.location?.toLowerCase().includes(searchTermLower) || false;
+        return eventText.fieldIncludes({ value: event.location, searchTerm });
       case 'attendees':
         return (
           event.attendees?.some(
             (attendee) =>
-              attendee.email?.toLowerCase().includes(searchTermLower) ||
-              attendee.displayName?.toLowerCase().includes(searchTermLower)
+              eventText.fieldIncludes({ value: attendee.email, searchTerm }) ||
+              eventText.fieldIncludes({ value: attendee.displayName, searchTerm })
           ) || false
         );
       default:

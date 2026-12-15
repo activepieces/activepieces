@@ -35,8 +35,12 @@ function parsePayload(payload: unknown): unknown {
 function detail(error: unknown): { reason?: string; message?: string } {
   const response = responseOf(error);
   const payload = parsePayload(response?.['data'] ?? response?.['body']);
-  if (typeof payload === 'string' && payload.trim() !== '') {
-    return { message: payload.trim() };
+  if (typeof payload === 'string') {
+    const text = payload.trim();
+    if (text === '' || text.startsWith('<')) {
+      return statusText(response);
+    }
+    return { message: text.slice(0, MAX_TEXT_LENGTH) };
   }
   if (!isRecord(payload)) {
     return {};
@@ -59,6 +63,11 @@ function detail(error: unknown): { reason?: string; message?: string } {
   return { reason, message };
 }
 
+function statusText(response: Record<string, unknown> | undefined): { message?: string } {
+  const text = response?.['statusText'];
+  return typeof text === 'string' && text.trim() !== '' ? { message: text.trim() } : {};
+}
+
 function describe(error: unknown): string {
   const { reason, message } = detail(error);
   if (reason && message) {
@@ -67,11 +76,16 @@ function describe(error: unknown): string {
   if (reason || message) {
     return reason ?? message ?? '';
   }
+  if (responseOf(error)) {
+    return `HTTP ${String(status(error))}`;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 
 function googleSaid(error: unknown): string {
   return `(Google said: ${describe(error)})`;
 }
+
+const MAX_TEXT_LENGTH = 300;
 
 export const googleApiError = { status, detail, describe, googleSaid };

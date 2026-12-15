@@ -1,4 +1,4 @@
-import { ActionContext, createAction, Property } from '@activepieces/pieces-framework';
+import { ActionContext, createAction, isNil, Property } from '@activepieces/pieces-framework';
 import {
   HttpRequest,
   HttpMethod,
@@ -10,6 +10,7 @@ import { GoogleCalendarEvent } from '../common/types';
 import { googleApiError } from '../common/google-error';
 
 import { eventOutputSchema } from '../output-schemas';
+import { calendarIdUtils } from '../common/calendar-id';
 export const getEventByIdProps = {
   calendar_id: googleCalendarCommon.calendarDropdown(),
   event_id: Property.ShortText({
@@ -76,9 +77,7 @@ export async function runGetEventById(
     queryParams.timeZone = timeZone.trim();
   }
 
-  const url = `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-    calendarId.trim()
-  )}/events/${encodeURIComponent(eventId.trim())}`;
+  const url = `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/${encodeURIComponent(eventId.trim())}`;
 
   const request: HttpRequest = {
     method: HttpMethod.GET,
@@ -155,7 +154,7 @@ async function fetchEvent({
       );
     } else {
       throw new Error(
-        `Failed to fetch event: ${googleApiError.describe(error) || 'Unknown error occurred'}`
+        `Failed to fetch event${isNil(status) ? '' : ` (HTTP ${String(status)})`}: ${googleApiError.describe(error) || 'Unknown error occurred'}`
       );
     }
   }

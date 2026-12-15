@@ -15,6 +15,7 @@ import { getCalendars } from '../common/helper';
 import { findFreeSlotsActionOutputSchema } from '../output-schemas';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { calendarIdUtils } from '../common/calendar-id';
 
 dayjs.extend(utc);
 
@@ -136,7 +137,8 @@ function toWorkingHours({
   }
   const startHour = toHour({ field: 'Working Hours Start', value: start });
   const endHour = toHour({ field: 'Working Hours End', value: end });
-  if (startHour === endHour) {
+  const fullDay = startHour === 0 && endHour === 24;
+  if (!fullDay && startHour % 24 === endHour % 24) {
     throw new Error(
       'Working Hours Start and Working Hours End are the same hour. Use different hours (an end before the start wraps past midnight, e.g. 22 to 6), or leave both empty for the full window.'
     );
@@ -260,7 +262,7 @@ export const findFreeSlots = createAction({
       body: {
         timeMin: dayjs(start_date).toISOString(),
         timeMax: dayjs(end_date).toISOString(),
-        items: calendar_ids.map((id) => ({ id })),
+        items: calendar_ids.map((id) => ({ id: calendarIdUtils.decode(id) })),
       },
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,

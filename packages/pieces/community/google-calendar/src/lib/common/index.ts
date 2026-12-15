@@ -1,5 +1,5 @@
 import { Property } from '@activepieces/pieces-framework';
-import { getCalendars, getColors, getEventsForDropdown } from './helper';
+import { getCalendars, getColors, getEventDropdownState } from './helper';
 import { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken } from '../auth';
 
 export { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken, createGoogleClient, googleCalendarScopes } from '../auth';
@@ -57,13 +57,16 @@ export const googleCalendarCommon = {
           };
         }
         const authValue = auth as GoogleCalendarAuthValue;
-        const events = await getEventsForDropdown(
-          authValue,
-          calendar_id as string
-        );
+        const state = await getEventDropdownState({
+          authProp: authValue,
+          calendarId: calendar_id as string,
+        });
         return {
           disabled: false,
-          options: events,
+          options: state.options,
+          placeholder: state.incomplete
+            ? 'Some events could not be loaded; the list is incomplete.'
+            : undefined,
         };
       },
     });

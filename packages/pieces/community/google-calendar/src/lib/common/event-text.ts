@@ -77,7 +77,10 @@ function decodeEntity({ match, name }: { match: string; name: string }): string 
       ? Number.parseInt(lower.slice(1), 10)
       : undefined;
   if (code === undefined) {
-    return ENTITIES[name] ?? ENTITIES[lower] ?? match;
+    if (Object.hasOwn(ENTITIES, name)) {
+      return ENTITIES[name];
+    }
+    return Object.hasOwn(ENTITIES, lower) ? ENTITIES[lower] : match;
   }
   if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) {
     return match;
@@ -90,11 +93,16 @@ function plain(text: string | undefined | null): string {
     return '';
   }
   return text
-    .replace(/<\s*\/?\s*(br|p|div|li|ul|ol|h[1-6]|tr|td|th|table)\b[^>]*>/gi, ' ')
+    .replace(/<\s*\/?\s*(br|hr|p|div|li|ul|ol|dl|dd|dt|h[1-6]|tr|td|th|table|blockquote|pre)\b[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]+);/gi, (match: string, name: string) => decodeEntity({ match, name }))
+    .normalize('NFC')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function normalizeTerm(searchTerm: string | undefined | null): string {
+  return (searchTerm ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
 function includesText({
@@ -104,14 +112,22 @@ function includesText({
   text: string | undefined | null;
   searchTerm: string;
 }): boolean {
-  if (!text) {
+  const term = normalizeTerm(searchTerm);
+  if (!text || term === '') {
     return false;
   }
-  const term = searchTerm.replace(/\s+/g, ' ').trim().toLowerCase();
   return (
     plain(text).toLowerCase().includes(term) ||
-    text.toLowerCase().includes(term)
+    text.normalize('NFC').toLowerCase().includes(term)
   );
 }
 
-export const eventText = { plain, includesText };
+function fieldIncludes({ value, searchTerm }: { value: string | undefined | null; searchTerm: string }): boolean {
+  const term = normalizeTerm(searchTerm);
+  if (!value || term === '') {
+    return false;
+  }
+  return normalizeTerm(value).includes(term);
+}
+
+export const eventText = { plain, includesText, normalizeTerm, fieldIncludes };

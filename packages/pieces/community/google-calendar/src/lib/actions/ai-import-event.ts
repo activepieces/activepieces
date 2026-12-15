@@ -2,6 +2,7 @@ import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import { googleCalendarCommon, googleCalendarAuth, createGoogleClient } from '../common';
 import { eventOutputSchema } from '../output-schemas';
 import { googleApiError } from '../common/google-error';
+import { calendarIdUtils } from '../common/calendar-id';
 
 export const aiImportEvent = createAction({
   auth: googleCalendarAuth,
@@ -66,7 +67,7 @@ export const aiImportEvent = createAction({
     attendees: Property.Array({
       displayName: 'Attendees',
       description:
-        'Guests to add to the imported event: email addresses, or objects like {"email": "ann@example.com", "displayName": "Ann", "optional": true} (the shape Get Event returns).',
+        'Guests to add to the imported event: email addresses, or objects like {"email": "ann@example.com", "displayName": "Ann", "optional": true} (the shape Get Event returns; email, displayName, optional, responseStatus, comment and additionalGuests are kept, other fields are ignored). Each item may also be that object as JSON text.',
       required: false,
     }),
     recurrence: Property.Array({
@@ -78,7 +79,7 @@ export const aiImportEvent = createAction({
     reminder_minutes: Property.Array({
       displayName: 'Reminders (minutes before)',
       description:
-        'Minutes before the start for each popup reminder, e.g. 10 and 60, or objects like {"method": "email", "minutes": 1440} (method "popup" or "email"; at most 5). Leave empty to use the calendar default reminders.',
+        'Minutes before the start for each popup reminder, e.g. 10 and 60, or objects like {"method": "email", "minutes": 1440} (method "popup" or "email"; at most 5). Each item may also be that object as JSON text. Leave empty to use the calendar default reminders.',
       required: false,
     }),
     transparency: Property.StaticDropdown({
@@ -140,7 +141,7 @@ export const aiImportEvent = createAction({
 
     try {
       const response = await calendar.events.import({
-        calendarId,
+        calendarId: calendarIdUtils.decode(calendarId),
         requestBody: {
           iCalUID,
           summary,
@@ -192,7 +193,9 @@ function toStrings(values: unknown[] | undefined): string[] {
 }
 
 function toAttendees(values: unknown[] | undefined): ImportAttendee[] {
-  return (values ?? []).flatMap((value, index): ImportAttendee[] => {
+  return (values ?? []).flatMap((raw, index): ImportAttendee[] => {
+    const label = `Attendee #${index + 1}`;
+    const value = parseJsonItem({ value: raw, label });
     if (isNil(value)) {
       return [];
     }
@@ -201,14 +204,47 @@ function toAttendees(values: unknown[] | undefined): ImportAttendee[] {
       return email.length > 0 ? [{ email }] : [];
     }
     if (typeof value === 'object' && value !== null && 'email' in value && typeof value.email === 'string' && value.email.trim() !== '') {
-      const displayName = 'displayName' in value && typeof value.displayName === 'string' && value.displayName.trim() !== '' ? value.displayName.trim() : undefined;
-      const optional = 'optional' in value && typeof value.optional === 'boolean' ? value.optional : undefined;
-      return [{ email: value.email.trim(), displayName, optional }];
+      return [
+        {
+          email: value.email.trim(),
+          displayName: 'displayName' in value ? nonEmptyString(value.displayName) : undefined,
+          optional: 'optional' in value ? toBoolean(value.optional) : undefined,
+          responseStatus: 'responseStatus' in value && typeof value.responseStatus === 'string' && RESPONSE_STATUSES.includes(value.responseStatus) ? value.responseStatus : undefined,
+          comment: 'comment' in value ? nonEmptyString(value.comment) : undefined,
+          additionalGuests: 'additionalGuests' in value && typeof value.additionalGuests === 'number' && Number.isInteger(value.additionalGuests) && value.additionalGuests >= 0 ? value.additionalGuests : undefined,
+        },
+      ];
     }
     throw new Error(
-      `Attendee #${index + 1} is not valid: give an email address, or an object with a non-empty "email" (optionally "displayName" and "optional"), e.g. {"email": "ann@example.com"}.`
+      `${label} is not valid: give an email address, or an object with a non-empty "email" (optionally "displayName", "optional", "responseStatus", "comment" and "additionalGuests"), e.g. {"email": "ann@example.com"}.`
     );
   });
+}
+
+function parseJsonItem({ value, label }: { value: unknown; label: string }): unknown {
+  if (typeof value !== 'string' || !value.trim().startsWith('{')) {
+    return value;
+  }
+  try {
+    const parsed: unknown = JSON.parse(value.trim());
+    return parsed;
+  } catch {
+    throw new Error(`${label} looks like JSON but could not be parsed: ${value.trim().slice(0, 100)}`);
+  }
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+function toBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (value === 'true' || value === 'false') {
+    return value === 'true';
+  }
+  return undefined;
 }
 
 function toReminderMinutes(values: unknown[] | undefined): ImportReminder[] {
@@ -224,7 +260,8 @@ function toReminderMinutes(values: unknown[] | undefined): ImportReminder[] {
   return reminders;
 }
 
-function toReminder({ value, index }: { value: unknown; index: number }): ImportReminder {
+function toReminder({ value: raw, index }: { value: unknown; index: number }): ImportReminder {
+  const value = parseJsonItem({ value: raw, label: `Reminder #${index + 1}` });
   if (typeof value === 'number' || typeof value === 'string') {
     return { method: 'popup', minutes: toMinutes({ value, label: `Popup reminder "${String(value)}"` }) };
   }
@@ -249,6 +286,9 @@ function toReminder({ value, index }: { value: unknown; index: number }): Import
 }
 
 function toMinutes({ value, label }: { value: number | string; label: string }): number {
+  if (typeof value === 'string' && value.trim() === '') {
+    throw new Error(`${label} is empty; give a whole number of minutes between 0 and 40320.`);
+  }
   const parsed = typeof value === 'number' ? value : Number(value.trim());
   if (!Number.isInteger(parsed) || parsed < 0 || parsed > 40320) {
     throw new Error(`${label} is not a whole number of minutes between 0 and 40320.`);
@@ -333,8 +373,16 @@ function isRealTime({ time, offset }: { time: string; offset: string | undefined
 }
 
 const MAX_REMINDERS = 5;
+const RESPONSE_STATUSES = ['needsAction', 'declined', 'tentative', 'accepted'];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME = /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2})(?::([0-5]\d)(?:\.(\d+))?)?([Zz]|[+-]\d{2}:?\d{2})?$/;
 
-type ImportAttendee = { email: string; displayName?: string; optional?: boolean };
+type ImportAttendee = {
+  email: string;
+  displayName?: string;
+  optional?: boolean;
+  responseStatus?: string;
+  comment?: string;
+  additionalGuests?: number;
+};
 type ImportReminder = { method: 'popup' | 'email'; minutes: number };

@@ -36,7 +36,7 @@ describe('Preflight: Import Event accepts attendee objects', () => {
     );
     expect(importMock.mock.calls[0][0].requestBody.attendees).toEqual([
       { email: 'plain@example.com' },
-      { email: 'ann@example.com', displayName: 'Ann', optional: true },
+      { email: 'ann@example.com', displayName: 'Ann', optional: true, responseStatus: 'accepted' },
       { email: 'bob@example.com', displayName: undefined, optional: undefined },
     ]);
   });

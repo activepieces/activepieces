@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 
 
 import { freeBusyActionOutputSchema } from '../output-schemas';
+import { calendarIdUtils } from '../common/calendar-id';
 interface FreeBusyResponse {
   kind: 'calendar#freeBusy';
   timeMin: string;
@@ -75,7 +76,7 @@ export async function runFindFreeBusy(
   const requestBody = {
     timeMin: dayjs(start_date).toISOString(),
     timeMax: dayjs(end_date).toISOString(),
-    items: calendar_ids.map((id) => ({ id })),
+    items: calendar_ids.map((id) => ({ id: calendarIdUtils.decode(id) })),
   };
 
   const request: HttpRequest = {

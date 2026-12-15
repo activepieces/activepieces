@@ -27,6 +27,7 @@ const SAMPLE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const DROPDOWN_MAX_EVENTS = 250;
 const DROPDOWN_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
 const DROPDOWN_MAX_PAGES = 10;
+const DROPDOWN_DEADLINE_MS = 45_000;
 
 export async function stopWatchEvent(
   body: GoogleWatchResponse,
@@ -55,9 +56,7 @@ export async function watchEvent(
   const sixDaysFromNowMs = Date.now() + 6 * 24 * 60 * 60 * 1000;
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-      calendarId
-    )}/events/watch`,
+    url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/watch`,
     body: {
       id: randomUUID(),
       type: GoogleWatchType.WEBHOOK,
@@ -126,7 +125,7 @@ export async function listEventsForFullSync({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
       queryParams: qParams,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
@@ -176,7 +175,7 @@ export async function listEventsWithSyncToken({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
       queryParams: qParams,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
@@ -284,20 +283,36 @@ export async function getEventsForDropdown(
   calendarId?: string,
   maxResults = DROPDOWN_MAX_EVENTS
 ): Promise<{ label: string; value: string }[]> {
+  const state = await getEventDropdownState({ authProp, calendarId, maxResults });
+  return state.options;
+}
+
+export async function getEventDropdownState({
+  authProp,
+  calendarId,
+  maxResults = DROPDOWN_MAX_EVENTS,
+}: {
+  authProp: GoogleCalendarAuthValue;
+  calendarId?: string;
+  maxResults?: number;
+}): Promise<{ options: { label: string; value: string }[]; incomplete: boolean }> {
   if (!calendarId) {
-    return [];
+    return { options: [], incomplete: false };
   }
 
   try {
     const token = await getAccessToken(authProp);
-    const items = await readDropdownEvents({ token, calendarId, maxResults });
-    return items
-      .slice(0, maxResults)
-      .map(toDropdownOption)
-      .filter((item) => item.value !== '');
+    const { items, incomplete } = await readDropdownEvents({ token, calendarId, maxResults });
+    return {
+      options: items
+        .slice(0, maxResults)
+        .map(toDropdownOption)
+        .filter((item) => item.value !== ''),
+      incomplete,
+    };
   } catch (error) {
     console.error('Error fetching events for dropdown:', error);
-    return [];
+    return { options: [], incomplete: false };
   }
 }
 
@@ -309,13 +324,17 @@ async function readDropdownEvents({
   token: string;
   calendarId: string;
   maxResults: number;
-}): Promise<GoogleCalendarEvent[]> {
+}): Promise<{ items: GoogleCalendarEvent[]; incomplete: boolean }> {
   const now = new Date();
   const futureDate = new Date(now.getTime() + DROPDOWN_WINDOW_MS);
+  const deadline = Date.now() + DROPDOWN_DEADLINE_MS;
   const items: GoogleCalendarEvent[] = [];
   let pageToken: string | undefined = undefined;
   let pages = 0;
   do {
+    if (pages > 0 && deadline - Date.now() < REQUEST_TIMEOUT_MS) {
+      return { items, incomplete: true };
+    }
     const queryParams: Record<string, string> = {
       singleEvents: 'true',
       orderBy: 'startTime',
@@ -349,11 +368,11 @@ async function readDropdownEvents({
         throw error;
       }
       console.error('Error fetching a later page of events for dropdown:', error);
-      return items;
+      return { items, incomplete: true };
     }
     pages += 1;
   } while (pageToken && items.length < maxResults && pages < DROPDOWN_MAX_PAGES);
-  return items;
+  return { items, incomplete: Boolean(pageToken) && items.length < maxResults };
 }
 
 function toDropdownOption(event: GoogleCalendarEvent): { label: string; value: string } {
@@ -404,7 +423,7 @@ async function listEventsUpdatedSince({
     const response: HttpResponse<EventListPage> =
       await httpClient.sendRequest<EventListPage>({
         method: HttpMethod.GET,
-        url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events`,
+        url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
         queryParams: qParams,
         authentication: {
           type: AuthenticationType.BEARER_TOKEN,

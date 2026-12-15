@@ -169,6 +169,11 @@ export const getEventsActionOutputSchema: OutputSchema = {
       "value": "body.nextPageToken"
     },
     {
+      "key": "nextSyncToken",
+      "label": "Next Sync Token",
+      "value": "body.nextSyncToken"
+    },
+    {
       "key": "summary",
       "label": "Calendar Summary",
       "value": "body.summary"

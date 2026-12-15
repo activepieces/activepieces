@@ -52,15 +52,12 @@ function matchesFilters(
     }
   }
 
-  if (search_filter && search_filter.trim()) {
-    const searchTerm = search_filter.toLowerCase().trim();
-    const summary = (event.summary || '').toLowerCase();
-    const location = (event.location || '').toLowerCase();
-
+  const searchTerm = eventText.normalizeTerm(search_filter);
+  if (searchTerm !== '') {
     const matchesSearch =
-      summary.includes(searchTerm) ||
+      eventText.fieldIncludes({ value: event.summary, searchTerm }) ||
       eventText.includesText({ text: event.description, searchTerm }) ||
-      location.includes(searchTerm);
+      eventText.fieldIncludes({ value: event.location, searchTerm });
 
     if (!matchesSearch) {
       return false;
