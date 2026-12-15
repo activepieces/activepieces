@@ -1,4 +1,5 @@
 export { piecesApi } from './api/pieces-api';
+export { ActionClassificationBadge } from './components/action-classification-badge';
 export { InstallPieceDialog } from './components/install-piece-dialog';
 export { PieceDisplayName } from './components/piece-display-name';
 export { PieceIcon } from './components/piece-icon';

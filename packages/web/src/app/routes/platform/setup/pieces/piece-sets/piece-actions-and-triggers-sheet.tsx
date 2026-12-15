@@ -36,8 +36,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { pieceSetMutations } from '@/features/piece-sets';
-import { PieceIcon, piecesHooks } from '@/features/pieces';
-import { ACTION_CLASSIFICATION_BADGES } from '@/features/pieces/utils/action-classification';
+import {
+  ActionClassificationBadge,
+  PieceIcon,
+  piecesHooks,
+} from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { cn } from '@/lib/utils';
 
@@ -268,7 +271,7 @@ function PieceActionsAndTriggersEditor({
                     <SearchInput
                       value={search}
                       onChange={setSearch}
-                      placeholder={t('Search {count} actions & triggers', {
+                      placeholder={t('searchTriggersAndActionsCount', {
                         count: totalCount,
                       })}
                     />
@@ -311,6 +314,7 @@ function PieceActionsAndTriggersEditor({
                               setOpenGroup(open ? 'triggers' : null)
                             }
                             showCheckboxes={isCustom}
+                            showClassification={false}
                             checkedNames={field.value}
                             savedNames={savedValues.selectedTriggers}
                             liveFlowCounts={liveFlowCounts}
@@ -336,6 +340,7 @@ function PieceActionsAndTriggersEditor({
                               setOpenGroup(open ? 'actions' : null)
                             }
                             showCheckboxes={isCustom}
+                            showClassification={true}
                             checkedNames={field.value}
                             savedNames={savedValues.selectedActions}
                             liveFlowCounts={liveFlowCounts}
@@ -350,9 +355,6 @@ function PieceActionsAndTriggersEditor({
                 ) : (
                   <AdminEmpty title={t('No actions or triggers found')} />
                 )}
-                <p className="text-xs text-gray-11">
-                  {t('AI agents can use every action of this piece.')}
-                </p>
               </div>
             )}
           </div>
@@ -471,6 +473,7 @@ function ComponentsGroup({
   open,
   onOpenChange,
   showCheckboxes,
+  showClassification,
   checkedNames,
   savedNames,
   liveFlowCounts,
@@ -485,6 +488,7 @@ function ComponentsGroup({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   showCheckboxes: boolean;
+  showClassification: boolean;
   checkedNames: string[];
   savedNames: string[];
   liveFlowCounts: Record<string, number>;
@@ -508,7 +512,7 @@ function ComponentsGroup({
             })}
             onCheckedChange={() =>
               onChange(
-                pieceActionsAndTriggersForm.toggleAllVisible({
+                pieceSetInclusionUtils.toggleAllVisible({
                   checkedNames,
                   allNames,
                   visibleNames,
@@ -551,6 +555,7 @@ function ComponentsGroup({
               key={component.name}
               component={component}
               showCheckbox={showCheckboxes}
+              showClassification={showClassification}
               checked={checkedNames.includes(component.name)}
               wasSaved={savedNames.includes(component.name)}
               liveFlowCount={liveFlowCounts[component.name] ?? 0}
@@ -575,6 +580,7 @@ function ComponentsGroup({
 function ComponentRow({
   component,
   showCheckbox,
+  showClassification,
   checked,
   wasSaved,
   liveFlowCount,
@@ -583,6 +589,7 @@ function ComponentRow({
 }: {
   component: ActionOrTrigger;
   showCheckbox: boolean;
+  showClassification: boolean;
   checked: boolean;
   wasSaved: boolean;
   liveFlowCount: number;
@@ -636,24 +643,17 @@ function ComponentRow({
             {t('Required action')}
           </Badge>
         )}
-        {component.classification && (
-          <Badge
-            variant={
-              component.classification === 'DESTRUCTIVE'
-                ? 'destructive'
-                : 'secondary'
-            }
-            className="shrink-0"
-          >
-            {ACTION_CLASSIFICATION_BADGES[component.classification].label()}
-          </Badge>
+        {showClassification && (
+          <ActionClassificationBadge
+            classification={component.classification}
+          />
         )}
       </div>
       {showUntickHint && (
         <Alert variant="warning">
           <CircleAlert />
           <AlertDescription>
-            {t("Live flows keep running. New steps can't add the action.")}
+            {t("Live flows keep running. New steps can't use it.")}
           </AlertDescription>
         </Alert>
       )}

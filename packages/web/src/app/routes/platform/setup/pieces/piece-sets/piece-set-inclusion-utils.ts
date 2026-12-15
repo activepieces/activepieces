@@ -86,6 +86,28 @@ function determineSelectionCheckboxState({
   return checkedCount === totalCount ? true : 'indeterminate';
 }
 
+function toggleAllVisible({
+  checkedNames,
+  allNames,
+  visibleNames,
+  requiredNames,
+}: {
+  checkedNames: string[];
+  allNames: string[];
+  visibleNames: string[];
+  requiredNames: string[];
+}): string[] {
+  const isEveryVisibleChecked = visibleNames.every((name) =>
+    checkedNames.includes(name),
+  );
+  return allNames.filter((name) => {
+    if (!visibleNames.includes(name)) {
+      return checkedNames.includes(name);
+    }
+    return !isEveryVisibleChecked || requiredNames.includes(name);
+  });
+}
+
 function flipSelectionMode({
   current,
   mode,
@@ -138,6 +160,7 @@ export const pieceSetInclusionUtils = {
   findExcludedRequiredActions,
   hasExcludedRequiredActions,
   determineSelectionCheckboxState,
+  toggleAllVisible,
 };
 
 type ComponentsSummary = {
