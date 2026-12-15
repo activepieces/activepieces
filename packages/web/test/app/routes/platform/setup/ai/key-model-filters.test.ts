@@ -25,12 +25,14 @@ const MODELS: AIProviderModel[] = [
   }),
   model('no-meta', undefined),
   model('painter', {}, AIProviderModelType.IMAGE),
+  model('embedder', {}, AIProviderModelType.EMBEDDING),
 ];
 
 const ids = (models: AIProviderModel[]) => models.map((entry) => entry.id);
 
 const base = {
   models: MODELS,
+  type: 'all' as const,
   search: '',
   capabilities: [],
   sort: 'name' as const,
@@ -54,15 +56,36 @@ describe('keyModelFilters.apply', () => {
         }),
       ),
     ).toEqual(['new-pricey']);
-    expect(
-      ids(keyModelFilters.apply({ ...base, capabilities: ['image'] })),
-    ).toEqual(['painter']);
+  });
+
+  it('keeps only the models of the chosen type tab', () => {
+    expect(ids(keyModelFilters.apply({ ...base, type: 'image' }))).toEqual([
+      'painter',
+    ]);
+    expect(ids(keyModelFilters.apply({ ...base, type: 'embedding' }))).toEqual([
+      'embedder',
+    ]);
+    expect(ids(keyModelFilters.apply({ ...base, type: 'text' }))).toEqual([
+      'new-pricey',
+      'no-meta',
+      'old-cheap',
+    ]);
+  });
+
+  it('counts the models of each type tab', () => {
+    expect(keyModelFilters.typeCounts(MODELS)).toEqual({
+      all: 5,
+      text: 3,
+      image: 1,
+      embedding: 1,
+    });
   });
 
   it('sorts newest first, mixed date formats, missing values last', () => {
     expect(ids(keyModelFilters.apply({ ...base, sort: 'newest' }))).toEqual([
       'new-pricey',
       'old-cheap',
+      'embedder',
       'no-meta',
       'painter',
     ]);

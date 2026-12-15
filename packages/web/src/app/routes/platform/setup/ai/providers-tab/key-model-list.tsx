@@ -4,21 +4,14 @@ import {
   AIProviderWithoutSensitiveData,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  Brain,
-  Eye,
-  ImageIcon,
-  LucideIcon,
-  Search,
-  Wrench,
-} from 'lucide-react';
-import { ReactNode, useId, useState } from 'react';
+import { Brain, Eye, LucideIcon, Search, Wrench } from 'lucide-react';
+import { MouseEvent, ReactNode, useId, useState } from 'react';
 
 import { adminSurface } from '@/app/components/admin';
+import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
 import { InputWithIcon } from '@/components/custom/input-with-icon';
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -31,6 +24,12 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { ModelCapabilityIcons } from '@/features/agents/ai-model/model-capability-icons';
 import { modelMeta } from '@/features/agents/ai-model/model-meta';
 import { cn } from '@/lib/utils';
@@ -41,6 +40,7 @@ import {
   keyModelFilters,
   ModelCapabilityFilter,
   ModelSort,
+  ModelTypeTab,
 } from './key-model-filters';
 import { KeyModelSelection, keyModelSelection } from './key-model-selection';
 
@@ -57,6 +57,7 @@ export function KeyModelList({
   onChange,
 }: KeyModelListProps) {
   const switchId = useId();
+  const [type, setType] = useState<ModelTypeTab>('all');
   const [search, setSearch] = useState('');
   const [capabilities, setCapabilities] = useState<ModelCapabilityFilter[]>([]);
   const [sort, setSort] = useState<ModelSort>('newest');
@@ -65,14 +66,24 @@ export function KeyModelList({
 
   const allModels = selection.modelScope === 'all';
   const lockedIds = [...tiersByModel.keys()];
-  const listedIds = models.map((model) => model.id);
+  const alwaysOnIds = models
+    .filter((model) => model.type === AIProviderModelType.EMBEDDING)
+    .map((model) => model.id);
+  const listedIds = models
+    .map((model) => model.id)
+    .filter((id) => !alwaysOnIds.includes(id));
+  const isFixed = (modelId: string) =>
+    lockedIds.includes(modelId) || alwaysOnIds.includes(modelId);
   const isOn = (modelId: string) =>
+    alwaysOnIds.includes(modelId) ||
     keyModelSelection.isOn({ selection, modelId, lockedIds });
   const canSelect = (ids: string[]) => ids.some((id) => !isOn(id));
   const canClear = (ids: string[]) =>
-    ids.some((id) => isOn(id) && !lockedIds.includes(id));
+    ids.some((id) => isOn(id) && !isFixed(id));
+  const counts = keyModelFilters.typeCounts(models);
   const filtered = keyModelFilters.apply({
     models,
+    type,
     search,
     capabilities,
     sort,
@@ -80,7 +91,9 @@ export function KeyModelList({
     selectedIds: listedIds.filter(isOn),
   });
   const page = filtered.slice(0, shown);
-  const shownIds = page.map((model) => model.id);
+  const shownIds = page
+    .map((model) => model.id)
+    .filter((id) => !alwaysOnIds.includes(id));
   const shownOnCount = shownIds.filter(isOn).length;
   const headerState =
     shownIds.length > 0 && shownOnCount === shownIds.length
@@ -88,7 +101,7 @@ export function KeyModelList({
       : shownOnCount > 0
       ? 'indeterminate'
       : false;
-  const onCount = listedIds.filter(isOn).length;
+  const onCount = models.filter((model) => isOn(model.id)).length;
   const providerName = modelMeta.providerInfoOf({
     provider: config.provider,
   }).name;
@@ -140,55 +153,73 @@ export function KeyModelList({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 p-4">
-        <InputWithIcon
-          icon={<Search className="size-4 shrink-0 text-gray-11" />}
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            resetPaging();
-          }}
-          placeholder={t('Search models')}
-          className="min-w-48 flex-1"
-        />
-        <DataTableSelectPopover
-          title={t('Capabilities')}
-          selectedValues={new Set(capabilities)}
-          options={capabilityOptions()}
-          className="rounded-md border-solid"
-          handleFilterChange={(values) => {
-            setCapabilities(CAPABILITIES.filter((c) => values.includes(c)));
-            resetPaging();
-          }}
-        />
-        <SelectedOnlyButton
-          pressed={selectedOnly}
-          onToggle={() => {
-            setSelectedOnly(!selectedOnly);
-            resetPaging();
-          }}
-        />
-        <Select
-          value={sort}
+      <div className="flex flex-col gap-3 p-4">
+        <Tabs
+          value={type}
           onValueChange={(value) => {
-            setSort(sortOf(value));
+            setType(typeTabOf(value));
             resetPaging();
           }}
         >
-          <SelectTrigger
-            className="w-36 shrink-0 rounded-md border-gray-6 bg-gray-1 shadow-none"
-            aria-label={t('Sort')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {SORTS.map((option) => (
-              <SelectItem key={option} value={option}>
-                {sortLabel(option)}
-              </SelectItem>
+          <TabsList size="sm">
+            {typeTabs().map(({ tab, label }) => (
+              <TabsTrigger key={tab} value={tab} size="sm" className="gap-1.5">
+                {label}
+                <span className="tabular-nums text-gray-11">{counts[tab]}</span>
+              </TabsTrigger>
             ))}
-          </SelectContent>
-        </Select>
+          </TabsList>
+        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <InputWithIcon
+            icon={<Search className="size-4 shrink-0 text-gray-11" />}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              resetPaging();
+            }}
+            placeholder={t('Search models')}
+            className="min-w-48 flex-1"
+          />
+          <DataTableSelectPopover
+            title={t('Capabilities')}
+            selectedValues={new Set(capabilities)}
+            options={capabilityOptions()}
+            className="rounded-md border-solid"
+            handleFilterChange={(values) => {
+              setCapabilities(CAPABILITIES.filter((c) => values.includes(c)));
+              resetPaging();
+            }}
+          />
+          <SelectedOnlyButton
+            pressed={selectedOnly}
+            onToggle={() => {
+              setSelectedOnly(!selectedOnly);
+              resetPaging();
+            }}
+          />
+          <Select
+            value={sort}
+            onValueChange={(value) => {
+              setSort(sortOf(value));
+              resetPaging();
+            }}
+          >
+            <SelectTrigger
+              className="w-36 shrink-0 rounded-md border-gray-6 bg-gray-1 shadow-none"
+              aria-label={t('Sort')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORTS.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {sortLabel(option)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div
@@ -206,9 +237,16 @@ export function KeyModelList({
           aria-label={t('Select all')}
         />
         <span>{t('Model')}</span>
+        <span>{t('Type')}</span>
+        <span className="hidden md:block">{t('Can do')}</span>
         <span className="hidden text-right md:block">{t('Context')}</span>
-        <span className="hidden text-right md:block">{t('Price per 1M')}</span>
-        <span className="hidden md:block">{t('Can')}</span>
+        <span className="hidden text-right whitespace-nowrap lg:block">
+          {t('Input/1M')}
+        </span>
+        <span className="hidden text-right whitespace-nowrap lg:block">
+          {t('Output/1M')}
+        </span>
+        <span className="hidden md:block">{t('Used as')}</span>
       </div>
 
       <div className="flex flex-col" data-testid="ai-provider-model-list">
@@ -241,11 +279,12 @@ export function KeyModelList({
           !isError &&
           page.map((model) => {
             const tierNames = tiersByModel.get(model.id);
-            const locked = tierNames !== undefined;
+            const locked = isFixed(model.id);
             return (
               <label
                 key={model.id}
                 data-testid="ai-provider-model-row"
+                data-model-id={model.id}
                 className={cn(
                   ROW_GRID,
                   'min-h-12 border-b border-gray-6 py-2.5 transition-colors last:border-b-0',
@@ -267,29 +306,31 @@ export function KeyModelList({
                   }
                   aria-label={model.name}
                 />
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <TextWithTooltip tooltipMessage={model.name}>
-                    <span className="truncate text-sm font-medium text-gray-12">
-                      {model.name}
-                    </span>
-                  </TextWithTooltip>
-                  <ModelBadges
-                    model={model}
-                    stale={staleIds.includes(model.id)}
-                    tierNames={tierNames}
-                  />
-                </span>
-                <span className="hidden text-right text-sm tabular-nums text-gray-12 md:block">
-                  {contextOf(model)}
-                </span>
-                <span className="hidden text-right text-sm tabular-nums text-gray-12 md:block">
-                  {priceOf(model)}
+                <ModelName model={model} />
+                <span>
+                  <Badge variant="secondary">{typeLabel(model.type)}</Badge>
                 </span>
                 <span className="hidden md:block">
                   <ModelCapabilityIcons
                     provider={config.provider}
                     metadata={model.metadata}
                     modelType={model.type}
+                  />
+                </span>
+                <span className="hidden text-right text-sm tabular-nums text-gray-12 md:block">
+                  {contextOf(model)}
+                </span>
+                <span className="hidden text-right text-sm tabular-nums text-gray-12 lg:block">
+                  {priceOf(model.metadata?.inputCostPerMillionTokens)}
+                </span>
+                <span className="hidden text-right text-sm tabular-nums text-gray-12 lg:block">
+                  {priceOf(model.metadata?.outputCostPerMillionTokens)}
+                </span>
+                <span className="hidden min-w-0 flex-wrap gap-1 md:flex">
+                  <UsedAs
+                    stale={staleIds.includes(model.id)}
+                    tierNames={tierNames}
+                    alwaysOn={alwaysOnIds.includes(model.id)}
                   />
                 </span>
               </label>
@@ -313,44 +354,88 @@ export function KeyModelList({
   );
 }
 
-function ModelBadges({
-  model,
+function ModelName({ model }: { model: AIProviderModel }) {
+  const copyId = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    clipboardUtils.copy({ value: model.id }).catch(() => undefined);
+  };
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={copyId}
+          className="min-w-0 cursor-copy truncate text-left text-sm font-medium text-gray-12"
+          data-testid="ai-provider-model-name"
+        >
+          {model.name}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="flex flex-col gap-0.5">
+        <span className="font-mono">{model.id}</span>
+        <span className="text-gray-7">{t('Click to copy')}</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function UsedAs({
   stale,
   tierNames,
+  alwaysOn,
 }: {
-  model: AIProviderModel;
   stale: boolean;
   tierNames: string[] | undefined;
+  alwaysOn: boolean;
 }) {
+  if (!stale && tierNames === undefined && !alwaysOn) {
+    return <span className="text-sm text-gray-11">{EMPTY}</span>;
+  }
   return (
     <>
-      {model.id !== model.name && (
-        <span className="hidden truncate font-mono text-xs text-gray-11 sm:inline">
-          {model.id}
-        </span>
-      )}
-      {model.type === AIProviderModelType.IMAGE && (
-        <Badge variant="secondary" className="shrink-0">
-          {t('Image')}
+      {stale && <Badge variant="warning">{t('Not offered anymore')}</Badge>}
+      {tierNames?.map((tier) => (
+        <Badge key={tier} variant="info">
+          {tier}
         </Badge>
-      )}
-      {model.type === AIProviderModelType.EMBEDDING && (
-        <Badge variant="secondary" className="shrink-0">
-          {t('Embedding')}
-        </Badge>
-      )}
-      {stale && (
-        <Badge variant="warning" className="shrink-0">
-          {t('Not offered anymore')}
-        </Badge>
-      )}
-      {tierNames !== undefined && (
-        <Badge variant="info" className="shrink-0">
-          {t('Used by {tiers}', { tiers: tierNames.join(', ') })}
-        </Badge>
+      ))}
+      {alwaysOn && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="outline">{t('Knowledge bases')}</Badge>
+          </TooltipTrigger>
+          <TooltipContent>
+            {t('Knowledge bases can always use this model')}
+          </TooltipContent>
+        </Tooltip>
       )}
     </>
   );
+}
+
+function typeLabel(type: AIProviderModelType): string {
+  switch (type) {
+    case AIProviderModelType.TEXT:
+      return t('Text');
+    case AIProviderModelType.IMAGE:
+      return t('Image');
+    case AIProviderModelType.EMBEDDING:
+      return t('Embedding');
+  }
+}
+
+function typeTabs(): { tab: ModelTypeTab; label: string }[] {
+  return [
+    { tab: 'all', label: t('All') },
+    { tab: 'text', label: t('Text') },
+    { tab: 'image', label: t('Image') },
+    { tab: 'embedding', label: t('Embedding') },
+  ];
+}
+
+function typeTabOf(value: string): ModelTypeTab {
+  return TYPE_TABS.find((tab) => tab === value) ?? 'all';
 }
 
 function contextOf(model: AIProviderModel): string {
@@ -358,15 +443,10 @@ function contextOf(model: AIProviderModel): string {
   return tokens === undefined ? EMPTY : modelMeta.formatContext({ tokens });
 }
 
-function priceOf(model: AIProviderModel): string {
-  const input = model.metadata?.inputCostPerMillionTokens;
-  const output = model.metadata?.outputCostPerMillionTokens;
-  if (input === undefined || output === undefined) {
-    return EMPTY;
-  }
-  return `${modelMeta.formatPrice({
-    perMillion: input,
-  })} / ${modelMeta.formatPrice({ perMillion: output })}`;
+function priceOf(perMillion: number | undefined): string {
+  return perMillion === undefined
+    ? EMPTY
+    : modelMeta.formatPrice({ perMillion });
 }
 
 function sortOf(value: string): ModelSort {
@@ -406,8 +486,6 @@ function capabilityLabel(capability: ModelCapabilityFilter): string {
       return t('Reasoning');
     case 'vision':
       return t('Vision');
-    case 'image':
-      return t('Image generation');
   }
 }
 
@@ -415,7 +493,6 @@ const CAPABILITY_ICONS: Record<ModelCapabilityFilter, LucideIcon> = {
   toolCalling: Wrench,
   reasoning: Brain,
   vision: Eye,
-  image: ImageIcon,
 };
 
 const PAGE_SIZE = 20;
@@ -423,7 +500,9 @@ const PAGE_SIZE = 20;
 const EMPTY = '—';
 
 const ROW_GRID =
-  'grid grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-3 px-4 md:grid-cols-[1rem_minmax(0,1fr)_4rem_7.5rem_6rem]';
+  'grid grid-cols-[1rem_minmax(0,1fr)_5.5rem] items-center gap-x-3 px-4 md:grid-cols-[1rem_minmax(0,1fr)_5.5rem_5.5rem_4rem_8rem] lg:grid-cols-[1rem_minmax(0,1fr)_5.5rem_5.5rem_4rem_4.5rem_4.5rem_8rem]';
+
+const TYPE_TABS: ModelTypeTab[] = ['all', 'text', 'image', 'embedding'];
 
 const SORTS: ModelSort[] = ['newest', 'cheapest', 'context', 'name'];
 
@@ -431,7 +510,6 @@ const CAPABILITIES: ModelCapabilityFilter[] = [
   'toolCalling',
   'reasoning',
   'vision',
-  'image',
 ];
 
 type KeyModelListProps = {
