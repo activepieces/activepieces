@@ -1,5 +1,5 @@
 import { assertNotNullOrUndefined } from '@activepieces/core-utils';
-import { ProjectMemberWithUser, ApFlagId } from '@activepieces/shared';
+import { ApFlagId } from '@activepieces/shared';
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -20,7 +20,7 @@ export const projectMembersHooks = {
   useProjectMembers: () => {
     const { data } = flagsHooks.useFlag<boolean>(ApFlagId.SHOW_PROJECT_MEMBERS);
     const { platform } = platformHooks.useCurrentPlatform();
-    const query = useQuery<ProjectMemberWithUser[]>({
+    const query = useQuery({
       queryKey: ['project-members', authenticationSession.getProjectId()],
       queryFn: async () => {
         const projectId = authenticationSession.getProjectId();
@@ -31,12 +31,13 @@ export const projectMembersHooks = {
           cursor: undefined,
           limit: 100,
         });
-        return res.data;
+        return res;
       },
       enabled: !!data && platform.plan.projectRolesEnabled,
     });
     return {
-      projectMembers: query.data,
+      projectMembers: query.data?.data,
+      hasMore: !!query.data?.next,
       isLoading: query.isLoading,
       isError: query.isError,
       refetch: query.refetch,
