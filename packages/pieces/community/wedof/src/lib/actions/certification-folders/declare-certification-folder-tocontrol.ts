@@ -8,8 +8,8 @@ export const declareCertificationFolderToControl = createAction({
   auth: wedofAuth,
   name: 'declareCertificationFolderToControl',
   classification: 'WRITE',
-  displayName: "Passer un dossier de certification à l'état : À contrôler",
-  description: "Change l'état d'un dossier de certification vers : À contrôler",
+  displayName: 'Passer à « À contrôler » le dossier de certification',
+  description: "Enregistre que l'examen a eu lieu et attend un contrôle.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,27 +20,27 @@ export const declareCertificationFolderToControl = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de certification',
       description:
-        'Sélectionner la propriété {externalId} du dossier de certification',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     enrollmentDate: Property.DateTime({
-      displayName: "Date d'inscription à la certification",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date d'inscription",
       required: false,
     }),
     examinationDate: Property.DateTime({
-      displayName: "Date de passage de l'examen",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date de début de l'examen",
       required: true,
+      width: 'half',
     }),
     examinationEndDate: Property.DateTime({
-      displayName: "Date de fin de passage de l'examen",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date de fin de l'examen",
       required: false,
+      width: 'half',
     }),
     examinationType: Property.StaticDropdown({
       displayName: "Type de passage de l'examen",
       required: true,
+      display: 'cards',
       defaultValue: {
         value: 'A_DISTANCE',
         label: 'À distance',
@@ -64,15 +64,21 @@ export const declareCertificationFolderToControl = createAction({
       },
     }),
     examinationPlace: Property.ShortText({
-      displayName: "Lieu de passage de l'examen",
+      displayName: "Lieu de l'examen",
       required: false,
     }),
     comment: Property.LongText({
       displayName: 'Commentaire',
+      description: "Note libre enregistrée avec le changement d'état.",
       required: false,
+      advanced: true,
     }),
   },
 
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'exam', display: 'section', label: 'Examen', icon: 'calendar', props: ['examinationType', 'enrollmentDate', 'examinationDate', 'examinationEndDate', 'examinationPlace'] },
+  ],
   async run(context) {
     const message = {
       enrollmentDate: context.propsValue.enrollmentDate

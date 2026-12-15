@@ -11,17 +11,34 @@ export const createSectionAction = createAction({
 	outputSchema: createSectionOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Section',
-	description: 'Creates a new section in notebook.',
+	description: 'Creates a new section in a notebook.',
 	audience: 'human',
 	aiMetadata: { description: 'Creates a new section inside a chosen OneNote notebook, given a display name. Use to organize a notebook before adding pages; the name must be unique within the notebook, under 50 characters, and avoid characters such as ?*/:<>|&#\'%~. Not idempotent: each call attempts to create another section.', idempotent: false },
+	propertyGroups: [
+		{
+			key: 'location',
+			display: 'section',
+			label: 'Location',
+			icon: 'location',
+			props: ['notebook_id'],
+		},
+		{
+			key: 'section',
+			display: 'section',
+			label: 'New Section',
+			icon: 'text',
+			props: ['displayName'],
+		},
+	],
 	props: {
 		notebook_id: microsoftOneNoteProps.notebookId({
 			required: true,
-			description: 'The notebook to create the section in.',
+			description: 'The notebook to add the section to.',
 		}),
 		displayName: Property.ShortText({
 			displayName: 'Section Name',
-			description: 'The name of the section. Must be unique within the notebook and cannot contain more than 50 characters or the following characters: ?*/:<>|&#\'\'%~',
+			description: 'Unique in the notebook. Max 50 characters, no ? * / : < > | & # \' % ~',
+			placeholder: 'Meeting notes',
 			required: true,
 		}),
 	},

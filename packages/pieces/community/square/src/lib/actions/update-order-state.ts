@@ -18,14 +18,15 @@ export const updateOrderStateAction = createAction({
     idempotent: true,
   },
   props: {
-    order_id: Property.ShortText({ displayName: 'Order ID', required: true }),
+    order_id: Property.ShortText({ displayName: 'Order ID', description: 'Map it from New Order or Search Orders.', required: true }),
     state: Property.StaticDropdown({
       displayName: 'New State',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Completed', value: 'COMPLETED' },
-          { label: 'Canceled', value: 'CANCELED' },
+          { label: 'Completed', value: 'COMPLETED', description: 'Must be paid' },
+          { label: 'Canceled', value: 'CANCELED', description: 'Cannot undo' },
         ],
       },
     }),

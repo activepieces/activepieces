@@ -9,7 +9,7 @@ export const getTableSchemaAction = createAction({
   classification: 'READ',
   displayName: 'Get Table Schema',
   description:
-    'Retrieve the column definitions (name, data type, nullability, default) for a Snowflake table.',
+    'Get every column of a table with its type, default, keys and comment.',
   audience: 'both',
   aiMetadata: {
     description:

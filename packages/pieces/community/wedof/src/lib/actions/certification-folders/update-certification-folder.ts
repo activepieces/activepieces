@@ -2,6 +2,7 @@ import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { wedofAuth } from '../../auth';
 import {
   createAction,
+  MarkdownVariant,
   Property,
   DynamicPropsValue,
 } from '@activepieces/pieces-framework';
@@ -14,7 +15,7 @@ export const updateCertificationFolder = createAction({
   classification: 'WRITE',
   displayName: 'Mettre à jour un dossier de certification',
   description:
-    "Met à jour certaines informations modifiables d'un dossier de certification",
+    "Modifie les champs choisis d'un dossier de certification, sans changer son état.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -25,18 +26,22 @@ export const updateCertificationFolder = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de certification',
       description:
-        'Sélectionner la propriété {externalId} du dossier de certification',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
+    }),
+    info: Property.MarkDown({
+      value:
+        'Seuls les champs choisis sont modifiés. Un champ choisi laissé vide est effacé.',
+      variant: MarkdownVariant.WARNING,
     }),
     fieldsToUpdate: Property.StaticMultiSelectDropdown({
       displayName: 'Champs à mettre à jour',
-      description: 'Sélectionner les champs que vous souhaitez mettre à jour',
       required: true,
       options: {
         disabled: false,
         options: [
           {
-            label: "Date d'inscription à la certification",
+            label: "Date d'inscription",
             value: 'enrollmentDate',
           },
           {
@@ -84,7 +89,7 @@ export const updateCertificationFolder = createAction({
             value: 'comment',
           },
           {
-            label: "Initiative de l'inscription",
+            label: "Dossier à l'initiative de",
             value: 'type',
           },
           {
@@ -96,7 +101,7 @@ export const updateCertificationFolder = createAction({
             value: 'cdcExcluded',
           },
           {
-            label: 'Prix du passage (HT)',
+            label: 'Prix du passage HT',
             value: 'amountHt',
           },
           {
@@ -133,24 +138,21 @@ export const updateCertificationFolder = createAction({
 
         if (selectedFields.includes('enrollmentDate')) {
           fields['enrollmentDate'] = Property.DateTime({
-            displayName: "Date d'inscription à la certification",
-            description: 'Date au format YYYY-MM-DD - peut être modifié dans les états toRegister, registered, toTake, toControl',
+            displayName: "Date d'inscription",
             required: false,
           });
         }
 
         if (selectedFields.includes('examinationDate')) {
           fields['examinationDate'] = Property.DateTime({
-            displayName: "Date de début de l'examen de certification",
-            description: 'Date au format YYYY-MM-DD - peut être modifié dans les états registered, toTake, toRetake, toControl',
+            displayName: "Date de début de l'examen",
             required: false,
           });
         }
 
         if (selectedFields.includes('examinationEndDate')) {
           fields['examinationEndDate'] = Property.DateTime({
-            displayName: "Date de fin de l'examen de certification",
-            description: 'Date au format YYYY-MM-DD - peut être modifié dans les états registered, toTake, toRetake, toControl',
+            displayName: "Date de fin de l'examen",
             required: false,
           });
         }
@@ -158,7 +160,6 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('examinationPlace')) {
           fields['examinationPlace'] = Property.ShortText({
             displayName: "Lieu de l'examen",
-            description: "Lieu de l'examen de certification - peut être modifié dans les états registered, toTake, toControl, toRetake",
             required: false,
           });
         }
@@ -166,7 +167,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('examinationCenterZipCode')) {
           fields['examinationCenterZipCode'] = Property.ShortText({
             displayName: "Code postal du centre d'examen",
-            description: "Code postal du centre d'examen principal - peut être modifié dans tous les états sauf success",
+            description: "Code postal du centre d'examen principal.",
             required: false,
           });
         }
@@ -174,14 +175,13 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('dataProvider')) {
           fields['dataProvider'] = Property.StaticDropdown({
             displayName: 'Type de financement',
-            description: 'Type de financement du dossier de certification',
             required: false,
             options: {
               disabled: false,
               options: [
                 { label: 'Individuel', value: 'individual' },
                 { label: 'OPCO', value: 'opco' },
-                { label: 'Pôle Emploi', value: 'poleEmploi' },
+                { label: 'France Travail', value: 'poleEmploi' },
                 { label: 'Entreprise', value: 'company' },
               ],
             },
@@ -191,7 +191,6 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('examinationType')) {
           fields['examinationType'] = Property.StaticDropdown({
             displayName: "Type de passage de l'examen",
-            description: "Type de passage de l'examen - peut être modifié dans les états registered, toTake, toControl, toRetake",
             required: false,
             options: {
               disabled: false,
@@ -207,7 +206,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('verbatim')) {
           fields['verbatim'] = Property.ShortText({
             displayName: 'Verbatim',
-            description: 'Information complémentaire sur la certification - peut être modifié dans tous les états sauf success',
+            description: 'Information complémentaire sur la certification.',
             required: false,
           });
         }
@@ -215,7 +214,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('optionName')) {
           fields['optionName'] = Property.ShortText({
             displayName: 'Option',
-            description: 'Option si appliquée - peut être modifié dans tous les états sauf success',
+            description: 'Si la certification propose des options.',
             required: false,
           });
         }
@@ -223,7 +222,6 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('accessModality')) {
           fields['accessModality'] = Property.StaticDropdown({
             displayName: "Modalité d'accès",
-            description: "Modalité d'accès - peut être modifié dans tous les états sauf success",
             required: false,
             options: {
               disabled: false,
@@ -243,7 +241,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('accessModalityVae')) {
           fields['accessModalityVae'] = Property.StaticDropdown({
             displayName: 'Modalité VAE',
-            description: "Requis si la valeur accessModality est 'VAE'",
+            description: "Si la modalité d'accès est VAE.",
             required: false,
             options: {
               disabled: false,
@@ -258,22 +256,22 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('comment')) {
           fields['comment'] = Property.LongText({
             displayName: 'Commentaire',
-            description: 'Commentaires - peut être modifié dans tous les états de certification',
+            description: 'Note libre enregistrée sur le dossier.',
             required: false,
           });
         }
 
         if (selectedFields.includes('type')) {
           fields['type'] = Property.StaticDropdown({
-            displayName: "Initiative de l'inscription",
-            description: "Initiative à laquelle l'inscription a été réalisée - peut être modifié dans tous les états sauf success",
+            displayName: "Dossier à l'initiative de",
+            description: "Initiative à laquelle l'inscription a été réalisée.",
             required: false,
             options: {
               disabled: false,
               options: [
                 { label: 'Certifié(e)', value: 'CERTIFIE' },
                 { label: 'Organisme de formation', value: 'OF' },
-                { label: 'Pôle Emploi', value: 'POLE_EMPLOI' },
+                { label: 'France Travail', value: 'POLE_EMPLOI' },
                 { label: 'Employeur', value: 'EMPLOYEUR' },
                 { label: 'Autre', value: 'AUTRE' },
               ],
@@ -284,7 +282,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('tags')) {
           fields['tags'] = Property.Array({
             displayName: 'Tags',
-            description: 'Liste de tags associée au dossier de certification, uniquement pour le certificateur',
+            description: 'Remplace tous les tags du dossier.',
             required: false,
           });
         }
@@ -292,7 +290,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('cdcExcluded')) {
           fields['cdcExcluded'] = Property.StaticDropdown({
             displayName: "Exclus de l'accrochage",
-            description: "Indique si le dossier de certification doit être exclu de l'accrochage",
+            description: "Exclut ou non le dossier de l'accrochage.",
             required: false,
             options: {
               disabled: false,
@@ -306,8 +304,8 @@ export const updateCertificationFolder = createAction({
 
         if (selectedFields.includes('amountHt')) {
           fields['amountHt'] = Property.Number({
-            displayName: 'Prix du passage de la certification (HT)',
-            description: 'Prix de vente du passage de la certification (Hors Taxe)',
+            displayName: 'Prix du passage HT',
+            description: 'Prix de vente du passage, en euros.',
             required: false,
           });
         }
@@ -315,7 +313,6 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('certificate')) {
           fields['certificate'] = Property.ShortText({
             displayName: 'Fichier du parchemin',
-            description: 'Fichier du parchemin de la certification',
             required: false,
           });
         }
@@ -323,7 +320,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('certificateId')) {
           fields['certificateId'] = Property.ShortText({
             displayName: 'Identifiant du parchemin',
-            description: 'Identifiant du parchemin de la certification (unique pour la certification)',
+            description: 'Unique pour la certification.',
             required: false,
           });
         }
@@ -331,7 +328,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('tiersTemps')) {
           fields['tiersTemps'] = Property.StaticDropdown({
             displayName: 'Tiers temps',
-            description: "Indique si le candidat a besoin d'un tiers temps",
+            description: "Indique si le candidat a besoin d'un tiers temps.",
             required: false,
             options: {
               disabled: false,
@@ -346,7 +343,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('cdcTechnicalId')) {
           fields['cdcTechnicalId'] = Property.ShortText({
             displayName: 'Identifiant technique CDC',
-            description: "Identifiant technique du passage de la certification pour l'accrochage",
+            description: "Identifiant technique du passage pour l'accrochage.",
             required: false,
           });
         }
@@ -354,7 +351,7 @@ export const updateCertificationFolder = createAction({
         if (selectedFields.includes('badgeAssertion')) {
           fields['badgeAssertion'] = Property.ShortText({
             displayName: 'Badge de certification',
-            description: "Lien vers le badge de la certification - peut être mis à jour par le certificateur et à l'état success",
+            description: 'Lien vers le badge de la certification.',
             required: false,
           });
         }
@@ -363,6 +360,10 @@ export const updateCertificationFolder = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'changes', display: 'section', label: 'Modifications', icon: 'sliders', props: ['info', 'fieldsToUpdate', 'dynamicFields'] },
+  ],
   async run(context) {
     const { fieldsToUpdate, dynamicFields } = context.propsValue;
     const {

@@ -91,7 +91,7 @@ export const wedofCommon = {
   },
 
   state: Property.StaticMultiSelectDropdown({
-    displayName: 'Etat du dossier de formation',
+    displayName: 'État du dossier de formation',
     required: false,
     options: {
       options: [
@@ -105,7 +105,7 @@ export const wedofCommon = {
         },
         {
           value: 'waitingAcceptation',
-          label: "Validé (En cours d'instruction par France Travail)",
+          label: "Validé (en cours d'instruction par France Travail)",
         },
         {
           value: 'accepted',
@@ -180,7 +180,7 @@ export const wedofCommon = {
         },
         {
           value: 'aborted',
-          label: 'Demande abondonnée',
+          label: 'Demande abandonnée',
         },
         {
           value: 'refused',
@@ -206,7 +206,7 @@ export const wedofCommon = {
       options: [
         {
           value: 'evaluate',
-          label: 'Habilitation pour organiser l’évaluation',
+          label: "Habilitation pour organiser l'évaluation",
         },
         {
           value: 'train',
@@ -214,7 +214,7 @@ export const wedofCommon = {
         },
         {
           value: 'train_evaluate',
-          label: 'Habilitation pour former et organiser l’évaluation',
+          label: "Habilitation pour former et organiser l'évaluation",
         },
       ],
     },
@@ -226,8 +226,8 @@ export const wedofCommon = {
     options: {
       options: [
         { label: 'Conforme', value: 'compliant' },
-        { label: 'Partiellement Conforme', value: 'partiallyCompliant' },
-        { label: 'Non Conforme', value: 'nonCompliant' },
+        { label: 'Partiellement conforme', value: 'partiallyCompliant' },
+        { label: 'Non conforme', value: 'nonCompliant' },
       ],
     },
   }),
@@ -255,7 +255,7 @@ export const wedofCommon = {
         },
         {
           value: 'registrationFolder.waitingAcceptation',
-          label: "Validé (En cours d'instruction par France Travail)",
+          label: "Validé (en cours d'instruction par France Travail)",
         },
         {
           value: 'registrationFolder.accepted',
@@ -283,7 +283,7 @@ export const wedofCommon = {
         },
         {
           value: 'registrationFolderFile.updated',
-          label: 'Document mis a jour',
+          label: 'Document mis à jour',
         },
         {
           value: 'registrationFolderFile.deleted',
@@ -334,16 +334,12 @@ export const wedofCommon = {
           label: 'Refusé (par le financeur)',
         },
         {
-          value: 'registrationFolder.refusedByFinancer',
-          label: 'Refusé (par le financeur)',
-        },
-        {
           value: 'registrationFolderBilling.notBillable',
           label: 'Pas facturable',
         },
         {
           value: 'registrationFolderBilling.depositWait',
-          label: 'Acompte en attente de dépot',
+          label: 'Acompte en attente de dépôt',
         },
         {
           value: 'registrationFolderBilling.depositPaid',
@@ -351,7 +347,7 @@ export const wedofCommon = {
         },
         {
           value: 'registrationFolderBilling.toBill',
-          label: 'A facturer',
+          label: 'À facturer',
         },
         {
           value: 'registrationFolderBilling.billed',
@@ -433,8 +429,7 @@ export const wedofCommon = {
   }),
 
   forceMajeureAbsence: Property.StaticDropdown({
-    displayName: 'Absence pour raison de force majeure',
-    description: "Si absence pour raison de force majeure, 'Oui', sinon 'Non'",
+    displayName: 'Absence pour force majeure',
     required: false,
     defaultValue: false,
     options: {
@@ -453,7 +448,7 @@ export const wedofCommon = {
   }),
 
   europeanLanguageLevel: Property.StaticDropdown({
-    displayName: 'Nomenclature européeenne pour les certifications de langues',
+    displayName: 'Niveau de langue européen',
     required: false,
     defaultValue: null,
     options: {
@@ -464,24 +459,24 @@ export const wedofCommon = {
         { label: 'B1', value: 'B1' },
         { label: 'A2', value: 'A2' },
         { label: 'A1', value: 'A1' },
-        { label: 'INSUFFISANT', value: 'INSUFFISANT' },
+        { label: 'Insuffisant', value: 'INSUFFISANT' },
       ],
       disabled: false,
     },
   }),
 
   gradePass: Property.StaticDropdown({
-    displayName: 'Ajoute une mention au dossier de certification',
+    displayName: 'Mention',
     required: false,
     defaultValue: null,
     options: {
       options: [
-        { label: 'SANS MENTION', value: 'SANS_MENTION' },
-        { label: 'MENTION ASSEZ BIEN', value: 'MENTION_ASSEZ_BIEN' },
-        { label: 'MENTION BIEN', value: 'MENTION_BIEN' },
-        { label: 'MENTION TRES BIEN', value: 'MENTION_TRES_BIEN' },
+        { label: 'Sans mention', value: 'SANS_MENTION' },
+        { label: 'Mention assez bien', value: 'MENTION_ASSEZ_BIEN' },
+        { label: 'Mention bien', value: 'MENTION_BIEN' },
+        { label: 'Mention très bien', value: 'MENTION_TRES_BIEN' },
         {
-          label: 'MENTION TRES BIEN AVEC FELICITATIONS',
+          label: 'Mention très bien avec félicitations du jury',
           value: 'MENTION_TRES_BIEN_AVEC_FELICITATIONS_DU_JURY',
         },
       ],
@@ -513,9 +508,8 @@ export const wedofCommon = {
   }),
 
   controlState: Property.StaticMultiSelectDropdown({
-    displayName: 'Etat de controle',
-    description:
-      "Permet de n'obtenir que les dossiers dans l'état de contrôle considéré",
+    displayName: 'État de contrôle',
+    description: "Ne garde que les dossiers à cet état de contrôle.",
     required: false,
     options: {
       options: [
@@ -581,10 +575,6 @@ export const wedofCommon = {
           label: 'Abandonné',
           value: 'aborted',
         },
-        {
-          label: 'À enregistrer',
-          value: 'toRegister',
-        },
       ],
       disabled: false,
     },
@@ -612,7 +602,7 @@ export const wedofCommon = {
           value: 'depositPaid',
         },
         {
-          label: 'A facturer',
+          label: 'À facturer',
           value: 'toBill',
         },
         {
@@ -629,7 +619,7 @@ export const wedofCommon = {
   }),
 
   type: Property.StaticMultiSelectDropdown({
-    displayName: 'Financement',
+    displayName: 'Type de financement',
     required: false,
     options: {
       options: [
@@ -658,7 +648,7 @@ export const wedofCommon = {
           value: 'individual',
         },
         {
-          label: 'Pôle Emploi (Autres)',
+          label: 'France Travail (autres)',
           value: 'poleEmploi',
         },
       ],
@@ -758,7 +748,8 @@ export const wedofCommon = {
   }),
 
   filterOnStateDate: Property.StaticDropdown({
-    displayName: '(Période) Basé sur la date de',
+    displayName: 'Date de référence',
+    description: "Date du dossier à laquelle la période s'applique.",
     required: true,
     defaultValue: 'lastUpdate',
     options: {
@@ -768,15 +759,16 @@ export const wedofCommon = {
           label: 'Date de mise à jour',
           value: 'lastUpdate',
         },
-        { 
-          label: 'Dernière mise à jour', 
-          value: 'updatedOn' },
         {
-          label: 'Date de Création',
+          label: 'Dernière mise à jour',
+          value: 'updatedOn',
+        },
+        {
+          label: 'Date de création',
           value: 'createdOn',
         },
         {
-          label: 'Passage à Non Traité',
+          label: 'Passage à Non traité',
           value: 'notProcessedDate',
         },
         {
@@ -784,11 +776,11 @@ export const wedofCommon = {
           value: 'validatedDate',
         },
         {
-          label: 'Passage à Accepter',
+          label: 'Passage à Accepté',
           value: 'acceptedDate',
         },
         {
-          label: 'Passage à Entrer en formation',
+          label: 'Passage à En formation',
           value: 'inTrainingDate',
         },
         {
@@ -796,15 +788,15 @@ export const wedofCommon = {
           value: 'terminatedDate',
         },
         {
-          label: 'Passage à Service fait Déclaré',
+          label: 'Passage à Service fait déclaré',
           value: 'serviceDoneDeclaredDate',
         },
         {
-          label: 'Passage à Service fait Validé',
+          label: 'Passage à Service fait validé',
           value: 'serviceDoneValidatedDate',
         },
         {
-          label: 'Passage à Facturer',
+          label: 'Passage à Facturé',
           value: 'billedDate',
         },
         {
@@ -816,7 +808,7 @@ export const wedofCommon = {
           value: 'refusedByOrganismDate',
         },
         {
-          label: 'Passage à Annulé (parle titulaire)',
+          label: 'Passage à Annulé (par le titulaire)',
           value: 'canceledByAttendeeDate',
         },
         {
@@ -843,7 +835,8 @@ export const wedofCommon = {
     },
   }),
   filterOnStateDateFuture: Property.StaticDropdown({
-    displayName: '(Période) Basé sur la date de',
+    displayName: 'Date de référence',
+    description: "Date du dossier à laquelle la période s'applique.",
     required: true,
     defaultValue: 'sessionStartDate',
     options: {
@@ -858,7 +851,7 @@ export const wedofCommon = {
           value: 'sessionEndDate',
         },
         {
-          label: 'Date prévisionnelle de paiment',
+          label: 'Date prévisionnelle de paiement',
           value: 'paymentScheduledDate',
         },
       ],
@@ -866,14 +859,15 @@ export const wedofCommon = {
   }),
 
   filterOnStateDateCf: Property.StaticDropdown({
-    displayName: '(Période) Basé sur la date de',
+    displayName: 'Date de référence',
+    description: "Date du dossier à laquelle la période s'applique.",
     required: true,
     defaultValue: 'stateLastUpdate',
     options: {
       disabled: false,
       options: [
         { 
-          label: 'Dernièr changement d’état', 
+          label: "Dernier changement d'état", 
           value: 'stateLastUpdate' },
         { 
           label: 'Dernière mise à jour', 
@@ -897,7 +891,7 @@ export const wedofCommon = {
           label: 'Passage à À inscrire', 
           value: 'toRegisterDate' },
         { 
-          label: 'Passage à Enregistrer', 
+          label: 'Passage à Enregistré', 
           value: 'registeredDate' },
         { 
           label: 'Passage à Refusé', 
@@ -942,7 +936,7 @@ export const wedofCommon = {
           value: 'refusedByAttendeeRegistrationFolderStateDate',
         },
         {
-          label: 'Passage à Refusé par l’organisme',
+          label: "Passage à Refusé par l'organisme",
           value: 'refusedByOrganismRegistrationFolderStateDate',
         },
         {
@@ -950,7 +944,7 @@ export const wedofCommon = {
           value: 'canceledByAttendeeRegistrationFolderStateDate',
         },
         {
-          label: 'Passage à Annulé par l’organisme',
+          label: "Passage à Annulé par l'organisme",
           value: 'canceledByOrganismRegistrationFolderStateDate',
         },
         {
@@ -969,16 +963,17 @@ export const wedofCommon = {
           label: 'Date de fin de session',
           value: 'sessionEndDateRegistrationFolderDate',
         },
-        { label: 'Facturable par WEDOF', value: 'wedofInvoice' },
+        { label: 'Facturable par Wedof', value: 'wedofInvoice' },
         { label: "Date d'inscription", value: 'enrollmentDate' },
-        { label: "Date début de l'examen", value: 'examinationDate' },
-        { label: "Date fin de l'examen", value: 'examinationEndDate' },
+        { label: "Date de début de l'examen", value: 'examinationDate' },
+        { label: "Date de fin de l'examen", value: 'examinationEndDate' },
       ],
     },
   }),
 
   filterOnStateDateFutureCf: Property.StaticDropdown({
-    displayName: '(Période) Basé sur la date de',
+    displayName: 'Date de référence',
+    description: "Date du dossier à laquelle la période s'applique.",
     required: true,
     options: {
       disabled: false,
@@ -988,11 +983,11 @@ export const wedofCommon = {
           value: 'enrollmentDate',
         },
         {
-          label: "Date début de l'examen",
+          label: "Date de début de l'examen",
           value: 'examinationDate',
         },
         {
-          label: "Date fin de l'examen",
+          label: "Date de fin de l'examen",
           value: 'examinationEndDate',
         },
       ],
@@ -1000,22 +995,22 @@ export const wedofCommon = {
   }),
 
   sort: Property.StaticDropdown({
-    displayName: 'Tri sur critère',
+    displayName: 'Critère de tri',
     required: true,
     defaultValue: 'stateLastUpdate',
     options: {
       disabled: false,
       options: [
         {
-          label: "Date du dernier changement d'état",
+          label: "Changement d'état",
           value: 'stateLastUpdate',
         },
         {
-          label: 'Date du dernier dossier mis à réussi',
+          label: 'Dernier dossier réussi',
           value: 'successDate',
         },
         {
-          label: 'ID de base de donnée',
+          label: 'ID interne',
           value: 'id',
         },
       ],
@@ -1023,19 +1018,17 @@ export const wedofCommon = {
   }),
 
   order: Property.StaticDropdown({
-    displayName: 'Ordre',
-    description:
-      'Tri les résultats par ordre ascendant ou descendant - par défaut descendant',
+    displayName: 'Ordre de tri',
     required: false,
     options: {
       disabled: false,
       options: [
         {
-          label: 'Descendant',
+          label: 'Décroissant',
           value: 'desc',
         },
         {
-          label: 'Ascendant',
+          label: 'Croissant',
           value: 'asc',
         },
       ],
@@ -1057,7 +1050,7 @@ export const wedofCommon = {
           value: 'email',
         },
         {
-          label: 'Meeting',
+          label: 'Réunion',
           value: 'meeting',
         },
         {
@@ -1085,137 +1078,137 @@ export const wedofCommon = {
   }),
 
   qualiopiIndicators: Property.StaticDropdown({
-    displayName: 'Associée à Qualiopi',
+    displayName: 'Indicateur Qualiopi',
     required: false,
     options: {
       disabled: false,
       options: [
         {
-          label: 'Ind. 1 : Informations du public',
+          label: 'Ind. 1 - Informations du public',
           value: 1,
         },
         {
-          label: 'Ind. 2 : Indicateurs de résultats',
+          label: 'Ind. 2 - Indicateurs de résultats',
           value: 2,
         },
         {
-          label: 'Ind. 3 : Obtentions des certifications',
+          label: 'Ind. 3 - Obtention des certifications',
           value: 3,
         },
         {
-          label: 'Ind. 4 : Analyse du besoin',
+          label: 'Ind. 4 - Analyse du besoin',
           value: 4,
         },
         {
-          label: 'Ind. 5 : Objectifs de la prestation',
+          label: 'Ind. 5 - Objectifs de la prestation',
           value: 5,
         },
         {
-          label: 'Ind. 6 : Mise en oeuvre de la prestation',
+          label: 'Ind. 6 - Mise en œuvre de la prestation',
           value: 6,
         },
         {
-          label: 'Ind. 7 : Adéquation contenus / exigences',
+          label: 'Ind. 7 - Adéquation contenus / exigences',
           value: 7,
         },
         {
-          label: "Ind. 8 : Positionnement à l'entrée",
+          label: "Ind. 8 - Positionnement à l'entrée",
           value: 8,
         },
         {
-          label: 'Ind. 9 : Condition de déroulement',
+          label: 'Ind. 9 - Conditions de déroulement',
           value: 9,
         },
         {
-          label: 'Ind. 10 : Adaptation de la prestation',
+          label: 'Ind. 10 - Adaptation de la prestation',
           value: 10,
         },
         {
-          label: 'Ind. 11 : Atteinte des objectifs',
+          label: 'Ind. 11 - Atteinte des objectifs',
           value: 11,
         },
         {
-          label: 'Ind. 12 : Engagement des bénéficiaires',
+          label: 'Ind. 12 - Engagement des bénéficiaires',
           value: 12,
         },
         {
-          label: 'Ind. 13 : Coordination des apprentis',
+          label: 'Ind. 13 - Coordination des apprentis',
           value: 13,
         },
         {
-          label: 'Ind. 14 : Exercice de la citoyenneté',
+          label: 'Ind. 14 - Exercice de la citoyenneté',
           value: 14,
         },
         {
-          label: "Ind. 15 : Droits à devoirs de l'apprenti",
+          label: "Ind. 15 - Droits et devoirs de l'apprenti",
           value: 15,
         },
         {
-          label: 'Ind. 16 : Présentation à la certification',
+          label: 'Ind. 16 - Présentation à la certification',
           value: 16,
         },
         {
-          label: 'Ind. 17 : Moyens humains et techniques',
+          label: 'Ind. 17 - Moyens humains et techniques',
           value: 17,
         },
         {
-          label: 'Ind. 18 : Coordination des acteurs',
+          label: 'Ind. 18 - Coordination des acteurs',
           value: 18,
         },
         {
-          label: 'Ind. 19 : Ressources pédagogiques',
+          label: 'Ind. 19 - Ressources pédagogiques',
           value: 19,
         },
         {
-          label: 'Ind. 20 : Personnels dédiés',
+          label: 'Ind. 20 - Personnels dédiés',
           value: 20,
         },
         {
-          label: 'Ind. 21 : Compétences des acteurs',
+          label: 'Ind. 21 - Compétences des acteurs',
           value: 21,
         },
         {
-          label: 'Ind. 22 : Gestion des compétences',
+          label: 'Ind. 22 - Gestion des compétences',
           value: 22,
         },
         {
-          label: 'Ind. 23 : Veille légale et réglementaire',
+          label: 'Ind. 23 - Veille légale et réglementaire',
           value: 23,
         },
         {
-          label: 'Ind. 24 : Veille emplois et métiers',
+          label: 'Ind. 24 - Veille emplois et métiers',
           value: 24,
         },
         {
-          label: 'Ind. 25 : Veille technologique',
+          label: 'Ind. 25 - Veille technologique',
           value: 25,
         },
         {
-          label: 'Ind. 26 : Public en situation de handicap',
+          label: 'Ind. 26 - Public en situation de handicap',
           value: 26,
         },
         {
-          label: 'Ind. 27 : Sous-traitance et portage salarial',
+          label: 'Ind. 27 - Sous-traitance et portage salarial',
           value: 27,
         },
         {
-          label: 'Ind. 28 : Formation Situation de travail',
+          label: 'Ind. 28 - Formation en situation de travail',
           value: 28,
         },
         {
-          label: 'Ind. 29 : Insertion professionnelle',
+          label: 'Ind. 29 - Insertion professionnelle',
           value: 29,
         },
         {
-          label: 'Ind. 30 : Recueil des appréciations',
+          label: 'Ind. 30 - Recueil des appréciations',
           value: 30,
         },
         {
-          label: 'Ind. 31 : Traitement des réclamations',
+          label: 'Ind. 31 - Traitement des réclamations',
           value: 31,
         },
         {
-          label: "Ind. 32 : Mesures d'amélioration continue",
+          label: "Ind. 32 - Mesures d'amélioration continue",
           value: 32,
         },
       ],
@@ -1224,8 +1217,7 @@ export const wedofCommon = {
 
   cdcState: Property.StaticDropdown({
     displayName: "État de l'accrochage",
-    description:
-      "Permet de n'obtenir que les dossiers dans l'état considéré lié à l'export des dossiers - par défaut tous les dossiers sont retournés",
+    description: "Ne garde que les dossiers à cet état d'accrochage.",
     required: false,
     options: {
       disabled: false,

@@ -10,7 +10,7 @@ export const listPermissionsAction = createAction({
 	name: 'list_permissions',
 	classification: 'SEARCH',
 	displayName: 'List Doc Sharing',
-	description: 'Lists who a doc is shared with and their access level, one page at a time.',
+	description: 'Lists who a doc is shared with and their access, one page at a time.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Lists the people, domains or link-sharing entries a Coda doc is shared with, each with a permission ID and access level (readonly, comment, write), one page at a time. Use to find the permission ID before Remove Doc Sharing. Read-only and idempotent.',

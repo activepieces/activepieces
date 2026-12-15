@@ -12,7 +12,7 @@ export const newUnsubscriberTrigger = createTrigger({
   outputSchema: senderSubscriberTriggerOutputSchema,
   classification: 'READ',
   displayName: 'New Unsubscriber',
-  description: 'Fires when someone unsubscribes globally',
+  description: 'Fires when someone unsubscribes from all emails',
   aiMetadata: {
     description: 'Fires when a subscriber unsubscribes globally from the connected Sender account, representing the contact that opted out of all communications.',
   },
