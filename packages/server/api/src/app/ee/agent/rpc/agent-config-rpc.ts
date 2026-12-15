@@ -244,8 +244,9 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const history = resumedHistory ?? conversation
         const previousMessages = history.messages as ModelMessage[]
         const onboardingNote = agentSurfaceNotes.onboardingNote({ source: conversation.source, ...spreadIfDefined('messageSource', input.messageSource) })
-        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.adminPageContext, userId, log })
-        const pageNoteReadsData = !isNil(pageNote) && !isNil(input.pageContext)
+        const builtNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.routePageContext ?? input.adminPageContext, userId, log })
+        const pageNote = builtNote?.part ?? null
+        const pageNoteReadsData = builtNote?.readsData === true
         if (pageNoteReadsData) {
             await markTurnAsHavingRead({ conversationId, ...spreadIfDefined('runId', input.runId) })
         }

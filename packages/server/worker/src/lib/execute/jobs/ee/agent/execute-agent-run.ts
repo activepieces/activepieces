@@ -106,6 +106,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 ...spreadIfDefined('messageSource', data.messageSource),
                 ...spreadIfDefined('pageContext', data.pageContext),
                 ...spreadIfDefined('adminPageContext', data.adminPageContext),
+                ...spreadIfDefined('routePageContext', data.routePageContext),
                 ...spreadIfDefined('agentId', data.agentId),
                 ...spreadIfDefined('flowRunId', flowRunId),
                 ...spreadIfDefined('waitpointId', waitpointId),
