@@ -8,6 +8,7 @@ import {
     UpgradeFindingLevel,
     UpgradePieceMoveGroup,
     UpgradePieceMoveState,
+    UpgradePieceMoves,
     UpgradeReportItem,
     UpgradeReportItemStatus,
 } from '@activepieces/shared'
@@ -23,15 +24,21 @@ async function run({ platformId, target, entries, pieceSteps }: BuiltInUpgradeCh
     }
     const pieces = new Set(moves.map((move) => move.piece))
     const scanned = await (pieceSteps ?? scanOnce({ platformId, entries }))()
-    const moved = oncePerStep({
-        moved: scanned.filter((step) => pieces.has(step.pieceName)).flatMap((step) => {
-            const result = destinationOf({ step, moves })
-            return isNil(result) ? [] : [{ step, ...result }]
-        }),
+    const moved = scanned.filter((step) => pieces.has(step.pieceName)).flatMap((step) => {
+        const result = destinationOf({ step, moves })
+        return isNil(result) ? [] : [{ step, ...result }]
     })
     const catalogue = await catalogueOf({ platformId, pieces: [...pieces].sort() })
-    const groups = groupsOf({ moved, catalogue })
-    return [itemFor({ target, groups, flowCount: new Set(moved.map((entry) => entry.step.flowId)).size })]
+    return [itemFor({ target, pieceMoves: pieceMovesOf({ moved, catalogue }) })]
+}
+
+function pieceMovesOf({ moved, catalogue }: { moved: MovedStep[], catalogue: Catalogue }): UpgradePieceMoves {
+    const groups = groupsOf({ moved: sameMoveOnce({ moved }), catalogue })
+    return {
+        stepCount: groupBy({ items: moved, keyOf: stepKey }).size,
+        flowCount: new Set(moved.map((entry) => entry.step.flowId)).size,
+        groups,
+    }
 }
 
 function scanOnce({ platformId, entries }: { platformId: string, entries: ReleaseFeedEntry[] }): PieceStepScan {
@@ -44,15 +51,13 @@ function scanOnce({ platformId, entries }: { platformId: string, entries: Releas
     }
 }
 
-function oncePerStep({ moved }: { moved: MovedStep[] }): MovedStep[] {
-    const byStep = new Map<string, MovedStep[]>()
-    for (const entry of moved) {
-        const key = `${entry.step.flowId} ${entry.step.stepName} ${entry.step.pieceName}`
-        byStep.set(key, [...(byStep.get(key) ?? []), entry])
-    }
-    return [...byStep.values()].flatMap((entries) => {
+function sameMoveOnce({ moved }: { moved: MovedStep[] }): MovedStep[] {
+    return [...groupBy({ items: moved, keyOf: stepKey }).values()].flatMap((entries) => {
+        if (new Set(entries.map((entry) => entry.to)).size > 1) {
+            return entries
+        }
         const primary = entries.find((entry) => entry.step.state === UpgradePieceMoveState.PUBLISHED) ?? entries[0]
-        return entries.map((entry) => ({ ...entry, step: { ...entry.step, pieceVersion: primary.step.pieceVersion }, to: primary.to, release: primary.release }))
+        return entries.map((entry) => ({ ...entry, step: { ...entry.step, pieceVersion: primary.step.pieceVersion }, release: primary.release }))
     })
 }
 
@@ -134,11 +139,7 @@ async function catalogueOf({ platformId, pieces }: { platformId: string, pieces:
 }
 
 function groupsOf({ moved, catalogue }: { moved: MovedStep[], catalogue: Catalogue }): UpgradePieceMoveGroup[] {
-    const byGroup = new Map<string, MovedStep[]>()
-    for (const entry of moved) {
-        const key = `${entry.step.pieceName} ${exactVersion({ version: entry.step.pieceVersion })} ${entry.to}`
-        byGroup.set(key, [...(byGroup.get(key) ?? []), entry])
-    }
+    const byGroup = groupBy({ items: moved, keyOf: (entry) => `${entry.step.pieceName} ${exactVersion({ version: entry.step.pieceVersion })} ${entry.to}` })
     return [...byGroup.values()]
         .map((group) => groupFor({ group, catalogue }))
         .sort((a, b) => Number(a.targetInCatalogue) - Number(b.targetInCatalogue) || b.stepCount - a.stepCount || a.piece.localeCompare(b.piece) || semver.compare(a.from, b.from))
@@ -146,11 +147,7 @@ function groupsOf({ moved, catalogue }: { moved: MovedStep[], catalogue: Catalog
 
 function groupFor({ group, catalogue }: { group: MovedStep[], catalogue: Catalogue }): UpgradePieceMoveGroup {
     const [first] = group
-    const bySteps = new Map<string, MovedStep[]>()
-    for (const entry of group) {
-        const key = `${entry.step.flowId} ${entry.step.stepName}`
-        bySteps.set(key, [...(bySteps.get(key) ?? []), entry])
-    }
+    const bySteps = groupBy({ items: group, keyOf: (entry) => `${entry.step.flowId} ${entry.step.stepName}` })
     const steps = [...bySteps.values()].map((entries) => {
         const [step] = entries.map((entry) => entry.step)
         return {
@@ -176,15 +173,15 @@ function groupFor({ group, catalogue }: { group: MovedStep[], catalogue: Catalog
     }
 }
 
-function itemFor({ target, groups, flowCount }: { target: string, groups: UpgradePieceMoveGroup[], flowCount: number }): UpgradeReportItem {
-    const stepCount = groups.reduce((total, group) => total + group.stepCount, 0)
+function itemFor({ target, pieceMoves }: { target: string, pieceMoves: UpgradePieceMoves }): UpgradeReportItem {
+    const { stepCount, groups } = pieceMoves
     const blocks = groups.some((group) => !group.targetInCatalogue)
     const base = {
         noteId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
         release: target,
         title: `Piece migrations: ${stepCount} ${stepCount === 1 ? 'step moves to a newer piece version' : 'steps move to newer piece versions'}`,
         impact: blocks ? BreakingChangeImpact.BLOCKS_UPGRADE : BreakingChangeImpact.BEHAVIOR_CHANGES,
-        pieceMoves: { stepCount, flowCount, groups },
+        pieceMoves,
     }
     if (groups.length === 0) {
         return { ...base, status: UpgradeReportItemStatus.PASS, findings: [] }
@@ -204,6 +201,25 @@ function findingFor({ group }: { group: UpgradePieceMoveGroup }): UpgradeFinding
     }
 }
 
+function stepKey(entry: MovedStep): string {
+    return `${entry.step.flowId} ${entry.step.stepName} ${entry.step.pieceName}`
+}
+
+function groupBy<T>({ items, keyOf }: { items: T[], keyOf: (item: T) => string }): Map<string, T[]> {
+    const groups = new Map<string, T[]>()
+    for (const item of items) {
+        const key = keyOf(item)
+        const group = groups.get(key)
+        if (isNil(group)) {
+            groups.set(key, [item])
+        }
+        else {
+            group.push(item)
+        }
+    }
+    return groups
+}
+
 function catalogueKey({ piece, version }: { piece: string, version: string }): string {
     return `${piece}@${version}`
 }
@@ -212,7 +228,7 @@ const MAX_STEPS_PER_GROUP = 100
 
 const STATE_ORDER = [UpgradePieceMoveState.PUBLISHED, UpgradePieceMoveState.DRAFT]
 
-export const pieceMigrationsCheck = { id: BuiltInUpgradeCheckId.PIECE_MIGRATIONS, run, scanOnce, destinationOf, MAX_STEPS_PER_GROUP }
+export const pieceMigrationsCheck = { id: BuiltInUpgradeCheckId.PIECE_MIGRATIONS, run, scanOnce, destinationOf, pieceMovesOf, MAX_STEPS_PER_GROUP }
 
 export type PieceStepScan = () => Promise<PieceStep[]>
 
@@ -233,13 +249,13 @@ type ReleaseMove = ReleaseFeedEntry['pieceMigrations'][number] & {
     release: string
 }
 
-type MovedStep = {
+export type MovedStep = {
     step: PieceStep
     to: string
     release: string
 }
 
-type Catalogue = {
+export type Catalogue = {
     installed: Set<string>
     displayNames: Map<string, string>
 }
