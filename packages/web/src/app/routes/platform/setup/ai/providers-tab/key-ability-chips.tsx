@@ -65,11 +65,18 @@ function allowsDefaultImageModel(
 ): boolean {
   const defaultImageModel =
     AI_PROVIDER_CAPABILITIES[config.provider].defaultImageModel;
-  return (
-    config.modelScope !== 'selected' ||
-    (defaultImageModel !== undefined &&
-      config.modelIds.includes(defaultImageModel))
-  );
+  if (config.modelScope !== 'selected') {
+    return true;
+  }
+  if (defaultImageModel === undefined) {
+    return false;
+  }
+  const versionAt = defaultImageModel.search(/\d/);
+  const family =
+    versionAt === -1
+      ? defaultImageModel
+      : defaultImageModel.slice(0, versionAt);
+  return config.modelIds.some((id) => id.startsWith(family));
 }
 
 function abilityCatalog(): {
