@@ -137,12 +137,6 @@ function toWorkingHours({
     return undefined;
   }
   if (isBlank(start) || isBlank(end)) {
-    if (!isBlank(start)) {
-      toHour({ field: 'Working Hours Start', value: start });
-    }
-    if (!isBlank(end)) {
-      toHour({ field: 'Working Hours End', value: end });
-    }
     return undefined;
   }
   const startHour = toHour({ field: 'Working Hours Start', value: start });

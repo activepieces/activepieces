@@ -116,10 +116,10 @@ function includesText({
   if (!text || term === '') {
     return false;
   }
-  return (
-    plain(text).toLowerCase().includes(term) ||
-    text.normalize('NFC').toLowerCase().includes(term)
-  );
+  if (plain(text).toLowerCase().includes(term)) {
+    return true;
+  }
+  return /[<>&]/.test(term) && text.normalize('NFC').toLowerCase().includes(term);
 }
 
 function fieldIncludes({ value, searchTerm }: { value: string | undefined | null; searchTerm: string }): boolean {

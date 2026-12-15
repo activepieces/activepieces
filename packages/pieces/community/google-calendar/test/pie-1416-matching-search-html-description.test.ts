@@ -45,6 +45,14 @@ describe('eventText.plain', () => {
     expect(eventText.includesText({ text: 'see <b>this</b>', searchTerm: '<b>' })).toBe(true);
     expect(eventText.includesText({ text: undefined, searchTerm: 'x' })).toBe(false);
   });
+
+  it('does not match tag or attribute names that are not visible text', () => {
+    const html = '<p><span style="color:red">Budget review</span> &amp; notes</p>';
+    expect(eventText.includesText({ text: html, searchTerm: 'style' })).toBe(false);
+    expect(eventText.includesText({ text: html, searchTerm: 'color' })).toBe(false);
+    expect(eventText.includesText({ text: html, searchTerm: 'amp' })).toBe(false);
+    expect(eventText.includesText({ text: html, searchTerm: 'budget review' })).toBe(true);
+  });
 });
 
 function tick(): void {
