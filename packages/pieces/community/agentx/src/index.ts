@@ -17,7 +17,7 @@ export const agentx = createPiece({
   minimumSupportedRelease: '0.88.2',
   categories:[PieceCategory.ARTIFICIAL_INTELLIGENCE],
   logoUrl: "https://cdn.activepieces.com/pieces/agentx.png",
-  authors: ['Niket2035','sanket-a11y'],
+  authors: ['Niket2035','sanket-a11y','Talaljaber'],
   actions: [createConversationWithSingleAgent, sendMessageToExistingConversation, findMessage, searchAgents,findConversation],
   triggers: [newAgent,newConversation],
 });
