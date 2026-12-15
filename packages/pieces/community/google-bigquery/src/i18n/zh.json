@@ -1,5 +1,13 @@
 {
   "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse": "查询、分析和流数据到 Google BigQuery — — 完全管理的、无服务器的数据仓库",
+  "Markdown": "Markdown",
+  "Service Account JSON": "服务账号 JSON",
+  "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Cl": "**如何创建服务账号密钥：**\n\n1. 打开 [Google Cloud Console](https://console.cloud.google.com/) 并从顶部下拉菜单中选择你的项目。\n2. 在左侧边栏中进入 **IAM & Admin** → **Service Accounts**。\n3. 点击 **Create Service Account**（或打开一个现有的）。\n4. 为其指定一个名称（例如 `activepieces-bigquery`），然后点击 **Create and Continue**。\n5. 在 **Grant this service account access** 下，添加 **BigQuery User** 角色（或在需要完全访问权限时添加 **BigQuery Admin**）。点击 **Done**。\n6. 点击你刚创建的服务账号，然后打开 **Keys** 选项卡。\n7. 点击 **Add Key** → **Create new key** → 选择 **JSON** → 点击 **Create**。\n8. 一个 `.json` 文件将会下载——在文本编辑器中打开它，并将其全部内容粘贴到下面的字段中。",
+  "Paste the full contents of the downloaded .json key file here": "将下载的 .json 密钥文件的全部内容粘贴到此处",
+  "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`": "使用你的 Google 账号登录。如果你正在使用自己的 OAuth2 凭据，请确保包含以下 scope：`https://www.googleapis.com/auth/bigquery`",
+  "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.": "使用 GCP 服务账号进行自动化的服务器到服务器访问——无需用户登录。推荐用于生产工作流。",
+  "Connection": "连接",
+  "Service Account": "服务账号",
   "Run a Query": "运行查询",
   "Create Row": "创建行",
   "Create Rows": "创建行",

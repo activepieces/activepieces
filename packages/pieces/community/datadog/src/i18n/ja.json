@@ -1,5 +1,6 @@
 {
   "Cloud monitoring and analytics platform": "クラウドのモニタリングと分析プラットフォーム",
+  "Connection": "接続",
   "Datadog API key": "Datadog API key",
   "Datadog App key (required for some endpoints)": "データログアプリキー (一部のエンドポイントに必要)",
   "Site": "サイト",

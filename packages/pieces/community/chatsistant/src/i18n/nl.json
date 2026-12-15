@@ -1,4 +1,5 @@
 {
+  "Chatsistant API Key": "Chatsistant API-sleutel",
   "\nTo get your API Key:\n\n1. Go to [Chatsistant platform](https://app.chatsistant.com/)\n2. Sign up or log in to your account\n3. Click on the \"Account\" menu in the navigation bar\n4. Navigate to the \"API Keys\" section\n5. Click \"Generate new key\"\n6. Enter a description for your key and click \"Generate\"\n7. Copy and save your API key securely\n": "\nOm je API-sleutel te verkrijgen:\n\n1. Ga naar [Chatsistant platform](https://app.chatsistant.com/)\n2. Registreer of log in op uw account\n3. Klik op \"Account\" in de navigatiebalk\n4. Navigeer naar de \"API Keys\" sectie\n5. Klik op \"Genereer nieuwe sleutel\"\n6. Voer een beschrijving in van je sleutel en klik op \"Genereren\"\n7. Kopieer en sla je API-sleutel veilig op\n",
   "Send Message": "Verstuur bericht",
   "Custom API Call": "Custom API Call",

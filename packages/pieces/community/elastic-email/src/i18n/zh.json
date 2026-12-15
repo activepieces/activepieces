@@ -1,5 +1,6 @@
 {
   "Email delivery and marketing platform for sending emails, managing contacts, campaigns, and segments.": "电子邮件发送和营销平台用于发送电子邮件、管理联系人、宣传活动和分段。",
+  "API Key": "API 密钥",
   "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ": "\n要获取您的Elastic Email API 密钥：\n1。 登录到您的Elastic Email帐户\n2. 导航到**设置 -> 管理 API 密钥**\n点击 **创建 API 密钥**\n确保密钥具有所需的权限 (联系人、活动、 电子邮件、 片段)\n复制密钥并粘贴到这里\n  ",
   "Add Contact to Mailing List": "将联系人添加到邮件列表",
   "Create Campaign": "创建活动",

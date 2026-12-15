@@ -1,5 +1,6 @@
 {
   "Send messages to Teams channels from the Activepieces Bot, once it has been installed into a team.": "Send messages to Teams channels from the Activepieces Bot, once it has been installed into a team.",
+  "Connection": "Connection",
   "Bot App ID": "Bot App ID",
   "Bot App Secret": "Bot App Secret",
   "Tenant ID": "Tenant ID",

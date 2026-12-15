@@ -1,5 +1,6 @@
 {
   "Automate your Buttondown newsletter workflows.": "Automatiseer uw nieuwsbrief workflows.",
+  "API Key": "API Sleutel",
   "Create an API key from https://buttondown.com/keys and paste it here.": "Maak een API-sleutel van https://buttondown.com/keys en plak deze hier.",
   "Create Subscriber": "Ontvanger aanmaken",
   "List Subscribers": "Lijst abonnees",
@@ -122,6 +123,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Tag": "Tagnaam",
+  "Attachment ID": "Bijlage ID",
   "Request": "Verzoek",
   "Data to send": "Gegevens om te verzenden",
   "New Subscriber": "Nieuwe abonnee",

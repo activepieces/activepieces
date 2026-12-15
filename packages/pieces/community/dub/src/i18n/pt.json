@@ -1,5 +1,6 @@
 {
   "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.": "Dub é a moderna plataforma de atribuição de links para criar, gerenciar e analisar links curtos, rastrear conversões e executar programas de afiliados.",
+  "API Key": "Chave de API",
   "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n": "\nPara obter sua chave de API Dub:\n1. Vá para [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Clique em **Criar chave de API**\n3. Dê um nome à sua chave e selecione os escopos\nnecessários. Copie a chave — começa com `dub_` (por exemplo, `dub_xxxxxxxxxxxxxxxx`)\n5. Cole aqui\n\n> **escopos necessários:** `links.read`, `links.write`, `webhooks.write` (para gatilhos)\n",
   "Create Link": "Criar Link",
   "Get Link": "Get Link",

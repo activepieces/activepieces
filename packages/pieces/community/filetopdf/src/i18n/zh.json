@@ -1,5 +1,6 @@
 {
   "Convert files, HTML, and Markdown to PDF. Office documents (DOCX, XLSX, PPTX), images, web pages, and Markdown become clean PDFs over a simple API.": "将文件、HTML 和 Markdown 转换为 PDF。Office 文档（DOCX、XLSX、PPTX）、图片、网页和 Markdown 可通过简单的 API 生成干净的 PDF。",
+  "API Key": "API 密钥",
   "Your FileToPDF API key (format `sk_live_...`).\n\nGet one in seconds: open [filetopdf.dev](https://filetopdf.dev) and click **Get a free API key** on the home page for an instant trial key (no account, 10 free conversions), or create one in the [dashboard](https://filetopdf.dev).": "您的 FileToPDF API 密钥（格式为 `sk_live_...`）。\n\n几秒内即可获取：打开 [filetopdf.dev](https://filetopdf.dev)，然后在首页点击 **Get a free API key**，即可立即获得试用密钥（无需账号，10 次免费转换）；或者在 [dashboard](https://filetopdf.dev) 中创建一个。",
   "Convert a File": "转换文件",
   "Convert HTML": "转换 HTML",
@@ -77,5 +78,14 @@
   "PDF/A-2b": "PDF/A-2b",
   "PDF/A-3b": "PDF/A-3b",
   "True": "是",
-  "False": "否"
+  "False": "否",
+  "PDF File": "PDF 文件",
+  "File Name": "文件名称",
+  "Page Count": "页数",
+  "File Size": "文件大小",
+  "Credits Used": "已使用积分",
+  "Credits Remaining": "剩余积分",
+  "Workspace ID": "工作区 ID",
+  "Plan": "套餐",
+  "Subscription Status": "订阅状态"
 }

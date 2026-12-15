@@ -1,4 +1,5 @@
 {
+  "Connection": "Connexion",
   "API ID": "API ID",
   "API Token": "API Token",
   "You can create API key by naviagting to **Integrations & API** menu.": "Vous pouvez créer une clé API en marquant vers le menu **Integrations & API**.",
@@ -63,6 +64,12 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Label": "Étiquette",
+  "Email Address": "Adresse email",
+  "Label for the phone number (e.g., Work, Mobile, Home).": "Libellé du numéro de téléphone (p. ex. Travail, Mobile, Domicile).",
+  "Phone number with country code (e.g., +19001112222).": "Numéro de téléphone avec indicatif du pays (p. ex. +19001112222).",
+  "Label for the email (e.g., Office, Personal)": "Libellé de l'e-mail (p. ex. Bureau, Personnel)",
+  "Email address": "Adresse e-mail",
   "Request": "Demande",
   "Data to send": "Données à envoyer",
   "Call Ended": "Appel terminé",

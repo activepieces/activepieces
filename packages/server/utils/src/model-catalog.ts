@@ -90,7 +90,7 @@ const CATALOG_SOURCE_PROVIDER: Partial<Record<AIProviderName, AIProviderName>> =
 }
 
 const PublishedCatalog = z.object({
-    providers: z.partialRecord(z.enum(AIProviderName), z.record(z.string(), AIProviderModelMetadata)),
+    providers: z.record(z.string(), z.record(z.string(), AIProviderModelMetadata)),
 })
 
 type PublishedCatalog = z.infer<typeof PublishedCatalog>

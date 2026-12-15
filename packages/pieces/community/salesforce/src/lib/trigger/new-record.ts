@@ -1,6 +1,5 @@
 import {
   DedupeStrategy,
-  HttpMethod,
   Polling,
   pollingHelper,
 } from '@activepieces/pieces-common';
@@ -10,10 +9,10 @@ import {
   TriggerStrategy,
   createTrigger,
 } from '@activepieces/pieces-framework';
-import { querySalesforceApi, salesforcesCommon } from '../common';
+import { salesforcesCommon } from '../common';
+import { salesforcePolling } from '../common/polling';
 import { salesforceUtils } from '../common/utils';
 
-import dayjs from 'dayjs';
 import { salesforceAuth } from '../..';
 import { newRecordTriggerOutputSchema } from '../output-schemas';
 
@@ -42,6 +41,7 @@ export const newRecord = createTrigger({
     return await pollingHelper.test(polling, ctx);
   },
   async onEnable(ctx) {
+    await salesforcePolling.resetScanCursor({ store: ctx.store, isRepublish: ctx.isRepublish });
     await pollingHelper.onEnable(polling, ctx);
   },
   async onDisable(ctx) {
@@ -57,32 +57,23 @@ const polling: Polling<
   { object: string | undefined; conditions: string | undefined }
 > = {
   strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    const items = await getRecords(
+  items: async ({ auth, store, propsValue, lastFetchEpochMS }) => {
+    const { object, conditions } = propsValue;
+    if (!object) {
+      return [];
+    }
+    const { items: windowItems, part } = await salesforcePolling.fetchWindow({
       auth,
-      propsValue.object!,
-      dayjs(lastFetchEpochMS).toISOString(),
-      propsValue.conditions
-    );
-    return items.map((item) => ({
-      epochMilliSeconds: dayjs(item.CreatedDate).valueOf(),
-      data: item,
-    }));
+      store,
+      object: salesforceUtils.assertApiName({ value: object, fieldName: 'Object' }),
+      dateField: 'CreatedDate',
+      userConditions: conditions,
+      lastFetchEpochMS,
+      deadline: salesforcePolling.createDeadline(),
+    });
+    const settlement = salesforcePolling.settleScans({ parts: [part], lastFetchEpochMS });
+    const items = settlement.acceptItems({ part, items: windowItems });
+    await settlement.commit({ store });
+    return items;
   },
-};
-
-const getRecords = async (
-  authentication: AppConnectionValueForAuthProperty<typeof salesforceAuth>,
-  object: string,
-  startDate: string,
-  conditions: string | undefined
-) => {
-  const response = await querySalesforceApi<{
-    records: { CreatedDate: string }[];
-  }>(
-    HttpMethod.GET,
-    authentication,
-    salesforceUtils.buildPollingQuery({ object, dateField: 'CreatedDate', startDate, conditions })
-  );
-  return response.body['records'];
 };
