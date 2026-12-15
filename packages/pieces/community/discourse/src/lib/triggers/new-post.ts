@@ -19,11 +19,13 @@ export const newPostTrigger = createTrigger({
     instructions: Property.MarkDown({ value: WEBHOOK_INSTRUCTIONS }),
     include_first_post: Property.Checkbox({
       displayName: 'Include First Posts of New Topics',
+      description: 'Also trigger for the opening post of each new topic.',
       required: false,
       defaultValue: false,
     }),
     include_private_messages: Property.Checkbox({
       displayName: 'Include Private Messages',
+      description: 'Also trigger for replies in private messages.',
       required: false,
       defaultValue: false,
     }),
