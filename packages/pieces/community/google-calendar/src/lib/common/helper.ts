@@ -16,6 +16,7 @@ import {
   GoogleCalendarEventList,
   GetColorsResponse,
 } from './types';
+import { calendarIdUtils } from './calendar-id';
 
 const SYNC_SERIES_PARAMS: Record<string, string> = {
   maxResults: '2500',
@@ -25,6 +26,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const SAMPLE_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 const DROPDOWN_MAX_EVENTS = 250;
 const DROPDOWN_WINDOW_MS = 365 * 24 * 60 * 60 * 1000;
+const DROPDOWN_MAX_PAGES = 10;
 
 export async function stopWatchEvent(
   body: GoogleWatchResponse,
@@ -287,70 +289,93 @@ export async function getEventsForDropdown(
   }
 
   try {
-    const now = new Date();
-    const futureDate = new Date(now.getTime() + DROPDOWN_WINDOW_MS);
     const token = await getAccessToken(authProp);
-    const items: GoogleCalendarEvent[] = [];
-    let pageToken: string | undefined = undefined;
-    do {
-      const queryParams: Record<string, string> = {
-        singleEvents: 'true',
-        orderBy: 'startTime',
-        timeMin: now.toISOString(),
-        timeMax: futureDate.toISOString(),
-        maxResults: String(Math.min(maxResults - items.length, 250)),
-        showDeleted: 'false',
-      };
-      if (pageToken) {
-        queryParams['pageToken'] = pageToken;
-      }
-      const response: HttpResponse<GoogleCalendarEventList> =
-        await httpClient.sendRequest<GoogleCalendarEventList>({
-          method: HttpMethod.GET,
-          url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-            calendarId
-          )}/events`,
-          queryParams,
-          authentication: {
-            type: AuthenticationType.BEARER_TOKEN,
-            token,
-          },
-          timeout: REQUEST_TIMEOUT_MS,
-        });
-      items.push(...(response.body.items ?? []));
-      pageToken = response.body.nextPageToken;
-    } while (pageToken && items.length < maxResults);
-
+    const items = await readDropdownEvents({ token, calendarId, maxResults });
     return items
       .slice(0, maxResults)
-      .map((event) => {
-        const startTime = event.start?.dateTime || event.start?.date || '';
-        const startDate = startTime
-          ? new Date(startTime).toLocaleDateString()
-          : '';
-        const startTimeFormatted = startTime
-          ? new Date(startTime).toLocaleTimeString()
-          : '';
-
-        let label = event.summary || 'Untitled Event';
-        if (startDate) {
-          label += ` (${startDate}`;
-          if (event.start?.dateTime) {
-            label += ` at ${startTimeFormatted}`;
-          }
-          label += ')';
-        }
-
-        return {
-          label: label,
-          value: event.id || '',
-        };
-      })
+      .map(toDropdownOption)
       .filter((item) => item.value !== '');
   } catch (error) {
     console.error('Error fetching events for dropdown:', error);
     return [];
   }
+}
+
+async function readDropdownEvents({
+  token,
+  calendarId,
+  maxResults,
+}: {
+  token: string;
+  calendarId: string;
+  maxResults: number;
+}): Promise<GoogleCalendarEvent[]> {
+  const now = new Date();
+  const futureDate = new Date(now.getTime() + DROPDOWN_WINDOW_MS);
+  const items: GoogleCalendarEvent[] = [];
+  let pageToken: string | undefined = undefined;
+  let pages = 0;
+  do {
+    const queryParams: Record<string, string> = {
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      timeMin: now.toISOString(),
+      timeMax: futureDate.toISOString(),
+      maxResults: String(Math.min(maxResults - items.length, 250)),
+      showDeleted: 'false',
+    };
+    if (pageToken) {
+      queryParams['pageToken'] = pageToken;
+    }
+    const request: HttpRequest = {
+      method: HttpMethod.GET,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(
+        calendarId
+      )}/events`,
+      queryParams,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token,
+      },
+      timeout: REQUEST_TIMEOUT_MS,
+    };
+    try {
+      const response: HttpResponse<GoogleCalendarEventList> =
+        await httpClient.sendRequest<GoogleCalendarEventList>(request);
+      items.push(...(response.body.items ?? []));
+      pageToken = response.body.nextPageToken;
+    } catch (error) {
+      if (pages === 0) {
+        throw error;
+      }
+      console.error('Error fetching a later page of events for dropdown:', error);
+      return items;
+    }
+    pages += 1;
+  } while (pageToken && items.length < maxResults && pages < DROPDOWN_MAX_PAGES);
+  return items;
+}
+
+function toDropdownOption(event: GoogleCalendarEvent): { label: string; value: string } {
+  const startTime = event.start?.dateTime || event.start?.date || '';
+  const startDate = startTime ? new Date(startTime).toLocaleDateString() : '';
+  const startTimeFormatted = startTime
+    ? new Date(startTime).toLocaleTimeString()
+    : '';
+
+  let label = event.summary || 'Untitled Event';
+  if (startDate) {
+    label += ` (${startDate}`;
+    if (event.start?.dateTime) {
+      label += ` at ${startTimeFormatted}`;
+    }
+    label += ')';
+  }
+
+  return {
+    label: label,
+    value: event.id || '',
+  };
 }
 
 async function listEventsUpdatedSince({

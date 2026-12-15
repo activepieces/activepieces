@@ -124,6 +124,45 @@ function clipToWorkingHours({
   return mergeIntervals(clipped);
 }
 
+function toWorkingHours({
+  start,
+  end,
+}: {
+  start: unknown;
+  end: unknown;
+}): { startHour: number; endHour: number } | undefined {
+  if (isBlank(start) && isBlank(end)) {
+    return undefined;
+  }
+  const startHour = toHour({ field: 'Working Hours Start', value: start });
+  const endHour = toHour({ field: 'Working Hours End', value: end });
+  if (startHour === endHour) {
+    throw new Error(
+      'Working Hours Start and Working Hours End are the same hour. Use different hours (an end before the start wraps past midnight, e.g. 22 to 6), or leave both empty for the full window.'
+    );
+  }
+  return { startHour, endHour };
+}
+
+function isBlank(value: unknown): boolean {
+  return isNil(value) || (typeof value === 'string' && value.trim() === '');
+}
+
+function toHour({ field, value }: { field: string; value: unknown }): number {
+  if (isBlank(value)) {
+    throw new Error(
+      `${field} is empty. Set both Working Hours Start and Working Hours End (whole hours 0-24), or leave both empty for the full window.`
+    );
+  }
+  const hour = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN;
+  if (!Number.isInteger(hour) || hour < 0 || hour > 24) {
+    throw new Error(
+      `${field} "${String(value)}" must be a whole hour from 0 to 24 (UTC).`
+    );
+  }
+  return hour;
+}
+
 export const findFreeSlots = createAction({
   auth: googleCalendarAuth,
   name: 'google_calendar_find_free_slots',
@@ -183,15 +222,15 @@ export const findFreeSlots = createAction({
       required: false,
     }),
     working_hours_start: Property.Number({
-      displayName: 'Working Hours Start (hour 0-23)',
+      displayName: 'Working Hours Start (hour 0-24)',
       description:
-        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Leave both unset to return slots across the full window.',
+        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Whole hours 0-24. Set both or leave both unset to return slots across the full window.',
       required: false,
     }),
     working_hours_end: Property.Number({
-      displayName: 'Working Hours End (hour 0-23)',
+      displayName: 'Working Hours End (hour 0-24)',
       description:
-        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. An end before the start wraps past midnight (e.g. 22 to 6). Ignored unless Working Hours Start is also set.',
+        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. Whole hours 0-24. An end before the start wraps past midnight (e.g. 22 to 6). Set together with Working Hours Start.',
       required: false,
     }),
   },
@@ -207,15 +246,7 @@ export const findFreeSlots = createAction({
     } = context.propsValue;
     const token = await getAccessToken(context.auth);
 
-    if (
-      !isNil(working_hours_start) &&
-      !isNil(working_hours_end) &&
-      working_hours_start === working_hours_end
-    ) {
-      throw new Error(
-        'Working Hours Start and Working Hours End are the same hour. Use different hours (an end before the start wraps past midnight, e.g. 22 to 6), or leave both empty for the full window.'
-      );
-    }
+    const workingHours = toWorkingHours({ start: working_hours_start, end: working_hours_end });
 
     const windowStart = dayjs(start_date).valueOf();
     const windowEnd = dayjs(end_date).valueOf();
@@ -277,14 +308,11 @@ export const findFreeSlots = createAction({
     const mergedBusy = mergeIntervals(allBusy);
     let freeIntervals = complement(mergedBusy, windowStart, windowEnd);
 
-    if (
-      !isNil(working_hours_start) &&
-      !isNil(working_hours_end)
-    ) {
+    if (workingHours) {
       freeIntervals = clipToWorkingHours({
         free: freeIntervals,
-        startHour: working_hours_start,
-        endHour: working_hours_end,
+        startHour: workingHours.startHour,
+        endHour: workingHours.endHour,
       });
     }
 

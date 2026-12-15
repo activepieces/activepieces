@@ -7,6 +7,7 @@ import {
 } from '@activepieces/pieces-common';
 import { googleCalendarCommon, googleCalendarAuth, getAccessToken } from '../common';
 import { GoogleCalendarEvent } from '../common/types';
+import { googleApiError } from '../common/google-error';
 
 import { eventOutputSchema } from '../output-schemas';
 export const getEventByIdProps = {
@@ -135,41 +136,27 @@ async function fetchEvent({
     );
     return response.body;
   } catch (error: unknown) {
-    if (errorStatus(error) === 404) {
+    const status = googleApiError.status(error);
+    if (status === 404) {
       throw new Error(
         `Event with ID "${eventId}" not found in calendar "${calendarId}". Please verify the event ID and calendar selection.`
       );
-    } else if (errorStatus(error) === 403) {
+    } else if (status === 403) {
       throw new Error(
-        `Access denied to event "${eventId}" in calendar "${calendarId}". Please check your permissions.`
+        `Access denied to event "${eventId}" in calendar "${calendarId}". Check that the calendar is shared with the connected account; Google also answers 403 when a rate or usage limit is hit. ${googleApiError.googleSaid(error)}`
       );
-    } else if (errorStatus(error) === 400) {
+    } else if (status === 400) {
       throw new Error(
-        `Invalid request parameters. Please check the event ID format and other parameters.`
+        `Invalid request parameters. Please check the event ID format and other parameters. ${googleApiError.googleSaid(error)}`
       );
-    } else if (errorStatus(error) === 401) {
+    } else if (status === 401) {
       throw new Error(
         'Authentication failed. Please reconnect your Google Calendar account.'
       );
     } else {
       throw new Error(
-        `Failed to fetch event: ${errorMessage(error) || 'Unknown error occurred'}`
+        `Failed to fetch event: ${googleApiError.describe(error) || 'Unknown error occurred'}`
       );
     }
   }
-}
-
-function errorStatus(error: unknown): unknown {
-  if (typeof error !== 'object' || error === null) {
-    return undefined;
-  }
-  const response = 'response' in error ? error.response : undefined;
-  if (typeof response === 'object' && response !== null && 'status' in response) {
-    return response.status;
-  }
-  return 'code' in error ? error.code : undefined;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

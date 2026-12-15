@@ -115,7 +115,7 @@ describe('PIE-1314 Import Event sends the optional fields', () => {
   });
 
   it('rejects malformed timed values with the field name', async () => {
-    for (const bad of ['tomorrow 9am', '2026-06-01', '2026-02-30T09:00', '2026-06-01T25:00Z', '2026-06-01T09:00+0400', '1717232400000']) {
+    for (const bad of ['tomorrow 9am', '2026-06-01', '2026-02-30T09:00', '2026-06-01T25:00Z', '2026-06-01T09:00+1500', '1717232400000']) {
       await expect(
         aiImportEvent.run(context({ ...base, start_date_time: bad, end_date_time: '2026-06-01T10:00:00Z', time_zone: 'UTC' })),
       ).rejects.toThrow(`Start Time "${bad}" is not a valid ISO 8601 date-time`);

@@ -1,3 +1,36 @@
+function latinLetterEntities(): Record<string, string> {
+  const accents: Record<string, string> = {
+    grave: '\u0300',
+    acute: '\u0301',
+    circ: '\u0302',
+    tilde: '\u0303',
+    uml: '\u0308',
+    ring: '\u030a',
+    cedil: '\u0327',
+  };
+  const letters = ['a', 'e', 'i', 'o', 'u', 'y', 'n', 'c'];
+  const entries = letters.flatMap((letter) =>
+    Object.entries(accents).flatMap(([accent, mark]) =>
+      [letter, letter.toUpperCase()].map((variant): [string, string] => [
+        `${variant}${accent}`,
+        `${variant}${mark}`.normalize('NFC'),
+      ])
+    )
+  );
+  const composed = entries.filter(([, value]) => value.length === 1);
+  return {
+    ...Object.fromEntries(composed),
+    aelig: '\u00e6',
+    AElig: '\u00c6',
+    oslash: '\u00f8',
+    Oslash: '\u00d8',
+    eth: '\u00f0',
+    ETH: '\u00d0',
+    thorn: '\u00fe',
+    THORN: '\u00de',
+  };
+}
+
 const ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -5,6 +38,35 @@ const ENTITIES: Record<string, string> = {
   quot: '"',
   apos: "'",
   nbsp: ' ',
+  rsquo: '\u2019',
+  lsquo: '\u2018',
+  ldquo: '\u201c',
+  rdquo: '\u201d',
+  sbquo: '\u201a',
+  bdquo: '\u201e',
+  ndash: '\u2013',
+  mdash: '\u2014',
+  hellip: '\u2026',
+  bull: '\u2022',
+  middot: '\u00b7',
+  copy: '\u00a9',
+  reg: '\u00ae',
+  trade: '\u2122',
+  deg: '\u00b0',
+  euro: '\u20ac',
+  pound: '\u00a3',
+  yen: '\u00a5',
+  cent: '\u00a2',
+  sect: '\u00a7',
+  para: '\u00b6',
+  laquo: '\u00ab',
+  raquo: '\u00bb',
+  iexcl: '\u00a1',
+  iquest: '\u00bf',
+  times: '\u00d7',
+  divide: '\u00f7',
+  szlig: '\u00df',
+  ...latinLetterEntities(),
 };
 
 function decodeEntity({ match, name }: { match: string; name: string }): string {
@@ -15,7 +77,7 @@ function decodeEntity({ match, name }: { match: string; name: string }): string 
       ? Number.parseInt(lower.slice(1), 10)
       : undefined;
   if (code === undefined) {
-    return ENTITIES[lower] ?? match;
+    return ENTITIES[name] ?? ENTITIES[lower] ?? match;
   }
   if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) {
     return match;
@@ -28,7 +90,7 @@ function plain(text: string | undefined | null): string {
     return '';
   }
   return text
-    .replace(/<\s*(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' ')
+    .replace(/<\s*\/?\s*(br|p|div|li|ul|ol|h[1-6]|tr|td|th|table)\b[^>]*>/gi, ' ')
     .replace(/<[^>]*>/g, '')
     .replace(/&(#x[0-9a-f]{1,6}|#[0-9]{1,7}|[a-z]+);/gi, (match: string, name: string) => decodeEntity({ match, name }))
     .replace(/\s+/g, ' ')
@@ -45,7 +107,7 @@ function includesText({
   if (!text) {
     return false;
   }
-  const term = searchTerm.toLowerCase();
+  const term = searchTerm.replace(/\s+/g, ' ').trim().toLowerCase();
   return (
     plain(text).toLowerCase().includes(term) ||
     text.toLowerCase().includes(term)

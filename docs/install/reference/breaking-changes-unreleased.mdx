@@ -27,6 +27,7 @@ LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use,
 - **Find Busy/Free Periods** (and the agent's Find Busy Periods tool) now fails and names each calendar it cannot read, instead of showing that calendar as free. Share the calendar with the connected account, or remove it from the step.
 - **Get Events** now returns every event in the range up to 5,000 events, instead of stopping at 250 (the agent's List Events tool keeps a 250-event limit). It also stops early when the result passes about 10 MB or after about 60 seconds. Whenever it stops early, it sets `truncated: true` and returns the next page token. Flows that loop over the output may now process more items; narrow the date range if needed.
 - **Find Free Time Slots** now treats working hours whose end is earlier than their start (for example 22 to 6) as one window across midnight. Before, those hours were ignored and the whole day could be returned.
+- **Find Free Time Slots** now fails when Working Hours Start and End are the same hour, when only one of them is set, or when either is not a whole hour from 0 to 24. Before, equal or half-set working hours were ignored and the whole window was returned.
 - **New Event** and **New Event Matching Search** now also match the search text against the plain text of HTML descriptions, so they can fire for events they missed before.
 
 #### Clockodo 0.3.0: 21 actions are no longer available to AI agents, customer colors and update checkboxes changed

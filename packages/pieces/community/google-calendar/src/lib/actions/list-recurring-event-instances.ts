@@ -6,6 +6,7 @@ import {
   createGoogleClient,
 } from '../common';
 import { listRecurringEventInstancesActionOutputSchema } from '../output-schemas';
+import { googleApiError } from '../common/google-error';
 import dayjs from 'dayjs';
 
 export const listRecurringEventInstances = createAction({
@@ -94,35 +95,23 @@ export const listRecurringEventInstances = createAction({
         nextPageToken: response.data.nextPageToken ?? null,
       };
     } catch (error: unknown) {
-      const status = errorStatus(error);
+      const status = googleApiError.status(error);
       if (status === 404) {
         throw new Error(
-          `Recurring event "${eventId}" not found in calendar "${calendarId}". Verify the ID belongs to a recurring series.`
+          `Recurring event "${eventId}" not found in calendar "${calendarId}". Verify the ID belongs to a recurring series. ${googleApiError.googleSaid(error)}`
         );
       }
       if (status === 400) {
         throw new Error(
-          `Invalid request: "${eventId}" may not be a recurring event. The instances endpoint only works on recurring series.`
+          `Invalid request for event "${eventId}". A stale or wrong Page Token causes this (leave it empty to start from the first page), as does an event that is not a recurring series or an invalid time range. ${googleApiError.googleSaid(error)}`
         );
       }
       if (status === 403) {
         throw new Error(
-          `Access denied to event "${eventId}" in calendar "${calendarId}". Check your permissions.`
+          `Access denied to event "${eventId}" in calendar "${calendarId}". Check that the calendar is shared with the connected account; Google also answers 403 when a rate or usage limit is hit. ${googleApiError.googleSaid(error)}`
         );
       }
       throw error;
     }
   },
 });
-
-function errorStatus(error: unknown): unknown {
-  if (typeof error !== 'object' || error === null) {
-    return undefined;
-  }
-  const response = 'response' in error ? error.response : undefined;
-  if (typeof response === 'object' && response !== null && 'status' in response) {
-    return response.status;
-  }
-  return 'code' in error ? error.code : undefined;
-}
-

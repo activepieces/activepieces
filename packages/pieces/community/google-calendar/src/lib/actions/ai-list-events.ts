@@ -17,7 +17,7 @@ export const aiListEvents = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List events from one calendar, optionally narrowed by a date range, a free-text search term (matched with Google\'s native q= filter), and event types, optionally expanding recurring events into individual instances. Use this to browse or find events in a known calendar, including text search within that calendar; to search across every calendar when you do not know which one holds the event, use google_calendar_search_events_all_calendars instead. Resolve calendarId via google_calendar_list_calendars (default "primary"). Returns at most 250 events; if truncated is true, more events exist (see nextPageToken), so narrow the date range or the search. Read-only and idempotent.',
+      'List events from one calendar, optionally narrowed by a date range, a free-text search term (matched with Google\'s native q= filter), and event types, optionally expanding recurring events into individual instances. Use this to browse or find events in a known calendar, including text search within that calendar; to search across every calendar when you do not know which one holds the event, use google_calendar_search_events_all_calendars instead. Resolve calendarId via google_calendar_list_calendars (default "primary"). Returns at most 250 events; if truncated is true, more events exist: narrow the date range to get the rest. Read-only and idempotent.',
     idempotent: true,
   },
   props: getEventsProps,

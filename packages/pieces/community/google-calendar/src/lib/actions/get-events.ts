@@ -6,6 +6,7 @@ import {
 } from '@activepieces/pieces-common';
 import { googleCalendarAuth, googleCalendarCommon, getAccessToken } from '../common';
 import dayjs from 'dayjs';
+import { calendarIdUtils } from '../common/calendar-id';
 
 import { getEventsActionOutputSchema } from '../output-schemas';
 export const getEventsProps = {
@@ -109,7 +110,7 @@ export async function runGetEventsWithLimit({
   const eventTypesQuery = eventTypes
     .map((type) => `eventTypes=${encodeURIComponent(type)}`)
     .join('&');
-  const url = `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
+  const url = `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(
     calendarId
   )}/events${eventTypesQuery ? `?${eventTypesQuery}` : ''}`;
 
@@ -143,7 +144,8 @@ export async function runGetEventsWithLimit({
   });
   const firstItems = firstResponse.body.items ?? [];
   const items: unknown[] = [...firstItems];
-  let outputBytes = JSON.stringify(firstItems).length;
+  let outputBytes = Buffer.byteLength(JSON.stringify(firstItems));
+  let lastBody: EventsPage = firstResponse.body;
   let pageToken = firstResponse.body.nextPageToken;
   while (
     pageToken &&
@@ -157,7 +159,8 @@ export async function runGetEventsWithLimit({
     });
     const pageItems = response.body.items ?? [];
     items.push(...pageItems);
-    outputBytes += JSON.stringify(pageItems).length;
+    outputBytes += Buffer.byteLength(JSON.stringify(pageItems));
+    lastBody = response.body;
     pageToken = response.body.nextPageToken;
   }
 
@@ -172,6 +175,7 @@ export async function runGetEventsWithLimit({
     headers: firstResponse.headers,
     body: {
       ...firstResponse.body,
+      nextSyncToken: lastBody.nextSyncToken,
       items,
       nextPageToken: pageToken ?? null,
     },
@@ -185,7 +189,7 @@ export const getEvents = createAction({
   classification: 'SEARCH',
   description: 'Lists events in a calendar, with optional filters.',
   audience: 'human',
-  aiMetadata: { description: 'Lists events from a Google Calendar, optionally filtered by a date range, search term, and event types, and can expand recurring events into individual instances. Use to look up or browse multiple events when you do not already have a specific event ID; use Get Event by ID for a single known event. Returns up to 5,000 events (less if the output passes about 10 MB); when `truncated` is true, more events exist (see nextPageToken), so narrow the date range. Read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Lists events from a Google Calendar, optionally filtered by a date range, search term, and event types, and can expand recurring events into individual instances. Use to look up or browse multiple events when you do not already have a specific event ID; use Get Event by ID for a single known event. Returns up to 5,000 events (less if the output passes about 10 MB); when `truncated` is true, more events exist: narrow the date range to get the rest. Read-only and idempotent.', idempotent: true },
   displayName: 'Get Events',
   propertyGroups: [
     {
@@ -219,6 +223,7 @@ const MIN_REQUEST_BUDGET_MS = 5_000;
 type EventsPage = {
   items?: unknown[];
   nextPageToken?: string;
+  nextSyncToken?: string;
   [key: string]: unknown;
 };
 
