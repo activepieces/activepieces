@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
+
+**Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
+
+**Update Table Field** used to send empty options when you only renamed a field, which removed every choice of a select field. A rename now keeps the field's current options.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored unticked value, which now shows as **Unchecked** and still unticks the field. Open each **Update Database Record** step and clear any checkbox you do not mean to change.
+- New steps leave a checkbox untouched unless you pick **Checked** or **Unchecked**.
+
 #### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
 
 - **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
