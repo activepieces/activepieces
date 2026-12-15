@@ -15,7 +15,3 @@ In the Bird dashboard, go to **Platform tools > API keys** and create a key with
 - **WhatsApp:** Send WhatsApp Message, Send WhatsApp Template Message, Get WhatsApp Message, List WhatsApp Messages
 - **Verify:** Send Verification Code, Check Verification Code, Resend Code on Next Channel
 - **Custom API Call** for anything else in the Bird API
-
-Send actions confirm that Bird accepted the message. Use the matching Get action with the returned ID to read its delivery status. List actions return one page; map **Next cursor** into **Next Page Cursor** to read the next one.
-
-Free-form WhatsApp messages need your own WhatsApp number connected to Bird and only reach contacts who messaged you in the last 24 hours. Templates work at any time.
