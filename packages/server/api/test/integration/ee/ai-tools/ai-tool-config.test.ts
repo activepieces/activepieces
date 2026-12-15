@@ -226,6 +226,18 @@ describe('AI Tools API', () => {
             expect(saved).toMatchObject({ isDefault: false, enabled: false })
         })
 
+        it('keeps the old service key when the service is switched through update', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+            await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            const back = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY })
+
+            expect(back?.statusCode).toBe(StatusCodes.OK)
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toEqual({ provider: AiToolProvider.TAVILY, apiKey: 'tavily-key' })
+        })
+
         it('makes a saved key the default again when it is turned on', async () => {
             const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
             await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
