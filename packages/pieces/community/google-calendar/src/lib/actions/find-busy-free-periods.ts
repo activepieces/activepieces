@@ -89,6 +89,23 @@ export async function runFindFreeBusy(
   };
 
   const response = await httpClient.sendRequest<FreeBusyResponse>(request);
+  const unreadable = Object.entries(response.body.calendars ?? {}).filter(
+    ([, result]) => (result.errors?.length ?? 0) > 0
+  );
+  if (unreadable.length > 0) {
+    throw new Error(
+      `Could not read availability for calendar(s): ${unreadable
+        .map(
+          ([calendarId, result]) =>
+            `${calendarId} (${(result.errors ?? [])
+              .map((error) => error.reason)
+              .join(', ')})`
+        )
+        .join(
+          '; '
+        )}. An unreadable calendar would otherwise look completely free. Check the calendar IDs with List Calendars and that the calendar is shared with you.`
+    );
+  }
 
   return response.body;
 }
@@ -100,7 +117,7 @@ export const findFreeBusy = createAction({
   displayName: 'Find Busy/Free Periods in Calendar',
   description: 'Finds busy periods across calendars in a time range.',
   audience: 'human',
-  aiMetadata: { description: 'Queries one or more calendars for their busy time blocks within a given start/end window, without exposing event details. Use to check availability or find open slots before scheduling a meeting. Requires the calendars to check and a time range. Read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Queries one or more calendars for their busy time blocks within a given start/end window, without exposing event details. Use to check availability or find open slots before scheduling a meeting. Fails if any calendar cannot be read (not found or not shared). Requires the calendars to check and a time range. Read-only and idempotent.', idempotent: true },
   propertyGroups: [
     {
       key: 'calendars',

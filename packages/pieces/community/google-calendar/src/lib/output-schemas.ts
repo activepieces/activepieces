@@ -160,6 +160,15 @@ export const getEventsActionOutputSchema: OutputSchema = {
       "label": "Status Code"
     },
     {
+      "key": "truncated",
+      "label": "Truncated"
+    },
+    {
+      "key": "nextPageToken",
+      "label": "Next Page Token",
+      "value": "body.nextPageToken"
+    },
+    {
       "key": "summary",
       "label": "Calendar Summary",
       "value": "body.summary"
@@ -522,6 +531,60 @@ export const listCalendarsActionOutputSchema: OutputSchema = {
 
 export const listSettingsActionOutputSchema: OutputSchema = {
   "fields": [
+    {
+      "key": "settings",
+      "label": "Settings by ID",
+      "children": [
+        {
+          "key": "timezone",
+          "label": "Time Zone"
+        },
+        {
+          "key": "locale",
+          "label": "Locale"
+        },
+        {
+          "key": "weekStart",
+          "label": "Week Start"
+        },
+        {
+          "key": "format24HourTime",
+          "label": "24-Hour Time Format"
+        },
+        {
+          "key": "dateFieldOrder",
+          "label": "Date Field Order"
+        },
+        {
+          "key": "defaultEventLength",
+          "label": "Default Event Length (minutes)"
+        },
+        {
+          "key": "hideWeekends",
+          "label": "Hide Weekends"
+        },
+        {
+          "key": "hideInvitations",
+          "label": "Hide Invitations"
+        },
+        {
+          "key": "showDeclinedEvents",
+          "label": "Show Declined Events"
+        },
+        {
+          "key": "useKeyboardShortcuts",
+          "label": "Use Keyboard Shortcuts"
+        },
+        {
+          "key": "remindOnRespondedEventsOnly",
+          "label": "Remind Only on Responded Events"
+        },
+        {
+          "key": "autoAddHangouts",
+          "label": "Auto-Add Video Calls"
+        }
+      ]
+    },
     {
       "key": "items",
       "label": "Settings",

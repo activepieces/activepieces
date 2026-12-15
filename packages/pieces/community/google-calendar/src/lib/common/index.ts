@@ -37,7 +37,7 @@ export const googleCalendarCommon = {
   eventDropdown: (required = false) => {
     return Property.Dropdown<string,boolean,typeof googleCalendarAuth>({
       displayName: 'Event',
-      description: 'Upcoming events in the selected calendar.',
+      description: 'Upcoming events in the next 12 months (first 250). For a later event, map its ID from a previous step.',
       refreshers: ['calendar_id'],
       required: required,
       auth: googleCalendarAuth,

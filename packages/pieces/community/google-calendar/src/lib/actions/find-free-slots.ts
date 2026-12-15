@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import {
   HttpRequest,
   HttpMethod,
@@ -75,30 +75,53 @@ function complement(
   return free.filter((interval) => interval.end > interval.start);
 }
 
-function clipToWorkingHours(
-  free: Interval[],
-  startHour: number,
-  endHour: number
-): Interval[] {
+function workingRangesForDay({
+  startHour,
+  endHour,
+}: {
+  startHour: number;
+  endHour: number;
+}): { from: number; to: number }[] {
+  if (endHour > startHour) {
+    return [{ from: startHour, to: endHour }];
+  }
+  return [
+    { from: 0, to: endHour },
+    { from: startHour, to: 24 },
+  ];
+}
+
+function clipToWorkingHours({
+  free,
+  startHour,
+  endHour,
+}: {
+  free: Interval[];
+  startHour: number;
+  endHour: number;
+}): Interval[] {
+  const ranges = workingRangesForDay({ startHour, endHour });
   const clipped: Interval[] = [];
   for (const interval of free) {
     let dayCursor = dayjs.utc(interval.start).startOf('day');
-    const intervalEnd = dayjs.utc(interval.end);
     while (dayCursor.valueOf() < interval.end) {
-      const workStart = dayCursor.add(startHour, 'hour');
-      const workEnd = dayCursor.add(endHour, 'hour');
-      const slotStart = Math.max(interval.start, workStart.valueOf());
-      const slotEnd = Math.min(interval.end, workEnd.valueOf());
-      if (slotEnd > slotStart) {
-        clipped.push({ start: slotStart, end: slotEnd });
+      for (const range of ranges) {
+        const slotStart = Math.max(
+          interval.start,
+          dayCursor.add(range.from, 'hour').valueOf()
+        );
+        const slotEnd = Math.min(
+          interval.end,
+          dayCursor.add(range.to, 'hour').valueOf()
+        );
+        if (slotEnd > slotStart) {
+          clipped.push({ start: slotStart, end: slotEnd });
+        }
       }
       dayCursor = dayCursor.add(1, 'day');
-      if (dayCursor.valueOf() > intervalEnd.valueOf()) {
-        break;
-      }
     }
   }
-  return clipped;
+  return mergeIntervals(clipped);
 }
 
 export const findFreeSlots = createAction({
@@ -168,7 +191,7 @@ export const findFreeSlots = createAction({
     working_hours_end: Property.Number({
       displayName: 'Working Hours End (hour 0-23)',
       description:
-        'Upper bound of the daily working-hours window. Example: 17 for 5 PM. Ignored unless Working Hours Start is also set.',
+        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. An end before the start wraps past midnight (e.g. 22 to 6). Ignored unless Working Hours Start is also set.',
       required: false,
     }),
   },
@@ -183,6 +206,16 @@ export const findFreeSlots = createAction({
       working_hours_end,
     } = context.propsValue;
     const token = await getAccessToken(context.auth);
+
+    if (
+      !isNil(working_hours_start) &&
+      !isNil(working_hours_end) &&
+      working_hours_start === working_hours_end
+    ) {
+      throw new Error(
+        'Working Hours Start and Working Hours End are the same hour. Use different hours (an end before the start wraps past midnight, e.g. 22 to 6), or leave both empty for the full window.'
+      );
+    }
 
     const windowStart = dayjs(start_date).valueOf();
     const windowEnd = dayjs(end_date).valueOf();
@@ -245,15 +278,14 @@ export const findFreeSlots = createAction({
     let freeIntervals = complement(mergedBusy, windowStart, windowEnd);
 
     if (
-      working_hours_start !== undefined &&
-      working_hours_end !== undefined &&
-      working_hours_end > working_hours_start
+      !isNil(working_hours_start) &&
+      !isNil(working_hours_end)
     ) {
-      freeIntervals = clipToWorkingHours(
-        freeIntervals,
-        working_hours_start,
-        working_hours_end
-      );
+      freeIntervals = clipToWorkingHours({
+        free: freeIntervals,
+        startHour: working_hours_start,
+        endHour: working_hours_end,
+      });
     }
 
     if (min_duration_minutes !== undefined && min_duration_minutes > 0) {

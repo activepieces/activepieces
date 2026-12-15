@@ -18,7 +18,7 @@ export const listRecurringEventInstances = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List the individual occurrences of a single recurring event series, identified by its recurring-event ID, each returned with its own distinct instance event ID. Use this when you need to inspect, reschedule, or cancel ONE occurrence of a series rather than the whole series; Get all Events expands recurring events only across a whole-calendar window and cannot target one series by ID. Requires the recurring series\' event ID; optionally bound by a time range. Read-only and idempotent.',
+      'List the individual occurrences of a single recurring event series, identified by its recurring-event ID, each returned with its own distinct instance event ID. Use this when you need to inspect, reschedule, or cancel ONE occurrence of a series rather than the whole series; Get all Events expands recurring events only across a whole-calendar window and cannot target one series by ID. Requires the recurring series\' event ID; optionally bound by a time range. Returns up to Max Results instances per call; when nextPageToken is not null, call again with it as page_token for the next page. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -54,6 +54,12 @@ export const listRecurringEventInstances = createAction({
         'Maximum number of instances to return per page (1-2500). Defaults to the API default of 250.',
       required: false,
     }),
+    page_token: Property.ShortText({
+      displayName: 'Page Token',
+      description:
+        'To get the next page, pass the nextPageToken returned by a previous call. Leave empty for the first page.',
+      required: false,
+    }),
   },
   outputSchema: listRecurringEventInstancesActionOutputSchema,
   async run(context) {
@@ -64,6 +70,7 @@ export const listRecurringEventInstances = createAction({
       time_max,
       show_deleted,
       max_results,
+      page_token,
     } = context.propsValue;
 
     const authClient = await createGoogleClient(context.auth);
@@ -77,6 +84,7 @@ export const listRecurringEventInstances = createAction({
         timeMax: time_max ? dayjs(time_max).toISOString() : undefined,
         showDeleted: show_deleted ?? false,
         maxResults: max_results,
+        pageToken: page_token?.trim() || undefined,
       });
 
       const items = response.data.items ?? [];
@@ -85,8 +93,8 @@ export const listRecurringEventInstances = createAction({
         count: items.length,
         nextPageToken: response.data.nextPageToken ?? null,
       };
-    } catch (error: any) {
-      const status = error.response?.status ?? error.code;
+    } catch (error: unknown) {
+      const status = errorStatus(error);
       if (status === 404) {
         throw new Error(
           `Recurring event "${eventId}" not found in calendar "${calendarId}". Verify the ID belongs to a recurring series.`
@@ -106,3 +114,15 @@ export const listRecurringEventInstances = createAction({
     }
   },
 });
+
+function errorStatus(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) {
+    return undefined;
+  }
+  const response = 'response' in error ? error.response : undefined;
+  if (typeof response === 'object' && response !== null && 'status' in response) {
+    return response.status;
+  }
+  return 'code' in error ? error.code : undefined;
+}
+

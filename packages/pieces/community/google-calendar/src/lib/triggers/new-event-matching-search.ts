@@ -10,6 +10,7 @@ import { GoogleCalendarEvent } from '../common/types';
 import { calendarInvites, SeenInvite } from '../common/invites';
 import { eventScan, ListedEvent, ScanCheckpoint } from '../common/event-scan';
 import { eventOutputSchema } from '../output-schemas';
+import { eventText } from '../common/event-text';
 
 const CHECKPOINT_STORE_KEY = 'matching_search_checkpoint';
 const TRIGGER_NAME = 'new_event_matching_search';
@@ -310,9 +311,10 @@ function matchesSearchFields({
       case 'summary':
         return event.summary?.toLowerCase().includes(searchTermLower) || false;
       case 'description':
-        return (
-          event.description?.toLowerCase().includes(searchTermLower) || false
-        );
+        return eventText.includesText({
+          text: event.description,
+          searchTerm: searchTermLower,
+        });
       case 'location':
         return event.location?.toLowerCase().includes(searchTermLower) || false;
       case 'attendees':

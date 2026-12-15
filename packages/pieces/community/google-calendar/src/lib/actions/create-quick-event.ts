@@ -74,7 +74,7 @@ export const createQuickCalendarEvent = createAction({
   async run(configValue) {
     // docs: https://developers.google.com/calendar/api/v3/reference/events/quickAdd
     const calendarId = configValue.propsValue['calendar_id'];
-    const url = `${googleCalendarCommon.baseUrl}/calendars/${calendarId}/events/quickAdd`;
+    const url = `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(calendarId)}/events/quickAdd`;
     const qParams: Record<string, string> = {
       text: configValue.propsValue['text'],
       sendUpdates: configValue.propsValue['send_updates'] || 'none',

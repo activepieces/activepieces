@@ -13,6 +13,7 @@ import {
   googleCalendarAuth,
   GoogleCalendarAuthValue,
 } from '../common';
+import { eventText } from '../common/event-text';
 import {
   stopWatchEvent,
   watchEvent,
@@ -54,12 +55,11 @@ function matchesFilters(
   if (search_filter && search_filter.trim()) {
     const searchTerm = search_filter.toLowerCase().trim();
     const summary = (event.summary || '').toLowerCase();
-    const description = (event.description || '').toLowerCase();
     const location = (event.location || '').toLowerCase();
 
     const matchesSearch =
       summary.includes(searchTerm) ||
-      description.includes(searchTerm) ||
+      eventText.includesText({ text: event.description, searchTerm }) ||
       location.includes(searchTerm);
 
     if (!matchesSearch) {
