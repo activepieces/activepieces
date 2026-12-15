@@ -122,7 +122,9 @@ function resolve({
     const openRun = context.page === ProjectPage.RUN ? builder : null;
     return {
       chip: {
-        key: [context.page, context.id].filter(Boolean).join(':'),
+        key: [context.page, context.projectId, context.id]
+          .filter(Boolean)
+          .join(':'),
         ...(openRun?.label ? { section: name, name: openRun.label } : { name }),
       },
       context: {

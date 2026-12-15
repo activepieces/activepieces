@@ -550,6 +550,24 @@ describe('ChatInput queue', () => {
     expect(screen.getByLabelText('Remove page')).toBeTruthy();
   });
 
+  it('keeps the chip on the same page of another project after it is removed in one', () => {
+    const show = (path: string) => {
+      cleanup();
+      renderInput({
+        isStreaming: false,
+        chatSession: 1,
+        onSend: vi.fn(),
+        path,
+      });
+    };
+
+    show('/projects/p1/runs');
+    fireEvent.click(screen.getByLabelText('Remove page'));
+    show('/projects/p2/runs');
+
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
+  });
+
   it('turns Send off while listening even with text typed', () => {
     const onSend = vi.fn(async () => true);
     const view = renderInput({ isStreaming: false, chatSession: 1, onSend });
