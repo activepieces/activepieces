@@ -4266,6 +4266,7 @@
   "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Could not save this note": "Could not save this note",
+  "Could not dismiss the upgrade notice": "Could not dismiss the upgrade notice",
   "Before you upgrade": "Before you upgrade",
   "{count, plural, =1 {# action to take first.} other {# actions to take first.}}": "{count, plural, =1 {# action to take first.} other {# actions to take first.}}",
   "Nothing blocks the upgrade.": "Nothing blocks the upgrade.",
