@@ -1,4 +1,9 @@
-import { createCustomApiCallAction, httpClient, HttpMethod, toFailsafeOutput } from '@activepieces/pieces-common';
+import {
+  createCustomApiCallAction,
+  httpClient,
+  HttpMethod,
+  toFailsafeOutput,
+} from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
 import { deepgramAuth } from '../common/auth';
 import { deepgramClient } from '../common/client';
@@ -14,11 +19,13 @@ const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'application/x-tar': 'tar',
   'application/octet-stream': 'bin',
   'application/msword': 'doc',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    'docx',
   'application/vnd.ms-excel': 'xls',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.ms-powerpoint': 'ppt',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    'pptx',
   'application/rtf': 'rtf',
   'application/javascript': 'js',
   'application/x-www-form-urlencoded': 'bin',
@@ -79,8 +86,17 @@ export const deepgramCustomApiCall = createAction({
   outputSchema: {
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'headers', label: 'Response Headers', description: 'The response headers, keyed by lowercase header name.' },
-      { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
+      {
+        key: 'headers',
+        label: 'Response Headers',
+        description: 'The response headers, keyed by lowercase header name.',
+      },
+      {
+        key: 'body',
+        label: 'Response Body',
+        description:
+          'The parsed JSON response, or a file when Response is Binary is on.',
+      },
     ],
   },
   async run({ auth, propsValue, files }) {
@@ -95,19 +111,35 @@ export const deepgramCustomApiCall = createAction({
         ...deepgramClient.authHeader(auth.secret_text),
       },
       queryParams: stringRecord({ value: propsValue.queryParams }),
-      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
+      timeout:
+        typeof propsValue.timeout === 'number' && propsValue.timeout > 0
+          ? propsValue.timeout * 1000
+          : 0,
       followRedirects: propsValue.followRedirects !== false,
       body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
-      responseType: propsValue.response_is_binary ? ('arraybuffer' as const) : ('json' as const),
+      responseType: propsValue.response_is_binary
+        ? ('arraybuffer' as const)
+        : ('json' as const),
       redactBodyInErrors: true,
     };
     try {
-      const response = await httpClient.sendRequest(request, { dispatcher: await deepgramClient.verifiedTls() });
+      const response = await httpClient.sendRequest(request, {
+        dispatcher: await deepgramClient.verifiedTls(),
+      });
       const data: unknown = response.body;
-      if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
-        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
+      if (
+        propsValue.response_is_binary &&
+        (Buffer.isBuffer(data) || data instanceof ArrayBuffer)
+      ) {
+        const buffer = Buffer.isBuffer(data)
+          ? data
+          : Buffer.from(new Uint8Array(data));
         const fileName = `output.${extensionOf({ headers: response.headers })}`;
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
+        return {
+          status: response.status,
+          headers: response.headers,
+          body: await files.write({ fileName, data: buffer }),
+        };
       }
       return { status: response.status, headers: response.headers, body: data };
     } catch (error) {
@@ -128,7 +160,10 @@ function methodOf({ value }: { value: unknown }): HttpMethod {
 }
 
 function rawUrlOf({ value }: { value: unknown }): string {
-  const raw = typeof value === 'object' && value !== null ? Reflect.get(value, 'url') : undefined;
+  const raw =
+    typeof value === 'object' && value !== null
+      ? Reflect.get(value, 'url')
+      : undefined;
   const text = typeof raw === 'string' ? raw.trim() : '';
   if (text.length === 0) {
     throw new Error('URL is required.');
@@ -137,14 +172,20 @@ function rawUrlOf({ value }: { value: unknown }): string {
 }
 
 function urlOf({ text, baseUrl }: { text: string; baseUrl: string }): string {
-  if (text.split(/[/?#]/).some((part) => part === '..' || part.toLowerCase() === '%2e%2e')) {
+  if (
+    text
+      .split(/[/?#]/)
+      .some((part) => part === '..' || part.toLowerCase() === '%2e%2e')
+  ) {
     throw new Error('The URL must not contain ".." segments.');
   }
   const origin = new URL(baseUrl).origin;
   if (/^[a-z][a-z0-9+.-]*:/i.test(text) || text.startsWith('//')) {
     const parsed = new URL(text, baseUrl);
     if (parsed.origin !== origin || parsed.username || parsed.password) {
-      throw new Error(`The URL must be on ${origin}, so your Deepgram API key is not sent anywhere else.`);
+      throw new Error(
+        `The URL must be on ${origin}, so your Deepgram API key is not sent anywhere else.`
+      );
     }
     return parsed.toString();
   }
@@ -152,9 +193,13 @@ function urlOf({ text, baseUrl }: { text: string; baseUrl: string }): string {
 }
 
 function extensionOf({ headers }: { headers: unknown }): string {
-  const raw = typeof headers === 'object' && headers !== null ? Reflect.get(headers, 'content-type') : undefined;
+  const raw =
+    typeof headers === 'object' && headers !== null
+      ? Reflect.get(headers, 'content-type')
+      : undefined;
   const value = Array.isArray(raw) ? raw[0] : raw;
-  const contentType = typeof value === 'string' ? value.split(';')[0].trim().toLowerCase() : '';
+  const contentType =
+    typeof value === 'string' ? value.split(';')[0].trim().toLowerCase() : '';
   return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'bin';
 }
 
@@ -164,12 +209,20 @@ function stringRecord({ value }: { value: unknown }): Record<string, string> {
   }
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, entry]) =>
-      entry === undefined || entry === null ? [] : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
+      entry === undefined || entry === null
+        ? []
+        : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
     )
   );
 }
 
-function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
+function bodyOf({
+  body,
+  bodyType,
+}: {
+  body: unknown;
+  bodyType: unknown;
+}): FormData | string | Record<string, unknown> | unknown[] | undefined {
   if (!bodyType) {
     return legacyBodyOf({ body });
   }
@@ -184,7 +237,9 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
     if (Array.isArray(data)) {
       return data;
     }
-    return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : undefined;
+    return typeof data === 'object' && data !== null
+      ? Object.fromEntries(Object.entries(data))
+      : undefined;
   }
   if (bodyType === 'form_data' && Array.isArray(data)) {
     const form = new FormData();
@@ -195,11 +250,19 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
       if (typeof name !== 'string') {
         continue;
       }
-      if (Reflect.get(field, 'fieldType') === 'file' && typeof file === 'object' && file !== null) {
+      if (
+        Reflect.get(field, 'fieldType') === 'file' &&
+        typeof file === 'object' &&
+        file !== null
+      ) {
         const fileData: unknown = Reflect.get(file, 'data');
         const filename: unknown = Reflect.get(file, 'filename');
         if (Buffer.isBuffer(fileData)) {
-          form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
+          form.append(
+            name,
+            new Blob([new Uint8Array(fileData)]),
+            typeof filename === 'string' ? filename : 'file'
+          );
         }
       } else if (typeof text === 'string') {
         form.append(name, text);
@@ -210,9 +273,15 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
   return undefined;
 }
 
-function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
+function legacyBodyOf({
+  body,
+}: {
+  body: unknown;
+}): string | Record<string, unknown> | unknown[] | undefined {
   if (typeof body === 'string' || Array.isArray(body)) {
     return body;
   }
-  return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
+  return typeof body === 'object' && body !== null
+    ? Object.fromEntries(Object.entries(body))
+    : undefined;
 }
