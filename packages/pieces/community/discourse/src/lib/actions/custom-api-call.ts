@@ -12,6 +12,10 @@ const baseAction = createCustomApiCallAction({
     'Api-Username': auth.props.api_username.trim(),
   }),
   props: {
+    url: {
+      description: 'Full URL on your forum, or a path relative to its address.',
+      placeholder: '/latest.json',
+    },
     followRedirects: {
       description: 'Not available for Discourse: redirects are never followed so the API key stays on your forum.',
       defaultValue: false,
