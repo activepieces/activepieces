@@ -1,5 +1,9 @@
 {
   "Cloud infrastructure provider for developers.": "Proveedor de infraestructura en la nube para desarrolladores.",
+  "Connect your DigitalOcean account using OAuth2.": "Conecta tu cuenta de DigitalOcean usando OAuth2.",
+  "Generate a Personal Access Token from DigitalOcean Control Panel under API > Personal access tokens.": "Genera un token de acceso personal desde el panel de control de DigitalOcean en API > Personal access tokens.",
+  "Connection": "Conexión",
+  "Personal Access Token": "Token de acceso personal",
   "List All Domains": "Listar todos los dominios",
   "Create Domain": "Crear dominio",
   "Get Domain": "Obtener dominio",

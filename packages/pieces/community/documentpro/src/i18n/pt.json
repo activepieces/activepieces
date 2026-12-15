@@ -1,5 +1,6 @@
 {
   "DocumentPro is an AI-powered document processing platform that automates data extraction from various document types using advanced machine learning algorithms.": "DocumentPro é uma plataforma de processamento de documentos com tecnologia IA que automatiza a extração de dados de vários tipos de documentos usando algoritmos de aprendizado de máquina avançado.",
+  "API Key": "Chave de API",
   "\nTo get your DocumentPro API Key:\n\n1. **Login** to your DocumentPro account\n2. **Go to** https://app.documentpro.ai/workflows\n3. **Select** a workflow\n4. **Change tab** to \"Workflow\" from the top bar\n5. **Find** the \"Upload\" tab\n6. **Click** \"Upload via API\"\n7. **Click** the \"Generate API Key\" button\n8. **Copy** your API key and paste it here\n  ": "\nPara obter sua chave da API do DocumentPro:\n\n1. **Login** na sua conta do DocumentPro\n2. **Vá para** https://app.documentpro.ai/workflows\n3. **Select** a workflow\n4. **Mude a aba** para \"Fluxo de trabalho\" na barra superior\n5. **Encontre** a aba \"Enviar\"\n6. **Clique** em \"Enviar via API\"\n7. **Clique** no botão \"Gerar chave da API\"\n8. **Copie** a sua chave de API e colá-lo aqui\n  ",
   "Upload document": "Carregar documento",
   "Run Extract": "Correr Extrair",

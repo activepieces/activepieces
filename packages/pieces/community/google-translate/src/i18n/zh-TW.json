@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "透過 Google Cloud Translation 翻譯文字並偵測語言。",
+  "Connection": "连接",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "使用來自**你自己的** Google Cloud 專案的 OAuth 用戶端連線：\n\n1. 在 [Google Cloud Console](https://console.cloud.google.com/) 中，選取或建立一個**已啟用計費**的專案（Cloud Translation 每月有 500,000 個字元的免費額度）。\n2. **APIs & Services → Library**：啟用 **Cloud Translation API**。\n3. **APIs & Services → OAuth consent screen**：加入範圍 `https://www.googleapis.com/auth/cloud-translation`。當應用程式處於 *Testing* 時，加入將連線的 Google 帳戶作為測試使用者。\n4. **APIs & Services → Credentials → Create credentials → OAuth client ID**，類型選擇 *Web application*。將下方顯示的**重新導向 URL**新增到 *Authorized redirect URIs*。\n5. 在這裡貼上 **Client ID** 和 **Client Secret**，然後使用該專案的 Google 帳戶登入。",
   "Translate Text": "Translate Text",
   "Detect Language": "偵測語言",
@@ -44,5 +45,12 @@
   "DELETE": "删除",
   "HEAD": "黑色",
   "Request": "請求",
-  "Data to send": "要傳送的資料"
+  "Data to send": "要傳送的資料",
+  "Translated Text": "翻譯文字",
+  "Language": "Language",
+  "Language Name": "語言名稱",
+  "Confidence": "Confidence",
+  "Languages": "Languages",
+  "Language Code": "Language Code",
+  "Name": "名称"
 }

@@ -1,5 +1,6 @@
 {
   "Detect risky wallet behavior": "检测危险的钱包行为",
+  "API Key": "API 密钥",
   "Enter your ChainAware API key.": "输入您的 Chainawareness API密钥。",
   "Audit Wallet Address": "审核钱包地址",
   "Credit Score": "信用分数",

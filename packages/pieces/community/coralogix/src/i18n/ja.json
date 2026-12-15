@@ -1,4 +1,5 @@
 {
+  "Coralogix Credentials": "Coralogixの認証情報",
   "Personal/Team API Key": "個人/チームAPIキー",
   "Send-Your-Data API Key": "Send-Your-Data API Key",
   "Ingestion Region Domain": "摂取領域ドメイン",

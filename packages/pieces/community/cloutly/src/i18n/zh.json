@@ -1,5 +1,6 @@
 {
   "Review Management Tool": "审核管理工具",
+  "API Key": "API 密钥",
   "Please enter the API Key obtained from Cloutly.": "请输入来自 Cloutly 的 API 密钥。",
   "Send Review Invite": "发送审核邀请",
   "Custom API Call": "自定义 API 呼叫",

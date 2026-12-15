@@ -1,5 +1,6 @@
 {
   "Secure eBook DRM and fulfillment — protect and deliver EPUB, MOBI, and PDF files with Adobe DRM, Readium LCP, or Social DRM.": "安全 eBook DRM 和实现 — 保护和发送 EPUB, MOBI 和 PDF 文件，带有Adobe DRM, Readium LCP 或 Social DRM。",
+  "API Token": "API Token",
   "Your EditionGuard API token.\n\n**How to get your API token:**\n1. Log in to your [EditionGuard dashboard](https://app.editionguard.com)\n2. Go to **Settings** (top-bar menu)\n3. Find the **API** section and copy your **Rest API Token**": "您的 EditionGuard API 令牌。\n\n**如何获取您的 API 令牌：**\n1. 登录到您的 [EditionGuard 仪表板](https://app.editionguard.com)\n2. 转到 **设置**（顶部栏菜单）\n3. 找到 **API** 部分并复制您的 **Rest API Token**",
   "Send eBook Download Links": "发送 eBook 下载链接",
   "Custom API Call": "自定义 API 呼叫",

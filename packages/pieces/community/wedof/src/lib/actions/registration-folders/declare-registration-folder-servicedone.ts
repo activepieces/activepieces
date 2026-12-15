@@ -8,9 +8,9 @@ export const declareRegistrationFolderServicedone = createAction({
   auth: wedofAuth,
   name: 'declareRegistrationFolderServicedone',
   classification: 'WRITE',
-  displayName: "Passer un dossier de formation à l'état : Service fait déclaré",
+  displayName: 'Passer à « Service fait déclaré » le dossier de formation',
   description:
-    "Passe le dossier dans l'état 'service fait déclaré' s'il est dans l'état 'sortie de formation' ou dans l'état 'en formation'. Si depuis l'état 'en formation', le passage à l'état intermédiaire 'sortie de formation' se fera automatiquement.",
+    'Déclare le service fait ; passe d\'abord par Sortie de formation si besoin.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,28 +21,27 @@ export const declareRegistrationFolderServicedone = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de formation',
       description:
-        'Sélectionner la propriété {externalId} du dossier de formation',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     absenceDuration: Property.Number({
-      displayName: "durée d'absence",
-      description:
-        "La durée d'une éventuelle absence en heures. 0 si aucune absence.",
+      displayName: "Durée d'absence",
+      description: 'En heures. 0 si aucune absence.',
       required: false,
       defaultValue: 0,
+      width: 'half',
     }),
-    forceMajeureAbsence: wedofCommon.forceMajeureAbsence,
+    forceMajeureAbsence: { ...wedofCommon.forceMajeureAbsence, width: 'half' },
     trainingDuration: Property.Number({
       displayName: 'Durée totale de la formation',
-      description:
-        "Précise la durée totale de la formation afin de calculer le % d'absence. Si rien n'est précisé, récupère la durée dans le trainingActionInfo/duration",
+      description: "En heures, pour calculer le taux d'absence.",
       required: false,
       defaultValue: 0,
+      width: 'half',
     }),
     code: Property.Dropdown({
       auth: wedofAuth,
-      displayName: 'Raison de la sortie de formation',
-      description: 'Sélectionner la raison de sortie de formation',
+      displayName: 'Motif de sortie',
       required: true,
       refreshers: ['auth'],
       refreshOnSearch: false,
@@ -77,13 +76,18 @@ export const declareRegistrationFolderServicedone = createAction({
       },
     }),
     date: Property.DateTime({
-      displayName: 'Sortie de formation le',
-      description: "Date du sortie de formation au format YYYY-MM-DD. Par défaut, date du jour. Si la date a déjà été indiquée au moment du terminate, il n'est pas nécessaire de la repréciser",
+      displayName: 'Date de sortie de formation',
+      description: 'Inutile si la date a déjà été indiquée à la sortie de formation.',
       required: false,
+      width: 'half',
       defaultValue: dayjs(new Date()).format('YYYY-MM-DD'),
     }),
   },
 
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'exit', display: 'section', label: 'Sortie de formation', icon: 'calendar', props: ['code', 'date', 'trainingDuration', 'absenceDuration', 'forceMajeureAbsence'] },
+  ],
   async run(context) {
     const message = {
       absenceDuration: context.propsValue.absenceDuration ?? null,

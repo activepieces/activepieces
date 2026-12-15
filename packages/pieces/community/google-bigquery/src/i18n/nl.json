@@ -1,5 +1,13 @@
 {
   "Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse": "Query, analyseer en stream gegevens in Google BigQuery - het volledig beheerd, serverless data warehouse",
+  "Markdown": "Markdown",
+  "Service Account JSON": "Service-account-JSON",
+  "**How to create a service account key:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) and select your project from the top dropdown.\n2. Go to **IAM & Admin** → **Service Accounts** in the left sidebar.\n3. Click **Create Service Account** (or open an existing one).\n4. Give it a name (e.g. `activepieces-bigquery`) and click **Create and Continue**.\n5. Under **Grant this service account access**, add the **BigQuery User** role (or **BigQuery Admin** for full access). Click **Done**.\n6. Cl": "**Hoe maak je een service-accountsleutel aan:**\n\n1. Open [Google Cloud Console](https://console.cloud.google.com/) en selecteer je project in de dropdown bovenaan.\n2. Ga naar **IAM & Admin** → **Service Accounts** in de linkerzijbalk.\n3. Klik op **Create Service Account** (of open een bestaande).\n4. Geef het een naam (bijv. `activepieces-bigquery`) en klik op **Create and Continue**.\n5. Onder **Grant this service account access** voeg je de rol **BigQuery User** toe (of **BigQuery Admin** voor volledige toegang). Klik op **Done**.\n6. Klik op het service account dat je zojuist hebt aangemaakt en open vervolgens het tabblad **Keys**.\n7. Klik op **Add Key** → **Create new key** → selecteer **JSON** → klik op **Create**.\n8. Er wordt een `.json`-bestand gedownload — open het in een teksteditor en plak de volledige inhoud in het onderstaande veld.",
+  "Paste the full contents of the downloaded .json key file here": "Plak hier de volledige inhoud van het gedownloade .json-sleutelbestand",
+  "Sign in with your Google account. If you are using your own OAuth2 credentials, make sure to include the following scope: `https://www.googleapis.com/auth/bigquery`": "Meld je aan met je Google-account. Als je je eigen OAuth2-gegevens gebruikt, zorg er dan voor dat je de volgende scope opneemt: `https://www.googleapis.com/auth/bigquery`",
+  "Use a GCP service account for automated, server-to-server access — no user sign-in required. Recommended for production workflows.": "Gebruik een GCP-service-account voor geautomatiseerde, server-to-server toegang — geen gebruikersaanmelding vereist. Aanbevolen voor productieworkflows.",
+  "Connection": "Koppeling",
+  "Service Account": "Service-account",
   "Run a Query": "Voer een zoekopdracht uit",
   "Create Row": "Rij maken",
   "Create Rows": "Maak Rijen",

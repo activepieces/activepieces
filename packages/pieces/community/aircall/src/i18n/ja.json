@@ -1,4 +1,5 @@
 {
+  "Connection": "接続",
   "API ID": "API ID",
   "API Token": "API Token",
   "You can create API key by naviagting to **Integrations & API** menu.": "**インテグレーションとAPI**メニューにnaviagtingすることでAPIキーを作成できます。",
@@ -63,6 +64,12 @@
   "PUT": "PUT",
   "DELETE": "削除",
   "HEAD": "頭",
+  "Label": "ラベル",
+  "Email Address": "メールアドレス",
+  "Label for the phone number (e.g., Work, Mobile, Home).": "電話番号のラベル（例: 勤務先、携帯、自宅）。",
+  "Phone number with country code (e.g., +19001112222).": "国番号付きの電話番号（例: +19001112222）。",
+  "Label for the email (e.g., Office, Personal)": "メールのラベル（例: 勤務先、個人）",
+  "Email address": "メールアドレス",
   "Request": "リクエスト",
   "Data to send": "送信するデータ",
   "Call Ended": "通話終了",

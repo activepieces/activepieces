@@ -1,5 +1,6 @@
 {
   "Generate and manage AI avatar videos using HeyGen.": "HeyGenを使用してAIアバターのビデオを生成・管理します。",
+  "API Key": "API キー",
   "You can obtain your API key by navigating to your Space Settings in HeyGen App.": "HeyGen Appのスペース設定に移動すると、APIキーを取得できます。",
   "Create Video from Template": "テンプレートからビデオを作成",
   "Retrieve Translated Video Status": "翻訳済み動画のステータスを取得する",
