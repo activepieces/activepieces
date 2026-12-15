@@ -84,7 +84,10 @@ export function SettingsRow({
       role="group"
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className={cn('flex flex-col gap-4 px-5 py-4', className)}
+      className={cn(
+        'flex flex-col gap-4 px-5 py-4 has-data-[slot=settings-row-button]:relative has-data-[slot=settings-row-button]:cursor-pointer has-data-[slot=settings-row-button]:hover:bg-gray-3/50 has-data-[slot=settings-row-button]:has-focus-visible:bg-gray-3',
+        className,
+      )}
       {...rest}
     >
       <div className="flex flex-wrap items-center gap-4">
@@ -128,6 +131,23 @@ export function SettingsRow({
       </div>
       {below}
     </div>
+  );
+}
+
+export function SettingsRowButton({
+  className,
+  ...props
+}: React.ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "min-w-0 text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] disabled:cursor-not-allowed",
+        className,
+      )}
+      {...props}
+      data-slot="settings-row-button"
+    />
   );
 }
 

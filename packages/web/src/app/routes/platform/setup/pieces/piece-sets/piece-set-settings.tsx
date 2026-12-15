@@ -5,13 +5,14 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
-import { ComponentProps, ReactNode, useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 
 import {
   AdminSection,
   SettingsPanel,
   SettingsRow,
+  SettingsRowButton,
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import {
@@ -26,7 +27,6 @@ import { pieceSetMutations, pieceSetUtils } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
-import { cn } from '@/lib/utils';
 
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 import {
@@ -53,15 +53,14 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
     <AdminSection title={t('Settings')}>
       <SettingsPanel flush>
         <SettingsRow
-          className={interactiveRowClass}
           title={
-            <RowButton
+            <SettingsRowButton
               {...adminControl(AdminControl.PIECE_SETS_PROJECTS_OPEN)}
               data-testid="piece-set-projects-button"
               onClick={() => setProjectsOpen(true)}
             >
               {t('Projects')}
-            </RowButton>
+            </SettingsRowButton>
           }
           value={projectsSummary({
             projects,
@@ -73,14 +72,13 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
         </SettingsRow>
         <PiecesModeRow pieceSet={pieceSet} />
         <SettingsRow
-          className={interactiveRowClass}
           title={
-            <RowButton
+            <SettingsRowButton
               data-testid="piece-set-required-actions-button"
               onClick={() => setRequiredActionsOpen(true)}
             >
               {t('Required actions')}
-            </RowButton>
+            </SettingsRowButton>
           }
           value={requiredActionsSummary}
         >
@@ -182,15 +180,14 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   return (
     <DropdownMenu>
       <SettingsRow
-        className={interactiveRowClass}
         title={
           <DropdownMenuTrigger asChild disabled={isLoading}>
-            <RowButton
+            <SettingsRowButton
               {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
               data-testid="piece-set-include-new-pieces"
             >
               {t('Pieces')}
-            </RowButton>
+            </SettingsRowButton>
           </DropdownMenuTrigger>
         }
         value={options.find((option) => option.value === mode)?.label}
@@ -232,20 +229,4 @@ function modeOptions(): {
       description: t('Pieces added later stay hidden until you allow them.'),
     },
   ];
-}
-
-const interactiveRowClass =
-  'relative cursor-pointer hover:bg-gray-3/50 has-focus-visible:bg-gray-3';
-
-function RowButton({ className, ...props }: ComponentProps<'button'>) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "min-w-0 text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] disabled:cursor-not-allowed",
-        className,
-      )}
-      {...props}
-    />
-  );
 }

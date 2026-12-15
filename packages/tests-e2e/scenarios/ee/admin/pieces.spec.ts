@@ -22,7 +22,7 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
 
     expect(defaultPieceSet.mode, 'The Default set must allow every piece except the ones it blocks').toBe('include_all');
     await piecesPage.openPieceSet({ id: defaultPieceSet.id });
-    await piecesPage.searchPieceSet(APPROVAL.search);
+    await piecesPage.searchSetPieces(APPROVAL.search);
     const saved = await piecesPage.blockPiece(APPROVAL.displayName);
     expect(saved.config.pieces.exceptions).toContain(APPROVAL.name);
     await expect(piecesPage.unblockButton(APPROVAL.displayName)).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     await piecesPage.openPieceSet({ id: pieceSet.id });
     const saved = await piecesPage.addPiece({ search: WEBHOOK.displayName, pieceName: WEBHOOK.name });
     expect(saved.config.pieces).toEqual({ mode: 'exclude_all', exceptions: [WEBHOOK.name] });
-    await expect(piecesPage.setPieceRow(WEBHOOK.displayName)).toBeVisible();
+    await expect(piecesPage.pieceSetPieceRow(WEBHOOK.displayName)).toBeVisible();
     await piecesPage.assignProject(secondProject.id);
 
     const applied = await pieceSets.readForProject({ projectId: secondProject.id });
