@@ -76,6 +76,12 @@ export const vtigerCustomApiCall = createAction({
   classification: 'WRITE',
   props: base.props,
   propertyGroups: base.propertyGroups,
+  outputSchema: {
+    fields: [
+      { key: 'status', label: 'Status Code', format: 'number' },
+      { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
+    ],
+  },
   async run({ auth, propsValue, files }) {
     const baseUrl = restBaseUrl(auth.props);
     const rawUrl = rawUrlOf({ value: propsValue.url });
