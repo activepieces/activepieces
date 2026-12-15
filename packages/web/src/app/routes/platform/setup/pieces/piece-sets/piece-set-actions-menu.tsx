@@ -146,13 +146,9 @@ const DeletePieceSetDialog = ({
                 { count: assignedNames.length, name: defaultName },
               )}
             >
-              {defaultSet && (
+              {defaultSet && pieces && (
                 <p className="text-xs text-gray-11">
-                  {defaultSetRules({
-                    defaultSet,
-                    pieceSet,
-                    pieces: pieces ?? [],
-                  })}
+                  {defaultSetRules({ defaultSet, pieceSet, pieces })}
                 </p>
               )}
             </ImpactRow>
@@ -169,6 +165,7 @@ const DeletePieceSetDialog = ({
       }
       entityName={t('Piece Set')}
       buttonText={t('Delete set')}
+      errorTitle={t("Couldn't delete piece set")}
       isDanger
       confirmDisabled={isLoading}
       controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
@@ -209,7 +206,7 @@ function movedProjectsMessage({
       name: defaultName,
     });
   }
-  return t('{count} projects move to {name}.', {
+  return t('{count, plural, other {# projects move to {name}.}}', {
     count: names.length,
     name: defaultName,
   });

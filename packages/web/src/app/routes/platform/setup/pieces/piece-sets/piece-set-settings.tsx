@@ -6,6 +6,7 @@ import {
 import { t } from 'i18next';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { ComponentProps, ReactNode, useState } from 'react';
+import { toast } from 'sonner';
 
 import {
   AdminSection,
@@ -147,23 +148,35 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     isTableQuery: true,
     skipProjectFilter: true,
   });
-  const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet();
+  const { mutate: updateSet } = pieceSetMutations.useUpdatePieceSet({
+    meta: { success: undefined },
+  });
   const mode = pieceSet.config.pieces.mode;
   const options = modeOptions();
 
   const changeMode = (value: string) => {
     const nextMode = options.find((option) => option.value === value)?.value;
     if (!nextMode || nextMode === mode || !pieces) return;
-    updateSet({
-      id: pieceSet.id,
-      request: {
-        pieces: pieceSetInclusionUtils.flipSelectionMode({
-          current: pieceSet.config.pieces,
-          mode: nextMode,
-          knownPieceNames: pieces.map((piece) => piece.name),
-        }),
+    updateSet(
+      {
+        id: pieceSet.id,
+        request: {
+          pieces: pieceSetInclusionUtils.flipSelectionMode({
+            current: pieceSet.config.pieces,
+            mode: nextMode,
+            knownPieceNames: pieces.map((piece) => piece.name),
+          }),
+        },
       },
-    });
+      {
+        onSuccess: () =>
+          toast.success(
+            t(
+              'Current pieces keep their access. Only pieces added later change.',
+            ),
+          ),
+      },
+    );
   };
 
   return (
@@ -184,11 +197,16 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
       >
         <ChevronsUpDown className="size-4 text-gray-11" />
       </SettingsRow>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="max-w-80">
         <DropdownMenuRadioGroup value={mode} onValueChange={changeMode}>
           {options.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
+              <div className="flex flex-col gap-0.5">
+                <span>{option.label}</span>
+                <span className="text-xs text-gray-11">
+                  {option.description}
+                </span>
+              </div>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -197,12 +215,21 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   );
 }
 
-function modeOptions(): { value: PieceSelectionMode; label: string }[] {
+function modeOptions(): {
+  value: PieceSelectionMode;
+  label: string;
+  description: string;
+}[] {
   return [
-    { value: PieceSelectionMode.EXCLUDE_ALL, label: t('Only the ones below') },
     {
       value: PieceSelectionMode.INCLUDE_ALL,
-      label: t('All except the ones below'),
+      label: t('Allow all, block some'),
+      description: t('Pieces added later show up automatically.'),
+    },
+    {
+      value: PieceSelectionMode.EXCLUDE_ALL,
+      label: t('Block all, allow some'),
+      description: t('Pieces added later stay hidden until you allow them.'),
     },
   ];
 }

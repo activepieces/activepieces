@@ -65,11 +65,13 @@ const EditPieceSetForm = ({
   const { platform } = platformHooks.useCurrentPlatform();
   const showEmbedKey = platform.plan.embeddingEnabled;
   const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(
+      buildFormSchema({ keyRequired: showEmbedKey && !isNil(currentKey) }),
+    ),
     defaultValues: defaultFormValues({ currentName, currentKey }),
     mode: 'onChange',
   });
-  const keyValue = form.watch('key') ?? '';
+  const keyValue = form.watch('key');
 
   const { mutate: updateSet, isPending } = pieceSetMutations.useUpdatePieceSet({
     meta: { inlineError: true },
@@ -93,7 +95,7 @@ const EditPieceSetForm = ({
           ) {
             form.setError('key', {
               type: 'manual',
-              message: t('Piece set key already used'),
+              message: t('Embed key already used'),
             });
             return;
           }
@@ -184,12 +186,16 @@ function defaultFormValues({
   return { name: currentName, key: currentKey ?? '' };
 }
 
-const formSchema = z.object({
-  name: z.string().min(1, { message: formErrors.required }),
-  key: z.string().optional(),
-});
+function buildFormSchema({ keyRequired }: { keyRequired: boolean }) {
+  return z.object({
+    name: z.string().min(1, { message: formErrors.required }),
+    key: keyRequired
+      ? z.string().min(1, { message: formErrors.required })
+      : z.string(),
+  });
+}
 
-type FormValues = z.infer<typeof formSchema>;
+type FormValues = z.infer<ReturnType<typeof buildFormSchema>>;
 
 type EditPieceSetDialogProps = {
   open: boolean;

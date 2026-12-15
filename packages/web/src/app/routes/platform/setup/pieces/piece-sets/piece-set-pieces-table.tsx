@@ -103,11 +103,7 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
           data-testid="piece-set-pieces-search"
         />
         <Button
-          {...adminControl(
-            allowOnlyListed
-              ? AdminControl.PIECE_SETS_INCLUDE_RUN
-              : AdminControl.PIECE_SETS_EXCLUDE_RUN,
-          )}
+          {...adminControl(AdminControl.PIECE_SETS_ADD_PIECES_OPEN)}
           data-testid="piece-set-add-pieces"
           className="shrink-0"
           onClick={() => setAddOpen(true)}
@@ -300,8 +296,6 @@ function AllowedPiecesList({
             onOpen={() => onOpen(piece.name)}
             leading={
               <Checkbox
-                {...adminControl(AdminControl.PIECE_SETS_PIECE_TOGGLE)}
-                data-testid="piece-set-piece-toggle"
                 aria-label={piece.displayName}
                 checked={selectedNames.has(piece.name)}
                 onCheckedChange={() => toggle(piece.name)}
