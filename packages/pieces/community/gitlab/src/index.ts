@@ -244,6 +244,12 @@ export const gitlab = createPiece({
     createCustomApiCallAction({
       baseUrl: () => GITLAB_API_BASE,
       auth: gitlabAuth,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${GITLAB_API_BASE}`,
+          placeholder: '/projects/123/issues',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.access_token}`,
       }),

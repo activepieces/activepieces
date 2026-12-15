@@ -11,7 +11,7 @@ export const findInvoicesAction = createAction({
   name: 'find_invoices',
   classification: 'SEARCH',
   displayName: 'Find Invoices',
-  description: 'List invoices, bills and credit notes, filtered by type, status, customer and dates.',
+  description: 'Find invoices, bills and credit notes by type, status, customer or date.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -19,10 +19,15 @@ export const findInvoicesAction = createAction({
     idempotent: true,
   },
   outputSchema: findInvoicesOutputSchema,
+  propertyGroups: [
+    { key: 'type', display: 'section', label: 'Type and Status', icon: 'filter', props: ['move_types', 'state', 'payment_states'] },
+    { key: 'party', display: 'section', label: 'Customer', icon: 'users', props: ['partner_id', 'number'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['invoice_date_from', 'invoice_date_to', 'due_date_from', 'due_date_to'] },
+  ],
   props: {
     move_types: Property.StaticMultiSelectDropdown({
       displayName: 'Type',
-      description: 'Leave empty for all four types.',
+      description: 'Empty: all four types.',
       required: false,
       options: {
         options: [
@@ -59,17 +64,17 @@ export const findInvoicesAction = createAction({
     }),
     partner_id: odooProps.fixedModelDropdown({
       model: 'res.partner',
-      displayName: 'Customer / Vendor',
-      description: 'Optional. Includes invoices of its contacts.',
+      displayName: 'Customer or Vendor',
+      description: 'Includes invoices of its contacts.',
       required: false,
     }),
-    number: Property.ShortText({ displayName: 'Number or Reference Contains', required: false }),
-    invoice_date_from: Property.DateTime({ displayName: 'Invoice Date From', required: false }),
-    invoice_date_to: Property.DateTime({ displayName: 'Invoice Date To', required: false }),
-    due_date_from: Property.DateTime({ displayName: 'Due Date From', required: false }),
-    due_date_to: Property.DateTime({ displayName: 'Due Date To', required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Default 50, maximum 500.', required: false }),
-    offset: Property.Number({ displayName: 'Offset', description: 'Skip this many invoices (for paging).', required: false }),
+    number: Property.ShortText({ displayName: 'Number or Reference', description: 'Matches part of the number or reference.', placeholder: 'INV/2026/', required: false }),
+    invoice_date_from: Property.DateTime({ displayName: 'Invoice Date From', required: false, width: 'half' }),
+    invoice_date_to: Property.DateTime({ displayName: 'Invoice Date To', required: false, width: 'half' }),
+    due_date_from: Property.DateTime({ displayName: 'Due Date From', required: false, width: 'half' }),
+    due_date_to: Property.DateTime({ displayName: 'Due Date To', required: false, width: 'half' }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Invoices to return, up to 500. Empty: 50.', required: false }),
+    offset: Property.Number({ displayName: 'Offset', description: 'Invoices to skip, for paging.', required: false, advanced: true }),
   },
   async run(context) {
     const p = context.propsValue;
@@ -80,7 +85,7 @@ export const findInvoicesAction = createAction({
         move_types: odooInput.toStringList(p.move_types),
         state: odooInput.optionalText(p.state),
         payment_states: odooInput.toStringList(p.payment_states),
-        partner_id: odooInput.optionalId({ value: p.partner_id, label: 'Customer / Vendor' }),
+        partner_id: odooInput.optionalId({ value: p.partner_id, label: 'Customer or Vendor' }),
         number: p.number,
         invoice_date_from: p.invoice_date_from,
         invoice_date_to: p.invoice_date_to,

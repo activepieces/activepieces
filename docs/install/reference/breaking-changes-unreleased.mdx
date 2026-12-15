@@ -19,6 +19,51 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 If a flow relied on an unticked switch to close a ticket, resubscribe a lead or clear a yes/no ticket field, turn the switch on or pick No. Steps keep running on the version they were built with until you upgrade them.
 
+#### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
+
+- **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
+- **Custom API Call** now sends the **Organization** you pick as the `orgId` header, as its description always said. It overrides an `orgId` you also typed in **Headers**.
+
+#### What you need to do
+
+- List Tickets steps or branches that check for an empty output: check that `data` is empty instead.
+- Custom API Call steps with both an Organization picked and an `orgId` header typed: keep only the one you want.
+
+#### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
+
+- **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
+- **Find Project** on a Classic connection with **Billable Only** unchecked now returns all projects. Before, it returned only non-billable projects.
+- **Find User** on a Classic connection with **Active Users Only** unchecked now returns all users. Before, the unchecked box was sent to Toggl as `active=false`.
+
+#### What you need to do
+
+- Flows that relied on New Task or New Time Entry firing for every event while a filter was set: clear the project or task filter.
+- Flows that relied on the unchecked box returning only non-billable projects or inactive users: filter the results in a later step.
+
+#### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
+
+**Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
+
+**Update Table Field** used to send empty options when you only renamed a field, which removed every choice of a select field. A rename now keeps the field's current options.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored unticked value, which now shows as **Unchecked** and still unticks the field. Open each **Update Database Record** step and clear any checkbox you do not mean to change.
+- New steps leave a checkbox untouched unless you pick **Checked** or **Unchecked**.
+
+#### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
+
+- **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
+- **Add Subscriber to Group** keeps the groups the subscriber is already in, and **Groups** is now required.
+- **Remove Subscriber from Group** now requires **Group**. Steps without one failed before.
+- **Update Subscriber** keeps the current first and last name when those fields are empty. **Email** is no longer required; it was never sent.
+
+#### What you need to do
+
+- Steps that read the output of Unsubscribe Subscriber: map the fields of the subscriber record instead.
+- Flows that relied on Unsubscribe Subscriber deleting the contact: use Custom API Call with `DELETE /subscribers`.
+- Add Subscriber to Group steps with no groups selected: pick at least one group.
+
 #### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
 
 LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.

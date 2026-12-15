@@ -22,7 +22,7 @@ export const setInventoryCountAction = createAction({
     item: squareProps.catalogItem({ required: true }),
     variation_id: squareProps.variation({ required: true }),
     location_id: squareProps.location({ required: true }),
-    quantity: Property.ShortText({ displayName: 'Quantity In Stock', description: 'The counted number of units, for example 12.', required: true }),
+    quantity: Property.ShortText({ displayName: 'Quantity In Stock', description: 'Replaces the current count.', placeholder: '12', required: true }),
   },
   outputSchema: squareOutputSchemas.inventoryCounts,
   async run(context) {

@@ -10,7 +10,7 @@ import { taskadeOutputSchemas } from '../output-schemas';
 export const listAgentConversationsAction = createAction({
 	auth: taskadeAuth,
 	name: 'list_agent_conversations',
-	displayName: 'List Agent Conversations',
+	displayName: 'List AI Agent Conversations',
 	description: 'Lists the conversations of an AI agent.',
 	classification: 'SEARCH',
 	audience: 'both',
@@ -19,6 +19,10 @@ export const listAgentConversationsAction = createAction({
 			'Lists the conversations of one Taskade AI agent with ID, title and status, one page at a time. Use to get a conversation ID for Get Agent Conversation; pass nextPage to continue. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'agent', display: 'section', label: 'Source', icon: 'user', props: ['agentId'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+	],
 	props: {
 		agentId: taskadeAiProps.agentId(),
 		limit: taskadeAiProps.limit({ max: 100, defaultValue: 20 }),

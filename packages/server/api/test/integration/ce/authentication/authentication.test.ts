@@ -1,6 +1,7 @@
 import { UserIdentityProvider } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { passwordHasher } from '../../../../src/app/authentication/lib/password-hasher'
 import { userIdentityService } from '../../../../src/app/authentication/user-identity/user-identity-service'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import {
@@ -233,6 +234,67 @@ describe('Authentication API', () => {
             expect(response?.statusCode).toBe(StatusCodes.UNAUTHORIZED)
             const responseBody = response?.json()
             expect(responseBody?.code).toBe('INVALID_CREDENTIALS')
+        })
+
+        it('Checks a password for an unknown email the same way as for a known one', async () => {
+            const mockSignUpRequest = createMockSignUpRequest()
+            await app?.inject({
+                method: 'POST',
+                url: '/api/v1/authentication/sign-up',
+                body: mockSignUpRequest,
+            })
+            const compareSpy = vi.spyOn(passwordHasher, 'compare')
+
+            const knownEmailResponse = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/authentication/sign-in',
+                body: createMockSignInRequest({ email: mockSignUpRequest.email, password: 'wrong password' }),
+            })
+            const comparisonsForKnownEmail = compareSpy.mock.calls.length
+            const unknownEmailResponse = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/authentication/sign-in',
+                body: createMockSignInRequest({ email: `unknown-${mockSignUpRequest.email}`, password: 'wrong password' }),
+            })
+            const comparisonsForUnknownEmail = compareSpy.mock.calls.length - comparisonsForKnownEmail
+            compareSpy.mockRestore()
+
+            expect(knownEmailResponse?.statusCode).toBe(StatusCodes.UNAUTHORIZED)
+            expect(unknownEmailResponse?.statusCode).toBe(StatusCodes.UNAUTHORIZED)
+            expect(unknownEmailResponse?.json()?.code).toBe(knownEmailResponse?.json()?.code)
+            expect(comparisonsForKnownEmail).toBe(1)
+            expect(comparisonsForUnknownEmail).toBe(1)
+        })
+
+        it('Only asks an unverified member to verify their email after the password matches', async () => {
+            const password = 'password-of-unverified-member'
+            const email = `unverified-${Date.now()}@example.com`
+            await userIdentityService(app!.log).create({
+                email,
+                password,
+                firstName: 'Unverified',
+                lastName: 'Member',
+                trackEvents: false,
+                newsLetter: false,
+                provider: UserIdentityProvider.EMAIL,
+                verified: false,
+            })
+
+            const wrongPasswordResponse = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/authentication/sign-in',
+                body: createMockSignInRequest({ email, password: 'wrong password' }),
+            })
+            const rightPasswordResponse = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/authentication/sign-in',
+                body: createMockSignInRequest({ email, password }),
+            })
+
+            expect(wrongPasswordResponse?.statusCode).toBe(StatusCodes.UNAUTHORIZED)
+            expect(wrongPasswordResponse?.json()?.code).toBe('INVALID_CREDENTIALS')
+            expect(rightPasswordResponse?.statusCode).toBe(StatusCodes.FORBIDDEN)
+            expect(rightPasswordResponse?.json()?.code).toBe('EMAIL_IS_NOT_VERIFIED')
         })
     })
 })

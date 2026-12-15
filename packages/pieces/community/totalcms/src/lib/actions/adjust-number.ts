@@ -26,6 +26,10 @@ export const adjustNumberAction = createAction({
     }),
     ...totalcmsOperations.adjustProps(),
   },
+  propertyGroups: [
+    { key: 'object', display: 'section', label: 'Number to Change', icon: 'inbox', props: ['collection', 'object_id', 'field'] },
+    { key: 'adjustment', display: 'section', label: 'Adjustment', icon: 'sliders', props: ['direction', 'amount'] },
+  ],
   outputSchema: totalcmsOutputSchemas.number,
   async run(context) {
     return totalcmsOperations.adjustNumber({ auth: context.auth, input: context.propsValue });
