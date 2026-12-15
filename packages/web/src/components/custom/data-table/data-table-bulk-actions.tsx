@@ -14,18 +14,24 @@ interface DataTableBulkActionsProps<TData> {
     ) => React.ReactNode;
   }>;
   resetSelection: (keepIds?: string[]) => void;
+  keepVisible?: boolean;
+  onClear?: () => void;
 }
 
 export function DataTableBulkActions<TData>({
   selectedRows,
   actions,
   resetSelection,
+  keepVisible = false,
+  onClear,
 }: DataTableBulkActionsProps<TData>) {
   return (
     <>
-      {selectedRows.length > 0 && <div aria-hidden className="h-20 shrink-0" />}
+      {(selectedRows.length > 0 || keepVisible) && (
+        <div aria-hidden className="h-20 shrink-0" />
+      )}
       <AnimatePresence>
-        {selectedRows.length > 0 && (
+        {(selectedRows.length > 0 || keepVisible) && (
           <motion.div
             initial={{ y: 80, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -40,7 +46,10 @@ export function DataTableBulkActions<TData>({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => resetSelection()}
+                onClick={() => {
+                  resetSelection();
+                  onClear?.();
+                }}
               >
                 <X className="h-4 w-4" />
               </Button>

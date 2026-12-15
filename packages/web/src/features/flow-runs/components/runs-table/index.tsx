@@ -600,6 +600,12 @@ export const RunsTable = () => {
         onRetry={refetch}
         filters={customFilters.length > 0 ? [] : filters}
         bulkActions={bulkActions}
+        keepBulkActionsVisible={selectedAll && selectedRows.length > 0}
+        onClearBulkSelection={() => {
+          setSelectedRows([]);
+          setSelectedAll(false);
+          setExcludedRows(new Set());
+        }}
         onRowClick={(row, newWindow) => handleRowClick(row, newWindow)}
         customFilters={customFilters}
         toolbarButtons={[<RunsStatusChart key="status-chart" />]}

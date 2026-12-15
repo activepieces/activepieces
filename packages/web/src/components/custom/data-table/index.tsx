@@ -90,6 +90,8 @@ interface DataTableProps<
   actions?: DataTableAction<TData>[];
   hidePagination?: boolean;
   bulkActions?: BulkAction<TData>[];
+  keepBulkActionsVisible?: boolean;
+  onClearBulkSelection?: () => void;
   toolbarButtons?: React.ReactNode[];
   emptyStateTextTitle: string;
   emptyStateTextDescription: string;
@@ -139,6 +141,8 @@ export function DataTable<
   onSelectedRowsChange,
   hidePagination,
   bulkActions = [],
+  keepBulkActionsVisible = false,
+  onClearBulkSelection,
   toolbarButtons,
   emptyStateTextTitle,
   emptyStateTextDescription,
@@ -751,6 +755,8 @@ export function DataTable<
           selectedRows={selectedRowOriginals}
           actions={bulkActions}
           resetSelection={resetSelection}
+          keepVisible={keepBulkActionsVisible}
+          onClear={onClearBulkSelection}
         />
       )}
     </div>
