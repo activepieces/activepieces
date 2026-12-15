@@ -1,5 +1,5 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, sanitizeObjectForPostgresql, SeekPage, spreadIfDefined, unique } from '@activepieces/core-utils'
-import { AdminPageContext, Agent, AgentAbortReason, AgentConfig, AgentConversation, AgentConversationStatus, AgentHistoryMessage, AgentPageContext, AgentRunFlowReference, AgentRunListItem, AgentRunSource, CreateAgentConversationRequest, LATEST_JOB_DATA_SCHEMA_VERSION, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PLATFORM_ADMIN_PAGE_KIND, ResourcePageContext, SendAgentMessageRequest, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, WorkerJobType } from '@activepieces/shared'
+import { AdminPageContext, Agent, AgentAbortReason, AgentConfig, AgentConversation, AgentConversationStatus, AgentHistoryMessage, AgentPageContext, AgentRunFlowReference, AgentRunListItem, AgentRunSource, CreateAgentConversationRequest, LATEST_JOB_DATA_SCHEMA_VERSION, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PLATFORM_ADMIN_PAGE_KIND, PROJECT_PAGE_KIND, ProjectPageContext, ResourcePageContext, SendAgentMessageRequest, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, WorkerJobType } from '@activepieces/shared'
 import { ModelMessage } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
@@ -428,7 +428,7 @@ async function readTurnOnce({ conversationId, platformId, userId, runId, priorMe
     return turnMessages.length > 0 || await agentHelpers.hasRunStarted({ conversationId, runId }) ? { status: 'ended' } : { status: 'queued' }
 }
 
-function pageContextFieldsForRun({ pageContext, runProjectId, log }: { pageContext: unknown, runProjectId: string | null, log: FastifyBaseLogger }): { pageContext?: ResourcePageContext, adminPageContext?: AdminPageContext } {
+function pageContextFieldsForRun({ pageContext, runProjectId, log }: { pageContext: unknown, runProjectId: string | null, log: FastifyBaseLogger }): { pageContext?: ResourcePageContext, adminPageContext?: AdminPageContext, projectPageContext?: ProjectPageContext } {
     if (isNil(pageContext)) {
         return {}
     }
@@ -440,9 +440,13 @@ function pageContextFieldsForRun({ pageContext, runProjectId, log }: { pageConte
     if (parsed.data.kind === PLATFORM_ADMIN_PAGE_KIND) {
         return { adminPageContext: parsed.data }
     }
-    if (parsed.data.projectId !== runProjectId) {
+    const namesAnotherProject = !isNil(parsed.data.projectId) && parsed.data.projectId !== runProjectId
+    if (namesAnotherProject) {
         log.debug({ project: { id: runProjectId } }, '[agentConversationService] Page context dropped: it names another project than the run')
         return {}
+    }
+    if (parsed.data.kind === PROJECT_PAGE_KIND) {
+        return { projectPageContext: parsed.data }
     }
     return { pageContext: parsed.data }
 }

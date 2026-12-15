@@ -328,7 +328,46 @@ export const AdminPageContext = z.object({
 })
 export type AdminPageContext = z.infer<typeof AdminPageContext>
 
-export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext])
+export const PROJECT_PAGE_KIND = 'project-page'
+
+export enum ProjectPage {
+    RUNS = 'runs',
+    RUN = 'run',
+    FLOWS = 'flows',
+    AUTOMATIONS = 'automations',
+    CONNECTIONS = 'connections',
+    VARIABLES = 'variables',
+    TABLES = 'tables',
+    AGENTS = 'agents',
+    AGENT = 'agent',
+    AGENT_RUNS = 'agent-runs',
+    SETTINGS = 'settings',
+    RELEASES = 'releases',
+    RELEASE = 'release',
+    APPROVALS = 'approvals',
+    ACCOUNT_SETTINGS = 'account-settings',
+}
+
+export const ProjectPageFilters = z.object({
+    status: z.array(z.string().regex(/^[A-Z_]{1,40}$/)).max(10).optional(),
+    flowId: z.array(ApId).max(10).optional(),
+    pieceName: z.array(z.string().regex(/^(@[a-z0-9][a-z0-9-._]*\/)?[a-z0-9][a-z0-9-._]*$/).max(214)).max(10).optional(),
+    createdAfter: z.iso.datetime().optional(),
+    createdBefore: z.iso.datetime().optional(),
+})
+export type ProjectPageFilters = z.infer<typeof ProjectPageFilters>
+
+export const ProjectPageContext = z.object({
+    kind: z.literal(PROJECT_PAGE_KIND),
+    page: z.enum(ProjectPage),
+    projectId: z.optional(ApId),
+    id: z.optional(ApId),
+    stepName: z.string().max(128).optional(),
+    filters: ProjectPageFilters.optional(),
+})
+export type ProjectPageContext = z.infer<typeof ProjectPageContext>
+
+export const AgentPageContext = z.union([ResourcePageContext, AdminPageContext, ProjectPageContext])
 export type AgentPageContext = z.infer<typeof AgentPageContext>
 
 export const ResolvedAgentFlowTool = z.object({
@@ -354,6 +393,7 @@ export const ExecuteAgentRunJobData = z.object({
     messageSource: z.enum(['onboarding']).optional(),
     pageContext: ResourcePageContext.optional(),
     adminPageContext: AdminPageContext.optional(),
+    projectPageContext: ProjectPageContext.optional(),
     agentId: z.string().optional(),
     flowId: z.string().optional(),
     flowRunId: z.string().optional(),

@@ -1,6 +1,6 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
-import { AgentConfigResponse, AgentConversation, AgentRunSource, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
+import { AgentConfigResponse, AgentConversation, AgentRunSource, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole, ProjectPage } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
@@ -244,8 +244,9 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const history = resumedHistory ?? conversation
         const previousMessages = history.messages as ModelMessage[]
         const onboardingNote = agentSurfaceNotes.onboardingNote({ source: conversation.source, ...spreadIfDefined('messageSource', input.messageSource) })
-        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.adminPageContext, userId, log })
-        const pageNoteReadsData = !isNil(pageNote) && !isNil(input.pageContext)
+        const pageNote = await agentPageContextNote.build({ pageContext: input.pageContext ?? input.projectPageContext ?? input.adminPageContext, userId, log })
+        const noteNamesUserData = !isNil(input.pageContext) || input.projectPageContext?.page === ProjectPage.RUN
+        const pageNoteReadsData = !isNil(pageNote) && noteNamesUserData
         if (pageNoteReadsData) {
             await markTurnAsHavingRead({ conversationId, ...spreadIfDefined('runId', input.runId) })
         }

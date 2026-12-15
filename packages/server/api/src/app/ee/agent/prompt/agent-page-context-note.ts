@@ -1,8 +1,10 @@
 import { ApResourceKind, isNil, isObject, Permission, tryCatch } from '@activepieces/core-utils'
-import { AgentPageContext, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, ResourcePageContext } from '@activepieces/shared'
+import { AgentPageContext, flowStructureUtil, PLATFORM_ADMIN_PAGE_KIND, PlatformRole, PROJECT_PAGE_KIND, ProjectPage, ProjectPageContext, ProjectPageFilters, ResourcePageContext } from '@activepieces/shared'
 import { ModelMessage, TextPart } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { flowService } from '../../../flows/flow/flow.service'
+import { flowRunService } from '../../../flows/flow-run/flow-run-service'
+import { flowVersionService } from '../../../flows/flow-version/flow-version.service'
 import { resolvePermissionChecker } from '../../../mcp/mcp-permissions'
 import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { tableService } from '../../../tables/table/table.service'
@@ -14,6 +16,9 @@ async function build({ pageContext, userId, log }: BuildParams): Promise<TextPar
     }
     if (pageContext.kind === PLATFORM_ADMIN_PAGE_KIND) {
         return buildAdminNote({ doc: pageContext.doc, userId, log })
+    }
+    if (pageContext.kind === PROJECT_PAGE_KIND) {
+        return buildProjectPageNote({ pageContext, userId, log })
     }
     const page = PAGES[pageContext.kind]
     const checker = await resolvePermissionChecker({ userId, projectId: pageContext.projectId, log })
@@ -32,6 +37,55 @@ async function buildAdminNote({ doc, userId, log }: { doc: string | undefined, u
     const knownDoc = !isNil(doc) && platformAdminApi.docs().includes(doc) ? doc : null
     const page = isNil(knownDoc) ? 'a Platform Admin page' : `the Platform Admin page with guide ${quote(knownDoc)}`
     return { type: 'text', text: `${NOTE_PREFIX} When the user sent this message, they were looking at ${page}. They may be on another page now.`, providerOptions: NOTE_MARKER }
+}
+
+async function buildProjectPageNote({ pageContext, userId, log }: { pageContext: ProjectPageContext, userId: string, log: FastifyBaseLogger }): Promise<TextPart | null> {
+    const { page, projectId, id, stepName, filters } = pageContext
+    const isRunDetail = page === ProjectPage.RUN && !isNil(id) && !isNil(projectId)
+    if (isRunDetail) {
+        const checker = await resolvePermissionChecker({ userId, projectId, log })
+        if (!isNil(checker.check(Permission.READ_RUN, NOTE_PREFIX))) {
+            return null
+        }
+        const run = await describeRun({ id, projectId, stepName, log })
+        return note(`they were looking at run ${id}${run.flow} in project ${projectId}${run.state}`)
+    }
+    const item = isNil(id) ? '' : ` (id ${id})`
+    const project = isNil(projectId) ? '' : ` in project ${projectId}`
+    return note(`they were looking at the ${PROJECT_PAGE_NAMES[page]} page${item}${project}${formatFilters(filters)}`)
+}
+
+async function describeRun({ id, projectId, stepName, log }: { id: string, projectId: string, stepName: string | undefined, log: FastifyBaseLogger }): Promise<RunDescription> {
+    const { data: run } = await tryCatch(() => flowRunService(log).getOne({ id, projectId }))
+    if (isNil(run)) {
+        return { flow: '', state: '' }
+    }
+    const flowName = run.flowVersion?.displayName
+    const flow = isNil(flowName) ? '' : ` of flow ${quote(flowName)}`
+    const failed = isNil(run.failedStep) ? '' : `, failed at step ${quote(run.failedStep.displayName)} (${run.failedStep.name})`
+    const selected = await describeSelectedStep({ flowVersionId: run.flowVersionId, stepName, log })
+    return { flow, state: `, status ${run.status}${failed}${selected}` }
+}
+
+async function describeSelectedStep({ flowVersionId, stepName, log }: { flowVersionId: string, stepName: string | undefined, log: FastifyBaseLogger }): Promise<string> {
+    if (isNil(stepName)) {
+        return ''
+    }
+    const { data: flowVersion } = await tryCatch(() => flowVersionService(log).getOne(flowVersionId))
+    const step = isNil(flowVersion) ? undefined : flowStructureUtil.getStep(stepName, flowVersion.trigger)
+    return isNil(step) ? '' : `, with step ${quote(step.displayName)} (${step.name}) selected`
+}
+
+function formatFilters(filters: ProjectPageFilters | undefined): string {
+    const parts = Object.entries(filters ?? {}).flatMap(([key, value]) => {
+        const values = Array.isArray(value) ? value : [value]
+        return values.length === 0 ? [] : [`${key} ${values.map(quote).join(', ')}`]
+    })
+    return parts.length === 0 ? '' : `, filtered by ${parts.join('; ')}`
+}
+
+function note(seen: string): TextPart {
+    return { type: 'text', text: `${NOTE_PREFIX} When the user sent this message, ${seen}. They may be on another page now.`, providerOptions: NOTE_MARKER }
 }
 
 function isNote(part: unknown): boolean {
@@ -100,6 +154,24 @@ const PAGES: Record<ApResourceKind, PageKind> = {
     [ApResourceKind.TABLE]: { permission: Permission.READ_TABLE, describe: describeTable },
 }
 
+const PROJECT_PAGE_NAMES: Record<ProjectPage, string> = {
+    [ProjectPage.RUNS]: 'Runs',
+    [ProjectPage.RUN]: 'Run',
+    [ProjectPage.FLOWS]: 'Flows',
+    [ProjectPage.AUTOMATIONS]: 'Automations',
+    [ProjectPage.CONNECTIONS]: 'Connections',
+    [ProjectPage.VARIABLES]: 'Variables',
+    [ProjectPage.TABLES]: 'Tables',
+    [ProjectPage.AGENTS]: 'Agents',
+    [ProjectPage.AGENT]: 'Agent',
+    [ProjectPage.AGENT_RUNS]: 'Agent runs',
+    [ProjectPage.SETTINGS]: 'Project settings',
+    [ProjectPage.RELEASES]: 'Releases',
+    [ProjectPage.RELEASE]: 'Release',
+    [ProjectPage.APPROVALS]: 'Approvals',
+    [ProjectPage.ACCOUNT_SETTINGS]: 'Account settings',
+}
+
 const NOTE_PREFIX = '[Page context]'
 
 const NOTE_MARKER = { activepieces: { pageContextNote: true } }
@@ -122,6 +194,11 @@ type DescribeParams = {
 type PageKind = {
     permission: Permission
     describe: (params: DescribeParams) => Promise<PageDescription>
+}
+
+type RunDescription = {
+    flow: string
+    state: string
 }
 
 type PageDescription = {
