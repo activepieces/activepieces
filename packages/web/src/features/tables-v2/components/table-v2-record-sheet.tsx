@@ -6,11 +6,10 @@ import { useImperativeHandle, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { DateTimeTextInputs } from '@/components/custom/data-grid/data-grid-date-inputs';
+import { DataGridDateEditor } from '@/components/custom/data-grid/data-grid-date-inputs';
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
 import { LeaveWithoutSavingDialog } from '@/components/custom/leave-without-saving';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import {
   Form,
   FormControl,
@@ -367,45 +366,12 @@ function DateInput({ withTime, value, onChange, ...props }: DateInputProps) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-0">
-        <DateTimeTextInputs
+        <DataGridDateEditor
           value={selectedDate}
           withTime={withTime}
           onChange={save}
-          onEnter={() => setIsOpen(false)}
+          onDone={() => setIsOpen(false)}
         />
-        <Calendar
-          key={
-            selectedDate
-              ? dataGridCellValues.formatDateToString(selectedDate).slice(0, 7)
-              : ''
-          }
-          mode="single"
-          defaultMonth={selectedDate}
-          selected={selectedDate}
-          onSelect={(day) => {
-            if (!day) {
-              return;
-            }
-            save(day);
-            if (!withTime) {
-              setIsOpen(false);
-            }
-          }}
-        />
-        <div className="flex flex-col gap-2 border-t border-gray-6 p-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={value === ''}
-            onClick={() => {
-              save(null);
-              setIsOpen(false);
-            }}
-          >
-            {t('Clear')}
-          </Button>
-        </div>
       </PopoverContent>
     </Popover>
   );
