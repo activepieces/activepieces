@@ -24,9 +24,60 @@ export const eventOutputSchema: OutputSchema = {
       "label": "Event Type"
     },
     {
+      "key": "description",
+      "label": "Description"
+    },
+    {
+      "key": "location",
+      "label": "Location"
+    },
+    {
+      "key": "hangoutLink",
+      "label": "Google Meet Link",
+      "format": "url"
+    },
+    {
+      "key": "recurringEventId",
+      "label": "Recurring Event ID"
+    },
+    {
+      "key": "attendees",
+      "label": "Guests",
+      "labelKey": "email",
+      "listItems": [
+        {
+          "key": "email",
+          "label": "Email",
+          "format": "email"
+        },
+        {
+          "key": "displayName",
+          "label": "Name"
+        },
+        {
+          "key": "responseStatus",
+          "label": "Response"
+        },
+        {
+          "key": "optional",
+          "label": "Optional",
+          "format": "boolean"
+        },
+        {
+          "key": "organizer",
+          "label": "Is Organizer",
+          "format": "boolean"
+        }
+      ]
+    },
+    {
       "key": "start",
       "label": "Start",
       "children": [
+        {
+          "key": "date",
+          "label": "Start Date (all-day)"
+        },
         {
           "key": "dateTime",
           "label": "Start Time",
@@ -42,6 +93,10 @@ export const eventOutputSchema: OutputSchema = {
       "key": "end",
       "label": "End",
       "children": [
+        {
+          "key": "date",
+          "label": "End Date (all-day)"
+        },
         {
           "key": "dateTime",
           "label": "End Time",
@@ -798,6 +853,22 @@ export const searchEventsAllCalendarsActionOutputSchema: OutputSchema = {
       "key": "calendars_searched",
       "label": "Calendars Searched",
       "format": "number"
+    },
+    {
+      "key": "skipped_calendars",
+      "label": "Skipped Calendars",
+      "labelKey": "calendarId",
+      "listItems": [
+        {
+          "key": "calendarId",
+          "label": "Calendar ID"
+        },
+        {
+          "key": "status",
+          "label": "HTTP Status",
+          "format": "number"
+        }
+      ]
     },
     {
       "key": "warning",
