@@ -87,13 +87,16 @@ export function TableV2OptionMenu({
           {tableV2OptionColor.choices.map((colorName) => (
             <DropdownMenuItem
               key={colorName ?? 'default'}
+              className="gap-2.5"
               onSelect={() => onUpdate({ ...option, color: colorName })}
             >
               <span
-                aria-hidden
-                className="size-4 rounded-sm border border-gray-6 bg-gray-3"
+                aria-hidden="true"
+                className="flex size-5.5 shrink-0 items-center justify-center rounded-[5px] bg-gray-3 text-xs font-semibold text-gray-12"
                 style={tableV2OptionColor.buildColorStyle(colorName)}
-              />
+              >
+                Aa
+              </span>
               {tableV2OptionColor.findColorLabel(colorName)}
               {selectedColor === colorName && (
                 <CheckIcon className="ms-auto text-gray-11" />
