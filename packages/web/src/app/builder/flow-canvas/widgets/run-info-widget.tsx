@@ -128,7 +128,7 @@ const RunInfoWidget = () => {
         <div className="flex min-w-0 items-center text-sm">
           <Icon className="size-5 mr-2 shrink-0" />
           <TextWithTooltip tooltipMessage={fullText}>
-            <span className="shrink-0 font-medium text-gray-12">{statusText}</span>
+            <span className="min-w-0 shrink-[0.01] font-medium text-gray-12">{statusText}</span>
           </TextWithTooltip>
           {failedIterations > 0 && (
             <>
@@ -231,7 +231,7 @@ const FailedIterationsButton = ({ count }: { count: number }) => {
       type="button"
       onClick={handleClick}
       data-test-panel-trigger
-      className="min-w-0 truncate rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
+      className="min-w-0 shrink-[0.1] truncate rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
     >
       {t(
         '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
