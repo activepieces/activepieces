@@ -1,4 +1,8 @@
-import { AppConnectionValueForAuthProperty, Property } from '@activepieces/pieces-framework';
+import {
+  AppConnectionValueForAuthProperty,
+  Property,
+  tryCatch,
+} from '@activepieces/pieces-framework';
 import {
   HttpRequest,
   HttpMethod,
@@ -7,18 +11,11 @@ import {
 import { jotformAuth } from '../auth';
 
 export const jotformCommon = {
-  baseUrl: (region: string) => {
-    if (region === 'eu') {
-      return 'https://eu-api.jotform.com';
-    }
-    if (region === 'hipaa') {
-      return 'https://hipaa-api.jotform.com';
-    }
-    return 'https://api.jotform.com';
-  },
+  baseUrl,
   form: Property.Dropdown({
     auth: jotformAuth,
     displayName: 'Form',
+    description: 'The form whose new submissions start this flow.',
     required: true,
     refreshers: [],
     options: async ({ auth }) => {
@@ -26,58 +23,34 @@ export const jotformCommon = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Enter API Key',
+          placeholder: 'Connect your Jotform account first',
         };
       }
       const authProp = auth.props;
-      const options: any[] = await jotformCommon.getUserForms(
-        authProp.apiKey,
-        authProp.region
+      const { data: options, error } = await tryCatch(() =>
+        getUserForms({ apiKey: authProp.apiKey, region: authProp.region })
       );
+      if (error || !options) {
+        return {
+          disabled: true,
+          options: [],
+          placeholder: 'Failed to load forms. Check your connection.',
+        };
+      }
+      if (options.length === 0) {
+        return {
+          disabled: false,
+          options: [],
+          placeholder: 'No forms found. Create one in Jotform first.',
+        };
+      }
       return {
-        options: options,
-        placeholder: 'Choose form to connect',
+        options,
+        placeholder: 'Select a form',
       };
     },
   }),
-  request: async <T>({
-    method,
-    path,
-    apiKey,
-    region,
-    queryParams,
-    body,
-    form,
-  }: {
-    method: HttpMethod;
-    path: string;
-    apiKey: string;
-    region: string;
-    queryParams?: Record<string, string>;
-    body?: Record<string, unknown> | unknown[];
-    form?: boolean;
-  }): Promise<T> => {
-    const response = await httpClient.sendRequest<{
-      responseCode: number;
-      message: string;
-      content: T;
-    }>({
-      method,
-      url: `${jotformCommon.baseUrl(region)}${path}`,
-      headers: {
-        APIKEY: apiKey,
-        ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
-      },
-      queryParams,
-      body,
-    });
-    if (response.body.responseCode >= 300) {
-      throw new Error(
-        `Jotform API error (${response.body.responseCode}): ${response.body.message}`
-      );
-    }
-    return response.body.content;
-  },
+  request,
 
   flattenForForm: (
     prefix: string,
@@ -106,33 +79,16 @@ export const jotformCommon = {
     }
   },
 
-  getUserForms: async (apiKey: string, region: string) => {
-    const request: HttpRequest = {
-      method: HttpMethod.GET,
-      url: `${jotformCommon.baseUrl(region)}/user/forms`,
-      headers: {
-        APIKEY: apiKey,
-      },
-    };
-    const response = await httpClient.sendRequest(request);
-    const newValues = response.body.content.map((form: JotformForm) => {
-      return {
-        label: form.title,
-        value: form.id,
-      };
-    });
-
-    return newValues;
-  },
+  getUserForms,
 
   subscribeWebhook: async (
-    formId: any,
+    formId: string,
     webhookUrl: string,
     authentication: AppConnectionValueForAuthProperty<typeof jotformAuth>
   ) => {
-    const request: HttpRequest = {
+    const subscribeRequest: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${jotformCommon.baseUrl(
+      url: `${baseUrl(
         authentication.props.region
       )}/form/${formId}/webhooks`,
       headers: {
@@ -144,17 +100,17 @@ export const jotformCommon = {
       },
     };
 
-    await httpClient.sendRequest(request);
+    await httpClient.sendRequest(subscribeRequest);
   },
 
   unsubscribeWebhook: async (
-    formId: any,
+    formId: string,
     webhookUrl: string,
     authentication: AppConnectionValueForAuthProperty<typeof jotformAuth>
   ) => {
     const getWebhooksRequest: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${jotformCommon.baseUrl(
+      url: `${baseUrl(
         authentication.props.region
       )}/form/${formId}/webhooks`,
       headers: {
@@ -162,29 +118,103 @@ export const jotformCommon = {
       },
     };
 
-    const response = await httpClient.sendRequest(getWebhooksRequest);
-    let webhookId;
+    const response = await httpClient.sendRequest<{
+      content: Record<string, string>;
+    }>(getWebhooksRequest);
+    const match = Object.entries(response.body.content).find(
+      ([, url]) => url === webhookUrl
+    );
+    if (!match) {
+      return;
+    }
+    const webhookId = match[0];
 
-    Object.entries(response.body.content).forEach(([key, value]) => {
-      if (value == webhookUrl) {
-        webhookId = key;
-      }
-    });
-
-    const request: HttpRequest = {
+    const deleteRequest: HttpRequest = {
       method: HttpMethod.DELETE,
-      url: `${jotformCommon.baseUrl(
+      url: `${baseUrl(
         authentication.props.region
       )}/form/${formId}/webhooks/${webhookId}`,
       headers: {
-        APIKEY: authentication.props. apiKey,
+        APIKEY: authentication.props.apiKey,
       },
     };
 
-    const deleteResponse = await httpClient.sendRequest(request);
+    const deleteResponse = await httpClient.sendRequest(deleteRequest);
     return deleteResponse;
   },
 };
+
+function baseUrl(region: string): string {
+  if (region === 'eu') {
+    return 'https://eu-api.jotform.com';
+  }
+  if (region === 'hipaa') {
+    return 'https://hipaa-api.jotform.com';
+  }
+  return 'https://api.jotform.com';
+}
+
+async function request<T>({
+  method,
+  path,
+  apiKey,
+  region,
+  queryParams,
+  body,
+  form,
+}: {
+  method: HttpMethod;
+  path: string;
+  apiKey: string;
+  region: string;
+  queryParams?: Record<string, string>;
+  body?: Record<string, unknown> | unknown[];
+  form?: boolean;
+}): Promise<T> {
+  const response = await httpClient.sendRequest<{
+    responseCode: number;
+    message: string;
+    content: T;
+  }>({
+    method,
+    url: `${baseUrl(region)}${path}`,
+    headers: {
+      APIKEY: apiKey,
+      ...(form ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
+    },
+    queryParams,
+    body,
+  });
+  if (response.body.responseCode >= 300) {
+    throw new Error(
+      `Jotform API error (${response.body.responseCode}): ${response.body.message}`
+    );
+  }
+  return response.body.content;
+}
+
+async function getUserForms({
+  apiKey,
+  region,
+}: {
+  apiKey: string;
+  region: string;
+}): Promise<{ label: string; value: string }[]> {
+  const forms = await request<JotformForm[]>({
+    method: HttpMethod.GET,
+    path: '/user/forms',
+    apiKey,
+    region,
+    queryParams: { limit: '1000' },
+  });
+  return forms
+    .filter((form) => form.status !== 'DELETED')
+    .map((form) => ({
+      label:
+        form.status === 'ENABLED' ? form.title : `${form.title} (disabled)`,
+      value: form.id,
+    }));
+}
 
 export interface JotformForm {
   id: string;

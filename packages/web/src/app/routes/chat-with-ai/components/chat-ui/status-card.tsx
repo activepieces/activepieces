@@ -24,48 +24,51 @@ export function StatusCardHeader({
   titleText,
   meta,
   trailing,
+  inline,
 }: StatusCardHeaderProps) {
+  const Box = inline ? 'span' : 'div';
   const titleTooltip = titleText ?? (typeof title === 'string' ? title : null);
   const metaTooltip = typeof meta === 'string' ? meta : null;
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <Box className="flex min-w-0 items-center gap-3">
       {tile}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <Box className="flex min-w-0 flex-1 flex-col">
         {titleTooltip === null ? (
-          <div className={TITLE_CLASS}>{title}</div>
+          <Box className={TITLE_CLASS}>{title}</Box>
         ) : (
           <TextWithTooltip tooltipMessage={titleTooltip}>
-            <div className={TITLE_CLASS}>{title}</div>
+            <Box className={TITLE_CLASS}>{title}</Box>
           </TextWithTooltip>
         )}
         {meta &&
           (metaTooltip === null ? (
-            <div className={META_CLASS}>{meta}</div>
+            <Box className={META_CLASS}>{meta}</Box>
           ) : (
             <TextWithTooltip tooltipMessage={metaTooltip}>
-              <div className={META_CLASS}>{meta}</div>
+              <Box className={META_CLASS}>{meta}</Box>
             </TextWithTooltip>
           ))}
-      </div>
+      </Box>
       {trailing && (
-        <div className="flex shrink-0 items-center gap-3">{trailing}</div>
+        <Box className="flex shrink-0 items-center gap-3">{trailing}</Box>
       )}
-    </div>
+    </Box>
   );
 }
 
 export function StatusCardTile(props: StatusCardTileProps) {
   if (props.kind === 'app') {
+    const Fallback = props.fallbackIcon ?? Plug;
     return (
       <LogoPlate
         src={props.summary?.logoUrl}
         alt={props.summary?.displayName ?? ''}
         size="lg"
         border
-        className="rounded-lg border-gray-5 bg-transparent"
+        className="rounded-[10px] border-gray-5 bg-transparent"
         fallback={
           props.summary?.logoUrl ? undefined : (
-            <Plug aria-hidden className="size-4.5 text-gray-11" />
+            <Fallback aria-hidden className="size-4.5 text-gray-11" />
           )
         }
       />
@@ -80,11 +83,11 @@ export function StatusCardTile(props: StatusCardTileProps) {
 }
 
 const TILE_CLASS =
-  'flex size-10 shrink-0 items-center justify-center rounded-lg';
+  'flex size-10 shrink-0 items-center justify-center rounded-[10px]';
 
-const TITLE_CLASS = 'truncate text-sm font-medium text-gray-12';
+const TITLE_CLASS = 'line-clamp-2 break-words text-sm font-medium text-gray-12';
 
-const META_CLASS = 'truncate text-xs leading-5 text-gray-11';
+const META_CLASS = 'truncate text-[13px] leading-5 text-gray-11';
 
 type StatusCardProps = {
   className?: string;
@@ -97,8 +100,13 @@ type StatusCardHeaderProps = {
   titleText?: string;
   meta?: ReactNode;
   trailing?: ReactNode;
+  inline?: boolean;
 };
 
 type StatusCardTileProps =
-  | { kind: 'app'; summary?: { logoUrl?: string; displayName?: string } }
+  | {
+      kind: 'app';
+      summary?: { logoUrl?: string; displayName?: string };
+      fallbackIcon?: LucideIcon;
+    }
   | { kind: 'bits'; icon: LucideIcon };

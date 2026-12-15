@@ -1,5 +1,6 @@
 {
   "Manage customers, subscriptions, and recurring billing with Paddle Billing.": "Manage customers, subscriptions, and recurring billing with Paddle Billing.",
+  "API Key": "API Key",
   "Authenticate with a Paddle API key.\n\nLive and sandbox keys are supported automatically.\n\nYou can create API keys from **Developer Tools > Authentication** in the Paddle dashboard.": "Authenticate with a Paddle API key.\n\nLive and sandbox keys are supported automatically.\n\nYou can create API keys from **Developer Tools > Authentication** in the Paddle dashboard.",
   "List Customers": "List Customers",
   "Get Subscription": "Get Subscription",

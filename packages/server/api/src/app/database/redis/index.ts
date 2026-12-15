@@ -33,15 +33,12 @@ export const redisConnections = {
         return getSettings().REDIS_TYPE as RedisType
     },
     async create(): Promise<Redis> {
-        const settings = getSettings()
-        switch (settings.REDIS_TYPE) {
-            case RedisType.MEMORY:
-                return createMemoryRedisConnection()
-            case RedisType.SENTINEL:
-                return createSentinelRedisConnection(settings)
-            default:
-                return createDefaultRedisConnection(settings)
-        }
+        return createConnection()
+    },
+    async createWithErrorLog(): Promise<Redis> {
+        const client = await createConnection()
+        redisHelper.logErrors({ emitter: client, source: 'ioredis' })
+        return client
     },
     async useExisting(): Promise<Redis> {
         if (redisConnectionInstance) {
@@ -51,7 +48,7 @@ export const redisConnections = {
             if (!isNil(redisConnectionInstance)) {
                 return redisConnectionInstance
             }
-            redisConnectionInstance = await redisConnections.create()
+            redisConnectionInstance = await redisConnections.createWithErrorLog()
             return redisConnectionInstance
         })
     },
@@ -63,7 +60,28 @@ export const redisConnections = {
     },
 }
 
+function errorCodeOf(error: Error): string | undefined {
+    return 'code' in error && typeof error.code === 'string' ? error.code : undefined
+}
+
+async function createConnection(): Promise<Redis> {
+    const settings = getSettings()
+    switch (settings.REDIS_TYPE) {
+        case RedisType.MEMORY:
+            return createMemoryRedisConnection()
+        case RedisType.SENTINEL:
+            return createSentinelRedisConnection(settings)
+        default:
+            return createDefaultRedisConnection(settings)
+    }
+}
+
 export const redisHelper = {
+    logErrors({ emitter, source }: LogErrorsParams): void {
+        emitter.on('error', (error: Error) => {
+            system.globalLogger().error({ error, errorCode: errorCodeOf(error) }, `[redis#${source}] connection error`)
+        })
+    },
     scanAll: async (redis: Redis, match: string): Promise<string[]> => {
         const keys: string[] = []
         let cursor = '0'
@@ -74,4 +92,9 @@ export const redisHelper = {
         } while (cursor !== '0')
         return keys
     },
+}
+
+type LogErrorsParams = {
+    emitter: { on(event: 'error', listener: (error: Error) => void): unknown }
+    source: string
 }

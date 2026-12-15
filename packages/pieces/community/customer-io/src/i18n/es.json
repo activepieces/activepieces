@@ -1,5 +1,6 @@
 {
   "Create personalized journeys across all channels with our customer engagement platform.": "Cree viajes personalizados a través de todos los canales con nuestra plataforma de participación del cliente.",
+  "Connection": "Conexión",
   "Region": "Región",
   "Site ID": "Site ID",
   "Tracking API Key": "Clave API de seguimiento",
@@ -39,6 +40,8 @@
   "On a failed request, output the error instead of failing the step.": "Si la solicitud falla, devuelve el error en lugar de fallar el paso.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera de la respuesta. Vacío: hasta el límite del flujo (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Seguir las redirecciones 3xx en lugar de devolverlas como respuesta.",
+  "jane@example.com": "jane@example.com",
+  "purchased": "comprado",
   "Key-Value Pairs": "Pares clave-valor",
   "JSON": "JSON",
   "GET": "RECOGER",
@@ -63,6 +66,7 @@
   "Only events from this campaign. The ID is in the campaign's URL.": "Solo eventos de esta campaña. El ID está en la URL de la campaña.",
   "Only events from this one campaign message (action).": "Solo eventos de este mensaje de campaña (acción).",
   "Only start a run when the recipient's email is at this domain.": "Inicia una ejecución solo cuando el email del destinatario pertenezca a este dominio.",
+  "example.com": "example.com",
   "Customer — Subscribed": "Cliente — Suscrito",
   "Customer — Unsubscribed": "Cliente — Dado de baja",
   "Customer — Preferences Changed": "Cliente — Preferencias cambiadas",

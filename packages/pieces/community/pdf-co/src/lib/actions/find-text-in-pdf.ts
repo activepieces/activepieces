@@ -21,34 +21,41 @@ export const findTextInPdf = createAction({
 		idempotent: true,
 	},
 	outputSchema: pdfCoOutputSchemas.findText,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo', 'pages'] },
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['searchString', 'regexSearch', 'wordMatchingMode'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
+		pages: pdfCoProps.pages({ base: 0 }),
 		searchString: Property.ShortText({
 			displayName: 'Text to Find',
-			description: 'The word or phrase to look for, or a regular expression when "Use Regular Expression" is on.',
+			description: 'The word or phrase to look for.',
+			placeholder: 'invoice total',
 			required: true,
 		}),
 		regexSearch: Property.Checkbox({
 			displayName: 'Use Regular Expression',
+			description: 'Treat Text to Find as a regular expression.',
 			required: false,
 			defaultValue: false,
 		}),
 		wordMatchingMode: Property.StaticDropdown({
 			displayName: 'Word Matching',
-			description: 'Smart Match (default) matches whole words flexibly; Exact Match needs the exact word; None matches any part of the text.',
+			description: 'How words must match. Empty: Smart Match.',
 			required: false,
 			defaultValue: 'SmartMatch',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Smart Match (default)', value: 'SmartMatch' },
+					{ label: 'Smart Match', value: 'SmartMatch' },
 					{ label: 'Exact Match', value: 'ExactMatch' },
-					{ label: 'None (substring)', value: 'None' },
+					{ label: 'Any Part of Text', value: 'None' },
 				],
 			},
 		}),
-		pages: pdfCoProps.pages({ base: 0 }),
 		...pdfCoProps.inlineRead(),
 	},
 	async run({ auth, propsValue }) {

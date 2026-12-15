@@ -655,9 +655,11 @@ It has a `code` property which is a function that takes in an object parameter w
 | projectId | `string` | The project ID of the flow the step that contains this property is in |
 | disabled | `boolean` | The flag that tells you whether or not the property is disabled |
 | property | `{ displayName:string, description?: string, required: boolean}` | The current property information|
+| setInsertMentionHandler | `((handler: ((propertyPath: string) => void) \| null) => void) \| null` | Call it when your input gets focus to receive values the user clicks in the Data Selector. The handler gets a path such as `step_1['output']['name']`; wrap it as `{{path}}` before you insert it. `null` outside the flow builder |
 
 - You can return a clean up function at the end of the `code` property function to remove any listeners or HTML elements you inserted (this is important for development mode, the component gets [mounted twice](https://react.dev/reference/react/useEffect#my-effect-runs-twice-when-the-component-mounts)).
 - This function must be pure without any imports from external packages or variables outside the function scope. 
+- The Data Selector opens when the focused element, or one of its parents, has the class `ap-text-with-mentions`. Its values only reach your input if you register a handler with `setInsertMentionHandler` on focus.
 - **Must** mark your piece `minimumSupportedRelease` property to be at least `0.58.0` after introducing this property to it.
 
 Here is how to define such a property:

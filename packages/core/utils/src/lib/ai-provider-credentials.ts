@@ -5,6 +5,7 @@ import { AIProviderName } from './permission'
 export enum AIProviderModelType {
     IMAGE = 'image',
     TEXT = 'text',
+    EMBEDDING = 'embedding',
 }
 
 export const BaseAIProviderAuthConfig = z.object({
@@ -191,6 +192,7 @@ export const AiProviderCredentials = z.discriminatedUnion('provider', [
     z.object({ provider: z.literal(AIProviderName.NVIDIA), config: OpenAiCompatibleVendorConfig.partial(), auth: BaseAIProviderAuthConfig.partial() }),
     z.object({ provider: z.literal(AIProviderName.COHERE), config: CohereProviderConfig.partial(), auth: CohereProviderAuthConfig.partial() }),
     z.object({ provider: z.literal(AIProviderName.LITELLM), config: OpenAICompatibleProviderConfig.partial(), auth: OpenAICompatibleProviderAuthConfig.partial() }),
+    z.object({ provider: z.literal(AIProviderName.VERCEL_GATEWAY), config: OpenAiCompatibleVendorConfig.partial(), auth: BaseAIProviderAuthConfig.partial() }),
 ])
 export type AiProviderCredentials = z.infer<typeof AiProviderCredentials>
 

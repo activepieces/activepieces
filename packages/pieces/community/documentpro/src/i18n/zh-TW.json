@@ -1,5 +1,6 @@
 {
   "DocumentPro is an AI-powered document processing platform that automates data extraction from various document types using advanced machine learning algorithms.": "DocumentPro is an AI-powered document processing platform that automates data extraction from various document types using advanced machine learning algorithms.",
+  "API Key": "API 密钥",
   "\nTo get your DocumentPro API Key:\n\n1. **Login** to your DocumentPro account\n2. **Go to** https://app.documentpro.ai/workflows\n3. **Select** a workflow\n4. **Change tab** to \"Workflow\" from the top bar\n5. **Find** the \"Upload\" tab\n6. **Click** \"Upload via API\"\n7. **Click** the \"Generate API Key\" button\n8. **Copy** your API key and paste it here\n  ": "\nTo get your DocumentPro API Key:\n\n1. **Login** to your DocumentPro account\n2. **Go to** https://app.documentpro.ai/workflows\n3. **Select** a workflow\n4. **Change tab** to \"Workflow\" from the top bar\n5. **Find** the \"Upload\" tab\n6. **Click** \"Upload via API\"\n7. **Click** the \"Generate API Key\" button\n8. **Copy** your API key and paste it here\n  ",
   "Upload document": "Upload document",
   "Run Extract": "Run Extract",
@@ -27,8 +28,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "返回錯誤作為輸出",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The document file to upload (PDF, JPEG, PNG, or TIFF, max 6MB)": "The document file to upload (PDF, JPEG, PNG, or TIFF, max 6MB)",
   "The unique identifier of the document to parse": "The unique identifier of the document to parse",

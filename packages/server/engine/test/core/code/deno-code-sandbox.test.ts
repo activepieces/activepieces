@@ -246,6 +246,15 @@ describe('denoCodeSandbox permission boundary', () => {
             expect(result).toEqual({ doubled: 42 })
         })
 
+        it('runs a step without CommonJS syntax as an ES module without setting up node require', async () => {
+            const result = await runModule(`export const code = async (inputs: { a: number }) => ({ sum: inputs.a + 1, requireType: typeof (globalThis as Record<string, unknown>)['req' + 'uire'] })`, { a: 41 })
+            expect(result).toEqual({ sum: 42, requireType: 'undefined' })
+        })
+
+        it('runs an ES module step in strict mode, so assigning to an undeclared variable throws', async () => {
+            await expectRejection(runModule(`export const code = async () => { total = 1; return total }`), /ReferenceError|total is not defined/)
+        })
+
         it('reads files inside its own step directory (needed for module loading)', async () => {
             await writeFile(path.join(stepDir, 'data.txt'), 'step-local')
             const result = await runModule(`export const code = async () => Deno.readTextFile('./data.txt')`)
@@ -346,8 +355,11 @@ describe('denoCodeSandbox permission boundary', () => {
             await expectRejection(runModule(`exports.notCode = 1`), /must export a "code" function/)
         })
 
-        it('evaluates module-scope statements of a CJS step exactly once', async () => {
-            const result = await runModule(`globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+        it('evaluates module-scope statements of a transpiled index.cjs step exactly once', async () => {
+            const codeFilePath = path.join(stepDir, 'index.cjs')
+            await writeFile(codeFilePath, `globalThis.__apRuns = (globalThis.__apRuns ?? 0) + 1;\nexports.code = async () => globalThis.__apRuns`)
+            const result = await denoCodeSandbox.runCodeModule({ codeFilePath, inputs: {} })
+            await rm(codeFilePath, { force: true })
             expect(result).toBe(1)
         })
 

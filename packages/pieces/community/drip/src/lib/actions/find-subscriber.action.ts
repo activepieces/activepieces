@@ -17,6 +17,7 @@ export const findSubscriberAction = createAction({
       'Looks up one Drip subscriber by email address or subscriber ID and returns their profile, status, tags and custom fields, or found=false when there is no such subscriber. Use before updating, tagging or deleting a contact. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['subscriber'] }],
   props: {
     accountId: dripProps.accountId(),
     subscriber: dripProps.subscriber(),

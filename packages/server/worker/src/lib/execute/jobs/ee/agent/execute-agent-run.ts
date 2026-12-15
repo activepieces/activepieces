@@ -1,4 +1,4 @@
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AdminChangeSummary, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { aiUtils, SaveFullOutput, wideEvent } from '@activepieces/server-utils'
 import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
 import { createUIMessageStream, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
@@ -13,6 +13,7 @@ import { agentWorkerTools, GateDecision, TaintState } from './agent-worker-tools
 import { creditLedger } from './credit-ledger'
 import { declinedActions } from './declined-actions'
 import { classifyAgentRunError, delayWithJitter, drainOf, firstStepUsesFastModel, isTransientFailureText, NO_STEP_CONTENT, runAgentTurn, StreamDrain, trackStepContent, TurnModel } from './run-agent-turn'
+import { createBatchProgressTracker } from './tools/batch-progress-tracker'
 import { displayToolUtils } from './tools/display-tools'
 import { taskContext } from './tools/task-context'
 import { createTaskSubagentTools, taskTokensOf } from './tools/task-subagent-tools'
@@ -104,6 +105,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 ...spreadIfDefined('source', jobSource),
                 ...spreadIfDefined('messageSource', data.messageSource),
                 ...spreadIfDefined('pageContext', data.pageContext),
+                ...spreadIfDefined('adminPageContext', data.adminPageContext),
                 ...spreadIfDefined('agentId', data.agentId),
                 ...spreadIfDefined('flowRunId', flowRunId),
                 ...spreadIfDefined('waitpointId', waitpointId),
@@ -168,11 +170,14 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
 
             log.info({ provider, model: { id: config.modelId }, tier: { id: config.tier.id }, dryRun: dryRun ?? false, tavilySearchActive, providerSearchActive }, '[executeAgentRun] Chat config loaded')
 
-            const eventEmitter = agentWorkerTools.createEventEmitter({
-                sendEvent: (input) => ctx.apiClient.sendAgentEvent({ ...input, runId }),
-                userId,
-                conversationId,
-                log,
+            const batchTracker = createBatchProgressTracker()
+            const eventEmitter = batchTracker.wrap({
+                eventEmitter: agentWorkerTools.createEventEmitter({
+                    sendEvent: (input) => ctx.apiClient.sendAgentEvent({ ...input, runId }),
+                    userId,
+                    conversationId,
+                    log,
+                }),
             })
 
             // dryRun (playground): skip MCP and don't execute tools, so the run has no side effects.
@@ -368,7 +373,8 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 },
             })
 
-            const { uiParts, accumulatedResponseMessages, streamError, truncatedAfterRetries, budgetExceeded, creditsExhausted, continuations, usage, totalInputTokens, totalOutputTokens } = turn
+            const { uiParts: turnParts, accumulatedResponseMessages, streamError, truncatedAfterRetries, budgetExceeded, creditsExhausted, continuations, usage, totalInputTokens, totalOutputTokens } = turn
+            const uiParts = batchTracker.withMissingParts({ uiParts: turnParts })
 
             if (abortController.signal.aborted) {
                 if (streamError) {
@@ -395,7 +401,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                         log.error({ error: retryError, conversation: { id: conversationId } }, 'Cancel save retry also failed')
                     }
                 }
-                const stoppedResult = stepResultFrom({ prompt: userMessage, uiParts: [], timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: 'The agent run was stopped before it finished' })
+                const stoppedResult = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: 'The agent run was stopped before it finished' })
                 reportFinal(stoppedResult)
                 await releaseFlowStep({ ctx, conversationId, flowRunId, waitpointId, output: stoppedResult, source, log })
                 await sendEventWithRetry({
@@ -408,6 +414,20 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 tierFailureMessage = turn.allModelsFailed && !isNil(config.platformTier)
                     ? `All ${turnModels.length} models in tier ${config.platformTier.name} failed (${turnModels.map((candidate) => candidate.modelId).join(', ')}). Last error: ${apErrorOf(streamError)?.message ?? formatPieceError(streamError).message}`
                     : undefined
+                if (uiParts.length > turnParts.length) {
+                    await tryCatch(() => ctx.apiClient.updateAgentProgress({
+                        conversationId,
+                        runId,
+                        turn: {
+                            baseMessageCount: config.allMessages.length,
+                            messages: accumulatedResponseMessages,
+                            baseUiMessageCount: config.previousUiMessages.length,
+                            uiMessages: [
+                                { role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs: Date.now() - thinkingStartTime, tainted: taintState.readInThisReply() },
+                            ],
+                        },
+                    }))
+                }
                 throw streamError
             }
 
@@ -444,7 +464,9 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             }
             await retryWithBackoff({ fn: () => ctx.apiClient.saveAgentMessages(savePayload), description: 'Saving the transcript', throwOnExhausted: true, log })
 
-            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure: incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }) })
+            const missingOutput = (data.structuredOutput ?? []).length > 0 && isNil(structured.output)
+            const failure = incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput })
+            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure })
 
             if (autoTitle) {
                 await sendEventWithRetry({
@@ -572,7 +594,7 @@ function candidateTurnModel({ candidate, billing, metadata }: { candidate: Agent
     }
 }
 
-function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean }): string | undefined {
+function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput }: { truncatedAfterRetries: boolean, budgetExceeded: boolean, creditsExhausted: boolean, missingOutput: boolean }): string | undefined {
     if (truncatedAfterRetries) {
         return 'The response reached the output limit before the agent finished'
     }
@@ -581,6 +603,9 @@ function incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhaus
     }
     if (creditsExhausted) {
         return 'The run ran out of credits and was stopped'
+    }
+    if (missingOutput) {
+        return 'The agent finished without reporting its output fields'
     }
     return undefined
 }
@@ -768,15 +793,16 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         },
         projects,
     })
-    const storePendingGate = async ({ gateId, toolName: gateTool, displayName, toolInput: gateInput }: {
+    const storePendingGate = async ({ gateId, toolName: gateTool, displayName, toolInput: gateInput, adminChange }: {
         gateId: string
         toolName: string
         displayName: string
         toolInput: Record<string, unknown>
+        adminChange?: AdminChangeSummary
     }) => {
         await tryCatch(() => ctx.apiClient.executeAgentTool({
             toolName: '__store_pending_gate',
-            toolInput: { conversationId, runId, gateId, toolName: gateTool, displayName, toolInput: gateInput, ...spreadIfDefined('taskTitle', taskContext.currentTitle()) },
+            toolInput: { conversationId, runId, gateId, toolName: gateTool, displayName, toolInput: gateInput, ...spreadIfDefined('taskTitle', taskContext.currentTitle()), ...spreadIfDefined('adminChange', adminChange) },
             platformId, userId, source, conversationId,
         }))
     }
@@ -864,7 +890,10 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         onToolResult: buildPlanTools.onFlowToolResult,
     })
     const mcpTools = agentWorkerTools.wrapTestFlowGate({
-        mcpTools: agentWorkerTools.wrapDeleteGate({ mcpTools: agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: timedMcpTools, discoveryOnly }), waitForApproval, storePendingGate, eventEmitter: toolEventEmitter }),
+        mcpTools: agentWorkerTools.wrapDeleteGate({
+            mcpTools: agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: buildPlanTools.withPlanStepIds(timedMcpTools), discoveryOnly }), waitForApproval, storePendingGate, eventEmitter: toolEventEmitter,
+            describePlatformWrite: async (toolInput) => (await ctx.apiClient.executeAgentTool({ toolName: '__describe_platform_write', toolInput, platformId, userId, source, conversationId })).result,
+        }),
         checkFlowWrites: async (flowId) => {
             const response = await ctx.apiClient.executeAgentTool({ toolName: '__flow_write_check', toolInput: { flowId }, platformId, userId, source, conversationId })
             return response.result

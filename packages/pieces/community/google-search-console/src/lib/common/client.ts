@@ -181,6 +181,7 @@ export const gscClient = {
   sitePath,
   isRecord,
   describeGscError,
+  verifiedTls,
   BASE_URL,
 };
 

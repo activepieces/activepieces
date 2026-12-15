@@ -191,6 +191,7 @@ export const listRecordsActionOutputSchema: OutputSchema = {
 export const searchRecordsActionOutputSchema: OutputSchema = {
   fields: [
     { key: 'count', label: 'Record Count', format: 'number' },
+    { key: 'hasMore', label: 'Has More', format: 'boolean' },
     {
       key: 'records',
       label: 'Records',

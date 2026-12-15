@@ -11,7 +11,7 @@ export const xeroDownloadInvoicePdf = createAction({
   name: 'xero_download_invoice_pdf',
   classification: 'READ',
   displayName: 'Download Invoice PDF',
-  description: 'Downloads the PDF of an invoice or bill so you can attach or send it in later steps.',
+  description: 'Downloads an invoice or bill as a PDF file for later steps.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,16 +19,26 @@ export const xeroDownloadInvoicePdf = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.invoicePdf,
+  propertyGroups: [
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['tenant_id', 'invoice_id', 'file_name'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     invoice_id: Property.ShortText({
       displayName: 'Invoice ID',
-      description: 'The Xero InvoiceID (a GUID). Use Search Invoices or Get Invoice to find it.',
+      description: 'The Xero InvoiceID. Use Search Invoices to get it.',
       required: true,
     }),
     file_name: Property.ShortText({
       displayName: 'File Name',
-      description: 'Defaults to invoice-<InvoiceID>.pdf.',
+      description: 'Default: invoice-{InvoiceID}.pdf.',
+      placeholder: 'invoice.pdf',
       required: false,
     }),
   },

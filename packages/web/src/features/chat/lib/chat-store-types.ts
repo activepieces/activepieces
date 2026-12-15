@@ -18,9 +18,8 @@ export function normalizeQuestion(raw: RawMultiQuestion): MultiQuestion {
         options: (raw.options ?? []).map(normalizeOption),
       };
     case 'date':
-      return { ...base, type: 'date' };
     case 'date_range':
-      return { ...base, type: 'date_range' };
+      return { ...base, type: raw.type, futureOnly: raw.futureOnly };
     case 'time':
       return { ...base, type: 'time' };
     case 'slider':
@@ -62,6 +61,7 @@ export type RawMultiQuestion = {
   unit?: string;
   defaultValue?: number;
   presets?: string[];
+  futureOnly?: boolean;
 };
 
 export type RichOption = {
@@ -85,8 +85,12 @@ export type MultiQuestion =
       question: string;
       options: RichOption[];
     }
-  | { type: 'date'; title?: string; question: string }
-  | { type: 'date_range'; title?: string; question: string }
+  | {
+      type: 'date' | 'date_range';
+      title?: string;
+      question: string;
+      futureOnly?: boolean;
+    }
   | { type: 'time'; title?: string; question: string }
   | {
       type: 'slider';
