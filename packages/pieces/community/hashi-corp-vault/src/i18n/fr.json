@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "Gérez en toute sécurité les secrets et les données sensibles avec HashiCorp Vault",
+  "Connection": "Connexion",
   "Vault URL": "URL du coffre",
   "Authentication Method": "Méthode d'authentification",
   "Vault Token": "Jeton du coffre",

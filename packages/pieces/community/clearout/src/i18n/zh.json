@@ -1,5 +1,6 @@
 {
   "Bulk email validation and verification": "批量电子邮件验证和验证",
+  "Connection": "连接",
   "API Token": "API Token",
   "The API token for your Clearout account": "您清空账户的 API 令牌",
   "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.": "通过您的清空帐户进行身份验证。在“设置 > API”下从您的清空帐户获取您的 API 令牌。",

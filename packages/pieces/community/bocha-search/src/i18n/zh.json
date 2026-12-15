@@ -1,5 +1,6 @@
 {
   "Web search API for AI agents, providing real-time web pages, images, and news.": "面向 AI 智能体的网页搜索 API，提供实时的网页、图片和新闻搜索。",
+  "API Key": "API 密钥",
   "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n": "\n请按照以下步骤获取你的 Bocha API Key：\n\n1. 访问 [Bocha AI Open Platform](https://open.bochaai.com) 并创建账号。\n2. 在控制台中进入 **API KEY Management**。\n3. 复制你的 API key。\n",
   "Web Search": "网页搜索",
   "Custom API Call": "自定义 API 呼叫",

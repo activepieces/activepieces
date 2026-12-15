@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens is een Software Licensing als een Service (SLaaS) platform dat ontwikkelaars tools biedt om softwarelicenties te beheren, Bescherming tegen piraterij en analyseer gebruiksgegevens.",
+  "Access Token": "Toegangs-token",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "Uw Cryptolens toegangstoken. Verkrijg het van https://app.cryptolens.io/User/AccessToken",
   "Add Customer": "Klant toevoegen",
   "Block Key": "Blokkeer Sleutel",
@@ -87,6 +88,11 @@
   "HEAD": "HOOFD",
   "Request": "Verzoek",
   "Data to send": "Te verzenden gegevens",
+  "Customer Secret": "Klantgeheim",
+  "Customer Portal Link": "Klantportaallink",
+  "Result Code": "Resultaatcode",
+  "Message": "bericht",
+  "License Keys": "Licentiesleutels",
   "New API Event": "Nieuwe API-gebeurtenis",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "Trigger wanneer een nieuw API-evenement wordt geregistreerd (activering, deactivering, sleutel aanmaken, enz.)",
   "Event States": "Gebeurtenis staten",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "Filter gebeurtenissen voor een specifiek product (optioneel)",
   "Filter events for a specific license key (requires Product ID)": "Gebeurtenissen filteren voor een specifieke licentiesleutel (vereist Product ID)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "Filter op eventstatussen (komma gescheiden getallen). Bv. 1010 voor validatie, 2010 voor activering van sleutels, 3010 voor het aanmaken van sleutel, 6010 voor deactivatie",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum aantal gebeurtenissen dat moet worden opgehaald per poll (standaard 100, max 1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum aantal gebeurtenissen dat moet worden opgehaald per poll (standaard 100, max 1000)",
+  "Event ID": "Gebeurtenis ID",
+  "Caller IP": "IP van aanroeper",
+  "Time (Unix Seconds)": "Tijd (Unix-seconden)",
+  "Event State": "Gebeurtenistoestand",
+  "Machine Code": "Machinecode",
+  "Friendly Name": "Gebruiksvriendelijke naam",
+  "Floating Expires": "Drijvende vervaldatum",
+  "Data Object Int Value": "Int-waarde van gegevensobject",
+  "Data Object ID": "ID van gegevensobject"
 }

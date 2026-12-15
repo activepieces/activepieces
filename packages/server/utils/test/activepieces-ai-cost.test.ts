@@ -179,6 +179,32 @@ describe('what a model call reports back for billing', () => {
         expect(reported[0].call).toMatchObject({ inputTokens: 9, outputTokens: 4 })
     })
 
+    it.each([
+        { label: 'a number', cost: 0.0031, expected: 0.0031 },
+        { label: 'a numeric string', cost: '0.0031', expected: 0.0031 },
+        { label: 'null', cost: null, expected: undefined },
+        { label: 'an empty string', cost: '', expected: undefined },
+    ])('records the cost a Vercel AI Gateway key reports as $label', async ({ cost, expected }) => {
+        const model = activepiecesAiCost.billedLanguageModel({
+            model: modelReturning({
+                content: [],
+                finishReason: 'stop',
+                usage: { inputTokens: { total: 7 }, outputTokens: { total: 3 } },
+                response: { id: 'gen_01' },
+                providerMetadata: { gateway: { cost, generationId: 'gen_01' } },
+            }),
+            provider: AIProviderName.VERCEL_GATEWAY,
+            modelId: 'anthropic/claude-haiku-4.5',
+            billing: BILLING,
+            charge: chargeFor({ provider: AIProviderName.VERCEL_GATEWAY }),
+        })
+
+        await generateWith(model)
+
+        expect(reported).toHaveLength(1)
+        expect(reported[0].call).toMatchObject({ charge: AiChargeBasis.FIXED_CREDITS, observedCostUsd: expected })
+    })
+
     it('bills a call on the customer own key at one fixed credit, whatever it cost us', async () => {
         const model = activepiecesAiCost.billedLanguageModel({
             model: modelReturning({

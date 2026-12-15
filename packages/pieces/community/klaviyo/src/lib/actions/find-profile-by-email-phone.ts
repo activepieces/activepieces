@@ -20,13 +20,15 @@ export const findProfileByEmailPhone = createAction({
     search_query: Property.ShortText({
       displayName: 'Email or Phone Number',
       description:
-        'Enter an email address or a phone number in E.164 format with the country code (e.g. +15005550006). Spaces, dashes, dots and brackets are removed before searching.',
+        'Exact email, or phone with country code. Spaces and dashes are ignored.',
+      placeholder: 'jane@example.com or +15005550006',
       required: true,
     }),
     include_additional_data: Property.Checkbox({
       displayName: 'Include Additional Data',
-      description: 'Include subscriptions and predictive analytics data',
+      description: 'Adds subscriptions and predictive analytics to the output.',
       required: false,
+      advanced: true,
       defaultValue: false,
     }),
   },

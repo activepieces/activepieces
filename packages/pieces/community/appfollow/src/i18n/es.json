@@ -1,5 +1,6 @@
 {
   "Appfollow helps to manage and improve app reviews and ratings.": "Las aplicaciones ayudan a administrar y mejorar las valoraciones y valoraciones de las aplicaciones.",
+  "Appfollow API Key": "Clave API de Appfollow",
   "\nTo get your API Key:\n\n1. Go to [Appfollow platform](https://watch.appfollow.io/apps/)\n2. Sign up or log in to your account\n3. Click on the \"Integrations\" from  the left sidebar\n4. Navigate to the \"API Dashboard\" section\n5. Create a new API token or the use existing one\n6. Copy and save your API token\n": "\nPara obtener tu clave API:\n\n1. Ve a [plataforma Appfollow ](https://watch.appfollow.io/apps/)\n2. Regístrate o inicia sesión en tu cuenta\n3. Haz clic en \"Integraciones\" de la barra lateral izquierda\n4. Navegue a la sección \"Panel de control API\"\n5. Crea un nuevo token de API o el uso existente\n6. Copia y guarda tu token de API\n",
   "Add user": "Añadir usuario",
   "Reply to Review": "Responder a la revisión",

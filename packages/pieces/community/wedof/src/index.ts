@@ -1,7 +1,5 @@
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { wedofCommon } from './lib/common/wedof';
 import { newRegistrationFolderNotProcessed } from './lib/triggers/registration-folders/new-registration-folder-created';
 import { registrationFolderUpdated } from './lib/triggers/registration-folders/registration-folder-updated';
 import { registrationFolderAccepted } from './lib/triggers/registration-folders/registration-folder-accepted';
@@ -82,7 +80,7 @@ export const wedof = createPiece({
   auth: wedofAuth,
   description:
     'Automatisez la gestion de vos dossiers de formations (CPF, EDOF, Kairos, AIF, OPCO et autres)',
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/wedof.svg',
   categories: [
     PieceCategory.SALES_AND_CRM,

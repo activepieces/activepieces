@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "Bouw en implementeer AI-aangedreven workflows en agents.",
+  "API Key": "API Sleutel",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "Uw API-sleutel is te vinden in de **Workspace Settings** sectie van uw AirOps account.",
   "Run Workflow": "Workflow uitvoeren",
   "Run Workflow (Async)": "Workflow uitvoeren (Async)",

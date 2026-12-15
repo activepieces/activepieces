@@ -1,5 +1,6 @@
 {
   "Collect feedback, manage ideas, and publish announcements with Frill.": "Feedback verzamelen, ideeën beheren en aankondigingen publiceren met Frill.",
+  "API Key": "API Sleutel",
   "To get your Frill API key:\n1. Log in to your Frill dashboard at https://app.frill.co\n2. Go to **Settings > API**\n3. Click **Create API Key**\n4. Copy the key and paste it here\n\nThe key is used in the Authorization header as a Bearer token.": "Om uw Frill API-sleutel te verkrijgen:\n1. Log in op uw Frill dashboard op https://app.frill.co\n2. Ga naar **Instellingen > API**\n3. Klik **Maak API Key**\n4. Kopieer de sleutel en plak deze hier\n\nDe sleutel wordt gebruikt in de Authorization header als een Bearer token.",
   "Create Idea": "Idee maken",
   "Update Idea": "Idee bijwerken",
@@ -93,6 +94,10 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
+  "Company ID": "Bedrijf ID",
+  "Company Name": "Bedrijfsnaam",
+  "The unique identifier for the company in Frill (found in the company URL or via the API).": "De unieke identificatiecode voor het bedrijf in Frill (te vinden in de bedrijfs-URL of via de API).",
+  "The display name for the company.": "De weergavenaam voor het bedrijf.",
   "Request": "Verzoek",
   "Data to send": "Gegevens om te verzenden",
   "New Idea": "Nieuwe idee",

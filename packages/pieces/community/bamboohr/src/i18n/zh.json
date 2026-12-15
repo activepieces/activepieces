@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "Company domain": "公司域",
   "API key": "API 密钥",
   "The subdomain used to access BambooHR. If you access BambooHR at https://mycompany.bamboohr.com, then the companyDomain is \"mycompany\"": "访问BamboHR的子域。如果您访问 BamboHR 在 https://mycompany.bambohr.com，那么公司Domain 是 \"mycompany\"",

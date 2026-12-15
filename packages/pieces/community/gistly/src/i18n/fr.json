@@ -1,5 +1,6 @@
 {
   "The Gistly API now lives at Supadata. Use the Supadata piece instead.": "L'API Gistly est désormais disponible sur Supadata. Utilisez plutôt le composant Supadata.",
+  "API Key": "Clé API",
   "\nTo obtain your free Gistly API Key, sign up at [Gistly](https://gist.ly/youtube-transcript-api) and then copy the key available in the [dashboard](https://api-portal.gist.ly/).\n": "\nTo obtain your free Gistly API Key, sign up at [Gistly](https://gist.ly/youtube-transcript-api) and then copy the key available in the [dashboard](https://api-portal.gist.ly/).\n",
   "Get Transcript": "Get Transcript",
   "Fetches transcript of a YouTube video.": "Récupère la transcription d'une vidéo YouTube.",
