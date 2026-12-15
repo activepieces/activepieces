@@ -11,6 +11,7 @@ import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InviteUserDialog } from '@/features/members';
 import { useAuthorization } from '@/hooks/authorization-hooks';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 
 import { MemberRow, MembersListHeader } from './columns';
@@ -21,6 +22,7 @@ export const MembersSettings = () => {
   const [debouncedSearch] = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS);
   const [inviteOpen, setInviteOpen] = useState(false);
   const { checkAccess } = useAuthorization();
+  const isMobile = useIsMobile();
   const canInvite = checkAccess(Permission.WRITE_INVITATION);
   const {
     rows,
@@ -55,7 +57,7 @@ export const MembersSettings = () => {
   return (
     <div className="flex flex-col pb-6">
       <div className="sticky top-0 z-10 flex h-12 items-start justify-between gap-2 bg-panel">
-        <div className="w-65">
+        <div className="w-65 max-md:w-auto max-md:flex-1">
           <SearchInput
             value={search}
             onChange={setSearch}
@@ -70,8 +72,9 @@ export const MembersSettings = () => {
             iconSize={16}
             onClick={() => setInviteOpen(true)}
             data-testid="project-members-add-button"
+            aria-label={isMobile ? t('Add Members') : undefined}
           >
-            {t('Add Members')}
+            {isMobile ? t('Add') : t('Add Members')}
           </AnimatedIconButton>
         )}
       </div>
@@ -99,7 +102,7 @@ export const MembersSettings = () => {
             {rows.map((row, index) => (
               <Fragment key={`${row.type}-${row.id}`}>
                 {index === sentinelIndex && <div ref={watchSentinel} />}
-                <MemberRow row={row} refetch={refetch} />
+                <MemberRow row={row} refetch={refetch} isMobile={isMobile} />
               </Fragment>
             ))}
             {rows.length === 0 && <div ref={watchSentinel} />}
