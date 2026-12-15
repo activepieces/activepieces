@@ -259,16 +259,8 @@ function useCellEditorDismiss(
   const onCloseAutoFocus = React.useCallback(
     (event: Event) => {
       event.preventDefault();
-      const container = containerRef.current;
-      const activeElement = document.activeElement;
-      const isFocusInGrid = container
-        ?.closest('[role="grid"]')
-        ?.contains(activeElement);
-      const isFocusInOtherEditor =
-        activeElement instanceof Element &&
-        activeElement.closest('[data-grid-cell-editor]') !== null;
-      if (!isFocusInGrid && !isFocusInOtherEditor) {
-        container?.focus();
+      if (document.activeElement === document.body) {
+        containerRef.current?.focus();
       }
     },
     [containerRef],
