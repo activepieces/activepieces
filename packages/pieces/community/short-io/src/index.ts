@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { addTagToLinksAction } from './lib/actions/add-tag-to-links';
 import { createLinkAiAction } from './lib/actions/ai/create-link';
@@ -36,6 +35,7 @@ import { unarchiveLinkAction } from './lib/actions/unarchive-link';
 import { updateShortLinkAction } from './lib/actions/update-short-link';
 import { shortIoAuth } from './lib/common/auth';
 import { newLinkCreatedTrigger } from './lib/triggers/new-link-created';
+import { shortIoCustomApiCall } from './lib/actions/custom-api-call';
 
 export const shortIo = createPiece({
   displayName: 'Short.io',
@@ -78,19 +78,7 @@ export const shortIo = createPiece({
     deleteLinkAiAction,
     setCountryRuleAiAction,
     getDomainStatisticsAiAction,
-    createCustomApiCallAction({
-      auth: shortIoAuth,
-      baseUrl: () => 'https://api.short.io',
-      props: {
-        url: {
-          description: 'Full URL, or a path relative to https://api.short.io',
-          placeholder: '/api/domains',
-        },
-      },
-      authMapping: async (auth) => ({
-        Authorization: auth.props.apiKey,
-      }),
-    }),
+    shortIoCustomApiCall,
   ],
   triggers: [newLinkCreatedTrigger],
 });
