@@ -243,6 +243,7 @@ function main(): void {
         }
     }
     errors.push(...rowsCheckProblems({ checks: touchedEntries.flatMap((entry) => entry.rows) }))
+    errors.push(...touchedEntriesPublishedProblems({ entries: touchedEntries, published: readPublishedChecks() }))
     for (const entry of touchedEntries) {
         const isNew = addedEntries.includes(entry)
         if ((entry.isCurrent || isNew) && !entry.error && entry.missing.length > 0) {
@@ -304,6 +305,10 @@ function publishedCheckProblems({ fileName, id, check, published }: { fileName: 
         return [`${fileName}: its check is not in ${PUBLISHED_CHECKS_FIXTURE}. Append this line to the list so a later change to the check format cannot break it: ${line}`]
     }
     return isDeepStrictEqual(found.check, check) ? [] : [`${fileName}: the check under "${id}" in ${PUBLISHED_CHECKS_FIXTURE} differs from the entry's check. Make it: ${line}`]
+}
+
+function touchedEntriesPublishedProblems({ entries, published }: { entries: CheckedEntry[], published: PublishedCheck[] }): string[] {
+    return entries.flatMap((entry) => entry.meta === undefined || entry.error !== undefined ? [] : publishedCheckProblems({ fileName: basename(entry.file), id: entry.meta.id, check: entry.meta.check, published }))
 }
 
 function readPublishedChecks(): PublishedCheck[] {
@@ -384,6 +389,10 @@ function runSelfCheck(): void {
     assert.deepStrictEqual(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: undefined, published: [] }), [], 'an entry with no check needs no fixture line')
     assert(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: envEntry.check, published: [] })[0].includes('Append'), 'a check missing from the fixture says what line to append')
     assert(publishedCheckProblems({ fileName: 'alpha.md', id: 'alpha', check: envEntry.check, published: [{ id: 'alpha', check: { ...envEntry.check, op: 'absent' } }] })[0].includes('differs'), 'a fixture line that differs from the entry fails')
+    const touched = (meta: BreakingChangeEntry | undefined): CheckedEntry => ({ file: `${ENTRIES_DIR}/alpha.md`, meta, isCurrent: true, missing: [], error: undefined, rows: [] })
+    assert.deepStrictEqual(touchedEntriesPublishedProblems({ entries: [touched(envEntry)], published }), [], 'CI passes a touched entry whose check is in the fixture')
+    assert(touchedEntriesPublishedProblems({ entries: [touched(envEntry)], published: [] })[0].startsWith('alpha.md: its check is not in'), 'CI fails a touched entry whose check is missing from the fixture, without --entry')
+    assert.deepStrictEqual(touchedEntriesPublishedProblems({ entries: [touched({ ...envEntry, check: undefined }), touched(undefined)], published: [] }), [], 'CI needs no fixture line for an entry without a check or one that did not parse')
     console.log('breaking-change-check self-check passed')
 }
 

@@ -36,13 +36,13 @@ check: { schemaVersion: 1, kind: env, name: AP_DEFAULT_CONCURRENT_JOBS_LIMIT, op
 
 **Entry.** `impact: feature-removed`, `affects.editions: [ee]` (the module is under `src/app/ee/`). What you need to do: export what you need before upgrading, and move to the replacement.
 
-**Check.** The instances affected are the ones with release rows, so the shape is a `rows` check on the readable `project_release` entity (it has `projectId`, and none of its columns is secret):
+**Check.** The instances affected are the ones with release rows, so it is a `rows` check on the readable `project_release` entity (it has `projectId`, and none of its columns is secret):
 
 ```yaml
-check: { schemaVersion: 1, kind: rows, entity: project_release, where: [], min: 1, subject: { field: ?, column: ? } }
+check: { schemaVersion: 1, kind: rows, entity: project_release, where: [], min: 1, subject: { field: projectId, column: projectId } }
 ```
 
-**Why, and the catch.** `subject.field` can only be `flowId` or `connectionId`, and a release is neither, so any subject would label release IDs as flows. Until rows can name a project, ship this entry without a check and say so in the PR. If a narrower question names flows (for example flows a removed feature manages through a column on `flow`), write the rows check on that table instead.
+**Why.** A release is neither a flow nor a connection, so the subject is the project each release belongs to: the Upgrades page lists the projects that still have releases, and an instance with none passes. `project_release` has a `projectId` column, which a `projectId` subject needs. If a narrower question names flows (for example flows a removed feature manages through a column on `flow`), write the rows check on that table instead.
 
 ## Removed platform route that breaks old piece steps: Microsoft Teams Bot (#15041, 0.89.0)
 
