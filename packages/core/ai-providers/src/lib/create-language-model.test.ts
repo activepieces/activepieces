@@ -1,7 +1,7 @@
 import { aiProviderCredentials, AIProviderName } from '@activepieces/core-utils'
 import { AIProviderConfig, AIProviderModelType, VertexProviderConfig } from '@activepieces/core-piece-types'
 import { describe, expect, it } from 'vitest'
-import { buildOpenAICompatibleHeaders, createLanguageModel, withAutoToolChoice } from './create-language-model'
+import { buildOpenAICompatibleHeaders, createImageModel, createLanguageModel, withAutoToolChoice } from './create-language-model'
 
 type ModelIdentity = { provider: string, modelId: string, settings?: { plugins?: unknown[] } }
 
@@ -204,6 +204,28 @@ describe('createLanguageModel', () => {
         expect(meta.url).toBe('https://api.meta.ai/v1/responses')
         expect(meta.headers.get('authorization')).toBe('Bearer test-key')
         expect(nvidia.url).toBe('https://integrate.api.nvidia.com/v1/chat/completions')
+    })
+
+    describe('Vercel AI Gateway, on the native gateway client', () => {
+        const vercelCredentials = (apiKey: string | undefined) => aiProviderCredentials({ provider: AIProviderName.VERCEL_GATEWAY, auth: { apiKey }, config: {} })
+
+        it('sends the call to the Vercel gateway with the admin key as a bearer token', async () => {
+            const request = await generateHi(createLanguageModel({ credentials: vercelCredentials('vck_test'), modelId: 'anthropic/claude-haiku-4.5' }))
+
+            expect(new URL(request.url).host).toBe('ai-gateway.vercel.sh')
+            expect(request.headers.get('authorization')).toBe('Bearer vck_test')
+            expect(request.headers.get('ai-language-model-id')).toBe('anthropic/claude-haiku-4.5')
+        })
+
+        it.each([undefined, ''])('refuses a key with no API key (%j) instead of falling back to the server env', (apiKey) => {
+            expect(() => createLanguageModel({ credentials: vercelCredentials(apiKey), modelId: 'anthropic/claude-haiku-4.5' })).toThrow('no API key')
+        })
+
+        it('builds an image model for image-only gateway models', () => {
+            const model = createImageModel({ credentials: vercelCredentials('vck_test'), modelId: 'openai/gpt-image-2' })
+
+            expect(model?.modelId).toBe('openai/gpt-image-2')
+        })
     })
 
     describe('Cohere, on its native v2 chat API', () => {
