@@ -299,6 +299,7 @@ function HeaderActions({ openSearch }: { openSearch: (() => void) | null }) {
           shortcut={SEARCH_SHORTCUT}
           icon={Search}
           onClick={openSearch}
+          tooltipSide="bottom"
         />
       )}
       <HeaderIconButton
@@ -364,11 +365,13 @@ function HeaderIconButton({
   shortcut,
   icon: Icon,
   onClick,
+  tooltipSide = 'right',
 }: {
   label: string;
   shortcut?: ShortcutProps;
   icon: ComponentType<{ className?: string }>;
   onClick: () => void;
+  tooltipSide?: 'right' | 'bottom';
 }) {
   const { isMobile } = useSidebar();
   const button = (
@@ -390,7 +393,10 @@ function HeaderIconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right" {...shortcutTooltip({ label, shortcut })} />
+      <TooltipContent
+        side={tooltipSide}
+        {...shortcutTooltip({ label, shortcut })}
+      />
     </Tooltip>
   );
 }
