@@ -3,7 +3,7 @@ import { Migration } from '../../migration'
 
 export class SplitAiToolConfigDefaults1890000000000 implements Migration {
     name = 'SplitAiToolConfigDefaults1890000000000'
-    breaking = false
+    breaking = true
     release = '0.96.0'
     transaction = true
 

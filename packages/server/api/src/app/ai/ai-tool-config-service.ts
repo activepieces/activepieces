@@ -59,29 +59,35 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
                 params: { entityId: id, entityType: 'AiToolConfig' },
             })
         }
-        const provider = request.provider ?? config.provider
-        assertProviderKindFits({ capability: config.capability, provider })
-        if (provider === AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config))) {
-            await assertProviderChoice({ platformId, capability: config.capability, config: request.config ?? config.config, log })
+        if (!isNil(request.provider) && request.provider !== config.provider) {
+            return this.upsert(platformId, {
+                capability: config.capability,
+                provider: request.provider,
+                ...spreadIfDefined('auth', request.auth),
+                ...spreadIfDefined('config', request.config),
+                ...spreadIfDefined('enabled', request.enabled),
+            })
         }
-        const changesService = provider !== AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config) || !isNil(request.auth))
+        const provider = config.provider
+        assertProviderKindFits({ capability: config.capability, provider })
+        if (provider === AiToolProvider.AI_PROVIDER && !isNil(request.config)) {
+            await assertProviderChoice({ platformId, capability: config.capability, config: request.config, log })
+        }
+        const changesService = provider !== AiToolProvider.AI_PROVIDER && (!isNil(request.config) || !isNil(request.auth))
         const encryptedAuth = changesService
             ? await checkedServiceAuth({ provider, auth: request.auth, config: request.config ?? config.config, saved: config })
             : undefined
-        const promotes = !config.isDefault && request.enabled === true
         await saveUnderPlatformLock({
             platformId,
             capability: config.capability,
             choice: provider === AiToolProvider.AI_PROVIDER ? request.config ?? config.config : null,
             write: async (manager) => {
-                if (provider !== config.provider) {
-                    await aiToolConfigRepo(manager).delete({ platformId, capability: config.capability, provider, id: Not(id) })
-                }
+                const current = await aiToolConfigRepo(manager).findOneBy({ platformId, id })
+                const promotes = !isNil(current) && !current.isDefault && request.enabled === true
                 if (promotes) {
                     await demoteOtherSources({ manager, platformId, capability: config.capability, keepId: id })
                 }
-                await aiToolConfigRepo(manager).update(id, {
-                    ...spreadIfDefined('provider', request.provider),
+                await aiToolConfigRepo(manager).update({ platformId, id }, {
                     ...spreadIfDefined('auth', encryptedAuth),
                     ...spreadIfDefined('config', request.config),
                     ...spreadIfDefined('enabled', request.enabled),
