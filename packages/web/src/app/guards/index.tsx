@@ -53,7 +53,13 @@ const AgentsPage = lazyWithRetry(
 const agentRoutes = [
   {
     path: '/agents',
-    handle: { ...shellHandles.project, page: { name: () => t('Agents') } },
+    handle: {
+      ...shellHandles.project,
+      page: {
+        name: () => t('Agents'),
+        suggestions: () => [t('What can my agents do?')],
+      },
+    },
     element: (
       <AgentsFlagGuard>
         <RoutePermissionGuard requiredPermissions={[Permission.READ_AGENT]}>

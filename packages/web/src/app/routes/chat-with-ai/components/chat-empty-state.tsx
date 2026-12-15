@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/empty';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminPageUtils } from '@/features/chat/lib/admin-pages';
+import { usePageChip } from '@/features/chat/lib/page-context';
 import { usePersonalization } from '@/features/chat/lib/use-personalization';
 import { DEFAULT_USE_CASES } from '@/features/chat/use-cases/default-use-cases';
 import { useCaseArtIds } from '@/features/chat/use-cases/use-case-art-ids';
@@ -100,7 +101,12 @@ function NarrowEmptyState({
   const name = user?.firstName;
   const isAdmin = useIsPlatformAdmin();
   const onAdminPage = isAdmin && adminPageUtils.match(pathname) !== null;
-  const suggestions = narrowSuggestions({ onResource, onAdminPage });
+  const pageSuggestions = usePageChip()?.suggestions ?? [];
+  const suggestions = narrowSuggestions({
+    onResource,
+    onAdminPage,
+    pageSuggestions,
+  });
   return (
     <div className="flex h-full flex-col justify-end gap-3 px-3 pb-3 @chat-sm/chat:px-6">
       <p className="text-base font-semibold text-gray-12">
@@ -698,9 +704,11 @@ function resolveCards({
 function narrowSuggestions({
   onResource,
   onAdminPage,
+  pageSuggestions,
 }: {
   onResource: boolean;
   onAdminPage: boolean;
+  pageSuggestions: string[];
 }): Suggestion[] {
   if (onAdminPage) {
     return [
@@ -714,9 +722,10 @@ function narrowSuggestions({
     { text: t('Which flows saved the most time this month?'), kind: 'ask' },
     { text: t('Why did my last run fail?'), kind: 'ask' },
   ];
-  const all: Suggestion[] = onResource
-    ? [{ text: t('What can I do on this page?'), kind: 'ask' }, ...general]
-    : general;
+  const onPage: Suggestion[] = onResource
+    ? [{ text: t('What can I do on this page?'), kind: 'ask' }]
+    : pageSuggestions.map((text) => ({ text, kind: 'ask' }));
+  const all = [...onPage, ...general];
   return all.slice(0, NARROW_SUGGESTION_COUNT);
 }
 

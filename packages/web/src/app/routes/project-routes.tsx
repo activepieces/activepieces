@@ -107,7 +107,13 @@ const agentEditorElement = (
 export const projectRoutes = [
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleAgent,
-    handle: { ...shellHandles.project, page: { name: () => t('Agent') } },
+    handle: {
+      ...shellHandles.project,
+      page: {
+        name: () => t('Agent'),
+        suggestions: () => [t('What does this agent do?')],
+      },
+    },
     element: agentEditorElement,
   }),
   ...ProjectRouterWrapper({
@@ -119,7 +125,10 @@ export const projectRoutes = [
     path: routesThatRequireProjectId.automations,
     handle: {
       ...shellHandles.projectWithHeader,
-      page: { name: () => t('Automations') },
+      page: {
+        name: () => t('Automations'),
+        suggestions: () => [t('Which of my flows are turned off?')],
+      },
     },
     element: (
       <RoutePermissionGuard requiredPermissions={automationsPagePermissions}>
@@ -158,7 +167,16 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleRun,
-    handle: { ...shellHandles.builder, page: { name: () => t('Run') } },
+    handle: {
+      ...shellHandles.builder,
+      page: {
+        name: () => t('Run'),
+        suggestions: ({ runFailed }) =>
+          runFailed
+            ? [t('Why did this run fail?'), t('How do I fix this run?')]
+            : [t('Walk me through this run'), t('What did each step return?')],
+      },
+    },
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_RUN}>
         <PageTitle title="Flow Run">
@@ -176,6 +194,10 @@ export const projectRoutes = [
       page: {
         name: () => t('Runs'),
         filters: ['status', 'flowId', 'createdAfter', 'createdBefore'],
+        suggestions: () => [
+          t('Why are my runs failing?'),
+          t('Which flows failed today?'),
+        ],
       },
     },
     element: (
@@ -230,7 +252,14 @@ export const projectRoutes = [
     path: routesThatRequireProjectId.connections,
     handle: {
       ...shellHandles.projectWithHeader,
-      page: { name: () => t('Connections'), filters: ['status'] },
+      page: {
+        name: () => t('Connections'),
+        filters: ['status'],
+        suggestions: () => [
+          t('Which connections need attention?'),
+          t('Fix my broken connections'),
+        ],
+      },
     },
     element: (
       <RoutePermissionGuard
