@@ -8,8 +8,7 @@ export const updateCompletionRate = createAction({
   name: 'updateCompletionRate',
   classification: 'WRITE',
   displayName: "Mettre à jour l'assiduité d'un apprenant",
-  description:
-    "Mettre à jour le taux d'avancement en % d'assiduité d'un apprenant pour un Dossier de formation donné.",
+  description: "Met à jour le taux d'assiduité d'un apprenant sur un dossier de formation.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,15 +19,20 @@ export const updateCompletionRate = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de formation',
       description:
-        'Sélectionner la propriété {externalId} du dossier de formation',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     completionRate: Property.Number({
-      displayName: "Taux d'avancement",
-      description: "Taux d'avancement en % compris entre 0% et 100%. Uniquement sous format d'un entier. Uniquement possible à l'état En formation et Sortie de formation",
+      displayName: "Taux d'assiduité",
+      description:
+        "Entier de 0 à 100 (%). Dossier en formation ou sorti uniquement.",
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'attendance', display: 'section', label: 'Assiduité', icon: 'sliders', props: ['completionRate'] },
+  ],
   async run(context) {
     const message = {
         completionRate: context.propsValue.completionRate,
