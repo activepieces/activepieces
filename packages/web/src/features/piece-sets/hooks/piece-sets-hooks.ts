@@ -181,6 +181,9 @@ export const pieceSetMutations = {
         ...meta,
       },
       onError: (error, { request }) => {
+        if (meta?.inlineError) {
+          return;
+        }
         if (!isNil(request.key) && api.isApError(error, ErrorCode.VALIDATION)) {
           toast.error(t('Piece set key already used'));
           return;
