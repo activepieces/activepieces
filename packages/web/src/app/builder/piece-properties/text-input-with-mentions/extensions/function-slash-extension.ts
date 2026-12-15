@@ -2,6 +2,7 @@ import { ApFunction } from '@activepieces/core-formula';
 import { isNil } from '@activepieces/core-utils';
 import { Editor, Extension } from '@tiptap/core';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import { JSONContent } from '@tiptap/react';
 
 import {
@@ -74,7 +75,7 @@ export function insertFunctionAtCursor({
   editor,
   fn,
 }: InsertFunctionAtCursorParams) {
-  const cursor = editor.state.selection.to;
+  const cursor = Selection.near(editor.state.selection.$to, -1).to;
   insertFunctionAtPos({ editor, fn, from: cursor, to: cursor });
 }
 
