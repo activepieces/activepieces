@@ -4941,7 +4941,6 @@
   "{count, plural, one {# required action} other {# required actions}}": "{count, plural, one {# required action} other {# required actions}}",
   "{pieces}. {requiredActions}.": "{pieces}. {requiredActions}.",
   "{count, plural, one {# piece} other {# pieces}} instead of {current}": "{count, plural, one {# piece} other {# pieces}} instead of {current}",
-  "Projects in this set can use every piece except the blocked ones.": "Projects in this set can use every piece except the blocked ones.",
   "Block a piece": "Block a piece",
   "No pieces in this set yet": "No pieces in this set yet",
   "Add the pieces projects in this set can use.": "Add the pieces projects in this set can use.",
@@ -4967,13 +4966,12 @@
   "Click a piece to choose which of its actions and triggers builders can use.": "Click a piece to choose which of its actions and triggers builders can use.",
   "Allow pieces": "Allow pieces",
   "Choose the pieces, actions and triggers that projects in this set can use.": "Choose the pieces, actions and triggers that projects in this set can use.",
-  "actionsCount": "{count, plural, one {# action} other {# actions}}",
-  "requiredActionsSummaryAll": "{count, plural, other {Every flow must use all # actions}}",
-  "requiredActionsSummaryAny": "{count, plural, other {Every flow must use at least one of # actions}}",
   "All pieces except {count} blocked": "All pieces except {count} blocked",
   "No pieces allowed": "No pieces allowed",
   "Builders in these projects see no pieces.": "Builders in these projects see no pieces.",
   "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}": "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}",
   "Failed to delete piece": "Failed to delete piece",
-  "Minimap": "Minimap"
+  "Minimap": "Minimap",
+  "Hide preview": "Hide preview",
+  "Show preview": "Show preview"
 }

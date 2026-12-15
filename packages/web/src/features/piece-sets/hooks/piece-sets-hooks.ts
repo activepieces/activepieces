@@ -185,7 +185,7 @@ export const pieceSetMutations = {
           return;
         }
         if (!isNil(request.key) && api.isApError(error, ErrorCode.VALIDATION)) {
-          toast.error(t('Piece set key already used'));
+          toast.error(t('Embed key already used'));
           return;
         }
         internalErrorToast({ error, title: t("Couldn't save changes") });
