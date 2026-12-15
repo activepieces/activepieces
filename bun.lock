@@ -3387,6 +3387,21 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/fleet": {
+      "name": "@activepieces/piece-fleet",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+        "undici": "7.30.1",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/flipando": {
       "name": "@activepieces/piece-flipando",
       "version": "0.1.8",
@@ -12144,6 +12159,8 @@
     "@activepieces/piece-firecrawl": ["@activepieces/piece-firecrawl@workspace:packages/pieces/community/firecrawl"],
 
     "@activepieces/piece-fireflies-ai": ["@activepieces/piece-fireflies-ai@workspace:packages/pieces/community/fireflies-ai"],
+
+    "@activepieces/piece-fleet": ["@activepieces/piece-fleet@workspace:packages/pieces/community/fleet"],
 
     "@activepieces/piece-flipando": ["@activepieces/piece-flipando@workspace:packages/pieces/community/flipando"],
 
