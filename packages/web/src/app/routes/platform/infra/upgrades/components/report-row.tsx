@@ -299,9 +299,7 @@ function SubjectText({ finding }: { finding: UpgradeFinding }) {
   }
   if (!isNil(subject.connectionId) && isNil(subject.pieceName)) {
     return (
-      <>
-        {t('Connection {connection}', { connection: subject.connectionId })}
-      </>
+      <>{t('Connection {connection}', { connection: subject.connectionId })}</>
     );
   }
   return <>{finding.detail}</>;
