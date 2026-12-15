@@ -1,5 +1,9 @@
 {
   "Cloud infrastructure provider for developers.": "Cloud infrastructuur provider voor ontwikkelaars.",
+  "Connect your DigitalOcean account using OAuth2.": "Verbind je DigitalOcean-account via OAuth2.",
+  "Generate a Personal Access Token from DigitalOcean Control Panel under API > Personal access tokens.": "Genereer een Personal Access Token vanuit het DigitalOcean Control Panel onder API > Personal access tokens.",
+  "Connection": "Koppeling",
+  "Personal Access Token": "Persoonlijke toegangstoken",
   "List All Domains": "Toon alle domeinen",
   "Create Domain": "Domein aanmaken",
   "Get Domain": "Domein verkrijgen",

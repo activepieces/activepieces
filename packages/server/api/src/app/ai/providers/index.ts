@@ -12,6 +12,7 @@ import { litellmProvider, openAICompatibleProvider } from './openai-compatible-g
 import { openAiCompatibleVendor } from './openai-compatible-vendor'
 import { openaiProvider } from './openai-provider'
 import { openRouterProvider } from './openrouter-provider'
+import { vercelGatewayProvider } from './vercel-gateway-provider'
 import { vertexProvider } from './vertex-provider'
 
 export const aiProviders: Record<AIProviderName, AIProviderStrategy<AIProviderAuthConfig, AIProviderConfig>> = {
@@ -35,6 +36,7 @@ export const aiProviders: Record<AIProviderName, AIProviderStrategy<AIProviderAu
     [AIProviderName.META]: openAiCompatibleVendor({ name: 'Meta', provider: AIProviderName.META }),
     [AIProviderName.NVIDIA]: openAiCompatibleVendor({ name: 'NVIDIA', provider: AIProviderName.NVIDIA }),
     [AIProviderName.COHERE]: cohereProvider,
+    [AIProviderName.VERCEL_GATEWAY]: vercelGatewayProvider,
     [AIProviderName.ACTIVEPIECES]: {
         ...openRouterProvider,
         name: 'Activepieces',

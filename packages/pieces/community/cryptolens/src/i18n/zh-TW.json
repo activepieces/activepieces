@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.",
+  "Access Token": "Access Token",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken",
   "Add Customer": "Add Customer",
   "Block Key": "Block Key",
@@ -87,6 +88,11 @@
   "HEAD": "黑色",
   "Request": "請求",
   "Data to send": "要傳送的資料",
+  "Customer Secret": "客戶密鑰",
+  "Customer Portal Link": "客戶入口連結",
+  "Result Code": "結果代碼",
+  "Message": "Message",
+  "License Keys": "授權金鑰",
   "New API Event": "New API Event",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)",
   "Event States": "Event States",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "Filter events for a specific product (optional)",
   "Filter events for a specific license key (requires Product ID)": "Filter events for a specific license key (requires Product ID)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum number of events to fetch per poll (default 100, max 1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum number of events to fetch per poll (default 100, max 1000)",
+  "Event ID": "Event ID",
+  "Caller IP": "呼叫端 IP",
+  "Time (Unix Seconds)": "時間（Unix 秒）",
+  "Event State": "事件狀態",
+  "Machine Code": "機器代碼",
+  "Friendly Name": "友善名稱",
+  "Floating Expires": "浮動過期",
+  "Data Object Int Value": "資料物件整數值",
+  "Data Object ID": "資料物件 ID"
 }

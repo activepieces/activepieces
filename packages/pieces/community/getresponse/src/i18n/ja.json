@@ -1,5 +1,10 @@
 {
   "Email marketing and automation platform for contacts, campaigns, and newsletters.": "連絡先、キャンペーン、ニュースレターのマーケティングおよび自動化プラットフォームをメールで送信します。",
+  "API Key": "API キー",
+  "Your GetResponse API key.": "GetResponse APIキーです。",
+  "Connect your GetResponse account using OAuth2.": "OAuth2を使用してGetResponseアカウントに接続します。",
+  "Authenticate using a GetResponse API key.\n\nTo get your API key:\n1. Sign in to your GetResponse account.\n2. Go to **Tools > Integrations and API > API**.\n3. Create or copy an API key.\n4. Paste it below.": "GetResponse APIキーを使用して認証します。\n\nAPIキーを取得するには:\n1. GetResponseアカウントにサインインします。\n2. **Tools > Integrations and API > API** に移動します。\n3. APIキーを作成またはコピーします。\n4. 下に貼り付けます。",
+  "Connection": "接続",
   "Create Contact": "連絡先を作成",
   "Create or Update Contact": "連絡先を作成または更新",
   "Find Contact": "連絡先を探す",

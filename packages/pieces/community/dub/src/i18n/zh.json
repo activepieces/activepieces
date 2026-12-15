@@ -1,5 +1,6 @@
 {
   "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.": "Dub是一个现代链接归属平台，用于创建、管理和分析短链氯化石蜡、跟踪转换和运行附属方案。",
+  "API Key": "API 密钥",
   "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n": "\n获取您的 Dub API 密钥：\n1. 前往 [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. 点击 **Create API Key**\n3. 为您的密钥命名并选择所需的范围\n4. 复制该密钥 — 它以 `dub_` 开头（例如 `dub_xxxxxxxxxxxxxxxx`）\n5. 粘贴到这里\n\n> **所需范围：** `links.read`、`links.write`、`webhooks.write`（用于触发器）\n",
   "Create Link": "创建链接",
   "Get Link": "Get Link",

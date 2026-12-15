@@ -1,5 +1,6 @@
 {
   "Track work, code, and ship software with Azure Boards, Repos, and Pipelines.": "Track work, code, and ship software with Azure Boards, Repos, and Pipelines.",
+  "Connection": "连接",
   "Organization URL": "Organization URL",
   "Personal Access Token": "Personal Access Token",
   "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)": "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)",

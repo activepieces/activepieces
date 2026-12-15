@@ -1,4 +1,5 @@
 {
+  "Connection": "Connexion",
   "Subdomain": "Sous-domaine",
   "API Key": "Clé API",
   "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").": "Votre sous-domaine ClickFunnels (par exemple, si votre URL est https://mycompany.myclickfunnels.com, entrez \"mycompany\").",
