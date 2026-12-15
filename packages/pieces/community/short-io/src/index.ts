@@ -42,7 +42,7 @@ export const shortIo = createPiece({
   auth: shortIoAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/short-io.png',
-  authors: ['aryel780'],
+  authors: ['aryel780', 'Talaljaber'],
   actions: [
     createCountryTargetingRuleAction,
     createShortLinkAction,
