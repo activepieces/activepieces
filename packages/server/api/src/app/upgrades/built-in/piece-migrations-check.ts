@@ -7,8 +7,8 @@ import {
     UpgradeFinding,
     UpgradeFindingLevel,
     UpgradePieceMoveGroup,
-    UpgradePieceMoveState,
     UpgradePieceMoves,
+    UpgradePieceMoveState,
     UpgradeReportItem,
     UpgradeReportItemStatus,
 } from '@activepieces/shared'
