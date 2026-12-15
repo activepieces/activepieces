@@ -4,7 +4,9 @@ import {
   TableV2SortKey,
   TableV2SortOrder,
 } from '@activepieces/shared';
+import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import {
+  CellContext,
   ColumnDef,
   ColumnSizingState,
   ColumnSort,
@@ -17,9 +19,11 @@ import { useMemo, useRef, useState } from 'react';
 import { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
 import { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
 
+import { tablesV2Hooks } from '../hooks/tables-v2-hooks';
 import { tablesV2UiHooks } from '../hooks/tables-v2-ui-hooks';
 import { tableV2FieldType } from '../lib/table-v2-field-type';
 import { GridRow, tableV2GridRows } from '../lib/table-v2-grid-rows';
+import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
 import { TableV2OptionBadge } from './table-v2-option-badge';
 import { TableV2OptionPicker } from './table-v2-option-picker';
@@ -31,7 +35,13 @@ function useColumnLayout({
   canEditTable: boolean;
   getIsColumnResizing: () => boolean;
 }) {
-  const fields = tablesV2UiHooks.useLoadedFields();
+  const queryClient = useQueryClient();
+  const tableExternalId = tablesV2UiHooks.useTableExternalId();
+  const { data: gridFields = NO_GRID_FIELDS } = tablesV2Hooks.useFields({
+    tableExternalId,
+    refetchOnMount: false,
+    select: (fields) => fields.map(toGridField),
+  });
   const [unwrappedFieldIds, fieldWidths, changeViewSettings] =
     tablesV2UiHooks.useTableViewStateContext((state) => [
       state.viewSettings.unwrappedFieldIds,
@@ -42,14 +52,16 @@ function useColumnLayout({
   const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
   const columns = useMemo(
     () =>
-      fields.map((field) =>
-        toColumn({
+      gridFields.map((field) =>
+        toGridColumn({
           field,
           wrap: !unwrappedFieldIds.includes(field.externalId),
           canEditTable,
+          queryClient,
+          tableExternalId,
         }),
       ),
-    [fields, unwrappedFieldIds, canEditTable],
+    [gridFields, unwrappedFieldIds, canEditTable, queryClient, tableExternalId],
   );
   const [draggedColumnWidths, setDraggedColumnWidths] =
     useState<ColumnSizingState | null>(null);
@@ -125,33 +137,34 @@ function findMovedFieldId({
   });
 }
 
-function toColumn({
+function toGridField({
+  externalId,
+  type,
+  name,
+  description,
+}: TableV2FieldResponse): GridField {
+  return { externalId, type, name, description };
+}
+
+function toGridColumn({
   field,
   wrap,
   canEditTable,
+  queryClient,
+  tableExternalId,
 }: {
-  field: TableV2FieldResponse;
+  field: GridField;
   wrap: boolean;
   canEditTable: boolean;
+  queryClient: QueryClient;
+  tableExternalId: string;
 }): ColumnDef<DataGridFeatures, GridRow> {
   return {
     id: field.externalId,
     accessorFn: (row) => row[field.externalId],
     header: field.name,
     ...(field.type === FieldType.STATIC_DROPDOWN && {
-      cell: ({ getValue }) => {
-        const value = getValue();
-        const option = field.options.find(
-          (candidate) => candidate.value === value,
-        );
-        return option ? (
-          <TableV2OptionBadge
-            value={option.value}
-            color={option.color}
-            className="align-top"
-          />
-        ) : null;
-      },
+      cell: TableV2OptionCell,
     }),
     meta: {
       ...toColumnMeta(field),
@@ -163,14 +176,59 @@ function toColumn({
         editor: TableV2OptionPicker,
       }),
       parseValue: (text) =>
-        tableV2GridRows.parseCellValueForGrid({ field, value: text }),
+        parsePastedText({
+          queryClient,
+          tableExternalId,
+          fieldExternalId: field.externalId,
+          text,
+        }),
     },
     minSize: FIELD_MIN_WIDTH,
     enableOrdering: canEditTable,
   };
 }
 
-function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
+function parsePastedText({
+  queryClient,
+  tableExternalId,
+  fieldExternalId,
+  text,
+}: {
+  queryClient: QueryClient;
+  tableExternalId: string;
+  fieldExternalId: string;
+  text: string;
+}): unknown {
+  const field = queryClient
+    .getQueryData<TableV2FieldResponse[]>(
+      tablesV2QueryKeys.fields({ tableExternalId }),
+    )
+    ?.find((candidate) => candidate.externalId === fieldExternalId);
+  return field
+    ? tableV2GridRows.parseCellValueForGrid({ field, value: text })
+    : null;
+}
+
+function TableV2OptionCell({
+  column,
+  getValue,
+}: CellContext<DataGridFeatures, GridRow, unknown>) {
+  const field = tablesV2UiHooks.useLoadedField(column.id);
+  const value = getValue();
+  const option =
+    field?.type === FieldType.STATIC_DROPDOWN
+      ? field.options.find((candidate) => candidate.value === value)
+      : undefined;
+  return option ? (
+    <TableV2OptionBadge
+      value={option.value}
+      color={option.color}
+      className="align-top"
+    />
+  ) : null;
+}
+
+function toColumnMeta(field: GridField): DataGridColumnMeta {
   switch (field.type) {
     case FieldType.NUMBER:
       return { label: field.name, variant: 'number' };
@@ -182,10 +240,7 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
       return {
         label: field.name,
         variant: 'select',
-        options: field.options.map((option) => ({
-          label: option.value,
-          value: option.value,
-        })),
+        options: [],
       };
     case FieldType.TEXT:
       return { label: field.name, variant: 'long-text' };
@@ -193,10 +248,16 @@ function toColumnMeta(field: TableV2FieldResponse): DataGridColumnMeta {
 }
 
 const FIELD_MIN_WIDTH = 160;
+const NO_GRID_FIELDS: GridField[] = [];
 const DRAG_END_EVENTS = ['mouseup', 'touchend', 'touchcancel'] as const;
 
 export const tableV2GridColumns = {
   useColumnLayout,
   findMovedFieldId,
-  toColumn,
+  toGridColumn,
 };
+
+type GridField = Pick<
+  TableV2FieldResponse,
+  'externalId' | 'type' | 'name' | 'description'
+>;
