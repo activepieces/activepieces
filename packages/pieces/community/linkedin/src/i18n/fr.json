@@ -57,7 +57,7 @@
   "New destination for the call-to-action button. Leave empty to keep the current one.": "Nouvelle destination du bouton d’appel à l’action. Laissez vide pour conserver celle actuelle.",
   "URN of the post to delete, for example urn:li:share:7212345678901234567.": "URN du post à supprimer, par exemple urn:li:share:7212345678901234567.",
   "Who will own the image. Defaults to the connected member.": "Qui sera propriétaire de l’image. Par défaut, le membre connecté.",
-  "Calls to /rest/ need LinkedIn-Version: 202511 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.": "Les appels à /rest/ nécessitent LinkedIn-Version: 202511 et X-Restli-Protocol-Version: 2.0.0. L’autorisation provient de votre connexion.",
+  "Calls to /rest/ need LinkedIn-Version: 202611 and X-Restli-Protocol-Version: 2.0.0. Authorization comes from your connection.": "Les appels à /rest/ nécessitent LinkedIn-Version: 202611 et X-Restli-Protocol-Version: 2.0.0. L’autorisation provient de votre connexion.",
   "Appended to the URL as ?key=value.": "Ajouté à l'URL sous la forme ?key=value.",
   "Enable for files like PDFs, images, etc.": "Activer pour les fichiers comme les PDFs, les images, etc.",
   "On a failed request, output the error instead of failing the step.": "En cas d'échec de la requête, renvoyer l'erreur au lieu de faire échouer l'étape.",
