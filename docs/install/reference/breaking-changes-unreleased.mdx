@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
+
+- **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
+- **Custom API Call** now sends the **Organization** you pick as the `orgId` header, as its description always said. It overrides an `orgId` you also typed in **Headers**.
+
+#### What you need to do
+
+- List Tickets steps or branches that check for an empty output: check that `data` is empty instead.
+- Custom API Call steps with both an Organization picked and an `orgId` header typed: keep only the one you want.
+
 #### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
 
 - **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
