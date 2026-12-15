@@ -1,5 +1,6 @@
 {
   "ValidatedMails validates email addresses in real time and returns status, score, and domain-level deliverability signals.": "ValidatedMails validates email addresses in real time and returns status, score, and domain-level deliverability signals.",
+  "API Key": "API Key",
   "Your ValidatedMails API key. You can find it in your ValidatedMails dashboard.": "Your ValidatedMails API key. You can find it in your ValidatedMails dashboard.",
   "Validate Email": "Validate Email",
   "Custom API Call": "Custom API Call",

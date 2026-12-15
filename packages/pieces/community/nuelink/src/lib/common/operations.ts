@@ -91,7 +91,7 @@ async function update({ apiKey, brandId, postId, props }: { apiKey: string; bran
     throw new Error('Scheduled Time is only used when New Publish Mode is Schedule. Clear it or switch the mode to Schedule.');
   }
   if (queuePosition !== undefined && publishMode !== undefined && publishMode !== 'QUEUE') {
-    throw new Error('Queue Position only works on its own or with New Publish Mode = Add to Queue.');
+    throw new Error('Queue Position only works on its own or with New Publish Mode = Queue.');
   }
   const scheduledAt = publishMode === 'SCHEDULE' ? (await nuelinkTime.scheduleForBrand({ apiKey, brandId, value: props['scheduledAt'], label: 'Scheduled Time' })).local : undefined;
   return nuelinkClient.request({

@@ -1,5 +1,6 @@
 {
   "GuideLite is a platform that helps organizations build and utilize AI assistants": "Guide是帮助组织建立和使用 AI 助手的平台",
+  "Guidelite API Key": "GuideLite API 密钥",
   "\nTo get your API key:\n1. Sign in to your GuideLite dashboard\n2. Click on your account in the left panel\n3. Select \"Profile\" from the dropdown menu\n4. Navigate to the API Keys tab and click \"Generate API Key\"\n5. Copy your unique API key (you won't be able to view it again unless you delete and create a new one)\n\nFor more information, visit: https://docs.guidelite.ai/reference/quickstart\n": "\n获取你的 API 密钥：\n1. 登录到你的 GuideLite 仪表板\n2. 点击左侧面板中的你的账户\n3. 从下拉菜单中选择“Profile”\n4. 进入 API Keys 选项卡并点击“Generate API Key”\n5. 复制你唯一的 API 密钥（除非你删除并创建新的密钥，否则你将无法再次查看它）\n\n更多信息请访问：https://docs.guidelite.ai/reference/quickstart\n",
   "Send a Prompt": "发送提示",
   "Custom API Call": "自定义 API 呼叫",

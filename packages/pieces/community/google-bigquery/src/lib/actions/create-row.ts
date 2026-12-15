@@ -20,9 +20,8 @@ interface InsertResponse {
 }
 
 function fieldToProperty(field: BQField) {
-  const description = `Type: ${field.type}${
-    field.mode ? ` · Mode: ${field.mode}` : ''
-  }`;
+  const description =
+    field.mode === 'REPEATED' ? `${field.type}, repeated` : field.type;
   return Property.ShortText({
     displayName: field.name,
     description,
@@ -43,14 +42,22 @@ export const createRowAction = createAction({
       'Streams one new row into a BigQuery table via the streaming insert API, with each column supplied as a separate value (loaded from the live table schema; empty values are dropped rather than written as nulls). Choose this when an agent has a single record to append and knows the target project, dataset, and table. Not idempotent: each call appends another row, so repeating it duplicates the record.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'file',
+      props: ['project_id', 'dataset_id', 'table_id'],
+    },
+  ],
   props: {
     project_id: projectIdProp,
     dataset_id: datasetIdProp,
     table_id: tableIdProp,
     values: Property.DynamicProperties({
       displayName: 'Row Values',
-      description:
-        'Enter a value for each column. Fields are loaded from the table schema.',
+      description: 'One field per column of the selected table.',
       required: true,
       auth: bigQueryAuth,
       refreshers: ['project_id', 'dataset_id', 'table_id'],

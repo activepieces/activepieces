@@ -1,4 +1,5 @@
 {
+  "Chatsistant API Key": "Chatsistant API 密钥",
   "\nTo get your API Key:\n\n1. Go to [Chatsistant platform](https://app.chatsistant.com/)\n2. Sign up or log in to your account\n3. Click on the \"Account\" menu in the navigation bar\n4. Navigate to the \"API Keys\" section\n5. Click \"Generate new key\"\n6. Enter a description for your key and click \"Generate\"\n7. Copy and save your API key securely\n": "\n获取你的 API Key：\n\n1. 前往 [Chatsistant platform](https://app.chatsistant.com/)\n2. 注册或登录你的账户\n3. 在导航栏中点击“Account”菜单\n4. 进入“API Keys”部分\n5. 点击“Generate new key”\n6. 为你的密钥输入描述，然后点击“Generate”\n7. 复制并安全保存你的 API key\n",
   "Send Message": "发送消息",
   "Custom API Call": "自定义 API 呼叫",

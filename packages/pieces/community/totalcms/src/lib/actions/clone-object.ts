@@ -18,9 +18,13 @@ export const cloneObjectAction = createAction({
   },
   props: {
     collection: totalcmsProps.collection(),
-    object_id: totalcmsProps.object({ description: 'The object to copy.' }),
+    object_id: totalcmsProps.object(),
     new_id: totalcmsOperations.newIdProp(),
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Object to Copy', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'copy', display: 'section', label: 'Copy', icon: 'file', props: ['new_id'] },
+  ],
   outputSchema: totalcmsOutputSchemas.object,
   async run(context) {
     return totalcmsOperations.cloneObject({

@@ -44,36 +44,45 @@ export const importDataAction = createAction({
   classification: 'WRITE',
   displayName: 'Import Data',
   description:
-    'Imports a batch of rows into a BigQuery table. Accepts a JSON array or newline-delimited JSON (NDJSON). Large datasets are automatically split into chunks.',
+    'Imports a JSON array of rows into a BigQuery table, in chunks of 500.',
   audience: 'both',
   aiMetadata: {
     description:
       'Bulk-imports rows into a BigQuery table via streaming inserts, accepting either a JSON array of objects or a newline-delimited JSON (NDJSON) string and automatically splitting large datasets into chunks. Choose this for ingesting a large or variably-formatted dataset in one step; optional flags control whether the batch fails on bad rows or skips invalid rows / unknown fields. Not idempotent: each call appends the rows again, duplicating data if re-run.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'file',
+      props: ['project_id', 'dataset_id', 'table_id'],
+    },
+  ],
   props: {
     project_id: projectIdProp,
     dataset_id: datasetIdProp,
     table_id: tableIdProp,
     data: Property.Json({
       displayName: 'Data',
-      description:
-        'The data to import. Provide a JSON array of objects (`[{...}, {...}]`) or a newline-delimited JSON string where each line is one row object.',
+      description: 'JSON array of rows, e.g. [{"name": "Alice", "age": 30}]',
       required: true,
     }),
     skip_invalid_rows: Property.Checkbox({
       displayName: 'Skip Invalid Rows',
-      description:
-        'Continue importing valid rows even if some rows fail validation. Default: off (fail entire batch).',
+      description: 'Insert the valid rows even when some rows are rejected.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
     ignore_unknown_values: Property.Checkbox({
       displayName: 'Ignore Unknown Fields',
       description:
-        'Silently drop fields not present in the table schema. Default: off (fail on unknown fields).',
+        'Drop fields that are not table columns instead of rejecting the row.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
   async run(context) {

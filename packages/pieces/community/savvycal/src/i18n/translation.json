@@ -1,5 +1,10 @@
 {
   "Scheduling tool that lets invitees overlay their calendar when picking a time.": "Scheduling tool that lets invitees overlay their calendar when picking a time.",
+  "Personal Access Token": "Personal Access Token",
+  "Your SavvyCal Personal Access Token (Private Key).": "Your SavvyCal Personal Access Token (Private Key).",
+  "Connect your SavvyCal account using OAuth2.": "Connect your SavvyCal account using OAuth2.",
+  "To get your SavvyCal API token:\n1. Log in to your SavvyCal account at https://savvycal.com\n2. Go to **Settings > Developers**\n3. Under **Personal Tokens**, click **Create a token**\n4. Give it a name, then click the **...** menu next to it to view the token\n5. Copy the **Private Key** (starts with `pt_secret_`) — not the Public Key\n\n**Note:** Keep this token secret — it gives full access to your SavvyCal account.": "To get your SavvyCal API token:\n1. Log in to your SavvyCal account at https://savvycal.com\n2. Go to **Settings > Developers**\n3. Under **Personal Tokens**, click **Create a token**\n4. Give it a name, then click the **...** menu next to it to view the token\n5. Copy the **Private Key** (starts with `pt_secret_`) — not the Public Key\n\n**Note:** Keep this token secret — it gives full access to your SavvyCal account.",
+  "Connection": "Connection",
   "Create Event": "Create Event",
   "Cancel Event": "Cancel Event",
   "Get Event": "Get Event",

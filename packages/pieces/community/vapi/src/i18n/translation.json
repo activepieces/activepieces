@@ -1,5 +1,6 @@
 {
   "AI voice agent platform. Create outbound calls, manage assistants, and retrieve call details.": "AI voice agent platform. Create outbound calls, manage assistants, and retrieve call details.",
+  "API Key": "API Key",
   "\n  To obtain your Vapi API key:\n\n  1. Log in to your [Vapi Dashboard](https://dashboard.vapi.ai).\n  2. Navigate to **Organization Settings** → **API Keys**.\n  3. Copy your Private API key.\n  ": "\n  To obtain your Vapi API key:\n\n  1. Log in to your [Vapi Dashboard](https://dashboard.vapi.ai).\n  2. Navigate to **Organization Settings** → **API Keys**.\n  3. Copy your Private API key.\n  ",
   "Create Call": "Create Call",
   "Get Call": "Get Call",

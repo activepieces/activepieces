@@ -1,5 +1,6 @@
 {
   "Video conferencing platform for businesses and professionals": "Video conferencing platform for businesses and professionals",
+  "API Key": "API Key",
   "Create Session": "Create Session",
   "Create Event": "Create Event",
   "Publish Event": "Publish Event",
@@ -30,6 +31,8 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "Weekly team sync": "Weekly team sync",
+  "Product launch webinar": "Product launch webinar",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",
@@ -69,5 +72,7 @@
   "Permission": "Permission",
   "Whose items fire this trigger.": "Whose items fire this trigger.",
   "Personal": "Personal",
-  "Organization": "Organization"
+  "Organization": "Organization",
+  "Only yours": "Only yours",
+  "Your whole org": "Your whole org"
 }

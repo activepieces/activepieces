@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Okta Domain": "Okta Domain",
   "API Token": "API Token",
   "Your Okta organization domain (e.g., https://dev-12345.okta.com or dev-12345.okta.com)": "Your Okta organization domain (e.g., https://dev-12345.okta.com or dev-12345.okta.com)",
