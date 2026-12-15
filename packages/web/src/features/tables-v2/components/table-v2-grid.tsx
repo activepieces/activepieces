@@ -32,7 +32,7 @@ import { tableV2NewRecordFields } from '../lib/table-v2-new-record-fields';
 
 import { TableV2DeleteFieldDialog } from './table-v2-delete-field-dialog';
 import { tableV2GridColumns } from './table-v2-grid-columns';
-import { TableV2NewRecordSheet } from './table-v2-new-record-sheet';
+import { TableV2NewRecordSheet } from './table-v2-record-sheet';
 import {
   TableV2NoFieldsState,
   TableV2NoMatchingRecordsState,
