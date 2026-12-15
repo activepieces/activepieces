@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { taskadeAuth } from '../auth';
 import { taskadeAiProps } from '../common/ai-props';
 import { taskadeApi } from '../common/client';
@@ -11,7 +11,7 @@ export const createProjectAction = createAction({
 	auth: taskadeAuth,
 	name: 'create_project',
 	displayName: 'Create Project',
-	description: 'Creates a project in a workspace or folder, optionally with tasks written as a Markdown list.',
+	description: 'Creates a project in a workspace or folder, optionally with tasks.',
 	classification: 'WRITE',
 	audience: 'both',
 	aiMetadata: {
@@ -19,15 +19,23 @@ export const createProjectAction = createAction({
 			'Creates a new Taskade project in a workspace or folder (a workspace ID uses its home folder) with the given title, and optional Markdown content where each "- item" line becomes a task. Returns the new project ID and link. Not idempotent: each call creates another project.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'project', display: 'section', label: 'Project', icon: 'file', props: ['title', 'contentNote', 'content'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId(),
+		contentNote: Property.MarkDown({
+			value: 'Content is Markdown. Each line that starts with a dash (-) becomes a task; indent two spaces for a subtask.',
+			variant: MarkdownVariant.INFO,
+		}),
 		title: Property.ShortText({
 			displayName: 'Project Title',
 			required: true,
 		}),
 		content: Property.LongText({
-			displayName: 'Content (Markdown)',
-			description: 'Optional. Each line starting with "- " becomes a task; indent with two spaces for subtasks.',
+			displayName: 'Content',
+			description: 'Starting tasks for the project.',
 			required: false,
 		}),
 	},

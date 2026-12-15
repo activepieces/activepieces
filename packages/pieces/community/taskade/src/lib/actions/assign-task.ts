@@ -19,12 +19,16 @@ export const assignTaskAction = createAction({
 			'Assigns one or more project members (by handle, from List Project Members) to a Taskade task; Taskade notifies them. Returns the task and its full assignee list. Assigning someone already assigned changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'assignees', display: 'section', label: 'Assignees', icon: 'users', props: ['handles'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),
 		handles: Property.Array({
 			displayName: 'Member Handles',
-			description: 'Handles of project members, without @. Get them from List Project Members.',
+			description: 'Handles without @, from List Project Members.',
 			required: true,
 		}),
 	},
