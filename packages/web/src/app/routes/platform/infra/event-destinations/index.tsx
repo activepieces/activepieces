@@ -49,7 +49,7 @@ const EventDestinationsPage = () => {
   const {
     data: liveDestinations,
     isLoading,
-    isError,
+    isLoadingError: isError,
   } = eventDestinationsCollectionUtils.useAll(isEnabled);
   const isSample = !isEnabled;
   const destinations = isSample

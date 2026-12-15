@@ -541,6 +541,25 @@ describe('Enterprise User API', () => {
             expect(response?.statusCode).toBe(StatusCodes.NO_CONTENT)
         })
 
+        it('Blocks an admin from deleting themselves', async () => {
+            const { mockPlatform } = await mockAndSaveBasicSetup()
+            const { mockUser: mockAdmin } = await mockBasicUser({
+                user: { platformId: mockPlatform.id, platformRole: PlatformRole.ADMIN, status: UserStatus.ACTIVE },
+            })
+            const token = await generateMockToken({ id: mockAdmin.id, type: PrincipalType.USER, platform: { id: mockPlatform.id } })
+
+            const response = await app?.inject({
+                method: 'DELETE',
+                url: `/api/v1/users/${mockAdmin.id}`,
+                headers: { authorization: `Bearer ${token}` },
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.FORBIDDEN)
+            expect(response?.json().code).toBe('AUTHORIZATION')
+            const admin = await databaseConnection().getRepository('user').findOneByOrFail({ id: mockAdmin.id })
+            expect(admin.platformId).toBe(mockPlatform.id)
+        })
+
     })
 })
 

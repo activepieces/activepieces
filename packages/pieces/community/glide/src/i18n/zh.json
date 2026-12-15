@@ -1,5 +1,6 @@
 {
   "Manage Glide Big Tables and rows with Glide’s API.": "使用 Glide API 管理Glive 大表格和行。",
+  "Secret Token": "密钥令牌",
   "\nTo get your token:\n1. Open Glide and go to the **Data** editor.\n2. Open a Big Table and click **Show API**.\n3. Copy the **secret token** shown in the API details.\n4. Paste it below.\n\nThis piece uses Glide's Big Tables API, so the available actions work with Big Tables only.": "\n要获取你的 token：\n1. 打开 Glide 并进入 **Data** 编辑器。\n2. 打开一个 Big Table，然后点击 **Show API**。\n3. 复制 API 详情中显示的 **secret token**。\n4. 将其粘贴到下方。\n\n此 piece 使用 Glide 的 Big Tables API，因此可用操作仅适用于 Big Tables。",
   "Add Rows": "添加行",
   "Get Rows": "Get Rows",
@@ -24,8 +25,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select the Glide Big Table to use.": "选择要使用的 Glive 大数据表。",
   "Provide an array of JSON objects where each object matches the Glide table columns.": "提供一个 JSON 对象数组，每个对象与 Glide 表列匹配。",

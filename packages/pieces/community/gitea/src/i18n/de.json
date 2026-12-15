@@ -1,5 +1,6 @@
 {
   "Self-hosted Git service": "Selbstgehosteter Git-Service",
+  "Connection": "Verbindung",
   "Base URL": "Basis-URL",
   "Enter your Gitea instance URL (e.g., https://gitea.com)": "Gib deine Gitea Instanz URL ein (z.B. https://gitea.com)",
   "To connect Gitea, create an OAuth2 application in your Gitea instance: **Settings → Applications → Manage OAuth2 Applications → Create Application**. Set the redirect URI to the one provided by Activepieces, then copy the Client ID and Client Secret here.": "Um Gitea zu verbinden, erstellen Sie eine OAuth2-Anwendung in Ihrer Gitea-Instanz: **Einstellungen → Anwendungen → OAuth2-Anwendungen verwalten → Anwendung erstellen**. Setzen Sie die Umleitung der URI auf die von Activepieces bereitgestellte und kopieren Sie dann die Client-ID und Client-Secret hierher.",
@@ -25,8 +26,8 @@
   "Query Parameters": "Abfrageparameter",
   "Body Type": "Körpertyp",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "The index of the issue or pull request.": "Der Index des Issue- oder Pull-Requests.",
   "The name of the repository.": "Der Name des Projektarchivs.",

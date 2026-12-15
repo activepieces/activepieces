@@ -1,5 +1,6 @@
 {
   "Create and manage bills and collections with Billplz API": "Erstellen und verwalten von Rechnungen und Sammlungen mit der Billplz API",
+  "API Secret Key": "API-Geheimschlüssel",
   "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.": "Geben Sie Ihren Billplz API Geheimschlüssel ein. Sie finden diesen in Ihren Billplz Kontoeinstellungen.",
   "Create Bill": "Rechnung erstellen",
   "Get Bill": "Rechnung erhalten",

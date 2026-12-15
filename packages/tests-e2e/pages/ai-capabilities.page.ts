@@ -66,8 +66,45 @@ export class AiCapabilitiesPage extends BasePage {
     await this.webSearchCard().hover();
     await this.webSearchCard().getByTestId('ai-capability-reset').click();
     const deleted = this.page.waitForResponse((response) => response.request().method() === 'DELETE' && new URL(response.url()).pathname.startsWith('/api/v1/ai-tools/'));
-    await this.page.getByRole('button', { name: 'Remove' }).click();
+    await this.page.getByRole('button', { name: 'Reset', exact: true }).click();
     expect((await deleted).ok()).toBe(true);
+  }
+
+  embeddingsCard(): Locator {
+    return this.page.getByTestId('ai-capability-card-embeddings');
+  }
+
+  embeddingsStatus(): Locator {
+    return this.embeddingsCard().getByTestId('ai-capability-status');
+  }
+
+  embeddingsDialog(): Locator {
+    return this.page.getByRole('dialog', { name: 'Embeddings' });
+  }
+
+  embeddingsError(): Locator {
+    return this.embeddingsDialog().getByTestId('ai-capability-error');
+  }
+
+  async openEmbeddings(): Promise<void> {
+    await this.embeddingsCard().getByTestId('ai-capability-open').click();
+    await expect(this.embeddingsDialog()).toBeVisible();
+  }
+
+  async chooseEmbeddingSource(name: string): Promise<void> {
+    await this.embeddingsDialog().getByTestId('ai-capability-source').click();
+    await this.page.getByRole('option', { name }).click();
+  }
+
+  async chooseEmbeddingModel(modelId: string): Promise<void> {
+    await this.embeddingsDialog().getByTestId('ai-capability-model').click();
+    await this.page.getByRole('option', { name: modelId }).click();
+  }
+
+  async saveEmbeddings(): Promise<Response> {
+    const saved = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/api/v1/ai-tools'));
+    await this.embeddingsDialog().getByTestId('ai-capability-submit').click();
+    return saved;
   }
 
   countAiToolWrites(): () => number {

@@ -1,4 +1,5 @@
 {
+  "API Key": "Chave de API",
   "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ": "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ",
   "Create Text-to-Sound": "Criar texto-para-som",
   "Create Text-to-Speech": "Criar texto-para-voz",
@@ -32,8 +33,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar Erro como Saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "A clear, descriptive explanation of the desired audio effect. Concise prompts yield more accurate results.": "Uma explicação clara e descritiva do efeito de áudio desejado. Prompts concisos produzem resultados mais precisos.",
   "The desired length of the audio in seconds (max 10). Defaults to 8 if not set.": "O comprimento desejado do áudio em segundos (máximo 10). O padrão é 8, se não for definido.",

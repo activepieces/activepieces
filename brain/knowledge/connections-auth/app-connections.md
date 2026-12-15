@@ -21,6 +21,7 @@ Encrypted credential records (OAuth2 tokens, API keys, basic/custom auth, OIDC p
 `POST /v1/app-connections` (upsert, validates via worker EXECUTE_VALIDATION), `POST /:id` (update meta), `GET` (filters; `displayName` is a case-insensitive substring match), `GET /:id`, `POST /:id/revalidate` (the Recheck button), `GET /owners`, `POST /replace`, `DELETE /:id`, `POST /oauth2/authorization-url` (optional scope subset).
 
 ### Gotchas
+- **A connection moves to ERROR only through `saveConnectionStatus` in `app-connection.handler.ts`, which sends the `connection.failed` application event on the change to ERROR.** Platform admins stream it to an event destination to get alerted, since a connection in ERROR makes every trigger on it fail with no run to show for it. Any new place that sets a connection to ERROR must go through it, or the alert goes quiet (GIT-1645).
 - Deleting a PLATFORM-scope connection via the project route is rejected `403` — delete those via platform admin `DELETE /v1/global-connections/:id`.
 - Replace: platform/global connections can be the source, but `deleteSourceConnection` on a platform source → `403`; deleting a project source while a published version still references it → `409`. Draft versions always updated; published only when requested.
 - Deleting a connection does NOT cascade to flows; they fail at runtime with a validation error.

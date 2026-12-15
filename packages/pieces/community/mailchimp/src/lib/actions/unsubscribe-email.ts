@@ -1,9 +1,9 @@
+import { mailchimpOutputSchemas } from '../common/output-schemas';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { mailchimpApi, MailchimpApiError } from '../common/client';
 import { mailchimpCommon } from '../common';
 import { mailchimpAuth } from '../..';
-import mailchimp from '@mailchimp/mailchimp_marketing';
-import { MailchimpClient } from '../common/types';
 
 export const unsubscribeEmail = createAction({
   auth: mailchimpAuth,
@@ -11,8 +11,9 @@ export const unsubscribeEmail = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Unsubscribe Email',
   description: 'Unsubscribe an email address from an audience',
-  audience: 'both',
-  aiMetadata: { description: 'Sets an email address to unsubscribed status within an audience (list) via a batch upsert; with "update existing" on, it changes an existing member, otherwise it can add the address as unsubscribed. Use to opt a contact out of a specific audience. Idempotent: repeating converges to the same unsubscribed state.', idempotent: true },
+  audience: 'human',
+  aiMetadata: { description: 'Sets an email address to unsubscribed in one audience (list) through a batch upsert. An existing member is updated to unsubscribed (unless Update Existing is off, then it is left unchanged); an address not yet in the audience is added as unsubscribed. Fails if Mailchimp rejects the address. Use to opt a contact out of a specific audience. Idempotent: repeating converges to the same unsubscribed state.', idempotent: true },
+  outputSchema: mailchimpOutputSchemas['unsubscribeEmail'],
   propertyGroups: [
     {
       key: 'subscriber',
@@ -39,7 +40,7 @@ export const unsubscribeEmail = createAction({
     }),
     update_existing: Property.Checkbox({
       displayName: 'Update Existing',
-      description: "Off leaves an existing subscriber's status unchanged.",
+      description: 'Unsubscribe the address when it is already in the audience. When off, existing members are left unchanged.',
       required: false,
       defaultValue: true,
     }),
@@ -59,53 +60,57 @@ export const unsubscribeEmail = createAction({
     }),
   },
   async run(context) {
-    const accessToken = getAccessTokenOrThrow(context.auth);
-    const server = await mailchimpCommon.getMailChimpServerPrefix(accessToken);
-    
-    const client = mailchimp as unknown as MailchimpClient;
-    client.setConfig({
-      accessToken: accessToken,
-      server: server,
-    });
-
-    try {
-      const batchData = {
-        members: [
-          {
-            email_address: context.propsValue.email_address,
-            status: 'unsubscribed',
-          },
-        ],
+    const listId = mailchimpApi.requireText({ value: context.propsValue.list_id, label: 'Audience' });
+    const email = mailchimpApi.requireText({ value: context.propsValue.email_address, label: 'Email Address' });
+    const client = mailchimpApi.createClient({ accessToken: context.auth.access_token });
+    const updateExisting = context.propsValue.update_existing === true;
+    const result = await client.request<BatchResult>({
+      method: HttpMethod.POST,
+      path: `/lists/${encodeURIComponent(listId)}`,
+      queryParams: {
+        skip_merge_validation: context.propsValue.skip_merge_validation ? true : undefined,
+        skip_duplicate_check: context.propsValue.skip_duplicate_check ? true : undefined,
+      },
+      body: {
+        members: [{ email_address: email, status: 'unsubscribed' }],
         update_existing: context.propsValue.update_existing,
-      };
-
-      const queryParams: any = {};
-      if (context.propsValue.skip_merge_validation) {
-        queryParams.skip_merge_validation = true;
-      }
-      if (context.propsValue.skip_duplicate_check) {
-        queryParams.skip_duplicate_check = true;
-      }
-
-      const result = await client.lists.batchListMembers(
-        context.propsValue.list_id!,
-        batchData,
-        queryParams
-      );
-
-      return {
-        success: true,
-        message: `Email ${context.propsValue.email_address} has been unsubscribed`,
-        new_members: result.new_members,
-        updated_members: result.updated_members,
-        errors: result.errors,
-        total_created: result.total_created,
-        total_updated: result.total_updated,
-        error_count: result.error_count,
-        _links: result._links,
-      };
-    } catch (error: any) {
-      throw new Error(`Failed to unsubscribe email: ${error.message || JSON.stringify(error)}`);
+      },
+      operation: 'unsubscribe email',
+    });
+    const allErrors = result.errors ?? [];
+    const blocking = updateExisting ? allErrors : allErrors.filter((item) => item.error_code !== 'ERROR_CONTACT_EXISTS');
+    if (blocking.length > 0) {
+      const detail = blocking
+        .map((item) => [item.email_address, item.error_code, item.error].filter((part) => typeof part === 'string' && part.length > 0).join(': '))
+        .join('; ');
+      throw new MailchimpApiError({
+        message: `Mailchimp did not unsubscribe ${email}: ${detail}`,
+        status: 400,
+        responseBody: { errors: blocking },
+      });
     }
+    return {
+      success: true,
+      message: allErrors.length > blocking.length
+        ? `Email ${email} is already in the audience and was left unchanged (Update Existing is off)`
+        : `Email ${email} has been unsubscribed`,
+      new_members: result.new_members ?? [],
+      updated_members: result.updated_members ?? [],
+      errors: allErrors,
+      total_created: result.total_created ?? 0,
+      total_updated: result.total_updated ?? 0,
+      error_count: result.error_count ?? 0,
+      _links: result._links ?? [],
+    };
   },
 });
+
+type BatchResult = {
+  new_members?: { id: string; email_address: string; status: string }[];
+  updated_members?: { id: string; email_address: string; status: string }[];
+  errors?: { email_address?: string; error?: string; error_code?: string }[];
+  total_created?: number;
+  total_updated?: number;
+  error_count?: number;
+  _links?: unknown[];
+};

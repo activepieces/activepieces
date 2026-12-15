@@ -21,7 +21,7 @@ export function stepResultFrom({ prompt, uiParts, timestamp, tools, structuredOu
         prompt,
         steps: [...steps, { type: ContentBlockType.MARKDOWN, markdown: failure }],
         status: AgentTaskStatus.FAILED,
-        ...(structuredOutput === undefined ? {} : { structuredOutput }),
+        ...(structuredOutput === undefined ? { failure } : { structuredOutput }),
     }
 }
 

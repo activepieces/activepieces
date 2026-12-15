@@ -16,6 +16,8 @@ import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
+import { ActionReceiptCard } from './action-receipt-card';
+import { cardMeta } from './chat-ui/card-meta';
 import { ChatStatusText } from './chat-ui/chat-status';
 import {
   StatusCard,
@@ -50,18 +52,39 @@ export function CardSkeleton({
       <StatusCardTile kind="bits" icon={isImage ? ImageIcon : Zap} />
     );
 
+  if (phase === 'failed' && !isImage) {
+    const title = isObject(part.input) ? part.input.title : undefined;
+    return (
+      <div role="status">
+        <ActionReceiptCard
+          receipt={{
+            toolCallId: part.toolCallId,
+            actionDisplayName: typeof title === 'string' ? title : '',
+            pieceName: pieceName ?? '',
+            status: 'failed',
+            output: undefined,
+            errorMessage:
+              part.state === 'output-error' ? part.errorText : undefined,
+            timestamp: '',
+          }}
+        />
+      </div>
+    );
+  }
+
   if (phase === 'failed') {
     return (
       <div role="status">
-        <StatusCard className={cn(isImage && IMAGE_MAX_WIDTH)}>
+        <StatusCard className={IMAGE_MAX_WIDTH}>
           <StatusCardHeader
             tile={tile}
-            title={
-              isImage
-                ? t("Couldn't generate the image")
-                : t("This step didn't complete")
-            }
-            meta={summary?.displayName}
+            title={t("Couldn't generate the image")}
+            meta={cardMeta.join([
+              summary?.displayName,
+              cardMeta.reason(
+                part.state === 'output-error' ? part.errorText : undefined,
+              ),
+            ])}
             trailing={<ChatStatusText status={ChatStatus.FAILED} />}
           />
         </StatusCard>
@@ -69,10 +92,13 @@ export function CardSkeleton({
     );
   }
 
-  const title = description ?? labelForCard({ cardKind, part });
-  const meta = joinMeta([
+  const title =
+    chatPartUtils.extractToolTitles(part).activeTitle ??
+    description ??
+    labelForCard({ cardKind, part });
+  const meta = cardMeta.join([
     summary?.displayName,
-    isLong ? t('Still working…') : undefined,
+    isLong && t('Still working…'),
   ]);
   const trailing = <ChatStatusText status={ChatStatus.WORKING} />;
 
@@ -146,11 +172,6 @@ function labelForCard({
   if (activeTitle) return activeTitle;
   if (cardKind === 'image') return t('Generating image…');
   return chatUtils.formatToolActionName({ part });
-}
-
-function joinMeta(values: Array<string | undefined>): string | undefined {
-  const parts = values.filter((value): value is string => Boolean(value));
-  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 const REVEAL_DELAY_MS = 250;

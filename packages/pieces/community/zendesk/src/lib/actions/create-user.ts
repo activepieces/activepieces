@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import {
   HttpMethod,
   httpClient,
@@ -26,22 +26,35 @@ export const createUserAction = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name of the user',
+      placeholder: 'Jane Doe',
       required: true,
+      width: 'half',
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'The primary email address of the user',
+      placeholder: 'jane@example.com',
       required: false,
+      width: 'half',
+    }),
+    phone: Property.ShortText({
+      displayName: 'Phone',
+      placeholder: '+15551234567',
+      required: false,
+      width: 'half',
+    }),
+    alias: Property.ShortText({
+      displayName: 'Alias',
+      description: 'Shown to customers.',
+      required: false,
+      width: 'half',
     }),
     role: Property.StaticDropdown({
       displayName: 'Role',
-      description:
-        'The role of the user. Defaults to "end-user" if not specified.',
+      description: 'Empty: End User, or Agent if a Custom Role is set.',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select role (optional)',
+        placeholder: 'Select role',
         options: [
           { label: 'End User', value: 'end-user' },
           { label: 'Agent', value: 'agent' },
@@ -50,109 +63,14 @@ export const createUserAction = createAction({
       },
     }),
     custom_role_id: customRoleIdDropdown,
-    organization_id: organizationIdDropdown,
-    organization_name: Property.ShortText({
-      displayName: 'Organization Name',
-      description:
-        'Create and associate user with a new organization by name (alternative to Organization ID)',
-      required: false,
-    }),
-    phone: Property.ShortText({
-      displayName: 'Phone',
-      description: 'The phone number of the user',
-      required: false,
-    }),
-    alias: Property.ShortText({
-      displayName: 'Alias',
-      description: 'An alias displayed to end users',
-      required: false,
-    }),
-    details: Property.LongText({
-      displayName: 'Details',
-      description: 'Additional details about the user',
-      required: false,
-    }),
-    notes: Property.LongText({
-      displayName: 'Notes',
-      description: 'Internal notes about the user',
-      required: false,
-    }),
-    external_id: Property.ShortText({
-      displayName: 'External ID',
-      description:
-        'A unique external ID for the user (useful for integrations)',
-      required: false,
-    }),
-    time_zone: Property.ShortText({
-      displayName: 'Time Zone',
-      description: 'The time zone of the user (e.g., "America/New_York")',
-      required: false,
-    }),
-    locale: Property.ShortText({
-      displayName: 'Locale',
-      description: 'The locale of the user (e.g., "en-US")',
-      required: false,
-    }),
-    verified: Property.Checkbox({
-      displayName: 'Verified',
-      description: 'Whether the user is verified',
-      required: false,
-    }),
-    active: Property.Checkbox({
-      displayName: 'Active',
-      description: 'Whether the user is active. Defaults to true.',
-      required: false,
-    }),
-    shared: Property.Checkbox({
-      displayName: 'Shared',
-      description:
-        'Whether the user is shared from a different Zendesk Support instance',
-      required: false,
-    }),
-    shared_agent: Property.Checkbox({
-      displayName: 'Shared Agent',
-      description:
-        'Whether the user is a shared agent from a different Zendesk Support instance',
-      required: false,
-    }),
-    moderator: Property.Checkbox({
-      displayName: 'Moderator',
-      description: 'Whether the user has forum moderation capabilities',
-      required: false,
-    }),
-    suspended: Property.Checkbox({
-      displayName: 'Suspended',
-      description: 'Whether the user is suspended',
-      required: false,
-    }),
-    restricted_agent: Property.Checkbox({
-      displayName: 'Restricted Agent',
-      description:
-        'Whether the agent has restrictions on what tickets they can access',
-      required: false,
-    }),
-    only_private_comments: Property.Checkbox({
-      displayName: 'Only Private Comments',
-      description: 'Whether the user can only create private comments',
-      required: false,
-    }),
-    report_csv: Property.Checkbox({
-      displayName: 'Report CSV',
-      description: 'Whether the user can access CSV reports',
-      required: false,
-    }),
-    skip_verify_email: Property.Checkbox({
-      displayName: 'Skip Verify Email',
-      description: 'Skip sending a verification email to the user',
-      required: false,
-    }),
+    default_group_id: groupIdDropdown,
     ticket_restriction: Property.StaticDropdown({
       displayName: 'Ticket Restriction',
-      description: 'The ticket restriction for the user',
+      description: 'Which tickets an agent can see.',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select restriction (optional)',
+        placeholder: 'Select restriction',
         options: [
           { label: 'Organization', value: 'organization' },
           { label: 'Groups', value: 'groups' },
@@ -161,26 +79,154 @@ export const createUserAction = createAction({
         ],
       },
     }),
-    signature: Property.LongText({
-      displayName: 'Signature',
-      description: "The user's signature for email responses",
+    agent_brand_ids: agentBrandIdDropdown,
+    org_info: Property.MarkDown({
+      value: 'Pick an organization, or type a name to create a new one.',
+      variant: MarkdownVariant.INFO,
+    }),
+    organization_id: organizationIdDropdown({ required: false }),
+    organization_name: Property.ShortText({
+      displayName: 'Organization Name',
+      description: 'Created if it does not exist.',
+      placeholder: 'Acme Inc',
       required: false,
     }),
-    default_group_id: groupIdDropdown,
-    agent_brand_ids: agentBrandIdDropdown,
+    time_zone: Property.ShortText({
+      displayName: 'Time Zone',
+      placeholder: 'America/New_York',
+      required: false,
+      width: 'half',
+    }),
+    locale: Property.ShortText({
+      displayName: 'Locale',
+      placeholder: 'en-US',
+      required: false,
+      width: 'half',
+    }),
+    external_id: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID, to link the user to another system.',
+      required: false,
+    }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Array of tags to apply to the user',
       required: false,
+    }),
+    details: Property.LongText({
+      displayName: 'Details',
+      description: 'Shown to agents on the user.',
+      required: false,
+      advanced: true,
+    }),
+    notes: Property.LongText({
+      displayName: 'Notes',
+      description: 'Internal notes for agents.',
+      required: false,
+      advanced: true,
+    }),
+    signature: Property.LongText({
+      displayName: 'Signature',
+      description: "Added to the agent's email replies.",
+      required: false,
+      advanced: true,
+    }),
+    verified: Property.Checkbox({
+      displayName: 'Verified',
+      description: 'Mark the email as verified.',
+      required: false,
+      advanced: true,
+    }),
+    active: Property.Checkbox({
+      displayName: 'Active',
+      required: false,
+      advanced: true,
+    }),
+    shared: Property.Checkbox({
+      displayName: 'Shared',
+      description: 'Shared from another Zendesk account.',
+      required: false,
+      advanced: true,
+    }),
+    shared_agent: Property.Checkbox({
+      displayName: 'Shared Agent',
+      description: 'Agent shared from another Zendesk account.',
+      required: false,
+      advanced: true,
+    }),
+    moderator: Property.Checkbox({
+      displayName: 'Moderator',
+      description: 'Can moderate Help Center community posts.',
+      required: false,
+      advanced: true,
+    }),
+    suspended: Property.Checkbox({
+      displayName: 'Suspended',
+      description: 'The user cannot sign in.',
+      required: false,
+      advanced: true,
+    }),
+    restricted_agent: Property.Checkbox({
+      displayName: 'Restricted Agent',
+      description: 'Agent sees only the tickets in Ticket Restriction.',
+      required: false,
+      advanced: true,
+    }),
+    only_private_comments: Property.Checkbox({
+      displayName: 'Only Private Comments',
+      description: 'Can only add internal notes.',
+      required: false,
+      advanced: true,
+    }),
+    report_csv: Property.Checkbox({
+      displayName: 'Report CSV',
+      description: 'Can download CSV reports.',
+      required: false,
+      advanced: true,
+    }),
+    skip_verify_email: Property.Checkbox({
+      displayName: 'Skip Verify Email',
+      description: 'Do not send the verification email.',
+      required: false,
+      advanced: true,
     }),
     user_fields: userFieldsDynamicProp,
     identities: Property.Json({
       displayName: 'Identities',
-      description:
-        'Array of identity objects with type and value. Example: [{"type": "email", "value": "test@user.com"}, {"type": "twitter", "value": "username"}]',
+      description: 'Extra emails or accounts, as a JSON list of type and value.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'user',
+      display: 'section',
+      label: 'User',
+      icon: 'user',
+      props: ['name', 'email', 'phone', 'alias'],
+    },
+    {
+      key: 'access',
+      display: 'section',
+      label: 'Role and Access',
+      icon: 'users',
+      props: ['role', 'custom_role_id', 'default_group_id', 'ticket_restriction', 'agent_brand_ids'],
+    },
+    {
+      key: 'organization',
+      display: 'section',
+      label: 'Organization',
+      icon: 'inbox',
+      props: ['org_info', 'organization_id', 'organization_name'],
+    },
+    {
+      key: 'profile',
+      display: 'section',
+      label: 'Profile',
+      icon: 'text',
+      props: ['time_zone', 'locale', 'external_id', 'tags'],
+    },
+  ],
   async run({ propsValue, auth }) {
     const authentication = auth;
     const {
@@ -320,7 +366,14 @@ export const createUserAction = createAction({
       }
     }
 
-    if (identities) {
+    if (
+      identities &&
+      !(
+        typeof identities === 'object' &&
+        !Array.isArray(identities) &&
+        Object.keys(identities).length === 0
+      )
+    ) {
       try {
         const identitiesArray =
           typeof identities === 'string' ? JSON.parse(identities) : identities;
