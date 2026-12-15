@@ -15,9 +15,9 @@ import {
 import { useState } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 
+import { DataGridDateEditor } from '@/components/custom/data-grid/data-grid-date-inputs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Command,
@@ -155,24 +155,14 @@ function SingleValueEditor({
     case FieldType.DATE:
     case FieldType.DATETIME: {
       const selected = dayjs(value);
-      const selectedDay = selected.isValid() ? selected.toDate() : undefined;
       return (
-        <div className="flex flex-col gap-1">
-          <ClearableInput
-            value={selectedDay ? selected.format('MMMM D, YYYY') : ''}
-            placeholder={t('Select a date…')}
-            readOnly
-            onClear={() => onChange('')}
-          />
-          <Calendar
-            mode="single"
-            selected={selectedDay}
-            defaultMonth={selectedDay}
-            onSelect={(day) =>
-              onChange(day ? dayjs(day).format(DAY_FORMAT) : '')
-            }
-          />
-        </div>
+        <DataGridDateEditor
+          value={selected.isValid() ? selected.toDate() : undefined}
+          withTime={false}
+          onChange={(date) =>
+            onChange(date ? dayjs(date).format(DAY_FORMAT) : '')
+          }
+        />
       );
     }
     case FieldType.NUMBER:

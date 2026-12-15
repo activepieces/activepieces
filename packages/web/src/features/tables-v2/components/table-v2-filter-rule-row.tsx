@@ -5,8 +5,8 @@ import { ChevronDownIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 
+import { DataGridDateEditor } from '@/components/custom/data-grid/data-grid-date-inputs';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -180,11 +180,10 @@ function RuleValueInput({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
-          <Calendar
-            mode="single"
-            selected={day.isValid() ? day.toDate() : undefined}
-            defaultMonth={day.isValid() ? day.toDate() : undefined}
-            onSelect={(picked) =>
+          <DataGridDateEditor
+            value={day.isValid() ? day.toDate() : undefined}
+            withTime={false}
+            onChange={(picked) =>
               onChange({
                 ...rule,
                 value: picked ? dayjs(picked).format(DAY_FORMAT) : '',
