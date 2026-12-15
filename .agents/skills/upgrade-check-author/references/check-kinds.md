@@ -76,13 +76,13 @@ check:
 | `entity` | the TypeORM entity name (`name:` in the `*.entity.ts` file), not the class |
 | `where` | up to 10 conditions, all must hold: `eq` (`value`: string, number or boolean; with `path`, a list of keys into a jsonb column), `in` (`values`), `isNull`, `notNull`. Only `eq`, `in`, `isNull` and `notNull` exist. |
 | `min` | how many matching rows make the instance affected (at least 1) |
-| `subject` | `field`: `flowId` or `connectionId`; `column`: `id` or a `<name>Id` column whose values are that kind of ID |
+| `subject` | `field`: `flowId` or `connectionId`, with `column`: `id` or a `<name>Id` column whose values are that kind of ID; or `field: projectId` with `column: projectId`, which reports the projects the matching rows belong to |
 
 - Readable entities: those with a `platformId` or `projectId` column that `UPGRADE_ROWS_EXCLUSIONS` (in `upgrade-rows-rules.ts`) does not exclude. Excluded today: personal data (`user`, `user_identity`, `user_invitation`, `alert`, ...), sensitive config (`secret_manager_connection`, MCP OAuth tables), log-sized tables (`flow_run`, `trigger_event`, `audit_event`, `file`, `record`, `cell`, ...), and tables with no scope (`flag`, `flow_version`, `platform`, ...).
 - Secret columns are never readable: `app_connection.value`, `variable.value`, `event_destination.headers` and `url`, `sso_provider.config`, `ai_provider.config`, `ai_tool_config.config`, `otp.value`, and any column whose name contains secret, password, token, hash, salt or credential, ends in apiKey, privateKey or licenseKey, or is `auth`.
 - `eq` without `path` and `in` need a scalar column; `eq` with `path` needs a jsonb column.
 - The query runs read-only, scoped to the platform, skips soft-deleted rows, and returns a count and at most 50 IDs. It never returns row contents.
-- Rows can only name flows and connections. When the rows you count are neither (a project setting, a release), there is no honest subject yet; write the entry without a check and say so.
+- Rows name flows, connections or projects. When the rows you count are neither flows nor connections (a project setting, a release), name their projects: `subject: { field: projectId, column: projectId }`. Only an entity with a `projectId` column can report projects; on any other the check fails validation.
 - CI checks every rows check against the entity metadata of the server code (`tools/scripts/upgrade-rows-check.ts`): an unknown entity or column, an excluded entity or a secret column fails the PR.
 
 ## infra
