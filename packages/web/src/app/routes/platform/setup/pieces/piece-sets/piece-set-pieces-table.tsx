@@ -1,3 +1,4 @@
+import { partition } from '@activepieces/core-utils';
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import {
   isPieceVisible,
@@ -94,11 +95,11 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
         <SearchInput
           value={search}
           onChange={setSearch}
-          placeholder={
-            allowOnlyListed
-              ? t('Search {count} pieces', { count: allowedCount })
-              : t('Search all pieces')
-          }
+          placeholder={searchPlaceholder({
+            pieces,
+            allowOnlyListed,
+            allowedCount,
+          })}
           data-testid="piece-set-pieces-search"
         />
         <Button
@@ -116,31 +117,19 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
         </Button>
       </div>
 
-      {isError ? (
-        <SettingsPanel>
-          <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />
-        </SettingsPanel>
-      ) : isLoading || !pieces ? (
-        <PiecesSkeleton />
-      ) : allowOnlyListed ? (
-        <AllowedPiecesList
-          pieceSet={pieceSet}
-          pieces={pieces}
-          search={search}
-          onOpen={setManagingPieceName}
-          onAdd={() => setAddOpen(true)}
-        />
-      ) : (
-        <BlockedAndLimitedPieces
-          pieceSet={pieceSet}
-          pieces={pieces}
-          search={search}
-          onOpen={setManagingPieceName}
-          onBlock={(pieceName) => setIncluded({ pieceName, included: false })}
-          onUnblock={(pieceName) => setIncluded({ pieceName, included: true })}
-          onBlockClick={() => setAddOpen(true)}
-        />
-      )}
+      <PiecesBody
+        pieceSet={pieceSet}
+        pieces={pieces}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={refetch}
+        allowOnlyListed={allowOnlyListed}
+        search={search}
+        onOpen={setManagingPieceName}
+        onAdd={() => setAddOpen(true)}
+        onBlock={(pieceName) => setIncluded({ pieceName, included: false })}
+        onUnblock={(pieceName) => setIncluded({ pieceName, included: true })}
+      />
 
       <AddPiecesDialog
         pieceSet={pieceSet}
@@ -179,6 +168,65 @@ export const PieceSetPieces = ({ pieceSet }: { pieceSet: PieceSet }) => {
     </div>
   );
 };
+
+function PiecesBody({
+  pieceSet,
+  pieces,
+  isLoading,
+  isError,
+  onRetry,
+  allowOnlyListed,
+  search,
+  onOpen,
+  onAdd,
+  onBlock,
+  onUnblock,
+}: {
+  pieceSet: PieceSet;
+  pieces: PieceMetadataModelSummary[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
+  allowOnlyListed: boolean;
+  search: string;
+  onOpen: (pieceName: string) => void;
+  onAdd: () => void;
+  onBlock: (pieceName: string) => void;
+  onUnblock: (pieceName: string) => void;
+}) {
+  if (isError) {
+    return (
+      <SettingsPanel>
+        <DataFetchErrorState entity={t('pieces')} onRetry={onRetry} />
+      </SettingsPanel>
+    );
+  }
+  if (isLoading || !pieces) {
+    return <PiecesSkeleton />;
+  }
+  if (allowOnlyListed) {
+    return (
+      <AllowedPiecesList
+        pieceSet={pieceSet}
+        pieces={pieces}
+        search={search}
+        onOpen={onOpen}
+        onAdd={onAdd}
+      />
+    );
+  }
+  return (
+    <BlockedAndLimitedPieces
+      pieceSet={pieceSet}
+      pieces={pieces}
+      search={search}
+      onOpen={onOpen}
+      onAdd={onAdd}
+      onBlock={onBlock}
+      onUnblock={onUnblock}
+    />
+  );
+}
 
 function AllowedPiecesList({
   pieceSet,
@@ -286,17 +334,17 @@ function BlockedAndLimitedPieces({
   pieces,
   search,
   onOpen,
+  onAdd,
   onBlock,
   onUnblock,
-  onBlockClick,
 }: {
   pieceSet: PieceSet;
   pieces: PieceMetadataModelSummary[];
   search: string;
   onOpen: (pieceName: string) => void;
+  onAdd: () => void;
   onBlock: (pieceName: string) => void;
   onUnblock: (pieceName: string) => void;
-  onBlockClick: () => void;
 }) {
   const { blocked, limited, otherAllowed } = useMemo(
     () => groupForAllExceptMode({ pieceSet, pieces }),
@@ -330,7 +378,7 @@ function BlockedAndLimitedPieces({
           title={t('No blocked pieces')}
           description={t('Projects in this set can use every piece.')}
           action={
-            <Button variant="outline" onClick={onBlockClick}>
+            <Button variant="outline" onClick={onAdd}>
               <Plus className="size-4" />
               {t('Block a piece')}
             </Button>
@@ -443,6 +491,26 @@ function PiecesSkeleton() {
   );
 }
 
+function searchPlaceholder({
+  pieces,
+  allowOnlyListed,
+  allowedCount,
+}: {
+  pieces: PieceMetadataModelSummary[] | undefined;
+  allowOnlyListed: boolean;
+  allowedCount: number;
+}): string {
+  if (!pieces) {
+    return t('Search pieces');
+  }
+  if (!allowOnlyListed) {
+    return t('Search all pieces');
+  }
+  return t('{count, plural, one {Search # piece} other {Search # pieces}}', {
+    count: allowedCount,
+  });
+}
+
 function matchesSearch({
   piece,
   search,
@@ -469,22 +537,17 @@ function groupForAllExceptMode({
   limited: PieceMetadataModelSummary[];
   otherAllowed: PieceMetadataModelSummary[];
 } {
-  const blocked = pieces.filter(
-    (piece) =>
-      !isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
-  );
-  const allowed = pieces.filter((piece) =>
+  const [allowed, blocked] = partition(pieces, (piece) =>
     isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
   );
-  const isLimited = (piece: PieceMetadataModelSummary) =>
-    pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece }).limited ||
-    pieceSetInclusionUtils.hasRequiredActions({
-      pieceSet,
-      pieceName: piece.name,
-    });
-  return {
-    blocked,
-    limited: allowed.filter(isLimited),
-    otherAllowed: allowed.filter((piece) => !isLimited(piece)),
-  };
+  const [limited, otherAllowed] = partition(
+    allowed,
+    (piece) =>
+      pieceSetInclusionUtils.summarizeComponents({ pieceSet, piece }).limited ||
+      pieceSetInclusionUtils.hasRequiredActions({
+        pieceSet,
+        pieceName: piece.name,
+      }),
+  );
+  return { blocked, limited, otherAllowed };
 }
