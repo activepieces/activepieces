@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
+
+- **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false.
+- **Create or Update Lead** sends **Unsubscribe from Emails** only when it is on. Leaving it off no longer subscribes the lead again.
+- **Add/Remove Tag on Company** fails with a clear error when you remove a tag that does not exist, instead of creating it first.
+- **Note Added to Conversation** matches the keyword as a whole word even next to punctuation, so `urgent,` and `urgent.` now match `urgent`, and a keyword with spaces can match.
+
+#### What you need to do
+
+If a flow relied on an unticked switch to close a ticket, resubscribe a lead or clear a yes/no ticket field, turn the switch on or pick No. Steps keep running on the version they were built with until you upgrade them.
+
 #### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
 
 - **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
