@@ -173,6 +173,18 @@ function subjectSummary({
   };
 }
 
+function cannotCheck({
+  findings,
+}: {
+  findings: UpgradeFinding[];
+}): UpgradeFinding[] {
+  return findings.filter(
+    (finding) =>
+      finding.level === UpgradeFindingLevel.UNSUPPORTED &&
+      Object.values(finding.subject).some((value) => !isNil(value)),
+  );
+}
+
 function goingBack({
   migrations,
 }: {
@@ -484,6 +496,7 @@ export const upgradesUtils = {
   beforeRowImpact,
   isOpenAction,
   subjectSummary,
+  cannotCheck,
   goingBack,
   flowPath,
   projectPath,

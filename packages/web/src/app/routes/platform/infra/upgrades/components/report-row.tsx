@@ -174,12 +174,12 @@ export function summaryText({
 
 function envPlace({ summary }: { summary: SubjectSummary }): string | null {
   if (summary.envOnApp && summary.envOnWorkers) {
-    return t('Set on the app and the workers');
+    return t('On the app and the workers');
   }
   if (summary.envOnApp) {
-    return t('Set on the app');
+    return t('On the app');
   }
-  return summary.envOnWorkers ? t('Set on the workers') : null;
+  return summary.envOnWorkers ? t('On the workers') : null;
 }
 
 export function SubjectList({ findings }: { findings: UpgradeFinding[] }) {
@@ -187,36 +187,63 @@ export function SubjectList({ findings }: { findings: UpgradeFinding[] }) {
   const affected = findings.filter(
     (finding) => finding.level === UpgradeFindingLevel.AFFECTED,
   );
-  if (affected.length === 0) {
-    return null;
-  }
+  const unchecked = upgradesUtils.cannotCheck({ findings });
   const shown = showAll ? affected : affected.slice(0, SUBJECTS_SHOWN);
   return (
-    <div className="flex flex-col gap-1.5" data-testid="upgrades-subjects">
-      <p className="text-xs font-semibold text-gray-11">
-        {t('Found on this instance')}
-      </p>
-      <ul className="flex flex-col gap-1.5">
-        {shown.map((finding, index) => (
-          <li
-            key={`${finding.checkId}-${index}`}
-            className="flex min-w-0 items-start gap-2 text-sm text-gray-12"
-          >
-            <SubjectIcon finding={finding} />
-            <span className="min-w-0 break-words">
-              <SubjectText finding={finding} />
-            </span>
-          </li>
-        ))}
-      </ul>
-      {affected.length > shown.length && (
-        <div>
-          <Button variant="ghost" size="xs" onClick={() => setShowAll(true)}>
-            {t('Show all {count}', { count: affected.length })}
-          </Button>
+    <>
+      {affected.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-testid="upgrades-subjects">
+          <p className="text-xs font-semibold text-gray-11">
+            {t('Found on this instance')}
+          </p>
+          <ul className="flex flex-col gap-1.5">
+            {shown.map((finding, index) => (
+              <li
+                key={`${finding.checkId}-${index}`}
+                className="flex min-w-0 items-start gap-2 text-sm text-gray-12"
+              >
+                <SubjectIcon finding={finding} />
+                <span className="min-w-0 break-words">
+                  <SubjectText finding={finding} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          {affected.length > shown.length && (
+            <div>
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => setShowAll(true)}
+              >
+                {t('Show all {count}', { count: affected.length })}
+              </Button>
+            </div>
+          )}
         </div>
       )}
-    </div>
+      {unchecked.length > 0 && (
+        <div
+          className="flex flex-col gap-1.5"
+          data-testid="upgrades-unchecked-subjects"
+        >
+          <p className="text-xs font-semibold text-gray-11">
+            {t('Could not check here')}
+          </p>
+          <ul className="flex flex-col gap-1.5">
+            {unchecked.map((finding, index) => (
+              <li
+                key={`${finding.checkId}-${index}`}
+                className="flex min-w-0 items-start gap-2 text-sm text-gray-12"
+              >
+                <SubjectIcon finding={finding} />
+                <span className="min-w-0 break-words">{finding.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -238,16 +265,6 @@ function SubjectIcon({ finding }: { finding: UpgradeFinding }) {
 
 function SubjectText({ finding }: { finding: UpgradeFinding }) {
   const { subject } = finding;
-  if (!isNil(subject.envVar)) {
-    return (
-      <>
-        <code className="font-mono text-[0.8125rem]">{subject.envVar}</code>{' '}
-        {isNil(subject.workerId)
-          ? t('is set on the app')
-          : t('is set on worker {worker}', { worker: subject.workerId })}
-      </>
-    );
-  }
   if (!isNil(subject.flowId) && !isNil(subject.projectId)) {
     return (
       <Link
@@ -275,6 +292,16 @@ function SubjectText({ finding }: { finding: UpgradeFinding }) {
       >
         {t('Project {project}', { project: subject.projectId })}
       </Link>
+    );
+  }
+  if (!isNil(subject.flowId)) {
+    return <>{t('Flow {flow}', { flow: subject.flowId })}</>;
+  }
+  if (!isNil(subject.connectionId) && isNil(subject.pieceName)) {
+    return (
+      <>
+        {t('Connection {connection}', { connection: subject.connectionId })}
+      </>
     );
   }
   return <>{finding.detail}</>;

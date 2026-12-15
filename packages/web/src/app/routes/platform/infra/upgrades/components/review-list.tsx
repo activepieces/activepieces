@@ -6,7 +6,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 
 import { adminSurface, SettingsPanel } from '@/app/components/admin';
 import {
@@ -55,7 +55,9 @@ export function NeedsReviewCard({
             breakingChange={breakingChange}
             reason={reviewReason({ breakingChange })}
             open={openItemId === breakingChange.itemId}
-            onOpenChange={(open) => onOpenItemChange(open ? breakingChange.itemId : null)}
+            onOpenChange={(open) =>
+              onOpenItemChange(open ? breakingChange.itemId : null)
+            }
           />
         ))}
       </div>
@@ -70,7 +72,9 @@ export function NotFoundSection({
   onOpenItemChange,
 }: BreakingChangesProps & { report: UpgradeReport }) {
   const [open, setOpen] = useState(false);
-  const holdsOpenItem = breakingChanges.some((breakingChange) => breakingChange.itemId === openItemId);
+  const holdsOpenItem = breakingChanges.some(
+    (breakingChange) => breakingChange.itemId === openItemId,
+  );
   if (breakingChanges.length === 0) {
     return null;
   }
@@ -126,7 +130,9 @@ export function NotFoundSection({
             })}
             checkedClean
             open={openItemId === breakingChange.itemId}
-            onOpenChange={(next) => onOpenItemChange(next ? breakingChange.itemId : null)}
+            onOpenChange={(next) =>
+              onOpenItemChange(next ? breakingChange.itemId : null)
+            }
           />
         ))}
       </CollapsibleContent>
@@ -134,9 +140,9 @@ export function NotFoundSection({
   );
 }
 
-export function NoNewerPanel() {
+export function NoNewerPanel({ action }: { action: ReactNode }) {
   return (
-    <SettingsPanel title={t('Breaking changes')} flush>
+    <SettingsPanel title={t('Breaking changes')} action={action} flush>
       <p
         data-testid="upgrades-no-breaking-changes"
         className="px-5 py-4 text-sm text-gray-11"
@@ -147,12 +153,26 @@ export function NoNewerPanel() {
   );
 }
 
-function reviewReason({ breakingChange }: { breakingChange: UpgradeReportItem }): string {
+function reviewReason({
+  breakingChange,
+}: {
+  breakingChange: UpgradeReportItem;
+}): string {
   if (breakingChange.status === UpgradeReportItemStatus.ERROR) {
-    return t('The check failed to run here, so review this breaking change yourself.');
+    return t(
+      'The check failed to run here, so review this breaking change yourself.',
+    );
   }
   switch (breakingChange.reviewReason) {
     case UpgradeReviewReason.UNSUPPORTED:
+      if (
+        upgradesUtils.cannotCheck({ findings: breakingChange.findings })
+          .length > 0
+      ) {
+        return t(
+          'Parts of this instance could not run this check, so review this breaking change yourself.',
+        );
+      }
       return breakingChange.runnableFrom
         ? t('This check needs {version} or later to run here.', {
             version: breakingChange.runnableFrom,

@@ -22,7 +22,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { formatUtils } from '@/lib/format-utils';
 
-import { BeforeCard } from './components/before-card';
+import { BeforeCard, RecheckButton } from './components/before-card';
 import { ReleaseNotesSheet } from './components/release-notes-sheet';
 import {
   NeedsReviewCard,
@@ -109,7 +109,11 @@ export default function UpgradesPage() {
             onTargetChange={setTarget}
           />
           {report.target === report.runningTag || !sections ? (
-            <NoNewerPanel />
+            <NoNewerPanel
+              action={
+                <RecheckButton report={report} selectedTarget={target} />
+              }
+            />
           ) : (
             <>
               <BeforeCard

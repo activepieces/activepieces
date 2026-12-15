@@ -104,6 +104,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     await expect(upgradesPage.feedBanner()).toContainText('Release feed not reached since');
     await expect(upgradesPage.feedBanner()).toContainText('AP_RELEASE_FEED_URL');
+    await expect(page.getByTestId('upgrades-recheck')).toBeVisible();
     await expect(upgradesPage.path()).not.toContainText('You run the newest release');
   });
 
@@ -115,7 +116,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     const before = upgradesPage.beforeYouUpgrade();
     await expect(before.getByTestId('upgrades-report-row')).toHaveCount(2);
-    await expect(before.getByTestId('upgrades-report-row').filter({ hasText: 'E2E queue variable is renamed' })).toContainText('Set on the app');
+    await expect(before.getByTestId('upgrades-report-row').filter({ hasText: 'E2E queue variable is renamed' })).toContainText('On the app');
     await expect(before.getByTestId('upgrades-report-row').filter({ hasText: 'E2E sheets trigger skips bulk rows' })).toContainText('1 flow, 1 connection');
     await expect(upgradesPage.migrationsRow()).toContainText('Database changes: 3 migrations at startup, 1 in the background');
     await expect(upgradesPage.beforeSummary()).toContainText('3 actions to take first.');
@@ -137,7 +138,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(sheets.getByRole('button', { name: 'Mark as done' })).toBeVisible();
 
     await upgradesPage.expandRow(upgradesPage.migrationsRow(), 'Database changes');
-    await expect(upgradesPage.migrationsRow().getByRole('row', { name: /0\.95\.0 to 0\.97\.0/ })).toContainText('3');
+    await expect(upgradesPage.migrationsRow().getByRole('row', { name: /^0\.97\.0/ })).toContainText('3');
     await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('Restore the database backup you took before upgrading');
   });
 
@@ -179,7 +180,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     await upgradesPage.recheck();
 
-    await expect(upgradesPage.beforeYouUpgrade().getByTestId('upgrades-report-row').filter({ hasText: 'E2E queue variable is renamed' })).toContainText('Set on the app');
+    await expect(upgradesPage.beforeYouUpgrade().getByTestId('upgrades-report-row').filter({ hasText: 'E2E queue variable is renamed' })).toContainText('On the app');
     await expect(upgradesPage.notFound()).not.toContainText('E2E queue variable is renamed');
     await expect(upgradesPage.refreshMessage()).toBeHidden();
     await expect(upgradesPage.versionCard().getByTestId('upgrades-recheck')).toHaveCount(0);
