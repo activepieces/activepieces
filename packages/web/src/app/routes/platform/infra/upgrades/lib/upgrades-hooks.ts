@@ -16,6 +16,8 @@ import {
 import { t } from 'i18next';
 import { toast } from 'sonner';
 
+import { upgradeBannerKeys } from '@/features/platform-admin';
+
 import { upgradesApi } from './upgrades-api';
 
 export const upgradesKeys = {
@@ -57,10 +59,13 @@ export const upgradesMutations = {
       },
       onSuccess: ({ report }) => {
         queryClient.setQueryData([...upgradesKeys.all, target ?? null], report);
-        return queryClient.invalidateQueries({
-          queryKey: upgradesKeys.all,
-          predicate: (query) => query.queryKey[1] !== (target ?? null),
-        });
+        return Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: upgradesKeys.all,
+            predicate: (query) => query.queryKey[1] !== (target ?? null),
+          }),
+          queryClient.invalidateQueries({ queryKey: upgradeBannerKeys.all }),
+        ]);
       },
     });
   },
