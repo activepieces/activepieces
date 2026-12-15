@@ -287,6 +287,8 @@
   "Technical Details": "Technical Details",
   "Step failed": "Step failed",
   "The step did not complete successfully. Check the step configuration, or contact support if the issue persists.": "The step did not complete successfully. Check the step configuration, or contact support if the issue persists.",
+  "Trigger failed": "Trigger failed",
+  "The trigger did not complete successfully. Check the trigger configuration, or contact support if the issue persists.": "The trigger did not complete successfully. Check the trigger configuration, or contact support if the issue persists.",
   "Authentication failed": "Authentication failed",
   "The connected account could not authenticate with the service. Try reconnecting the account, or check that the credentials have not expired or been revoked.": "The connected account could not authenticate with the service. Try reconnecting the account, or check that the credentials have not expired or been revoked.",
   "Permission denied": "Permission denied",
@@ -303,6 +305,7 @@
   "The service rejected the request. Review the step input and verify each field matches what the service expects.": "The service rejected the request. Review the step input and verify each field matches what the service expects.",
   "The service rejected the request. Review the step input and the message below for details.": "The service rejected the request. Review the step input and the message below for details.",
   "The step did not complete successfully. Check the step configuration and the message below.": "The step did not complete successfully. Check the step configuration and the message below.",
+  "The trigger did not complete successfully. Check the trigger configuration and the message below.": "The trigger did not complete successfully. Check the trigger configuration and the message below.",
   "{count, plural, =1 {1 item} other {# items}}": "{count, plural, =1 {1 item} other {# items}}",
   "Insert": "Insert",
   "Empty List": "Empty List",
@@ -2248,6 +2251,8 @@
   "Nothing to add.": "Nothing to add.",
   "This group has no workers online. Runs will wait until a worker is back.": "This group has no workers online. Runs will wait until a worker is back.",
   "{count} selected": "{count} selected",
+  "All selected": "All selected",
+  "All except {count} selected": "All except {count} selected",
   "first {shown} of {total} shown, search to find others": "first {shown} of {total} shown, search to find others",
   "Find a project": "Find a project",
   "No projects match your search.": "No projects match your search.",
@@ -4340,6 +4345,7 @@
   "Come back later when your automations start running": "Come back later when your automations start running",
   "Cancel runs": "Cancel runs",
   "Are you sure you want to cancel the selected runs?": "Are you sure you want to cancel the selected runs?",
+  "Are you sure you want to archive the selected runs?": "Are you sure you want to archive the selected runs?",
   "Some of these runs may process items in batches. Cancelling stops batches that are queued or paused, and a paused batch loses its approval or delay. Batches that are already running finish.": "Some of these runs may process items in batches. Cancelling stops batches that are queued or paused, and a paused batch loses its approval or delay. Batches that are already running finish.",
   "batchRetryRunCount": "{count, plural, =1 {1 run will be retried.} other {# runs will be retried.}}",
   "Keep running": "Keep running",
@@ -4728,5 +4734,6 @@
   "<b>{name}</b> refreshed": "<b>{name}</b> refreshed",
   "<b>{name}</b> cleared": "<b>{name}</b> cleared",
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
-  "<b>{name}</b> reset": "<b>{name}</b> reset"
+  "<b>{name}</b> reset": "<b>{name}</b> reset",
+  "No failed runs match the filters": "No failed runs match the filters"
 }

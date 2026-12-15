@@ -1,9 +1,4 @@
-import {
-  FolderDto,
-  PopulatedFlow,
-  ProjectMemberWithUser,
-  Table,
-} from '@activepieces/shared';
+import { FolderDto, PopulatedFlow, Table } from '@activepieces/shared';
 import * as AccordionPrimitive from '@radix-ui/react-accordion';
 import { t } from 'i18next';
 import {
@@ -34,7 +29,6 @@ type AutomationsTableProps = {
   isLoading: boolean;
   selectedItems: SelectedItemsMap;
   expandedFolders: Set<string>;
-  projectMembers: ProjectMemberWithUser[] | undefined;
   folders: FolderDto[];
   selectableCount: number;
   isPinned: (itemId: string) => boolean;
@@ -108,7 +102,6 @@ export const AutomationsTable = ({
   isLoading,
   selectedItems,
   expandedFolders,
-  projectMembers,
   folders,
   selectableCount,
   isPinned,
@@ -232,7 +225,6 @@ export const AutomationsTable = ({
                         isSelected={isItemSelected(group.item)}
                         isExpanded={expandedFolders.has(group.item.id)}
                         isPinned={isPinned(group.item.id)}
-                        projectMembers={projectMembers}
                         folders={folders}
                         onRowClick={() => onRowClick(group.item)}
                         onToggleSelection={() =>
@@ -279,7 +271,6 @@ export const AutomationsTable = ({
                             isSelected={isItemSelected(child)}
                             isExpanded={false}
                             isPinned={isPinned(child.id)}
-                            projectMembers={projectMembers}
                             folders={folders}
                             onRowClick={() => onRowClick(child)}
                             onToggleSelection={() =>
@@ -324,7 +315,6 @@ export const AutomationsTable = ({
                     isSelected={isItemSelected(group.item)}
                     isExpanded={false}
                     isPinned={isPinned(group.item.id)}
-                    projectMembers={projectMembers}
                     folders={folders}
                     onRowClick={() => onRowClick(group.item)}
                     onToggleSelection={() => onToggleItemSelection(group.item)}

@@ -1,4 +1,4 @@
-import { assertNotNullOrUndefined, SeekPage } from '@activepieces/core-utils';
+import { SeekPage } from '@activepieces/core-utils';
 import {
   ApFlagId,
   InvitationType,
@@ -19,7 +19,11 @@ import {
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { projectMembersApi, userInvitationApi } from '@/features/members';
+import { userInvitationApi } from '@/features/members';
+import {
+  MEMBER_PAGES_KEY,
+  projectMembersHooks,
+} from '@/features/members/hooks/project-members-hooks';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -38,22 +42,7 @@ export function useMemberRows({ search }: { search: string }) {
 
   const membersEnabled =
     !!showProjectMembers && platform.plan.projectRolesEnabled;
-  const members = useInfiniteQuery({
-    queryKey: [...MEMBER_PAGES_KEY(projectId), searchParam],
-    queryFn: ({ pageParam }) => {
-      assertNotNullOrUndefined(projectId, 'Project ID is null');
-      return projectMembersApi.list({
-        projectId,
-        cursor: pageParam,
-        limit: PAGE_SIZE,
-        search: searchParam,
-      });
-    },
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.next ?? undefined,
-    placeholderData: keepPreviousData,
-    enabled: membersEnabled,
-  });
+  const members = projectMembersHooks.useMemberPages({ search: searchParam });
   const projectInvitations = useInvitationPages({
     projectId,
     type: InvitationType.PROJECT,
@@ -325,11 +314,6 @@ function pagesOf<T>(query: PagedQuery<T>): T[] {
 
 const PAGE_SIZE = 50;
 const PAGES = 'pages';
-const MEMBER_PAGES_KEY = (projectId: string | null) => [
-  'project-members',
-  projectId,
-  PAGES,
-];
 
 type PagedQuery<T> = UseInfiniteQueryResult<InfiniteData<SeekPage<T>>, Error>;
 

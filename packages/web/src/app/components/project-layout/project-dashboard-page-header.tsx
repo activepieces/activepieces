@@ -60,7 +60,7 @@ export const ProjectDashboardPageHeader = ({
       { replace: true, state: location.state },
     );
   };
-  const { projectMembers } = projectMembersHooks.useProjectMembers();
+  const { projectMembers, hasMore } = projectMembersHooks.useProjectMembers();
   const activeProjectMembers = projectMembers?.filter(
     (member) => member.user.status === UserStatus.ACTIVE,
   );
@@ -155,6 +155,7 @@ export const ProjectDashboardPageHeader = ({
           <UsersRound className="w-4 h-4" />
           <span className="text-sm font-medium">
             {activeProjectMembers?.length}
+            {hasMore && '+'}
           </span>
         </Button>
       )}

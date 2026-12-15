@@ -25,6 +25,7 @@ type FriendlyErrorViewProps = {
   pieceDisplayName?: string;
   summary?: ErrorSummary;
   className?: string;
+  isTrigger?: boolean;
 };
 
 const FriendlyErrorView = ({
@@ -33,9 +34,10 @@ const FriendlyErrorView = ({
   pieceDisplayName,
   summary,
   className,
+  isTrigger = false,
 }: FriendlyErrorViewProps) => {
   const { status } = error;
-  const presentation = getStatusPresentation(status);
+  const presentation = getStatusPresentation({ status, isTrigger });
   const { Icon, tone } = presentation;
   const { headline, hint } = summary ?? presentation;
   const isHttpError = !isNil(status);
@@ -143,16 +145,24 @@ const WARNING_TONE: StatusTone = {
   badgeColor: 'border-warning-7 text-warning-11 bg-warning-3',
 };
 
-const getStatusPresentation = (
-  status: number | undefined,
-): StatusPresentation => {
+const getStatusPresentation = ({
+  status,
+  isTrigger,
+}: {
+  status: number | undefined;
+  isTrigger: boolean;
+}): StatusPresentation => {
   if (isNil(status)) {
     return {
       Icon: AlertOctagon,
-      headline: t('Step failed'),
-      hint: t(
-        'The step did not complete successfully. Check the step configuration, or contact support if the issue persists.',
-      ),
+      headline: isTrigger ? t('Trigger failed') : t('Step failed'),
+      hint: isTrigger
+        ? t(
+            'The trigger did not complete successfully. Check the trigger configuration, or contact support if the issue persists.',
+          )
+        : t(
+            'The step did not complete successfully. Check the step configuration, or contact support if the issue persists.',
+          ),
       tone: DESTRUCTIVE_TONE,
     };
   }
@@ -238,10 +248,14 @@ const getStatusPresentation = (
   }
   return {
     Icon: XCircle,
-    headline: t('Step failed'),
-    hint: t(
-      'The step did not complete successfully. Check the step configuration and the message below.',
-    ),
+    headline: isTrigger ? t('Trigger failed') : t('Step failed'),
+    hint: isTrigger
+      ? t(
+          'The trigger did not complete successfully. Check the trigger configuration and the message below.',
+        )
+      : t(
+          'The step did not complete successfully. Check the step configuration and the message below.',
+        ),
     tone: DESTRUCTIVE_TONE,
   };
 };
