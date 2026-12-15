@@ -33,7 +33,7 @@ export const deleteRecord = createAction({
     const { records_ids, table_id } = context.propsValue;
     const ids = (Array.isArray(records_ids) ? records_ids : [])
       .map((id) => (typeof id === 'string' ? id.trim() : typeof id === 'number' ? String(id) : ''))
-      .filter((id) => id.length > 0);
+      .filter((id, index, all) => id.length > 0 && all.indexOf(id) === index);
     if (ids.length === 0) {
       throw new Error('No record IDs provided. Map at least one record ID, for example from a Find Records step.');
     }

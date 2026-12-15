@@ -109,10 +109,12 @@ export const tablesCommon = {
         return normaliseDate({ value, fieldName: field.name });
       case FieldType.STATIC_DROPDOWN: {
         const options = field.data.options.map((option) => option.value);
-        if (typeof value !== 'string' || !options.includes(value)) {
+        const text = typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : undefined;
+        const match = text === undefined ? undefined : options.find((option) => option === text) ?? options.find((option) => option.trim() === text.trim());
+        if (match === undefined) {
           throw new Error(`Invalid value ${JSON.stringify(value)} for Single Select field "${field.name}". Use one of: ${options.map((option) => JSON.stringify(option)).join(', ')}.`);
         }
-        return value;
+        return match;
       }
       default:
         if (typeof value === 'string') {
@@ -400,7 +402,7 @@ function normaliseDate({ value, fieldName }: { value: unknown, fieldName: string
     }
     return value.toISOString();
   }
-  const text = typeof value === 'string' ? value.trim() : '';
+  const text = (typeof value === 'string' ? value.trim() : '').replace(/([T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?[+-]\d{2})$/i, '$1:00');
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/i.exec(text);
   if (!match || !isRealDate({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) }) || Number(match[4] ?? 0) > 23 || Number(match[5] ?? 0) > 59 || Number(match[6] ?? 0) > 59 || isNaN(new Date(text).getTime())) {
     throw new Error(`Invalid date ${JSON.stringify(value)} for field "${fieldName}". Use ISO 8601, for example 2024-12-31 or 2024-12-31T14:30:00Z.`);
