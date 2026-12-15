@@ -24,13 +24,12 @@ import {
 import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { pieceSetQueries, pieceSetUtils } from '@/features/piece-sets';
-import { getProjectName } from '@/features/projects';
 import { platformHooks } from '@/hooks/platform-hooks';
 
 import { CreatePieceSetDialog } from './create-piece-set-dialog';
 
-const MAX_PROJECT_NAMES = 2;
 const SEARCH_DEBOUNCE_MS = 300;
 
 export const PieceSetsTab = () => {
@@ -51,7 +50,11 @@ export const PieceSetsTab = () => {
     refetch,
   } = pieceSetQueries.usePieceSets({ cursor, limit, name });
   const { data: defaultSet } = pieceSetQueries.useDefaultPieceSet();
-  const { projects } = pieceSetQueries.usePlatformProjects();
+  const {
+    projects,
+    isLoading: isProjectsLoading,
+    isLoadingError: projectsFailedToLoad,
+  } = pieceSetQueries.usePlatformProjects();
 
   const pieceSets = useMemo<PieceSet[]>(
     () => (isSample ? SAMPLE_PIECE_SETS : pieceSetsPage?.data ?? []),
@@ -104,6 +107,8 @@ export const PieceSetsTab = () => {
             pieceSet={row.original}
             projects={projects}
             isSample={isSample}
+            isLoading={isProjectsLoading}
+            failedToLoad={projectsFailedToLoad}
           />
         ),
       },
@@ -117,7 +122,7 @@ export const PieceSetsTab = () => {
         ),
       },
     ],
-    [projects, isSample],
+    [projects, isSample, isProjectsLoading, projectsFailedToLoad],
   );
 
   return (
@@ -210,18 +215,28 @@ const ProjectsCell = ({
   pieceSet,
   projects,
   isSample,
+  isLoading,
+  failedToLoad,
 }: {
   pieceSet: PieceSet;
   projects: ProjectWithLimits[];
   isSample: boolean;
+  isLoading: boolean;
+  failedToLoad: boolean;
 }) => {
+  if (isLoading) {
+    return <Skeleton className="h-4 w-24" />;
+  }
+  if (failedToLoad) {
+    return <span className="text-gray-10">—</span>;
+  }
   const names = isSample
     ? SAMPLE_PROJECT_NAMES[pieceSet.id] ?? []
     : projects
         .filter((project) =>
           pieceSetUtils.isProjectInSet({ pieceSet, project }),
         )
-        .map((project) => getProjectName(project));
+        .map((project) => project.displayName);
 
   if (pieceSet.isDefault) {
     return (
@@ -233,12 +248,11 @@ const ProjectsCell = ({
   if (names.length === 0) {
     return <span className="text-gray-10">{t('No projects yet')}</span>;
   }
-  const shown = names.slice(0, MAX_PROJECT_NAMES).join(', ');
-  const rest = names.length - MAX_PROJECT_NAMES;
-  const text = rest > 0 ? `${shown} +${rest}` : shown;
   return (
     <TextWithTooltip tooltipMessage={names.join(', ')}>
-      <span className="block truncate text-gray-11">{text}</span>
+      <span className="block truncate text-gray-11">
+        {pieceSetUtils.summarizeProjectNames(names)}
+      </span>
     </TextWithTooltip>
   );
 };

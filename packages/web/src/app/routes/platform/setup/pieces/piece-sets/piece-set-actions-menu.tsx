@@ -9,10 +9,10 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import { ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { adminLayout } from '@/app/components/admin';
+import { adminLayout, ImpactRow } from '@/app/components/admin';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,11 +27,11 @@ import {
   pieceSetUtils,
 } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
-import { getProjectName } from '@/features/projects';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { DuplicatePieceSetDialog } from './duplicate-piece-set-dialog';
 import { EditPieceSetDialog } from './edit-piece-set-dialog';
+import { usePieceSetAssignedProjects } from './piece-set-projects-sheet';
 
 export const PieceSetActionsMenu = ({ pieceSet }: { pieceSet: PieceSet }) => {
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
@@ -112,11 +112,12 @@ const DeletePieceSetDialog = ({
   const { mutateAsync: deleteSet } = pieceSetMutations.useDeletePieceSet();
   const { data: defaultSet, isLoading: isDefaultLoading } =
     pieceSetQueries.useDefaultPieceSet();
-  const { projects, isLoading: isProjectsLoading } =
-    pieceSetQueries.usePlatformProjects();
-  const assignedNames = projects
-    .filter((project) => pieceSetUtils.isProjectInSet({ pieceSet, project }))
-    .map((project) => getProjectName(project));
+  const {
+    projects,
+    isLoading: isProjectsLoading,
+    isLoadingError: projectsFailedToLoad,
+  } = usePieceSetAssignedProjects(pieceSet);
+  const assignedNames = projects.map((project) => project.displayName);
   const defaultName = defaultSet?.name ?? t('the default set');
   const { pieces, isLoading: isPiecesLoading } = piecesHooks.usePieces({
     includeHidden: true,
@@ -133,6 +134,7 @@ const DeletePieceSetDialog = ({
       message={movedProjectsMessage({
         names: assignedNames,
         defaultName,
+        projectsFailedToLoad,
       })}
       details={
         <div className="flex flex-col divide-y rounded-lg border">
@@ -143,24 +145,26 @@ const DeletePieceSetDialog = ({
                 "{count, plural, =2 {Both projects get {name}'s pieces and rules} one {The project gets {name}'s pieces and rules} other {All # projects get {name}'s pieces and rules}}",
                 { count: assignedNames.length, name: defaultName },
               )}
-              description={
-                defaultSet
-                  ? defaultSetRules({
-                      defaultSet,
-                      pieceSet,
-                      pieces: pieces ?? [],
-                    })
-                  : null
-              }
-            />
+            >
+              {defaultSet && (
+                <p className="text-xs text-gray-11">
+                  {defaultSetRules({
+                    defaultSet,
+                    pieceSet,
+                    pieces: pieces ?? [],
+                  })}
+                </p>
+              )}
+            </ImpactRow>
           )}
           <ImpactRow
             icon={<CircleCheck className="size-4 text-success-11" />}
             title={t('Live flows keep running')}
-            description={t(
-              'Nothing stops. Only what builders can pick changes.',
-            )}
-          />
+          >
+            <p className="text-xs text-gray-11">
+              {t('Nothing stops. Only what builders can pick changes.')}
+            </p>
+          </ImpactRow>
         </div>
       }
       entityName={t('Piece Set')}
@@ -177,33 +181,18 @@ const DeletePieceSetDialog = ({
   );
 };
 
-const ImpactRow = ({
-  icon,
-  title,
-  description,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string | null;
-}) => (
-  <div className="flex items-start gap-3 px-4 py-3">
-    <span className="flex h-5 shrink-0 items-center">{icon}</span>
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-sm font-medium text-gray-12">{title}</span>
-      {description && (
-        <span className="text-xs text-gray-11">{description}</span>
-      )}
-    </div>
-  </div>
-);
-
 function movedProjectsMessage({
   names,
   defaultName,
+  projectsFailedToLoad,
 }: {
   names: string[];
   defaultName: string;
+  projectsFailedToLoad: boolean;
 }): string {
+  if (projectsFailedToLoad) {
+    return t('Projects in this set move to {name}.', { name: defaultName });
+  }
   if (names.length === 0) {
     return t('No projects use this set.');
   }

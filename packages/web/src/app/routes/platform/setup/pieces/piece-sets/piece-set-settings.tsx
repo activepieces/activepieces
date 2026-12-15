@@ -1,7 +1,11 @@
-import { PieceSelectionMode, PieceSet } from '@activepieces/shared';
+import {
+  PieceSelectionMode,
+  PieceSet,
+  ProjectWithLimits,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
-import { ComponentProps, useState } from 'react';
+import { ComponentProps, ReactNode, useState } from 'react';
 
 import {
   AdminSection,
@@ -17,7 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
-import { pieceSetMutations } from '@/features/piece-sets';
+import { pieceSetMutations, pieceSetUtils } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -26,7 +30,6 @@ import { cn } from '@/lib/utils';
 import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 import {
   PieceSetProjectsSheet,
-  summarizeProjects,
   usePieceSetAssignedProjects,
 } from './piece-set-projects-sheet';
 import {
@@ -38,8 +41,11 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
   const { platform } = platformHooks.useCurrentPlatform();
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [requiredActionsOpen, setRequiredActionsOpen] = useState(false);
-  const { projects, isLoading: projectsLoading } =
-    usePieceSetAssignedProjects(pieceSet);
+  const {
+    projects,
+    isLoading: projectsLoading,
+    isLoadingError: projectsFailedToLoad,
+  } = usePieceSetAssignedProjects(pieceSet);
   const requiredActionsSummary = useRequiredActionsSummary(pieceSet);
 
   return (
@@ -56,13 +62,11 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
               {t('Projects')}
             </RowButton>
           }
-          value={
-            projectsLoading ? (
-              <Skeleton className="h-4 w-40" />
-            ) : (
-              summarizeProjects(projects)
-            )
-          }
+          value={projectsSummary({
+            projects,
+            isLoading: projectsLoading,
+            failedToLoad: projectsFailedToLoad,
+          })}
         >
           <ChevronRight className="size-4 text-gray-11" />
         </SettingsRow>
@@ -116,6 +120,26 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
     </AdminSection>
   );
 };
+
+function projectsSummary({
+  projects,
+  isLoading,
+  failedToLoad,
+}: {
+  projects: ProjectWithLimits[];
+  isLoading: boolean;
+  failedToLoad: boolean;
+}): ReactNode {
+  if (isLoading) {
+    return <Skeleton className="h-4 w-40" />;
+  }
+  if (failedToLoad) {
+    return t("Couldn't load {entity}", { entity: t('projects') });
+  }
+  return pieceSetUtils.summarizeProjectNames(
+    projects.map((project) => project.displayName),
+  );
+}
 
 function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
   const { pieces, isLoading } = piecesHooks.usePieces({

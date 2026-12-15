@@ -1,5 +1,5 @@
 import { ErrorCode } from '@activepieces/core-utils';
-import { formErrors } from '@activepieces/shared';
+import { formErrors, isNil } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
 import { useForm } from 'react-hook-form';
@@ -25,6 +25,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { pieceSetMutations } from '@/features/piece-sets';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -70,8 +71,9 @@ const EditPieceSetForm = ({
   });
   const keyValue = form.watch('key') ?? '';
 
-  const { mutate: updateSet, isPending } =
-    pieceSetMutations.useUpdatePieceSet();
+  const { mutate: updateSet, isPending } = pieceSetMutations.useUpdatePieceSet({
+    meta: { inlineError: true },
+  });
 
   const handleSubmit = ({ name, key }: FormValues) => {
     updateSet(
@@ -84,13 +86,18 @@ const EditPieceSetForm = ({
       },
       {
         onSuccess: () => onOpenChange(false),
-        onError: (error) => {
-          if (api.isApError(error, ErrorCode.VALIDATION)) {
+        onError: (error, { request }) => {
+          if (
+            !isNil(request.key) &&
+            api.isApError(error, ErrorCode.VALIDATION)
+          ) {
             form.setError('key', {
               type: 'manual',
               message: t('Piece set key already used'),
             });
+            return;
           }
+          internalErrorToast({ error, title: t("Couldn't save changes") });
         },
       },
     );
