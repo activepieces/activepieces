@@ -94,7 +94,7 @@ export const RunsTable = () => {
   const [failedRetryDialogOpen, setFailedRetryDialogOpen] = useState(false);
   const [errorDialogRun, setErrorDialogRun] = useState<FlowRun | null>(null);
   const [pendingBatchAction, setPendingBatchAction] = useState<{
-    action: 'cancel' | 'retry';
+    action: 'cancel' | 'retry' | 'archive';
     resetSelection: () => void;
   } | null>(null);
 
@@ -384,6 +384,13 @@ export const RunsTable = () => {
                 size="sm"
                 loading={archiveRuns.isPending}
                 onClick={() => {
+                  if (selectedAll) {
+                    setPendingBatchAction({
+                      action: 'archive',
+                      resetSelection,
+                    });
+                    return;
+                  }
                   archiveRuns.mutate({ ...selectionFilter, projectId });
                   resetSelection();
                   setSelectedRows([]);
@@ -541,6 +548,7 @@ export const RunsTable = () => {
       selectedRows,
       selectionFilter,
       selectionLabel,
+      selectedAll,
       cancelRuns,
       selectionMayProcessInBatches,
       retryFromFailedStep,
@@ -583,6 +591,7 @@ export const RunsTable = () => {
         ]
       : [];
   const isBatchCancel = pendingBatchAction?.action === 'cancel';
+  const isBatchArchive = pendingBatchAction?.action === 'archive';
 
   return (
     <div className="relative">
@@ -634,14 +643,22 @@ export const RunsTable = () => {
             setPendingBatchAction(null);
           }
         }}
-        title={isBatchCancel ? t('Cancel runs') : t('Retry from failed step')}
+        title={
+          isBatchArchive
+            ? `${t('Archive')} ${selectionLabel}`
+            : isBatchCancel
+            ? t('Cancel runs')
+            : t('Retry from failed step')
+        }
         message={
-          isBatchCancel
+          isBatchArchive
+            ? t('Are you sure you want to archive the selected runs?')
+            : isBatchCancel
             ? t('Are you sure you want to cancel the selected runs?')
             : t('Are you sure you want to retry from the failed step?')
         }
         warning={
-          isBatchCancel ? (
+          isBatchArchive ? undefined : isBatchCancel ? (
             t(
               'Some of these runs may process items in batches. Cancelling stops batches that are queued or paused, and a paused batch loses its approval or delay. Batches that are already running finish.',
             )
@@ -657,12 +674,24 @@ export const RunsTable = () => {
             </>
           )
         }
-        buttonText={isBatchCancel ? t('Cancel runs') : t('Retry')}
+        buttonText={
+          isBatchArchive
+            ? t('Archive')
+            : isBatchCancel
+            ? t('Cancel runs')
+            : t('Retry')
+        }
         cancelButtonText={isBatchCancel ? t('Keep running') : undefined}
         confirmVariant={isBatchCancel ? 'destructive' : 'default'}
         entityName={t('Runs')}
         mutationFn={async () => {
           if (isNil(pendingBatchAction)) {
+            return;
+          }
+          if (pendingBatchAction.action === 'archive') {
+            archiveRuns.mutate({ ...selectionFilter, projectId });
+            pendingBatchAction.resetSelection();
+            setSelectedRows([]);
             return;
           }
           if (pendingBatchAction.action === 'cancel') {

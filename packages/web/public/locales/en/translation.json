@@ -4345,6 +4345,7 @@
   "Come back later when your automations start running": "Come back later when your automations start running",
   "Cancel runs": "Cancel runs",
   "Are you sure you want to cancel the selected runs?": "Are you sure you want to cancel the selected runs?",
+  "Are you sure you want to archive the selected runs?": "Are you sure you want to archive the selected runs?",
   "Some of these runs may process items in batches. Cancelling stops batches that are queued or paused, and a paused batch loses its approval or delay. Batches that are already running finish.": "Some of these runs may process items in batches. Cancelling stops batches that are queued or paused, and a paused batch loses its approval or delay. Batches that are already running finish.",
   "batchRetryRunCount": "{count, plural, =1 {1 run will be retried.} other {# runs will be retried.}}",
   "Keep running": "Keep running",
