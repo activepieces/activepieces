@@ -1,5 +1,6 @@
 {
   "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.": "使用 AddEvent 创建和管理日历、事件和 RSVP——添加到日历服务。",
+  "API Key": "API 密钥",
   "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n": "\n**使用你的 AddEvent API 密钥进行身份验证。**\n\n1. 登录你的 AddEvent 账户：https://dashboard.addevent.com。\n2. 打开 **Account → Settings**（https://dashboard.addevent.com/account/settings）。\n3. 复制你的 **API key** 并粘贴到下方。\n\n注意：API 访问需要付费的 AddEvent 套餐——免费的 Hobby 套餐不支持 API。\n",
   "Create Event": "创建事件",
   "Update Event": "更新事件",

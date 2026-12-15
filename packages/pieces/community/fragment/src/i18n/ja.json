@@ -1,4 +1,5 @@
 {
+  "API Token": "APIトークン",
   "You can obtain your API token by navigating to [Developer Settings](https://app.onfragment.com/settings/account/developers).": "API トークンは [Developer Settings](https://app.onfragment.com/settings/account/developers) に移動して取得できます。",
   "Create Task": "タスクを作成",
   "Update Task": "タスクの更新",

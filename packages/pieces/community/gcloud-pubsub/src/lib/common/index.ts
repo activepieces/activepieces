@@ -1,3 +1,4 @@
+import { DropdownState, tryCatch } from '@activepieces/pieces-framework';
 import { JWT } from 'google-auth-library';
 
 export const common = {
@@ -7,7 +8,7 @@ export const common = {
 
     const gaxios = new JWT({
       email,
-      key: privateKey.replace(/\\n/g, '\n'), // remove duplicate '\' from client side
+      key: privateKey.replace(/\\n/g, '\n'),
       scopes: ['https://www.googleapis.com/auth/pubsub'],
     });
     return gaxios;
@@ -22,43 +23,58 @@ export const common = {
   getEmail(json: string) {
     return JSON.parse(json).client_email;
   },
-  /**
-   * @returns options topics, topic value contain project name: projects/{pname}/topics/{tname}
-   */
-  async getTopics(json: string) {
-    const client = common.getClient(json);
+  async getTopics(json: string): Promise<DropdownState<string>> {
+    const { data: topicNames, error } = await tryCatch(() =>
+      listTopicNames({ json })
+    );
 
-    const topics = {
-      disabled: true,
-      options: [] as { label: string; value: string }[],
-      placeholder: 'Need authentication' as string | undefined,
-    };
-
-    try {
-      const response = await client.request<ITopicsInfo>({
-        url: `https://pubsub.googleapis.com/v1/projects/${this.getProjectId(
-          json
-        )}/topics`,
-        method: 'GET',
-      });
-
-      topics.options = response.data.topics.map((topic) => {
-        const topicName = topic.name.split('topics/')[1];
-        return { label: `${topicName}`, value: topic.name };
-      });
-
-      delete topics.placeholder;
-      topics.disabled = false;
-    } catch (e: any) {
-      if ('response' in e) {
-        topics.placeholder = `Get topics error: ${e.response.data.error}`;
-        console.debug(e.response.data.error);
-      }
+    if (error) {
+      return {
+        disabled: true,
+        options: [],
+        placeholder: 'Failed to load topics. Check your connection.',
+      };
     }
 
-    return topics;
+    if (topicNames.length === 0) {
+      return {
+        disabled: false,
+        options: [],
+        placeholder: 'No topics found. Create one in Google Cloud first.',
+      };
+    }
+
+    return {
+      disabled: false,
+      options: topicNames.map((name) => ({
+        label: `${name.split('topics/')[1]}`,
+        value: name,
+      })),
+    };
   },
 };
+
+async function listTopicNames({ json }: { json: string }): Promise<string[]> {
+  const client = common.getClient(json);
+  const projectId = common.getProjectId(json);
+  const baseUrl = `https://pubsub.googleapis.com/v1/projects/${projectId}/topics?pageSize=1000`;
+
+  const collected: string[] = [];
+  let pageToken: string | undefined = undefined;
+  do {
+    const response: { data: ITopicsInfo } = await client.request<ITopicsInfo>({
+      url:
+        pageToken === undefined
+          ? baseUrl
+          : `${baseUrl}&pageToken=${encodeURIComponent(pageToken)}`,
+      method: 'GET',
+    });
+    collected.push(...(response.data.topics ?? []).map((topic) => topic.name));
+    pageToken = response.data.nextPageToken;
+  } while (pageToken);
+
+  return collected;
+}
 
 export interface IAuth {
   email: string;
@@ -67,5 +83,6 @@ export interface IAuth {
 }
 
 export interface ITopicsInfo {
-  topics: { name: string }[];
+  topics?: { name: string }[];
+  nextPageToken?: string;
 }

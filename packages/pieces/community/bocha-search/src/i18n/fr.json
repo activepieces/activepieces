@@ -1,5 +1,6 @@
 {
   "Web search API for AI agents, providing real-time web pages, images, and news.": "API de recherche web pour agents IA, fournissant des pages web, images et actualités en temps réel.",
+  "API Key": "Clé API",
   "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n": "\nFollow these steps to obtain your Bocha API Key:\n\n1. Visit [Bocha AI Open Platform](https://open.bochaai.com) and create an account.\n2. Navigate to **API KEY Management** in the dashboard.\n3. Copy your API key.\n",
   "Web Search": "Recherche Web",
   "Custom API Call": "Appel d'API personnalisé",

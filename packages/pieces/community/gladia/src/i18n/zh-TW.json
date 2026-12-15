@@ -1,4 +1,5 @@
 {
+  "Gladia API Key": "Gladia API 金鑰",
   "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n": "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n",
   "Create Transcription": "Create Transcription",
   "Upload Audio File": "Upload Audio File",

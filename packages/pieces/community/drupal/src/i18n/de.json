@@ -1,10 +1,12 @@
 {
+  "Connection": "Verbindung",
   "Website URL": "Website-URL",
   "Username": "Benutzername",
   "Password": "Kennwort",
   "Your site's address, without a trailing slash.": "Die Adresse Ihrer Site, ohne abschließenden Schrägstrich.",
   "The Drupal user Activepieces signs in as.": "Der Drupal-Benutzer, als den sich Activepieces anmeldet.",
   "That user's password.": "Das Passwort dieses Benutzers.",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\nMit einem Drupal-Benutzerkonto über JSON:API verbinden.\n\n1. Aktivieren Sie auf Ihrer Website die Module **JSON:API** und **HTTP Basic Authentication** (beide sind im Drupal-Kern enthalten).\n2. Erstellen Sie einen Benutzer für Activepieces und geben Sie ihm die Berechtigungen, die Ihre Flows benötigen.\n3. Geben Sie unten die Adresse Ihrer Website sowie den Benutzernamen und das Passwort dieses Benutzers ein.\n\nDie Aktion Call Service und die Trigger benötigen außerdem das Modul [Drupal Orchestration](https://www.drupal.org/project/orchestration).\n",
   "Call Service": "Anruf-Service",
   "Create Entity": "Entität erstellen",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "Maximale Anzahl zurückzugebender Entitäten. 0 gibt alle zurück.",
   "Find it in the entity's JSON:API URL or a List Entities result.": "Sie finden es in der JSON:API-URL der Entität oder in einem List Entities-Ergebnis.",
   "Empty fields keep their value; switches are always sent, on or off.": "Leere Felder behalten ihren Wert; Schalter werden immer gesendet, ein oder aus.",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "Alle",
   "Published": "Veröffentlicht",
   "Unpublished": "Unveröffentlicht",
@@ -64,5 +67,7 @@
   "Poll Name": "Umfrage-Name",
   "Webhook Name": "Webhook-Name",
   "A unique name; use the same one in your site's ECA poll event.": "Ein eindeutiger Name; verwenden Sie denselben in dem ECA-Abfrageereignis Ihrer Site.",
-  "A unique name; ECA on your site lists it among its webhooks.": "Ein eindeutiger Name; ECA auf Ihrer Site führt ihn unter seinen Webhooks auf."
+  "A unique name; ECA on your site lists it among its webhooks.": "Ein eindeutiger Name; ECA auf Ihrer Site führt ihn unter seinen Webhooks auf.",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }

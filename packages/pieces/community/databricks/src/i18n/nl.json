@@ -1,5 +1,6 @@
 {
   "Data and AI platform: query and load Unity Catalog tables, upload files to volumes and ask Genie questions.": "Gegevens- en AI-platform: query en laad Unity Catalog-tabellen, upload bestanden naar volumes en stel Genie-vragen.",
+  "Service Principal": "Service Principal",
   "Workspace URL": "Werkruimte-URL",
   "Client ID": "Klant ID",
   "Client Secret": "Client Secret",
@@ -99,5 +100,22 @@
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
   "Request": "Verzoek",
-  "Data to send": "Te verzenden gegevens"
+  "Data to send": "Te verzenden gegevens",
+  "Rows Affected": "Rijen beïnvloed",
+  "Rows Inserted": "Rijen ingevoegd",
+  "Statement ID": "Statement-ID",
+  "Rows Updated": "Rijen bijgewerkt",
+  "Row Columns": "Rijkolommen",
+  "Column Names": "Namen van kolommen",
+  "Rows Returned": "Rijen geretourneerd",
+  "Truncated": "Afgekapt",
+  "Volume File Path": "Volume-bestandspad",
+  "Corrupt Files Skipped": "Beschadigde bestanden overgeslagen",
+  "Answer": "Antwoord",
+  "Generated SQL": "Gegenereerde SQL",
+  "Query Description": "Querybeschrijving",
+  "Message ID": "Bericht ID",
+  "Status": "status",
+  "Each row is an object keyed by column name.": "Elke rij is een object dat is gekoppeld aan een kolomnaam.",
+  "Rows returned by the query Genie ran, keyed by column name.": "Rijen geretourneerd door de query die Genie heeft uitgevoerd, gekoppeld aan kolomnaam."
 }

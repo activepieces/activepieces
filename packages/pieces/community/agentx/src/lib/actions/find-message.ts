@@ -21,18 +21,21 @@ export const findMessage = createAction({
   name: "find_message",
   classification: 'SEARCH',
   displayName: "Find Message",
-  description:
-    "Searches for a specific message by ID (or searches text within messages) inside a conversation.",
+  description: "Find messages in a conversation, optionally by text.",
   audience: 'both',
   aiMetadata: { description: 'Retrieves messages from a specific AgentX conversation (by agent ID and conversation ID): leave the search term blank to return all messages in the conversation, or provide a search term to return only messages whose text contains it (case-insensitive). Use this to inspect or find content within a conversation. Read-only and idempotent.', idempotent: true },
 
+  propertyGroups: [
+    { key: 'conversation', display: 'section', label: 'Look in', icon: 'inbox', props: ['agentId', 'conversationId'] },
+    { key: 'filter', display: 'section', label: 'Filter by', icon: 'filter', props: ['searchTerm'] },
+  ],
   props: {
     agentId: AgentIdDropdown,
     conversationId: ConversationIdDropdown,
     searchTerm: Property.ShortText({
       displayName: "Search Term",
-      description:
-        "Text to search for in message content. Leave blank if searching by Message ID.",
+      description: "Leave blank to return every message.",
+      placeholder: "refund",
       required: false,
     }),
   },

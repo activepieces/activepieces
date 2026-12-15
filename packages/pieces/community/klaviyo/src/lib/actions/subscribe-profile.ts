@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
 import { allProfileIdsMultiSelectDropdown, listIdDropdown } from '../common/props';
@@ -25,35 +25,45 @@ export const subscribeProfile = createAction({
     idempotent: false,
   },
   outputSchema: klaviyoOutputSchemas.subscribeProfile,
+  propertyGroups: [
+    { key: 'audience', display: 'section', label: 'Audience', icon: 'users', props: ['consent_warning', 'list_id', 'profile_ids'] },
+    { key: 'channels', display: 'section', label: 'Channels', icon: 'send', props: ['subscribe_email', 'subscribe_sms'] },
+    { key: 'consent', display: 'section', label: 'Consent', icon: 'calendar', props: ['historical_import', 'consented_at', 'custom_source'] },
+  ],
   props: {
+    consent_warning: Property.MarkDown({
+      value: 'This grants marketing consent: unsubscribed or suppressed profiles are subscribed again, and double opt-in lists send a confirmation email unless Historical Import is on.',
+      variant: MarkdownVariant.WARNING,
+    }),
     list_id: listIdDropdown,
     profile_ids: allProfileIdsMultiSelectDropdown,
     subscribe_email: Property.Checkbox({
       displayName: 'Subscribe to Email',
-      description: 'Subscribe selected profiles to email marketing.',
+      description: 'Subscribe to email marketing.',
       required: false,
     }),
     subscribe_sms: Property.Checkbox({
       displayName: 'Subscribe to SMS',
-      description: 'Subscribe selected profiles to SMS marketing.',
+      description: 'Subscribe to SMS marketing.',
       required: false,
       defaultValue: false,
     }),
     historical_import: Property.Checkbox({
       displayName: 'Historical Import',
-      description: 'Bypass double opt-in and mark as a historical import.',
+      description: 'Skips double opt-in. Needs a Consent Date.',
       required: false,
       defaultValue: false,
     }),
     consented_at: Property.ShortText({
       displayName: 'Consent Date',
-      description:
-        'ISO 8601 datetime when consent was given (required for historical import, e.g. 2024-01-15T10:00:00Z).',
+      description: 'When consent was given, in ISO 8601. Fill it only with Historical Import, where it is required.',
+      placeholder: '2024-01-15T10:00:00Z',
       required: false,
     }),
     custom_source: Property.ShortText({
       displayName: 'Custom Source',
-      description: 'Label for the subscription source (e.g. "Website Form").',
+      description: 'Where the consent came from, shown in Klaviyo.',
+      placeholder: 'Website Form',
       required: false,
     }),
   },

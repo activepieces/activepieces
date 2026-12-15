@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "AIを活用したワークフローとエージェントの構築と展開。",
+  "API Key": "API キー",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "APIキーは、AirOpsアカウントの**ワークスペース設定**セクションにあります。",
   "Run Workflow": "ワークフローを実行",
   "Run Workflow (Async)": "ワークフローを実行（非同期）",

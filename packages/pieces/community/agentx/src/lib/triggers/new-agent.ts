@@ -35,7 +35,7 @@ export const newAgent = createTrigger({
   name: "new_agent",
   classification: 'READ',
   displayName: "New Agent",
-  description: "Triggers when a new AgentX agent is created.",
+  description: "Fires when an agent is created in your AgentX account.",
   aiMetadata: {
     description: 'Fires when a new agent is created on the AgentX account, emitting the newly created agent. Polls periodically and only surfaces agents created after the trigger was enabled.',
   },
@@ -43,7 +43,7 @@ export const newAgent = createTrigger({
   sampleData: {
     _id: "agt_1234567890abcdef",
     name: "Customer Support Bot",
-    created_at: "2025-09-08T10:00:00Z",
+    createdAt: "2025-09-08T10:00:00Z",
   },
   type: TriggerStrategy.POLLING,
 

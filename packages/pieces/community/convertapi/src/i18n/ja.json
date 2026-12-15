@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "300以上のファイル変換機能で、ドキュメント、画像、PDFを変換、結合、分割します。",
+  "API Token": "APIトークン",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "APIトークンを取得するには:\n1. [ConvertAPI](https://www.convertapi.com/a) にサインインします。\n2. **Authentication** (https://www.convertapi.com/a/authentication) を開きます。\n3. 既存の **API Token** をコピーするか、新しく作成して、ここに貼り付けます。",
   "Merge PDF Files": "PDFファイルを結合",
   "Split PDF File": "PDFファイルを分割",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "応答として返さずに、3xx リダイレクトに従います。",
+  "e.g. combined": "例: 結合",
+  "e.g. 1-3,5,7-9": "例: 1-3,5,7-9",
+  "e.g. invoice": "例: 請求書",
   "No bookmarks": "ブックマークなし",
   "Use file names": "ファイル名を使用",
   "Use PDF titles": "PDFタイトルを使用",
@@ -83,5 +87,18 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "リクエスト",
-  "Data to send": "送信するデータ"
+  "Data to send": "送信するデータ",
+  "File Name": "ファイル名",
+  "File Extension": "ファイル拡張子",
+  "File Size": "ファイルサイズ",
+  "Conversion Cost": "変換コスト",
+  "PDF Parts": "PDF 部分",
+  "Converted Files": "変換済みファイル",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "変換されたファイル。Activepieces に保存されます。ファイル入力を受け取る任意のステップにこれを渡してください。",
+  "Name of the output file, including its extension.": "出力ファイルの名前。拡張子を含みます。",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "ドットを除いた出力ファイルの拡張子。たとえば pdf や jpg。ConvertAPI が報告しない場合は空です。",
+  "Size of the output file in bytes.": "出力ファイルのサイズ（バイト単位）。",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "この結合で使用された ConvertAPI の変換回数。ConvertAPI が報告しない場合は空です。",
+  "One stored PDF per part, in page order.": "各パートごとに 1 つの保存済み PDF。ページ順です。",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "出力ごとに 1 つの保存済みファイル。ほとんどの変換では単一のファイルが生成されますが、PDF から JPG のように、ページごとに 1 つ生成されるものもあります。"
 }

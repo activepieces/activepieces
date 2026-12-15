@@ -1,5 +1,6 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "Vous aide à rechercher, résumer et traduire les connaissances à partir de centaines de documents afin de vous aider à réaliser des recherches dignes de confiance.",
+  "API Key": "Clé API",
   "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "Pour obtenir votre clé API :\n1. Connectez-vous à votre compte Afforai.\n2. Ouvrez **API** dans le panneau de gauche.\n3. Copiez la clé API affichée en haut à droite.",
   "Ask Chatbot": "Demander à Chatbot",
   "Ask one of your Afforai chatbots a question and get its answer.": "Posez une question à l'un de vos chatbots Afforai et obtenez sa réponse.",
@@ -11,6 +12,11 @@
   "One row per message, oldest first.": "Une ligne par message, du plus ancien au plus récent.",
   "Search the chatbot's files more thoroughly before answering.": "Recherchez plus en profondeur dans les fichiers du chatbot avant de répondre.",
   "Also look for answers on Google, not only in the chatbot's files.": "Cherchez aussi des réponses sur Google, pas seulement dans les fichiers du chatbot.",
+  "Role": "Rôle",
+  "Message": "Message",
+  "User for your messages, Assistant for the chatbot's replies.": "Utilisateur pour vos messages, Assistant pour les réponses du chatbot.",
+  "User": "Utilisateur",
+  "Assistant": "Assistant",
   "Conversation": "Conversation",
   "Search Options": "Options de recherche"
 }
