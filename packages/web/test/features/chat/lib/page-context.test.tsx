@@ -1,13 +1,19 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { FlowRunStatus } from '@activepieces/shared';
+import { act, renderHook } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
+import { createStore } from 'zustand/vanilla';
 
 import {
   pageContextUtils,
   useOpenBuilder,
+  usePageChip,
 } from '@/features/chat/lib/page-context';
 
 import { TEST_IDS, trackTestRoutes } from './test-routes';
+
+vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 vi.mock('@/lib/route-location', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/route-location')>();
@@ -148,6 +154,57 @@ describe('pageContextUtils.fromPath', () => {
     expect(
       pageContextUtils.fromPath({ pathname: '/nowhere', builder: null }),
     ).toBeNull();
+  });
+});
+
+describe('usePageChip', () => {
+  it.each([
+    [FlowRunStatus.FAILED, 'Why did this run fail?'],
+    [FlowRunStatus.SUCCEEDED, 'Walk me through this run'],
+  ])('suggests questions that fit a %s run', (status, first) => {
+    const state = {
+      flow: { id: 'f1' },
+      flowVersion: { displayName: 'Lead intake' },
+      selectedStep: null,
+      run: { status },
+    };
+    renderHook(() => useOpenBuilder(createStore(() => state)));
+
+    const { result } = renderHook(() => usePageChip(), {
+      wrapper: ({ children }) => (
+        <MemoryRouter initialEntries={['/projects/p1/runs/r1']}>
+          {children}
+        </MemoryRouter>
+      ),
+    });
+
+    expect(result.current).toMatchObject({
+      section: 'Run',
+      name: 'Lead intake',
+    });
+    expect(result.current?.suggestions?.[0]).toBe(first);
+  });
+
+  it('updates the questions when the open run fails', () => {
+    const store = createStore(() => ({
+      flow: { id: 'f1' },
+      flowVersion: { displayName: 'Lead intake' },
+      selectedStep: null,
+      run: { status: FlowRunStatus.RUNNING },
+    }));
+    renderHook(() => useOpenBuilder(store));
+    const { result } = renderHook(() => usePageChip(), {
+      wrapper: ({ children }) => (
+        <MemoryRouter initialEntries={['/projects/p1/runs/r1']}>
+          {children}
+        </MemoryRouter>
+      ),
+    });
+    expect(result.current?.suggestions?.[0]).toBe('Walk me through this run');
+
+    act(() => store.setState({ run: { status: FlowRunStatus.FAILED } }));
+
+    expect(result.current?.suggestions?.[0]).toBe('Why did this run fail?');
   });
 });
 

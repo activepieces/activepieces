@@ -12,6 +12,8 @@ import {
 } from '@/app/routes/chat-with-ai/components/chat-empty-state';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 
+import { trackTestRoutes } from '../../../../features/chat/lib/test-routes';
+
 vi.mock('i18next', () => ({
   t: (key: string, values?: Record<string, string>) =>
     key.replace('{name}', values?.name ?? ''),
@@ -38,6 +40,8 @@ vi.mock('@/hooks/authorization-hooks', () => ({
 vi.mock('@/app/routes/chat-with-ai/components/onboarding-welcome', () => ({
   OnboardingWelcome: () => <p>Onboarding</p>,
 }));
+
+trackTestRoutes();
 
 describe('ChatEmptyState', () => {
   afterEach(cleanup);
@@ -91,6 +95,19 @@ describe('ChatEmptyState suggestions', () => {
 
     expect(screen.getByText('Build me a flow for new leads')).toBeTruthy();
     expect(screen.queryByText('What can an operator do?')).toBeNull();
+  });
+
+  it('suggests questions about the page the user is on', () => {
+    renderEmptyState({ onboarding: false, path: '/projects/p1/connections' });
+
+    expect(screen.getByText('Which connections need attention?')).toBeTruthy();
+    expect(screen.getByText('Fix my broken connections')).toBeTruthy();
+  });
+
+  it('offers to explain a page it has no questions for', () => {
+    renderEmptyState({ onboarding: false, path: '/projects/p1/variables' });
+
+    expect(screen.getByText('What can I do on this page?')).toBeTruthy();
   });
 });
 

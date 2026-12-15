@@ -77,4 +77,5 @@ export type RouteHandle = {
 export type PageHandle = {
   name: () => string;
   filters?: string[];
+  suggestions?: (page: { runFailed: boolean }) => string[];
 };

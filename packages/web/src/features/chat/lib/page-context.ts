@@ -1,6 +1,8 @@
 import { ApId, ApResourceKind } from '@activepieces/core-utils';
 import {
   AgentPageContext,
+  FlowRunStatus,
+  isFailedState,
   PLATFORM_ADMIN_PAGE_KIND,
   ROUTE_PAGE_KIND,
   RoutePageContext,
@@ -39,11 +41,12 @@ export function usePageChip(): PageChip | null {
     subscribe,
     () => store?.getState().flowVersion.displayName ?? null,
   );
+  const runFailed = useSyncExternalStore(subscribe, () => hasFailedRun(store));
   const builder = openBuilder(store);
   const page = resolve({
     pathname,
     search,
-    builder: builder && { ...builder, label },
+    builder: builder && { ...builder, label, runFailed },
   });
   const dismissed = pageDismissal.useIsDismissed(page?.chip.key);
   return page && !dismissed ? page.chip : null;
@@ -72,6 +75,11 @@ function openBuilder(store: OpenBuilderStore | null): OpenBuilder | null {
     label: state.flowVersion.displayName,
     stepName: state.selectedStep,
   };
+}
+
+function hasFailedRun(store: OpenBuilderStore | null): boolean {
+  const run = store?.getState().run;
+  return !!run && isFailedState(run.status);
 }
 
 function fromPath(params: ResolveParams): AgentPageContext | null {
@@ -178,6 +186,9 @@ function resolveRoute({
     chip: {
       key: pathname,
       ...(builder?.label ? { section: name, name: builder.label } : { name }),
+      suggestions: handle.page?.suggestions?.({
+        runFailed: builder?.runFailed ?? false,
+      }) ?? [t('What can I do on this page?')],
     },
     context: parsed.data,
   };
@@ -241,18 +252,21 @@ export type PageChip = {
   name: string;
   section?: string;
   admin?: true;
+  suggestions?: string[];
 };
 
 type OpenBuilder = {
   flowId: string;
   label: string | null;
   stepName: string | null;
+  runFailed?: boolean;
 };
 
 type OpenBuilderState = {
   flow: { id: string };
   flowVersion: { displayName: string };
   selectedStep: string | null;
+  run?: { status: FlowRunStatus } | null;
 };
 
 type OpenBuilderStore = {
