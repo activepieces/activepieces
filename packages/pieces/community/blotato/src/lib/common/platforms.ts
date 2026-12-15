@@ -1,23 +1,30 @@
-export interface BlotatoAccount {
-  id: string;
-  platform: string;
-  username?: string;
-  fullname?: string;
-}
-
-export interface BlotatoSubaccount {
-  id: string;
-  name?: string;
-  accountId?: string;
-}
-
-export interface PlatformFieldSpec {
-  key: string;
-  label: string;
-  type: 'string' | 'boolean' | 'dropdown' | 'destination';
-  required?: boolean;
-  description?: string;
-  choices?: Array<{ label: string; value: string }>;
+export function buildPlatformTarget(
+  platform: string,
+  targetValues: Record<string, unknown>,
+): Record<string, unknown> {
+  const fields = PLATFORM_TARGET_FIELDS[platform];
+  if (!fields) {
+    throw new Error(`Platform "${platform}" is not supported for publishing.`);
+  }
+  const target: Record<string, unknown> = { targetType: platform };
+  for (const field of fields) {
+    const raw = targetValues[field.key];
+    if (raw === undefined || raw === null || raw === '') {
+      if (field.required) {
+        throw new Error(`Set ${field.key} (${field.label}) for ${platform}.`);
+      }
+      continue;
+    }
+    if (field.type === 'boolean') {
+      if (raw !== true && raw !== false && raw !== 'true' && raw !== 'false') {
+        throw new Error(`Choose true or false for ${field.key}.`);
+      }
+      target[field.key] = raw === true || raw === 'true';
+    } else {
+      target[field.key] = String(raw);
+    }
+  }
+  return target;
 }
 
 export const PLATFORM_LABELS: Record<string, string> = {
@@ -174,31 +181,24 @@ export const PLATFORM_TARGET_FIELDS: Record<string, PlatformFieldSpec[]> = {
   twitter: [],
 };
 
-export function buildPlatformTarget(
-  platform: string,
-  targetValues: Record<string, unknown>,
-): Record<string, unknown> {
-  const fields = PLATFORM_TARGET_FIELDS[platform];
-  if (!fields) {
-    throw new Error(`Platform "${platform}" is not supported for publishing.`);
-  }
-  const target: Record<string, unknown> = { targetType: platform };
-  for (const field of fields) {
-    const raw = targetValues[field.key];
-    if (raw === undefined || raw === null || raw === '') {
-      if (field.required) {
-        throw new Error(`Set ${field.key} (${field.label}) for ${platform}.`);
-      }
-      continue;
-    }
-    if (field.type === 'boolean') {
-      if (raw !== true && raw !== false && raw !== 'true' && raw !== 'false') {
-        throw new Error(`Choose true or false for ${field.key}.`);
-      }
-      target[field.key] = raw === true || raw === 'true';
-    } else {
-      target[field.key] = String(raw);
-    }
-  }
-  return target;
+export interface BlotatoAccount {
+  id: string;
+  platform: string;
+  username?: string;
+  fullname?: string;
+}
+
+export interface BlotatoSubaccount {
+  id: string;
+  name?: string;
+  accountId?: string;
+}
+
+export interface PlatformFieldSpec {
+  key: string;
+  label: string;
+  type: 'string' | 'boolean' | 'dropdown' | 'destination';
+  required?: boolean;
+  description?: string;
+  choices?: Array<{ label: string; value: string }>;
 }

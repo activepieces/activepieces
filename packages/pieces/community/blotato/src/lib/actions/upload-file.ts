@@ -3,33 +3,27 @@ import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { blotatoAuth } from '../common/auth';
 import { blotatoApiCall, requireHttpsUrl } from '../common/client';
 
-const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
-
-const MIME_BY_EXTENSION: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  heic: 'image/heic',
-  avif: 'image/avif',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  m4v: 'video/x-m4v',
-  webm: 'video/webm',
-  pdf: 'application/pdf',
-};
-
-function resolveFilename(overrideName: string | undefined, fileName: string, extension?: string): string {
+function resolveFilename(
+  overrideName: string | undefined,
+  fileName: string,
+  extension?: string,
+): string {
   const candidate = (overrideName?.trim() || fileName?.trim() || '').trim();
   if (candidate && /^[^/\\\x00-\x1f]+\.[a-z0-9]+$/i.test(candidate)) {
     return candidate;
   }
   const cleanExt = extension?.replace(/^\./, '').trim();
-  if (candidate && cleanExt && /^[^/\\\x00-\x1f]+$/.test(candidate) && /^[a-z0-9]+$/i.test(cleanExt)) {
+  if (
+    candidate &&
+    cleanExt &&
+    /^[^/\\\x00-\x1f]+$/.test(candidate) &&
+    /^[a-z0-9]+$/i.test(cleanExt)
+  ) {
     return `${candidate}.${cleanExt}`;
   }
-  throw new Error('Provide a filename with an extension, such as cover.jpg or clip.mp4.');
+  throw new Error(
+    'Provide a filename with an extension, such as cover.jpg or clip.mp4.',
+  );
 }
 
 function resolveContentType(filename: string, overrideType?: string): string {
@@ -37,9 +31,15 @@ function resolveContentType(filename: string, overrideType?: string): string {
   const detected = Object.prototype.hasOwnProperty.call(MIME_BY_EXTENSION, ext)
     ? MIME_BY_EXTENSION[ext]
     : '';
-  const contentType = (overrideType?.trim() || detected || 'application/octet-stream').trim();
+  const contentType = (
+    overrideType?.trim() ||
+    detected ||
+    'application/octet-stream'
+  ).trim();
   if (!/^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/i.test(contentType)) {
-    throw new Error('Enter a valid MIME type such as image/jpeg or video/mp4.');
+    throw new Error(
+      'Enter a valid MIME type such as image/jpeg or video/mp4.',
+    );
   }
   return contentType;
 }
@@ -77,8 +77,11 @@ export const uploadFile = createAction({
     }),
   },
   async run(context) {
-    const { file, filename: filenameOverride, contentType: contentTypeOverride } =
-      context.propsValue;
+    const {
+      file,
+      filename: filenameOverride,
+      contentType: contentTypeOverride,
+    } = context.propsValue;
 
     if (!file?.data || file.data.length === 0) {
       throw new Error('Provide a non-empty file to upload.');
@@ -129,3 +132,20 @@ export const uploadFile = createAction({
     };
   },
 });
+
+const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  avif: 'image/avif',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  m4v: 'video/x-m4v',
+  webm: 'video/webm',
+  pdf: 'application/pdf',
+};

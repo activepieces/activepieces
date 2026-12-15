@@ -45,12 +45,19 @@ export const blotato = createPiece({
       baseUrl: () => BLOTATO_API_BASE_URL,
       auth: blotatoAuth,
       authMapping: async (auth, propsValue) => {
-        if (propsValue?.['followRedirects'] === true) {
+        if (propsValue?.['followRedirects'] !== false) {
           throw new Error(
-            'Follow redirects must stay disabled so your Blotato API key is never forwarded to another host.',
+            'Set Follow redirects to false. Redirects must stay disabled so your Blotato API key is never forwarded to another host.',
           );
         }
-        const rawUrl = (propsValue?.['url'] as { url?: string } | undefined)?.url ?? '';
+        const urlProp = propsValue['url'];
+        const rawUrl =
+          typeof urlProp === 'object' &&
+          urlProp !== null &&
+          'url' in urlProp &&
+          typeof urlProp.url === 'string'
+            ? urlProp.url
+            : '';
         assertBlotatoUrl(rawUrl);
         return {
           'blotato-api-key': getApiKey(auth),

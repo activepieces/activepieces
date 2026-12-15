@@ -2,15 +2,13 @@ import { PieceAuth } from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { BLOTATO_API_BASE_URL } from './client';
 
-const authDescription = `
+export const blotatoAuth = PieceAuth.SecretText({
+  displayName: 'API Key',
+  description: `
 To get your Blotato API key:
 1. Sign in to your [Blotato dashboard](https://my.blotato.com/settings/api).
 2. Open **Settings → API** and copy your API key.
-`;
-
-export const blotatoAuth = PieceAuth.SecretText({
-  displayName: 'API Key',
-  description: authDescription,
+`,
   required: true,
   validate: async ({ auth }) => {
     const apiKey = auth?.trim();
@@ -27,6 +25,7 @@ export const blotatoAuth = PieceAuth.SecretText({
         headers: {
           'blotato-api-key': apiKey,
         },
+        followRedirects: false,
       });
       return { valid: true };
     } catch {

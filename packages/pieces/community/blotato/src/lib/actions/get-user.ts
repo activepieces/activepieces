@@ -3,15 +3,6 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { blotatoAuth } from '../common/auth';
 import { blotatoApiCall } from '../common/client';
 
-interface BlotatoUserResponse {
-  id?: string;
-  subscriptionStatus?: string;
-  subscriptionPlan?: string;
-  isLegacyPlan?: boolean;
-  numAccountSlots?: number;
-  numDmSlots?: number;
-}
-
 export const getUser = createAction({
   auth: blotatoAuth,
   name: 'get_user',
@@ -33,7 +24,6 @@ export const getUser = createAction({
       path: '/users/me',
     });
 
-    // Explicitly pick non-sensitive fields so API keys never leak into step output.
     const {
       id,
       subscriptionStatus,
@@ -53,3 +43,12 @@ export const getUser = createAction({
     };
   },
 });
+
+interface BlotatoUserResponse {
+  id?: string;
+  subscriptionStatus?: string;
+  subscriptionPlan?: string;
+  isLegacyPlan?: boolean;
+  numAccountSlots?: number;
+  numDmSlots?: number;
+}

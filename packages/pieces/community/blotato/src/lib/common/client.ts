@@ -7,9 +7,6 @@ import {
 } from '@activepieces/pieces-common';
 import type { BlotatoAuthValue } from './auth';
 
-export const BLOTATO_API_ORIGIN = 'https://backend.blotato.com';
-export const BLOTATO_API_BASE_URL = `${BLOTATO_API_ORIGIN}/v2`;
-
 export function getApiKey(auth: BlotatoAuthValue): string {
   const key = typeof auth === 'string' ? auth : auth.secret_text;
   const trimmed = key?.trim();
@@ -25,7 +22,7 @@ export function assertBlotatoUrl(rawUrl: string): void {
     throw new Error('Enter a Blotato API path or URL.');
   }
   if (trimmed.startsWith('/')) {
-    if (trimmed.startsWith('//')) {
+    if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
       throw new Error('Custom API calls must target https://backend.blotato.com.');
     }
     return;
@@ -102,3 +99,6 @@ export async function blotatoApiCall<T extends HttpMessageBody>({
     followRedirects: false,
   });
 }
+
+export const BLOTATO_API_ORIGIN = 'https://backend.blotato.com';
+export const BLOTATO_API_BASE_URL = `${BLOTATO_API_ORIGIN}/v2`;

@@ -82,10 +82,7 @@ export const createPost = createAction({
       throw new Error(`Add at least one media URL for ${platform}.`);
     }
 
-    const target = buildPlatformTarget(
-      platform,
-      (platformSettings as Record<string, unknown> | undefined) ?? {},
-    );
+    const target = buildPlatformTarget(platform, platformSettings ?? {});
 
     const payload: Record<string, unknown> = {
       post: {
