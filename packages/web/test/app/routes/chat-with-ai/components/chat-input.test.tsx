@@ -7,6 +7,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,6 +15,7 @@ import { Info } from 'lucide-react';
 import { createRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStore } from 'zustand/vanilla';
 
 import {
   ChatInput,
@@ -21,6 +23,7 @@ import {
 } from '@/app/routes/chat-with-ai/components/chat-input';
 import { NoteStrip } from '@/features/chat/components/note-strip';
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { useOpenBuilder } from '@/features/chat/lib/page-context';
 import { pageDismissal } from '@/features/chat/lib/page-dismissal';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
@@ -532,6 +535,26 @@ describe('ChatInput queue', () => {
     });
 
     expect(screen.getByText('Runs')).toBeTruthy();
+  });
+
+  it('renames the run chip when the flow is renamed', () => {
+    const store = createStore(() => ({
+      flow: { id: 'f1' },
+      flowVersion: { displayName: 'Lead intake' },
+      selectedStep: null,
+    }));
+    renderHook(() => useOpenBuilder(store));
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(),
+      path: '/projects/p1/runs/r1',
+    });
+    expect(screen.getByText('Lead intake')).toBeTruthy();
+
+    act(() => store.setState({ flowVersion: { displayName: 'Lead routing' } }));
+
+    expect(screen.getByText('Lead routing')).toBeTruthy();
   });
 
   it('keeps the chip on another run after it is removed on one run', () => {

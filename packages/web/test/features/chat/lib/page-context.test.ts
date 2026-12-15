@@ -158,7 +158,7 @@ describe('pageContextUtils.current', () => {
       flowVersion: { displayName: 'Lead intake' },
       selectedStep: 'step_1',
     };
-    const store = { getState: () => state };
+    const store = { getState: () => state, subscribe: () => () => undefined };
     const { unmount } = renderHook(() => useOpenBuilder(store));
 
     state.flowVersion = { displayName: 'Lead routing' };

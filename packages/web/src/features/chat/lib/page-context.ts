@@ -6,7 +6,7 @@ import {
   RoutePageContext,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { matchPath, useLocation } from 'react-router-dom';
 import { create } from 'zustand';
 
@@ -31,10 +31,19 @@ export function useOpenBuilder(store: OpenBuilderStore): void {
 export function usePageChip(): PageChip | null {
   const { pathname, search } = useLocation();
   const store = useOpenBuilderStore((state) => state.store);
+  const subscribe = useCallback(
+    (onChange: () => void) => store?.subscribe(onChange) ?? (() => undefined),
+    [store],
+  );
+  const label = useSyncExternalStore(
+    subscribe,
+    () => store?.getState().flowVersion.displayName ?? null,
+  );
+  const builder = openBuilder(store);
   const page = resolve({
     pathname,
     search,
-    builder: openBuilder(store),
+    builder: builder && { ...builder, label },
   });
   const dismissed = pageDismissal.useIsDismissed(page?.chip.key);
   return page && !dismissed ? page.chip : null;
@@ -246,4 +255,7 @@ type OpenBuilderState = {
   selectedStep: string | null;
 };
 
-type OpenBuilderStore = { getState: () => OpenBuilderState };
+type OpenBuilderStore = {
+  getState: () => OpenBuilderState;
+  subscribe: (onChange: () => void) => () => void;
+};
