@@ -231,7 +231,7 @@ const FailedIterationsButton = ({ count }: { count: number }) => {
       type="button"
       onClick={handleClick}
       data-test-panel-trigger
-      className="shrink-0 whitespace-nowrap rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
+      className="min-w-0 truncate rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-accent-9"
     >
       {t(
         '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
