@@ -1,10 +1,11 @@
 import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
 
-const LISTS_API = 'https://api.hubapi.com/crm/v3/lists';
+// Date-based Lists API: HubSpot advises skipping v3/v4 and moving straight to dated versions.
+const LISTS_API = 'https://api.hubapi.com/crm/lists/2026-03';
 
 /**
- * Flows saved before the v3 migration store the legacy (v1) numeric list id,
- * while the dropdown now stores the v3 list id as a string. Legacy ids are
+ * Flows saved before this migration store the legacy (v1) numeric list id,
+ * while the dropdown now stores the new list id as a string. Legacy ids are
  * different numbers, so translate them through the id-mapping endpoint.
  */
 export async function resolveListId(accessToken: string, listId: string | number): Promise<string> {

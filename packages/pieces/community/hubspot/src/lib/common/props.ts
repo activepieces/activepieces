@@ -746,7 +746,7 @@ export const staticListsDropdown = Property.Dropdown({
 		let hasMore = true;
 		do {
 			const request: HttpRequest = {
-				url: 'https://api.hubapi.com/crm/v3/lists/search',
+				url: 'https://api.hubapi.com/crm/lists/2026-03/search',
 				method: HttpMethod.POST,
 				authentication: {
 					type: AuthenticationType.BEARER_TOKEN,
