@@ -40,6 +40,18 @@ describe('keyAbilities', () => {
     ]);
   });
 
+  it('a key limited to text models does not claim images', () => {
+    const textOnly = {
+      ...keyOf(AIProviderName.OPENAI),
+      modelScope: 'selected' as const,
+      modelIds: ['gpt-4o'],
+    };
+    expect(keyAbilities.of(textOnly)).not.toContain('images');
+    expect(
+      keyAbilities.of({ ...textOnly, modelIds: ['gpt-4o', 'gpt-image-1.5'] }),
+    ).toContain('images');
+  });
+
   it('a litellm key embeds only once an embedding model is typed in', () => {
     const config = {
       baseUrl: 'https://llm.example.com',
