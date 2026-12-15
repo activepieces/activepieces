@@ -8,6 +8,19 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
+
+- **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
+- **Add Subscriber to Group** keeps the groups the subscriber is already in, and **Groups** is now required.
+- **Remove Subscriber from Group** now requires **Group**. Steps without one failed before.
+- **Update Subscriber** keeps the current first and last name when those fields are empty. **Email** is no longer required; it was never sent.
+
+#### What you need to do
+
+- Steps that read the output of Unsubscribe Subscriber: map the fields of the subscriber record instead.
+- Flows that relied on Unsubscribe Subscriber deleting the contact: use Custom API Call with `DELETE /subscribers`.
+- Add Subscriber to Group steps with no groups selected: pick at least one group.
+
 #### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
 
 LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.
