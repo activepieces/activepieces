@@ -1,5 +1,5 @@
 import { UpgradePieceMoveState } from '@activepieces/shared'
-import { pieceMigrationsCheck, PieceStep } from '../../../../src/app/upgrades/built-in/piece-migrations-check'
+import { Catalogue, pieceMigrationsCheck, PieceStep } from '../../../../src/app/upgrades/built-in/piece-migrations-check'
 
 describe('piece migrations check', () => {
     it('moves a step whose version is in a declared range to the declared version', () => {
@@ -27,9 +27,45 @@ describe('piece migrations check', () => {
         expect(pieceMigrationsCheck.destinationOf({ step: step({ pieceVersion: '~0.7.9' }), moves: [move({ from: '0.7.9', to: '0.7.10' })] })).toEqual({ to: '0.7.10', release: '0.97.0' })
         expect(pieceMigrationsCheck.destinationOf({ step: step({ pieceVersion: 'latest' }), moves: [move({ from: '0.7.9', to: '0.7.10' })] })).toBeNull()
     })
+
+    it('lists a step once when its published and draft versions land in the same move', () => {
+        const moved = [
+            { step: step({ pieceVersion: '0.7.8' }), to: '0.7.10', release: '0.97.0' },
+            { step: step({ pieceVersion: '0.7.9', state: UpgradePieceMoveState.DRAFT }), to: '0.7.10', release: '0.97.0' },
+        ]
+        const pieceMoves = pieceMigrationsCheck.pieceMovesOf({ moved, catalogue: catalogue({ installed: ['0.7.10'] }) })
+        expect(pieceMoves.stepCount).toBe(1)
+        expect(pieceMoves.groups.map((group) => [group.from, group.to, group.stepCount, group.steps.map((listed) => listed.states)])).toEqual([
+            ['0.7.8', '0.7.10', 1, [[UpgradePieceMoveState.PUBLISHED, UpgradePieceMoveState.DRAFT]]],
+        ])
+    })
+
+    it('lists a step under both moves when its draft moves somewhere else, counts it once, and blocks on the draft\'s missing target', () => {
+        const moved = [
+            { step: step({ pieceVersion: '0.7.9' }), to: '0.7.10', release: '0.97.0' },
+            { step: step({ pieceVersion: '0.8.0', state: UpgradePieceMoveState.DRAFT }), to: '0.8.1', release: '0.97.0' },
+        ]
+        const pieceMoves = pieceMigrationsCheck.pieceMovesOf({ moved, catalogue: catalogue({ installed: ['0.7.10'] }) })
+        expect(pieceMoves).toMatchObject({ stepCount: 1, flowCount: 1 })
+        expect(pieceMoves.groups.map((group) => [group.from, group.to, group.targetInCatalogue, group.stepCount, group.steps.map((listed) => listed.states)])).toEqual([
+            ['0.8.0', '0.8.1', false, 1, [[UpgradePieceMoveState.DRAFT]]],
+            ['0.7.9', '0.7.10', true, 1, [[UpgradePieceMoveState.PUBLISHED]]],
+        ])
+    })
+
+    it('counts every step in a group but lists at most the cap', () => {
+        const moved = Array.from({ length: pieceMigrationsCheck.MAX_STEPS_PER_GROUP + 5 }, (_, i) => ({ step: step({ stepName: `step_${i}` }), to: '0.7.10', release: '0.97.0' }))
+        const [group] = pieceMigrationsCheck.pieceMovesOf({ moved, catalogue: catalogue({ installed: ['0.7.10'] }) }).groups
+        expect(group.stepCount).toBe(pieceMigrationsCheck.MAX_STEPS_PER_GROUP + 5)
+        expect(group.steps).toHaveLength(pieceMigrationsCheck.MAX_STEPS_PER_GROUP)
+    })
 })
 
-function step({ pieceName = DRIVE, pieceVersion = '0.7.9', kind = 'action', operationName = 'create_file' }: Partial<PieceStep>): PieceStep {
+function catalogue({ installed }: { installed: string[] }): Catalogue {
+    return { installed: new Set(installed.map((version) => `${DRIVE}@${version}`)), displayNames: new Map([[DRIVE, 'Google Drive']]) }
+}
+
+function step({ pieceName = DRIVE, pieceVersion = '0.7.9', kind = 'action', operationName = 'create_file', stepName = 'step_1', state = UpgradePieceMoveState.PUBLISHED }: Partial<PieceStep>): PieceStep {
     return {
         kind,
         pieceName,
@@ -38,9 +74,9 @@ function step({ pieceName = DRIVE, pieceVersion = '0.7.9', kind = 'action', oper
         flowId: 'flow',
         flowName: 'Invoices',
         projectId: 'project',
-        stepName: 'step_1',
+        stepName,
         stepDisplayName: 'Upload invoice',
-        state: UpgradePieceMoveState.PUBLISHED,
+        state,
     }
 }
 
