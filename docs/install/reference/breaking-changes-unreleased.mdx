@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
+
+- **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
+- **Find Project** on a Classic connection with **Billable Only** unchecked now returns all projects. Before, it returned only non-billable projects.
+- **Find User** on a Classic connection with **Active Users Only** unchecked now returns all users. Before, the unchecked box was sent to Toggl as `active=false`.
+
+#### What you need to do
+
+- Flows that relied on New Task or New Time Entry firing for every event while a filter was set: clear the project or task filter.
+- Flows that relied on the unchecked box returning only non-billable projects or inactive users: filter the results in a later step.
+
 #### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
 
 **Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
