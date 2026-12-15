@@ -139,10 +139,10 @@ const PiecesSettings = () => {
                 </span>
                 <span
                   role="cell"
-                  className="truncate font-mono text-xs text-gray-11 md:w-80"
+                  className="flex min-w-0 gap-1 font-mono text-xs text-gray-11 md:w-80"
                 >
-                  {piece.name}
-                  <span className="md:hidden"> · {piece.version}</span>
+                  <span className="truncate">{piece.name}</span>
+                  <span className="shrink-0 md:hidden">· {piece.version}</span>
                 </span>
               </div>
               <span
