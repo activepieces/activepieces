@@ -6,13 +6,15 @@ import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { focusRing } from '@/features/chat/lib/focus-ring';
 import { cn } from '@/lib/utils';
 
+import { PageChip } from '../lib/page-context';
+
 import { noteStripMotion } from './note-strip';
 
-export function AdminContextChip({
-  pageName,
+export function PageContextChip({
+  chip,
   onRemove,
 }: {
-  pageName: string;
+  chip: PageChip;
   onRemove: () => void;
 }) {
   const reduced = useReducedMotion();
@@ -22,16 +24,22 @@ export function AdminContextChip({
       onClick={(event) => event.stopPropagation()}
       {...noteStripMotion(reduced)}
     >
-      <Shield aria-hidden className="size-3 shrink-0 text-gray-11" />
-      <span className="shrink-0 text-xs leading-4 text-gray-11">
-        {t('Platform Admin')}
-      </span>
-      <span aria-hidden className="shrink-0 text-xs leading-4 text-gray-8">
-        /
-      </span>
-      <TextWithTooltip tooltipMessage={pageName}>
+      {chip.admin && (
+        <Shield aria-hidden className="size-3 shrink-0 text-gray-11" />
+      )}
+      {chip.section && (
+        <>
+          <span className="shrink-0 text-xs leading-4 text-gray-11">
+            {chip.section}
+          </span>
+          <span aria-hidden className="shrink-0 text-xs leading-4 text-gray-8">
+            /
+          </span>
+        </>
+      )}
+      <TextWithTooltip tooltipMessage={chip.name}>
         <span className="max-w-40 min-w-0 truncate text-xs leading-4 font-medium text-gray-12">
-          {pageName}
+          {chip.name}
         </span>
       </TextWithTooltip>
       <button

@@ -7,6 +7,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,16 +15,20 @@ import { Info } from 'lucide-react';
 import { createRef } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStore } from 'zustand/vanilla';
 
 import {
   ChatInput,
   ComposerHandle,
 } from '@/app/routes/chat-with-ai/components/chat-input';
 import { NoteStrip } from '@/features/chat/components/note-strip';
-import { adminPageDismissal } from '@/features/chat/lib/admin-page-dismissal';
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { useOpenBuilder } from '@/features/chat/lib/page-context';
+import { pageDismissal } from '@/features/chat/lib/page-dismissal';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
+
+import { trackTestRoutes } from '../../../../features/chat/lib/test-routes';
 
 const voice = vi.hoisted(() => ({
   isRecording: false,
@@ -37,6 +42,8 @@ vi.mock('i18next', () => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast }));
+
+trackTestRoutes();
 
 vi.mock('@/features/chat/lib/use-voice-input', () => ({
   useVoiceInput: () => ({
@@ -73,7 +80,7 @@ describe('ChatInput queue', () => {
   });
 
   afterEach(() => {
-    adminPageDismissal.reset();
+    pageDismissal.reset();
     cleanup();
     vi.unstubAllGlobals();
   });
@@ -519,15 +526,73 @@ describe('ChatInput queue', () => {
     expect(screen.queryByLabelText('Remove page')).toBeNull();
   });
 
-  it('shows no admin chip on a project page', () => {
+  it('names a project page in a chip', () => {
     renderInput({
       isStreaming: false,
       chatSession: 1,
       onSend: vi.fn(),
-      path: '/projects/p1/flows',
+      path: '/projects/p1/runs',
     });
 
+    expect(screen.getByText('Runs')).toBeTruthy();
+  });
+
+  it('renames the run chip when the flow is renamed', () => {
+    const store = createStore(() => ({
+      flow: { id: 'f1' },
+      flowVersion: { displayName: 'Lead intake' },
+      selectedStep: null,
+    }));
+    renderHook(() => useOpenBuilder(store));
+    renderInput({
+      isStreaming: false,
+      chatSession: 1,
+      onSend: vi.fn(),
+      path: '/projects/p1/runs/r1',
+    });
+    expect(screen.getByText('Lead intake')).toBeTruthy();
+
+    act(() => store.setState({ flowVersion: { displayName: 'Lead routing' } }));
+
+    expect(screen.getByText('Lead routing')).toBeTruthy();
+  });
+
+  it('keeps the chip on another run after it is removed on one run', () => {
+    const show = (path: string) => {
+      cleanup();
+      renderInput({
+        isStreaming: false,
+        chatSession: 1,
+        onSend: vi.fn(),
+        path,
+      });
+    };
+
+    show('/projects/p1/runs/r1');
+    fireEvent.click(screen.getByLabelText('Remove page'));
+    show('/projects/p1/runs/r1');
     expect(screen.queryByLabelText('Remove page')).toBeNull();
+
+    show('/projects/p1/runs/r2');
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
+  });
+
+  it('keeps the chip on the same page of another project after it is removed in one', () => {
+    const show = (path: string) => {
+      cleanup();
+      renderInput({
+        isStreaming: false,
+        chatSession: 1,
+        onSend: vi.fn(),
+        path,
+      });
+    };
+
+    show('/projects/p1/runs');
+    fireEvent.click(screen.getByLabelText('Remove page'));
+    show('/projects/p2/runs');
+
+    expect(screen.getByLabelText('Remove page')).toBeTruthy();
   });
 
   it('turns Send off while listening even with text typed', () => {

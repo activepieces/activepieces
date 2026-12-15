@@ -4,7 +4,7 @@ const useDismissedKeys = create<{ keys: ReadonlySet<string> }>(() => ({
   keys: new Set(),
 }));
 
-export const adminPageDismissal = {
+export const pageDismissal = {
   useIsDismissed: (key: string | undefined) =>
     useDismissedKeys((state) => key !== undefined && state.keys.has(key)),
   isDismissed: (key: string) => useDismissedKeys.getState().keys.has(key),
