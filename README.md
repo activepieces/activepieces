@@ -478,6 +478,7 @@ Not into coding but still interested in contributing? Come join our [Discord](ht
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/james-novino"><img src="https://avatars.githubusercontent.com/u/10082447?v=4&size=100" width="100px" height="100px" alt="James Novino"/><br /><sub><b>James Novino</b></sub></a><br /><a href="https://github.com/activepieces/activepieces/commits?author=james-novino" title="Code">💻</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/fabio-kozlowski"><img src="https://avatars.githubusercontent.com/u/282631409?v=4&size=100" width="100px" height="100px" alt="Fabio"/><br /><sub><b>Fabio</b></sub></a><br /><a href="#plugin-fabio-kozlowski" title="Plugin/utility libraries">🔌</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/michsk"><img src="https://avatars.githubusercontent.com/u/2051648?v=4&size=100" width="100px" height="100px" alt="Michal"/><br /><sub><b>Michal</b></sub></a><br /><a href="#plugin-michsk" title="Plugin/utility libraries">🔌</a></td>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/chiadayy"><img src="https://avatars.githubusercontent.com/u/184330846?v=4&size=100" width="100px" height="100px" alt="Ada Chia Yong Yun"/><br /><sub><b>Ada Chia Yong Yun</b></sub></a><br /><a href="https://github.com/activepieces/activepieces/commits?author=chiadayy" title="Code">💻</a></td>
     </tr>
   </tbody>
 </table>

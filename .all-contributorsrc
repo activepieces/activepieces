@@ -2284,6 +2284,15 @@
       "contributions": [
         "plugin"
       ]
+    },
+    {
+      "login": "chiadayy",
+      "name": "Ada Chia Yong Yun",
+      "avatar_url": "https://avatars.githubusercontent.com/u/184330846?v=4",
+      "profile": "https://github.com/chiadayy",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "commitType": "docs"
