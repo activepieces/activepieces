@@ -4902,7 +4902,6 @@
   "Remove {piece}": "Remove {piece}",
   "blockPiecesCount": "{count, plural, =1 {Block 1 piece} other {Block # pieces}}",
   "addPiecesCount": "{count, plural, =1 {Add 1 piece} other {Add # pieces}}",
-  "Search {count} actions & triggers": "Search {count} actions & triggers",
   "All actions & triggers": "All actions & triggers",
   "You pick below · {count} of {total} on. New actions and triggers stay off.": "You pick below · {count} of {total} on. New actions and triggers stay off.",
   "projectsWillLosePiece": "{count, plural, =1 {1 project will lose {piece}.} other {# projects will lose {piece}.}}",
