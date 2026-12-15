@@ -71,4 +71,10 @@ export type RouteHandle = {
   allowAnonymous?: true;
   standalone?: 'sharedTemplate';
   redirectOnly?: true;
+  page?: PageHandle;
+};
+
+export type PageHandle = {
+  name: () => string;
+  filters?: string[];
 };

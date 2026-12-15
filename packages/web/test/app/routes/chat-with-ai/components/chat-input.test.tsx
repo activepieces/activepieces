@@ -25,6 +25,8 @@ import { pageDismissal } from '@/features/chat/lib/page-dismissal';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 
+import { trackTestRoutes } from '../../../../features/chat/lib/test-routes';
+
 const voice = vi.hoisted(() => ({
   isRecording: false,
   cancelRecording: vi.fn(),
@@ -37,6 +39,8 @@ vi.mock('i18next', () => ({
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast }));
+
+trackTestRoutes();
 
 vi.mock('@/features/chat/lib/use-voice-input', () => ({
   useVoiceInput: () => ({
@@ -524,10 +528,10 @@ describe('ChatInput queue', () => {
       isStreaming: false,
       chatSession: 1,
       onSend: vi.fn(),
-      path: '/projects/p1/flows',
+      path: '/projects/p1/runs',
     });
 
-    expect(screen.getByText('Flows')).toBeTruthy();
+    expect(screen.getByText('Runs')).toBeTruthy();
   });
 
   it('keeps the chip on another run after it is removed on one run', () => {

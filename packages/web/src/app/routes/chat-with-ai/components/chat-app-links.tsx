@@ -3,7 +3,6 @@ import { matchPath } from 'react-router-dom';
 
 import { AppLinkProvider } from '@/components/prompt-kit/app-link';
 import { adminPageUtils } from '@/features/chat/lib/admin-pages';
-import { projectPageUtils } from '@/features/chat/lib/project-pages';
 import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 
@@ -21,11 +20,7 @@ function label(route: string): string {
   const page = PAGES.find(({ pattern }) =>
     matchPath({ path: pattern, end: false }, inProject),
   );
-  return (
-    page?.name() ??
-    projectPageUtils.match({ pathname: path, search: '' })?.name ??
-    t('Open page')
-  );
+  return page ? page.name() : t('Open page');
 }
 
 function pathOf(route: string): string {
@@ -35,10 +30,27 @@ function pathOf(route: string): string {
 const PAGES: { pattern: string; name: () => string }[] = [
   { pattern: routesThatRequireProjectId.singleFlow, name: () => t('Flow') },
   { pattern: routesThatRequireProjectId.singleTable, name: () => t('Table') },
+  { pattern: routesThatRequireProjectId.singleRun, name: () => t('Run') },
   {
     pattern: routesThatRequireProjectId.singleConnection,
     name: () => t('Connection'),
   },
+  { pattern: routesThatRequireProjectId.singleAgent, name: () => t('Agent') },
+  { pattern: routesThatRequireProjectId.flows, name: () => t('Flows') },
+  { pattern: routesThatRequireProjectId.tables, name: () => t('Tables') },
+  { pattern: routesThatRequireProjectId.runs, name: () => t('Runs') },
+  {
+    pattern: routesThatRequireProjectId.connections,
+    name: () => t('Connections'),
+  },
+  {
+    pattern: routesThatRequireProjectId.automations,
+    name: () => t('Automations'),
+  },
+  { pattern: routesThatRequireProjectId.variables, name: () => t('Variables') },
+  { pattern: routesThatRequireProjectId.releases, name: () => t('Releases') },
+  { pattern: routesThatRequireProjectId.approvals, name: () => t('Approvals') },
+  { pattern: routesThatRequireProjectId.settings, name: () => t('Settings') },
 ];
 
 const HANDLERS = {

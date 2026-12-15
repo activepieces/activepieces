@@ -26,12 +26,47 @@ function search(): string {
   return tracked.search ?? window.location.search;
 }
 
+function match(path: string): RouteMatch | null {
+  const matches = matchRoutes(tracked.routes, path);
+  const last = matches?.at(-1);
+  if (!matches || !last) {
+    return null;
+  }
+  return {
+    route: matches.reduce(
+      (pattern, { route }) => joinPath({ base: pattern, path: route.path }),
+      '',
+    ),
+    params: last.params,
+    handle: last.route.handle,
+  };
+}
+
+function joinPath({
+  base,
+  path,
+}: {
+  base: string;
+  path: string | undefined;
+}): string {
+  if (!path) {
+    return base;
+  }
+  return path.startsWith('/') ? path : `${base.replace(/\/$/, '')}/${path}`;
+}
+
 function handleOf(path: string): unknown {
   const matches = matchRoutes(tracked.routes, path);
   return matches?.at(-1)?.route.handle;
 }
 
-export const routeLocation = { track, pathname, search, handleOf };
+export const routeLocation = { track, pathname, search, match, handleOf };
+
+type RouteMatch = {
+  route: string;
+  params: Record<string, string | undefined>;
+  handle: unknown;
+};
 
 type TrackableRouter = {
   routes: RouteObject[];

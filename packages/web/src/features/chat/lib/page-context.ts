@@ -1,8 +1,9 @@
-import { ApResourceKind } from '@activepieces/core-utils';
+import { ApId, ApResourceKind } from '@activepieces/core-utils';
 import {
   AgentPageContext,
   PLATFORM_ADMIN_PAGE_KIND,
-  ProjectPage,
+  ROUTE_PAGE_KIND,
+  RoutePageContext,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useEffect } from 'react';
@@ -11,10 +12,10 @@ import { create } from 'zustand';
 
 import { routeLocation } from '@/lib/route-location';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
+import { parseHandle } from '@/lib/shell-handle';
 
 import { adminPageUtils } from './admin-pages';
 import { pageDismissal } from './page-dismissal';
-import { projectPageUtils } from './project-pages';
 
 export function useOpenBuilder(store: OpenBuilderStore): void {
   useEffect(() => {
@@ -116,25 +117,6 @@ function resolve({
       },
     };
   }
-  const projectPage = projectPageUtils.match({ pathname, search });
-  if (projectPage) {
-    const { context, name } = projectPage;
-    const openRun = context.page === ProjectPage.RUN ? builder : null;
-    return {
-      chip: {
-        key: [context.page, context.projectId, context.id]
-          .filter(Boolean)
-          .join(':'),
-        ...(openRun?.label ? { section: name, name: openRun.label } : { name }),
-      },
-      context: {
-        ...context,
-        ...(openRun?.stepName
-          ? { stepName: openRun.stepName.slice(0, MAX_STEP_NAME_LENGTH) }
-          : {}),
-      },
-    };
-  }
   const adminPage = adminPageUtils.match(pathname);
   if (adminPage?.readable) {
     return {
@@ -150,13 +132,83 @@ function resolve({
       },
     };
   }
-  return null;
+  return resolveRoute({ pathname, search, builder });
 }
 
-const inProject = projectPageUtils.inProject;
+function resolveRoute({
+  pathname,
+  search = '',
+  builder,
+}: ResolveParams): ResolvedPage | null {
+  const matched = routeLocation.match(pathname);
+  const handle = parseHandle(matched?.handle);
+  const chatCanSee =
+    !!matched &&
+    !!handle &&
+    handle.chat !== 'full' &&
+    handle.shell !== 'platform';
+  if (!chatCanSee) {
+    return null;
+  }
+  const params = idParams(matched.params);
+  const filters = readFilters({ search, keys: handle.page?.filters ?? [] });
+  const parsed = RoutePageContext.safeParse({
+    kind: ROUTE_PAGE_KIND,
+    route: matched.route,
+    ...(params ? { params } : {}),
+    ...(filters ? { filters } : {}),
+    ...(builder?.stepName
+      ? { stepName: builder.stepName.slice(0, MAX_STEP_NAME_LENGTH) }
+      : {}),
+  });
+  if (!parsed.success) {
+    return null;
+  }
+  const name = handle.page?.name() ?? t('This page');
+  return {
+    chip: {
+      key: pathname,
+      ...(builder?.label ? { section: name, name: builder.label } : { name }),
+    },
+    context: parsed.data,
+  };
+}
+
+function idParams(
+  params: Record<string, string | undefined>,
+): Record<string, string> | undefined {
+  const ids = Object.entries(params).filter(
+    (entry): entry is [string, string] => ApId.safeParse(entry[1]).success,
+  );
+  return ids.length > 0 ? Object.fromEntries(ids) : undefined;
+}
+
+function readFilters({
+  search,
+  keys,
+}: {
+  search: string;
+  keys: string[];
+}): Record<string, string[]> | undefined {
+  const query = new URLSearchParams(search);
+  const filters = keys.flatMap((key) => {
+    const values = query
+      .getAll(key)
+      .filter((value) => value.length <= MAX_FILTER_LENGTH)
+      .slice(0, MAX_FILTER_VALUES);
+    return values.length > 0 ? [[key, values] as const] : [];
+  });
+  return filters.length > 0 ? Object.fromEntries(filters) : undefined;
+}
+
+function inProject(route: string): string {
+  return `/projects/:projectId${route}`;
+}
 
 const MAX_LABEL_LENGTH = 200;
 const MAX_STEP_NAME_LENGTH = 128;
+const MAX_FILTER_LENGTH = 200;
+const MAX_FILTER_VALUES = 10;
 
 export const pageContextUtils = { current, fromPath };
 
