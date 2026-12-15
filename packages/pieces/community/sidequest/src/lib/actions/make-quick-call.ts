@@ -75,14 +75,11 @@ export const makeQuickCall = createAction({
     if (!p.confirm_accurate) {
       throw new Error('Check "The Number and Questions Are Correct" before placing the call.');
     }
-    const step = (context as { step?: { name?: string } }).step?.name ?? 'make_quick_call';
-    const content = [p.phone_number, p.business_name, p.question, p.on_behalf_of ?? ''].join('|');
-    let h = 0x811c9dc5;
-    for (let n = 0; n < content.length; n++) {
-      h ^= content.charCodeAt(n);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    const idempotencyKey = `ap-${context.run.id}-${step}-${h.toString(36)}`.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 128);
+    const idempotencyKey = buildIdempotencyKey({
+      runId: context.run.id,
+      stepName: context.step.name,
+      content: [p.phone_number, p.business_name, p.question, p.on_behalf_of ?? ''].join('|'),
+    });
     const who = p.on_behalf_of ? ` If asked, you are calling on behalf of ${p.on_behalf_of}.` : '';
     return sideQuestCommon.request({
       apiKey: context.auth.secret_text,
@@ -113,3 +110,11 @@ export const makeQuickCall = createAction({
     });
   },
 });
+
+function buildIdempotencyKey({ runId, stepName, content }: { runId: string; stepName: string; content: string }): string {
+  const hash = Array.from(content).reduce(
+    (h, ch) => Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0,
+    0x811c9dc5,
+  );
+  return `ap-${runId}-${stepName}-${hash.toString(36)}`.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 128);
+}
