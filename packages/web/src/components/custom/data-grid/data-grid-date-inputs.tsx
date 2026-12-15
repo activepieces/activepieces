@@ -1,13 +1,150 @@
 import dayjs from 'dayjs';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { t } from 'i18next';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+} from 'lucide-react';
 import * as React from 'react';
+import { NavProps, useDayPicker } from 'react-day-picker';
 
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
 import { inputClass } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 dayjs.extend(customParseFormat);
+
+export function DataGridDateEditor({
+  value,
+  withTime,
+  disabled = false,
+  onChange,
+  onDone,
+}: DataGridDateEditorProps) {
+  function selectDay(day: Date | undefined) {
+    if (!day) return;
+    if (!withTime) {
+      onChange(day);
+      onDone?.();
+      return;
+    }
+    onChange(
+      value ? dataGridCellValues.applyTimeToDay({ day, time: value }) : day,
+    );
+  }
+
+  return (
+    <>
+      <DateTimeTextInputs
+        value={value}
+        withTime={withTime}
+        onChange={onChange}
+        onEnter={() => onDone?.()}
+      />
+      <Calendar
+        key={value ? dayjs(value).format('YYYY-MM') : ''}
+        className="[--cell-size:--spacing(10)]"
+        classNames={{
+          month_caption:
+            'flex h-(--cell-size) w-full items-center justify-center px-20',
+        }}
+        components={{ Nav: MonthAndYearNav }}
+        mode="single"
+        defaultMonth={value}
+        selected={value}
+        onSelect={selectDay}
+      />
+      <div className="flex flex-col gap-2 border-t border-gray-6 p-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-full text-accent-11 hover:text-accent-11!"
+          disabled={!value || disabled}
+          onClick={() => {
+            onChange(null);
+            onDone?.();
+          }}
+        >
+          {t('Clear')}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+function MonthAndYearNav({
+  className,
+  previousMonth,
+  nextMonth,
+  onPreviousClick,
+  onNextClick,
+}: NavProps) {
+  const { months, goToMonth } = useDayPicker();
+  const shownMonth = dayjs(months[0]?.date);
+
+  function goToYear(yearOffset: number) {
+    goToMonth(shownMonth.add(yearOffset, 'year').toDate());
+  }
+
+  return (
+    <nav className={className}>
+      <div className="flex">
+        <NavButton label={t('Previous year')} onClick={() => goToYear(-1)}>
+          <ChevronsLeftIcon />
+        </NavButton>
+        <NavButton
+          label={t('Previous month')}
+          disabled={!previousMonth}
+          onClick={onPreviousClick}
+        >
+          <ChevronLeftIcon />
+        </NavButton>
+      </div>
+      <div className="flex">
+        <NavButton
+          label={t('Next month')}
+          disabled={!nextMonth}
+          onClick={onNextClick}
+        >
+          <ChevronRightIcon />
+        </NavButton>
+        <NavButton label={t('Next year')} onClick={() => goToYear(1)}>
+          <ChevronsRightIcon />
+        </NavButton>
+      </div>
+    </nav>
+  );
+}
+
+function NavButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label={label}
+      disabled={disabled}
+      className="size-(--cell-size) p-0"
+      onClick={onClick}
+    >
+      {children}
+    </Button>
+  );
+}
 
 export function DateTimeTextInputs({
   value,
@@ -197,6 +334,14 @@ const TIME_INPUT_FORMATS = [
   'h:mm a',
   'h:mma',
 ];
+
+type DataGridDateEditorProps = {
+  value: Date | undefined;
+  withTime: boolean;
+  disabled?: boolean;
+  onChange: (date: Date | null) => void;
+  onDone?: () => void;
+};
 
 type DateTimeTextInputsProps = {
   value: Date | undefined;

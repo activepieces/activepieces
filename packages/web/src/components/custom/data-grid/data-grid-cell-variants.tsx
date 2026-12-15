@@ -1,8 +1,6 @@
 'use client';
 
 import type { RowData } from '@tanstack/react-table';
-import dayjs from 'dayjs';
-import { t } from 'i18next';
 import * as React from 'react';
 
 import {
@@ -13,7 +11,7 @@ import {
   CellEditorPopover,
   cellEditor,
 } from '@/components/custom/data-grid/data-grid-cell-editor';
-import { DateTimeTextInputs } from '@/components/custom/data-grid/data-grid-date-inputs';
+import { DataGridDateEditor } from '@/components/custom/data-grid/data-grid-date-inputs';
 import { useDebouncedCallback } from '@/components/custom/data-grid/hooks/use-debounced-callback';
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
 import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
@@ -23,8 +21,6 @@ import type {
   StopEditingOptions,
 } from '@/components/custom/data-grid/lib/data-grid-types';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
 import {
   Command,
   CommandGroup,
@@ -314,9 +310,6 @@ export function DateCell<TData extends RowData>(
     ? dataGridCellValues.parseDateTime(value)
     : dataGridCellValues.parseLocalDate(value) ?? undefined;
   const isInvalidDate = value !== '' && !selectedDate;
-  const selectedMonth = selectedDate
-    ? dayjs(selectedDate).format('YYYY-MM')
-    : '';
 
   const saveDate = React.useCallback(
     (date: Date | null) => {
@@ -334,28 +327,6 @@ export function DateCell<TData extends RowData>(
     [cell, readOnly, withTime],
   );
 
-  const onDateSelect = React.useCallback(
-    (day: Date | undefined) => {
-      if (!day) return;
-      if (!withTime) {
-        saveDate(day);
-        cell.table.stopEditing();
-        return;
-      }
-      saveDate(
-        selectedDate
-          ? dataGridCellValues.applyTimeToDay({ day, time: selectedDate })
-          : day,
-      );
-    },
-    [cell, withTime, selectedDate, saveDate],
-  );
-
-  const onClear = React.useCallback(() => {
-    saveDate(null);
-    cell.table.stopEditing();
-  }, [cell, saveDate]);
-
   return (
     <DataGridCell<TData>
       {...props}
@@ -369,31 +340,13 @@ export function DateCell<TData extends RowData>(
         containerRef={containerRef}
         className="w-auto p-0"
       >
-        <DateTimeTextInputs
+        <DataGridDateEditor
           value={selectedDate}
           withTime={withTime}
+          disabled={readOnly}
           onChange={saveDate}
-          onEnter={() => cell.table.stopEditing()}
+          onDone={() => cell.table.stopEditing()}
         />
-        <Calendar
-          key={selectedMonth}
-          className="[--cell-size:--spacing(10)]"
-          mode="single"
-          defaultMonth={selectedDate}
-          selected={selectedDate}
-          onSelect={onDateSelect}
-        />
-        <div className="flex flex-col gap-2 border-t border-gray-6 p-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full text-accent-11 hover:text-accent-11!"
-            disabled={!selectedDate || readOnly}
-            onClick={onClear}
-          >
-            {t('Clear')}
-          </Button>
-        </div>
       </CellEditorPopover>
       <span
         data-slot="data-grid-cell-content"
