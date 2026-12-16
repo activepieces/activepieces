@@ -1,0 +1,27 @@
+{
+  "name": "Tables V2 new record",
+  "flows": [
+    {
+      "displayName": "Tables V2 new record",
+      "schemaVersion": null,
+      "notes": null,
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "valid": true,
+        "displayName": "New Record",
+        "settings": {
+          "pieceName": "@activepieces/piece-tables-v2",
+          "pieceVersion": "0.0.1",
+          "triggerName": "new_record",
+          "input": {
+            "tableExternalId": "TABLE_EXTERNAL_ID",
+            "ignoreOwnChanges": false
+          },
+          "propertySettings": {}
+        },
+        "lastUpdatedDate": "2026-12-16T00:00:00.000Z"
+      }
+    }
+  ]
+}
