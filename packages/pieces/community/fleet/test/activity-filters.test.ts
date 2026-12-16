@@ -208,6 +208,7 @@ describe('preflight fixes', () => {
     expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/x?a=b%20c&secret=s1#f' } })?.details).toEqual({ webhook_url: 'https://h/x?a=b%20c&secret=REDACTED#f' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to https://h/w?secret=s1 by admin' } })?.details).toEqual({ note: 'set to https://h/w?secret=REDACTED by admin' });
   });
 
   it('Test says so when no match is found in the newest activities it scans', async () => {

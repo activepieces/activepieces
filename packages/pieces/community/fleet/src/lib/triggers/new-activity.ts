@@ -25,6 +25,7 @@ export const newActivityTrigger = createTrigger({
   },
   sampleData: activitySampleData,
   async onEnable(context) {
+    fleetActivity.buildFieldFilter({ actor: context.propsValue.actor, host: context.propsValue.host, details: context.propsValue.detail_matches });
     await enableCursor({ auth: context.auth.props, store: context.store, isRepublish: context.isRepublish });
   },
   async onDisable() {

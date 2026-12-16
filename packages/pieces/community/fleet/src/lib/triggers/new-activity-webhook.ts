@@ -31,6 +31,7 @@ export const newActivityWebhookTrigger = createTrigger({
   },
   sampleData: webhookActivitySampleData,
   async onEnable(context) {
+    fleetActivity.buildFieldFilter({ actor: context.propsValue.actor, host: context.propsValue.host, details: context.propsValue.detail_matches });
     await enableWebhook({ auth: context.auth.props, webhookUrl: context.webhookUrl, store: context.store });
   },
   async onDisable(context) {
@@ -76,7 +77,7 @@ async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentia
 }
 
 async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: FleetCredentials; webhookUrl: string; isRepublish: boolean | undefined; store: Store }): Promise<void> {
-  if (isRepublish !== undefined || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
+  if (isRepublish === true || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
     return;
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
@@ -85,7 +86,9 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
     return;
   }
   await store.delete(REGISTERED_URL_KEY);
-  await store.delete(SECRET_KEY);
+  if (isRepublish === undefined) {
+    await store.delete(SECRET_KEY);
+  }
 }
 
 async function sampleActivities({ auth, filter, fieldFilter = null }: { auth: FleetCredentials; filter: Set<string> | null; fieldFilter?: ActivityFieldFilter | null }): Promise<FleetActivity[]> {
