@@ -109,6 +109,7 @@ async function assertWithinTableRecordsLimit({ manager, platformId, recordsToAdd
 export const tableV2RecordService = {
     async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, source, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
+        assertNoRepeatedRecordId(recordsToInsert.flatMap((record) => isNil(record.id) ? [] : [record.id]))
         const { tableId, insertedRecords } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
@@ -122,7 +123,7 @@ export const tableV2RecordService = {
                     case RecordCountIncrease.INCREASED:
                         break
                 }
-                const rowsToInsert = castValuesPerRecordToInsert.map((values) => ({ id: apId(), values }))
+                const rowsToInsert = recordsToInsert.map((record, index) => ({ id: record.id ?? apId(), values: castValuesPerRecordToInsert[index] }))
                 const insertedRows = await dataTableDml.insertRows({
                     manager,
                     tableId: table.id,
@@ -283,7 +284,7 @@ type InsertParams = {
     projectId: string
     platformId: string
     tableExternalId: string
-    records: { fields: RecordFields }[]
+    records: { id?: string, fields: RecordFields }[]
     typecast: boolean
     source: TableV2RecordEventSource
     log: FastifyBaseLogger
