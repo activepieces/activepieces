@@ -498,7 +498,20 @@ function containsListOfObjects(value: unknown): boolean {
   return false;
 }
 
+function pickOrDefault<T extends string>({
+  value,
+  options,
+  fallback,
+}: {
+  value: string;
+  options: readonly T[];
+  fallback: T;
+}): T {
+  return options.find((option) => option === value) ?? fallback;
+}
+
 export const dataSelectorUtils = {
+  pickOrDefault,
   isTestStepNode: (
     node: DataSelectorTreeNode,
   ): node is DataSelectorTreeNode<DataSelectorTestNodeData> =>

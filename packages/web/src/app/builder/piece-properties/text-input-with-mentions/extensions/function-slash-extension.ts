@@ -2,6 +2,7 @@ import { ApFunction } from '@activepieces/core-formula';
 import { isNil } from '@activepieces/core-utils';
 import { Editor, Extension } from '@tiptap/core';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Selection } from '@tiptap/pm/state';
 import { JSONContent } from '@tiptap/react';
 
 import {
@@ -43,9 +44,8 @@ export function insertFunctionAtPos({
   editor,
   fn,
   from,
-  query,
+  to,
 }: InsertFunctionAtPosParams) {
-  const deleteLen = 1 + query.length;
   const startPos = Math.max(0, from);
 
   const id = crypto.randomUUID();
@@ -64,11 +64,19 @@ export function insertFunctionAtPos({
   editor
     .chain()
     .focus()
-    .deleteRange({ from: startPos, to: startPos + deleteLen })
+    .deleteRange({ from: startPos, to: Math.max(startPos, to) })
     .insertContentAt(startPos, content)
     .run();
 
   editor.commands.setTextSelection(startPos + 2);
+}
+
+export function insertFunctionAtCursor({
+  editor,
+  fn,
+}: InsertFunctionAtCursorParams) {
+  const cursor = Selection.near(editor.state.selection.$to, -1).to;
+  insertFunctionAtPos({ editor, fn, from: cursor, to: cursor });
 }
 
 function isSlashAtWordStart({
@@ -175,7 +183,12 @@ export type InsertFunctionAtPosParams = {
   editor: Editor;
   fn: ApFunction;
   from: number;
-  query: string;
+  to: number;
+};
+
+export type InsertFunctionAtCursorParams = {
+  editor: Editor;
+  fn: ApFunction;
 };
 
 type IsSlashAtWordStartParams = {
