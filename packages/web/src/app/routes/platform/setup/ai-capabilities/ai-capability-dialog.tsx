@@ -114,13 +114,13 @@ function CapabilityForm({
     capability: capabilityInfo.capability,
     providers,
   });
-  const existingChoice = AiProviderToolConfig.safeParse(existingConfig?.config);
+  const activeConfig = existingConfig?.enabled ? existingConfig : undefined;
+  const existingChoice = AiProviderToolConfig.safeParse(activeConfig?.config);
   const isEmbeddings =
     capabilityInfo.capability === AiToolCapability.EMBEDDINGS;
   const needsModel =
     isEmbeddings ||
     capabilityInfo.capability === AiToolCapability.IMAGE_GENERATION;
-  const activeConfig = existingConfig?.enabled ? existingConfig : undefined;
   const defaultSource = pickDefaultSource({
     preferred: existingChoice.success
       ? existingChoice.data.aiProviderId
@@ -129,8 +129,9 @@ function CapabilityForm({
       ...aiProviders.map((p) => p.id),
       ...capabilityInfo.providers.map((p) => p.id),
     ],
-    fallback:
-      capabilityInfo.providers[0]?.id ?? aiProviders[0]?.id ?? AUTO_SOURCE,
+    fallback: isNil(existingConfig)
+      ? capabilityInfo.providers[0]?.id ?? aiProviders[0]?.id ?? AUTO_SOURCE
+      : AUTO_SOURCE,
   });
   const savedRowOf = (sourceId: string) =>
     savedConfigs.find((config) => config.provider === sourceId);
