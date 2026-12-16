@@ -4,7 +4,7 @@ import {
     piecePropertiesUtils,
     PiecePropertyMap,
 } from '@activepieces/pieces-framework'
-import { AiRouterActionSettingsWithValidation, CodeActionSettings, FlowActionType, FlowOperationRequest, FlowOperationType, flowPieceUtil, flowStructureUtil, FlowTrigger, FlowTriggerType, LoopOnItemsActionSettings, PieceActionSettings, PieceTriggerSettings, ProcessInBatchesActionSettingsWithValidation, RouterActionSettingsWithValidation, SourceCode, Step } from '@activepieces/shared'
+import { AiRouterActionSettingsWithValidation, CodeActionSettings, FlowActionType, FlowOperationRequest, FlowOperationType, flowPieceUtil, flowStructureUtil, FlowTrigger, FlowTriggerType, LoopOnItemsActionSettings, PieceAction, PieceActionSettings, PieceTrigger, PieceTriggerSettings, ProcessInBatchesActionSettingsWithValidation, RouterActionSettingsWithValidation, SourceCode, Step } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
@@ -24,8 +24,10 @@ const codeSettingsValidator = CodeActionSettings.and(z.object({
 
 type ValidationResult = {
     valid: boolean
+    stepMissing?: boolean
     cleanInput?: Record<string, unknown>
     invalidInputs?: string[]
+    invalidProps?: InvalidProp[]
 }
 
 export const flowVersionValidationUtil = (log: FastifyBaseLogger) => ({
@@ -156,6 +158,26 @@ export const flowVersionValidationUtil = (log: FastifyBaseLogger) => ({
         }
         return []
     },
+    async validatePieceStep({ platformId, step }: ValidatePieceStepParams): Promise<PieceStepValidation> {
+        if (step.type === FlowActionType.PIECE) {
+            const settings = { ...step.settings, pieceVersion: flowPieceUtil.getExactVersion(step.settings.pieceVersion) }
+            const result = await validateAction({ settings, platformId, log, fillMissingDefaults: true })
+            return {
+                valid: result.valid,
+                stepMissing: result.stepMissing ?? false,
+                invalidProps: result.invalidProps ?? [],
+                input: result.cleanInput ?? settings.input,
+            }
+        }
+        const settings = { ...step.settings, pieceVersion: flowPieceUtil.getExactVersion(step.settings.pieceVersion) }
+        const result = await validateTrigger({ settings, platformId, log, fillMissingDefaults: true })
+        return {
+            valid: result.valid,
+            stepMissing: result.stepMissing ?? false,
+            invalidProps: result.invalidProps ?? [],
+            input: result.valid && !isNil(result.cleanInput) ? result.cleanInput : settings.input,
+        }
+    },
 })
 
 function assertImportedStepNamesAreSafe(trigger: FlowTrigger): void {
@@ -168,7 +190,7 @@ function assertImportedStepNamesAreSafe(trigger: FlowTrigger): void {
     }
 }
 
-async function validateAction({ settings, platformId, log }: ValidateActionParams): Promise<ValidationResult> {
+async function validateAction({ settings, platformId, log, fillMissingDefaults = false }: ValidateActionParams): Promise<ValidationResult> {
     if (
         isNil(settings.pieceName) ||
         isNil(settings.pieceVersion) ||
@@ -190,15 +212,16 @@ async function validateAction({ settings, platformId, log }: ValidateActionParam
 
     const action = piece.actions[settings.actionName]
     if (isNil(action)) {
-        return { valid: false }
+        return { valid: false, stepMissing: true }
     }
 
     const props = { ...action.props }
+    const input = fillMissingDefaults ? withMissingDefaults({ props, input: settings.input }) : settings.input
 
-    return validateProps(props, settings.input, piece.auth, action.requireAuth)
+    return validateProps(props, input, piece.auth, action.requireAuth)
 }
 
-async function validateTrigger({ settings, platformId, log }: ValidateTriggerParams): Promise<ValidationResult> {
+async function validateTrigger({ settings, platformId, log, fillMissingDefaults = false }: ValidateTriggerParams): Promise<ValidationResult> {
     if (
         isNil(settings.pieceName) ||
         isNil(settings.pieceVersion) ||
@@ -218,11 +241,12 @@ async function validateTrigger({ settings, platformId, log }: ValidateTriggerPar
     }
     const trigger = piece.triggers[settings.triggerName]
     if (isNil(trigger)) {
-        return { valid: false }
+        return { valid: false, stepMissing: true }
     }
     const props = { ...trigger.props }
+    const input = fillMissingDefaults ? withMissingDefaults({ props, input: settings.input }) : settings.input
 
-    return validateProps(props, settings.input, piece.auth, trigger.requireAuth)
+    return validateProps(props, input, piece.auth, trigger.requireAuth)
 }
 
 function validateProps(
@@ -239,22 +263,42 @@ function validateProps(
         input: Object.fromEntries(schemaKeys.map(key => [key, input?.[key]])),
     }) : undefined
     const parsed = propsSchema.safeParse(cleanInput)
+    const invalidProps = parsed.success ? [] : findInvalidProps({ issues: parsed.error.issues, input: cleanInput, props })
     return {
         valid: parsed.success,
         cleanInput,
-        invalidInputs: parsed.success ? [] : describeInvalidInputs({ issues: parsed.error.issues, input: cleanInput }),
+        invalidInputs: describeInvalidInputs(invalidProps),
+        invalidProps,
     }
 }
 
-function describeInvalidInputs({ issues, input }: { issues: z.ZodError['issues'], input: Record<string, unknown> | undefined }): string[] {
+function withMissingDefaults({ props, input }: { props: PiecePropertyMap, input: Record<string, unknown> }): Record<string, unknown> {
+    const defaults = Object.entries(props).flatMap(([key, property]) =>
+        input[key] === undefined && 'defaultValue' in property && property.defaultValue !== undefined ? [[key, property.defaultValue]] : [],
+    )
+    return { ...Object.fromEntries(defaults), ...input }
+}
+
+function findInvalidProps({ issues, input, props }: FindInvalidPropsParams): InvalidProp[] {
     const keys = unique(issues.flatMap((issue) => typeof issue.path[0] === 'string' ? [issue.path[0]] : []))
     return keys.map((key) => {
-        const label = key === 'auth' ? 'connection' : key
         const value = input?.[key]
-        const missing = isNil(value) || value === ''
+        return {
+            key,
+            displayName: key === AUTH_KEY ? 'Connection' : props[key]?.displayName ?? key,
+            missing: isNil(value) || value === '',
+        }
+    })
+}
+
+function describeInvalidInputs(invalidProps: InvalidProp[]): string[] {
+    return invalidProps.map(({ key, missing }) => {
+        const label = key === AUTH_KEY ? 'connection' : key
         return missing ? `${label} is missing` : `${label} has an invalid value`
     })
 }
+
+const AUTH_KEY = 'auth'
 
 
 type PrepareRequestParams = {
@@ -267,10 +311,36 @@ type ValidateActionParams = {
     settings: PieceActionSettings
     platformId?: PlatformId
     log: FastifyBaseLogger
+    fillMissingDefaults?: boolean
 }
 
 type ValidateTriggerParams = {
     settings: PieceTriggerSettings
     platformId?: PlatformId
     log: FastifyBaseLogger
+    fillMissingDefaults?: boolean
+}
+
+type ValidatePieceStepParams = {
+    platformId: PlatformId
+    step: PieceAction | PieceTrigger
+}
+
+type FindInvalidPropsParams = {
+    issues: z.ZodError['issues']
+    input: Record<string, unknown> | undefined
+    props: PiecePropertyMap
+}
+
+type PieceStepValidation = {
+    valid: boolean
+    stepMissing: boolean
+    invalidProps: InvalidProp[]
+    input: Record<string, unknown>
+}
+
+export type InvalidProp = {
+    key: string
+    displayName: string
+    missing: boolean
 }
