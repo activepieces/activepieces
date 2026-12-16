@@ -165,16 +165,18 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(1);
   });
 
-  it('a publish that changes the trigger, its input or its connection clears the URL but keeps the secret, and the new version sets the same URL back', async () => {
+  it('a publish that changes the trigger input leaves Fleet untouched, so no activity is missed, and the new version reuses the URL and secret', async () => {
     const registered = `${flowUrl}?secret=old`;
     const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
-    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old' } });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
-    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
-    expect(await store.get(key)).toBeNull();
-    expect(await store.get('fleet_activities_webhook_secret')).toBe('old');
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    expect(fleet.patches).toHaveLength(0);
     expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(store.size()).toBe(3);
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    expect(fleet.patches).toHaveLength(0);
+    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(await store.get('fleet_activities_webhook_secret')).toBe('old');
   });
 
   it('under GitOps a changed-input publish also reuses the kept URL', async () => {
@@ -222,11 +224,11 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(0);
   });
 
-  it('a changed publish whose old token cannot clear Fleet drops the secret, so a URL left behind no longer starts runs', async () => {
+  it('turning the flow off when the token cannot clear Fleet drops the secret, so a URL left behind no longer starts runs', async () => {
     const registered = `${flowUrl}?secret=old`;
     fakeFleet({ destinationUrl: registered, enabled: true, forbidGet: true });
     const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
-    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: undefined, store });
     expect(store.size()).toBe(0);
   });
 

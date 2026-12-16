@@ -1,10 +1,9 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { fleetClient } from '../common/client';
 import { createTrigger, MarkdownVariant, Property, Store, TriggerStrategy } from '@activepieces/pieces-framework';
 import { fleetAuth } from '../auth';
 import { ActivityFieldFilter, activityOutputSchema, webhookActivitySampleData, FleetActivity, fleetActivity } from '../common/activity';
 import { fleetActivitiesWebhook } from '../common/activities-webhook';
-import { FleetCredentials } from '../common/client';
+import { FleetCredentials, fleetClient } from '../common/client';
 import { fleetProps } from '../common/props';
 
 export const newActivityWebhookTrigger = createTrigger({
@@ -22,7 +21,7 @@ export const newActivityWebhookTrigger = createTrigger({
   props: {
     replace_warning: Property.MarkDown({
       variant: MarkdownVariant.WARNING,
-      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead.',
+      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead. If the token can no longer edit Fleet settings when you turn the flow off, clear the URL in Fleet yourself.',
     }),
     activity_types: fleetProps.activityTypes(),
     other_activity_types: fleetProps.otherActivityTypes(),
@@ -82,7 +81,7 @@ async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentia
 }
 
 async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: FleetCredentials; webhookUrl: string; isRepublish: boolean | undefined; store: Store }): Promise<void> {
-  if (isRepublish === true || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
+  if (isRepublish !== undefined || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
     return;
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
@@ -91,10 +90,8 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
     return;
   }
   await store.delete(REGISTERED_URL_KEY);
-  if (isRepublish === undefined || result === 'left_in_place') {
-    await store.delete(SECRET_KEY);
-    await store.delete(SERVER_KEY);
-  }
+  await store.delete(SECRET_KEY);
+  await store.delete(SERVER_KEY);
 }
 
 function serverKey(serverUrl: string): string {

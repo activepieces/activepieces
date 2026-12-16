@@ -210,7 +210,7 @@ function parseHostFilter(value: unknown): HostFilter | null {
   if (idMatch !== null) {
     return { id: Number(idMatch[1]), text, matchName: false };
   }
-  return /^\d+$/.test(text) ? { id: Number(text), text, matchName: true } : { id: null, text, matchName: true };
+  return /^\d+$/.test(text) ? { id: Number(text), text, matchName: false } : { id: null, text, matchName: true };
 }
 
 function normaliseText(value: unknown): string | null {

@@ -118,8 +118,10 @@ describe('webhook edge cases with field filters', () => {
     }
   });
 
-  it('a host given as id:<n> does not match on name', () => {
+  it('a host given as id:<n> or as a bare number does not match on name', () => {
     expect(match({ activity: act({ details: { host_display_name: '7' } }), host: 'id:7' })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 9, host_display_name: '7' } }), host: '7' })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'Lab Mac' } }), host: '7' })).toBe(true);
   });
 
   it('type filter and actor full name combine with AND', () => {
@@ -172,9 +174,9 @@ describe('mapped values in filters', () => {
 });
 
 describe('host typed as digits', () => {
-  it('matches the host ID, or a host whose name is those digits', () => {
+  it('matches the host ID only, never a host whose name is those digits', () => {
     expect(match({ activity: act({ details: { host_id: 12 } }), host: '12' })).toBe(true);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: '12' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: '12' })).toBe(false);
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'mac' } }), host: '12' })).toBe(false);
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: 'id:12' })).toBe(false);
   });
