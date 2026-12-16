@@ -32,6 +32,16 @@ export const tableV2Service = {
         return data
     },
 
+    async countRecordsByPlatform({ platformId, manager }: CountRecordsByPlatformParams): Promise<number> {
+        const result = await tableRepo(manager)
+            .createQueryBuilder('t')
+            .select('COALESCE(SUM(t."recordCount"), 0)', 'recordsCount')
+            .innerJoin('project', 'p', 'p."id" = t."projectId"')
+            .where('p."platformId" = :platformId AND p."deleted" IS NULL', { platformId })
+            .getRawOne<{ recordsCount: string }>()
+        return Number(result?.recordsCount ?? 0)
+    },
+
     async getOneByExternalIdOrThrow({ projectId, externalId, manager }: GetOneByExternalIdParams): Promise<TableV2> {
         assertNotEmpty({ projectId, externalId })
         const table = await tableRepo(manager).findOneBy({ projectId, externalId })
@@ -80,6 +90,11 @@ type CreateParams = {
     name: string
     externalId?: string
     folderId?: string | null
+}
+
+type CountRecordsByPlatformParams = {
+    platformId: string
+    manager: EntityManager
 }
 
 type GetOneByExternalIdParams = {
