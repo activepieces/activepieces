@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil, sanitizeObjectForPostgresql, tryCatch } from '@activepieces/core-utils'
-import { FileCompression, FileSizeError, FileType, ReadFlowStepFileRequest, ReadFlowStepFileResponse, ReportAiKeyOutcomeRequest, ReportAiUsageRequest, ResolveAiModelCandidatesRequest, ResolveAiModelCandidatesResponse, ResolveAiProviderRequest, ResolveAiProviderResponse, ResumeAiStepRequest, SaveFlowStepFileRequest, SaveFlowStepFileResponse, spreadIfDefined } from '@activepieces/shared'
+import { AiToolCapability, FileCompression, FileSizeError, FileType, ReadFlowStepFileRequest, ReadFlowStepFileResponse, ReportAiKeyOutcomeRequest, ReportAiUsageRequest, ResolveAiModelCandidatesRequest, ResolveAiModelCandidatesResponse, ResolveAiProviderRequest, ResolveAiProviderResponse, ResolveWebSearchToolRequest, ResolveWebSearchToolResponse, ResumeAiStepRequest, SaveFlowStepFileRequest, SaveFlowStepFileResponse, spreadIfDefined } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService } from '../file/file.service'
 import { filesService } from '../file/files-service'
@@ -11,6 +11,7 @@ import { projectService } from '../project/project-service'
 import { resumeService } from '../waitpoints/resume-service'
 import { aiModelCandidates } from './ai-model-candidates'
 import { aiProviderService } from './ai-provider-service'
+import { aiToolConfigService } from './ai-tool-config-service'
 import { aiUsageService } from './ai-usage-service'
 
 export const aiRpcHandlers = (log: FastifyBaseLogger) => ({
@@ -38,6 +39,10 @@ export const aiRpcHandlers = (log: FastifyBaseLogger) => ({
 
     async reportAiKeyOutcome(input: ReportAiKeyOutcomeRequest): Promise<void> {
         rejectedPromiseHandler(aiProviderService(log).confirmReportedOutcome({ platformId: input.platformId, providerId: input.providerConfigId, signal: input.signal }), log)
+    },
+
+    async resolveWebSearchTool(input: ResolveWebSearchToolRequest): Promise<ResolveWebSearchToolResponse> {
+        return aiToolConfigService(log).getServiceTool({ platformId: input.platformId, capability: AiToolCapability.WEB_SEARCH, provider: input.provider })
     },
 
     async saveFlowStepFile(input: SaveFlowStepFileRequest): Promise<SaveFlowStepFileResponse> {

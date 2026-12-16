@@ -45,15 +45,12 @@ export function DefaultsSection({
   projectIds: string[];
 }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const showJobs = edition !== ApEdition.COMMUNITY;
+  const jobs = forEdition(edition);
   const {
     data: toolConfigs = [],
     isLoadingError,
     refetch,
   } = aiToolConfigQueries.useAiToolConfigs();
-  if (!showChat && !showJobs) {
-    return null;
-  }
 
   return (
     <SettingsPanel
@@ -82,38 +79,37 @@ export function DefaultsSection({
           projectIds={projectIds}
         />
       )}
-      {showJobs &&
-        (isLoadingError ? (
-          <SettingsRow title={t('Jobs')}>
-            <DataFetchErrorState
-              variant="inline"
-              entity={t('defaults')}
-              onRetry={refetch}
+      {isLoadingError ? (
+        <SettingsRow title={t('Jobs')}>
+          <DataFetchErrorState
+            variant="inline"
+            entity={t('defaults')}
+            onRetry={refetch}
+          />
+        </SettingsRow>
+      ) : (
+        jobs.map((capability) => {
+          const capabilityInfo = AI_TOOL_CATALOG.find(
+            (info) => info.capability === capability,
+          );
+          if (isNil(capabilityInfo)) {
+            return null;
+          }
+          const saved = toolConfigs.filter(
+            (config) => config.capability === capability,
+          );
+          return (
+            <JobRow
+              key={capability}
+              capabilityInfo={capabilityInfo}
+              defaultConfig={saved.find((config) => config.isDefault)}
+              savedConfigs={saved}
+              providers={configs}
+              onSaved={() => refetch()}
             />
-          </SettingsRow>
-        ) : (
-          JOB_ORDER.map((capability) => {
-            const capabilityInfo = AI_TOOL_CATALOG.find(
-              (info) => info.capability === capability,
-            );
-            if (isNil(capabilityInfo)) {
-              return null;
-            }
-            const saved = toolConfigs.filter(
-              (config) => config.capability === capability,
-            );
-            return (
-              <JobRow
-                key={capability}
-                capabilityInfo={capabilityInfo}
-                defaultConfig={saved.find((config) => config.isDefault)}
-                savedConfigs={saved}
-                providers={configs}
-                onSaved={() => refetch()}
-              />
-            );
-          })
-        ))}
+          );
+        })
+      )}
     </SettingsPanel>
   );
 }
@@ -221,9 +217,19 @@ function autoFallback({
 }
 
 function usedByOf(capability: AiToolCapability): string {
-  return capability === AiToolCapability.EMBEDDINGS
-    ? t('Knowledge bases')
-    : t('Chat and agents');
+  switch (capability) {
+    case AiToolCapability.EMBEDDINGS:
+      return t('Knowledge bases');
+    case AiToolCapability.WEB_SEARCH:
+      return t('Chat, agents and Ask AI steps');
+    case AiToolCapability.IMAGE_GENERATION:
+    case AiToolCapability.WEB_SCRAPING:
+      return t('Chat and agents');
+  }
+}
+
+function forEdition(edition: ApEdition | null | undefined): AiToolCapability[] {
+  return edition === ApEdition.COMMUNITY ? COMMUNITY_JOBS : JOB_ORDER;
 }
 
 const JOB_ORDER: AiToolCapability[] = [
@@ -233,9 +239,13 @@ const JOB_ORDER: AiToolCapability[] = [
   AiToolCapability.EMBEDDINGS,
 ];
 
+const COMMUNITY_JOBS: AiToolCapability[] = [AiToolCapability.WEB_SEARCH];
+
 const JOB_ICON: Record<AiToolCapability, LucideIcon> = {
   [AiToolCapability.WEB_SEARCH]: Search,
   [AiToolCapability.IMAGE_GENERATION]: Image,
   [AiToolCapability.WEB_SCRAPING]: Globe,
   [AiToolCapability.EMBEDDINGS]: Database,
 };
+
+export const defaultsJobs = { forEdition };

@@ -127,6 +127,14 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
         return result
     },
 
+    async getServiceTool({ platformId, capability, provider }: { platformId: PlatformId, capability: AiToolCapability, provider: string }): Promise<ResolvedAiTool | null> {
+        if (!isAiToolService(provider) || AI_TOOL_SERVICES[provider].capability !== capability) {
+            return null
+        }
+        const config = await aiToolConfigRepo().findOneBy({ platformId, capability, provider })
+        return isNil(config) ? null : toResolvedTool(config)
+    },
+
     async getProviderChoices({ platformId }: { platformId: PlatformId }): Promise<AiProviderToolChoices> {
         const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true, isDefault: true, provider: AiToolProvider.AI_PROVIDER })
         return Object.fromEntries(configs.flatMap((config) => {

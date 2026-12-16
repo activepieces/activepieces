@@ -18,10 +18,10 @@ beforeEach(async () => {
     ctx = await createTestContext(app!)
 })
 
-describe('AI Tools API edition gating', () => {
-    it('should not register the ai-tools routes in the community edition', async () => {
+describe('AI Tools API in the community edition', () => {
+    it('registers the ai-tools routes, so CE admins can set the web search default', async () => {
         const response = await ctx.get('/v1/ai-tools')
 
-        expect(response?.statusCode).toBe(StatusCodes.NOT_FOUND)
+        expect(response?.statusCode).toBe(StatusCodes.OK)
     })
 })

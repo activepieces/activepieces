@@ -6,12 +6,16 @@ import { securityAccess } from '../core/security/authorization/fastify-security'
 import { knowledgeBaseReembedJob } from '../knowledge-base/knowledge-base-reembed.job'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiToolConfigService } from './ai-tool-config-service'
+import { aiToolSources } from './ai-tool-sources'
 
 export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
     app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/ai-capabilities'))
     app.get('/', ListAiToolConfigs, async (request) => {
         const platformId = request.principal.platform.id
         return aiToolConfigService(app.log).list({ platformId, includeSaved: request.query.include === 'saved' })
+    })
+    app.get('/search-sources', ListSearchSources, async (request) => {
+        return aiToolSources(request.log).listSearchSources({ platformId: request.principal.platform.id, projectId: request.principal.projectId })
     })
     app.post('/', UpsertAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
@@ -42,6 +46,18 @@ const ListAiToolConfigs = {
         querystring: ListAiToolConfigsRequest,
         response: {
             [StatusCodes.OK]: z.array(AiToolConfigWithoutSensitiveData),
+        },
+    },
+}
+
+const ListSearchSources = {
+    config: {
+        security: securityAccess.engine(),
+    },
+    schema: {
+        hide: true,
+        response: {
+            [StatusCodes.OK]: z.array(z.object({ value: z.string(), label: z.string() })),
         },
     },
 }
