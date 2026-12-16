@@ -162,12 +162,24 @@ function upgradeTo(targetVersion: string): StepTarget {
     return ({ fromVersion }) => !isNil(semver.valid(fromVersion)) && semver.lt(fromVersion, targetVersion) ? targetVersion : null
 }
 
+function revertTo({ targetVersion, steps }: RevertToParams): StepTarget {
+    return ({ stepName, fromVersion }) => fromVersion === targetVersion
+        ? steps.find((step) => step.stepName === stepName)?.fromVersion ?? null
+        : null
+}
+
 function uniqueBy<T>({ items, key }: { items: T[], key: (item: T) => string }): T[] {
     return [...new Map(items.map((item) => [key(item), item])).values()]
 }
 
 export const pieceUpgradeTargets = {
     upgradeTo,
+    revertTo,
+}
+
+type RevertToParams = {
+    targetVersion: string
+    steps: PieceUpgradeStep[]
 }
 
 export type StepTarget = (step: { stepName: string, fromVersion: string }) => string | null

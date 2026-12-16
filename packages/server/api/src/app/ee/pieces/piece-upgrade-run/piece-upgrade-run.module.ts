@@ -41,6 +41,15 @@ const pieceUpgradeRunController: FastifyPluginAsyncZod = async (app) => {
         })
     })
 
+    app.post('/:id/revert', RevertRequest, async (req, reply) => {
+        const run = await pieceUpgradeRunService(req.log).revert({
+            id: req.params.id,
+            platformId: req.principal.platform.id,
+            userId: req.principal.type === PrincipalType.USER ? req.principal.id : null,
+        })
+        return reply.status(StatusCodes.CREATED).send(run)
+    })
+
     app.get('/:id', GetRequest, async (req) => {
         return pieceUpgradeRunService(req.log).getOneOrThrow({ id: req.params.id, platformId: req.principal.platform.id })
     })
@@ -108,6 +117,23 @@ const GetRequest = {
         params: z.object({ id: z.string() }),
         response: {
             [StatusCodes.OK]: PieceUpgradeRun,
+        },
+    },
+}
+
+const RevertRequest = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { deny: true },
+    },
+    schema: {
+        tags: ['piece-upgrade-runs'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        summary: 'Revert a piece upgrade run',
+        description: 'Starts a background run that moves every step the upgrade changed, and that is still on the upgrade\'s target version, back to the version it had before. A run can be reverted once.',
+        params: z.object({ id: z.string() }),
+        response: {
+            [StatusCodes.CREATED]: PieceUpgradeRun,
         },
     },
 }

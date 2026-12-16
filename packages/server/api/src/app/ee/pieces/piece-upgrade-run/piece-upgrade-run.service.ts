@@ -18,6 +18,7 @@ import {
 import { FastifyBaseLogger } from 'fastify'
 import { In } from 'typeorm'
 import { repoFactory } from '../../../core/db/repo-factory'
+import { isUniqueViolation } from '../../../core/db/unique-violation'
 import { distributedLock } from '../../../database/redis-connections'
 import { flowRepo } from '../../../flows/flow/flow.repo'
 import { flowService } from '../../../flows/flow/flow.service'
@@ -53,6 +54,28 @@ export const pieceUpgradeRunService = (log: FastifyBaseLogger) => ({
             })
         }
         return createRun({ platformId, userId, pieceName, targetVersion, type: PieceUpgradeRunType.UPGRADE, revertOf: null, results, log })
+    },
+
+    async revert({ id, platformId, userId }: RevertParams): Promise<PieceUpgradeRun> {
+        const original = await this.getOneOrThrow({ id, platformId })
+        if (original.type === PieceUpgradeRunType.REVERT || original.status === PieceUpgradeRunStatus.RUNNING) {
+            throw new ActivepiecesError({
+                code: ErrorCode.VALIDATION,
+                params: { message: 'Only a finished upgrade can be reverted' },
+            })
+        }
+        const revertible = original.results.filter((result) => REVERTIBLE_OUTCOMES.includes(result.outcome))
+        const currentStatus = await loadFlowStatuses(revertible)
+        const results = revertible
+            .map((result): PieceUpgradeFlowResult => ({
+                ...result,
+                flowStatus: currentStatus.get(result.flowId) ?? result.flowStatus,
+                steps: result.steps.map((step) => ({ stepName: step.stepName, fromVersion: original.targetVersion })),
+                outcome: PieceUpgradeFlowOutcome.PENDING,
+                reasons: [],
+                error: null,
+            }))
+        return createRun({ platformId, userId, pieceName: original.pieceName, targetVersion: original.targetVersion, type: PieceUpgradeRunType.REVERT, revertOf: original.id, results, log })
     },
 
     async list({ platformId, pieceName, cursor, limit }: ListParams): Promise<SeekPage<PieceUpgradeRunSummary>> {
@@ -97,13 +120,13 @@ export const pieceUpgradeRunService = (log: FastifyBaseLogger) => ({
         if (isNil(run) || run.status !== PieceUpgradeRunStatus.RUNNING) {
             return
         }
-        const targetFor = targetForRun(run)
+        const targetsByFlow = await stepTargetsFor(run)
         let results = run.results
         for (const [index, result] of run.results.entries()) {
             if (result.outcome !== PieceUpgradeFlowOutcome.PENDING) {
                 continue
             }
-            const processed = await upgradeFlow({ run, result, targetFor, log })
+            const processed = await upgradeFlow({ run, result, targetFor: targetsByFlow(result.flowId), log })
             results = results.map((existing, position) => position === index ? processed : existing)
             await saveResults({ id: run.id, results, status: PieceUpgradeRunStatus.RUNNING })
         }
@@ -132,7 +155,16 @@ async function createRun({ platformId, userId, pieceName, targetVersion, type, r
                 ...countOutcomes(results),
                 results,
             }
-            await pieceUpgradeRunRepo().insert(run)
+            const { error: insertError } = await tryCatch(() => pieceUpgradeRunRepo().insert(run))
+            if (isUniqueViolation(insertError)) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.VALIDATION,
+                    params: { message: 'This upgrade is already running or was already reverted' },
+                })
+            }
+            if (!isNil(insertError)) {
+                throw insertError
+            }
             if (!hasPendingFlows) {
                 return { ...run, revertedBy: null }
             }
@@ -191,7 +223,9 @@ async function upgradeFlow({ run, result, targetFor, log }: UpgradeFlowParams): 
         platformId: run.platformId,
         userId: run.createdBy ?? null,
         applyToPublishedVersion: true,
-        auditExplanation: `Bulk piece upgrade to ${run.pieceName}@${run.targetVersion}`,
+        auditExplanation: run.type === PieceUpgradeRunType.REVERT
+            ? `Revert of bulk piece upgrade to ${run.pieceName}@${run.targetVersion}`
+            : `Bulk piece upgrade to ${run.pieceName}@${run.targetVersion}`,
         buildOperations: async ({ latestVersion, publishedVersion }) => {
             const versions = isNil(publishedVersion) || publishedVersion.id === latestVersion.id ? [latestVersion] : [latestVersion, publishedVersion]
             const plan = await pieceUpgradePlanner(log).planFlow({ platformId: run.platformId, pieceName: run.pieceName, versions, targetFor })
@@ -240,6 +274,17 @@ function describeError(error: Error): string {
     return error.message
 }
 
+async function loadFlowStatuses(results: PieceUpgradeFlowResult[]): Promise<Map<string, FlowStatus>> {
+    if (results.length === 0) {
+        return new Map()
+    }
+    const flows = await flowRepo().find({
+        select: { id: true, status: true },
+        where: results.map((result) => ({ id: result.flowId, projectId: result.projectId })),
+    })
+    return new Map(flows.map((flow) => [flow.id, flow.status]))
+}
+
 function toOperations({ plan, latestVersion, publishedVersion }: ToOperationsParams): { draft: FlowOperationRequest, published: FlowOperationRequest | null } | null {
     if (plan.reasons.length > 0 || plan.bumpedVersions.length === 0) {
         return null
@@ -256,8 +301,16 @@ function importOperation(flowVersion: FlowVersion): FlowOperationRequest {
     return { type: FlowOperationType.IMPORT_FLOW, request: flowVersion }
 }
 
-function targetForRun(run: PieceUpgradeRun): StepTarget {
-    return pieceUpgradeTargets.upgradeTo(run.targetVersion)
+async function stepTargetsFor(run: StoredRun): Promise<(flowId: string) => StepTarget> {
+    if (run.type === PieceUpgradeRunType.UPGRADE || isNil(run.revertOf)) {
+        const target = pieceUpgradeTargets.upgradeTo(run.targetVersion)
+        return () => target
+    }
+    const original = await pieceUpgradeRunRepo().findOneBy({ id: run.revertOf, platformId: run.platformId })
+    return (flowId) => pieceUpgradeTargets.revertTo({
+        targetVersion: run.targetVersion,
+        steps: original?.results.find((result) => result.flowId === flowId)?.steps ?? [],
+    })
 }
 
 async function saveResults({ id, results, status }: SaveResultsParams): Promise<void> {
@@ -289,6 +342,7 @@ const MAX_PAGE_SIZE = 100
 const START_LOCK_TIMEOUT_SECONDS = 30
 const JOB_ATTEMPTS = 3
 const JOB_RETRY_DELAY_MS = 30_000
+const REVERTIBLE_OUTCOMES = [PieceUpgradeFlowOutcome.UPGRADED, PieceUpgradeFlowOutcome.FAILED]
 const ACTIVE_JOB_STATES: string[] = ['active', 'waiting', 'delayed', 'waiting-children', 'prioritized']
 
 type StartParams = {
@@ -297,6 +351,12 @@ type StartParams = {
     pieceName: string
     targetVersion: string
     flowIds?: string[]
+}
+
+type RevertParams = {
+    id: string
+    platformId: PlatformId
+    userId: UserId | null
 }
 
 type ListParams = {
