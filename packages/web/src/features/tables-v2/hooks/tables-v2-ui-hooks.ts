@@ -181,6 +181,35 @@ function useViewSortAndFilters(): ViewQueryParams {
   };
 }
 
+function useHiddenFieldIds() {
+  const fields = useLoadedFields();
+  const [storedHiddenFieldIds, changeViewSettings] = useTableViewStateContext(
+    (state) => [state.viewSettings.hiddenFieldIds, state.changeViewSettings],
+  );
+  const fieldIds = fields.map((field) => field.externalId);
+  const fieldIdsKey = fieldIds.join(',');
+  const hiddenFieldIds = useMemo(
+    () =>
+      tableV2ViewSettings.withOneFieldShown({
+        hiddenFieldIds: storedHiddenFieldIds,
+        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+      }),
+    [storedHiddenFieldIds, fieldIdsKey],
+  );
+  return {
+    hiddenFieldIds,
+    canHideField:
+      fieldIds.filter((fieldId) => !hiddenFieldIds.includes(fieldId)).length >
+      1,
+    setHiddenFieldIds: (nextHiddenFieldIds: string[]) => {
+      if (fieldIds.every((fieldId) => nextHiddenFieldIds.includes(fieldId))) {
+        return;
+      }
+      changeViewSettings({ hiddenFieldIds: nextHiddenFieldIds });
+    },
+  };
+}
+
 function useSort() {
   const fields = useLoadedFields();
   const [storedSort, changeViewSettings] = useTableViewStateContext((state) => [
@@ -213,6 +242,7 @@ export const tablesV2UiHooks = {
   useLoadedFields,
   useLoadedField,
   useViewSortAndFilters,
+  useHiddenFieldIds,
   useSort,
 };
 
