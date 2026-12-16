@@ -452,12 +452,30 @@ export const flowService = (log: FastifyBaseLogger) => ({
     },
 
     async replaceConnection({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, applyToPublishedVersion, auditExplanation }: ReplaceConnectionParams): Promise<void> {
-        const flowBeforeReplace = await this.getOnePopulatedOrThrow({ id, projectId })
-        const { appliedOperations, error } = await replaceConnectionForDraftAndPublishedVersions({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, applyToPublishedVersion, log })
+        const { error } = await this.applyToDraftAndPublishedVersions({
+            id,
+            projectId,
+            platformId,
+            userId,
+            applyToPublishedVersion,
+            auditExplanation,
+            buildOperations: async ({ latestVersion, publishedVersion }) => ({
+                result: undefined,
+                operations: buildReplaceConnectionOperations({ latestVersion, publishedVersion, sourceExternalId, targetExternalId }),
+            }),
+        })
+        if (!isNil(error)) {
+            throw error
+        }
+    },
+
+    async applyToDraftAndPublishedVersions<T>({ id, projectId, platformId, userId, applyToPublishedVersion, auditExplanation, buildOperations }: ApplyToDraftAndPublishedVersionsParams<T>): Promise<ApplyToDraftAndPublishedVersionsResult<T>> {
+        const flowBeforeWrite = await this.getOnePopulatedOrThrow({ id, projectId })
+        const { result, appliedOperations, error } = await writeDraftAndPublishedVersions({ id, projectId, platformId, userId, applyToPublishedVersion, buildOperations, log })
         if (appliedOperations.length > 0) {
             await flowSideEffects(log).onDraftWritten({ flowId: id, projectId, editorSessionId: null })
             appliedOperations.forEach(({ operation, flowAfterOperation }, index) => {
-                const flowBeforeOperation = index === 0 ? flowBeforeReplace : appliedOperations[index - 1].flowAfterOperation
+                const flowBeforeOperation = index === 0 ? flowBeforeWrite : appliedOperations[index - 1].flowAfterOperation
                 flowSideEffects(log).onOperationApplied({
                     platformId,
                     projectId,
@@ -470,9 +488,7 @@ export const flowService = (log: FastifyBaseLogger) => ({
                 })
             })
         }
-        if (!isNil(error)) {
-            throw error
-        }
+        return { result, error }
     },
 
     async updatedPublishedVersionId({
@@ -884,13 +900,13 @@ async function publish({ id, projectId, platformId, userId, requestedStatus, ski
     }, log)
 }
 
-async function replaceConnectionForDraftAndPublishedVersions({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, applyToPublishedVersion, log }: ReplaceConnectionForDraftAndPublishedVersionsParams): Promise<ReplaceConnectionResult> {
+async function writeDraftAndPublishedVersions<T>({ id, projectId, platformId, userId, applyToPublishedVersion, buildOperations, log }: WriteDraftAndPublishedVersionsParams<T>): Promise<WriteDraftAndPublishedVersionsResult<T>> {
     return withDraftLock({
         flowId: id,
         log,
         fn: async () => {
             if (!applyToPublishedVersion) {
-                return replaceConnectionInDraft({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, log })
+                return writeDraftOnly({ id, projectId, platformId, userId, buildOperations, log })
             }
             return withStatusLock({
                 id,
@@ -899,42 +915,61 @@ async function replaceConnectionForDraftAndPublishedVersions({ id, projectId, pl
                     const flow = await flowService(log).getOneOrThrow({ id, projectId })
                     const publishedVersionId = flow.publishedVersionId
                     if (isNil(publishedVersionId)) {
-                        return replaceConnectionInDraft({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, log })
+                        return writeDraftOnly({ id, projectId, platformId, userId, buildOperations, log })
                     }
                     const latestVersion = await flowVersionService(log).getFlowVersionOrThrow({ flowId: id, versionId: undefined })
                     const publishedVersion = await flowVersionService(log).getFlowVersionOrThrow({ flowId: id, versionId: publishedVersionId })
-                    const replaceInDraftOperation = createImportOperationToReplaceConnection({ flowVersion: latestVersion, sourceExternalId, targetExternalId })
-                    const replaceInPublishedVersionOperation = createImportOperationToReplaceConnection({ flowVersion: publishedVersion, sourceExternalId, targetExternalId })
+                    const { result, operations } = await buildOperations({ latestVersion, publishedVersion })
+                    if (isNil(operations)) {
+                        return { result, appliedOperations: [], error: null }
+                    }
+                    if (isNil(operations.published)) {
+                        await writeDraft({ id, projectId, platformId, userId, operation: operations.draft, log })
+                        return { result, appliedOperations: [await recordAppliedOperation({ id, projectId, operation: operations.draft, log })], error: null }
+                    }
+                    const publishedOperation = operations.published
                     const appliedOperations: AppliedOperation[] = []
                     const { error } = await tryCatch(async () => {
-                        await writeDraft({ id, projectId, platformId, userId, operation: replaceInPublishedVersionOperation, log })
-                        appliedOperations.push(await recordAppliedOperation({ id, projectId, operation: replaceInPublishedVersionOperation, log }))
+                        await writeDraft({ id, projectId, platformId, userId, operation: publishedOperation, log })
+                        appliedOperations.push(await recordAppliedOperation({ id, projectId, operation: publishedOperation, log }))
                         await publish({ id, projectId, platformId, userId, requestedStatus: flow.status, skipRequiredActionsCheck: true, log })
                         appliedOperations.push(await recordAppliedOperation({ id, projectId, operation: { type: FlowOperationType.LOCK_AND_PUBLISH, request: { status: flow.status } }, log }))
                     })
                     const hadUnpublishedChanges = latestVersion.id !== publishedVersionId
                     if (!hadUnpublishedChanges && isNil(error)) {
-                        return { appliedOperations, error }
+                        return { result, appliedOperations, error }
                     }
                     const { error: restoreDraftError } = await tryCatch(async () => {
-                        await writeDraft({ id, projectId, platformId, userId, operation: replaceInDraftOperation, log })
-                        appliedOperations.push(await recordAppliedOperation({ id, projectId, operation: replaceInDraftOperation, log }))
+                        await writeDraft({ id, projectId, platformId, userId, operation: operations.draft, log })
+                        appliedOperations.push(await recordAppliedOperation({ id, projectId, operation: operations.draft, log }))
                     })
-                    return { appliedOperations, error: error ?? restoreDraftError }
+                    return { result, appliedOperations, error: error ?? restoreDraftError }
                 },
             })
         },
     })
 }
 
-async function replaceConnectionInDraft({ id, projectId, platformId, userId, sourceExternalId, targetExternalId, log }: ReplaceConnectionInDraftParams): Promise<ReplaceConnectionResult> {
+async function writeDraftOnly<T>({ id, projectId, platformId, userId, buildOperations, log }: WriteDraftOnlyParams<T>): Promise<WriteDraftAndPublishedVersionsResult<T>> {
     const latestVersion = await flowVersionService(log).getFlowVersionOrThrow({ flowId: id, versionId: undefined })
-    if (!latestVersion.connectionIds.includes(sourceExternalId)) {
-        return { appliedOperations: [], error: null }
+    const { result, operations } = await buildOperations({ latestVersion, publishedVersion: null })
+    if (isNil(operations)) {
+        return { result, appliedOperations: [], error: null }
     }
-    const replaceInDraftOperation = createImportOperationToReplaceConnection({ flowVersion: latestVersion, sourceExternalId, targetExternalId })
-    await writeDraft({ id, projectId, platformId, userId, operation: replaceInDraftOperation, log })
-    return { appliedOperations: [await recordAppliedOperation({ id, projectId, operation: replaceInDraftOperation, log })], error: null }
+    await writeDraft({ id, projectId, platformId, userId, operation: operations.draft, log })
+    return { result, appliedOperations: [await recordAppliedOperation({ id, projectId, operation: operations.draft, log })], error: null }
+}
+
+function buildReplaceConnectionOperations({ latestVersion, publishedVersion, sourceExternalId, targetExternalId }: BuildReplaceConnectionOperationsParams): DraftAndPublishedOperations | null {
+    if (isNil(publishedVersion)) {
+        return latestVersion.connectionIds.includes(sourceExternalId)
+            ? { draft: createImportOperationToReplaceConnection({ flowVersion: latestVersion, sourceExternalId, targetExternalId }), published: null }
+            : null
+    }
+    return {
+        draft: createImportOperationToReplaceConnection({ flowVersion: latestVersion, sourceExternalId, targetExternalId }),
+        published: createImportOperationToReplaceConnection({ flowVersion: publishedVersion, sourceExternalId, targetExternalId }),
+    }
 }
 
 async function recordAppliedOperation({ id, projectId, operation, log }: RecordAppliedOperationParams): Promise<AppliedOperation> {
@@ -1170,15 +1205,51 @@ type ReplaceConnectionParams = {
     auditExplanation: string
 }
 
-type ReplaceConnectionForDraftAndPublishedVersionsParams = Omit<ReplaceConnectionParams, 'auditExplanation'> & {
+type DraftAndPublishedOperations = {
+    draft: FlowOperationRequest
+    published: FlowOperationRequest | null
+}
+
+type BuildDraftAndPublishedOperations<T> = (versions: {
+    latestVersion: FlowVersion
+    publishedVersion: FlowVersion | null
+}) => Promise<{
+    result: T
+    operations: DraftAndPublishedOperations | null
+}>
+
+type ApplyToDraftAndPublishedVersionsParams<T> = {
+    id: FlowId
+    projectId: ProjectId
+    platformId: PlatformId
+    userId: UserId | null
+    applyToPublishedVersion: boolean
+    auditExplanation: string
+    buildOperations: BuildDraftAndPublishedOperations<T>
+}
+
+type ApplyToDraftAndPublishedVersionsResult<T> = {
+    result: T
+    error: Error | null
+}
+
+type WriteDraftAndPublishedVersionsParams<T> = Omit<ApplyToDraftAndPublishedVersionsParams<T>, 'auditExplanation'> & {
     log: FastifyBaseLogger
 }
 
-type ReplaceConnectionInDraftParams = Omit<ReplaceConnectionForDraftAndPublishedVersionsParams, 'applyToPublishedVersion'>
+type WriteDraftOnlyParams<T> = Omit<WriteDraftAndPublishedVersionsParams<T>, 'applyToPublishedVersion'>
 
-type ReplaceConnectionResult = {
+type WriteDraftAndPublishedVersionsResult<T> = {
+    result: T
     appliedOperations: AppliedOperation[]
     error: Error | null
+}
+
+type BuildReplaceConnectionOperationsParams = {
+    latestVersion: FlowVersion
+    publishedVersion: FlowVersion | null
+    sourceExternalId: string
+    targetExternalId: string
 }
 
 type AppliedOperation = {
