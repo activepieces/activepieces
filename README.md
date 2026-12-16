@@ -480,6 +480,9 @@ Not into coding but still interested in contributing? Come join our [Discord](ht
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/michsk"><img src="https://avatars.githubusercontent.com/u/2051648?v=4&size=100" width="100px" height="100px" alt="Michal"/><br /><sub><b>Michal</b></sub></a><br /><a href="#plugin-michsk" title="Plugin/utility libraries">🔌</a></td>
       <td align="center" valign="top" width="14.28%"><a href="https://github.com/chiadayy"><img src="https://avatars.githubusercontent.com/u/184330846?v=4&size=100" width="100px" height="100px" alt="Ada Chia Yong Yun"/><br /><sub><b>Ada Chia Yong Yun</b></sub></a><br /><a href="https://github.com/activepieces/activepieces/commits?author=chiadayy" title="Code">💻</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="https://github.com/rafaelamsv"><img src="https://avatars.githubusercontent.com/u/175424653?v=4&size=100" width="100px" height="100px" alt="Rafaela Alves"/><br /><sub><b>Rafaela Alves</b></sub></a><br /><a href="https://github.com/activepieces/activepieces/commits?author=rafaelamsv" title="Code">💻</a></td>
+    </tr>
   </tbody>
 </table>
 
