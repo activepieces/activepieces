@@ -45,6 +45,7 @@ vi.mock('@/features/platform-admin', () => {
     isPending: false,
   });
   return {
+    aiToolConfigQueries: { useAiToolConfigs: () => ({ data: [] }) },
     aiProviderKeys: { configModels: () => [] },
     aiProviderQueries: {
       useAiProviderConfigs: () => ({
@@ -93,8 +94,8 @@ vi.mock(
 );
 
 vi.mock(
-  '@/app/routes/platform/setup/ai/providers-tab/default-chat-model-card',
-  () => ({ DefaultChatModelCard: () => null }),
+  '@/app/routes/platform/setup/ai/providers-tab/defaults-section',
+  () => ({ DefaultsSection: () => null }),
 );
 vi.mock('@/app/routes/platform/setup/ai/providers-tab/config-detail', () => ({
   ConfigDetail: () => <h1>Key detail</h1>,

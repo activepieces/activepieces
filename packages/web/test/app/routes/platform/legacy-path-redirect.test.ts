@@ -10,7 +10,7 @@ describe('legacyPathUtils.resolve', () => {
     ['/platform/setup/connections', '/platform/connections'],
     ['/platform/connections/global', '/platform/connections'],
     ['/platform/setup/branding', '/platform/general'],
-    ['/platform/setup/ai-capabilities', '/platform/ai/capabilities'],
+    ['/platform/setup/ai-capabilities', '/platform/ai'],
     ['/platform/setup/ai/capabilities', '/platform/ai/capabilities'],
     [
       '/platform/setup/pieces/piece-sets/abc123',

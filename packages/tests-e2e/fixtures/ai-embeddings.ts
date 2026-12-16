@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { APIRequestContext } from '@playwright/test';
-import { AI_TOOLS_PATH, AiToolConfig } from './ai-capabilities';
+import { AI_TOOLS_PATH, AiToolConfig } from './ai-defaults';
 import { e2eApi, E2eSession } from './api';
 import { test as base } from './index';
 

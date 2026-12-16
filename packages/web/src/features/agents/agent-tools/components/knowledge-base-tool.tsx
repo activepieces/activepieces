@@ -115,7 +115,7 @@ export function NoEmbeddingSourceNote({
       {t('No AI key can index files for this project yet.')}{' '}
       {isAdmin ? (
         <Link
-          to="/platform/ai/capabilities"
+          to="/platform/ai"
           className="font-medium text-gray-12 underline underline-offset-2"
         >
           {t('Pick an embedding model')}

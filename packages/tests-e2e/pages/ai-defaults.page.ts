@@ -1,15 +1,19 @@
 import { expect, Locator, Response } from '@playwright/test';
 import { BasePage } from './base';
 
-export class AiCapabilitiesPage extends BasePage {
-  url = '/platform/ai/capabilities';
+export class AiDefaultsPage extends BasePage {
+  url = '/platform/ai';
+
+  row(slug: string): Locator {
+    return this.page.getByTestId(`ai-default-row-${slug}`);
+  }
 
   webSearchCard(): Locator {
-    return this.page.getByTestId('ai-capability-card-web-search');
+    return this.row('web-search');
   }
 
   webSearchStatus(): Locator {
-    return this.webSearchCard().getByTestId('ai-capability-status');
+    return this.webSearchCard().getByTestId('ai-default-source');
   }
 
   dialog(): Locator {
@@ -25,7 +29,7 @@ export class AiCapabilitiesPage extends BasePage {
   }
 
   async openWebSearch(): Promise<void> {
-    await this.webSearchCard().getByTestId('ai-capability-open').click();
+    await this.webSearchCard().getByTestId('ai-default-change').click();
     await expect(this.dialog()).toBeVisible();
   }
 
@@ -62,20 +66,21 @@ export class AiCapabilitiesPage extends BasePage {
     await expect(this.dialog()).toBeHidden();
   }
 
-  async resetWebSearch(): Promise<void> {
-    await this.webSearchCard().hover();
-    await this.webSearchCard().getByTestId('ai-capability-reset').click();
-    const deleted = this.page.waitForResponse((response) => response.request().method() === 'DELETE' && new URL(response.url()).pathname.startsWith('/api/v1/ai-tools/'));
-    await this.page.getByRole('button', { name: 'Reset', exact: true }).click();
-    expect((await deleted).ok()).toBe(true);
+  async switchWebSearchToAuto(): Promise<void> {
+    await this.openWebSearch();
+    await this.chooseSource('Auto (recommended)');
+    const turnedOff = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.startsWith('/api/v1/ai-tools/'));
+    await this.clickSave();
+    expect((await turnedOff).ok()).toBe(true);
+    await expect(this.dialog()).toBeHidden();
   }
 
   embeddingsCard(): Locator {
-    return this.page.getByTestId('ai-capability-card-embeddings');
+    return this.row('embeddings');
   }
 
   embeddingsStatus(): Locator {
-    return this.embeddingsCard().getByTestId('ai-capability-status');
+    return this.embeddingsCard().getByTestId('ai-default-source');
   }
 
   embeddingsDialog(): Locator {
@@ -87,7 +92,7 @@ export class AiCapabilitiesPage extends BasePage {
   }
 
   async openEmbeddings(): Promise<void> {
-    await this.embeddingsCard().getByTestId('ai-capability-open').click();
+    await this.embeddingsCard().getByTestId('ai-default-change').click();
     await expect(this.embeddingsDialog()).toBeVisible();
   }
 

@@ -61,6 +61,7 @@ const renderList = (
       models={MODELS}
       staleIds={[]}
       tiersByModel={new Map([['gpt-main', ['Smart']]])}
+      defaultJobs={[]}
       selection={{ modelScope: 'selected', modelIds: ['gpt-main'] }}
       isLoading={false}
       isError={false}

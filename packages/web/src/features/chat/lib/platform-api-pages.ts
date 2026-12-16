@@ -12,7 +12,7 @@ const PAGES: Array<[prefix: string, page: string]> = [
   ['/email-domains', '/platform/sso'],
   ['/ai-providers', '/platform/ai'],
   ['/platform-model-tiers', '/platform/ai/tiers'],
-  ['/ai-tools', '/platform/ai/capabilities'],
+  ['/ai-tools', '/platform/ai'],
   ['/ai-usage', '/platform/ai/usage'],
   ['/piece-sets', '/platform/pieces'],
   ['/pieces', '/platform/pieces'],
