@@ -245,6 +245,31 @@ describe('DynamicProperties refresher change', () => {
     });
   });
 
+  it('keeps a mapping saved in a manual multi-select sub-field', () => {
+    const listsSchema: PiecePropertyMap = {
+      lists: Property.StaticMultiSelectDropdown({
+        displayName: 'lists',
+        required: false,
+        options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
+      }),
+    };
+    mount();
+    resolveOptions(listsSchema);
+    act(() =>
+      formInstance!.setValue(
+        'settings.input.fields.lists',
+        '{{trigger.body.lists}}',
+      ),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions(listsSchema);
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      lists: '{{trigger.body.lists}}',
+    });
+  });
+
   it('applies defaults on first load when no prior value exists', () => {
     mount();
     resolveOptions(shortTextSchema(['firstName']));

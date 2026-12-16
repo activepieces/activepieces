@@ -275,20 +275,46 @@ function removeValuesThatDoNotFit({
       if (isNil(property) || isNil(value)) {
         return true;
       }
+      const dynamicInputModeToggled =
+        propertySettings?.[propertyName]?.type ===
+        PropertyExecutionType.DYNAMIC;
       const expectedKind = getExpectedValueKind({
         property,
-        dynamicInputModeToggled:
-          propertySettings?.[propertyName]?.type ===
-          PropertyExecutionType.DYNAMIC,
+        dynamicInputModeToggled,
       });
       if (
-        isNil(expectedKind) ||
-        (!isNil(checkedKinds) && !checkedKinds.includes(expectedKind))
+        !isNil(checkedKinds) &&
+        (isNil(expectedKind) || !checkedKinds.includes(expectedKind))
       ) {
         return true;
       }
-      return getValueKind(value) === expectedKind;
+      return valueFitsProperty({ property, value, dynamicInputModeToggled });
     }),
+  );
+}
+
+function valueFitsProperty({
+  property,
+  value,
+  dynamicInputModeToggled,
+}: {
+  property: PieceProperty;
+  value: unknown;
+  dynamicInputModeToggled: boolean;
+}): boolean {
+  const expectedKind = getExpectedValueKind({
+    property,
+    dynamicInputModeToggled,
+  });
+  if (isNil(value) || isNil(expectedKind)) {
+    return true;
+  }
+  if (getValueKind(value) === expectedKind) {
+    return true;
+  }
+  return (
+    typeof value === 'string' &&
+    parseDynamicValue({ property, value }) === value
   );
 }
 
@@ -738,8 +764,8 @@ export const formUtils = {
   getDefaultPropertyValue,
   parseDynamicValue,
   removeValuesThatDoNotFit,
+  valueFitsProperty,
   getExpectedValueKind,
-  getValueKind,
 };
 
 export enum ValueKind {
