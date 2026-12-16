@@ -66,9 +66,9 @@ describe('activities webhook auto-registration', () => {
   });
 
   it('refuses to replace another URL, even when that webhook is turned off', async () => {
-    for (const enabled of [true, false]) {
+    for (const [enabled, message] of [[true, 'Fleet already sends activities to siem.example.com, and Fleet allows only one URL. Clear it in Fleet, or use the New Activity trigger.'], [false, 'Fleet has a turned-off activities webhook set to siem.example.com, and Fleet allows only one URL. Clear it in Fleet, or use the New Activity trigger.']] as const) {
       const fleet = fakeFleet({ destinationUrl: 'https://siem.example.com/ingest?token=x', enabled });
-      await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).rejects.toThrow('Fleet already sends activities to siem.example.com, and Fleet allows only one URL. Remove it in Fleet, or use the New Activity trigger.');
+      await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).rejects.toThrow(message);
       expect(fleet.patches).toHaveLength(0);
       vi.restoreAllMocks();
     }
@@ -76,7 +76,7 @@ describe('activities webhook auto-registration', () => {
 
   it('does not treat another flow on the same server as its own', async () => {
     fakeFleet({ destinationUrl: 'https://cloud.activepieces.com/api/v1/webhooks/FLOW2', enabled: true });
-    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow(/^Another Activepieces flow already uses the Fleet activities webhook/);
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow('Activepieces flow FLOW2 already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off or clear the URL in Fleet, or use the New Activity trigger.');
   });
 
   it('never registers the builder test URL', async () => {
@@ -155,13 +155,62 @@ describe('instant trigger on/off wiring', () => {
     expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
   });
 
-  it('a republish leaves the Fleet webhook in place', async () => {
-    for (const isRepublish of [true, false]) {
-      const fleet = fakeFleet({ destinationUrl: flowUrl, enabled: true });
-      const store = memoryStore({ initial: { [key]: flowUrl } });
-      await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish, store });
+  it('a same-input republish leaves the Fleet webhook in place', async () => {
+    const fleet = fakeFleet({ destinationUrl: flowUrl, enabled: true });
+    const store = memoryStore({ initial: { [key]: flowUrl } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: true, store });
+    expect(fleet.patches).toHaveLength(0);
+    expect(store.size()).toBe(1);
+  });
+
+  it('a publish that changes the trigger or its input removes the URL, and the new version registers again', async () => {
+    const fleet = fakeFleet({ destinationUrl: `${flowUrl}?secret=old`, enabled: true });
+    const store = memoryStore({ initial: { [key]: `${flowUrl}?secret=old`, fleet_activities_webhook_secret: 'old' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
+    expect(store.size()).toBe(0);
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    const secret = await store.get<string>('fleet_activities_webhook_secret');
+    expect(secret).not.toBe('old');
+    expect(fleet.state).toEqual({ destinationUrl: `${flowUrl}?secret=${secret}`, enabled: true });
+  });
+
+  it('a republish under GitOps reuses its own URL instead of failing', async () => {
+    const fleet = fakeFleet({ destinationUrl: `${flowUrl}?secret=k`, enabled: true, gitops: true });
+    expect((await fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).outcome).toBe('reused');
+    expect(fleet.patches).toHaveLength(0);
+  });
+
+  it('a failed check after a successful write still turns the flow on', async () => {
+    let gets = 0;
+    const patches: unknown[] = [];
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
+      if (request.method === HttpMethod.PATCH) {
+        patches.push(request.body);
+        return { status: 200, headers: {}, body: {} };
+      }
+      gets += 1;
+      if (gets > 1) return Promise.reject({ response: { status: 502, body: { message: 'bad gateway' } } });
+      return { status: 200, headers: {}, body: { webhook_settings: { activities_webhook: { enable_activities_webhook: false, destination_url: '' } } } };
+    });
+    const store = memoryStore({ initial: {} });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    expect(patches).toHaveLength(1);
+    expect(await store.get<string>(key)).toMatch(/\?secret=/);
+  });
+
+  it('treats its own URL as its own after the instance URL changes scheme, port or host case', () => {
+    for (const url of ['http://cloud.activepieces.com/api/v1/webhooks/FLOW1?secret=a', 'https://cloud.activepieces.com:443/api/v1/webhooks/FLOW1', 'https://CLOUD.activepieces.com/api/v1/webhooks/FLOW1/']) {
+      expect(fleetActivitiesWebhook.belongsToFlow({ url, webhookUrl: flowUrl })).toBe(true);
+    }
+    expect(fleetActivitiesWebhook.belongsToFlow({ url: 'https://cloud.activepieces.com/api/v1/webhooks/flow1', webhookUrl: flowUrl })).toBe(false);
+  });
+
+  it('unregister leaves the URL in place without admin rights or under GitOps', async () => {
+    for (const options of [{ forbidGet: true }, { gitops: true }]) {
+      const fleet = fakeFleet({ destinationUrl: flowUrl, enabled: true, ...options });
+      expect(await fleetActivitiesWebhook.unregister({ auth, webhookUrl: flowUrl, registeredUrl: flowUrl })).toBe('left_in_place');
       expect(fleet.patches).toHaveLength(0);
-      expect(store.size()).toBe(1);
       vi.restoreAllMocks();
     }
   });

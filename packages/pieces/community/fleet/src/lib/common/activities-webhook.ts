@@ -17,23 +17,23 @@ async function register({ auth, webhookUrl, secret }: { auth: FleetCredentials; 
   if (config.outcome === 'forbidden') {
     throw new Error(NOT_ADMIN_MESSAGE);
   }
+  const desired = buildDestinationUrl({ webhookUrl, secret });
+  const current = config.destinationUrl;
+  if (current === desired && config.enabled) {
+    return { outcome: 'reused', destinationUrl: desired };
+  }
   if (config.gitopsMode) {
     throw new Error(GITOPS_MESSAGE);
   }
-  const desired = buildDestinationUrl({ webhookUrl, secret });
-  const current = config.destinationUrl;
   if (current.length > 0 && !belongsToFlow({ url: current, webhookUrl })) {
-    throw new Error(describeTakenUrl({ current, webhookUrl }));
-  }
-  if (current === desired && config.enabled) {
-    return { outcome: 'reused', destinationUrl: desired };
+    throw new Error(describeTakenUrl({ current, enabled: config.enabled, webhookUrl }));
   }
   const written = await writeWebhook({ auth, enabled: true, destinationUrl: desired });
   if (written === 'forbidden') {
     throw new Error(NOT_ADMIN_MESSAGE);
   }
-  const check = await readConfig({ auth });
-  if (check.outcome === 'ok' && check.destinationUrl !== desired) {
+  const check = await tryCatchRead({ auth });
+  if (check !== null && check.outcome === 'ok' && check.destinationUrl !== desired) {
     throw new Error('Another flow or user changed the Fleet activities webhook at the same time. Turn this flow off and on again to retry.');
   }
   return { outcome: 'registered', destinationUrl: desired };
@@ -74,7 +74,15 @@ function belongsToFlow({ url, webhookUrl }: { url: string; webhookUrl: string })
 }
 
 function flowBase(url: string): string {
-  return withoutQuery(url).replace(/\/+$/, '').replace(/\/(test|sync)$/, '').toLowerCase();
+  if (!URL.canParse(url)) {
+    return trimFlowPath(withoutQuery(url).trim());
+  }
+  const parsed = new URL(url.trim());
+  return `${parsed.hostname.toLowerCase()}${trimFlowPath(parsed.pathname)}`;
+}
+
+function trimFlowPath(path: string): string {
+  return path.replace(/\/+$/, '').replace(/\/(test|sync)$/, '');
 }
 
 function withoutQuery(url: string): string {
@@ -82,14 +90,24 @@ function withoutQuery(url: string): string {
   return cut === -1 ? url : url.slice(0, cut);
 }
 
-function describeTakenUrl({ current, webhookUrl }: { current: string; webhookUrl: string }): string {
+function describeTakenUrl({ current, enabled, webhookUrl }: { current: string; enabled: boolean; webhookUrl: string }): string {
   const parsed = URL.canParse(current) ? new URL(current) : null;
   const own = URL.canParse(webhookUrl) ? new URL(webhookUrl) : null;
-  if (parsed !== null && own !== null && parsed.host.toLowerCase() === own.host.toLowerCase() && parsed.pathname.includes('/webhooks/')) {
-    return 'Another Activepieces flow already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off, or use the New Activity trigger.';
+  if (parsed !== null && own !== null && parsed.hostname.toLowerCase() === own.hostname.toLowerCase() && parsed.pathname.includes('/webhooks/')) {
+    const flowId = parsed.pathname.split('/webhooks/')[1]?.split('/')[0] ?? '';
+    return `Activepieces flow ${flowId} already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off or clear the URL in Fleet, or use the New Activity trigger.`;
   }
   const where = parsed === null ? 'an address that is not a valid URL' : parsed.host;
-  return `Fleet already sends activities to ${where}, and Fleet allows only one URL. Remove it in Fleet, or use the New Activity trigger.`;
+  const state = enabled ? 'already sends activities to' : 'has a turned-off activities webhook set to';
+  return `Fleet ${state} ${where}, and Fleet allows only one URL. Clear it in Fleet, or use the New Activity trigger.`;
+}
+
+async function tryCatchRead({ auth }: { auth: FleetCredentials }): Promise<ConfigRead | null> {
+  try {
+    return await readConfig({ auth });
+  } catch {
+    return null;
+  }
 }
 
 async function readConfig({ auth }: { auth: FleetCredentials }): Promise<ConfigRead> {

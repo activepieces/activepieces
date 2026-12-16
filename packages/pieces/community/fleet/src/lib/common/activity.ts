@@ -57,8 +57,24 @@ function normaliseActivity(raw: unknown): FleetActivity | null {
     actor_full_name: fleetClient.readString(raw['actor_full_name']),
     actor_email: fleetClient.readString(raw['actor_email']),
     fleet_initiated: fleetClient.readBoolean(raw['fleet_initiated']) ?? false,
-    details: fleetClient.isRecord(details) ? details : {},
+    details: fleetClient.isRecord(details) ? redactSecrets(details) : {},
   };
+}
+
+function redactSecrets(details: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(details).map(([key, value]) => [key, typeof value === 'string' ? redactUrlSecret(value) : value]));
+}
+
+function redactUrlSecret(value: string): string {
+  if (!value.includes('secret=') || !URL.canParse(value)) {
+    return value;
+  }
+  const url = new URL(value);
+  if (!url.searchParams.has('secret')) {
+    return value;
+  }
+  url.searchParams.set('secret', REDACTED);
+  return url.toString();
 }
 
 function buildTypeFilter({ selected, other }: { selected: unknown; other: unknown }): Set<string> | null {
@@ -77,9 +93,8 @@ function buildFieldFilter({ actor, host, details }: { actor: unknown; host: unkn
   const hostFilter = parseHostFilter(host);
   const detailPairs = fleetClient.isRecord(details)
     ? Object.entries(details).flatMap(([key, value]) => {
-        const trimmedKey = key.trim();
-        const text = toComparable(value);
-        return trimmedKey.length === 0 || text === null ? [] : [{ key: trimmedKey, value: text }];
+        const trimmedKey = key.trim().toLowerCase();
+        return trimmedKey.length === 0 ? [] : [{ key: trimmedKey, values: detailValues({ key: trimmedKey, value }) }];
       })
     : [];
   if (actorText === null && hostFilter === null && detailPairs.length === 0) {
@@ -98,7 +113,10 @@ function matchesFields({ activity, filter }: { activity: FleetActivity; filter: 
   if (filter.host !== null && !matchesHost({ details: activity.details, host: filter.host })) {
     return false;
   }
-  return filter.details.every(({ key, value }) => Object.prototype.hasOwnProperty.call(activity.details, key) && detailMatches({ detail: activity.details[key], value }));
+  return filter.details.every(({ key, values }) => {
+    const detailKey = Object.keys(activity.details).find((candidate) => candidate.toLowerCase() === key);
+    return detailKey !== undefined && values.some((value) => detailMatches({ detail: activity.details[detailKey], value }));
+  });
 }
 
 function matchesHost({ details, host }: { details: Record<string, unknown>; host: HostFilter }): boolean {
@@ -139,6 +157,15 @@ function normaliseText(value: unknown): string | null {
   }
   const text = value.trim().toLowerCase();
   return text.length === 0 ? null : text;
+}
+
+function detailValues({ key, value }: { key: string; value: unknown }): string[] {
+  const items = Array.isArray(value) ? value : [value];
+  const values = items.map(toComparable);
+  if (values.length === 0 || values.some((item) => item === null)) {
+    throw new Error(`Detail Matches: the value for "${key}" must be text, a number, true/false or a list of those.`);
+  }
+  return values.filter((item): item is string => item !== null);
 }
 
 function detailMatches({ detail, value }: { detail: unknown; value: string }): boolean {
@@ -212,18 +239,24 @@ async function collectActivitiesAfter({ fetchAfter, lastId, maxPages, perPage }:
 async function fetchLatestMatching({ auth, filter, fieldFilter = null, limit }: { auth: FleetCredentials; filter: Set<string> | null; fieldFilter?: ActivityFieldFilter | null; limit: number }): Promise<FleetActivity[]> {
   const singleType = filter !== null && filter.size === 1 ? [...filter][0] : undefined;
   let matched: FleetActivity[] = [];
+  let scannedAll = false;
   for (let page = 0; page < SAMPLE_MAX_PAGES && matched.length < limit; page++) {
     const result = await fetchActivityPage({ auth, page, perPage: SAMPLE_PAGE_SIZE, query: { activity_type: singleType } });
     matched = [...matched, ...result.activities.filter((activity) => matchesTypes({ activity, filter }) && matchesFields({ activity, filter: fieldFilter }))];
     if (!result.hasNext) {
+      scannedAll = true;
       break;
     }
+  }
+  if (matched.length === 0 && fieldFilter !== null && !scannedAll) {
+    throw new Error(`None of the newest ${SAMPLE_PAGE_SIZE * SAMPLE_MAX_PAGES} Fleet activities match these filters. Test again after a matching activity happens in Fleet.`);
   }
   return matched.slice(0, limit);
 }
 
 const SAMPLE_PAGE_SIZE = 100;
 const SAMPLE_MAX_PAGES = 3;
+const REDACTED = 'REDACTED';
 const HOST_TEXT_KEYS = ['host_display_name', 'host_display_names', 'host_serial', 'host_uuid', 'hostname', 'host_name'];
 
 export type FleetActivity = {
@@ -250,7 +283,7 @@ export type ActivitiesAfterPage = {
 export type ActivityFieldFilter = {
   actor: string | null;
   host: HostFilter | null;
-  details: { key: string; value: string }[];
+  details: { key: string; values: string[] }[];
 };
 
 type HostFilter = {

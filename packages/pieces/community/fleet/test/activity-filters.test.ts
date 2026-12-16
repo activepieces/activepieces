@@ -112,7 +112,7 @@ describe('webhook edge cases with field filters', () => {
     }
   });
 
-  it('null and object detail values never match', () => {
+  it('null and object activity detail values never match', () => {
     for (const value of [null, { id: 12 }]) {
       expect(match({ activity: act({ details: { policy_id: value } }), details: { policy_id: '12' } })).toBe(false);
     }
@@ -177,5 +177,37 @@ describe('host typed as digits', () => {
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: '12' })).toBe(true);
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'mac' } }), host: '12' })).toBe(false);
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: 'id:12' })).toBe(false);
+  });
+});
+
+describe('preflight fixes', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('detail keys match in any case, as the help text says', () => {
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { Policy_ID: '12' } })).toBe(true);
+    expect(match({ activity: act({ details: { Policy_Name: 'Disk' } }), details: { policy_name: 'disk' } })).toBe(true);
+  });
+
+  it('a list value matches any of its items', () => {
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { policy_id: ['7', 12] } })).toBe(true);
+    expect(match({ activity: act({ details: { policy_id: 13 } }), details: { policy_id: ['7', 12] } })).toBe(false);
+  });
+
+  it('a blank, null or object value fails with a clear error instead of being dropped', () => {
+    for (const value of ['', null, { id: 1 }, []]) {
+      expect(() => fleetActivity.buildFieldFilter({ actor: undefined, host: undefined, details: { policy_id: value } })).toThrow('Detail Matches: the value for "policy_id" must be text, a number, true/false or a list of those.');
+    }
+  });
+
+  it('hides the secret in webhook URLs Fleet records in activity details', () => {
+    const activity = fleetActivity.normaliseActivity({ type: 'edited_activity_automations', details: { webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=abc123', enabled: true } });
+    expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
+  });
+
+  it('Test says so when no match is found in the newest activities it scans', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { activities: [{ id: 2, type: 'ran_script', details: { host_id: 5 } }], meta: { has_next_results: true } } });
+    const fieldFilter = fleetActivity.buildFieldFilter({ actor: undefined, host: 'id:7', details: undefined });
+    await expect(fleetActivity.fetchLatestMatching({ auth, filter: null, fieldFilter, limit: 5 })).rejects.toThrow('None of the newest 300 Fleet activities match these filters.');
   });
 });
