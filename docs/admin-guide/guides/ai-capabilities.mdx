@@ -64,9 +64,9 @@ On a LiteLLM or OpenAI-compatible key, an embedding model is one with the type *
 
 When **Web Search** is on in an Ask AI step, builders pick where the search runs under **Search With**:
 
-- **Platform default**: the source on the **Web search** row. New steps start here.
+- **Platform default**: the source on the **Web search** row. On **Auto**, that's your default chat key's own search when its provider has one, and otherwise the step model's own search. New steps start here.
 - **Tavily** or **SearXNG**: any search service you saved, even when it isn't the default.
-- **<key> search**: an AI provider key with built-in web search that serves the step's project. The search runs on that key's fast model.
+- **`<key> search`**: an AI provider key with built-in web search that serves the step's project. The search runs on that key's fast model.
 - **Model's own search**: the step's own model searches, as before. It only works when that model's provider has built-in web search.
 
 So a step on a model with no web search, like Mistral, can still search through Tavily or SearXNG. Steps saved before this option keep using the model's own search.

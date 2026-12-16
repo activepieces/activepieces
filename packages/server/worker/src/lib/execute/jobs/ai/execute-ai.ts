@@ -141,11 +141,21 @@ async function runTextStep({ data, resolved, modelId, flowStep, billing, maxRetr
         ...spreadIfDefined('maxRetries', maxRetries),
         ...spreadIfDefined('maxOutputTokens', data.maxOutputTokens),
         ...spreadIfDefined('temperature', data.temperature),
-        ...spreadIfDefined('stopWhen', Object.keys(tools).length === 0 ? undefined : stepCountIs(webSearchOptions?.maxUses ?? DEFAULT_WEB_SEARCH_STEPS)),
+        ...searchStepLimits({ tools, searchTools, maxUses: webSearchOptions?.maxUses ?? DEFAULT_WEB_SEARCH_STEPS }),
     })
 
     const sources = isNil(searchTools) ? response.sources : stepSearchSources({ steps: response.steps })
     return toStepOutput({ data, text: response.text ?? '', sources })
+}
+
+function searchStepLimits({ tools, searchTools, maxUses }: { tools: ToolSet, searchTools: ToolSet | null, maxUses: number }): Pick<Parameters<typeof generateText>[0], 'stopWhen' | 'prepareStep'> {
+    if (isNil(searchTools)) {
+        return Object.keys(tools).length === 0 ? {} : { stopWhen: stepCountIs(maxUses) }
+    }
+    return {
+        stopWhen: stepCountIs(maxUses + 1),
+        prepareStep: ({ stepNumber }) => (stepNumber >= maxUses ? { activeTools: [] } : undefined),
+    }
 }
 
 function billingFor(data: ExecuteAiJobData): ActivepiecesAiBilling {
