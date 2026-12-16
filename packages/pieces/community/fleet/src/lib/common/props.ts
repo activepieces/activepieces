@@ -84,7 +84,7 @@ function hostFilter() {
 function detailsFilter() {
   return Property.Object({
     displayName: 'Detail Matches',
-    description: 'Keys are detail field names, such as policy_id. Every row must match; not case-sensitive.',
+    description: 'Keys are detail fields, like policy_id. All rows must match; any case.',
     required: false,
     advanced: true,
   });

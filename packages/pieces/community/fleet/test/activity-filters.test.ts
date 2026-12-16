@@ -234,6 +234,11 @@ describe('preflight fixes', () => {
     expect(match({ activity: act({ details: { policy_ids: [3, 12] } }), details: { policy_ids: '012' } })).toBe(true);
   });
 
+  it('matches full-width host filters and names the same as their plain forms', () => {
+    expect(match({ activity: act({ details: { host_id: 42 } }), host: '\uff49\uff44:\uff14\uff12' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'Annas-MacBook' } }), host: '\uff21nnas-MacBook' })).toBe(true);
+  });
+
   it('matches a host name typed with a straight apostrophe against a typographic one', () => {
     expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'Anna\u2019s MacBook Pro' } }), host: "Anna's MacBook Pro" })).toBe(true);
   });
