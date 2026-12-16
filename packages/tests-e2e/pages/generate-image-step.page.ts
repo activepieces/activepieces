@@ -5,7 +5,8 @@ export class GenerateImageStepPage extends BuilderPage {
   providerPicker() {
     return this.sidebar()
       .getByRole('combobox')
-      .filter({ hasText: /Platform default|fal\.ai/ });
+      .filter({ hasText: /Platform default|fal\.ai/ })
+      .filter({ hasNotText: /model|Flux|Ideogram|Recraft/ });
   }
 
   modelPicker() {
