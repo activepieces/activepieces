@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
+import { apId, CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2RecordEventSource, TableV2RecordEventSourceType, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
@@ -8,6 +8,8 @@ import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.ser
 import { tableV2Errors } from '../../../../src/app/tables-v2/table-v2-errors'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
+
+const USER_SOURCE: TableV2RecordEventSource = { type: TableV2RecordEventSourceType.USER, userId: apId() }
 
 let app: FastifyInstance | null = null
 
@@ -189,13 +191,13 @@ describe('Tables v2 records', () => {
         const { project, tableExternalId, fields } = await setupTable()
         const added = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }, { [fields.name]: 'Bob' }] })
 
-        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'] })
-        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id] })
+        const deleted = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id, 'missing'], source: USER_SOURCE, log: app!.log })
+        const deletedAgain = await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [added[0].id], source: USER_SOURCE, log: app!.log })
 
         expect(deleted).toEqual([added[0].id])
         expect(deletedAgain).toEqual([])
         expect(await recordCount(tableExternalId)).toBe(1)
-        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id] }))
+        await expect(tableV2RecordService.delete({ projectId: project.id, tableExternalId: 'missing-table', recordIds: [added[1].id], source: USER_SOURCE, log: app!.log }))
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
 
@@ -235,11 +237,11 @@ async function setupTable(): Promise<TableSetup> {
 }
 
 function insert({ project, tableExternalId, records, typecast = false }: InsertParams) {
-    return tableV2RecordService.insert({ projectId: project.id, platformId: project.platformId, tableExternalId, records: records.map((fields) => ({ fields })), typecast, log: app!.log })
+    return tableV2RecordService.insert({ projectId: project.id, platformId: project.platformId, tableExternalId, records: records.map((fields) => ({ fields })), typecast, source: USER_SOURCE, log: app!.log })
 }
 
 function updateRecords({ project, tableExternalId, records }: UpdateRecordsParams) {
-    return tableV2RecordService.update({ projectId: project.id, tableExternalId, records, typecast: false })
+    return tableV2RecordService.update({ projectId: project.id, tableExternalId, records, typecast: false, source: USER_SOURCE, log: app!.log })
 }
 
 

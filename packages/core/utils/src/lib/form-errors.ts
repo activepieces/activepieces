@@ -19,6 +19,7 @@ export const formErrors = {
     atLeastOne: translationKey('atLeastOne'),
     wholeNumber: translationKey('wholeNumber'),
     atMostTenThousand: translationKey('atMostTenThousand'),
+    atMostTwoHundred: translationKey('atMostTwoHundred'),
     tierNameTooLong: translationKey('tierNameTooLong'),
     tierDescriptionTooLong: translationKey('tierDescriptionTooLong'),
     invalidEmoji: translationKey('invalidEmoji'),
