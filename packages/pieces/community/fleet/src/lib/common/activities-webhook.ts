@@ -9,7 +9,7 @@ export const fleetActivitiesWebhook = {
   belongsToFlow,
 };
 
-async function register({ auth, webhookUrl, secret }: { auth: FleetCredentials; webhookUrl: string; secret: string }): Promise<RegisterResult> {
+async function register({ auth, webhookUrl, secret, settleMs = CONFIRM_DELAY_MS }: { auth: FleetCredentials; webhookUrl: string; secret: string; settleMs?: number }): Promise<RegisterResult> {
   if (isTestUrl(webhookUrl)) {
     return { outcome: 'skipped_test' };
   }
@@ -32,6 +32,7 @@ async function register({ auth, webhookUrl, secret }: { auth: FleetCredentials; 
   if (written === 'forbidden') {
     throw new Error(NOT_ADMIN_MESSAGE);
   }
+  await new Promise((resolve) => setTimeout(resolve, settleMs));
   const check = await tryCatchRead({ auth });
   if (check !== null && check.outcome === 'ok' && check.destinationUrl !== desired) {
     throw new Error('Another flow or user changed the Fleet activities webhook at the same time. Turn this flow off and on again to retry.');
@@ -43,15 +44,19 @@ async function unregister({ auth, webhookUrl, registeredUrl }: { auth: FleetCred
   if (isTestUrl(webhookUrl) || registeredUrl === null || registeredUrl.length === 0) {
     return 'nothing_to_remove';
   }
-  const config = await readConfig({ auth });
-  if (config.outcome === 'forbidden' || config.gitopsMode) {
-    return 'left_in_place';
+  try {
+    const config = await readConfig({ auth });
+    if (config.outcome === 'forbidden' || config.gitopsMode || config.destinationUrl !== registeredUrl) {
+      return 'left_in_place';
+    }
+    const written = await writeWebhook({ auth, enabled: false, destinationUrl: '' });
+    return written === 'forbidden' ? 'left_in_place' : 'removed';
+  } catch (error) {
+    if (error instanceof FleetApiError && error.status === 404) {
+      return 'left_in_place';
+    }
+    throw error;
   }
-  if (config.destinationUrl !== registeredUrl) {
-    return 'left_in_place';
-  }
-  const written = await writeWebhook({ auth, enabled: false, destinationUrl: '' });
-  return written === 'forbidden' ? 'left_in_place' : 'removed';
 }
 
 function buildDestinationUrl({ webhookUrl, secret }: { webhookUrl: string; secret: string }): string {
@@ -149,6 +154,7 @@ async function tryRequest({ auth, method, body }: { auth: FleetCredentials; meth
 }
 
 const FORBIDDEN_STATUSES = [403];
+const CONFIRM_DELAY_MS = 2000;
 const NOT_ADMIN_MESSAGE = 'New Activity (Instant) sets its webhook in Fleet, which needs an API token from a Fleet global admin. Use an admin token, or the New Activity trigger.';
 const GITOPS_MESSAGE = 'Fleet is managed with GitOps, so this flow cannot set its webhook in Fleet. Use the New Activity trigger.';
 

@@ -72,20 +72,12 @@ function actorFilter() {
 }
 
 function hostFilter() {
-  return Property.Dropdown<string, false, typeof fleetAuth>({
-    auth: fleetAuth,
+  return Property.ShortText({
     displayName: 'Host',
-    description: 'Only activities about this host, matched by host ID or display name.',
+    description: 'Only activities about this host: its display name, or id:<n> for its ID.',
+    placeholder: 'Annas-MacBook-Pro or id:42',
     required: false,
     advanced: true,
-    refreshers: [],
-    refreshOnSearch: true,
-    options: async ({ auth }, { searchValue }) => {
-      if (auth === undefined) {
-        return { disabled: true, options: [], placeholder: 'Connect your Fleet account first' };
-      }
-      return hostDropdownState({ auth: auth.props, search: searchValue });
-    },
   });
 }
 
