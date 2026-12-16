@@ -340,4 +340,9 @@ describe('instant trigger on/off wiring', () => {
   it('treats the /sync variant of this flow URL as its own', () => {
     expect(fleetActivitiesWebhook.belongsToFlow({ url: `${flowUrl}/sync`, webhookUrl: flowUrl })).toBe(true);
   });
+
+  it('treats the /draft and /draft/sync variants of this flow URL as its own', () => {
+    expect(fleetActivitiesWebhook.belongsToFlow({ url: `${flowUrl}/draft`, webhookUrl: flowUrl })).toBe(true);
+    expect(fleetActivitiesWebhook.belongsToFlow({ url: `${flowUrl}/draft/sync`, webhookUrl: flowUrl })).toBe(true);
+  });
 });

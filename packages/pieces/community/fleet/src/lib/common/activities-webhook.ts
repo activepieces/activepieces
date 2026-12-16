@@ -90,7 +90,7 @@ function flowBase(url: string): string {
 }
 
 function trimFlowPath(path: string): string {
-  return path.replace(/\/+$/, '').replace(/\/(test|sync)$/, '');
+  return path.replace(/\/+$/, '').replace(/\/(draft(\/sync)?|test|sync)$/, '');
 }
 
 function withoutQuery(url: string): string {

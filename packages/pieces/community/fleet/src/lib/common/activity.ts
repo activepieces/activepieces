@@ -62,11 +62,21 @@ function normaliseActivity(raw: unknown): FleetActivity | null {
 }
 
 function redactSecrets(details: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(details).map(([key, value]) => [key, typeof value === 'string' ? redactUrlSecret(value) : value]));
+  return Object.fromEntries(Object.entries(details).map(([key, value]) => [key, redactValue(value)]));
+}
+
+function redactValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return redactUrlSecret(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map(redactValue);
+  }
+  return fleetClient.isRecord(value) ? redactSecrets(value) : value;
 }
 
 function redactUrlSecret(value: string): string {
-  return value.replace(/([?&]secret=)[^&#\s"'<>()[\]{},]*/g, `$1${REDACTED}`);
+  return value.replace(/([?&]secret=)[^&#\s"<>]*/gi, `$1${REDACTED}`);
 }
 
 function buildTypeFilter({ selected, other }: { selected: unknown; other: unknown }): Set<string> | null {
@@ -147,7 +157,7 @@ function normaliseText(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const text = value.trim().toLowerCase();
+  const text = value.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim().toLowerCase();
   return text.length === 0 ? null : text;
 }
 
@@ -169,7 +179,14 @@ function detailValues({ key, value }: { key: string; value: unknown }): string[]
 
 function detailMatches({ detail, value }: { detail: unknown; value: string }): boolean {
   if (Array.isArray(detail)) {
-    return detail.some((item) => toComparable(item) === value);
+    return detail.some((item) => sameValue({ detail: item, value }));
+  }
+  return sameValue({ detail, value });
+}
+
+function sameValue({ detail, value }: { detail: unknown; value: string }): boolean {
+  if (typeof detail === 'number' && Number.isFinite(detail) && NUMBER_TEXT.test(value)) {
+    return Number(value) === detail;
   }
   return toComparable(detail) === value;
 }
@@ -248,7 +265,8 @@ async function fetchLatestMatching({ auth, filter, fieldFilter = null, limit }: 
     }
   }
   if (matched.length === 0 && (filter !== null || fieldFilter !== null) && !scannedAll) {
-    throw new Error(`None of the newest ${SAMPLE_PAGE_SIZE * SAMPLE_MAX_PAGES} Fleet activities match these filters. Test again after a matching activity happens in Fleet.`);
+    const scanned = singleType === undefined ? 'Fleet activities' : `Fleet ${singleType} activities`;
+    throw new Error(`None of the newest ${SAMPLE_PAGE_SIZE * SAMPLE_MAX_PAGES} ${scanned} match these filters. Test again after a matching activity happens in Fleet.`);
   }
   return matched.slice(0, limit);
 }
@@ -256,6 +274,7 @@ async function fetchLatestMatching({ auth, filter, fieldFilter = null, limit }: 
 const SAMPLE_PAGE_SIZE = 100;
 const SAMPLE_MAX_PAGES = 3;
 const REDACTED = 'REDACTED';
+const NUMBER_TEXT = /^-?\d+(\.\d+)?$/;
 const HOST_TEXT_KEYS = ['host_display_name', 'host_display_names', 'host_serial', 'host_uuid', 'hostname', 'host_name'];
 
 export type FleetActivity = {

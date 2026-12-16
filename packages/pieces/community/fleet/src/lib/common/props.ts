@@ -74,7 +74,7 @@ function actorFilter() {
 function hostFilter() {
   return Property.ShortText({
     displayName: 'Host',
-    description: 'Only activities about this host: its display name, or id:<n> with its Fleet host ID.',
+    description: 'Only activities about this host: display name, or id:<n> (host ID).',
     placeholder: 'Annas-MacBook-Pro or id:42',
     required: false,
     advanced: true,
@@ -84,7 +84,7 @@ function hostFilter() {
 function detailsFilter() {
   return Property.Object({
     displayName: 'Detail Matches',
-    description: 'Activities must match every row. Not case-sensitive; blank rows are ignored.',
+    description: 'Keys are detail field names, such as policy_id. Every row must match; not case-sensitive.',
     required: false,
     advanced: true,
   });

@@ -207,7 +207,7 @@ describe('preflight fixes', () => {
     const activity = fleetActivity.normaliseActivity({ type: 'edited_activity_automations', details: { webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=abc123', enabled: true } });
     expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
-    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'webhook (https://h/w?secret=s1) saved', raw: '{"url":"https://h/w?secret=s1","on":true}' } })?.details).toEqual({ note: 'webhook (https://h/w?secret=REDACTED) saved', raw: '{"url":"https://h/w?secret=REDACTED","on":true}' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'webhook (https://h/w?secret=s1) saved', raw: '{"url":"https://h/w?secret=s1","on":true}' } })?.details).toEqual({ note: 'webhook (https://h/w?secret=REDACTED saved', raw: '{"url":"https://h/w?secret=REDACTED","on":true}' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://siem.example.com/in?secret=ab/cd==!$*&x=1' } })?.details).toEqual({ webhook_url: 'https://siem.example.com/in?secret=REDACTED&x=1' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/x?a=b%20c&secret=s1#f' } })?.details).toEqual({ webhook_url: 'https://h/x?a=b%20c&secret=REDACTED#f' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to https://h/w?secret=s1 by admin' } })?.details).toEqual({ note: 'set to https://h/w?secret=REDACTED by admin' });
@@ -218,5 +218,29 @@ describe('preflight fixes', () => {
     const fieldFilter = fleetActivity.buildFieldFilter({ actor: undefined, host: 'id:7', details: undefined });
     await expect(fleetActivity.fetchLatestMatching({ auth, filter: null, fieldFilter, limit: 5 })).rejects.toThrow('None of the newest 300 Fleet activities match these filters.');
     await expect(fleetActivity.fetchLatestMatching({ auth, filter: new Set(['a', 'b']), fieldFilter: null, limit: 5 })).rejects.toThrow('None of the newest 300');
+  });
+
+  it('redacts a secret holding punctuation, in any case, and inside nested details', () => {
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://siem.example.com/in?secret=ab,cd(ef)[g]{h}\'i' } })?.details).toEqual({ webhook_url: 'https://siem.example.com/in?secret=REDACTED' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/w?SECRET=abc&x=1' } })?.details).toEqual({ webhook_url: 'https://h/w?SECRET=REDACTED&x=1' });
+    const nested = fleetActivity.normaliseActivity({ type: 'x', details: { urls: ['https://h/w?secret=abc'], settings: { url: 'https://h/w?secret=abc', count: 2 } } })?.details;
+    expect(nested).toEqual({ urls: ['https://h/w?secret=REDACTED'], settings: { url: 'https://h/w?secret=REDACTED', count: 2 } });
+  });
+
+  it('matches a numeric detail typed with a leading zero or a decimal', () => {
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { policy_id: '012' } })).toBe(true);
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { policy_id: '12.0' } })).toBe(true);
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { policy_id: '13' } })).toBe(false);
+    expect(match({ activity: act({ details: { policy_ids: [3, 12] } }), details: { policy_ids: '012' } })).toBe(true);
+  });
+
+  it('matches a host name typed with a straight apostrophe against a typographic one', () => {
+    expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'Anna\u2019s MacBook Pro' } }), host: "Anna's MacBook Pro" })).toBe(true);
+  });
+
+  it('names the activity type in the no-match message when Test scanned one type', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { activities: [{ id: 2, type: 'ran_script', details: { host_id: 5 } }], meta: { has_next_results: true } } });
+    const fieldFilter = fleetActivity.buildFieldFilter({ actor: undefined, host: 'id:7', details: undefined });
+    await expect(fleetActivity.fetchLatestMatching({ auth, filter: new Set(['ran_script']), fieldFilter, limit: 5 })).rejects.toThrow('None of the newest 300 Fleet ran_script activities match these filters.');
   });
 });
