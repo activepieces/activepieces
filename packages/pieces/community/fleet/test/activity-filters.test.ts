@@ -207,7 +207,7 @@ describe('preflight fixes', () => {
     const activity = fleetActivity.normaliseActivity({ type: 'edited_activity_automations', details: { webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=abc123', enabled: true } });
     expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
-    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'webhook (https://h/w?secret=s1) saved', raw: '{"url":"https://h/w?secret=s1","on":true}' } })?.details).toEqual({ note: 'webhook (https://h/w?secret=REDACTED saved', raw: '{"url":"https://h/w?secret=REDACTED","on":true}' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'webhook (https://h/w?secret=s1) saved', raw: '{"url":"https://h/w?secret=s1","on":true}' } })?.details).toEqual({ note: 'webhook (https://h/w?secret=REDACTED) saved', raw: '{"url":"https://h/w?secret=REDACTED","on":true}' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://siem.example.com/in?secret=ab/cd==!$*&x=1' } })?.details).toEqual({ webhook_url: 'https://siem.example.com/in?secret=REDACTED&x=1' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/x?a=b%20c&secret=s1#f' } })?.details).toEqual({ webhook_url: 'https://h/x?a=b%20c&secret=REDACTED#f' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to https://h/w?secret=s1 by admin' } })?.details).toEqual({ note: 'set to https://h/w?secret=REDACTED by admin' });
@@ -225,6 +225,24 @@ describe('preflight fixes', () => {
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/w?SECRET=abc&x=1' } })?.details).toEqual({ webhook_url: 'https://h/w?SECRET=REDACTED&x=1' });
     const nested = fleetActivity.normaliseActivity({ type: 'x', details: { urls: ['https://h/w?secret=abc'], settings: { url: 'https://h/w?secret=abc', count: 2 } } })?.details;
     expect(nested).toEqual({ urls: ['https://h/w?secret=REDACTED'], settings: { url: 'https://h/w?secret=REDACTED', count: 2 } });
+  });
+
+  it('keeps the punctuation and the next URL after a redacted secret', () => {
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to (https://h/w?secret=s1), then https://h/w?secret=s2. Done' } })?.details).toEqual({ note: 'set to (https://h/w?secret=REDACTED), then https://h/w?secret=REDACTED. Done' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { urls: "['https://h/w?secret=s1','https://other/x']", list: 'https://a/?secret=s1,https://b/' } })?.details).toEqual({ urls: "['https://h/w?secret=REDACTED','https://other/x']", list: 'https://a/?secret=REDACTED,https://b/' });
+  });
+
+  it('redacts long hostile values in linear time', () => {
+    for (const piece of [')', 'a', ',https://x', '?secret=']) {
+      const started = Date.now();
+      fleetActivity.normaliseActivity({ type: 'x', details: { v: 'https://h/w?secret=' + piece.repeat(50000) + 'x' } });
+      expect(Date.now() - started).toBeLessThan(2000);
+    }
+  });
+
+  it('does not fold superscripts or circled digits into plain ones', () => {
+    expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'host\u00b2' } }), host: 'host2' })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'Bob\u2019s \u201cLab\u201d Mac' } }), host: 'Bob\'s "Lab" Mac' })).toBe(true);
   });
 
   it('matches a numeric detail typed with a leading zero or a decimal', () => {

@@ -76,7 +76,30 @@ function redactValue(value: unknown): unknown {
 }
 
 function redactUrlSecret(value: string): string {
-  return value.replace(/([?&]secret=)[^&#\s"<>]*/gi, `$1${REDACTED}`);
+  const marker = /[?&]secret=/gi;
+  const parts: string[] = [];
+  let copied = 0;
+  for (let found = marker.exec(value); found !== null; found = marker.exec(value)) {
+    const start = found.index + found[0].length;
+    const end = secretEnd({ value, start });
+    parts.push(value.slice(copied, start), REDACTED);
+    copied = end;
+    marker.lastIndex = end;
+  }
+  return parts.join('') + value.slice(copied);
+}
+
+function secretEnd({ value, start }: { value: string; start: number }): number {
+  let stop = start;
+  while (stop < value.length && !SECRET_STOP.test(value[stop])) {
+    stop++;
+  }
+  const nextUrl = value.slice(start, stop).search(/https?:\/\//i);
+  let end = nextUrl > 0 ? start + nextUrl : stop;
+  while (end > start && SECRET_TRAIL.includes(value[end - 1])) {
+    end--;
+  }
+  return end;
 }
 
 function buildTypeFilter({ selected, other }: { selected: unknown; other: unknown }): Set<string> | null {
@@ -157,7 +180,14 @@ function normaliseText(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const text = value.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim().toLowerCase();
+  const text = value
+    .normalize('NFC')
+    .replace(/[\uff01-\uff5e]/g, (char) => String.fromCharCode(char.charCodeAt(0) - FULL_WIDTH_OFFSET))
+    .replace(/\u3000/g, ' ')
+    .replace(/[\u2018\u2019\u02bc]/g, "'")
+    .replace(/[\u201c\u201d]/g, '"')
+    .trim()
+    .toLowerCase();
   return text.length === 0 ? null : text;
 }
 
@@ -275,6 +305,9 @@ const SAMPLE_PAGE_SIZE = 100;
 const SAMPLE_MAX_PAGES = 3;
 const REDACTED = 'REDACTED';
 const NUMBER_TEXT = /^-?\d+(\.\d+)?$/;
+const FULL_WIDTH_OFFSET = 0xfee0;
+const SECRET_STOP = /[&#\s"<>]/;
+const SECRET_TRAIL = ")]}',.;";
 const HOST_TEXT_KEYS = ['host_display_name', 'host_display_names', 'host_serial', 'host_uuid', 'hostname', 'host_name'];
 
 export type FleetActivity = {
