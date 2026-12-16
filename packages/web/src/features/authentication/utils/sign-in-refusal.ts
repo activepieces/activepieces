@@ -1,4 +1,5 @@
-import { ErrorCode, SignInMethod } from '@activepieces/core-utils';
+import { ErrorCode, isNil, SignInMethod } from '@activepieces/core-utils';
+import { t } from 'i18next';
 import { z } from 'zod';
 
 import { api } from '@/lib/api';
@@ -19,12 +20,26 @@ function fromError({
   return { attempted, email, details: details.success ? details.data : null };
 }
 
+function showEmailRefusal({
+  error,
+  email,
+  onRefused,
+  onUnreadable,
+}: ShowEmailRefusalParams): void {
+  const refusal = fromError({ error, attempted: 'EMAIL', email });
+  if (isNil(refusal)) {
+    onUnreadable(t("Your organization doesn't allow this sign-in method"));
+    return;
+  }
+  onRefused(refusal);
+}
+
 function fromLocationState(state: unknown): SignInRefusal | null {
   const parsed = LocationState.safeParse(state);
   return parsed.success ? parsed.data.refusal : null;
 }
 
-export const signInRefusal = { fromError, fromLocationState };
+export const signInRefusal = { fromError, showEmailRefusal, fromLocationState };
 
 const RefusalDetails = z.object({
   platformName: z.string(),
@@ -56,6 +71,13 @@ type FromErrorParams = {
   error: unknown;
   attempted: SignInRefusal['attempted'];
   email: string | null;
+};
+
+type ShowEmailRefusalParams = {
+  error: unknown;
+  email: string;
+  onRefused: (refusal: SignInRefusal) => void;
+  onUnreadable: (message: string) => void;
 };
 
 export type SignInRefusal = z.infer<typeof SignInRefusal>;

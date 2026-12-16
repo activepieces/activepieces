@@ -12,9 +12,9 @@ test.describe('Sign-in refused', { tag: ['@feature:sign-in-refused', '@surface']
     await refusedPage.signIn({ email: EMAIL, password: PASSWORD });
 
     await expect(refusedPage.heading('Sign in another way')).toBeVisible();
-    await expect(
-      page.getByText(`${PLATFORM_NAME} doesn't allow signing in with email. Use one of the methods below instead.`),
-    ).toBeVisible();
+    await expect(refusedPage.message()).toHaveText(
+      `${PLATFORM_NAME} doesn't allow signing in with email. Use one of the methods below instead.`,
+    );
     await expect(refusedPage.emailRow()).toHaveValue(EMAIL);
     await expect(refusedPage.methodButton('Continue with SSO')).toBeVisible();
     await refusedPage.methodButton('Continue with email').click();
@@ -56,9 +56,9 @@ test.describe('Sign-in refused', { tag: ['@feature:sign-in-refused', '@surface']
     await refusedPage.returnFromGoogle();
 
     await expect(refusedPage.heading('Sign in another way')).toBeVisible();
-    await expect(
-      page.getByText(`${PLATFORM_NAME} doesn't allow signing in with Google. Use one of the methods below instead.`),
-    ).toBeVisible();
+    await expect(refusedPage.message()).toHaveText(
+      `${PLATFORM_NAME} doesn't allow signing in with Google. Use one of the methods below instead.`,
+    );
     await expect(refusedPage.emailRow()).toBeHidden();
     await page.reload();
     await expect(refusedPage.signInEmail()).toBeVisible();

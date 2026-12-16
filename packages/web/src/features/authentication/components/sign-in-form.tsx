@@ -138,20 +138,13 @@ const SignInForm = ({
             break;
           }
           case ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED: {
-            const refusal = signInRefusal.fromError({
+            signInRefusal.showEmailRefusal({
               error,
-              attempted: 'EMAIL',
               email: form.getValues().email,
+              onRefused,
+              onUnreadable: (message) =>
+                form.setError('root.serverError', { message }),
             });
-            if (isNil(refusal)) {
-              form.setError('root.serverError', {
-                message: t(
-                  "Your organization doesn't allow this sign-in method",
-                ),
-              });
-              break;
-            }
-            onRefused(refusal);
             break;
           }
           case ErrorCode.USER_NOT_FOUND_ON_PLATFORM: {

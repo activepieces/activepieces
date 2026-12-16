@@ -57,6 +57,14 @@ export class SignInRefusedPage extends AuthenticationPage {
     return this.page.getByRole('heading', { name });
   }
 
+  message() {
+    return this.page.getByTestId('auth-refused-message');
+  }
+
+  adminNote() {
+    return this.page.getByTestId('auth-refused-admin-note');
+  }
+
   emailRow() {
     return this.page.getByTestId('auth-refused-email');
   }

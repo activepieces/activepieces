@@ -13,7 +13,7 @@ test.describe('Sign-in refused on Cloud', { tag: ['@feature:sign-in-refused', '@
 
     await expect(refusedPage.heading('No sign-in method available')).toBeVisible();
     await expect(refusedPage.emailRow()).toHaveValue(EMAIL);
-    await expect(page.getByText('Turned off every method by mistake?')).toBeVisible();
+    await expect(refusedPage.adminNote()).toContainText('Turned off every method by mistake?');
     await expect(refusedPage.contactSupport()).toHaveAttribute('href', /^mailto:/);
   });
 
@@ -38,9 +38,9 @@ test.describe('Sign-in refused on Cloud', { tag: ['@feature:sign-in-refused', '@
     await refusedPage.submitEmailCode({ email: EMAIL });
 
     await expect(refusedPage.heading('Sign in another way')).toBeVisible();
-    await expect(
-      page.getByText(`${PLATFORM_NAME} doesn't allow signing in with email. Use the method below instead.`),
-    ).toBeVisible();
+    await expect(refusedPage.message()).toHaveText(
+      `${PLATFORM_NAME} doesn't allow signing in with email. Use the method below instead.`,
+    );
     await expect(refusedPage.emailRow()).toHaveValue(EMAIL);
   });
 });

@@ -1,6 +1,5 @@
 import { ErrorCode, isNil } from '@activepieces/core-utils';
 import {
-  ApEdition,
   ApFlagId,
   CreateOtpRequestBody,
   MAX_FULL_NAME_LENGTH,
@@ -11,17 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  CircleAlert,
-  Lightbulb,
-  LifeBuoy,
-  Mail,
-  UserCog,
-  User,
-} from 'lucide-react';
+import { ArrowRight, CircleAlert, Lightbulb, Mail, User } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Dispatch,
@@ -37,9 +26,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { authenticationApi } from '@/api/authentication-api';
-import { FullLogo } from '@/components/custom/full-logo';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
@@ -62,7 +49,6 @@ import { HttpError, api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
 import { useRedirectAfterLogin } from '@/lib/navigation-utils';
-import { supportUtils } from '@/lib/support-utils';
 import { cn } from '@/lib/utils';
 
 import { useStartSamlLogin } from '../../hooks/use-start-saml-login';
@@ -76,19 +62,19 @@ import {
   useThirdPartyAvailability,
 } from '../third-party-logins';
 
+import {
+  AUTH_TITLE_CLASS,
+  BackLink,
+  DrawerShell,
+  Heading,
+} from './auth-drawer-shell';
+import { RefusedStep } from './refused-step';
 import { TurnstileWidget, useTurnstileSiteKey } from './turnstile-widget';
 import { useCaptcha } from './use-captcha';
 
 const CODE_LENGTH = 6;
 
 const RESEND_COOLDOWN_SECONDS = 60;
-
-// Every title in the card shares this: Inter at 400 rather than the Sentient
-// display serif — on a signup card a headline should read as a calm, modern
-// label, not a statement that slows the eye down. 400 is the lightest weight
-// actually loaded; 300 would silently fall back and look identical.
-const AUTH_TITLE_CLASS =
-  'text-center text-2xl font-normal leading-snug tracking-tight text-balance text-gray-12';
 
 // Steps cross-fade instead of snapping, and the card animates to the new
 // height, so moving between email → code → password reads as one surface
@@ -1030,174 +1016,6 @@ function CodeStep({
   );
 }
 
-function RefusedStep({ refusal, mode, onBack, onSso }: RefusedStepProps) {
-  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
-  const { details, email } = refusal;
-  const methods = details?.allowedMethods ?? [];
-  const showAdminNote =
-    !isNil(details) && methods.length === 0 && edition === ApEdition.CLOUD;
-  return (
-    <DrawerShell>
-      <BackLink onClick={onBack} />
-      <Heading
-        title={refusedTitle({ refusal, mode })}
-        subtitle={refusedMessage({ refusal, mode })}
-      />
-      <div className="flex flex-col gap-3">
-        {!isNil(details) && !isNil(email) && (
-          <Input
-            value={email}
-            readOnly
-            tabIndex={-1}
-            aria-label={t('Email')}
-            className="cursor-default bg-gray-2 text-gray-11 focus-visible:ring-0"
-            data-testid="auth-refused-email"
-          />
-        )}
-        {methods.includes('GOOGLE') && (
-          <ThirdPartyLogin isSignUp={false} onSamlClick={onSso} hideSaml />
-        )}
-        {methods.includes('SAML') && (
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full rounded-xl font-normal"
-            onClick={onSso}
-          >
-            <Building2 className="mr-2 size-4" />
-            {t('Continue with SSO')}
-          </Button>
-        )}
-        {methods.includes('EMAIL') && (
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full rounded-xl font-normal"
-            onClick={onBack}
-          >
-            <Mail className="mr-2 size-4" />
-            {t('Continue with email')}
-          </Button>
-        )}
-        {showAdminNote && (
-          <>
-            <Alert>
-              <UserCog />
-              <AlertTitle>
-                {t('Turned off every method by mistake?')}
-              </AlertTitle>
-              <AlertDescription className="text-gray-11">
-                {t(
-                  "If you're an admin, support can turn email sign-in back on.",
-                )}
-              </AlertDescription>
-            </Alert>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="w-full rounded-xl font-normal"
-            >
-              <a
-                href={supportUtils.mailHref({
-                  subject: t('Restore sign-in for {platformName}', {
-                    platformName: details.platformName,
-                  }),
-                })}
-              >
-                <LifeBuoy className="mr-2 size-4" />
-                {t('Contact support')}
-              </a>
-            </Button>
-          </>
-        )}
-      </div>
-    </DrawerShell>
-  );
-}
-
-function refusedTitle({ refusal, mode }: RefusedCopyParams): string {
-  const { details } = refusal;
-  if (isNil(details)) {
-    return mode === 'signup'
-      ? t("You can't sign up this way")
-      : t("You can't sign in this way");
-  }
-  if (details.allowedMethods.length === 0) {
-    return t('No sign-in method available');
-  }
-  return t('Sign in another way');
-}
-
-function refusedMessage({ refusal, mode }: RefusedCopyParams): string {
-  const { details, attempted } = refusal;
-  if (isNil(details)) {
-    return mode === 'signup'
-      ? t(
-          "Your organization doesn't allow signing up this way. Go back and try another one.",
-        )
-      : t(
-          "Your organization doesn't allow this sign-in method. Go back and try another one.",
-        );
-  }
-  const { platformName } = details;
-  const count = details.allowedMethods.length;
-  if (count === 0) {
-    return t("{platformName} hasn't allowed any sign-in method.", {
-      platformName,
-    });
-  }
-  switch (attempted) {
-    case 'EMAIL':
-      return t(
-        "{platformName} doesn't allow signing in with email. {count, plural, =1 {Use the method below instead.} other {Use one of the methods below instead.}}",
-        { platformName, count },
-      );
-    case 'GOOGLE':
-      return t(
-        "{platformName} doesn't allow signing in with Google. {count, plural, =1 {Use the method below instead.} other {Use one of the methods below instead.}}",
-        { platformName, count },
-      );
-  }
-}
-
-function DrawerShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex w-full flex-col px-8 pb-7 pt-9">
-      <div className="mb-5 flex justify-center">
-        <FullLogo className="h-7" />
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="mb-6 text-center">
-      <h1 className={AUTH_TITLE_CLASS}>{title}</h1>
-      {subtitle && (
-        <p className="mx-auto mt-1.5 max-w-[19rem] text-balance text-sm font-medium text-gray-11">
-          {subtitle}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function BackLink({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mx-auto mb-4 flex items-center gap-1 text-xs text-gray-11 transition-colors hover:text-gray-12"
-    >
-      <ArrowLeft className="size-3.5" />
-      {t('Back')}
-    </button>
-  );
-}
-
 function ModeSwitch({
   mode,
   onSwitch,
@@ -1382,18 +1200,6 @@ type AuthStepProps = {
   refusal: SignInRefusal | null;
   refusalBackStep: Step;
   onRefused: (refusal: SignInRefusal) => void;
-};
-
-type RefusedCopyParams = {
-  refusal: SignInRefusal;
-  mode: AuthMode;
-};
-
-type RefusedStepProps = {
-  refusal: SignInRefusal;
-  mode: AuthMode;
-  onBack: () => void;
-  onSso: () => void;
 };
 
 type Step =
