@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -33,8 +33,24 @@ const ValueCondition = z.object({
         TableV2FilterOperator.EQ_MATCH_CASE,
         TableV2FilterOperator.NEQ_MATCH_CASE,
         TableV2FilterOperator.CO_MATCH_CASE,
+        TableV2FilterOperator.NOT_CO,
+        TableV2FilterOperator.NOT_CO_MATCH_CASE,
+        TableV2FilterOperator.STARTS_WITH,
+        TableV2FilterOperator.STARTS_WITH_MATCH_CASE,
+        TableV2FilterOperator.ENDS_WITH,
+        TableV2FilterOperator.ENDS_WITH_MATCH_CASE,
     ]),
     value: FilterValue,
+})
+const OptionListCondition = z.object({
+    fieldExternalId: z.string(),
+    operator: z.enum([
+        TableV2FilterOperator.ANY_OF,
+        TableV2FilterOperator.NONE_OF,
+        TableV2FilterOperator.ANY_OF_MATCH_CASE,
+        TableV2FilterOperator.NONE_OF_MATCH_CASE,
+    ]),
+    value: z.array(z.string()).min(1, formErrors.required).max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions),
 })
 const PresenceCondition = z.object({
     fieldExternalId: z.string(),
@@ -109,7 +125,7 @@ export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
 
-export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, PresenceCondition])
+export const TableV2FilterCondition = z.discriminatedUnion('operator', [ValueCondition, OptionListCondition, PresenceCondition])
 
 export type TableV2FilterCondition = z.infer<typeof TableV2FilterCondition>
 
@@ -126,12 +142,22 @@ export const tableV2FilterGroup = {
     isGroup,
 }
 
+export const TableV2SortKey = z.object({
+    fieldExternalId: z.string(),
+    order: z.enum(TableV2SortOrder),
+})
+
+export type TableV2SortKey = z.infer<typeof TableV2SortKey>
+
 export const ListTableV2RecordsRequest = z.object({
     limit: z.number().int(formErrors.wholeNumber).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred).optional(),
     filters: TableV2FilterGroup
         .refine((group) => depthOf(group) <= TABLE_V2_FILTER_LIMITS.maxDepth, formErrors.filterTooDeep)
         .refine((group) => conditionsOf(group).length <= TABLE_V2_FILTER_LIMITS.maxConditions, formErrors.tooManyFilterConditions)
         .optional(),
+    sort: z.array(TableV2SortKey).max(TABLE_V2_SORT_LIMITS.maxKeys, formErrors.tooManySortKeys).optional(),
+    fieldExternalIds: z.array(z.string()).optional(),
+    cursor: z.string().optional(),
 })
 
 export type ListTableV2RecordsRequest = z.infer<typeof ListTableV2RecordsRequest>

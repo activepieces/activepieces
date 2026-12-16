@@ -99,11 +99,26 @@ export enum TableV2FilterOperator {
     EQ_MATCH_CASE = 'eq_cs',
     NEQ_MATCH_CASE = 'neq_cs',
     CO_MATCH_CASE = 'co_cs',
+    NOT_CO = 'nco',
+    NOT_CO_MATCH_CASE = 'nco_cs',
+    STARTS_WITH = 'sw',
+    STARTS_WITH_MATCH_CASE = 'sw_cs',
+    ENDS_WITH = 'ew',
+    ENDS_WITH_MATCH_CASE = 'ew_cs',
+    ANY_OF = 'any_of',
+    NONE_OF = 'none_of',
+    ANY_OF_MATCH_CASE = 'any_of_cs',
+    NONE_OF_MATCH_CASE = 'none_of_cs',
 }
 
 export enum TableV2FilterGroupOperator {
     AND = 'and',
     OR = 'or',
+}
+
+export enum TableV2SortOrder {
+    ASC = 'ASC',
+    DESC = 'DESC',
 }
 
 export const TABLE_V2_FILTER_LIMITS = {
@@ -132,6 +147,12 @@ export const TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE: Record<FieldType, TableV2F
         TableV2FilterOperator.NEQ_MATCH_CASE,
         TableV2FilterOperator.CO,
         TableV2FilterOperator.CO_MATCH_CASE,
+        TableV2FilterOperator.NOT_CO,
+        TableV2FilterOperator.NOT_CO_MATCH_CASE,
+        TableV2FilterOperator.STARTS_WITH,
+        TableV2FilterOperator.STARTS_WITH_MATCH_CASE,
+        TableV2FilterOperator.ENDS_WITH,
+        TableV2FilterOperator.ENDS_WITH_MATCH_CASE,
     ],
     [FieldType.STATIC_DROPDOWN]: [
         ...PRESENCE_FILTER_OPERATORS,
@@ -139,11 +160,19 @@ export const TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE: Record<FieldType, TableV2F
         TableV2FilterOperator.NEQ,
         TableV2FilterOperator.EQ_MATCH_CASE,
         TableV2FilterOperator.NEQ_MATCH_CASE,
+        TableV2FilterOperator.ANY_OF,
+        TableV2FilterOperator.NONE_OF,
+        TableV2FilterOperator.ANY_OF_MATCH_CASE,
+        TableV2FilterOperator.NONE_OF_MATCH_CASE,
     ],
     [FieldType.NUMBER]: COMPARISON_FILTER_OPERATORS,
     [FieldType.DATE]: COMPARISON_FILTER_OPERATORS,
     [FieldType.DATETIME]: COMPARISON_FILTER_OPERATORS,
 }
+
+export const TABLE_V2_SORT_LIMITS = {
+    maxKeys: 10,
+} as const
 
 export const TABLE_V2_OPTION_LIMITS = {
     maxLength: 255,

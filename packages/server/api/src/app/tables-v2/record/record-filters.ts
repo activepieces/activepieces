@@ -34,12 +34,23 @@ function buildCondition({ condition, field }: { condition: TableV2FilterConditio
         case TableV2FilterOperator.EXISTS:
         case TableV2FilterOperator.NOT_EXISTS:
             return { fieldId: field.id, operator: condition.operator }
+        case TableV2FilterOperator.ANY_OF:
+        case TableV2FilterOperator.NONE_OF:
+        case TableV2FilterOperator.ANY_OF_MATCH_CASE:
+        case TableV2FilterOperator.NONE_OF_MATCH_CASE:
+            return { fieldId: field.id, operator: condition.operator, values: condition.value.map((value) => value.trim()) }
         case TableV2FilterOperator.EQ:
         case TableV2FilterOperator.NEQ:
         case TableV2FilterOperator.EQ_MATCH_CASE:
         case TableV2FilterOperator.NEQ_MATCH_CASE:
         case TableV2FilterOperator.CO:
         case TableV2FilterOperator.CO_MATCH_CASE:
+        case TableV2FilterOperator.NOT_CO:
+        case TableV2FilterOperator.NOT_CO_MATCH_CASE:
+        case TableV2FilterOperator.STARTS_WITH:
+        case TableV2FilterOperator.STARTS_WITH_MATCH_CASE:
+        case TableV2FilterOperator.ENDS_WITH:
+        case TableV2FilterOperator.ENDS_WITH_MATCH_CASE:
         case TableV2FilterOperator.GT:
         case TableV2FilterOperator.GTE:
         case TableV2FilterOperator.LT:
