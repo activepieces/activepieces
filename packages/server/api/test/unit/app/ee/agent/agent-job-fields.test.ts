@@ -39,4 +39,16 @@ describe('what a saved agent contributes to its run', () => {
         expect('provider' in fields).toBe(false)
         expect(fields.modelName).toBeNull()
     })
+
+    it('a saved agent run uses the agent\'s tool choices', () => {
+        const fields = agentHelpers.jobFieldsFromConfig({ config: { ...config, toolChoices: { search: 'service:tavily', scrape: 'fetch' } } })
+
+        expect(fields.toolChoices).toEqual({ search: 'service:tavily', scrape: 'fetch' })
+    })
+
+    it('leaves the tool choices off when the agent has none, so the platform defaults apply', () => {
+        const fields = agentHelpers.jobFieldsFromConfig({ config })
+
+        expect('toolChoices' in fields).toBe(false)
+    })
 })

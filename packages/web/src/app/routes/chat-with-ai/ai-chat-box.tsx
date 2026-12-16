@@ -9,6 +9,7 @@ import {
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { Wrench } from 'lucide-react';
 import {
   AnimatePresence,
   motion,
@@ -26,7 +27,11 @@ import {
 import { ScrollButton } from '@/components/prompt-kit/scroll-button';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ModelPicker, modelPickerUtils } from '@/features/agents';
+import {
+  ModelPicker,
+  modelPickerUtils,
+  ToolSourcesMenu,
+} from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
 import { useHasConversations } from '@/features/chat/lib/chat-conversations';
@@ -38,6 +43,7 @@ import {
 } from '@/features/chat/lib/chat-store-context';
 import { ChatUIMessage, chatPartUtils } from '@/features/chat/lib/chat-types';
 import { chatUtils } from '@/features/chat/lib/chat-utils';
+import { focusRing } from '@/features/chat/lib/focus-ring';
 import { followHold } from '@/features/chat/lib/follow/follow-hold';
 import { onboardingPrefillUtils } from '@/features/chat/lib/onboarding-prefill';
 import { useAgentChat } from '@/features/chat/lib/use-chat';
@@ -139,6 +145,8 @@ function ChatBoxContent({
     cancelStream,
     setConversationId,
     setModelPick,
+    toolChoices,
+    setToolChoices,
   } = useAgentChat({
     ...(agentId === undefined ? {} : { agentId }),
     ...(builder === undefined ? {} : { builder }),
@@ -624,13 +632,35 @@ function ChatBoxContent({
               showsPicker && awaitingSavedPick ? (
                 <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
-                <ModelPicker
-                  variant="pill"
-                  surface="chat"
-                  projectId={chatProjectId}
-                  value={shownChoice}
-                  onChange={pickModel}
-                />
+                <>
+                  <ModelPicker
+                    variant="pill"
+                    surface="chat"
+                    projectId={chatProjectId}
+                    value={shownChoice}
+                    onChange={pickModel}
+                  />
+                  <ToolSourcesMenu
+                    projectId={chatProjectId}
+                    value={toolChoices}
+                    onChange={(next) => {
+                      setToolChoices(next).catch(() => undefined);
+                    }}
+                    trigger={
+                      <button
+                        type="button"
+                        data-testid="tool-sources-trigger"
+                        className={cn(
+                          'flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm text-gray-11 transition-colors hover:bg-gray-3 data-[state=open]:bg-gray-3',
+                          focusRing,
+                        )}
+                      >
+                        <Wrench className="size-4" />
+                        {t('Tools')}
+                      </button>
+                    }
+                  />
+                </>
               ) : null
             }
             blockedNote={sendBlock.note}

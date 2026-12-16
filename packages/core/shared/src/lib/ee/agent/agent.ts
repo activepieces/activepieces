@@ -1,4 +1,4 @@
-import { AgentOutputField, AgentTool } from '@activepieces/core-execution'
+import { AgentOutputField, AgentTool, AgentToolChoices } from '@activepieces/core-execution'
 import { AgentToolType } from '@activepieces/core-piece-types'
 import { AIProviderName, ApId, BaseModelSchema, Nullable, OptionalArrayFromQuery } from '@activepieces/core-utils'
 import { z } from 'zod'
@@ -57,6 +57,7 @@ const AgentConfig = z.object({
     maxSteps: z.number().int().positive().max(MAX_AGENT_STEP_BUDGET).default(DEFAULT_AGENT_MAX_STEPS),
     tools: z.array(AgentTool).max(MAX_AGENT_TOOLS).default([]),
     structuredOutput: z.array(AgentOutputField).max(MAX_AGENT_OUTPUT_FIELDS).default([]),
+    toolChoices: Nullable(AgentToolChoices),
 }).superRefine((config, ctx) => {
     if (JSON.stringify(config).length > MAX_AGENT_CONFIG_BYTES) {
         ctx.addIssue({ code: 'custom', message: formErrors.agentConfigTooLarge })

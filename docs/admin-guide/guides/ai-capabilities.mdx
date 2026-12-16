@@ -82,6 +82,16 @@ A new Generate Image step starts on **Platform default** in its **Provider** fie
 
 When you saved a fal.ai key, builders can also pick **fal.ai** and one of its models: Flux Pro 1.1, Ideogram v3, Recraft v3 or Flux Dev. fal.ai models make new images only, so a step with input images needs an AI provider model. Steps saved with a provider and model keep using them.
 
+## Tool sources in chat and agents
+
+Chat, saved agents and Run Agent steps have a **Tools** menu with three choices: **Search with**, **Images with** and **Scrape with**. Each one starts on **Platform default**, so nothing changes until someone picks another source.
+
+- **Search with:** the platform default, a search service or AI key you set up, or the model's own search.
+- **Images with:** the platform default, the chat model's own images, or fal.ai.
+- **Scrape with:** the platform default, a scraping service you set up, or a basic page fetch.
+
+A chat keeps its choice per chat. A saved agent keeps it in its settings, and steps that run the agent use it. If you remove a source someone picked, their runs use the platform default.
+
 ## Use your own SearXNG
 
 Web Search can run through your own self-hosted [SearXNG](https://docs.searxng.org) instance. SearXNG's configured search engines may still receive your queries.

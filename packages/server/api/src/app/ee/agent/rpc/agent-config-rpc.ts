@@ -110,7 +110,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
 
         const chosen = dryRun
             ? NO_CHOSEN_PROVIDERS
-            : await chosenProviders.resolveForRun({ platformId, surface, scope: runScope, log })
+            : await chosenProviders.resolveForRun({ platformId, surface, scope: runScope, toolChoices: input.toolChoices ?? conversation.toolChoices ?? null, log })
         const aiTools = chosen.aiTools
         const actingRun = !dryRun && !discoveryOnly
         const emailEnabled = actingRun && carriesChatContext && smtpEmailSender(log).isSmtpConfigured()

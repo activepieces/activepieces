@@ -51,3 +51,25 @@ describe('the model a Run Agent step sends', () => {
     expect(body).not.toHaveProperty('modelName');
   });
 });
+
+describe('the tool sources a Run Agent step sends', () => {
+  it('sends the picked tool sources', async () => {
+    const body = await bodyFor({ toolChoices: { search: 'service:tavily', scrape: 'fetch' } });
+    expect(body.toolChoices).toEqual({ search: 'service:tavily', scrape: 'fetch' });
+  });
+
+  it('sends none when nothing is picked, so the platform defaults apply', async () => {
+    const body = await bodyFor({ toolChoices: {} });
+    expect(body).not.toHaveProperty('toolChoices');
+  });
+
+  it('drops anything that is not a tool source', async () => {
+    const body = await bodyFor({ toolChoices: { search: 'model', other: 'x', images: 3 } });
+    expect(body.toolChoices).toEqual({ search: 'model' });
+  });
+
+  it('sends none when the step runs a saved agent, whose own choices apply', async () => {
+    const body = await bodyFor({ agentId: 'agent-1', toolChoices: { search: 'model' } });
+    expect(body).not.toHaveProperty('toolChoices');
+  });
+});
