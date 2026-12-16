@@ -17,6 +17,10 @@ import {
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
 
+function projectQuery() {
+  return { projectId: authenticationSession.getProjectId() ?? undefined };
+}
+
 export const tablesV2Api = {
   get({ tableExternalId }: { tableExternalId: string }): Promise<TableV2> {
     return api.get<TableV2>(`/v1/tables-v2/${tableExternalId}`, projectQuery());
@@ -72,6 +76,20 @@ export const tablesV2Api = {
     return api.delete<void>(
       `/v1/tables-v2/${tableExternalId}/fields/${fieldExternalId}`,
       projectId ? { projectId } : undefined,
+    );
+  },
+
+  restoreField({
+    tableExternalId,
+    fieldExternalId,
+  }: {
+    tableExternalId: string;
+    fieldExternalId: string;
+  }): Promise<TableV2FieldResponse> {
+    return api.post<TableV2FieldResponse>(
+      `/v1/tables-v2/${tableExternalId}/fields/${fieldExternalId}/restore`,
+      {},
+      projectQuery(),
     );
   },
 
@@ -134,7 +152,3 @@ export const tablesV2Api = {
     );
   },
 };
-
-function projectQuery() {
-  return { projectId: authenticationSession.getProjectId() ?? undefined };
-}
