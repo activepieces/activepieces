@@ -59,6 +59,29 @@ export const TableV2Webhook = z.object({
 
 export type TableV2Webhook = z.infer<typeof TableV2Webhook>
 
+export enum TableV2RecordEventSourceType {
+    USER = 'USER',
+    FLOW = 'FLOW',
+    API_KEY = 'API_KEY',
+}
+
+export const TableV2RecordEventSource = z.discriminatedUnion('type', [
+    z.object({ type: z.literal(TableV2RecordEventSourceType.USER), userId: z.string() }),
+    z.object({ type: z.literal(TableV2RecordEventSourceType.FLOW), flowId: Nullable(z.string()), flowRunId: Nullable(z.string()) }),
+    z.object({ type: z.literal(TableV2RecordEventSourceType.API_KEY), apiKeyId: z.string() }),
+])
+
+export type TableV2RecordEventSource = z.infer<typeof TableV2RecordEventSource>
+
+export const TableV2RecordEvent = z.object({
+    record: TableV2Record,
+    metadata: z.object({
+        source: TableV2RecordEventSource,
+    }),
+})
+
+export type TableV2RecordEvent = z.infer<typeof TableV2RecordEvent>
+
 export const TABLE_V2_RECORD_LIMITS = {
     maxPerRequest: 200,
 } as const

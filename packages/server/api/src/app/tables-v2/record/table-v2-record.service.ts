@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableWebhookEventType } from '@activepieces/shared'
+import { ActivepiecesError, apId, ErrorCode, isNil, PlatformUsageMetric, SeekPage, TableV2Field, TableV2Record, TableV2RecordEventSource, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager } from 'typeorm'
 import { tableV2FieldService } from '../field/table-v2-field.service'
@@ -70,7 +70,7 @@ async function assertWithinTableRecordsLimit({ manager, platformId, recordsToAdd
 }
 
 export const tableV2RecordService = {
-    async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, log }: InsertParams): Promise<TableV2Record[]> {
+    async insert({ projectId, platformId, tableExternalId, records: recordsToInsert, typecast, source, log }: InsertParams): Promise<TableV2Record[]> {
         assertCountWithinRange({ count: recordsToInsert.length, max: MAX_RECORDS_PER_REQUEST })
         const { tableId, insertedRecords } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
@@ -101,7 +101,7 @@ export const tableV2RecordService = {
                 return { tableId: table.id, insertedRecords: insertedRecordsInRequestOrder }
             },
         })
-        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_CREATED, records: insertedRecords, log })
+        await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_CREATED, records: insertedRecords, source, log })
         return insertedRecords
     },
 
@@ -132,7 +132,7 @@ export const tableV2RecordService = {
         })
     },
 
-    async update({ projectId, tableExternalId, records, typecast, log }: UpdateParams): Promise<UpdateResult> {
+    async update({ projectId, tableExternalId, records, typecast, source, log }: UpdateParams): Promise<UpdateResult> {
         assertCountWithinRange({ count: records.length, max: MAX_RECORDS_PER_REQUEST })
         assertNoRepeatedRecordId(records.map((record) => record.id))
         const { tableId, result } = await tablesV2TransactionsHelper.transaction({
@@ -166,12 +166,12 @@ export const tableV2RecordService = {
             },
         })
         if (result.changedRecords.length > 0) {
-            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: result.changedRecords, log })
+            await tableV2RecordEvents.send({ tableId, event: TableWebhookEventType.RECORD_UPDATED, records: result.changedRecords, source, log })
         }
         return result
     },
 
-    async delete({ projectId, tableExternalId, recordIds, log }: DeleteParams): Promise<string[]> {
+    async delete({ projectId, tableExternalId, recordIds, source, log }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
         const { tableId, deleted, deleteWebhooks } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
@@ -186,7 +186,7 @@ export const tableV2RecordService = {
                 return { tableId: table.id, deleted: recordValues.keyFieldValuesByFieldExternalId({ rows, fields: returnedFields }), deleteWebhooks }
             },
         })
-        await tableV2RecordEvents.sendToWebhooks({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, webhooks: deleteWebhooks, log })
+        await tableV2RecordEvents.sendToWebhooks({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, webhooks: deleteWebhooks, source, log })
         return deleted.map((record) => record.id)
     },
 
@@ -222,6 +222,7 @@ type InsertParams = {
     tableExternalId: string
     records: { fields: RecordFields }[]
     typecast: boolean
+    source: TableV2RecordEventSource
     log: FastifyBaseLogger
 }
 
@@ -242,6 +243,7 @@ type UpdateParams = {
     tableExternalId: string
     records: { id: string, fields: RecordFields }[]
     typecast: boolean
+    source: TableV2RecordEventSource
     log: FastifyBaseLogger
 }
 
@@ -253,6 +255,7 @@ type DeleteParams = {
     projectId: string
     tableExternalId: string
     recordIds: string[]
+    source: TableV2RecordEventSource
     log: FastifyBaseLogger
 }
 

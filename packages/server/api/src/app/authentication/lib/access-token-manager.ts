@@ -18,7 +18,7 @@ export const accessTokenManager = (log: FastifyBaseLogger) => ({
         })
     },
 
-    async generateEngineToken({ jobId, projectId, platformId }: GenerateEngineTokenParams): Promise<string> {
+    async generateEngineToken({ jobId, projectId, platformId, flowId, flowRunId }: GenerateEngineTokenParams): Promise<string> {
         const enginePrincipal: EnginePrincipal = {
             id: jobId ?? apId(),
             type: PrincipalType.ENGINE,
@@ -26,6 +26,8 @@ export const accessTokenManager = (log: FastifyBaseLogger) => ({
             platform: {
                 id: platformId,
             },
+            flowId,
+            flowRunId,
         }
 
         const secret = await jwtUtils.getJwtSecret()
@@ -124,4 +126,6 @@ type GenerateEngineTokenParams = {
     projectId: ProjectId
     jobId?: string
     platformId: PlatformId
+    flowId?: string
+    flowRunId?: string
 }

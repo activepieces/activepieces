@@ -1,6 +1,7 @@
-import { DefaultProjectRole, FieldType, TableWebhookEventType } from '@activepieces/shared'
+import { apId, DefaultProjectRole, FieldType, TableV2RecordEventSourceType, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { accessTokenManager } from '../../../../src/app/authentication/lib/access-token-manager'
 import { webhookService } from '../../../../src/app/webhooks/webhook.service'
 import { db } from '../../../helpers/db'
 import { createMockFlow } from '../../../helpers/mocks'
@@ -298,7 +299,7 @@ describe('Tables v2 routes', () => {
             expect(handleWebhook).toHaveBeenCalledTimes(1)
             const [{ flowId, data }] = handleWebhook.mock.calls[0]
             expect(flowId).toBe(flow.id)
-            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record })
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record, metadata: { source: { type: TableV2RecordEventSourceType.USER, userId: ctx.user.id } } })
         })
 
         it('keeps starting flows in later batches when one webhook call fails', async () => {
@@ -340,7 +341,32 @@ describe('Tables v2 routes', () => {
             expect(handleWebhook).toHaveBeenCalledTimes(1)
             const [{ flowId, data }] = handleWebhook.mock.calls[0]
             expect(flowId).toBe(flow.id)
-            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record: second })
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record: second, metadata: { source: { type: TableV2RecordEventSourceType.USER, userId: ctx.user.id } } })
+        })
+
+        it('says in the event who changed the record: an API key, or the flow and run of an engine token', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
+            const service = await createServiceContext(app!, ctx)
+            const apiKey = await db.findOneByOrFail<{ id: string }>('api_key', { platformId: ctx.platform.id })
+            const flowRunId = apId()
+            const engineToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id, flowId: flow.id, flowRunId })
+            const insertAsEngine = () => app!.inject({ method: 'POST', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${engineToken}` }, body: { records: [{ fields: { [name]: 'Bob' } }] } })
+
+            await service.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }] }, { query })
+            const insertedAsEngine = await insertAsEngine()
+
+            expect(insertedAsEngine.statusCode).toBe(StatusCodes.CREATED)
+            const sources = await Promise.all(handleWebhook.mock.calls.map(async ([{ data }]) => JSON.parse(JSON.stringify((await data(ctx.project.id)).body)).metadata.source))
+            expect(sources).toEqual([
+                { type: TableV2RecordEventSourceType.API_KEY, apiKeyId: apiKey.id },
+                { type: TableV2RecordEventSourceType.FLOW, flowId: flow.id, flowRunId },
+            ])
         })
 
         it('refuses a flow of another project, and deletes a webhook', async () => {
