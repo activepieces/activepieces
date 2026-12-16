@@ -1,5 +1,7 @@
 import { SeekPage } from '@activepieces/core-utils';
 import {
+  CountTableV2RecordsRequest,
+  CountTableV2RecordsResponse,
   CreateTableV2FieldRequest,
   DeleteTableV2RecordsRequest,
   DeleteTableV2RecordsResponse,
@@ -12,6 +14,7 @@ import {
   UpdateTableV2FieldRequest,
   UpdateTableV2RecordsRequest,
   UpdateTableV2RecordsResponse,
+  UpdateTableV2Request,
 } from '@activepieces/shared';
 
 import { api } from '@/lib/api';
@@ -22,6 +25,28 @@ function projectQuery() {
 }
 
 export const tablesV2Api = {
+  update({
+    tableExternalId,
+    request,
+  }: {
+    tableExternalId: string;
+    request: UpdateTableV2Request;
+  }): Promise<TableV2> {
+    return api.post<TableV2>(
+      `/v1/tables-v2/${tableExternalId}`,
+      request,
+      projectQuery(),
+    );
+  },
+
+  delete({ tableExternalId }: { tableExternalId: string }): Promise<void> {
+    const projectId = authenticationSession.getProjectId();
+    return api.delete<void>(
+      `/v1/tables-v2/${tableExternalId}`,
+      projectId ? { projectId } : undefined,
+    );
+  },
+
   get({ tableExternalId }: { tableExternalId: string }): Promise<TableV2> {
     return api.get<TableV2>(`/v1/tables-v2/${tableExternalId}`, projectQuery());
   },
@@ -46,6 +71,20 @@ export const tablesV2Api = {
   }): Promise<SeekPage<TableV2Record>> {
     return api.post<SeekPage<TableV2Record>>(
       `/v1/tables-v2/${tableExternalId}/records/list`,
+      request,
+      projectQuery(),
+    );
+  },
+
+  countRecords({
+    tableExternalId,
+    request,
+  }: {
+    tableExternalId: string;
+    request: CountTableV2RecordsRequest;
+  }): Promise<CountTableV2RecordsResponse> {
+    return api.post<CountTableV2RecordsResponse>(
+      `/v1/tables-v2/${tableExternalId}/records/count`,
       request,
       projectQuery(),
     );

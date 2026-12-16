@@ -28,6 +28,7 @@ interface DataGridProps<TData extends RowData>
   loadingRowCount: number;
   loadMoreError: React.ReactNode;
   emptyState: React.ReactNode;
+  footerEnd?: React.ReactNode;
 }
 
 export function DataGrid<TData extends RowData>(props: DataGridProps<TData>) {
@@ -66,6 +67,7 @@ function DataGridViewport<TData extends RowData>({
   loadingRowCount,
   loadMoreError,
   emptyState,
+  footerEnd,
   onRowAdd: onRowAddProp,
 }: DataGridProps<TData>) {
   const rows = table.getRowModel().rows;
@@ -76,7 +78,7 @@ function DataGridViewport<TData extends RowData>({
   const [insets, setInsets] = React.useState(EMPTY_VIEWPORT_INSETS);
 
   const isColumnVirtualizationEnabled = headerGroups.length === 1;
-  const hasFooter = !!onRowAddProp;
+  const hasFooter = !!onRowAddProp || !!footerEnd;
   const insetsKey =
     rows.length * rowSize > height
       ? `overflow:${hasFooter}`
@@ -313,24 +315,29 @@ function DataGridViewport<TData extends RowData>({
             aria-rowindex={headerRowCount + rows.length + 1}
             data-slot="data-grid-add-row"
             tabIndex={-1}
-            className="flex w-full"
+            className="flex h-10 w-full items-center"
+            style={{ minWidth: table.getTotalSize() }}
           >
-            <div
-              role="gridcell"
-              tabIndex={0}
-              className="relative flex h-9 grow items-center bg-gray-2 transition-colors hover:bg-gray-3 focus:bg-gray-3 focus:outline-none"
-              style={{
-                width: table.getTotalSize(),
-                minWidth: table.getTotalSize(),
-              }}
-              onClick={onRowAdd}
-              onKeyDown={onFooterCellKeyDown}
-            >
-              <div className="sticky inset-s-0 flex items-center gap-2 px-3 text-gray-11">
+            {onRowAddProp && (
+              <div
+                role="gridcell"
+                tabIndex={0}
+                className="sticky inset-s-0 flex h-full items-center gap-2 px-3 text-gray-11 transition-colors hover:bg-gray-3 focus:bg-gray-3 focus:outline-none"
+                onClick={onRowAdd}
+                onKeyDown={onFooterCellKeyDown}
+              >
                 <Plus className="size-3.5" />
                 <span className="text-sm">{t('New record')}</span>
               </div>
-            </div>
+            )}
+            {footerEnd && (
+              <div
+                role="gridcell"
+                className="sticky inset-e-0 ms-auto flex h-full items-center px-3"
+              >
+                {footerEnd}
+              </div>
+            )}
           </div>
         </div>
       )}

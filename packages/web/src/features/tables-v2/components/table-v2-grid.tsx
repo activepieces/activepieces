@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { RefreshCw } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { ReactNode, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -40,7 +40,7 @@ import {
 import { TableV2DeleteOptionDialog } from './table-v2-option-menu';
 import { TableV2RecordBulkActions } from './table-v2-record-bulk-actions';
 
-export function TableV2Grid() {
+export function TableV2Grid({ footerEnd }: TableV2GridProps) {
   const { sort, filters } = tablesV2UiHooks.useViewSortAndFilters();
   const recordPages = tablesV2RecordHooks.useRecordPages();
 
@@ -55,11 +55,12 @@ export function TableV2Grid() {
     <LoadedRecordsGrid
       key={JSON.stringify({ sort, filters })}
       recordPages={recordPages}
+      footerEnd={footerEnd}
     />
   );
 }
 
-function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
+function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const {
     data: loadedRecordPages,
@@ -292,6 +293,7 @@ function LoadedRecordsGrid({ recordPages }: LoadedRecordsGridProps) {
         {...dataGridProps}
         table={table}
         height={height}
+        footerEnd={footerEnd}
         loadingRowCount={
           isLoadingRecords
             ? Math.ceil(height / table.getRowSize())
@@ -363,6 +365,10 @@ const LOADING_ROW_COUNT = 3;
 const PLACEHOLDER_ROW_COUNT = 3;
 const SCROLLED_TO_BOTTOM_TOLERANCE_PX = 8;
 
-type LoadedRecordsGridProps = {
+type TableV2GridProps = {
+  footerEnd: ReactNode;
+};
+
+type LoadedRecordsGridProps = TableV2GridProps & {
   recordPages: ReturnType<typeof tablesV2RecordHooks.useRecordPages>;
 };
