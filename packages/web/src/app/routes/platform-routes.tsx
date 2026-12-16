@@ -93,6 +93,16 @@ const PieceSetsPage = React.lazy(() =>
     default: m.PieceSetsTab,
   })),
 );
+const PieceUpgradePage = React.lazy(() =>
+  import('./platform/setup/pieces/upgrade/piece-upgrade-page').then((m) => ({
+    default: m.PieceUpgradePage,
+  })),
+);
+const PieceUpgradeRunPage = React.lazy(() =>
+  import('./platform/setup/pieces/upgrade/piece-upgrade-run-page').then(
+    (m) => ({ default: m.PieceUpgradeRunPage }),
+  ),
+);
 const PieceSetDetailsPage = React.lazy(() =>
   import('./platform/setup/pieces/piece-sets/piece-set-details-page').then(
     (m) => ({ default: m.PieceSetDetailsPage }),
@@ -333,6 +343,34 @@ export const platformRoutes = [
               <PieceSetDetailsPage />
             </SuspenseWrapper>
           </PlanFeatureSample>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/pieces/:pieceName/upgrade',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Upgrade Piece">
+          <PlanFeatureGuard feature="pieces">
+            <SuspenseWrapper>
+              <PieceUpgradePage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/pieces/:pieceName/upgrade/runs/:runId',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Piece Upgrade">
+          <PlanFeatureGuard feature="pieces">
+            <SuspenseWrapper>
+              <PieceUpgradeRunPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
         </PageTitle>
       </PlatformAdminGuard>
     ),

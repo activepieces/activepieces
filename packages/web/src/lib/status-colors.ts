@@ -5,6 +5,8 @@ import {
   FlowRunStatus,
   McpActivityStatus,
   PieceSelectionMode,
+  PieceUpgradeFlowOutcome,
+  PieceUpgradeRunStatus,
   StepOutputStatus,
   UserStatus,
 } from '@activepieces/shared';
@@ -24,6 +26,7 @@ import {
   TestEventStatus,
   WorkerHealth,
   BatchChildStatus,
+  PieceUpgradeRunDisplayStatus,
 } from './statuses';
 
 function colorsOf(status: Status): StatusColors {
@@ -46,6 +49,8 @@ function colorsOf(status: Status): StatusColors {
     case SignInMethodStatus.CONNECTED:
     case DomainVerificationStatus.VERIFIED:
     case SecretManagerStatus.CONNECTED:
+    case PieceUpgradeRunStatus.COMPLETED:
+    case PieceUpgradeFlowOutcome.UPGRADED:
       return SUCCESS;
     case FlowRunStatus.FAILED:
     case FlowRunStatus.INTERNAL_ERROR:
@@ -68,6 +73,8 @@ function colorsOf(status: Status): StatusColors {
     case BatchChildStatus.FAILED_TO_START:
     case ChatStatus.FAILED:
     case SaveBarStatus.FAILED:
+    case PieceUpgradeRunStatus.FAILED:
+    case PieceUpgradeFlowOutcome.FAILED:
       return DANGER;
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
@@ -102,17 +109,21 @@ function colorsOf(status: Status): StatusColors {
     case ChatStatus.INTERRUPTED:
     case ChatStatus.STOPPED:
     case ChatStatus.UNREAD:
+    case PieceUpgradeFlowOutcome.PENDING:
+    case PieceUpgradeRunDisplayStatus.REVERTED:
       return NEUTRAL;
     case FlowRunStatus.RUNNING:
     case StepOutputStatus.RUNNING:
     case AgentConversationStatus.STREAMING:
     case BatchChildStatus.STILL_RUNNING:
     case SaveBarStatus.SAVING:
+    case PieceUpgradeRunStatus.RUNNING:
       return RUNNING;
     case StepNodeBadgeStatus.NEEDS_TEST:
     case StepNodeBadgeStatus.UNTESTED:
     case StepNodeBadgeStatus.SKIPPED:
     case CreditsSeverity.DEFAULT:
+    case PieceUpgradeFlowOutcome.SKIPPED:
       return PLAIN;
   }
 }
@@ -197,7 +208,10 @@ export type Status =
   | SecretManagerStatus
   | SaveBarStatus
   | BatchChildStatus
-  | ChatStatus;
+  | ChatStatus
+  | PieceUpgradeRunStatus
+  | PieceUpgradeRunDisplayStatus
+  | PieceUpgradeFlowOutcome;
 
 export type StatusColors = {
   text: string;

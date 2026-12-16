@@ -114,6 +114,38 @@ Good to know:
 - Hiding a piece or an action that is required removes it from the required actions. The admin console asks you to confirm first.
 - Flows that are already published keep running. The rule applies the next time a flow is published.
 
+## Upgrade Flows to a New Piece Version
+
+When you release a new version of a piece, such as a custom piece, you can move every flow that uses it in one go instead of editing each step.
+
+<Note>
+  Bulk upgrade is part of piece management. It needs a plan with piece management, the same as piece sets and private pieces, and isn't available on Community Edition.
+</Note>
+
+<Steps>
+  <Step title="Open the upgrade page">
+    Go to **Platform Admin → Catalogue → Pieces** and click the upgrade icon on the piece's row.
+  </Step>
+  <Step title="Review the preview">
+    Pick the target version (the latest one by default). The table lists every flow with a step on an older version, across all projects, and whether it can move. A flow that would break is skipped, and each step that blocks it is listed with the reason: the action or trigger is not in the new version, the piece now needs a connection, a new required field is empty, or a value is no longer accepted.
+  </Step>
+  <Step title="Upgrade">
+    Select the flows and click **Upgrade**. The upgrade runs in the background, and its page shows each flow's result as it finishes. You can open it again later from **Past Upgrades**.
+  </Step>
+</Steps>
+
+Good to know:
+
+- Published flows are republished on the new version and keep their on or off status. A draft with unpublished changes keeps its changes and gets the new version too.
+- Steps only move up. A step already on the target version or a newer one is left alone.
+- A field the new version adds gets its default value when it has one. Values you already set are kept.
+- If a flow fails to republish, its published version stays as it was and the flow is marked **Failed**, with the error the piece reported.
+- The check runs before the upgrade, so it can't catch everything. A value that changed meaning, such as text in a field that is now a number, or an option removed from a dropdown, only fails when the flow runs. Revert the upgrade if that happens.
+- A field the new version removes loses its value, and reverting doesn't bring it back.
+- To undo an upgrade, open it from **Past Upgrades** and click **Revert this upgrade**. Each changed step goes back to its previous version, unless someone changed that step again since. An upgrade can be reverted once.
+- Project releases and Git sync can bring a flow back to an older version afterwards.
+- You can do the same through the API with an API key. See the [Piece Upgrade Runs endpoints](/endpoints/piece-upgrade-runs/preview).
+
 ## Install Private Pieces
 
 <Tip>
