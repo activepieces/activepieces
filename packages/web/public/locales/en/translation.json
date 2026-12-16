@@ -4642,7 +4642,7 @@
   "Available to": "Available to",
   "Add a project": "Add a project",
   "Some projects": "Some projects",
-  "Add to new projects": "Add to new projects",
+  "Include by default in new projects": "Include by default in new projects",
   "Deleting can't be undone.": "Deleting can't be undone.",
   "Delete connection": "Delete connection",
   "{count, plural, =1 {1 flow uses this connection and will fail until a builder picks a new connection. Deleting can't be undone.} other {# flows use this connection and will fail until a builder picks a new connection. Deleting can't be undone.}}": "{count, plural, =1 {1 flow uses this connection and will fail until a builder picks a new connection. Deleting can't be undone.} other {# flows use this connection and will fail until a builder picks a new connection. Deleting can't be undone.}}",
