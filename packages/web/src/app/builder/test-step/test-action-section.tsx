@@ -136,7 +136,6 @@ const TestStepSectionImplementation = React.memo(
                   onClick={onTestButtonClick}
                   loading={isTesting || isSaving}
                   disabled={!currentStep.valid || isLoadingDynamicProperties}
-                  className="bg-accent-9 text-on-accent hover:bg-accent-9/90"
                 >
                   <Play className="size-3.5 fill-current" />
                   {t('Test Step')}
@@ -147,6 +146,7 @@ const TestStepSectionImplementation = React.memo(
         )}
         {(sampleDataExists || isTesting) && (
           <TestSampleDataViewer
+            stepName={currentStep.name}
             isValid={currentStep.valid && !isLoadingDynamicProperties}
             currentStep={currentStep}
             isTesting={isTesting}
