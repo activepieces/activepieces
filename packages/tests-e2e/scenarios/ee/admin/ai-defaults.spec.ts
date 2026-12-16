@@ -52,6 +52,7 @@ test.describe('AI defaults: SearXNG web search', { tag: ['@feature:ai-defaults',
     expect(await webSearchCapability.read()).toMatchObject({ provider: 'searxng', enabled: false });
 
     await defaultsPage.openWebSearch();
+    await expect(defaultsPage.dialog().getByTestId('ai-capability-source')).toHaveText(/^Auto/);
     await defaultsPage.chooseSearxng();
     await expect(defaultsPage.baseUrlInput()).toHaveValue(webSearchCapability.searxngUrl);
     expect((await defaultsPage.save()).ok()).toBe(true);
