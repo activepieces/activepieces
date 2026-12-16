@@ -118,6 +118,12 @@ export class BuilderPage extends BasePage {
     return url.trim();
   }
 
+  async chooseWebhookAuthentication(label: 'None' | 'Basic Auth' | 'Header Auth' | 'HMAC') {
+    const saved = this.waitForSaveOfLastEdit();
+    await this.sidebar().getByRole('radio', { name: new RegExp(`^${label}`) }).click();
+    await saved;
+  }
+
   async testWebhookTrigger({ webhookUrl, value }: { webhookUrl: string; value: number }) {
     await this.page.getByTestId('test-trigger-button').click();
     await this.page.getByRole('button', { name: 'Generate Sample Data' }).waitFor();
