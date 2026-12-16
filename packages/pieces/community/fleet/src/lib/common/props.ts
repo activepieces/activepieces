@@ -9,6 +9,9 @@ export const fleetProps = {
   activityTypes,
   otherActivityTypes,
   host,
+  actorFilter,
+  hostFilter,
+  detailsFilter,
   yesNo,
   limit,
   fleetId,
@@ -55,6 +58,43 @@ function host({ description = HOST_DESCRIPTION }: { description?: string } = {})
       }
       return hostDropdownState({ auth: auth.props, search: searchValue });
     },
+  });
+}
+
+function actorFilter() {
+  return Property.ShortText({
+    displayName: 'Actor',
+    description: 'Only activities by this user. Enter their email or full name.',
+    placeholder: 'jane@example.com',
+    required: false,
+    advanced: true,
+  });
+}
+
+function hostFilter() {
+  return Property.Dropdown<string, false, typeof fleetAuth>({
+    auth: fleetAuth,
+    displayName: 'Host',
+    description: 'Only activities about this host. Pick one, or map a hostname or a host ID. Most activities name the host only by ID and display name.',
+    required: false,
+    advanced: true,
+    refreshers: [],
+    refreshOnSearch: true,
+    options: async ({ auth }, { searchValue }) => {
+      if (auth === undefined) {
+        return { disabled: true, options: [], placeholder: 'Connect your Fleet account first' };
+      }
+      return hostDropdownState({ auth: auth.props, search: searchValue });
+    },
+  });
+}
+
+function detailsFilter() {
+  return Property.Object({
+    displayName: 'Detail Matches',
+    description: 'Only activities whose details have all of these key and value pairs, for example policy_id = 12. Not case-sensitive.',
+    required: false,
+    advanced: true,
   });
 }
 

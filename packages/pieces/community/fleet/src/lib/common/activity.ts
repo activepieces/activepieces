@@ -6,6 +6,8 @@ export const fleetActivity = {
   normaliseActivity,
   buildTypeFilter,
   matchesTypes,
+  buildFieldFilter,
+  matchesFields,
   fetchActivityPage,
   fetchActivitiesAfter,
   collectActivitiesAfter,
@@ -70,6 +72,92 @@ function matchesTypes({ activity, filter }: { activity: FleetActivity; filter: S
   return filter === null || filter.has(activity.type.toLowerCase());
 }
 
+function buildFieldFilter({ actor, host, details }: { actor: unknown; host: unknown; details: unknown }): ActivityFieldFilter | null {
+  const actorText = normaliseText(actor);
+  const hostFilter = parseHostFilter(host);
+  const detailPairs = fleetClient.isRecord(details)
+    ? Object.entries(details).flatMap(([key, value]) => {
+        const trimmedKey = key.trim();
+        const text = toComparable(value);
+        return trimmedKey.length === 0 || text === null ? [] : [{ key: trimmedKey, value: text }];
+      })
+    : [];
+  if (actorText === null && hostFilter === null && detailPairs.length === 0) {
+    return null;
+  }
+  return { actor: actorText, host: hostFilter, details: detailPairs };
+}
+
+function matchesFields({ activity, filter }: { activity: FleetActivity; filter: ActivityFieldFilter | null }): boolean {
+  if (filter === null) {
+    return true;
+  }
+  if (filter.actor !== null && ![activity.actor_email, activity.actor_full_name].some((value) => normaliseText(value) === filter.actor)) {
+    return false;
+  }
+  if (filter.host !== null && !matchesHost({ details: activity.details, host: filter.host })) {
+    return false;
+  }
+  return filter.details.every(({ key, value }) => Object.prototype.hasOwnProperty.call(activity.details, key) && detailMatches({ detail: activity.details[key], value }));
+}
+
+function matchesHost({ details, host }: { details: Record<string, unknown>; host: HostFilter }): boolean {
+  if (host.id !== null) {
+    const ids = [details['host_id'], ...(Array.isArray(details['host_ids']) ? details['host_ids'] : [])];
+    if (ids.some((value) => toComparable(value) === String(host.id))) {
+      return true;
+    }
+    if (!host.matchName) {
+      return false;
+    }
+  }
+  const names = HOST_TEXT_KEYS.flatMap((key) => {
+    const value = details[key];
+    return Array.isArray(value) ? value : [value];
+  });
+  return names.some((value) => normaliseText(value) === host.text);
+}
+
+function parseHostFilter(value: unknown): HostFilter | null {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
+    return { id: value, text: String(value), matchName: false };
+  }
+  const text = normaliseText(value);
+  if (text === null) {
+    return null;
+  }
+  const idMatch = /^id:\s*(\d+)$/.exec(text);
+  if (idMatch !== null) {
+    return { id: Number(idMatch[1]), text, matchName: false };
+  }
+  return /^\d+$/.test(text) ? { id: Number(text), text, matchName: true } : { id: null, text, matchName: true };
+}
+
+function normaliseText(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const text = value.trim().toLowerCase();
+  return text.length === 0 ? null : text;
+}
+
+function detailMatches({ detail, value }: { detail: unknown; value: string }): boolean {
+  if (Array.isArray(detail)) {
+    return detail.some((item) => toComparable(item) === value);
+  }
+  return toComparable(detail) === value;
+}
+
+function toComparable(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  if (typeof value === 'boolean') {
+    return String(value);
+  }
+  return normaliseText(value);
+}
+
 async function fetchActivityPage({ auth, page, perPage, query }: { auth: FleetCredentials; page: number; perPage: number; query?: Record<string, string | undefined> }): Promise<ActivityPage> {
   const response = await fleetClient.request<unknown>({
     auth,
@@ -121,12 +209,12 @@ async function collectActivitiesAfter({ fetchAfter, lastId, maxPages, perPage }:
   return { activities: collected, maxId: cursor, truncated: true };
 }
 
-async function fetchLatestMatching({ auth, filter, limit }: { auth: FleetCredentials; filter: Set<string> | null; limit: number }): Promise<FleetActivity[]> {
+async function fetchLatestMatching({ auth, filter, fieldFilter = null, limit }: { auth: FleetCredentials; filter: Set<string> | null; fieldFilter?: ActivityFieldFilter | null; limit: number }): Promise<FleetActivity[]> {
   const singleType = filter !== null && filter.size === 1 ? [...filter][0] : undefined;
   let matched: FleetActivity[] = [];
   for (let page = 0; page < SAMPLE_MAX_PAGES && matched.length < limit; page++) {
     const result = await fetchActivityPage({ auth, page, perPage: SAMPLE_PAGE_SIZE, query: { activity_type: singleType } });
-    matched = [...matched, ...result.activities.filter((activity) => matchesTypes({ activity, filter }))];
+    matched = [...matched, ...result.activities.filter((activity) => matchesTypes({ activity, filter }) && matchesFields({ activity, filter: fieldFilter }))];
     if (!result.hasNext) {
       break;
     }
@@ -136,6 +224,7 @@ async function fetchLatestMatching({ auth, filter, limit }: { auth: FleetCredent
 
 const SAMPLE_PAGE_SIZE = 100;
 const SAMPLE_MAX_PAGES = 3;
+const HOST_TEXT_KEYS = ['host_display_name', 'host_display_names', 'host_serial', 'host_uuid', 'hostname', 'host_name'];
 
 export type FleetActivity = {
   id: number | null;
@@ -156,4 +245,16 @@ export type ActivityPage = {
 export type ActivitiesAfterPage = {
   activities: FleetActivity[];
   rawCount: number;
+};
+
+export type ActivityFieldFilter = {
+  actor: string | null;
+  host: HostFilter | null;
+  details: { key: string; value: string }[];
+};
+
+type HostFilter = {
+  id: number | null;
+  text: string;
+  matchName: boolean;
 };
