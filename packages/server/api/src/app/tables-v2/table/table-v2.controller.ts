@@ -23,6 +23,7 @@ export const tableV2Controller: FastifyPluginAsyncZod = async (app) => {
             name: request.body.name,
             externalId: request.body.externalId,
             folderId: request.body.folderId,
+            fields: request.body.fields,
             log: request.log,
         })
         return reply.status(StatusCodes.CREATED).send(table)

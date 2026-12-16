@@ -34,14 +34,37 @@ function nonSoftDeletedFields(where: FindOptionsWhere<TableV2FieldRow>): FindOpt
     return { ...where, deleted: IsNull() }
 }
 
-function assertFieldFits({ fieldCount }: { fieldCount: number }): void {
+function assertFieldsFit({ fieldCount, addedCount }: { fieldCount: number, addedCount: number }): void {
     const maxFields = system.getNumberOrThrow(AppSystemProp.MAX_FIELDS_PER_TABLE)
-    if (fieldCount >= maxFields) {
+    if (fieldCount + addedCount > maxFields) {
         throw new ActivepiecesError({
             code: ErrorCode.VALIDATION,
             params: { message: `Max fields per table reached: ${maxFields}` },
         })
     }
+}
+
+async function saveField({ manager, tableId, definition, position }: SaveFieldParams): Promise<TableV2Field> {
+    const field = await fieldRepo(manager).save({
+        id: apId(),
+        tableId,
+        externalId: definition.externalId ?? apId(),
+        name: definition.name,
+        type: definition.type,
+        description: definition.description ?? null,
+        position,
+    })
+    const options = definition.type === FieldType.STATIC_DROPDOWN ? definition.settings?.options ?? [] : []
+    if (options.length > 0) {
+        await optionRepo(manager).insert(options.map((value, optionPosition) => ({
+            id: apId(),
+            fieldId: field.id,
+            value,
+            color: null,
+            position: optionPosition,
+        })))
+    }
+    return field
 }
 
 async function renumberFields({ manager, tableId, orderedFieldIds }: RenumberFieldsParams): Promise<void> {
@@ -60,29 +83,11 @@ async function renumberFields({ manager, tableId, orderedFieldIds }: RenumberFie
 
 export const tableV2FieldService = {
     async create({ projectId, tableExternalId, field: definition }: CreateParams): Promise<TableV2Field> {
-        const options = definition.type === FieldType.STATIC_DROPDOWN ? definition.settings?.options ?? [] : []
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
             const { fieldCount, nextPosition } = await countFields({ manager, tableId: table.id })
-            assertFieldFits({ fieldCount })
-            const field = await fieldRepo(manager).save({
-                id: apId(),
-                tableId: table.id,
-                externalId: definition.externalId ?? apId(),
-                name: definition.name,
-                type: definition.type,
-                description: definition.description ?? null,
-                position: nextPosition,
-            })
-            if (options.length > 0) {
-                await optionRepo(manager).insert(options.map((value, position) => ({
-                    id: apId(),
-                    fieldId: field.id,
-                    value,
-                    color: null,
-                    position,
-                })))
-            }
+            assertFieldsFit({ fieldCount, addedCount: 1 })
+            const field = await saveField({ manager, tableId: table.id, definition, position: nextPosition })
             await dataTableDdl.addField({ manager, tableId: table.id, fieldId: field.id, type: definition.type })
             return field
         }))
@@ -90,6 +95,15 @@ export const tableV2FieldService = {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id or option value already exists in this Table.' })
         }
         return data
+    },
+
+    async saveAllInNewTable({ manager, tableId, fields }: SaveAllInNewTableParams): Promise<TableV2Field[]> {
+        assertFieldsFit({ fieldCount: 0, addedCount: fields.length })
+        const savedFields: TableV2Field[] = []
+        for (const [position, definition] of fields.entries()) {
+            savedFields.push(await saveField({ manager, tableId, definition, position }))
+        }
+        return savedFields
     },
 
     async list({ projectId, tableExternalId }: ListParams): Promise<TableV2Field[]> {
@@ -202,6 +216,19 @@ type CreateParams = {
     projectId: string
     tableExternalId: string
     field: CreateTableV2FieldRequest
+}
+
+type SaveAllInNewTableParams = {
+    manager: EntityManager
+    tableId: string
+    fields: CreateTableV2FieldRequest[]
+}
+
+type SaveFieldParams = {
+    manager: EntityManager
+    tableId: string
+    definition: CreateTableV2FieldRequest
+    position: number
 }
 
 type ListParams = {

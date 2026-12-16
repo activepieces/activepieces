@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch, UncategorizedFolderId } from '@activepieces/shared'
+import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, isNil, SeekPage, spreadIfDefined, TableV2, tryCatch, UncategorizedFolderId } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, ILike, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
@@ -6,6 +6,7 @@ import { transaction } from '../../core/db/transaction'
 import { flowFolderService } from '../../flows/folder/folder.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
+import { tableV2FieldService } from '../field/table-v2-field.service'
 import { dataTableDdl } from '../store/data-table-ddl'
 import { sqlNames } from '../store/sql-names'
 import { TABLES_V2_LOCK_TIMEOUT } from '../store/tables-v2-transactions-helper'
@@ -16,7 +17,7 @@ const tableRepo = repoFactory(TableV2Entity)
 const DEFAULT_PAGE_SIZE = 100
 
 export const tableV2Service = {
-    async create({ projectId, name, externalId, folderId, log }: CreateParams): Promise<TableV2> {
+    async create({ projectId, name, externalId, folderId, fields, log }: CreateParams): Promise<TableV2> {
         await assertFolderInProject({ projectId, folderId, log })
         const { data, error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableRepo(manager).save({
@@ -30,11 +31,12 @@ export const tableV2Service = {
                 recordCount: 0,
                 sourceTableId: null,
             })
-            await dataTableDdl.createDataTable({ manager, tableId: table.id })
+            const savedFields = await tableV2FieldService.saveAllInNewTable({ manager, tableId: table.id, fields: fields ?? [] })
+            await dataTableDdl.createDataTable({ manager, tableId: table.id, fields: savedFields })
             return table
         }))
         if (error !== null) {
-            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Table with this external id already exists in this project.' })
+            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Table with this external id already exists in this project, or two of its Fields have the same external id.' })
         }
         return data
     },
@@ -135,6 +137,7 @@ type CreateParams = {
     name: string
     externalId?: string
     folderId?: string | null
+    fields?: CreateTableV2FieldRequest[]
     log: FastifyBaseLogger
 }
 

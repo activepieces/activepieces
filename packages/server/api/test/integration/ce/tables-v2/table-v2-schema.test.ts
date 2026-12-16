@@ -71,6 +71,52 @@ describe('Tables v2 schema', () => {
         ])
     })
 
+    it('makes a Table with its Fields, in the order given, with the options of a Dropdown Field', async () => {
+        const { project } = await createTestContext(app!)
+        const table = await tableV2Service.create({
+            projectId: project.id,
+            name: 'Orders',
+            fields: [
+                { name: 'Name', type: FieldType.TEXT, externalId: 'name' },
+                { name: 'Amount', type: FieldType.NUMBER },
+                { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Done'] } },
+            ],
+            log: app!.log,
+        })
+
+        const fields = await tableV2FieldService.getAll({ tableId: table.id })
+        expect(fields.map((field) => [field.name, field.position])).toEqual([['Name', 0], ['Amount', 1], ['Status', 2]])
+        expect(fields[0].externalId).toBe('name')
+        expect(await dataTableColumnTypes(table.id)).toMatchObject({
+            [`c_${fields[0].id}`]: 'text',
+            [`c_${fields[1].id}`]: 'double precision',
+        })
+        const options: { value: string }[] = await databaseConnection().query(
+            'SELECT "value" FROM "table_v2_field_option" WHERE "fieldId" = $1 ORDER BY "position"',
+            [fields[2].id],
+        )
+        expect(options.map((option) => option.value)).toEqual(['Open', 'Done'])
+    })
+
+    it('makes no Table when one of its Fields fails', async () => {
+        const { project } = await createTestContext(app!)
+        const externalId = apId()
+
+        await expect(tableV2Service.create({
+            projectId: project.id,
+            name: 'Orders',
+            externalId,
+            fields: [
+                { name: 'Name', type: FieldType.TEXT, externalId: 'same' },
+                { name: 'Other Name', type: FieldType.TEXT, externalId: 'same' },
+            ],
+            log: app!.log,
+        })).rejects.toMatchObject({ error: { code: ErrorCode.VALIDATION } })
+
+        await expect(tableV2Service.getOneByExternalIdOrThrow({ projectId: project.id, externalId }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
+    })
+
     it('refuses a second Table with the same external id in one project', async () => {
         const { project } = await createTestContext(app!)
         await tableV2Service.create({ projectId: project.id, name: 'One', externalId: 'orders', log: app!.log })

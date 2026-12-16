@@ -43,14 +43,6 @@ export const ListTablesV2Request = TableV2ProjectQuery.extend({
 
 export type ListTablesV2Request = z.infer<typeof ListTablesV2Request>
 
-export const CreateTableV2Request = z.object({
-    name: Name,
-    externalId: ExternalId.optional(),
-    folderId: Nullable(z.string()),
-})
-
-export type CreateTableV2Request = z.infer<typeof CreateTableV2Request>
-
 export const UpdateTableV2Request = z.object({
     name: Name.optional(),
     folderId: Nullable(z.string()),
@@ -76,6 +68,15 @@ export const CreateTableV2FieldRequest = z.discriminatedUnion('type', [
 ])
 
 export type CreateTableV2FieldRequest = z.infer<typeof CreateTableV2FieldRequest>
+
+export const CreateTableV2Request = z.object({
+    name: Name,
+    externalId: ExternalId.optional(),
+    folderId: Nullable(z.string()),
+    fields: z.array(CreateTableV2FieldRequest).optional(),
+})
+
+export type CreateTableV2Request = z.infer<typeof CreateTableV2Request>
 
 export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
     UpdateFieldBase.extend({ type: z.literal(FieldType.TEXT) }),
