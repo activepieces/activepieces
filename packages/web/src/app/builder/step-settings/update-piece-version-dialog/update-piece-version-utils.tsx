@@ -18,6 +18,7 @@ import {
   PieceAudienceFilter,
   PieceTrigger,
   PropertyExecutionType,
+  PropertySettings,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { AlertTriangle, ArrowUp, Info } from 'lucide-react';
@@ -26,7 +27,12 @@ import { toast } from 'sonner';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
-import { formUtils, pieceSelectorUtils, piecesHooks } from '@/features/pieces';
+import {
+  formUtils,
+  pieceSelectorUtils,
+  piecesHooks,
+  ValueKind,
+} from '@/features/pieces';
 
 function getVersionChangeType({
   currentVersion,
@@ -77,17 +83,23 @@ function getInputAfterVersionChange({
   versionChangeType,
   props,
   currentInput,
+  propertySettings,
 }: {
   versionChangeType: VersionChangeType;
   props: PiecePropertyMap | OAuth2Props;
   currentInput: Record<string, unknown>;
+  propertySettings?: Record<string, PropertySettings>;
 }): Record<string, unknown> {
   if (versionChangeType === VersionChangeType.PATCH_UPGRADE) {
     return currentInput;
   }
   return formUtils.getDefaultValueForProperties({
     props: { ...props },
-    existingInput: currentInput,
+    existingInput: formUtils.removeValuesThatDoNotFit({
+      props,
+      input: currentInput,
+      propertySettings,
+    }),
   });
 }
 
@@ -135,22 +147,32 @@ function getVersionChangeIssues({
           },
         ];
       }
+      if (
+        property.type === PropertyType.DYNAMIC &&
+        targetProperty.type === PropertyType.DYNAMIC
+      ) {
+        return [
+          {
+            propertyName: name,
+            displayName: targetProperty.displayName,
+            reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+          },
+        ];
+      }
       if (targetProperty.type === property.type) {
         return [];
       }
-      const expectedKind =
-        targetProperty.type === PropertyType.JSON
-          ? null
-          : getValueKind(
-              formUtils.getDefaultPropertyValue({
-                property: targetProperty,
-                dynamicInputModeToggled:
-                  step.settings.propertySettings?.[name]?.type ===
-                  PropertyExecutionType.DYNAMIC,
-              }),
-            );
+      const expectedKind = formUtils.getExpectedValueKind({
+        property: targetProperty,
+        dynamicInputModeToggled:
+          step.settings.propertySettings?.[name]?.type ===
+          PropertyExecutionType.DYNAMIC,
+      });
       const value = input[name];
-      if (isNil(expectedKind) || getValueKind(value) === expectedKind) {
+      if (
+        isNil(expectedKind) ||
+        formUtils.getValueKind(value) === expectedKind
+      ) {
         return [
           {
             propertyName: name,
@@ -432,8 +454,7 @@ function applyPieceVersionChange({
     inputsToClear: issues
       .filter(
         (issue) =>
-          issue.reason === VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED ||
-          issue.reason === VersionChangeIssueReason.VALUE_CLEARED,
+          issue.reason === VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
       )
       .map((issue) => issue.propertyName),
   });
@@ -485,6 +506,7 @@ function applyStepVersionChange({
     versionChangeType: changeType,
     props: actionOrTriggerDef.props,
     currentInput: omit(step.settings.input, inputsToClear),
+    propertySettings: step.settings.propertySettings,
   });
 
   const valid = pieceSelectorUtils.isPieceStepInputValid({
@@ -575,6 +597,10 @@ function getVersionChangeIssueMessage(issue: VersionChangeIssue) {
       return t(
         'This version uses a different login type. Pick a new connection.',
       );
+    case VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE:
+      return t(
+        'Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared.',
+      );
     case VersionChangeIssueReason.VALUE_CLEARED:
       return t(
         'This version expects {expected}. Its old value does not fit and is cleared: {value}',
@@ -584,22 +610,6 @@ function getVersionChangeIssueMessage(issue: VersionChangeIssue) {
         },
       );
   }
-}
-
-function getValueKind(value: unknown): ValueKind | null {
-  if (isNil(value)) {
-    return null;
-  }
-  if (Array.isArray(value)) {
-    return ValueKind.LIST;
-  }
-  if (typeof value === 'object') {
-    return ValueKind.OBJECT;
-  }
-  if (typeof value === 'boolean') {
-    return ValueKind.TRUE_OR_FALSE;
-  }
-  return ValueKind.TEXT;
 }
 
 function getValueKindLabel(kind: ValueKind) {
@@ -669,6 +679,7 @@ export enum VersionChangeIssueReason {
   TYPE_CHANGED = 'TYPE_CHANGED',
   VALUE_CLEARED = 'VALUE_CLEARED',
   CONNECTION_NOT_ACCEPTED = 'CONNECTION_NOT_ACCEPTED',
+  INNER_FIELDS_MAY_CHANGE = 'INNER_FIELDS_MAY_CHANGE',
 }
 
 export type VersionChangeIssue =
@@ -678,7 +689,8 @@ export type VersionChangeIssue =
       reason:
         | VersionChangeIssueReason.REMOVED
         | VersionChangeIssueReason.TYPE_CHANGED
-        | VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED;
+        | VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED
+        | VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE;
     }
   | {
       propertyName: string;
@@ -687,13 +699,6 @@ export type VersionChangeIssue =
       expectedKind: ValueKind;
       previousValue: string;
     };
-
-export enum ValueKind {
-  LIST = 'LIST',
-  OBJECT = 'OBJECT',
-  TRUE_OR_FALSE = 'TRUE_OR_FALSE',
-  TEXT = 'TEXT',
-}
 
 type LatestVersionAvailableAlertProps = {
   isLatestMinorOrMajor: boolean;

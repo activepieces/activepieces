@@ -1,10 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-  PiecePropertyMap,
-  Property,
-} from '@activepieces/pieces-framework';
+import { PiecePropertyMap, Property } from '@activepieces/pieces-framework';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -62,11 +59,12 @@ type MutateOptions = {
 const mutateCalls: MutateOptions[] = [];
 
 vi.mock('@/features/pieces', async () => {
-  const { formUtils } = await vi.importActual<
+  const { formUtils, ValueKind } = await vi.importActual<
     typeof import('@/features/pieces/utils/form-utils')
   >('@/features/pieces/utils/form-utils');
   return {
     formUtils,
+    ValueKind,
     piecesHooks: {
       usePieceOptions: () => ({
         mutate: (_request: unknown, options: MutateOptions) => {
@@ -203,6 +201,47 @@ describe('DynamicProperties refresher change', () => {
 
     expect(formInstance!.getValues('settings.input.fields')).toEqual({
       firstName: 'John',
+    });
+  });
+
+  it('resets a saved value that a sub-field now expecting a list cannot hold', () => {
+    mount();
+    resolveOptions({
+      data: Property.Object({ displayName: 'Form Data', required: true }),
+    });
+    act(() =>
+      formInstance!.setValue('settings.input.fields.data', {
+        email: '{{trigger.body.email}}',
+      }),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      data: Property.Array({ displayName: 'Form Data', required: true }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      data: [],
+    });
+  });
+
+  it('keeps a saved value whose sub-field only changed between plain kinds', () => {
+    mount();
+    resolveOptions(shortTextSchema(['subscribed']));
+    act(() =>
+      formInstance!.setValue('settings.input.fields.subscribed', 'true'),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      subscribed: Property.Checkbox({
+        displayName: 'subscribed',
+        required: false,
+      }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      subscribed: 'true',
     });
   });
 
