@@ -1,0 +1,53 @@
+{
+  "name": "Ask AI search",
+  "flows": [
+    {
+      "displayName": "Ask AI search",
+      "schemaVersion": null,
+      "notes": null,
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "valid": true,
+        "displayName": "Catch Webhook",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.43",
+          "triggerName": "catch_webhook",
+          "input": {
+            "authType": "none"
+          },
+          "propertySettings": {}
+        },
+        "nextAction": {
+          "name": "step_1",
+          "type": "PIECE",
+          "valid": false,
+          "displayName": "Ask AI",
+          "settings": {
+            "pieceName": "@activepieces/piece-ai",
+            "pieceVersion": "0.17.0",
+            "actionName": "askAi",
+            "input": {
+              "prompt": "What changed in the news today?",
+              "webSearch": true,
+              "searchWith": "default",
+              "maxOutputTokens": 2000
+            },
+            "propertySettings": {},
+            "errorHandlingOptions": {
+              "continueOnFailure": {
+                "value": false
+              },
+              "retryOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "lastUpdatedDate": "2026-12-16T00:00:00.000Z"
+        },
+        "lastUpdatedDate": "2026-12-16T00:00:00.000Z"
+      }
+    }
+  ]
+}
