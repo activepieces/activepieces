@@ -1,5 +1,6 @@
 import { t } from 'i18next';
-import { Pin, PinOff } from 'lucide-react';
+import { ArrowUpCircle, Pin, PinOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -40,6 +41,8 @@ const PieceActions = ({
   const lockedOnCommunity =
     lockedFeature.actionWhenLocked === ActionWhenLocked.SWITCH_EDITION;
   const label = pinned ? t('Unpin this piece') : t('Pin this piece');
+  const upgradeLabel = t('Upgrade flows using this piece');
+  const navigate = useNavigate();
 
   return (
     <div className="flex gap-2">
@@ -77,6 +80,39 @@ const PieceActions = ({
           {lockedOnCommunity
             ? t('Contact sales to unlock pinning pieces')
             : label}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            tabIndex={lockedOnCommunity ? 0 : undefined}
+            role={lockedOnCommunity ? 'button' : undefined}
+            aria-disabled={lockedOnCommunity ? true : undefined}
+            aria-label={lockedOnCommunity ? upgradeLabel : undefined}
+          >
+            <Button
+              {...adminControl(AdminControl.PIECES_UPGRADE_LINK)}
+              variant="ghost"
+              size={'sm'}
+              disabled={lockedOnCommunity}
+              aria-hidden={lockedOnCommunity ? true : undefined}
+              aria-label={upgradeLabel}
+              onClick={() =>
+                lockedFeature.runOrShowLockedDialog(() =>
+                  navigate(
+                    `/platform/pieces/${encodeURIComponent(pieceName)}/upgrade`,
+                  ),
+                )
+              }
+            >
+              <ArrowUpCircle className="size-4" />
+            </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>
+          {lockedOnCommunity
+            ? t('Contact sales to unlock upgrading flows in bulk')
+            : upgradeLabel}
         </TooltipContent>
       </Tooltip>
     </div>

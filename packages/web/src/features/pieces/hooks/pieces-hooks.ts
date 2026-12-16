@@ -511,7 +511,14 @@ export const piecesHooks = {
       enabled: !!pieceName && !!release && !!edition,
       select: (registry) =>
         registry
-          .filter((entry) => entry.name === pieceName)
+          .filter(
+            (entry, index, entries) =>
+              entry.name === pieceName &&
+              entries.findIndex(
+                (other) =>
+                  other.name === entry.name && other.version === entry.version,
+              ) === index,
+          )
           .map((entry) => ({ version: entry.version }))
           .sort((a, b) => semver.rcompare(a.version, b.version)),
     });

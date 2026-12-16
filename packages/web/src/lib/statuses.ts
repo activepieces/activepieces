@@ -1,3 +1,9 @@
+import {
+  PieceUpgradeFlowOutcome,
+  PieceUpgradeRunStatus,
+  PieceUpgradeRunSummary,
+  PieceUpgradeRunType,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 
 function ofGroup({
@@ -33,6 +39,58 @@ function statusLabel(status: LabelledChatStatus): string {
 }
 
 export const chatStatusUtils = { statusLabel };
+
+function runDisplayStatus(
+  run: PieceUpgradeRunSummary,
+): PieceUpgradeRunStatus | PieceUpgradeRunDisplayStatus {
+  return run.revertedBy ? PieceUpgradeRunDisplayStatus.REVERTED : run.status;
+}
+
+function runStatusLabel(
+  status: PieceUpgradeRunStatus | PieceUpgradeRunDisplayStatus,
+): string {
+  switch (status) {
+    case PieceUpgradeRunDisplayStatus.REVERTED:
+      return t('Reverted');
+    case PieceUpgradeRunStatus.RUNNING:
+      return t('Running');
+    case PieceUpgradeRunStatus.COMPLETED:
+      return t('Completed');
+    case PieceUpgradeRunStatus.FAILED:
+      return t('Failed');
+  }
+}
+
+function flowOutcomeLabel({
+  outcome,
+  type,
+}: {
+  outcome: PieceUpgradeFlowOutcome;
+  type: PieceUpgradeRunType;
+}): string {
+  switch (outcome) {
+    case PieceUpgradeFlowOutcome.PENDING:
+      return t('Pending');
+    case PieceUpgradeFlowOutcome.UPGRADED:
+      return type === PieceUpgradeRunType.REVERT
+        ? t('Reverted')
+        : t('Upgraded');
+    case PieceUpgradeFlowOutcome.SKIPPED:
+      return t('Skipped');
+    case PieceUpgradeFlowOutcome.FAILED:
+      return t('Failed');
+  }
+}
+
+export const pieceUpgradeStatusUtils = {
+  runDisplayStatus,
+  runStatusLabel,
+  flowOutcomeLabel,
+};
+
+export enum PieceUpgradeRunDisplayStatus {
+  REVERTED = 'REVERTED',
+}
 
 export enum CreditsSeverity {
   DEFAULT = 'DEFAULT',

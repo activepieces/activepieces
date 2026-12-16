@@ -9,7 +9,7 @@ import { PieceVersionChecker } from '/snippets/piece-version-checker.jsx';
 Pieces are standard [npm packages](https://www.npmjs.com/search?q=%40activepieces%2Fpiece-). Two facts follow from that:
 
 - **No server upgrade is needed for new pieces.** A sync job pulls fresh versions on its own.
-- **Each step is pinned to an exact version.** Flows never auto-upgrade. Version bumps are explicit, through the builder.
+- **Each step is pinned to an exact version.** Flows never auto-upgrade. Version bumps are explicit, through the builder or, on plans with piece management, a bulk upgrade from the admin console.
 
 ## Packaging
 
@@ -51,6 +51,8 @@ The example below uses the Slack piece. Drag the slider to see which Slack versi
 ## Version pinning
 
 Adding a step records the exact piece version at that moment (e.g. `0.5.3`). The pin stays until a human changes it. To upgrade, open the step in the builder, click the version next to its name, and pick a new one. The dialog warns when the change crosses a minor or major boundary.
+
+To move every flow on the platform at once, use [bulk upgrade](/admin-guide/guides/manage-pieces#upgrade-flows-to-a-new-piece-version). It still never runs on its own: a new or synced piece version changes nothing until an admin starts an upgrade.
 
 ## Related
 
