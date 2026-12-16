@@ -163,27 +163,36 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(1);
   });
 
-  it('a publish that changes the trigger or its input removes the URL, and the new version registers again', async () => {
-    const fleet = fakeFleet({ destinationUrl: `${flowUrl}?secret=old`, enabled: true });
-    const store = memoryStore({ initial: { [key]: `${flowUrl}?secret=old`, fleet_activities_webhook_secret: 'old' } });
+  it('a publish that changes the input keeps the URL and secret, so the new version reuses them with no gap', async () => {
+    const registered = `${flowUrl}?secret=old`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old' } });
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
-    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
-    expect(store.size()).toBe(0);
+    expect(fleet.patches).toHaveLength(0);
+    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(store.size()).toBe(2);
     await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
-    const secret = await store.get<string>('fleet_activities_webhook_secret');
-    expect(secret).not.toBe('old');
-    expect(fleet.state).toEqual({ destinationUrl: `${flowUrl}?secret=${secret}`, enabled: true });
+    expect(fleet.patches).toHaveLength(0);
+    expect(await store.get('fleet_activities_webhook_secret')).toBe('old');
   });
 
-  it('under GitOps a changed-input publish keeps the URL and secret, so the new version reuses them', async () => {
+  it('under GitOps a changed-input publish also reuses the kept URL', async () => {
     const registered = `${flowUrl}?secret=k`;
     const fleet = fakeFleet({ destinationUrl: registered, enabled: true, gitops: true });
     const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'k' } });
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
-    expect(store.size()).toBe(2);
     await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
     expect(fleet.patches).toHaveLength(0);
     expect(await store.get(key)).toBe(registered);
+  });
+
+  it('turning the flow off or deleting it still removes the URL', async () => {
+    const registered = `${flowUrl}?secret=k`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'k' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: undefined, store });
+    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
+    expect(store.size()).toBe(0);
   });
 
   it('a URL on the same host but another port is not called an Activepieces flow', async () => {

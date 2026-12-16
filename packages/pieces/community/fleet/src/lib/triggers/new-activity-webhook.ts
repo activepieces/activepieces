@@ -76,7 +76,7 @@ async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentia
 }
 
 async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: FleetCredentials; webhookUrl: string; isRepublish: boolean | undefined; store: Store }): Promise<void> {
-  if (isRepublish === true || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
+  if (isRepublish !== undefined || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
     return;
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
