@@ -76,27 +76,64 @@ function redactValue(value: unknown): unknown {
 }
 
 function redactUrlSecret(value: string): string {
+  const urlStarts = positions({ value, pattern: /https?:\/\//gi });
+  const stops = positions({ value, pattern: /[&#\s"<>]/g });
   const marker = /[?&]secret=/gi;
   const parts: string[] = [];
+  const cursor = { url: 0, stop: 0 };
   let copied = 0;
   for (let found = marker.exec(value); found !== null; found = marker.exec(value)) {
     const start = found.index + found[0].length;
-    const end = secretEnd({ value, start });
+    const end = secretEnd({ value, start, markerAt: found.index, urlStarts, stops, cursor });
     parts.push(value.slice(copied, start), REDACTED);
     copied = end;
-    marker.lastIndex = end;
+    marker.lastIndex = Math.max(end, start);
   }
   return parts.join('') + value.slice(copied);
 }
 
-function secretEnd({ value, start }: { value: string; start: number }): number {
-  let stop = start;
-  while (stop < value.length && !SECRET_STOP.test(value[stop])) {
-    stop++;
+function positions({ value, pattern }: { value: string; pattern: RegExp }): number[] {
+  return Array.from(value.matchAll(pattern), (match) => match.index ?? 0);
+}
+
+function secretEnd({
+  value,
+  start,
+  markerAt,
+  urlStarts,
+  stops,
+  cursor,
+}: {
+  value: string;
+  start: number;
+  markerAt: number;
+  urlStarts: number[];
+  stops: number[];
+  cursor: { url: number; stop: number };
+}): number {
+  while (cursor.url < urlStarts.length && urlStarts[cursor.url] < start) {
+    cursor.url++;
   }
-  const nextUrl = value.slice(start, stop).search(/https?:\/\//i);
-  let end = nextUrl > 0 ? start + nextUrl : stop;
-  while (end > start && SECRET_TRAIL.includes(value[end - 1])) {
+  while (cursor.stop < stops.length && stops[cursor.stop] < start) {
+    cursor.stop++;
+  }
+  let end = cursor.stop < stops.length ? stops[cursor.stop] : value.length;
+  const nextUrl = cursor.url < urlStarts.length ? urlStarts[cursor.url] : value.length;
+  const cutAtUrl = nextUrl < end;
+  if (cutAtUrl) {
+    end = nextUrl;
+  }
+  const ownUrl = cursor.url > 0 && urlStarts[cursor.url - 1] < markerAt ? urlStarts[cursor.url - 1] : -1;
+  const closer = ownUrl > 0 ? URL_CLOSERS[value[ownUrl - 1]] : undefined;
+  if (closer !== undefined) {
+    for (let at = start; at < end; at++) {
+      if (value[at] === closer) {
+        end = at;
+        break;
+      }
+    }
+  }
+  while (end > start && SENTENCE_END.includes(value[end - 1]) && (cutAtUrl || end === value.length || SECRET_STOP.test(value[end]))) {
     end--;
   }
   return end;
@@ -118,7 +155,7 @@ function buildFieldFilter({ actor, host, details }: { actor: unknown; host: unkn
   const hostFilter = parseHostFilter(host);
   const detailPairs = fleetClient.isRecord(details)
     ? Object.entries(details).flatMap(([key, value]) => {
-        const trimmedKey = key.trim().toLowerCase();
+        const trimmedKey = normaliseText(key) ?? '';
         return trimmedKey.length === 0 || isBlank(value) ? [] : [{ key: trimmedKey, values: detailValues({ key: trimmedKey, value }) }];
       })
     : [];
@@ -139,7 +176,7 @@ function matchesFields({ activity, filter }: { activity: FleetActivity; filter: 
     return false;
   }
   return filter.details.every(({ key, values }) => {
-    const detailKey = Object.keys(activity.details).find((candidate) => candidate.toLowerCase() === key);
+    const detailKey = Object.keys(activity.details).find((candidate) => normaliseText(candidate) === key);
     return detailKey !== undefined && values.some((value) => detailMatches({ detail: activity.details[detailKey], value }));
   });
 }
@@ -183,7 +220,7 @@ function normaliseText(value: unknown): string | null {
   const text = value
     .normalize('NFC')
     .replace(/[\uff01-\uff5e]/g, (char) => String.fromCharCode(char.charCodeAt(0) - FULL_WIDTH_OFFSET))
-    .replace(/\u3000/g, ' ')
+    .replace(/\s+/g, ' ')
     .replace(/[\u2018\u2019\u02bc]/g, "'")
     .replace(/[\u201c\u201d]/g, '"')
     .trim()
@@ -307,7 +344,8 @@ const REDACTED = 'REDACTED';
 const NUMBER_TEXT = /^-?\d+(\.\d+)?$/;
 const FULL_WIDTH_OFFSET = 0xfee0;
 const SECRET_STOP = /[&#\s"<>]/;
-const SECRET_TRAIL = ")]}',.;";
+const SENTENCE_END = '.,;:!?';
+const URL_CLOSERS: Record<string, string> = { "'": "'", '(': ')', '[': ']', '{': '}', '`': '`' };
 const HOST_TEXT_KEYS = ['host_display_name', 'host_display_names', 'host_serial', 'host_uuid', 'hostname', 'host_name'];
 
 export type FleetActivity = {

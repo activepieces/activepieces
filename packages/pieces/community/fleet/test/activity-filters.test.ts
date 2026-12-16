@@ -230,14 +230,20 @@ describe('preflight fixes', () => {
   it('keeps the punctuation and the next URL after a redacted secret', () => {
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to (https://h/w?secret=s1), then https://h/w?secret=s2. Done' } })?.details).toEqual({ note: 'set to (https://h/w?secret=REDACTED), then https://h/w?secret=REDACTED. Done' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { urls: "['https://h/w?secret=s1','https://other/x']", list: 'https://a/?secret=s1,https://b/' } })?.details).toEqual({ urls: "['https://h/w?secret=REDACTED','https://other/x']", list: 'https://a/?secret=REDACTED,https://b/' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { a: "['https://h/w?secret=s1','abc']", b: '{https://h/w?secret=s;1}', c: 'see https://h/w?secret=a,b)c now' } })?.details).toEqual({ a: "['https://h/w?secret=REDACTED','abc']", b: '{https://h/w?secret=REDACTED}', c: 'see https://h/w?secret=REDACTED now' });
   });
 
   it('redacts long hostile values in linear time', () => {
-    for (const piece of [')', 'a', ',https://x', '?secret=']) {
+    for (const piece of [')', 'a', ',https://x', '?secret=', '?secret=xhttps://h', "'?secret="]) {
       const started = Date.now();
       fleetActivity.normaliseActivity({ type: 'x', details: { v: 'https://h/w?secret=' + piece.repeat(50000) + 'x' } });
       expect(Date.now() - started).toBeLessThan(2000);
     }
+  });
+
+  it('treats a no-break space as a space and finds a full-width detail key', () => {
+    expect(match({ activity: act({ details: { host_id: 3, host_display_name: 'Anna\u00a0MacBook' } }), host: 'anna  macbook' })).toBe(true);
+    expect(match({ activity: act({ details: { policy_id: 12 } }), details: { '\uff50olicy_id': '\uff11\uff12' } })).toBe(true);
   });
 
   it('does not fold superscripts or circled digits into plain ones', () => {
