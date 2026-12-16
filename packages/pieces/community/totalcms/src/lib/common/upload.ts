@@ -7,16 +7,17 @@ export const totalcmsUpload = {
   save,
 };
 
-function fileProps({ fileLabel = 'File' }: { fileLabel?: string } = {}) {
+function fileProps({ fileLabel = 'File', urlPlaceholder = 'https://example.com/photo.jpg' }: { fileLabel?: string; urlPlaceholder?: string } = {}) {
   return {
     file: Property.File({
       displayName: fileLabel,
-      description: `The ${fileLabel.toLowerCase()} to upload. Leave empty to use ${fileLabel} URL instead.`,
+      description: `The ${fileLabel.toLowerCase()} to upload. Use this or ${fileLabel} URL, not both.`,
       required: false,
     }),
     file_url: Property.ShortText({
       displayName: `${fileLabel} URL`,
-      description: `A public link to the ${fileLabel.toLowerCase()}, ending in its file name with extension (for example https://example.com/photo.jpg). Your Total CMS site downloads it. Use either this or ${fileLabel}.`,
+      description: 'A public link that ends in the file name and extension.',
+      placeholder: urlPlaceholder,
       required: false,
     }),
   };
@@ -26,6 +27,7 @@ function altProp() {
   return Property.ShortText({
     displayName: 'Alt Text',
     description: 'Describes the image for screen readers and search engines.',
+    placeholder: 'A red bicycle against a brick wall',
     required: false,
   });
 }

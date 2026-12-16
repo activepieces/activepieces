@@ -72,8 +72,8 @@ export function profileSearchFilter(searchValue: string): string {
 }
 
 export const profileIdDropdown = Property.Dropdown({
-  displayName: 'Profile Id',
-  description: 'Shows the 100 newest profiles. Type an exact email, an E.164 phone number (starting with +) or a profile ID to find others.',
+  displayName: 'Profile',
+  description: 'Lists the 100 newest. Type an exact email, +phone or profile ID for others.',
   required: true,
   auth: klaviyoAuth,
   refreshers: ['auth'],
@@ -82,8 +82,8 @@ export const profileIdDropdown = Property.Dropdown({
 });
 
 export const allProfileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
-  displayName: 'Profile Ids',
-  description: 'Select one or more of the 100 newest Klaviyo profiles. For other profiles, map their profile IDs from an earlier step.',
+  displayName: 'Profiles',
+  description: 'Lists the 100 newest. For others, map profile IDs from an earlier step.',
   required: true,
   auth: klaviyoAuth,
   refreshers: ['auth'],
@@ -91,8 +91,8 @@ export const allProfileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
 });
 
 export const profileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
-  displayName: 'Profile Ids',
-  description: 'Select one or more of the 100 members most recently added to the chosen list. For other members, map their profile IDs from an earlier step.',
+  displayName: 'Profiles',
+  description: "Lists the list's 100 newest members. For others, map their profile IDs.",
   required: true,
   auth: klaviyoAuth,
   refreshers: ['auth', 'list_id'],
@@ -122,7 +122,7 @@ export const profileIdsMultiSelectDropdown = Property.MultiSelectDropdown({
 });
 
 export const listIdDropdown = Property.Dropdown({
-  displayName: 'List Id',
+  displayName: 'List',
   description: 'Select a list, or type its exact name to search.',
   required: true,
   auth: klaviyoAuth,
@@ -132,10 +132,11 @@ export const listIdDropdown = Property.Dropdown({
 });
 
 export const countryCode = Property.ShortText({
-  displayName: 'Country Code',
-  description:
-    'Enter 2-letter ISO country code. Popular: US, GB, CA, DE, FR, AU, JP, CN, IN, BR',
+  displayName: 'Country',
+  description: '2-letter ISO country code.',
+  placeholder: 'US',
   required: false,
+  width: 'half',
 });
 
 const MAX_DROPDOWN_ITEMS = 1000;
@@ -160,7 +161,7 @@ async function profileOptions({ auth, searchValue, multi }: { auth: KlaviyoAuthV
     });
     return {
       disabled: false,
-      placeholder: search !== undefined ? undefined : multi === true ? (page.has_more ? 'Showing the 100 newest profiles. Map profile IDs for others.' : undefined) : 'Type an exact email to find others',
+      placeholder: search !== undefined ? undefined : multi === true ? (page.has_more ? 'Showing the 100 newest profiles. Map profile IDs for others.' : undefined) : 'Type an exact email, +phone or profile ID to find others',
       options: page.items.map(profileOption),
     };
   } catch (error) {

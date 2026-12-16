@@ -8,10 +8,97 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
+
+- **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false.
+- **Create or Update Lead** sends **Unsubscribe from Emails** only when it is on. Leaving it off no longer subscribes the lead again.
+- **Add/Remove Tag on Company** fails with a clear error when you remove a tag that does not exist, instead of creating it first.
+- **Note Added to Conversation** matches the keyword as a whole word even next to punctuation, so `urgent,` and `urgent.` now match `urgent`, and a keyword with spaces can match.
+
+#### What you need to do
+
+If a flow relied on an unticked switch to close a ticket, resubscribe a lead or clear a yes/no ticket field, turn the switch on or pick No. Steps keep running on the version they were built with until you upgrade them.
+
+#### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
+
+- **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
+- **Custom API Call** now sends the **Organization** you pick as the `orgId` header, as its description always said. It overrides an `orgId` you also typed in **Headers**.
+
+#### What you need to do
+
+- List Tickets steps or branches that check for an empty output: check that `data` is empty instead.
+- Custom API Call steps with both an Organization picked and an `orgId` header typed: keep only the one you want.
+
+#### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
+
+- **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
+- **Find Project** on a Classic connection with **Billable Only** unchecked now returns all projects. Before, it returned only non-billable projects.
+- **Find User** on a Classic connection with **Active Users Only** unchecked now returns all users. Before, the unchecked box was sent to Toggl as `active=false`.
+
+#### What you need to do
+
+- Flows that relied on New Task or New Time Entry firing for every event while a filter was set: clear the project or task filter.
+- Flows that relied on the unchecked box returning only non-billable projects or inactive users: filter the results in a later step.
+
+#### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
+
+**Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
+
+**Update Table Field** used to send empty options when you only renamed a field, which removed every choice of a select field. A rename now keeps the field's current options.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored unticked value, which now shows as **Unchecked** and still unticks the field. Open each **Update Database Record** step and clear any checkbox you do not mean to change.
+- New steps leave a checkbox untouched unless you pick **Checked** or **Unchecked**.
+
+#### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
+
+- **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
+- **Add Subscriber to Group** keeps the groups the subscriber is already in, and **Groups** is now required.
+- **Remove Subscriber from Group** now requires **Group**. Steps without one failed before.
+- **Update Subscriber** keeps the current first and last name when those fields are empty. **Email** is no longer required; it was never sent.
+
+#### What you need to do
+
+- Steps that read the output of Unsubscribe Subscriber: map the fields of the subscriber record instead.
+- Flows that relied on Unsubscribe Subscriber deleting the contact: use Custom API Call with `DELETE /subscribers`.
+- Add Subscriber to Group steps with no groups selected: pick at least one group.
+
+#### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
+
+LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.
+
+#### What you need to do
+
+- If piece sync is off (`AP_PIECES_SYNC_MODE=NONE`) or the instance has no internet access, install `@activepieces/piece-linkedin@0.6.7` before upgrading. Otherwise flows with a LinkedIn step are turned off on their next run and must be re-enabled after you install it.
+- If a **Custom API Call** step sets the `LinkedIn-Version: 202511` header itself, change it to `202611`.
+
 #### Denser.ai — Process Input Text is no longer an AI agent tool
 - **Piece:** `@activepieces/piece-denser-ai` 0.2.0
 - **Change:** **Process input text** is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action instead.
 - **Impact:** Agents that had Process input text as a tool lose it after upgrading; add Ask Chatbot to the agent. Existing flow steps keep their saved inputs, with these differences: vendor errors that Denser.ai returns with HTTP 200 (chatbot or conversation not found, quota exceeded) and a reply that is not a JSON object now fail the step instead of succeeding, so a flow that branched on the returned status code stops at this step; a model value saved with extra spaces is now sent trimmed; a new step no longer picks a model, so it uses the chatbot's own model; the connection's API key and chatbot ID are sent trimmed; empty optional fields are no longer sent; a query that takes longer than 120 seconds now fails with a timeout error; and failed requests show a clearer error message instead of "Unexpected error: …".
+
+#### Tables 0.7.0: values that used to be saved silently or dropped now fail the step
+Create Record(s), Update Record and Find Records now check values against the table's columns before saving or searching. Steps that relied on the old behaviour now fail with a message that says what to fix:
+- **Unknown columns:** a key in Records as JSON, or a saved form or filter value, for a column that no longer exists (or was deleted and recreated) fails instead of being dropped. Re-select the column in the step, or fix the JSON key to match the column name.
+- **Number columns:** blank text, `Infinity`, `NaN`, and hex, binary or octal text such as `0x10` are rejected. Send a plain decimal number.
+- **Find Records number filters:** the filter value is sent as a plain number (`5.50` is sent as `5.5`, `007` as `7`). Cells saved as text with extra zeros by Records as JSON in 0.6.x (for example `5.50`) no longer match an equals filter for that number. Re-save those cells, or filter with greater/less than.
+- **Date columns:** only ISO 8601 dates are accepted (for example `2024-12-31` or `2024-12-31T09:00:00Z`). Dates such as `31/12/2024`, `12/31/2024` or `2024-02-30` are rejected. Format the date as ISO 8601 first.
+- **Single Select columns:** a value that is not one of the column's options is rejected. Use one of the options, or add the option to the column.
+- **Records as JSON:** when the JSON holds at least one object row, a row that is not an object fails; `null` and empty rows are skipped, and nothing is saved when no row has a value.
+- **Delete Record(s):** an empty list of Record IDs now fails instead of reporting success. When none of the IDs exist (for example they were already deleted), the step no longer fails; they are listed under `notFound`, next to `deleted`.
+- **Get Record:** a record that belongs to a different table than the one selected is reported as not found.
+- **Agents and MCP:** leaving out Table no longer falls back to the newest table in any Tables action (Clear Table, Delete Table and Download Table included); the call fails and asks for a table.
+
+#### Google Calendar 0.15.0: deleted events, unreadable calendars, long event lists and guest invitations behave differently
+- **Add Attendees** has a new Send Notifications setting, like Create Event. It defaults to All guests, so Google guests now get an invitation email too (before, Google applied its own default and emailed only guests outside Google Calendar). Set it to External guests only to keep the old emails, or No one to send none.
+- **Import Event** Start and End are plain text now. A date-time with no offset needs the Time Zone field, or the step fails; add an offset (for example `+02:00`) or set Time Zone.
+- **Get Event by ID** (and the agent's Get Event tool) now fails with "Event … was deleted" for a cancelled event instead of returning it as found. Add an error path, or set the step to continue on failure, if your flow handled deleted events from the output.
+- **Find Busy/Free Periods** (and the agent's Find Busy Periods tool) now fails and names each calendar it cannot read, instead of showing that calendar as free. Share the calendar with the connected account, or remove it from the step.
+- **Get Events** now returns every event in the range up to 5,000 events, instead of stopping at 250 (the agent's List Events tool keeps a 250-event limit). It also stops early when the result passes about 10 MB or after about 60 seconds. Whenever it stops early, it sets `truncated: true` and returns the next page token. Flows that loop over the output may now process more items; narrow the date range if needed.
+- **Find Free Time Slots** now treats working hours whose end is earlier than their start (for example 22 to 6) as one window across midnight. Before, those hours were ignored and the whole day could be returned.
+- **Find Free Time Slots** now fails when Working Hours Start and End are the same hour, or when a set value is not a whole hour from 0 to 24. Before, equal working hours were ignored and the whole window was returned.
+- **New Event** and **New Event Matching Search** now also match the search text against the plain text of HTML descriptions, so they can fire for events they missed before.
 
 #### Clockodo 0.3.0: 21 actions are no longer available to AI agents, customer colors and update checkboxes changed
 Create/Get/Update/Delete Customer, Create/Get/Update/Delete Project, Get/Update/Delete Service, Create/Get/Update/Delete User, Get Team, Create/Update Entry, Create/Update Absence and Get Absences are now shown only in the flow builder. AI agents and MCP clients get new AI versions of each (for example the agent's Create Entry tool) that take IDs as text, dates in ISO 8601 and named options instead of dropdowns. Flows keep working unchanged. The piece now calls Clockodo's current API versions (the legacy endpoints were removed on 2026-05-01), and delete actions return `{ success, id }`.

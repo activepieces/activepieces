@@ -16,7 +16,7 @@ export const searchDetailedReport = createAction({
   classification: 'SEARCH',
   displayName: 'Search Detailed Report',
   description:
-    'Search all time entries of a workspace in a date range (detailed report).',
+    'Search every time entry in a workspace over a date range.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -27,48 +27,79 @@ export const searchDetailedReport = createAction({
     workspace_id: togglCommon.workspace_id,
     start_date: Property.ShortText({
       displayName: 'Start Date',
-      description: 'First day of the report (YYYY-MM-DD).',
+      description: 'First day of the report.',
+      placeholder: 'YYYY-MM-DD',
       required: true,
+      width: 'half',
     }),
     end_date: Property.ShortText({
       displayName: 'End Date',
-      description:
-        'Last day of the report (YYYY-MM-DD, inclusive). Leave empty for today.',
+      description: 'Last day, inclusive. Empty: today.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
     project_ids: Property.ShortText({
       displayName: 'Project IDs',
       description: 'Comma-separated project IDs to include.',
+      placeholder: '101, 102',
       required: false,
     }),
     user_ids: Property.ShortText({
       displayName: 'User IDs',
       description: 'Comma-separated user IDs to include.',
+      placeholder: '101, 102',
       required: false,
     }),
     client_ids: Property.ShortText({
       displayName: 'Client IDs',
       description:
         'Comma-separated client IDs to include. Toggl Track (Classic) only.',
+      placeholder: '101, 102',
       required: false,
     }),
     description: Property.ShortText({
       displayName: 'Description Contains',
       description: 'Only entries whose description contains this text.',
+      placeholder: 'meeting',
       required: false,
     }),
     page_size: Property.Number({
       displayName: 'Page Size',
-      description: 'Rows per page (default 50, max 100 on Toggl 2.0).',
+      description:
+        'Rows per page. Default 50; max 100 on Toggl 2.0, 1000 on Classic.',
       required: false,
     }),
     cursor: Property.ShortText({
       displayName: 'Next Page Cursor',
       description:
-        'Pass next_cursor from the last result; empty for the first page.',
+        'next_cursor from the last result. Empty for the first page.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'range',
+      display: 'section',
+      label: 'Date range',
+      icon: 'calendar',
+      props: ['workspace_id', 'start_date', 'end_date'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['project_ids', 'user_ids', 'client_ids', 'description'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page_size', 'cursor'],
+    },
+  ],
   outputSchema: togglOutputSchemas.detailedReport,
   async run(context) {
     const { description, cursor } = context.propsValue;

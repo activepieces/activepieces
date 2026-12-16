@@ -18,16 +18,19 @@ export const saveVideoAction = createAction({
     idempotent: true,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'video', label: 'Video' }),
-    object_id: totalcmsProps.objectIdText({
-      description: 'The ID of the video object. A new ID creates the object.',
-    }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'video', label: 'Video', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'intro-video', width: 'half' }),
     video: Property.ShortText({
       displayName: 'Video URL',
       description: 'The video page link from YouTube, Vimeo, Loom or similar.',
+      placeholder: 'https://youtu.be/abc123XYZ',
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'value', display: 'section', label: 'Value to Save', icon: 'file', props: ['video'] },
+  ],
   outputSchema: totalcmsOutputSchemas.video,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

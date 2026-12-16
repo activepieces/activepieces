@@ -23,30 +23,44 @@ export const listModelsAction = createAction({
       displayName: 'Type',
       required: true,
       defaultValue: 'all',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Speech to text and voices', value: 'all' },
-          { label: 'Speech to text models', value: 'stt' },
-          { label: 'Text to speech voices', value: 'tts' },
+          {
+            label: 'All',
+            value: 'all',
+            icon: 'inbox',
+            description: 'Models + voices',
+          },
+          {
+            label: 'Speech to Text',
+            value: 'stt',
+            icon: 'text',
+            description: 'Transcription',
+          },
+          {
+            label: 'Voices',
+            value: 'tts',
+            icon: 'user',
+            description: 'Text to speech',
+          },
         ],
       },
     }),
     language: Property.ShortText({
       displayName: 'Language',
-      description:
-        'Only list models for this language code, for example en, es or de. "en" also matches en-US and en-GB.',
+      description: 'Only this language code; en also matches en-US and en-GB.',
+      placeholder: 'en',
       required: false,
     }),
     project: {
       ...deepgramProps.project(),
-      description:
-        'Pick a project to also list custom models trained for it. Leave empty for the public catalog.',
+      description: 'Also list custom models trained for this project.',
     },
     includeOutdated: Property.Checkbox({
       displayName: 'Include Older Versions',
-      description:
-        'Also consider models that are no longer the latest version.',
+      description: 'Also list models that are not the latest version.',
       required: false,
       defaultValue: false,
     }),

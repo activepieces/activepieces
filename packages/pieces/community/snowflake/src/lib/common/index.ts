@@ -112,8 +112,8 @@ export const snowflakeCommonProps = {
   database: Property.Dropdown({
     auth: snowflakeAuth,
     displayName: 'Database',
-    description:
-      'Select the Snowflake database to use. Databases are listed under **Data → Databases** in the Snowflake console.',
+    description: "Pick from the databases your connection's role can see.",
+    width: 'half',
     refreshers: [],
     required: true,
     options: async ({ auth }) => {
@@ -128,8 +128,7 @@ export const snowflakeCommonProps = {
   schema: Property.Dropdown({
     auth: snowflakeAuth,
     displayName: 'Schema',
-    description:
-      'Select the schema within the chosen database. Schemas are listed under **Data → Databases → [your database]** in the Snowflake console.',
+    width: 'half',
     refreshers: ['database'],
     required: true,
     options: async ({ auth, database }) => {
@@ -155,7 +154,6 @@ export const snowflakeCommonProps = {
   table: Property.Dropdown({
     auth: snowflakeAuth,
     displayName: 'Table',
-    description: 'Select the table to work with.',
     refreshers: ['database', 'schema'],
     required: true,
     options: async ({ auth, database, schema }) => {
@@ -192,7 +190,8 @@ export const snowflakeCommonProps = {
     auth: snowflakeAuth,
     displayName: 'Warehouse',
     description:
-      'Select the virtual warehouse to use for this operation. Warehouses are listed under **Admin → Warehouses** in the Snowflake console. Leave empty to use the warehouse set in your connection.',
+      "Runs each refresh. Empty: the connection's default, which must be set.",
+    width: 'half',
     refreshers: [],
     required: false,
     options: async ({ auth }) => {

@@ -145,7 +145,7 @@ describe('create_tasks', () => {
 		[{ tasks: Array.from({ length: 21 }, (_, i) => `t${i}`) }, 'at most 20'],
 		[{ tasks: ['x'.repeat(2001)] }, 'at most 2000'],
 		[{ tasks: ['a\nb'] }, 'single line'],
-		[{ tasks: ['a'], position: 'after' }, 'Relative To Task ID is required'],
+		[{ tasks: ['a'], position: 'after' }, 'Reference Task ID is required'],
 	])('refuses %j before any request', async (props, message) => {
 		const seen = stubFetch(() => ({ body: {} }));
 		await expect(run(createTasksAction)({ projectId: 'P1', ...props })).rejects.toThrow(message);

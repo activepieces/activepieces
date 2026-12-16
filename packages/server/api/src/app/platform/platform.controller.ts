@@ -1,6 +1,6 @@
 import { ActivepiecesError, ApId, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { apDayjs } from '@activepieces/server-utils'
-import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PlatformWithoutSensitiveData, PrincipalType, SelfServeTrialState, SERVICE_KEY_SECURITY_OPENAPI, StartedSelfServeTrial, UpdatePlatformRequestBody } from '@activepieces/shared'
+import { ApEdition, AuthenticationResponse, CreatePlatformRequest, FileType, hasActiveSubscription, PLATFORM_PURGE_DELAY_DAYS, PlatformResponse, PlatformRole, PlatformWithoutSensitiveData, PrincipalType, SelfServeTrialState, SERVICE_KEY_SECURITY_OPENAPI, StartedSelfServeTrial, UpdatePlatformRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -110,6 +110,7 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
         const platform = await platformService(req.log).getOneWithPlanAndUsageOrThrow(req.principal.platform.id)
         if (req.principal.type === PrincipalType.USER) {
             const isEmbedded = await userIdentityHelper(req.log).isUserEmbedded(req.principal.id)
+            const user = await userService(req.log).getOneOrFail({ id: req.principal.id })
             const chatEnabled = chatVisibilityHelper.resolveChatEnabledForUser({ platform, isEmbedded })
             return addSelfServeTrialToPlatform({
                 log: req.log,
@@ -119,7 +120,7 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
                     plan: {
                         ...platform.plan,
                         chatEnabled,
-                        ...(isEmbedded ? { licenseKey: null } : {}),
+                        licenseKey: licenseKeyVisibleToUser({ licenseKey: platform.plan.licenseKey, isEmbedded, platformRole: user.platformRole }),
                     },
                 },
             })
@@ -197,6 +198,18 @@ export const platformController: FastifyPluginAsyncZod = async (app) => {
             return res.status(StatusCodes.NO_CONTENT).send()
         })
     }
+}
+
+const REDACTED_LICENSE_KEY = '[redacted]'
+
+function licenseKeyVisibleToUser({ licenseKey, isEmbedded, platformRole }: LicenseKeyVisibleToUserParams): string | null | undefined {
+    if (isEmbedded) {
+        return null
+    }
+    if (platformRole === PlatformRole.ADMIN) {
+        return licenseKey
+    }
+    return isNil(licenseKey) || licenseKey === '' ? null : REDACTED_LICENSE_KEY
 }
 
 async function addSelfServeTrialToPlatform<T extends PlatformWithoutSensitiveData>({ platform, log, includeSelfServeTrial }: AddSelfServeTrialToPlatformParams<T>): Promise<T & { selfServeTrial?: StartedSelfServeTrial }> {
@@ -289,4 +302,10 @@ type AddSelfServeTrialToPlatformParams<T> = {
     platform: T
     log: FastifyBaseLogger
     includeSelfServeTrial: boolean
+}
+
+type LicenseKeyVisibleToUserParams = {
+    licenseKey: string | null | undefined
+    isEmbedded: boolean
+    platformRole: PlatformRole
 }
