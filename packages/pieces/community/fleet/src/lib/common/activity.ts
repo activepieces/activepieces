@@ -210,7 +210,11 @@ function parseHostFilter(value: unknown): HostFilter | null {
   if (idMatch !== null) {
     return { id: Number(idMatch[1]), text, matchName: false };
   }
-  return /^\d+$/.test(text) ? { id: Number(text), text, matchName: false } : { id: null, text, matchName: true };
+  const nameMatch = /^name:\s*(.+)$/.exec(text);
+  if (nameMatch !== null) {
+    return { id: null, text: nameMatch[1], matchName: true };
+  }
+  return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? { id: Number(text), text, matchName: false } : { id: null, text, matchName: true };
 }
 
 function normaliseText(value: unknown): string | null {

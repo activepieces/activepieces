@@ -13,7 +13,7 @@ async function register({ auth, webhookUrl, secret, settleMs = CONFIRM_DELAY_MS 
   if (isTestUrl(webhookUrl)) {
     return { outcome: 'skipped_test' };
   }
-  const config = await readConfig({ auth });
+  const config = await readConfig({ auth, timeoutMs: CONFIG_TIMEOUT_MS });
   if (config.outcome === 'forbidden') {
     throw new Error(NOT_ADMIN_MESSAGE);
   }
@@ -28,7 +28,7 @@ async function register({ auth, webhookUrl, secret, settleMs = CONFIRM_DELAY_MS 
   if (current.length > 0 && !belongsToFlow({ url: current, webhookUrl })) {
     throw new Error(describeTakenUrl({ current, enabled: config.enabled, webhookUrl }));
   }
-  const written = await writeWebhook({ auth, enabled: true, destinationUrl: desired });
+  const written = await writeWebhook({ auth, enabled: true, destinationUrl: desired, timeoutMs: CONFIG_TIMEOUT_MS });
   if (written === 'forbidden') {
     throw new Error(NOT_ADMIN_MESSAGE);
   }
@@ -113,14 +113,14 @@ function describeTakenUrl({ current, enabled, webhookUrl }: { current: string; e
 
 async function tryCatchRead({ auth }: { auth: FleetCredentials }): Promise<ConfigRead | null> {
   try {
-    return await readConfig({ auth });
+    return await readConfig({ auth, timeoutMs: CONFIG_TIMEOUT_MS });
   } catch {
     return null;
   }
 }
 
-async function readConfig({ auth }: { auth: FleetCredentials }): Promise<ConfigRead> {
-  const response = await tryRequest({ auth, method: HttpMethod.GET, body: undefined });
+async function readConfig({ auth, timeoutMs }: { auth: FleetCredentials; timeoutMs?: number }): Promise<ConfigRead> {
+  const response = await tryRequest({ auth, method: HttpMethod.GET, body: undefined, timeoutMs });
   if (response === 'forbidden') {
     return { outcome: 'forbidden' };
   }
@@ -136,18 +136,19 @@ async function readConfig({ auth }: { auth: FleetCredentials }): Promise<ConfigR
   };
 }
 
-async function writeWebhook({ auth, enabled, destinationUrl }: { auth: FleetCredentials; enabled: boolean; destinationUrl: string }): Promise<'ok' | 'forbidden'> {
+async function writeWebhook({ auth, enabled, destinationUrl, timeoutMs }: { auth: FleetCredentials; enabled: boolean; destinationUrl: string; timeoutMs?: number }): Promise<'ok' | 'forbidden'> {
   const response = await tryRequest({
     auth,
+    timeoutMs,
     method: HttpMethod.PATCH,
     body: { webhook_settings: { activities_webhook: { enable_activities_webhook: enabled, destination_url: destinationUrl } } },
   });
   return response === 'forbidden' ? 'forbidden' : 'ok';
 }
 
-async function tryRequest({ auth, method, body }: { auth: FleetCredentials; method: HttpMethod; body: Record<string, unknown> | undefined }): Promise<unknown> {
+async function tryRequest({ auth, method, body, timeoutMs }: { auth: FleetCredentials; method: HttpMethod; body: Record<string, unknown> | undefined; timeoutMs?: number }): Promise<unknown> {
   try {
-    const response = await fleetClient.request<unknown>({ auth, method, path: '/config', body, redactBody: true, timeoutMs: CONFIG_TIMEOUT_MS });
+    const response = await fleetClient.request<unknown>({ auth, method, path: '/config', body, redactBody: true, timeoutMs });
     return response.body;
   } catch (error) {
     if (error instanceof FleetApiError && FORBIDDEN_STATUSES.includes(error.status)) {

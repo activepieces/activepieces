@@ -180,6 +180,13 @@ describe('host typed as digits', () => {
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'mac' } }), host: '12' })).toBe(false);
     expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: 'id:12' })).toBe(false);
   });
+
+  it('name:<digits> matches a host whose name is those digits, never the host with that ID', () => {
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '100234' } }), host: 'name:100234' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '100234' } }), host: 'NAME: 100234' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 100234, host_display_name: 'mac' } }), host: 'name:100234' })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '123456789012345678901' } }), host: '123456789012345678901' })).toBe(true);
+  });
 });
 
 describe('preflight fixes', () => {

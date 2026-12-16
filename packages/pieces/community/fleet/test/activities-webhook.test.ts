@@ -47,11 +47,11 @@ describe('activities webhook auto-registration', () => {
       const pending = fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' }).then(() => {
         settled = true;
       });
-      for (let turn = 0; turn < 1000 && fleet.patches.length === 0; turn++) {
+      for (let turn = 0; turn < 10_000 && (fleet.patches.length === 0 || vi.getTimerCount() === 0); turn++) {
         await new Promise((resolve) => setImmediate(resolve));
       }
-      await new Promise((resolve) => setImmediate(resolve));
       expect(fleet.patches).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(1);
       await vi.advanceTimersByTimeAsync(10_999);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
@@ -200,6 +200,29 @@ describe('instant trigger on/off wiring', () => {
     await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store, settleMs: 0 });
     expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
     expect(await store.get(key)).toBe(registered);
+  });
+
+  it('a changed publish with a token that can no longer edit Fleet leaves the URL and keeps the secret for the new version', async () => {
+    const registered = `${flowUrl}?secret=old`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true, forbidPatch: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(await store.get(key)).toBeNull();
+    expect(await store.get('fleet_activities_webhook_secret')).toBe('old');
+  });
+
+  it('turning the flow off waits the normal 25 s for Fleet, while turn-on calls give up after 5 s', async () => {
+    fakeFleet({ destinationUrl: flowUrl, enabled: true });
+    const spy = vi.mocked(httpClient.sendRequest);
+    await fleetActivitiesWebhook.unregister({ auth, webhookUrl: flowUrl, registeredUrl: flowUrl });
+    expect(spy.mock.calls.length).toBeGreaterThan(0);
+    expect(spy.mock.calls.every(([request]) => request.timeout === 25000)).toBe(true);
+  });
+
+  it('a /config call that times out says how long it waited', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k', settleMs: 0 })).rejects.toThrow('Fleet did not answer within 5 seconds.');
   });
 
   it('swapping the Instant trigger for another trigger and publishing leaves Fleet clear, so another flow can take the webhook', async () => {
