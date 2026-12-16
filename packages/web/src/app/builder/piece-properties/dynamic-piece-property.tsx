@@ -11,7 +11,7 @@ import { useDeepCompareEffectNoCheck } from 'use-deep-compare-effect';
 
 import { useOptionalBuilderStateContext } from '@/app/builder/builder-hooks';
 import { SkeletonList } from '@/components/ui/skeleton';
-import { piecesHooks, formUtils } from '@/features/pieces';
+import { piecesHooks, formUtils, ValueKind } from '@/features/pieces';
 import { authenticationSession } from '@/lib/authentication-session';
 
 import { DynamicPropertiesErrorBoundary } from './dynamic-piece-properties-error-boundary';
@@ -155,7 +155,12 @@ const DynamicPropertiesImplementation = React.memo(
             }
             const defaultValue = formUtils.getDefaultValueForProperties({
               props: response.options,
-              existingInput: lastKnownValue.current ?? {},
+              existingInput: formUtils.removeValuesThatDoNotFit({
+                props: response.options,
+                input: lastKnownValue.current ?? {},
+                propertySettings: props.propertySettings ?? {},
+                checkedKinds: [ValueKind.LIST, ValueKind.OBJECT],
+              }),
               propertySettings: props.propertySettings ?? {},
             });
             setPropertyMap(response.options);

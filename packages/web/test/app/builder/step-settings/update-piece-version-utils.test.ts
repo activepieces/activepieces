@@ -25,9 +25,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   changeVersionUtils,
-  ValueKind,
   VersionChangeIssueReason,
 } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
+import { ValueKind } from '@/features/pieces';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
@@ -417,6 +417,60 @@ describe('applyPieceVersionChange across a minor or major version', () => {
     );
   });
 
+  it('warns that a filled dynamic field may lose inner values, and keeps it', () => {
+    const body = { data: { email: '{{trigger.body.email}}' } };
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: { ...CRM_INPUT, body } }),
+      piece: crmV2WithBody,
+      currentPiece: crmV1WithBody,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(result.issues).toContainEqual({
+      propertyName: 'body',
+      displayName: 'Body',
+      reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+    });
+    expect(updatedStepRequest(applyOperation).settings.input.body).toEqual(
+      body,
+    );
+  });
+
+  it('does not warn about an empty dynamic field', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: { ...CRM_INPUT, body: {} } }),
+      piece: crmV2WithBody,
+      currentPiece: crmV1WithBody,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'body' }),
+    );
+  });
+
+  it('drops an empty value the new field type cannot hold, without listing it', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: { ...CRM_INPUT, metadata: {} } }),
+      piece: crmV2WithListMetadata,
+      currentPiece: crmV1WithObjectMetadata,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.metadata).toEqual(
+      [],
+    );
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'metadata' }),
+    );
+  });
+
   it('marks the step invalid when a required value is cleared', () => {
     changeVersionUtils.applyPieceVersionChange({
       step: createCrmAction({ input: CRM_INPUT }),
@@ -718,6 +772,50 @@ const crmV2WithJsonCompany = createCrmPiece({
   props: {
     email: Property.ShortText({ displayName: 'Email', required: true }),
     company: Property.Json({ displayName: 'Company', required: false }),
+  },
+});
+const crmV1WithBody = createCrmPiece({
+  version: '1.4.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    body: Property.DynamicProperties({
+      displayName: 'Body',
+      required: false,
+      refreshers: [],
+      auth: PieceAuth.None(),
+      props: async () => ({}),
+    }),
+  },
+});
+const crmV2WithBody = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    body: Property.DynamicProperties({
+      displayName: 'Body',
+      required: false,
+      refreshers: [],
+      auth: PieceAuth.None(),
+      props: async () => ({}),
+    }),
+  },
+});
+const crmV1WithObjectMetadata = createCrmPiece({
+  version: '1.4.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    metadata: Property.Object({ displayName: 'Metadata', required: false }),
+  },
+});
+const crmV2WithListMetadata = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    metadata: Property.Array({ displayName: 'Metadata', required: false }),
   },
 });
 const crmV2WithRequiredTags = createCrmPiece({

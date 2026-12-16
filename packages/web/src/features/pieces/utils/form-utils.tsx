@@ -258,6 +258,71 @@ function getDefaultValueForProperties({
   return defaultValues;
 }
 
+function removeValuesThatDoNotFit({
+  props,
+  input,
+  propertySettings,
+  checkedKinds,
+}: {
+  props: PiecePropertyMap | OAuth2Props;
+  input: Record<string, unknown>;
+  propertySettings?: Record<string, PropertySettings>;
+  checkedKinds?: ValueKind[];
+}): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(input).filter(([propertyName, value]) => {
+      const property = props[propertyName];
+      if (isNil(property) || isNil(value)) {
+        return true;
+      }
+      const expectedKind = getExpectedValueKind({
+        property,
+        dynamicInputModeToggled:
+          propertySettings?.[propertyName]?.type ===
+          PropertyExecutionType.DYNAMIC,
+      });
+      if (
+        isNil(expectedKind) ||
+        (!isNil(checkedKinds) && !checkedKinds.includes(expectedKind))
+      ) {
+        return true;
+      }
+      return getValueKind(value) === expectedKind;
+    }),
+  );
+}
+
+function getExpectedValueKind({
+  property,
+  dynamicInputModeToggled,
+}: {
+  property: PieceProperty;
+  dynamicInputModeToggled: boolean;
+}): ValueKind | null {
+  if (property.type === PropertyType.JSON) {
+    return null;
+  }
+  return getValueKind(
+    getDefaultPropertyValue({ property, dynamicInputModeToggled }),
+  );
+}
+
+function getValueKind(value: unknown): ValueKind | null {
+  if (isNil(value)) {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    return ValueKind.LIST;
+  }
+  if (typeof value === 'object') {
+    return ValueKind.OBJECT;
+  }
+  if (typeof value === 'boolean') {
+    return ValueKind.TRUE_OR_FALSE;
+  }
+  return ValueKind.TEXT;
+}
+
 const EXTERNAL_ID_SCHEMA = z
   .string()
   .min(1, {
@@ -672,4 +737,14 @@ export const formUtils = {
   buildConnectionSchema,
   getDefaultPropertyValue,
   parseDynamicValue,
+  removeValuesThatDoNotFit,
+  getExpectedValueKind,
+  getValueKind,
 };
+
+export enum ValueKind {
+  LIST = 'LIST',
+  OBJECT = 'OBJECT',
+  TRUE_OR_FALSE = 'TRUE_OR_FALSE',
+  TEXT = 'TEXT',
+}

@@ -4774,5 +4774,6 @@
   "<b>{name}</b> refreshed": "<b>{name}</b> refreshed",
   "<b>{name}</b> cleared": "<b>{name}</b> cleared",
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
-  "<b>{name}</b> reset": "<b>{name}</b> reset"
+  "<b>{name}</b> reset": "<b>{name}</b> reset",
+  "Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared.": "Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared."
 }
