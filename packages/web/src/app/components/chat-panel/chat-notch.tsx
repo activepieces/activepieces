@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 
 import { Dot } from '@/components/custom/dot';
-import { Shortcut } from '@/components/custom/shortcut';
+import { shortcutTooltip } from '@/components/custom/shortcut';
 import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,10 +74,13 @@ export function ChatNotch({ className }: { className?: string }) {
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="right" className="flex items-center gap-2">
-            {t('Chat')}
-            <Shortcut variant="compact" shortcutKey="J" withCtrl />
-          </TooltipContent>
+          <TooltipContent
+            side="right"
+            {...shortcutTooltip({
+              label: t('Chat'),
+              shortcut: { shortcutKey: 'J', withCtrl: true },
+            })}
+          />
         </Tooltip>
       </TooltipProvider>
     </div>
