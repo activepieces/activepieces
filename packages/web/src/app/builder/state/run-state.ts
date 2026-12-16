@@ -7,6 +7,8 @@ import {
   flowOperations,
   flowStructureUtil,
   FlowVersion,
+  isFailedState,
+  isFlowRunStateTerminal,
   LoopStepOutput,
   SampleDataFileType,
   StepOutput,
@@ -19,9 +21,11 @@ import { StoreApi } from 'zustand';
 
 import { internalErrorToast } from '@/components/ui/sonner';
 import { flowRunUtils } from '@/features/flow-runs';
+import { StepFailure } from '@/features/flow-runs/utils/flow-run-utils';
 
 import { BuilderState } from '../builder-hooks';
 import { defaultAgentOutput, isRunAgent } from '../test-step/agent-test-step';
+import { RightSideBarType } from '../types';
 
 export type UpdateSampleDataParams = {
   stepName: string;
@@ -32,12 +36,19 @@ export type UpdateSampleDataParams = {
 export type RunState = {
   run: FlowRun | null;
   setRun: (run: FlowRun, flowVersion: FlowVersion) => void;
+  showFailure: (params: {
+    failure: StepFailure;
+    steps: Record<string, StepOutput>;
+    fromAutoFocus: boolean;
+  }) => boolean;
   clearRun: (userHasPermissionToEditFlow: boolean) => void;
   loopsIndexes: Record<string, number>;
   setLoopIndex: (params: {
     stepName: string;
     index: number;
     steps: Record<string, StepOutput>;
+    childLoopsIndexes?: Record<string, number>;
+    fromAutoFocus?: boolean;
   }) => void;
   batchesIndexes: Record<string, number>;
   setBatchIndex: (params: { stepName: string; index: number }) => void;
@@ -115,20 +126,32 @@ export const createRunState = (
       initialState.run && initialState.run.steps
         ? flowRunUtils.pinLoopsToIterationsWithFailedStep(initialState.run, {})
         : {},
-    setRun: async (run: FlowRun, flowVersion: FlowVersion) =>
+    setRun: (run: FlowRun, flowVersion: FlowVersion) => {
+      const previous = get();
+      const firstFailureOnFinish =
+        previous.run?.id === run.id &&
+        !previous.userManuallySelectedStepDuringRun &&
+        justSucceeded({ previous: previous.run, next: run })
+          ? flowRunUtils.findFirstIterationFailure(run.steps ?? {})
+          : null;
       set((state) => {
         get().removeAllStepTestsListeners();
         const isNewRun = state.run?.id !== run.id;
         const loopsIndexes = flowRunUtils.pinLoopsToIterationsWithFailedStep(
           run,
-          state.loopsIndexes,
+          isNewRun ? {} : state.loopsIndexes,
           {
             liveFollowPaused:
               !isNewRun && state.userManuallySelectedStepDuringRun,
           },
         );
         return {
-          loopsIndexes,
+          loopsIndexes: firstFailureOnFinish
+            ? {
+                ...loopsIndexes,
+                ...flowRunUtils.findFirstFailureOfEachLoop(run.steps ?? {}),
+              }
+            : loopsIndexes,
           batchesIndexes: isNewRun ? {} : state.batchesIndexes,
           run,
           flowVersion,
@@ -138,7 +161,35 @@ export const createRunState = (
             : state.userManuallySelectedStepDuringRun,
           isStepDataPanelOpen: isNewRun ? true : state.isStepDataPanelOpen,
         };
-      }),
+      });
+      if (firstFailureOnFinish) {
+        get().showFailure({
+          failure: firstFailureOnFinish,
+          steps: run.steps ?? {},
+          fromAutoFocus: true,
+        });
+      }
+    },
+    showFailure: ({ failure, steps, fromAutoFocus }) => {
+      const [outerLoop, ...innerLoops] = Object.entries(failure.loopsIndexes);
+      if (outerLoop) {
+        get().setLoopIndex({
+          stepName: outerLoop[0],
+          index: outerLoop[1],
+          steps,
+          childLoopsIndexes: Object.fromEntries(innerLoops),
+          fromAutoFocus,
+        });
+      }
+      if (
+        fromAutoFocus &&
+        PANELS_THE_USER_OPENED.includes(get().rightSidebar)
+      ) {
+        return false;
+      }
+      get().selectStepByName(failure.stepName, { fromAutoFocus });
+      return true;
+    },
     selectFailedStep: () => {
       const { run, selectStepByName } = get();
       if (isNil(run) || isNil(run.failedStep)) {
@@ -162,7 +213,13 @@ export const createRunState = (
         userManuallySelectedStepDuringRun: false,
         isStepDataPanelOpen: false,
       }),
-    setLoopIndex: ({ stepName, index, steps }) => {
+    setLoopIndex: ({
+      stepName,
+      index,
+      steps,
+      childLoopsIndexes,
+      fromAutoFocus,
+    }) => {
       set((state) => {
         const parentLoop = flowStructureUtil.getStepOrThrow(
           stepName,
@@ -189,8 +246,11 @@ export const createRunState = (
             steps,
           ) as LoopStepOutput | undefined;
 
+          const childLoopIndex = childLoopsIndexes?.[childLoop.name];
           if (isNil(childLoopOutput) || isNil(childLoopOutput.output)) {
             loopsIndexes[childLoop.name] = 0;
+          } else if (!isNil(childLoopIndex)) {
+            loopsIndexes[childLoop.name] = childLoopIndex;
           } else {
             loopsIndexes[childLoop.name] = Math.max(
               Math.min(
@@ -204,7 +264,8 @@ export const createRunState = (
         return {
           loopsIndexes,
           userManuallySelectedStepDuringRun:
-            state.userManuallySelectedStepDuringRun || !isNil(state.run),
+            state.userManuallySelectedStepDuringRun ||
+            (!fromAutoFocus && !isNil(state.run)),
         };
       });
     },
@@ -483,3 +544,29 @@ export const createRunState = (
     },
   };
 };
+
+function justSucceeded({
+  previous,
+  next,
+}: {
+  previous: FlowRun | null;
+  next: FlowRun;
+}): boolean {
+  return (
+    !isNil(previous) &&
+    !isFlowRunStateTerminal({
+      status: previous.status,
+      ignoreInternalError: false,
+    }) &&
+    isFlowRunStateTerminal({
+      status: next.status,
+      ignoreInternalError: false,
+    }) &&
+    !isFailedState(next.status)
+  );
+}
+
+export const PANELS_THE_USER_OPENED: RightSideBarType[] = [
+  RightSideBarType.RUNS,
+  RightSideBarType.VERSIONS,
+];
