@@ -46,6 +46,9 @@ async function unregister({ auth, webhookUrl, registeredUrl }: { auth: FleetCred
   }
   try {
     const config = await readConfig({ auth });
+    if (config.outcome !== 'forbidden' && config.gitopsMode && config.destinationUrl === registeredUrl) {
+      return 'kept_by_gitops';
+    }
     if (config.outcome === 'forbidden' || config.gitopsMode || config.destinationUrl !== registeredUrl) {
       return 'left_in_place';
     }
@@ -165,4 +168,4 @@ export type RegisterResult =
   | { outcome: 'registered' | 'reused'; destinationUrl: string }
   | { outcome: 'skipped_test' };
 
-export type UnregisterResult = 'removed' | 'left_in_place' | 'nothing_to_remove';
+export type UnregisterResult = 'removed' | 'kept_by_gitops' | 'left_in_place' | 'nothing_to_remove';

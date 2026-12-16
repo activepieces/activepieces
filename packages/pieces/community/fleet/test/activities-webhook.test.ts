@@ -222,6 +222,23 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(0);
   });
 
+  it('a changed publish whose old token cannot clear Fleet drops the secret, so a URL left behind no longer starts runs', async () => {
+    const registered = `${flowUrl}?secret=old`;
+    fakeFleet({ destinationUrl: registered, enabled: true, forbidGet: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    expect(store.size()).toBe(0);
+  });
+
+  it('the same Fleet server spelled with its API path keeps the secret', async () => {
+    const registered = `${flowUrl}?secret=k`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'k', fleet_activities_webhook_server: 'https://fleet.example.com' } });
+    await newActivityWebhook.enableWebhook({ auth: { ...auth, serverUrl: 'https://fleet.example.com/api/v1/fleet/' }, webhookUrl: flowUrl, store });
+    expect(await store.get('fleet_activities_webhook_secret')).toBe('k');
+    expect(fleet.patches).toHaveLength(0);
+  });
+
   it('turning the flow off or deleting it still removes the URL', async () => {
     const registered = `${flowUrl}?secret=k`;
     const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
@@ -291,9 +308,9 @@ describe('instant trigger on/off wiring', () => {
   });
 
   it('unregister leaves the URL in place without admin rights or under GitOps', async () => {
-    for (const options of [{ forbidGet: true }, { gitops: true }]) {
+    for (const [options, expected] of [[{ forbidGet: true }, 'left_in_place'], [{ gitops: true }, 'kept_by_gitops']] as const) {
       const fleet = fakeFleet({ destinationUrl: flowUrl, enabled: true, ...options });
-      expect(await fleetActivitiesWebhook.unregister({ auth, webhookUrl: flowUrl, registeredUrl: flowUrl })).toBe('left_in_place');
+      expect(await fleetActivitiesWebhook.unregister({ auth, webhookUrl: flowUrl, registeredUrl: flowUrl })).toBe(expected);
       expect(fleet.patches).toHaveLength(0);
       vi.restoreAllMocks();
     }

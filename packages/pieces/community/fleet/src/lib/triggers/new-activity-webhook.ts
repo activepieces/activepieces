@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { fleetClient } from '../common/client';
 import { createTrigger, MarkdownVariant, Property, Store, TriggerStrategy } from '@activepieces/pieces-framework';
 import { fleetAuth } from '../auth';
 import { ActivityFieldFilter, activityOutputSchema, webhookActivitySampleData, FleetActivity, fleetActivity } from '../common/activity';
@@ -86,18 +87,18 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
   const result = await fleetActivitiesWebhook.unregister({ auth, webhookUrl, registeredUrl });
-  if (result === 'left_in_place') {
+  if (result === 'kept_by_gitops') {
     return;
   }
   await store.delete(REGISTERED_URL_KEY);
-  if (isRepublish === undefined) {
+  if (isRepublish === undefined || result === 'left_in_place') {
     await store.delete(SECRET_KEY);
     await store.delete(SERVER_KEY);
   }
 }
 
 function serverKey(serverUrl: string): string {
-  return serverUrl.trim().replace(/\/+$/, '').toLowerCase();
+  return fleetClient.normaliseServerUrl(serverUrl).toLowerCase();
 }
 
 async function sampleActivities({ auth, filter, fieldFilter = null }: { auth: FleetCredentials; filter: Set<string> | null; fieldFilter?: ActivityFieldFilter | null }): Promise<FleetActivity[]> {
