@@ -54,15 +54,14 @@ function toFilterValue({ field, value }: { field: TableV2Field, value: string | 
         case FieldType.STATIC_DROPDOWN:
             return String(value).trim()
         case FieldType.NUMBER:
-            return castFilterValue({ field, value, typecast: true })
         case FieldType.DATE:
         case FieldType.DATETIME:
-            return castFilterValue({ field, value, typecast: false })
+            return castFilterValue({ field, value })
     }
 }
 
-function castFilterValue({ field, value, typecast }: { field: TableV2Field, value: string | number, typecast: boolean }): string {
-    const result = tableV2Values.parseCellValueForDatabase({ type: field.type, options: [], value, typecast })
+function castFilterValue({ field, value }: { field: TableV2Field, value: string | number }): string {
+    const result = tableV2Values.parseCellValueForDatabase({ type: field.type, options: [], value, typecast: true })
     if (!isNil(result.error)) {
         throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
     }
