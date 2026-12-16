@@ -371,8 +371,8 @@ async function memoryImportNudgeEligible({ platformId, userId }: { platformId: s
     ])
     const memoryIsEmpty = isNil(row?.instructions) && (row?.memories.length ?? 0) === 0
     const neverShown = isNil(row?.importNudgeShownAt)
-    const pastFirstChat = chats.length >= MEMORY_IMPORT_NUDGE_FIRST_CHAT && chats.length <= MEMORY_IMPORT_NUDGE_LAST_CHAT
-    return memoryIsEmpty && neverShown && pastFirstChat
+    const inNudgeWindow = chats.length >= MEMORY_IMPORT_NUDGE_FIRST_CHAT && chats.length <= MEMORY_IMPORT_NUDGE_LAST_CHAT
+    return memoryIsEmpty && neverShown && inNudgeWindow
 }
 
 async function claimMemoryImportNudge({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
