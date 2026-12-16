@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import { PieceAction, PieceTrigger } from '@activepieces/shared';
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
@@ -7,11 +8,14 @@ import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 
 import { useBuilderStateContext } from '../../builder-hooks';
+import { useStepSettingsContext } from '../step-settings-context';
 
 import {
   changeVersionUtils,
   LatestVersionAvailableAlert,
   UpdateOtherStepsCheckbox,
+  useVersionChangePreview,
+  VersionChangeIssuesList,
 } from './update-piece-version-utils';
 
 export const UpgradePieceVersionContent: React.FC<
@@ -27,11 +31,13 @@ export const UpgradePieceVersionContent: React.FC<
   const [serverError, setServerError] = useState<string | undefined>(undefined);
   const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
 
-  const [applyOperation, flowVersion, savePendingEdits] =
+  const { pieceModel } = useStepSettingsContext();
+  const [applyOperation, flowVersion, savePendingEdits, setVersionChangeMarks] =
     useBuilderStateContext((state) => [
       state.applyOperation,
       state.flowVersion,
       state.savePendingEdits,
+      state.setVersionChangeMarks,
     ]);
   const otherSteps = isLatestMinorOrMajor
     ? []
@@ -41,17 +47,35 @@ export const UpgradePieceVersionContent: React.FC<
         targetVersion: latestVersion,
       });
   const otherStepsToUpdate = updateOtherSteps ? otherSteps : [];
+  const { targetPiece, isTargetPieceLoading, issues } = useVersionChangePreview(
+    {
+      step,
+      currentPiece: pieceModel,
+      currentVersion,
+      targetVersion: latestVersion,
+    },
+  );
 
   const { mutate: applyUpgrade, isPending: isUpgradePending } = useMutation({
-    mutationFn: () =>
-      changeVersionUtils.applyPieceVersionChange({
+    mutationFn: async () => {
+      if (isNil(targetPiece)) {
+        throw new Error(t('Could not load this version. Please try again.'));
+      }
+      return changeVersionUtils.applyPieceVersionChange({
         step,
+        piece: targetPiece,
+        currentPiece: pieceModel,
         targetVersion: latestVersion,
         currentVersion,
         applyOperation,
         otherSteps: otherStepsToUpdate,
-      }),
+      });
+    },
     onSuccess: (result) => {
+      setVersionChangeMarks({
+        stepName: step.name,
+        issues: result.issues,
+      });
       changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
       onClose();
     },
@@ -65,6 +89,8 @@ export const UpgradePieceVersionContent: React.FC<
       <LatestVersionAvailableAlert
         isLatestMinorOrMajor={isLatestMinorOrMajor}
       />
+
+      <VersionChangeIssuesList issues={issues} />
 
       <UpdateOtherStepsCheckbox
         steps={otherSteps}
@@ -90,7 +116,7 @@ export const UpgradePieceVersionContent: React.FC<
         </Button>
         <Button
           type="button"
-          loading={isUpgradePending}
+          loading={isUpgradePending || isTargetPieceLoading}
           onClick={() => applyUpgrade()}
         >
           {isLatestMinorOrMajor

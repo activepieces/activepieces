@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { PieceMetadataModel } from '@activepieces/pieces-framework';
+import {
+  PieceAuth,
+  PieceMetadataModel,
+  PiecePropertyMap,
+  Property,
+  TriggerBase,
+} from '@activepieces/pieces-framework';
 import {
   EmptyTrigger,
   FlowAction,
@@ -11,12 +17,17 @@ import {
   FlowVersionState,
   LoopOnItemsAction,
   PieceAction,
+  PieceTrigger,
+  PropertyExecutionType,
 } from '@activepieces/shared';
 import { toast } from 'sonner';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { changeVersionUtils } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
-import { piecesApi } from '@/features/pieces';
+import {
+  changeVersionUtils,
+  ValueKind,
+  VersionChangeIssueReason,
+} from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
@@ -190,20 +201,17 @@ describe('applyPieceVersionChange', () => {
 
   beforeEach(() => {
     applyOperation.mockClear();
-    vi.spyOn(piecesApi, 'get').mockResolvedValue(httpPieceWithSendRequest);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('updates the other steps with one piece fetch and skips a step whose action is missing', async () => {
-    const result = await changeVersionUtils.applyPieceVersionChange({
+  it('updates the other steps and skips a step whose action is missing', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
       step: createPieceAction({
         name: 'http_1',
         pieceName: HTTP,
         pieceVersion: '0.9.1',
       }),
+      piece: httpPieceWithSendRequest,
+      currentPiece: httpPieceWithSendRequest,
       targetVersion: '0.9.4',
       currentVersion: '0.9.1',
       applyOperation,
@@ -222,16 +230,15 @@ describe('applyPieceVersionChange', () => {
       ],
     });
 
-    expect(result).toEqual({ updatedCount: 2, skippedCount: 1 });
-    expect(piecesApi.get).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ updatedCount: 2, skippedCount: 1, issues: [] });
     expect(applyOperation.mock.calls).toEqual([
       [patchUpdateOf('http_1')],
       [patchUpdateOf('http_2')],
     ]);
   });
 
-  it('changes no step when the selected step has no action in the target version', async () => {
-    await expect(
+  it('changes no step when the selected step has no action in the target version', () => {
+    expect(() =>
       changeVersionUtils.applyPieceVersionChange({
         step: createPieceAction({
           name: 'http_1',
@@ -239,6 +246,8 @@ describe('applyPieceVersionChange', () => {
           pieceVersion: '0.9.1',
           actionName: 'removed_action',
         }),
+        piece: httpPieceWithSendRequest,
+        currentPiece: httpPieceWithSendRequest,
         targetVersion: '0.9.4',
         currentVersion: '0.9.1',
         applyOperation,
@@ -250,7 +259,7 @@ describe('applyPieceVersionChange', () => {
           }),
         ],
       }),
-    ).rejects.toThrow();
+    ).toThrow();
     expect(applyOperation).not.toHaveBeenCalled();
   });
 });
@@ -287,6 +296,335 @@ describe('showUpdateResult', () => {
     expect(toast.success).not.toHaveBeenCalled();
   });
 });
+
+describe('applyPieceVersionChange across a minor or major version', () => {
+  const applyOperation = vi.fn<(operation: FlowOperationRequest) => void>();
+
+  beforeEach(() => {
+    applyOperation.mockClear();
+  });
+
+  it('keeps mapped values and the connection, drops removed fields, clears a value that no longer fits and clears the test output', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: CRM_INPUT }),
+      piece: crmV2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(applyOperation.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          type: FlowOperationType.UPDATE_ACTION,
+          request: expect.objectContaining({
+            valid: true,
+            settings: expect.objectContaining({
+              pieceVersion: '2.0.0',
+              input: {
+                auth: CRM_CONNECTION,
+                email: '{{trigger.body.email}}',
+                tags: [],
+                company_name: '',
+              },
+            }),
+          }),
+        }),
+      ],
+      [
+        {
+          type: FlowOperationType.UPDATE_SAMPLE_DATA_INFO,
+          request: { stepName: 'crm', sampleDataSettings: undefined },
+        },
+      ],
+    ]);
+    expect(result.issues).toEqual([
+      {
+        propertyName: 'tags',
+        displayName: 'Tags',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        expectedKind: ValueKind.LIST,
+        previousValue: 'vip',
+      },
+      {
+        propertyName: 'company',
+        displayName: 'Company',
+        reason: VersionChangeIssueReason.REMOVED,
+      },
+    ]);
+  });
+
+  it('keeps a value whose type changed when it still fits', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: CRM_INPUT }),
+      piece: crmV2WithLongTextCompany,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.company).toBe(
+      '{{trigger.body.company}}',
+    );
+    expect(result.issues).toContainEqual({
+      propertyName: 'company',
+      displayName: 'Company',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+  });
+
+  it('keeps a value typed as an expression in a field whose type changed', () => {
+    const step = createCrmAction({ input: CRM_INPUT });
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: {
+        ...step,
+        settings: {
+          ...step.settings,
+          propertySettings: {
+            tags: { type: PropertyExecutionType.DYNAMIC, schema: undefined },
+          },
+        },
+      },
+      piece: crmV2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.tags).toBe('vip');
+    expect(result.issues).toContainEqual({
+      propertyName: 'tags',
+      displayName: 'Tags',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+  });
+
+  it('keeps a text value in a field that became JSON', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: CRM_INPUT }),
+      piece: crmV2WithJsonCompany,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.company).toBe(
+      '{{trigger.body.company}}',
+    );
+  });
+
+  it('marks the step invalid when a required value is cleared', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: CRM_INPUT }),
+      piece: crmV2WithRequiredTags,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    const request = updatedStepRequest(applyOperation);
+    expect(request.settings.input.tags).toEqual([]);
+    expect(request.valid).toBe(false);
+  });
+
+  it('clears the connection when the new version uses another login type', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ input: CRM_INPUT }),
+      piece: crmV2WithOAuth2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    const request = updatedStepRequest(applyOperation);
+    expect(request.valid).toBe(false);
+    expect(request.settings.input).not.toHaveProperty('auth');
+    expect(result.issues[0]).toMatchObject({
+      propertyName: 'auth',
+      reason: VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+    });
+  });
+
+  it('keeps a connection written as an expression even when the login type changes', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({
+        input: { ...CRM_INPUT, auth: '{{step_1.connection}}' },
+      }),
+      piece: crmV2WithOAuth2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.auth).toBe(
+      '{{step_1.connection}}',
+    );
+    expect(result.issues.map((issue) => issue.reason)).not.toContain(
+      VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+    );
+  });
+
+  it('keeps mapped values when going down across a minor version', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({
+        pieceVersion: '2.0.0',
+        input: { auth: CRM_CONNECTION, email: '{{trigger.body.email}}' },
+      }),
+      piece: crmV1,
+      currentPiece: crmV2,
+      targetVersion: '1.4.0',
+      currentVersion: '2.0.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input).toEqual({
+      auth: CRM_CONNECTION,
+      email: '{{trigger.body.email}}',
+      tags: '',
+      company: '',
+    });
+  });
+
+  it('keeps mapped values when a version is not semver', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({ pieceVersion: 'dev', input: CRM_INPUT }),
+      piece: crmV2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: 'dev',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input).toMatchObject({
+      auth: CRM_CONNECTION,
+      email: '{{trigger.body.email}}',
+    });
+  });
+
+  it('keeps mapped values and the connection of a trigger', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmTrigger({ input: CRM_INPUT }),
+      piece: crmV2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(applyOperation.mock.calls[0][0]).toMatchObject({
+      type: FlowOperationType.UPDATE_TRIGGER,
+      request: {
+        valid: true,
+        settings: {
+          pieceVersion: '2.0.0',
+          input: { auth: CRM_CONNECTION, email: '{{trigger.body.email}}' },
+        },
+      },
+    });
+  });
+});
+
+function updatedStepRequest(
+  applyOperation: ReturnType<
+    typeof vi.fn<(operation: FlowOperationRequest) => void>
+  >,
+) {
+  const operation = applyOperation.mock.calls[0][0];
+  if (
+    operation.type !== FlowOperationType.UPDATE_ACTION ||
+    operation.request.type !== FlowActionType.PIECE
+  ) {
+    throw new Error(`expected a piece UPDATE_ACTION, got ${operation.type}`);
+  }
+  return operation.request;
+}
+
+function createCrmAction({
+  pieceVersion = '1.4.0',
+  input,
+}: {
+  pieceVersion?: string;
+  input: Record<string, unknown>;
+}): PieceAction {
+  return {
+    ...createPieceAction({ name: 'crm', pieceName: CRM, pieceVersion }),
+    settings: {
+      pieceName: CRM,
+      pieceVersion,
+      actionName: 'create_contact',
+      input,
+      propertySettings: {},
+      errorHandlingOptions: {},
+    },
+  };
+}
+
+function createCrmTrigger({
+  input,
+}: {
+  input: Record<string, unknown>;
+}): PieceTrigger {
+  return {
+    name: 'trigger',
+    valid: true,
+    displayName: 'New contact',
+    lastUpdatedDate: '2026-01-01T00:00:00.000Z',
+    type: FlowTriggerType.PIECE,
+    settings: {
+      pieceName: CRM,
+      pieceVersion: '1.4.0',
+      triggerName: 'new_contact',
+      input,
+      propertySettings: {},
+    },
+  };
+}
+
+function createCrmPiece({
+  version,
+  auth,
+  props,
+}: {
+  version: string;
+  auth: PieceMetadataModel['auth'];
+  props: PiecePropertyMap;
+}): PieceMetadataModel {
+  return {
+    ...httpPieceWithSendRequest,
+    name: CRM,
+    displayName: 'Acme CRM',
+    version,
+    auth,
+    actions: {
+      create_contact: {
+        name: 'create_contact',
+        displayName: 'Create contact',
+        description: '',
+        props,
+        requireAuth: true,
+      },
+    },
+    triggers: {
+      new_contact: {
+        name: 'new_contact',
+        displayName: 'New contact',
+        description: '',
+        props,
+        requireAuth: true,
+        type: TriggerBase.shape.type.def.entries.POLLING,
+        sampleData: {},
+        testStrategy: TriggerBase.shape.testStrategy.def.entries.TEST_FUNCTION,
+      },
+    },
+  };
+}
 
 function patchUpdateOf(stepName: string) {
   return expect.objectContaining({
@@ -331,4 +669,72 @@ const httpPieceWithSendRequest: PieceMetadataModel = {
   projectUsage: 0,
   pieceType: PieceMetadataModel.shape.pieceType.def.entries.OFFICIAL,
   packageType: PieceMetadataModel.shape.packageType.def.entries.REGISTRY,
+};
+
+const CRM = '@acme/piece-crm';
+const CRM_CONNECTION = "{{connections['acme-key']}}";
+const CRM_INPUT = {
+  auth: CRM_CONNECTION,
+  email: '{{trigger.body.email}}',
+  tags: 'vip',
+  company: '{{trigger.body.company}}',
+};
+const API_KEY_AUTH = PieceAuth.SecretText({
+  displayName: 'API key',
+  required: true,
+});
+const crmV1 = createCrmPiece({
+  version: '1.4.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    tags: Property.ShortText({ displayName: 'Tags', required: false }),
+    company: Property.ShortText({ displayName: 'Company', required: false }),
+  },
+});
+const crmV2 = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    tags: Property.Array({ displayName: 'Tags', required: false }),
+    company_name: Property.ShortText({
+      displayName: 'Company name',
+      required: false,
+    }),
+  },
+});
+const crmV2WithLongTextCompany = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    company: Property.LongText({ displayName: 'Company', required: false }),
+  },
+});
+const crmV2WithJsonCompany = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    company: Property.Json({ displayName: 'Company', required: false }),
+  },
+});
+const crmV2WithRequiredTags = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    tags: Property.Array({ displayName: 'Tags', required: true }),
+  },
+});
+const crmV2WithOAuth2: PieceMetadataModel = {
+  ...crmV2,
+  auth: PieceAuth.OAuth2({
+    displayName: 'Acme',
+    required: true,
+    authUrl: 'https://acme.example/oauth/authorize',
+    tokenUrl: 'https://acme.example/oauth/token',
+    scope: [],
+  }),
 };
