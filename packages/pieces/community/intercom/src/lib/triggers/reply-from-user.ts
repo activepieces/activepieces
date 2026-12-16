@@ -7,8 +7,8 @@ import { conversationEnvelopeSample, recentConversationEnvelopes } from '../comm
 export const replyFromUser = createTrigger({
 	name: 'replyFromUser',
 	classification: 'READ',
-	displayName: 'Reply from a user or lead',
-	description: 'Triggers when a reply is received from a user or lead (not an admin)',
+	displayName: 'Reply from User or Lead',
+	description: 'Triggers when a user or lead replies. Outputs the full notification.',
 	aiMetadata: {
 		description: 'Fires when a user or lead replies to a conversation in Intercom. Does not fire for replies sent by an admin or teammate. Outputs the whole webhook notification (id, topic, created_at); the conversation, with the new parts, is under data.item.',
 	},

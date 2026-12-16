@@ -21,6 +21,15 @@ export const getProject = createAction({
     workspace_id: togglCommon.workspace_id,
     project_id: togglCommon.project_id,
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Project',
+      icon: 'file',
+      props: ['workspace_id', 'project_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.project,
   async run(context) {
     const auth = context.auth;

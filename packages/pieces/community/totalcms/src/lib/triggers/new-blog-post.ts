@@ -17,7 +17,7 @@ export const newBlogPost = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   props: {
-    collection: totalcmsProps.collection({ displayName: 'Blog', description: 'The blog collection to watch.', schemas: ['blog'] }),
+    collection: totalcmsProps.collection({ displayName: 'Blog', description: 'Only collections that use the blog schema.', schemas: ['blog'] }),
     include_drafts: Property.Checkbox({
       displayName: 'Include Drafts',
       description: 'Also trigger for posts saved as drafts.',
@@ -25,6 +25,10 @@ export const newBlogPost = createTrigger({
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Collection to Watch', icon: 'inbox', props: ['collection'] },
+    { key: 'options', display: 'section', label: 'Options', icon: 'sliders', props: ['include_drafts'] },
+  ],
   sampleData: totalcmsSamples.blogPost,
   outputSchema: totalcmsOutputSchemas.blogPost,
   async onEnable(context) {

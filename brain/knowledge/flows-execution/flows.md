@@ -8,7 +8,7 @@ Flows are the core automation primitive: a versioned directed graph of trigger +
 
 ### Entities & services
 - **Flow** — persistent record: status (ENABLED/DISABLED), folderId, publishedVersionId, externalId, operationStatus (NONE/DELETING/ENABLING/DISABLING), ownerId, createdBy (`FlowCreator`: `{type: MCP|AGENT, id}`, null for humans → "AI" badge).
-- **FlowVersion** — immutable-once-LOCKED snapshot of the graph. DRAFT is editable; current schemaVersion is `'27'` (`LATEST_FLOW_SCHEMA_VERSION`). Holds trigger (full graph JSONB), connectionIds, agentIds, notes.
+- **FlowVersion** — immutable-once-LOCKED snapshot of the graph. DRAFT is editable; current schemaVersion is `LATEST_FLOW_SCHEMA_VERSION` (`'29'` as of Dec 2026). Holds trigger (full graph JSONB), connectionIds, agentIds, notes.
 - **Folder** — simple per-project grouping, case-insensitive unique.
 - Core service: `flow.service.ts`; single controller endpoint `POST /v1/flows/:id`.
 

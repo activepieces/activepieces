@@ -8,7 +8,7 @@ function errorPlaceholder({ prefix, error }: { prefix: string; error: unknown })
 	return `${prefix}: ${error instanceof Error ? error.message : String(error)}`;
 }
 
-function buildFieldProp(field: TableField) {
+function buildFieldProp({ field, mode }: { field: TableField; mode: 'create' | 'update' }) {
 	const displayName = field.name || field.id;
 	const required = false;
 	switch (field.type) {
@@ -34,6 +34,18 @@ function buildFieldProp(field: TableField) {
 		case 'RATING':
 			return Property.Number({ displayName, required });
 		case 'CHECKBOX':
+			if (mode === 'update') {
+				return Property.StaticDropdown<boolean>({
+					displayName,
+					required,
+					options: {
+						options: [
+							{ label: 'Checked', value: true },
+							{ label: 'Unchecked', value: false },
+						],
+					},
+				});
+			}
 			return Property.Checkbox({ displayName, required });
 		case 'DATETIME':
 			return Property.DateTime({ displayName, required });
@@ -52,90 +64,143 @@ function buildFieldProp(field: TableField) {
 	}
 }
 
-export const databaseIdDropdown = Property.Dropdown({
-	auth: SoftrAuth,
-	displayName: 'Database ID',
-	description: 'Select the database.',
-	required: true,
-	refreshers: [],
-	options: async ({ auth }) => {
-		if (!auth) {
-			return {
-				disabled: true,
-				options: [],
-				placeholder: 'Please connect your account first',
-			};
-		}
-		try {
-			const databases = await softrClient.request<SoftrListResponse<SoftrDatabase>>({
-				apiKey: auth.secret_text,
-				method: HttpMethod.GET,
-				path: '/databases',
-			});
-			if (databases.data.length === 0) {
+function buildDatabaseDropdown({ width }: { width?: 'half' }) {
+	const isHalf = width === 'half';
+	return Property.Dropdown({
+		auth: SoftrAuth,
+		displayName: 'Database',
+		required: true,
+		width,
+		refreshers: [],
+		options: async ({ auth }) => {
+			if (!auth) {
 				return {
 					disabled: true,
 					options: [],
-					placeholder: 'No databases found in the workspaces this API key can access.',
+					placeholder: 'Connect first.',
 				};
 			}
-			return {
-				disabled: false,
-				options: databases.data.map((database) => ({
-					label: database.name,
-					value: database.id,
-				})),
-			};
-		} catch (error) {
-			return {
-				disabled: true,
-				options: [],
-				placeholder: errorPlaceholder({ prefix: 'Error loading databases', error }),
-			};
-		}
-	},
-});
+			try {
+				const databases = await softrClient.request<SoftrListResponse<SoftrDatabase>>({
+					apiKey: auth.secret_text,
+					method: HttpMethod.GET,
+					path: '/databases',
+				});
+				if (databases.data.length === 0) {
+					return {
+						disabled: true,
+						options: [],
+						placeholder: isHalf ? 'No databases.' : 'No databases found in the workspaces this API key can access.',
+					};
+				}
+				return {
+					disabled: false,
+					options: databases.data.map((database) => ({
+						label: database.name,
+						value: database.id,
+					})),
+				};
+			} catch (error) {
+				return {
+					disabled: true,
+					options: [],
+					placeholder: isHalf ? 'Load failed.' : errorPlaceholder({ prefix: 'Error loading databases', error }),
+				};
+			}
+		},
+	});
+}
 
-export const tableIdDropdown = Property.Dropdown({
-	displayName: 'Table ID',
-	description: 'Select the table.',
-	required: true,
-	refreshers: ['auth', 'databaseId'],
-	auth: SoftrAuth,
-	options: async ({ auth, databaseId }) => {
-		if (!auth || !databaseId) {
-			return {
-				disabled: true,
-				options: [],
-				placeholder: 'Please connect your account and select a database first',
-			};
-		}
-		try {
-			const tables = await softrClient.request<SoftrListResponse<SoftrTable>>({
-				apiKey: auth.secret_text,
-				method: HttpMethod.GET,
-				path: `/databases/${encodeURIComponent(String(databaseId))}/tables`,
-			});
-			return {
-				disabled: false,
-				options: tables.data.map((table) => ({
-					label: table.name,
-					value: table.id,
-				})),
-			};
-		} catch (error) {
-			return {
-				disabled: true,
-				options: [],
-				placeholder: errorPlaceholder({ prefix: 'Error loading tables', error }),
-			};
-		}
-	},
-});
+function buildTableDropdown({ width }: { width?: 'half' }) {
+	const isHalf = width === 'half';
+	return Property.Dropdown({
+		displayName: 'Table',
+		required: true,
+		width,
+		refreshers: ['auth', 'databaseId'],
+		auth: SoftrAuth,
+		options: async ({ auth, databaseId }) => {
+			if (!auth || !databaseId) {
+				return {
+					disabled: true,
+					options: [],
+					placeholder: isHalf ? 'Pick database.' : 'Pick a database.',
+				};
+			}
+			try {
+				const tables = await softrClient.request<SoftrListResponse<SoftrTable>>({
+					apiKey: auth.secret_text,
+					method: HttpMethod.GET,
+					path: `/databases/${encodeURIComponent(String(databaseId))}/tables`,
+				});
+				if (tables.data.length === 0) {
+					return {
+						disabled: true,
+						options: [],
+						placeholder: isHalf ? 'No tables.' : 'No tables in this database.',
+					};
+				}
+				return {
+					disabled: false,
+					options: tables.data.map((table) => ({
+						label: table.name,
+						value: table.id,
+					})),
+				};
+			} catch (error) {
+				return {
+					disabled: true,
+					options: [],
+					placeholder: isHalf ? 'Load failed.' : errorPlaceholder({ prefix: 'Error loading tables', error }),
+				};
+			}
+		},
+	});
+}
+
+function buildTableFieldsProp({ mode }: { mode: 'create' | 'update' }) {
+	return Property.DynamicProperties({
+		displayName: 'Fields',
+		required: true,
+		refreshers: ['auth', 'databaseId', 'tableId'],
+		auth: SoftrAuth,
+		props: async ({ auth, databaseId, tableId }) => {
+			if (!databaseId || !tableId || !auth) {
+				return {};
+			}
+			try {
+				const table = await softrClient.getTable({
+					apiKey: auth.secret_text,
+					databaseId: String(databaseId),
+					tableId: String(tableId),
+				});
+				const dynamicProps: DynamicPropsValue = {};
+				for (const field of table.fields ?? []) {
+					const prop = field.readonly ? null : buildFieldProp({ field, mode });
+					if (prop !== null) {
+						dynamicProps[field.id] = prop;
+					}
+				}
+				return dynamicProps;
+			} catch {
+				return {};
+			}
+		},
+	});
+}
+
+export const databaseIdDropdown = buildDatabaseDropdown({});
+
+export const databaseIdHalfDropdown = buildDatabaseDropdown({ width: 'half' });
+
+export const tableIdDropdown = buildTableDropdown({});
+
+export const tableIdHalfDropdown = buildTableDropdown({ width: 'half' });
 
 export const recordIdField = Property.ShortText({
 	displayName: 'Record ID',
-	description: 'The ID of the record, e.g. from the Find Records action or the New Database Record trigger.',
+	description: 'From Find Records or the New Database Record trigger.',
+	placeholder: 'enzsqklVY6kWpm',
 	required: true,
 });
 
@@ -149,7 +214,7 @@ export const tableFieldIdDropdown = Property.Dropdown({
 			return {
 				disabled: true,
 				options: [],
-				placeholder: 'Please connect your account and select a table first.',
+				placeholder: 'Pick a table first.',
 			};
 		}
 		try {
@@ -175,44 +240,21 @@ export const tableFieldIdDropdown = Property.Dropdown({
 	},
 });
 
-export const tableFields = Property.DynamicProperties({
-	displayName: 'Fields',
-	required: true,
-	refreshers: ['auth', 'databaseId', 'tableId'],
-	auth: SoftrAuth,
-	props: async ({ auth, databaseId, tableId }) => {
-		if (!databaseId || !tableId || !auth) {
-			return {};
-		}
-		try {
-			const table = await softrClient.getTable({
-				apiKey: auth.secret_text,
-				databaseId: String(databaseId),
-				tableId: String(tableId),
-			});
-			const dynamicProps: DynamicPropsValue = {};
-			for (const field of table.fields ?? []) {
-				const prop = field.readonly ? null : buildFieldProp(field);
-				if (prop !== null) {
-					dynamicProps[field.id] = prop;
-				}
-			}
-			return dynamicProps;
-		} catch {
-			return {};
-		}
-	},
-});
+export const tableFields = buildTableFieldsProp({ mode: 'create' });
+
+export const tableFieldsForUpdate = buildTableFieldsProp({ mode: 'update' });
 
 export const appDomainField = Property.ShortText({
-	displayName: 'Softr Domain',
-	description: 'The domain or subdomain of the published Softr app, e.g. myapp.softr.app or portal.example.com.',
+	displayName: 'App Domain',
+	description: "Your published app's Softr or custom domain.",
+	placeholder: 'myapp.softr.app',
 	required: true,
 });
 
 export const appUserEmailField = Property.ShortText({
 	displayName: 'User Email',
-	description: 'The email address of the app user.',
+	description: 'Email the user signs in with.',
+	placeholder: 'jane@example.com',
 	required: true,
 });
 
