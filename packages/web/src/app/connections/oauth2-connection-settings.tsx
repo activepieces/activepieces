@@ -68,9 +68,8 @@ function OAuth2ConnectionSettings({
   // so the fields that would carry them stay hidden until that fails.
   const useDiscovery = !isNil(authProperty.discovery) && !discoveryFailed;
 
-  const isClientIdValid = isNil(
-    form.formState.errors.request?.value?.client_id,
-  );
+  const isClientIdValid =
+    useDiscovery || isNil(form.formState.errors.request?.value?.client_id);
   const isClientSecretValid =
     oauth2App.oauth2Type !== AppConnectionType.OAUTH2 ||
     useDiscovery ||
