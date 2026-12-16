@@ -362,6 +362,9 @@
       "@activepieces/piece-connections": [
         "packages/pieces/core/connections/src/index.ts"
       ],
+      "@activepieces/piece-conqueror": [
+        "packages/pieces/community/conqueror/src/index.ts"
+      ],
       "@activepieces/piece-constant-contact": [
         "packages/pieces/community/constant-contact/src/index.ts"
       ],
