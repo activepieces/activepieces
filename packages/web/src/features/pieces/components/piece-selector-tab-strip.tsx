@@ -271,15 +271,22 @@ const TabButton = ({
     data-testid="piece-selector-tab"
     onClick={onClick}
     className={cn(
-      'flex h-full items-center gap-1.5 rounded-lg px-2.5 text-sm text-gray-11 focus-visible:ring-2 focus-visible:ring-gray-8/50 focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0',
+      'group flex h-full items-center gap-1.5 rounded-lg px-2.5 text-sm text-gray-11 focus-visible:ring-2 focus-visible:ring-gray-8/50 focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0',
       active && 'font-medium text-gray-12',
       tab.hidden && 'text-gray-11',
     )}
   >
-    {dragProps && (
-      <GripVerticalIcon aria-hidden="true" className="-mx-1 text-gray-8" />
+    {dragProps ? (
+      <>
+        <span className="contents group-hover:hidden">{tab.icon}</span>
+        <GripVerticalIcon
+          aria-hidden="true"
+          className="hidden text-gray-9 group-hover:block"
+        />
+      </>
+    ) : (
+      tab.icon
     )}
-    {tab.icon}
     <span className="max-w-40 truncate">{tab.name}</span>
     {tab.hidden && (
       <EyeOffIcon role="img" aria-label={t('Hidden from builders')} />
