@@ -104,6 +104,7 @@ export type WorkerToApiContract = {
     resolveAiProvider(input: ResolveAiProviderRequest): Promise<ResolveAiProviderResponse>
     resolveAiModelCandidates(input: ResolveAiModelCandidatesRequest): Promise<ResolveAiModelCandidatesResponse>
     reportAiKeyOutcome(input: ReportAiKeyOutcomeRequest): Promise<void>
+    resolveWebSearchTool(input: ResolveWebSearchToolRequest): Promise<ResolveWebSearchToolResponse>
     resolveEventDestinationHeaders(input: ResolveEventDestinationHeadersRequest): Promise<ResolveEventDestinationHeadersResponse>
     saveFlowStepFile(input: SaveFlowStepFileRequest): Promise<SaveFlowStepFileResponse>
     readFlowStepFile(input: ReadFlowStepFileRequest): Promise<ReadFlowStepFileResponse>
@@ -507,6 +508,17 @@ export type ResolveAiProviderRequest = {
 export type ResolveAiProviderResponse = AiProviderCredentials & {
     providerConfigId: string
 }
+
+export type ResolveWebSearchToolRequest = {
+    platformId: string
+    provider: string
+}
+
+export type ResolveWebSearchToolResponse = {
+    provider: string
+    apiKey?: string
+    config?: Record<string, unknown>
+} | null
 
 export type ResolveAiModelCandidatesRequest = {
     projectId: string

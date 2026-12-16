@@ -12,6 +12,7 @@ import { aiExecution } from './ai-execution'
 import { aiModelCandidates } from './ai-model-candidates'
 import { aiModelResolution } from './ai-model-resolution'
 import { aiProviderService } from './ai-provider-service'
+import { aiToolSources } from './ai-tool-sources'
 import { aiCallContext } from './usage/ai-call-context'
 
 export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
@@ -32,6 +33,7 @@ export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
         const log = request.log.child({ flowRun: { id: body.flowRunId }, requestId })
         const execution = aiExecution(log)
         const model = await pickModel({ body, platformId: platform.id, projectId, log })
+        const webSearch = await stepWebSearch({ webSearch: body.webSearch, platformId: platform.id, projectId, log })
         const callContext = await aiCallContext.forFlowRun({ flowRunId: body.flowRunId, projectId })
         const answerInThisRequest = isNil(body.waitpointId)
         const timeoutMs = system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS) * 1000
@@ -40,6 +42,7 @@ export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
         await execution.enqueue(aiJobFor({
             body,
             model,
+            webSearch,
             requestId,
             projectId,
             platformId: platform.id,
@@ -90,9 +93,31 @@ async function pickModel({ body, platformId, projectId, log }: {
     return { provider: body.provider, providerConfigId: body.providerConfigId, modelId }
 }
 
-function aiJobFor({ body, model, requestId, projectId, platformId, webserverId, callContext }: {
+async function stepWebSearch({ webSearch, platformId, projectId, log }: {
+    webSearch: AiStepWebSearch | undefined
+    platformId: string
+    projectId: string
+    log: FastifyBaseLogger
+}): Promise<AiStepWebSearch | undefined> {
+    if (isNil(webSearch)) {
+        return undefined
+    }
+    const asked = {
+        enabled: webSearch.enabled,
+        ...spreadIfDefined('options', webSearch.options),
+        ...spreadIfDefined('searchWith', webSearch.searchWith),
+    }
+    if (!webSearch.enabled) {
+        return asked
+    }
+    const { source, note } = await aiToolSources(log).forStepSearch({ platformId, projectId, searchWith: webSearch.searchWith })
+    return { ...asked, ...spreadIfDefined('source', source), ...spreadIfDefined('note', note) }
+}
+
+function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, webserverId, callContext }: {
     body: z.infer<typeof ExecuteAiRequest>
     model: PickedModel
+    webSearch: AiStepWebSearch | undefined
     requestId: string
     projectId: string
     platformId: string
@@ -116,7 +141,7 @@ function aiJobFor({ body, model, requestId, projectId, platformId, webserverId, 
         providerConfigId: model.providerConfigId,
         maxOutputTokens: body.maxOutputTokens,
         temperature: body.temperature,
-        webSearch: body.webSearch,
+        webSearch,
         callContext,
     } as const
 

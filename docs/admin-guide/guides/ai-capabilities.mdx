@@ -11,7 +11,7 @@ icon: "bicep"
 Go to **Platform admin** → **AI Center** → **Providers**. **Defaults** is the first section on the page.
 
 <Note>
-  The Web search, Images, Web scraping and Embeddings rows are available on Cloud and self-hosted Enterprise. Community Edition shows only the Chat row.
+  The Images, Web scraping and Embeddings rows are available on Cloud and self-hosted Enterprise. Community Edition shows the Chat and Web search rows.
 </Note>
 
 ## The jobs
@@ -59,6 +59,19 @@ On a LiteLLM or OpenAI-compatible key, an embedding model is one with the type *
 <Note>
   Changing the Embeddings key or model re-indexes the files already in knowledge bases in the background. While a file is re-indexing, agents search only the parts that already use the new model, and the file shows **Updating index**. Re-indexing calls the new model, so it's billed like an upload.
 </Note>
+
+## Search in Ask AI steps
+
+When **Web Search** is on in an Ask AI step, builders pick where the search runs under **Search With**:
+
+- **Platform default**: the source on the **Web search** row. New steps start here.
+- **Tavily** or **SearXNG**: any search service you saved, even when it isn't the default.
+- **<key> search**: an AI provider key with built-in web search that serves the step's project. The search runs on that key's fast model.
+- **Model's own search**: the step's own model searches, as before. It only works when that model's provider has built-in web search.
+
+So a step on a model with no web search, like Mistral, can still search through Tavily or SearXNG. Steps saved before this option keep using the model's own search.
+
+If the picked source is removed later, the step uses the platform default. With **Include Sources** on, the step output says so in `searchNote`.
 
 ## Use your own SearXNG
 
