@@ -1,10 +1,12 @@
-import { isNil } from '@activepieces/core-utils';
+import { connectionTemplate, isNil, omit } from '@activepieces/core-utils';
 import {
   OAuth2Props,
   PieceMetadataModel,
   PiecePropertyMap,
+  PropertyType,
 } from '@activepieces/pieces-framework';
 import {
+  AUTHENTICATION_PROPERTY_NAME,
   FlowActionType,
   FlowOperationRequest,
   FlowOperationType,
@@ -15,6 +17,7 @@ import {
   PieceAction,
   PieceAudienceFilter,
   PieceTrigger,
+  PropertyExecutionType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { AlertTriangle, ArrowUp, Info } from 'lucide-react';
@@ -23,7 +26,7 @@ import { toast } from 'sonner';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
-import { formUtils, pieceSelectorUtils, piecesApi } from '@/features/pieces';
+import { formUtils, pieceSelectorUtils, piecesHooks } from '@/features/pieces';
 
 function getVersionChangeType({
   currentVersion,
@@ -79,19 +82,95 @@ function getInputAfterVersionChange({
   props: PiecePropertyMap | OAuth2Props;
   currentInput: Record<string, unknown>;
 }): Record<string, unknown> {
-  if (versionChangeType === VersionChangeType.MINOR_OR_MAJOR) {
-    return formUtils.getDefaultValueForProperties({
-      props: { ...props },
-      existingInput: {},
-    });
+  if (versionChangeType === VersionChangeType.PATCH_UPGRADE) {
+    return currentInput;
   }
-  if (versionChangeType === VersionChangeType.PATCH_DOWNGRADE) {
-    return formUtils.getDefaultValueForProperties({
-      props: { ...props },
-      existingInput: currentInput,
+  return formUtils.getDefaultValueForProperties({
+    props: { ...props },
+    existingInput: currentInput,
+  });
+}
+
+function getVersionChangeIssues({
+  step,
+  currentPiece,
+  targetPiece,
+}: {
+  step: PieceAction | PieceTrigger;
+  currentPiece: PieceMetadataModel;
+  targetPiece: PieceMetadataModel;
+}): VersionChangeIssue[] {
+  const input = step.settings.input;
+  const currentProps =
+    getActionOrTriggerDef({ piece: currentPiece, step })?.props ?? {};
+  const targetProps =
+    getActionOrTriggerDef({ piece: targetPiece, step })?.props ?? {};
+  const connectionIssues: VersionChangeIssue[] =
+    connectionTemplate.isTemplate(input[AUTHENTICATION_PROPERTY_NAME]) &&
+    !acceptsSameLoginType({
+      currentAuth: currentPiece.auth,
+      targetAuth: targetPiece.auth,
+    })
+      ? [
+          {
+            propertyName: AUTHENTICATION_PROPERTY_NAME,
+            displayName: t('Connection'),
+            reason: VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+          },
+        ]
+      : [];
+  const fieldIssues = Object.entries(currentProps)
+    .filter(
+      ([name]) =>
+        name !== AUTHENTICATION_PROPERTY_NAME && hasValue(input[name]),
+    )
+    .flatMap(([name, property]): VersionChangeIssue[] => {
+      const targetProperty = targetProps[name];
+      if (isNil(targetProperty)) {
+        return [
+          {
+            propertyName: name,
+            displayName: property.displayName,
+            reason: VersionChangeIssueReason.REMOVED,
+          },
+        ];
+      }
+      if (targetProperty.type === property.type) {
+        return [];
+      }
+      const expectedKind =
+        targetProperty.type === PropertyType.JSON
+          ? null
+          : getValueKind(
+              formUtils.getDefaultPropertyValue({
+                property: targetProperty,
+                dynamicInputModeToggled:
+                  step.settings.propertySettings?.[name]?.type ===
+                  PropertyExecutionType.DYNAMIC,
+              }),
+            );
+      const value = input[name];
+      if (isNil(expectedKind) || getValueKind(value) === expectedKind) {
+        return [
+          {
+            propertyName: name,
+            displayName: targetProperty.displayName,
+            reason: VersionChangeIssueReason.TYPE_CHANGED,
+          },
+        ];
+      }
+      return [
+        {
+          propertyName: name,
+          displayName: targetProperty.displayName,
+          reason: VersionChangeIssueReason.VALUE_CLEARED,
+          expectedKind,
+          previousValue:
+            typeof value === 'string' ? value : JSON.stringify(value),
+        },
+      ];
     });
-  }
-  return currentInput;
+  return [...connectionIssues, ...fieldIssues];
 }
 
 function getLatestVersion({
@@ -177,7 +256,9 @@ export function LatestVersionAvailableAlert({
       </AlertTitle>
       <AlertDescription>
         {isLatestMinorOrMajor
-          ? t('MajorUpgradeNote')
+          ? t(
+              'Settings will carry over where they still fit. Retest the step as the output may have changed.',
+            )
           : t(
               'Settings will carry over. Retest the step as the output may have changed.',
             )}
@@ -190,8 +271,63 @@ export function MinorOrMajorSelectionAlert() {
   return (
     <Alert variant="warning">
       <AlertTriangle className="size-4" />
-      <AlertDescription>{t('MajorUpgradeNote')}</AlertDescription>
+      <AlertDescription>
+        {t(
+          'Settings will carry over where they still fit. Retest the step as the output may have changed.',
+        )}
+      </AlertDescription>
     </Alert>
+  );
+}
+
+export function useVersionChangePreview({
+  step,
+  currentPiece,
+  currentVersion,
+  targetVersion,
+}: {
+  step: PieceAction | PieceTrigger;
+  currentPiece: PieceMetadataModel | undefined;
+  currentVersion: string;
+  targetVersion: string;
+}) {
+  const { pieceModel: targetPiece, isLoading } = piecesHooks.usePiece({
+    name: step.settings.pieceName,
+    version: targetVersion,
+    audience: PieceAudienceFilter.ALL,
+    enabled: targetVersion !== currentVersion,
+  });
+  const isMinorOrMajor =
+    getVersionChangeType({ currentVersion, selectedVersion: targetVersion }) ===
+    VersionChangeType.MINOR_OR_MAJOR;
+  const issues =
+    isMinorOrMajor && !isNil(targetPiece) && !isNil(currentPiece)
+      ? getVersionChangeIssues({ step, currentPiece, targetPiece })
+      : [];
+  return { targetPiece, isTargetPieceLoading: isLoading, issues };
+}
+
+export function VersionChangeIssuesList({
+  issues,
+}: VersionChangeIssuesListProps) {
+  if (issues.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md border p-3 text-sm">
+      <span className="font-medium">{t('Check these fields')}</span>
+      <ul className="flex flex-col gap-1">
+        {issues.map((issue) => (
+          <li key={issue.propertyName}>
+            <span className="font-medium">{issue.displayName}</span>
+            {': '}
+            <span className="text-gray-11">
+              {getVersionChangeIssueMessage(issue)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -252,25 +388,23 @@ export function PatchDowngradeInfoAlert() {
   );
 }
 
-async function applyPieceVersionChange({
+function applyPieceVersionChange({
   step,
+  piece,
+  currentPiece,
   targetVersion,
   currentVersion,
   applyOperation,
   otherSteps = [],
 }: {
   step: PieceAction | PieceTrigger;
+  piece: PieceMetadataModel;
+  currentPiece: PieceMetadataModel | undefined;
   targetVersion: string;
   currentVersion: string;
   applyOperation: (operation: FlowOperationRequest) => void;
   otherSteps?: (PieceAction | PieceTrigger)[];
-}): Promise<UpdateResult> {
-  const piece = await piecesApi.get({
-    name: step.settings.pieceName,
-    version: targetVersion,
-    audience: PieceAudienceFilter.ALL,
-  });
-
+}): UpdateResult {
   if (isNil(getActionOrTriggerDef({ piece, step }))) {
     throw new Error(
       t(
@@ -282,6 +416,12 @@ async function applyPieceVersionChange({
   const updatableOtherSteps = otherSteps.filter(
     (other) => !isNil(getActionOrTriggerDef({ piece, step: other })),
   );
+  const issues =
+    !isNil(currentPiece) &&
+    getVersionChangeType({ currentVersion, selectedVersion: targetVersion }) ===
+      VersionChangeType.MINOR_OR_MAJOR
+      ? getVersionChangeIssues({ step, currentPiece, targetPiece: piece })
+      : [];
 
   applyStepVersionChange({
     step,
@@ -289,6 +429,13 @@ async function applyPieceVersionChange({
     targetVersion,
     currentVersion,
     applyOperation,
+    inputsToClear: issues
+      .filter(
+        (issue) =>
+          issue.reason === VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED ||
+          issue.reason === VersionChangeIssueReason.VALUE_CLEARED,
+      )
+      .map((issue) => issue.propertyName),
   });
   updatableOtherSteps.forEach((other) =>
     applyStepVersionChange({
@@ -299,12 +446,14 @@ async function applyPieceVersionChange({
         other.settings.pieceVersion,
       ),
       applyOperation,
+      inputsToClear: [],
     }),
   );
 
   return {
     updatedCount: 1 + updatableOtherSteps.length,
     skippedCount: otherSteps.length - updatableOtherSteps.length,
+    issues,
   };
 }
 
@@ -314,12 +463,14 @@ function applyStepVersionChange({
   targetVersion,
   currentVersion,
   applyOperation,
+  inputsToClear,
 }: {
   step: PieceAction | PieceTrigger;
   piece: PieceMetadataModel;
   targetVersion: string;
   currentVersion: string;
   applyOperation: (operation: FlowOperationRequest) => void;
+  inputsToClear: string[];
 }) {
   const actionOrTriggerDef = getActionOrTriggerDef({ piece, step });
   if (isNil(actionOrTriggerDef)) {
@@ -333,7 +484,7 @@ function applyStepVersionChange({
   const input = getInputAfterVersionChange({
     versionChangeType: changeType,
     props: actionOrTriggerDef.props,
-    currentInput: step.settings.input,
+    currentInput: omit(step.settings.input, inputsToClear),
   });
 
   const valid = pieceSelectorUtils.isPieceStepInputValid({
@@ -412,9 +563,94 @@ function isPatchUpgrade({
   );
 }
 
+function getVersionChangeIssueMessage(issue: VersionChangeIssue) {
+  switch (issue.reason) {
+    case VersionChangeIssueReason.REMOVED:
+      return t('Not in this version. Its value will be removed.');
+    case VersionChangeIssueReason.TYPE_CHANGED:
+      return t(
+        'Changed type in this version. Check that its value still fits.',
+      );
+    case VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED:
+      return t(
+        'This version uses a different login type. Pick a new connection.',
+      );
+    case VersionChangeIssueReason.VALUE_CLEARED:
+      return t(
+        'This version expects {expected}. Its old value does not fit and is cleared: {value}',
+        {
+          expected: getValueKindLabel(issue.expectedKind),
+          value: issue.previousValue,
+        },
+      );
+  }
+}
+
+function getValueKind(value: unknown): ValueKind | null {
+  if (isNil(value)) {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    return ValueKind.LIST;
+  }
+  if (typeof value === 'object') {
+    return ValueKind.OBJECT;
+  }
+  if (typeof value === 'boolean') {
+    return ValueKind.TRUE_OR_FALSE;
+  }
+  return ValueKind.TEXT;
+}
+
+function getValueKindLabel(kind: ValueKind) {
+  switch (kind) {
+    case ValueKind.LIST:
+      return t('a list');
+    case ValueKind.OBJECT:
+      return t('an object');
+    case ValueKind.TRUE_OR_FALSE:
+      return t('true or false');
+    case ValueKind.TEXT:
+      return t('text');
+  }
+}
+
+function acceptsSameLoginType({
+  currentAuth,
+  targetAuth,
+}: {
+  currentAuth: PieceMetadataModel['auth'];
+  targetAuth: PieceMetadataModel['auth'];
+}): boolean {
+  const targetTypes = getLoginTypes(targetAuth);
+  return getLoginTypes(currentAuth).some((type) => targetTypes.includes(type));
+}
+
+function getLoginTypes(auth: PieceMetadataModel['auth']): PropertyType[] {
+  if (isNil(auth)) {
+    return [];
+  }
+  return (Array.isArray(auth) ? auth : [auth]).map((property) => property.type);
+}
+
+function hasValue(value: unknown): boolean {
+  if (value === null || value === undefined || value === '') {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (typeof value === 'object') {
+    return Object.keys(value).length > 0;
+  }
+  return true;
+}
+
 export const changeVersionUtils = {
   getVersionChangeType,
   getInputAfterVersionChange,
+  getVersionChangeIssues,
+  getVersionChangeIssueMessage,
   getLatestMinorOrMajorUpgrade,
   getLatestVersion,
   getOtherStepsToUpdate,
@@ -428,8 +664,43 @@ export enum VersionChangeType {
   PATCH_UPGRADE = 'PATCH_UPGRADE',
 }
 
+export enum VersionChangeIssueReason {
+  REMOVED = 'REMOVED',
+  TYPE_CHANGED = 'TYPE_CHANGED',
+  VALUE_CLEARED = 'VALUE_CLEARED',
+  CONNECTION_NOT_ACCEPTED = 'CONNECTION_NOT_ACCEPTED',
+}
+
+export type VersionChangeIssue =
+  | {
+      propertyName: string;
+      displayName: string;
+      reason:
+        | VersionChangeIssueReason.REMOVED
+        | VersionChangeIssueReason.TYPE_CHANGED
+        | VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED;
+    }
+  | {
+      propertyName: string;
+      displayName: string;
+      reason: VersionChangeIssueReason.VALUE_CLEARED;
+      expectedKind: ValueKind;
+      previousValue: string;
+    };
+
+export enum ValueKind {
+  LIST = 'LIST',
+  OBJECT = 'OBJECT',
+  TRUE_OR_FALSE = 'TRUE_OR_FALSE',
+  TEXT = 'TEXT',
+}
+
 type LatestVersionAvailableAlertProps = {
   isLatestMinorOrMajor: boolean;
+};
+
+type VersionChangeIssuesListProps = {
+  issues: VersionChangeIssue[];
 };
 
 type UpdateOtherStepsCheckboxProps = {
@@ -441,8 +712,12 @@ type UpdateOtherStepsCheckboxProps = {
 type UpdateResult = {
   updatedCount: number;
   skippedCount: number;
+  issues: VersionChangeIssue[];
 };
 
-type ShowUpdateResultParams = UpdateResult & {
+type ShowUpdateResultParams = Pick<
+  UpdateResult,
+  'updatedCount' | 'skippedCount'
+> & {
   savePendingEdits: () => Promise<void>;
 };

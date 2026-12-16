@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Changing a step's piece version across a minor or major version keeps its settings
+
+Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
+
+#### What you need to do
+
+- Nothing for existing flows: their steps keep the version they're on.
+- After changing a step's version, check the fields the dialog lists, fill in any that were cleared, and retest the step.
+
 #### Vapi 0.2.0: three actions are no longer AI agent tools
 
 **Create Call**, **Get Call** and **Update Assistant** are now shown only in the flow builder. AI agents and MCP clients get **Place Call**, **Get Call Result** and **Update Assistant Settings** instead. Existing flow steps keep working unchanged.
@@ -70,7 +79,7 @@ When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carri
 
 #### What you need to do
 
-- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating resets the trigger's settings and clears its sample data: choose the authentication type again, enter the credential, send a new test request, and publish.
+- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating keeps the trigger's settings and clears its sample data: check the authentication type and credential, send a new test request, and publish.
 - Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive an empty value. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
 - Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it. Updating the trigger does not remove it from earlier runs or earlier flow versions.
 

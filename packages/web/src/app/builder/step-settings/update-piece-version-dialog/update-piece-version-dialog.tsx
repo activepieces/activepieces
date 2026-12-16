@@ -1,3 +1,4 @@
+import { isNil } from '@activepieces/core-utils';
 import { formErrors, PieceAction, PieceTrigger } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -33,6 +34,8 @@ import {
   PatchDowngradeInfoAlert,
   PatchUpgradeInfoAlert,
   UpdateOtherStepsCheckbox,
+  useVersionChangePreview,
+  VersionChangeIssuesList,
   VersionChangeType,
 } from './update-piece-version-utils';
 import { UpgradePieceVersionContent } from './upgrade-piece-version-dialog';
@@ -161,11 +164,13 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
   const pieceName = step.settings.pieceName;
 
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
-  const [applyOperation, flowVersion, savePendingEdits] =
+  const { pieceModel } = useStepSettingsContext();
+  const [applyOperation, flowVersion, savePendingEdits, setVersionChangeMarks] =
     useBuilderStateContext((state) => [
       state.applyOperation,
       state.flowVersion,
       state.savePendingEdits,
+      state.setVersionChangeMarks,
     ]);
   const [showAllVersions, setShowAllVersions] = useState(false);
   const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
@@ -235,18 +240,36 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
       })
     : [];
   const otherStepsToUpdate = updateOtherSteps ? otherSteps : [];
+  const { targetPiece, isTargetPieceLoading, issues } = useVersionChangePreview(
+    {
+      step,
+      currentPiece: pieceModel,
+      currentVersion,
+      targetVersion: selectedVersion,
+    },
+  );
 
   const { mutate: applyVersionChange, isPending: isApplyPending } = useMutation(
     {
-      mutationFn: ({ version }: FormSchema) =>
-        changeVersionUtils.applyPieceVersionChange({
+      mutationFn: async ({ version }: FormSchema) => {
+        if (isNil(targetPiece)) {
+          throw new Error(t('Could not load this version. Please try again.'));
+        }
+        return changeVersionUtils.applyPieceVersionChange({
           step,
+          piece: targetPiece,
+          currentPiece: pieceModel,
           targetVersion: version,
           currentVersion,
           applyOperation,
           otherSteps: otherStepsToUpdate,
-        }),
+        });
+      },
       onSuccess: (result) => {
+        setVersionChangeMarks({
+          stepName: step.name,
+          issues: result.issues,
+        });
         changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
         onClose();
       },
@@ -309,6 +332,8 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
 
         {isMinorOrMajor && <MinorOrMajorSelectionAlert />}
 
+        <VersionChangeIssuesList issues={issues} />
+
         {isPatchUpgrade && <PatchUpgradeInfoAlert />}
 
         <UpdateOtherStepsCheckbox
@@ -341,7 +366,7 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
           </Button>
           <Button
             type="submit"
-            loading={isApplyPending}
+            loading={isApplyPending || isTargetPieceLoading}
             disabled={selectedVersion === currentVersion}
           >
             {t('Apply')}
