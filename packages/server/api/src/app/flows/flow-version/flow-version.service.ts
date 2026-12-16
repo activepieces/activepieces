@@ -1,5 +1,5 @@
 import { ActivepiecesError, apId, Cursor, ErrorCode, FlowId, FlowVersionId, isNil, PlatformId, ProjectId, sanitizeObjectForPostgresql, SeekPage, UserId } from '@activepieces/core-utils'
-import { FlowOperationRequest, flowOperations, FlowOperationType, flowStructureUtil, FlowTriggerType, FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION, Note } from '@activepieces/shared'
+import { FlowOperationRequest, flowOperations, FlowOperationType, flowPieceUtil, flowStructureUtil, FlowTriggerType, FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION, Note } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, FindOneOptions, SelectQueryBuilder } from 'typeorm'
@@ -177,6 +177,25 @@ export const flowVersionService = (log: FastifyBaseLogger) => ({
             }),
         )
         return new Map(migratedEntries)
+    },
+
+    async listPublishedOrLatestUsingPiece({ projectIds, pieceName }: ListPublishedOrLatestUsingPieceParams): Promise<FlowVersion[]> {
+        if (projectIds.length === 0) {
+            return []
+        }
+        const latestVersionSubquery = flowVersionRepo()
+            .createQueryBuilder('fv_latest')
+            .select('fv_latest.id')
+            .where('fv_latest."flowId" = flow.id')
+            .orderBy('fv_latest.created', 'DESC')
+            .limit(1)
+        const candidates = await flowVersionRepo().createQueryBuilder('flow_version')
+            .innerJoin('flow_version.flow', 'flow')
+            .where('flow."projectId" IN (:...projectIds)', { projectIds })
+            .andWhere('flow_version.trigger::text LIKE :needle', { needle: `%"${pieceName}"%` })
+            .andWhere(`(flow_version.id = flow."publishedVersionId" OR flow_version.id = (${latestVersionSubquery.getQuery()}))`)
+            .getMany()
+        return candidates.filter((flowVersion) => flowPieceUtil.getUsedPieces(flowVersion.trigger).includes(pieceName))
     },
 
     async getLatestLockedVersionOrThrow(flowId: FlowId): Promise<FlowVersion> {
@@ -430,6 +449,11 @@ type ApplyOperationParams = {
     flowVersion: FlowVersion
     userOperation: FlowOperationRequest
     entityManager?: EntityManager
+}
+
+type ListPublishedOrLatestUsingPieceParams = {
+    projectIds: ProjectId[]
+    pieceName: string
 }
 
 export type PublishedFlowsUsingAgent = {

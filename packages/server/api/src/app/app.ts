@@ -70,6 +70,7 @@ import { managedAuthnModule } from './ee/managed-authn/managed-authn-module'
 import { oauthAppModule } from './ee/oauth-apps/oauth-app.module'
 import { pieceSetRequiredActions } from './ee/pieces/piece-set/piece-set-required-actions'
 import { pieceSetModule } from './ee/pieces/piece-set/piece-set.module'
+import { pieceUpgradeRunModule } from './ee/pieces/piece-upgrade-run/piece-upgrade-run.module'
 import { platformPieceModule } from './ee/pieces/platform-piece-module'
 import { adminPlatformModule } from './ee/platform/admin/admin-platform.controller'
 import { denoMigrationModule } from './ee/platform/admin/deno-migration.module'
@@ -391,6 +392,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
             await app.register(pieceSetModule)
+            await app.register(pieceUpgradeRunModule)
             await app.register(otpModule)
             await app.register(emailChangeModule)
             await app.register(enterpriseLocalAuthnModule)
@@ -449,6 +451,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(oauthAppModule)
             await app.register(platformPieceModule)
             await app.register(pieceSetModule)
+            await app.register(pieceUpgradeRunModule)
             await app.register(otpModule)
             await app.register(enterpriseLocalAuthnModule)
             await app.register(federatedAuthModule)
