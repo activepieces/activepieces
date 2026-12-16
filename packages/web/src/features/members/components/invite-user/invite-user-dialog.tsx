@@ -149,8 +149,10 @@ const InviteUserDialogInternal = ({
   const { data: isSmtpConfigured } = flagsHooks.useFlag<boolean>(
     ApFlagId.SMTP_CONFIGURED,
   );
-  const { refetch } = userInvitationsHooks.useInvitations();
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const { refetch } = userInvitationsHooks.useInvitations({
+    projectId: project?.type === ProjectType.TEAM ? project.id : null,
+  });
   const { checkAccess } = useAuthorization();
   const location = useLocation();
   const isPlatformPage = location.pathname.includes('/platform/');

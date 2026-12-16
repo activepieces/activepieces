@@ -19,11 +19,27 @@ export const createTicketAction = createAction({
 	description: 'Creates a new ticket.',
 	audience: 'human',
 	aiMetadata: { description: 'Create a new ticket of a given ticket type for a contact, optionally tied to a company, with type-specific ticket attributes (only attributes the ticket type defines as date-time are converted to timestamps; text and list values are sent as given). Always creates a new ticket, so it is not idempotent. To change an existing ticket instead, use Update Ticket.', idempotent: false },
+	propertyGroups: [
+		{
+			key: 'ticket',
+			display: 'section',
+			label: 'Ticket',
+			icon: 'inbox',
+			props: ['ticketTypeId', 'ticketProperties'],
+		},
+		{
+			key: 'requester',
+			display: 'section',
+			label: 'Requester',
+			icon: 'user',
+			props: ['contactId', 'companyId'],
+		},
+	],
 	props: {
-		ticketTypeId: ticketTypeIdProp('Ticket Type', true),
-		contactId: contactIdProp('Contact ID', null, true),
-		companyId: companyIdProp('Company ID', false),
-		ticketProperties: ticketPropertiesProp('Ticket Properties', true),
+		ticketTypeId: ticketTypeIdProp({ displayName: 'Ticket Type', required: true }),
+		ticketProperties: ticketPropertiesProp({ displayName: 'Ticket Fields', required: true, mode: 'create' }),
+		contactId: contactIdProp('Contact', null, true),
+		companyId: companyIdProp('Company', false),
 	},
 	outputSchema: ticketOutputSchema,
 	async run(context) {

@@ -1,5 +1,6 @@
 {
   "Merge and generate documents with dynamic data": "与动态数据合并并生成文档",
+  "API Key": "API 密钥",
   "Get your API token from your dashboard by clicking API Tokens in the top right corner of your profile.": "点击个人资料右上角的 API 令牌，从您的仪表板中获取您的 API 令牌。",
   "Combine Files": "合并文件",
   "Convert File to PDF": "将文件转换为 PDF",

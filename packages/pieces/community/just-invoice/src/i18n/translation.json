@@ -1,5 +1,6 @@
 {
   "Create and manage invoices with JustInvoice API": "Create and manage invoices with JustInvoice API",
+  "API Key": "API Key",
   "Enter your JustInvoice API key. You can find this in your JustInvoice account settings.": "Enter your JustInvoice API key. You can find this in your JustInvoice account settings.",
   "Create Invoice": "Create Invoice",
   "Get Invoice": "Get Invoice",
@@ -48,5 +49,11 @@
   "The ID or invoice number of the invoice to mark as paid": "The ID or invoice number of the invoice to mark as paid",
   "The ID or invoice number of the invoice to delete": "The ID or invoice number of the invoice to delete",
   "Final": "Final",
-  "Draft": "Draft"
+  "Draft": "Draft",
+  "Description": "Description",
+  "Quantity": "Quantity",
+  "Unit Price": "Unit Price",
+  "Description of the item": "Description of the item",
+  "Number of items": "Number of items",
+  "Price per item": "Price per item"
 }

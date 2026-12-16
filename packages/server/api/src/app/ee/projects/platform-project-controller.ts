@@ -27,13 +27,19 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
         const platformId = request.principal.platform.id
         assertNotNullOrUndefined(platformId, 'platformId')
         await assertMaximumNumberOfProjectsReachedByEdition(platformId, request.log)
+        const requestedGlobalConnectionExternalIds = request.body.globalConnectionExternalIds
+        const canAttachGlobalConnections = !isNil(requestedGlobalConnectionExternalIds) && await isPlatformAdmin({
+            platformId,
+            type: request.principal.type,
+            id: request.principal.id,
+        }, platformId, request.log)
         const projectWithUsage = await platformProjectService(request.log).create({
             platformId,
             displayName: request.body.displayName,
             externalId: request.body.externalId ?? undefined,
             metadata: request.body.metadata ?? undefined,
             maxConcurrentJobs: request.body.maxConcurrentJobs ?? undefined,
-            globalConnectionExternalIds: request.body.globalConnectionExternalIds ?? undefined,
+            globalConnectionExternalIds: canAttachGlobalConnections ? requestedGlobalConnectionExternalIds : undefined,
             alertReceiverEmail: request.body.alertReceiverEmail ?? undefined,
             sensitive: request.body.sensitive ?? undefined,
         })
@@ -87,6 +93,9 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
                 ...request.body,
                 externalId: ownThePlatform ? request.body.externalId : undefined,
                 executionDataRetentionDays: ownThePlatform ? request.body.executionDataRetentionDays : undefined,
+                globalConnectionExternalIds: ownThePlatform ? request.body.globalConnectionExternalIds : undefined,
+                maxConcurrentJobs: ownThePlatform ? request.body.maxConcurrentJobs : undefined,
+                plan: ownThePlatform ? request.body.plan : undefined,
                 isDefault,
             },
         })

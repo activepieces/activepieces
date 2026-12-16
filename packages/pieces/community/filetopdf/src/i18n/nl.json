@@ -1,5 +1,6 @@
 {
   "Convert files, HTML, and Markdown to PDF. Office documents (DOCX, XLSX, PPTX), images, web pages, and Markdown become clean PDFs over a simple API.": "Convert files, HTML, and Markdown to PDF. Office documents (DOCX, XLSX, PPTX), images, web pages, and Markdown become clean PDFs over a simple API.",
+  "API Key": "API Sleutel",
   "Your FileToPDF API key (format `sk_live_...`).\n\nGet one in seconds: open [filetopdf.dev](https://filetopdf.dev) and click **Get a free API key** on the home page for an instant trial key (no account, 10 free conversions), or create one in the [dashboard](https://filetopdf.dev).": "Your FileToPDF API key (format `sk_live_...`).\n\nGet one in seconds: open [filetopdf.dev](https://filetopdf.dev) and click **Get a free API key** on the home page for an instant trial key (no account, 10 free conversions), or create one in the [dashboard](https://filetopdf.dev).",
   "Convert a File": "Convert a File",
   "Convert HTML": "Convert HTML",
@@ -77,5 +78,14 @@
   "PDF/A-2b": "PDF/A-2b",
   "PDF/A-3b": "PDF/A-3b",
   "True": "Waar",
-  "False": "Onwaar"
+  "False": "Onwaar",
+  "PDF File": "PDF-bestand",
+  "File Name": "File Name",
+  "Page Count": "Aantal pagina's",
+  "File Size": "Bestandsgrootte",
+  "Credits Used": "Gebruikte credits",
+  "Credits Remaining": "Resterende credits",
+  "Workspace ID": "Werkruimte ID",
+  "Plan": "Pakket",
+  "Subscription Status": "Abonnementsstatus"
 }

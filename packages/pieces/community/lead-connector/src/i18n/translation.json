@@ -1,5 +1,6 @@
 {
   "Lead Connector - Go High Level": "Lead Connector - Go High Level",
+  "Connection": "Connection",
   "\n1. Go to the [Marketplace](https://marketplace.gohighlevel.com/) and sign up for a developer account.\n2. Navigate to **My Apps** and click on **Create App**.\n3. Enter an app name, then select **Private** as App Type and **Sub-Account** as Distribution Type. Click **Create App**.\n4. Add the following scopes:\n   - campaigns.readonly\n   - contacts.write\n   - contacts.readonly\n   - locations.readonly\n   - locations/tags.readonly\n   - locations/tags.write\n   - opportunities.readonly\n   - opportunities.write\n   ": "\n1. Go to the [Marketplace](https://marketplace.gohighlevel.com/) and sign up for a developer account.\n2. Navigate to **My Apps** and click on **Create App**.\n3. Enter an app name, then select **Private** as App Type and **Sub-Account** as Distribution Type. Click **Create App**.\n4. Add the following scopes:\n   - campaigns.readonly\n   - contacts.write\n   - contacts.readonly\n   - locations.readonly\n   - locations/tags.readonly\n   - locations/tags.write\n   - opportunities.readonly\n   - opportunities.write\n   - users.readonly\n   - workflows.readonly\n   - forms.readonly\n5. Add the **Redirect URL** shown in this dialog.\n6. Create a new client key, then copy the **Client ID** and **Client Secret** into this dialog.\n",
   "Create Contact": "Create Contact",
   "Update Contact": "Update Contact",
@@ -84,6 +85,11 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "https://example.com": "https://example.com",
+  "Facebook ad": "Facebook ad",
+  "Called and left a voicemail.": "Called and left a voicemail.",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

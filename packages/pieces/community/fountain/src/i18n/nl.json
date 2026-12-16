@@ -1,5 +1,6 @@
 {
   "Automate your complete HR hiring and onboarding workflow. Manage applicants, job openings, interview scheduling, and track progress through hiring stages with real-time webhooks.": "Automatiseer uw volledige HR werving en onboarding workflow. Beheer sollicitanten, vacatureopeningen, interview planning en track progress door het inhuren van fasen met real-time webhooks.",
+  "Connection": "Koppeling",
   "API Key": "API Sleutel",
   "Base URL": "Basis URL",
   "Enter your Fountain API key from Profile > Manage API Keys or Settings > Integrations & API Keys": "Voer je Fountain API-sleutel van Profiel > API-sleutels beheren > API-sleutels of instellingen > Integraties & API-sleutels",

@@ -1,8 +1,8 @@
 {
-  "Call tools on an external MCP server deterministically, without an LLM.": "Call tools on an external MCP server deterministically, without an LLM.",
-  "Call Tool": "Call Tool",
-  "Invoke a specific tool on an external MCP server and return its result.": "Invoke a specific tool on an external MCP server and return its result.",
-  "Tool": "Tool",
-  "Tool Inputs": "Tool Inputs",
-  "The tool to call. The list is loaded from the MCP server.": "The tool to call. The list is loaded from the MCP server."
+  "Call tools on an external MCP server deterministically, without an LLM.": "LLMを使わずに、外部MCPサーバー上のツールを決定論的に呼び出します。",
+  "Call Tool": "ツールの呼び出し",
+  "Invoke a specific tool on an external MCP server and return its result.": "外部MCPサーバー上の特定のツールを呼び出し、その結果を返します。",
+  "Tool": "ツール",
+  "Tool Inputs": "ツール入力",
+  "The tool to call. The list is loaded from the MCP server.": "呼び出すツール。リストはMCPサーバーから読み込まれます。"
 }

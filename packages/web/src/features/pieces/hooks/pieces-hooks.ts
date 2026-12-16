@@ -43,6 +43,7 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
+import { localeUtils } from '@/lib/locale-utils';
 
 import { piecesApi } from '../api/pieces-api';
 import {
@@ -296,6 +297,8 @@ export const piecesHooks = {
     props: UsePiecesSearchProps,
   ): {
     isLoading: boolean;
+    isError: boolean;
+    refetch: () => Promise<unknown>;
     data: CategorizedStepMetadataWithSuggestions[];
   } => {
     const { selectedTab, selectedCustomTabId } = usePieceSelectorTabs();
@@ -303,15 +306,22 @@ export const piecesHooks = {
     const { data: environment } = flagsHooks.useFlag<ApEnvironment>(
       ApFlagId.ENVIRONMENT,
     );
-    const { metadata, isLoading: isLoadingPieces } =
-      stepsHooks.useAllStepsMetadata(props);
+    const {
+      metadata,
+      isLoading: isLoadingPieces,
+      isError,
+      refetch,
+    } = stepsHooks.useAllStepsMetadata(props);
     const { platform } = platformHooks.useCurrentPlatform();
     if (!metadata || isLoadingPieces) {
       return {
-        isLoading: true,
+        isLoading: !isError,
+        isError,
+        refetch,
         data: [],
       };
     }
+    const queryState = { isLoading: false, isError, refetch };
     const piecesMetadataWithoutEmptySuggestions =
       filterOutPiecesWithNoSuggestions(metadata).filter(
         (stepMetadata) =>
@@ -368,7 +378,7 @@ export const piecesHooks = {
     switch (selectedTab) {
       case PieceSelectorTabType.EXPLORE:
         return {
-          isLoading: false,
+          ...queryState,
           data: getExploreTabContent(
             piecesMetadataWithoutEmptySuggestions,
             platform,
@@ -378,17 +388,17 @@ export const piecesHooks = {
         };
       case PieceSelectorTabType.UTILITY:
         return {
-          isLoading: false,
+          ...queryState,
           data: [utilitiesCategory, flowControllerCategory],
         };
       case PieceSelectorTabType.AI_AND_AGENTS:
         return {
-          isLoading: false,
+          ...queryState,
           data: getAiAndAgentsPieces(piecesMetadataWithoutEmptySuggestions),
         };
       case PieceSelectorTabType.APPROVALS:
         return {
-          isLoading: false,
+          ...queryState,
           data: [],
         };
       case PieceSelectorTabType.CUSTOM: {
@@ -420,7 +430,7 @@ export const piecesHooks = {
           }
         }
         return {
-          isLoading: false,
+          ...queryState,
           data: categories,
         };
       }
@@ -430,7 +440,7 @@ export const piecesHooks = {
           metadata: popularCategory.metadata.filter(isAppPiece),
         };
         const result = {
-          isLoading: false,
+          ...queryState,
           data: [popularAppsCategory, appsCategory],
         };
         if (pinnedPieces.length > 0) {
@@ -454,7 +464,7 @@ export const piecesHooks = {
           });
         }
         return {
-          isLoading: false,
+          ...queryState,
           data: allCategory.metadata.length > 0 ? [allCategory] : [],
         };
       }
@@ -535,8 +545,10 @@ export const piecesHooks = {
     pieceName: string;
     connectionExternalId: string;
   }) => {
+    const { i18n } = useTranslation();
+    const locale = localeUtils.activeLocale(i18n);
     return useQuery<PieceMetadataModel, Error>({
-      queryKey: ['piece', pieceName, connectionExternalId],
+      queryKey: ['piece', pieceName, connectionExternalId, locale],
       queryFn: async () => {
         const appConnection = (
           await appConnectionsApi.list({
@@ -548,11 +560,12 @@ export const piecesHooks = {
           (connection) => connection.externalId === connectionExternalId,
         );
         if (!appConnection) {
-          return piecesApi.get({ name: pieceName });
+          return piecesApi.get({ name: pieceName, locale });
         }
         return piecesApi.get({
           name: appConnection.pieceName,
           version: appConnection.pieceVersion,
+          locale,
         });
       },
       staleTime: Infinity,

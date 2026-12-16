@@ -25,6 +25,7 @@ const FINAL_STEP_NOTE = '[system note — not from the user] This is the last st
 const EMPTY_OUTPUT_NUDGE = '[system note — not from the user] Your previous step produced no visible reply to the user. Continue the task now: either call the next tool, or write your reply to the user. Do not stop silently.'
 
 const FINAL_STEP_MESSAGE: ModelMessage = { role: 'user', content: FINAL_STEP_NOTE }
+const FINAL_COMPLETION_STEP_MESSAGE: ModelMessage = { role: 'user', content: `[system note — not from the user] This is the last step of this run. Call ${TASK_COMPLETION_TOOL_NAME} now with what you have, including what is still left to do. Do not mention steps, tools or this note.` }
 
 export function decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations }: {
     finishReason: string
@@ -73,6 +74,9 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     const drainStream = sinks?.drainStream ?? ((result: ReturnType<typeof streamText>) => result.consumeStream())
     const onProgress = sinks?.onProgress ?? (() => {})
     const baseStopCondition = stopWhen ?? isLoopFinished()
+    const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
+    let reportRequested = false
+    const reportAttemptDone: StopCondition<ToolSet> = ({ steps }) => reportRequested && steps.length >= 1
     let creditsExhausted = false
     let paidToolsAffordable = true
     let earlierAttemptToolCalls: ChatToolCall[] = priorToolCalls ?? []
@@ -100,6 +104,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         ...(isNil(stepCeiling) ? [] : [isStepCount(stepCeiling)]),
         creditsRanOut,
         tokenBudgetSpent,
+        reportAttemptDone,
     ]
     const reroutedCallIds = new Set<string>()
     const rawToolOutputs = new Map<string, unknown>()
@@ -150,6 +155,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
     let budgetExceeded = false
     let clearBefore = 0
 
+    const toolListPerStep: string[] = []
+
     const runStreamAttempt = (attemptMessages: ModelMessage[]): ReturnType<typeof streamText> => streamText({
         model: current().model,
         maxRetries: runsATier && hasNextModel() ? SDK_RETRIES_BEFORE_FALLBACK : SDK_RETRIES,
@@ -180,11 +187,8 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             // read-only lookups that should run as one parallel burst. Once a build-only tool
             // flips the phase to 'build', thinking comes back on for planning depth.
             const isLastAllowedStep = !isNil(stepCeiling) && steps.length >= stepCeiling - 1
-            const reportsStructuredOutput = allToolNames.includes(TASK_COMPLETION_TOOL_NAME)
-            const forcesCompletion = isLastAllowedStep && reportsStructuredOutput
-            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep
-                ? (forcesCompletion ? { type: 'tool', toolName: TASK_COMPLETION_TOOL_NAME } : 'none')
-                : undefined
+            const forcesCompletion = (isLastAllowedStep || reportRequested) && reportsStructuredOutput
+            const toolChoice: ToolChoice<ToolSet> | undefined = isLastAllowedStep && !forcesCompletion ? 'none' : undefined
             const disableThinking = isFirstStep || phaseState.phase === 'discovery' || forcesCompletion
             const stepModel = isFirstStep && !isNil(fast) ? fast : current()
             const usesFastModel = stepModel !== current()
@@ -192,11 +196,14 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
             const visibleTools = skillSurface?.attachedToolNames() ?? agentToolPhases.activeToolsForPhase({ phase: phaseState.phase, allToolNames })
             const phaseTools = isNil(skillSurface) ? visibleTools.filter((name) => paidToolsAffordable || !chatBilling.isPaidTool(name)) : visibleTools
             const activeTools = forcesCompletion ? [TASK_COMPLETION_TOOL_NAME] : phaseTools
-            const { clearBefore: nextClearBefore, ...boundedContext } = boundContextForStep({ baseMessages: attemptMessages, steps, systemPrompt: turnSystemPrompt, provider: stepModel.provider, clearBefore })
+            const { clearBefore: nextClearBefore, ...boundedContext } = boundContextForStep({ baseMessages: attemptMessages, steps, systemPrompt: turnSystemPrompt, provider: stepModel.provider, maxContextTokens: stepModel.maxContextTokens, clearBefore })
             clearBefore = nextClearBefore
-            const stepContext = isLastAllowedStep
-                ? { messages: [...(boundedContext.messages ?? currentMessages), FINAL_STEP_MESSAGE] }
-                : boundedContext
+            const toolList = [...activeTools].sort().join()
+            toolListPerStep[steps.length] = toolList
+            const stepMessages = boundedContext.messages ?? withoutThinkingSignedForOtherTools({ baseMessages: attemptMessages, steps, toolListPerStep, toolList, provider: stepModel.provider })
+            const stepContext = isLastAllowedStep || forcesCompletion
+                ? { messages: [...(stepMessages ?? currentMessages), forcesCompletion ? FINAL_COMPLETION_STEP_MESSAGE : FINAL_STEP_MESSAGE] }
+                : spreadIfDefined('messages', stepMessages)
             lastStepUsedFast = usesFastModel
             onStepModel?.(stepModel)
             const thinkingOff = disableThinking || stepBudget.thinkingBudget === 0
@@ -361,6 +368,16 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         const endedWithReply = stepEndsWithReply({ text: finalStep.text, toolCallCount: finalStep.toolCalls.length })
         const decision = decideLoopAction({ finishReason, endedWithReply, continuations, emptyContinuations })
 
+        const reported = toolCalls.some((call) => call.toolName === TASK_COMPLETION_TOOL_NAME)
+        const owesReport = decision === 'finish' && finishReason !== 'length' && reportsStructuredOutput && !reportRequested && !reported && !abortSignal.aborted
+        if (owesReport) {
+            reportRequested = true
+            log.warn({ finishReason }, 'Agent finished without reporting its output fields — asking it to report')
+            accumulatedResponseMessages.push(...stepMessages)
+            llmMessages = [...llmMessages, ...stepMessages]
+            continue
+        }
+
         if (decision === 'finish') {
             accumulatedResponseMessages.push(...stepMessages)
             if (finishReason === 'length') {
@@ -418,6 +435,7 @@ async function withOutputBudget({ turnModel, peers }: { turnModel: TurnModel, pe
     const thinkingBudget = isNil(turnModel.key) ? turnModel.thinkingBudget : roomForThinking < MIN_THINKING_BUDGET ? 0 : roomForThinking
     return {
         ...turnModel,
+        maxContextTokens: await agentAiUtils.maxContextTokens({ provider: turnModel.provider, modelId: turnModel.modelId }),
         budget: {
             maxOutputTokens,
             maxOutputTokensWithoutThinking: agentAiUtils.clampOutputTokens({ thinkingBudget: 0, ceilings: [maxOutputTokens] }),
@@ -619,17 +637,33 @@ function runawayTokenCeiling(provider: AIProviderName): number {
     return aiProviderUtils.getMaxContextTokens({ provider }) * RUNAWAY_TURN_CONTEXT_MULTIPLE
 }
 
-function boundContextForStep({ baseMessages, steps, systemPrompt, provider, clearBefore }: {
+function withoutThinkingSignedForOtherTools({ baseMessages, steps, toolListPerStep, toolList, provider }: {
+    baseMessages: ModelMessage[]
+    steps: Array<{ response: { messages: ModelMessage[] } }>
+    toolListPerStep: string[]
+    toolList: string
+    provider: AIProviderName
+}): ModelMessage[] | undefined {
+    const signedForOtherTools = steps.map((_, index) => toolListPerStep[index] !== toolList)
+    if (!signedForOtherTools.some(Boolean)) {
+        return undefined
+    }
+    const resent = steps.flatMap((step, index) => signedForOtherTools[index] ? agentAiUtils.stripThinkingBlocks(step.response.messages, provider) : step.response.messages)
+    return [...agentAiUtils.stripThinkingBlocks(baseMessages, provider), ...resent]
+}
+
+function boundContextForStep({ baseMessages, steps, systemPrompt, provider, maxContextTokens, clearBefore }: {
     baseMessages: ModelMessage[]
     steps: Array<{ response: { messages: ModelMessage[] } }>
     systemPrompt: string
     provider: AIProviderName
+    maxContextTokens: number
     clearBefore: number
 }): { messages?: ModelMessage[], clearBefore: number } {
     const cleared = agentAiUtils.clearStaleToolOutputs({
         messages: [...baseMessages, ...agentAiUtils.collectStepMessages(steps)],
         clearBefore,
-        maxContextTokens: aiProviderUtils.getMaxContextTokens({ provider }),
+        maxContextTokens,
         systemPromptLength: systemPrompt.length,
     })
     if (cleared.clearBefore === 0) {
@@ -726,6 +760,7 @@ export type TurnModel = {
 }
 
 type BudgetedTurnModel = TurnModel & {
+    maxContextTokens: number
     budget: {
         maxOutputTokens: number
         maxOutputTokensWithoutThinking: number

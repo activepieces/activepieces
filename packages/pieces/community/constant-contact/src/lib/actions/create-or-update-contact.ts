@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { constantContactAuth } from '../auth';
 import { ccClient } from '../common/client';
 import { upsertContactOutputSchema } from '../common/output-schemas';
@@ -19,31 +19,43 @@ export const createOrUpdateContact = createAction({
     idempotent: true,
   },
   outputSchema: upsertContactOutputSchema,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['consent_notice', 'email_address', 'list'] },
+    { key: 'details', display: 'section', label: 'Name, work and phone', icon: 'type', props: ['first_name', 'last_name', 'job_title', 'company_name', 'phoner_number'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['birthday_month', 'birthday_day', 'anniversary'] },
+    { key: 'address', display: 'section', label: 'Address', icon: 'location', props: ['address_kind', 'street', 'city', 'state', 'postal_code', 'country'] },
+    { key: 'custom', display: 'section', label: 'Custom fields', icon: 'sliders', props: ['custom_fields'] },
+  ],
   props: {
-    list: ccProps.listsMulti({
-      displayName: 'List',
-      description: 'The lists to add the contact to (1 to 50). Existing list memberships are kept.',
-      required: true,
+    consent_notice: Property.MarkDown({
+      variant: MarkdownVariant.WARNING,
+      value: 'This also re-subscribes a contact who had unsubscribed. Only add people who agreed to get your emails.',
     }),
     email_address: Property.ShortText({
       displayName: 'Email',
-      description: 'The email of the contact. An existing contact with this email is updated.',
+      description: 'An existing contact with this email is updated.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
-    first_name: ccProps.text({ displayName: 'First Name', description: 'The first name of the contact (max 50 characters).' }),
-    last_name: ccProps.text({ displayName: 'Last Name', description: 'The last name of the contact (max 50 characters).' }),
-    job_title: ccProps.text({ displayName: 'Job Title', description: 'The job title of the contact (max 50 characters).' }),
-    company_name: ccProps.text({ displayName: 'Company Name', description: 'The company name of the contact (max 50 characters).' }),
-    phoner_number: ccProps.text({ displayName: 'Phone Number', description: 'The phone number of the contact (max 25 characters).' }),
-    birthday_month: ccProps.birthdayMonth(),
-    birthday_day: ccProps.birthdayDay(),
+    list: ccProps.listsMulti({
+      displayName: 'Lists',
+      description: 'Pick 1 to 50 lists. Lists the contact is already on are kept.',
+      required: true,
+    }),
+    first_name: ccProps.text({ displayName: 'First Name', description: 'Up to 50 characters.', placeholder: 'Jane', width: 'half' }),
+    last_name: ccProps.text({ displayName: 'Last Name', description: 'Up to 50 characters.', placeholder: 'Doe', width: 'half' }),
+    job_title: ccProps.text({ displayName: 'Job Title', description: 'Up to 50 characters.', placeholder: 'Marketing Manager', width: 'half' }),
+    company_name: ccProps.text({ displayName: 'Company Name', description: 'Up to 50 characters.', placeholder: 'Acme Inc', width: 'half' }),
+    phoner_number: ccProps.text({ displayName: 'Phone Number', description: 'Up to 25 characters.', placeholder: '+1 555 010 0199' }),
+    birthday_month: ccProps.birthdayMonth({ width: 'half' }),
+    birthday_day: ccProps.birthdayDay({ width: 'half' }),
     anniversary: ccProps.anniversary(),
     address_kind: ccProps.addressKind(),
-    street: ccProps.text({ displayName: 'Street', description: 'Number and street of the address.' }),
-    city: ccProps.text({ displayName: 'City', description: 'City of the address.' }),
-    state: ccProps.text({ displayName: 'State or Province', description: 'State or province of the address.' }),
-    postal_code: ccProps.text({ displayName: 'Postal Code', description: 'ZIP or postal code of the address.' }),
-    country: ccProps.text({ displayName: 'Country', description: 'Country of the address.' }),
+    street: ccProps.text({ displayName: 'Street', description: 'Number and street.', placeholder: '123 Main St' }),
+    city: ccProps.text({ displayName: 'City', placeholder: 'Boston', width: 'half' }),
+    state: ccProps.text({ displayName: 'State or Province', placeholder: 'MA', width: 'half' }),
+    postal_code: ccProps.text({ displayName: 'Postal Code', placeholder: '02108', width: 'half' }),
+    country: ccProps.text({ displayName: 'Country', placeholder: 'United States', width: 'half' }),
     custom_fields: ccProps.customFields(),
     custom_fields_json: ccProps.customFieldsJson(),
   },
@@ -56,7 +68,7 @@ export const createOrUpdateContact = createAction({
     const changes = ccInput.contactChanges({ ...propsValue });
     const phoneNumber = ccInput.textWithin({ value: propsValue.phoner_number, label: 'Phone Number', max: 25 });
     const customFields = ccInput.mergeCustomFields({
-      json: ccInput.customFieldsFromJson({ value: propsValue.custom_fields_json, label: 'Custom Fields (JSON by ID)' }),
+      json: ccInput.customFieldsFromJson({ value: propsValue.custom_fields_json, label: 'Custom Fields JSON' }),
       dynamic: ccInput.customFieldsFromDynamic(propsValue.custom_fields),
     });
     if (customFields.length > 50) {

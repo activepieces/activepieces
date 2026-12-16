@@ -30,6 +30,10 @@
   "Basic Auth": "Basic Auth",
   "Header Auth": "Header Auth",
   "HMAC": "HMAC",
+  "Open URL": "Open URL",
+  "Login details": "Login details",
+  "Secret header": "Secret header",
+  "Signed body": "Signed body",
   "Webhook URL": "Webhook URL",
   "Security": "Security",
   "Webhook": "Webhook"

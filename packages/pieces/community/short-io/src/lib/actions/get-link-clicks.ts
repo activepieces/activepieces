@@ -24,21 +24,21 @@ export const getLinkClicksAction = createAction({
     domain: {
       ...domainIdDropdown,
       required: true,
-      description: 'Select the domain containing the links',
+      description: 'Domain the links belong to.',
     },
     ids: Property.Array({
       displayName: 'Link IDs',
-      description: 'List of link IDs to fetch click statistics for (e.g., lnk_61Mb_0dnRUg3vvtmAPZh3dhQh6).',
+      description: 'The idString of each link, shown by List Links.',
       required: true,
     }),
     startDate: Property.DateTime({
       displayName: 'Start Date',
-      description: 'Start date for click statistics (optional). The calendar day you pick is sent as is.',
+      description: 'Set both dates or neither. Only the day counts.',
       required: false,
     }),
     endDate: Property.DateTime({
       displayName: 'End Date',
-      description: 'End date for click statistics (optional). The calendar day you pick is sent as is.',
+      description: 'Set both dates or neither. Only the day counts.',
       required: false,
     }),
   },
