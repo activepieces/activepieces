@@ -66,7 +66,7 @@ function redactSecrets(details: Record<string, unknown>): Record<string, unknown
 }
 
 function redactUrlSecret(value: string): string {
-  return value.replace(/([?&]secret=)[^&#\s]*/g, `$1${REDACTED}`);
+  return value.replace(/([?&]secret=)[\w.~%+-]*/g, `$1${REDACTED}`);
 }
 
 function buildTypeFilter({ selected, other }: { selected: unknown; other: unknown }): Set<string> | null {

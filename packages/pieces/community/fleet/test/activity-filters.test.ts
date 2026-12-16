@@ -207,6 +207,7 @@ describe('preflight fixes', () => {
     const activity = fleetActivity.normaliseActivity({ type: 'edited_activity_automations', details: { webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=abc123', enabled: true } });
     expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'webhook (https://h/w?secret=s1) saved', raw: '{"url":"https://h/w?secret=s1","on":true}' } })?.details).toEqual({ note: 'webhook (https://h/w?secret=REDACTED) saved', raw: '{"url":"https://h/w?secret=REDACTED","on":true}' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/x?a=b%20c&secret=s1#f' } })?.details).toEqual({ webhook_url: 'https://h/x?a=b%20c&secret=REDACTED#f' });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'set to https://h/w?secret=s1 by admin' } })?.details).toEqual({ note: 'set to https://h/w?secret=REDACTED by admin' });
   });

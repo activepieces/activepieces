@@ -2,8 +2,10 @@ import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fleetActivitiesWebhook } from '../src/lib/common/activities-webhook';
 import { fleetClient } from '../src/lib/common/client';
-import { newActivityWebhook } from '../src/lib/triggers/new-activity-webhook';
-import { Store } from '@activepieces/pieces-framework';
+import { newActivityWebhook, newActivityWebhookTrigger } from '../src/lib/triggers/new-activity-webhook';
+import { newActivityTrigger } from '../src/lib/triggers/new-activity';
+import { AppConnectionType, Store } from '@activepieces/pieces-framework';
+import { createMockPollingTriggerContext } from '../../../../pieces/framework/src/lib/test';
 
 const auth = { serverUrl: 'https://fleet.example.com', apiToken: 'tok' };
 const flowUrl = 'https://cloud.activepieces.com/api/v1/webhooks/FLOW1';
@@ -194,6 +196,30 @@ describe('instant trigger on/off wiring', () => {
     await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
     expect(fleet.patches).toHaveLength(0);
     expect(await store.get('fleet_activities_webhook_secret')).toBe('k');
+  });
+
+  it('a publish that moves the flow to another Fleet server gets a new secret, so the old server can no longer start runs', async () => {
+    const registered = `${flowUrl}?secret=old`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true, gitops: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://old-fleet.example.com' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    fleet.state.destinationUrl = '';
+    fleet.state.enabled = false;
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store }).catch(() => undefined);
+    const secret = await store.get<string>('fleet_activities_webhook_secret');
+    expect(secret).not.toBe('old');
+    expect(await store.get('fleet_activities_webhook_server')).toBe('https://fleet.example.com');
+  });
+
+  it('the onEnable of both activity triggers rejects a nested Detail Matches value before touching Fleet', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const store = memoryStore({ initial: {} });
+    const propsValue = { activity_types: [], other_activity_types: undefined, actor: undefined, host: undefined, detail_matches: { policy_id: { id: 1 } } };
+    const base = { ...createMockPollingTriggerContext<typeof newActivityTrigger.props>({ propsValue }), auth: { type: AppConnectionType.CUSTOM_AUTH, props: auth }, store, isRepublish: undefined };
+    await expect(newActivityTrigger.onEnable(base)).rejects.toThrow('Detail Matches: the value for "policy_id"');
+    await expect(newActivityWebhookTrigger.onEnable({ ...base, webhookUrl: flowUrl, payload: { body: {}, headers: {}, queryParams: {} } })).rejects.toThrow('Detail Matches: the value for "policy_id"');
+    expect(spy).not.toHaveBeenCalled();
+    expect(store.size()).toBe(0);
   });
 
   it('turning the flow off or deleting it still removes the URL', async () => {

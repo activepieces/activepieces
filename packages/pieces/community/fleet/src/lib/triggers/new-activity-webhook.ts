@@ -68,8 +68,12 @@ async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentia
     return;
   }
   const stored = await store.get<string>(SECRET_KEY);
-  const secret = typeof stored === 'string' && stored.length > 0 ? stored : randomBytes(SECRET_BYTES).toString('base64url');
+  const storedServer = await store.get<string>(SERVER_KEY);
+  const server = serverKey(auth.serverUrl);
+  const sameServer = typeof storedServer !== 'string' || storedServer === server;
+  const secret = sameServer && typeof stored === 'string' && stored.length > 0 ? stored : randomBytes(SECRET_BYTES).toString('base64url');
   await store.put(SECRET_KEY, secret);
+  await store.put(SERVER_KEY, server);
   const result = await fleetActivitiesWebhook.register({ auth, webhookUrl, secret });
   if (result.outcome === 'registered' || result.outcome === 'reused') {
     await store.put(REGISTERED_URL_KEY, result.destinationUrl);
@@ -88,7 +92,12 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
   await store.delete(REGISTERED_URL_KEY);
   if (isRepublish === undefined) {
     await store.delete(SECRET_KEY);
+    await store.delete(SERVER_KEY);
   }
+}
+
+function serverKey(serverUrl: string): string {
+  return serverUrl.trim().replace(/\/+$/, '').toLowerCase();
 }
 
 async function sampleActivities({ auth, filter, fieldFilter = null }: { auth: FleetCredentials; filter: Set<string> | null; fieldFilter?: ActivityFieldFilter | null }): Promise<FleetActivity[]> {
@@ -117,4 +126,5 @@ function secretsMatch({ expected, received }: { expected: string; received: stri
 const TEST_LIMIT = 5;
 const REGISTERED_URL_KEY = 'fleet_activities_webhook_url';
 const SECRET_KEY = 'fleet_activities_webhook_secret';
+const SERVER_KEY = 'fleet_activities_webhook_server';
 const SECRET_BYTES = 24;

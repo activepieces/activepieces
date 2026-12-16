@@ -84,7 +84,7 @@ function hostFilter() {
 function detailsFilter() {
   return Property.Object({
     displayName: 'Detail Matches',
-    description: 'Only activities whose details match every key and value. Not case-sensitive. A row with a blank value is ignored.',
+    description: 'Activities must match every row. Not case-sensitive; blank rows are ignored.',
     required: false,
     advanced: true,
   });
