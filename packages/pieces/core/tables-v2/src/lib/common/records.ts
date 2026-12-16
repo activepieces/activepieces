@@ -8,7 +8,7 @@ function formatRecord({ record, fields }: { record: TableV2Record; fields: Table
     created: record.created,
     updated: record.updated,
     fields: Object.fromEntries(
-      Object.entries(record.fields).map(([externalId, value]) => [externalId, { name: nameByExternalId.get(externalId) ?? externalId, value }]),
+      Object.entries(record.fields).map(([externalId, value]) => [externalId, { name: externalId, value }]),
     ),
   };
 }
