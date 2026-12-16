@@ -7,7 +7,7 @@ export const predefinedMimeTypes = [
     { label: 'Plain Text', value: 'text/plain' },
     { label: 'CSS Stylesheet', value: 'text/css' },
     { label: 'HTML Document', value: 'text/html' },
-    { label: 'JavaScript', value: 'text/javascript' },
+    { label: 'JavaScript', value: 'application/javascript' },
     { label: 'CSV File', value: 'text/csv' },
     { label: 'iCalendar Format', value: 'text/calendar' },
     // Image Types
@@ -22,11 +22,11 @@ export const predefinedMimeTypes = [
     { label: 'Icon Format', value: 'image/vnd.microsoft.icon' },
     { label: 'TIFF Image', value: 'image/tiff' },
     // Audio Types
-    { label: 'AAC Audio', value: 'audio/aac' },
+    { label: 'AAC Audio', value: 'audio/x-aac' },
     { label: 'MP3 Audio', value: 'audio/mpeg' },
     { label: 'OGG Audio', value: 'audio/ogg' },
-    { label: 'WAV Audio', value: 'audio/wav' },
-    { label: 'FLAC Audio', value: 'audio/flac' },
+    { label: 'WAV Audio', value: 'audio/wave' },
+    { label: 'FLAC Audio', value: 'audio/x-flac' },
     { label: 'MIDI Audio', value: 'audio/midi' },
     { label: 'WEBM Audio', value: 'audio/webm' },
     // Video Types
@@ -71,9 +71,6 @@ export const predefinedMimeTypes = [
     { label: 'Java Archive (JAR)', value: 'application/java-archive' },
     { label: 'Microsoft Visio', value: 'application/vnd.visio' },
     { label: 'Apple Installer Package', value: 'application/vnd.apple.installer+xml' },
-    // Multipart
-    { label: 'Form Data (multipart/form-data)', value: 'multipart/form-data' },
-    { label: 'Partial Content (multipart/byteranges)', value: 'multipart/byteranges' },
     // Other Important MIME Types
     { label: 'JSON', value: 'application/json' },
     { label: 'JSON-LD', value: 'application/ld+json' },
@@ -82,7 +79,5 @@ export const predefinedMimeTypes = [
     { label: 'C-Shell Script', value: 'application/x-csh' },
     { label: 'Bourne Shell Script', value: 'application/x-sh' },
     { label: 'FreeARC Archive', value: 'application/x-freearc' },
-    { label: 'CD Audio', value: 'application/x-cdf' },
     { label: 'MPEG Transport Stream', value: 'video/mp2t' },
-    { label: 'Opus Audio in Ogg Container', value: 'audio/opus' },
 ]

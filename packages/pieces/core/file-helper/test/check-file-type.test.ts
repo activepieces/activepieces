@@ -1,6 +1,8 @@
 /// <reference types="vitest/globals" />
 
+import mime from 'mime-types';
 import { checkFileType } from '../src/lib/actions/check-file-type';
+import { predefinedMimeTypes } from '../src/lib/common/mimeTypes';
 import { createMockActionContext, ApFile } from '@activepieces/pieces-framework';
 
 describe('checkFileType', () => {
@@ -59,5 +61,11 @@ describe('checkFileType', () => {
     });
     const result = await checkFileType.run(ctx);
     expect(result).toHaveProperty('isMatch', false);
+  });
+
+  test('every expected file type option can be matched by some extension', () => {
+    const reachable = new Set(Object.keys(mime.types).map((extension) => mime.lookup(extension)));
+    const unreachable = predefinedMimeTypes.filter((option) => !reachable.has(option.value));
+    expect(unreachable).toEqual([]);
   });
 });
