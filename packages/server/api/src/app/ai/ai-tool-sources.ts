@@ -105,8 +105,11 @@ async function defaultStepSource({ platformId, scope, log }: { platformId: strin
             return { kind: 'service', provider: webSearch.tool.provider }
         case 'key':
             return await keyStepSource({ platformId, credentials: webSearch.credentials, scope, log }) ?? { kind: 'model' }
-        case 'model':
-            return { kind: 'model' }
+        case 'model': {
+            const chatKey = await aiProviderService(log).getChatProvider({ platformId, scope })
+            const chatKeySearches = !isNil(chatKey) && aiUtils.supportsWebSearch(chatKey.provider)
+            return (chatKeySearches ? await keyStepSource({ platformId, credentials: chatKey, scope, log }) : null) ?? { kind: 'model' }
+        }
     }
 }
 

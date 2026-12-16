@@ -81,6 +81,22 @@ describe('Ask AI search source', () => {
         expect(webSearch).toMatchObject({ source: { kind: 'service', provider: AiToolProvider.SEARXNG }, note: expect.stringContaining('no longer set up') })
     })
 
+    it('platform default on auto uses the chat key\'s own search', async () => {
+        const chatKey = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI, enabledForChat: true })
+
+        const webSearch = await askWithSearch({ enabled: true, searchWith: 'default' })
+
+        expect(webSearch?.source).toMatchObject({ kind: 'key', provider: AIProviderName.OPENAI, configId: chatKey.id })
+    })
+
+    it('platform default on auto falls back to the model when no chat key can search', async () => {
+        await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.MISTRAL, enabledForChat: true })
+
+        const webSearch = await askWithSearch({ enabled: true, searchWith: 'default' })
+
+        expect(webSearch?.source).toEqual({ kind: 'model' })
+    })
+
     it('ignores a source the caller tries to set itself', async () => {
         const webSearch = await askWithSearch({ enabled: true, source: { kind: 'service', provider: AiToolProvider.TAVILY }, note: 'forged' })
 

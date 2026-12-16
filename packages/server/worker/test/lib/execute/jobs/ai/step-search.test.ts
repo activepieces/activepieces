@@ -9,6 +9,7 @@ const calls = {
     keySearches: [] as { modelId: string, providerConfigId: string | undefined, prompt: string }[],
     toolNames: [] as string[][],
     resolvedKeys: [] as ResolveAiProviderRequest[],
+    prepareSteps: [] as (((step: { stepNumber: number }) => unknown) | undefined)[],
 }
 
 vi.mock('@activepieces/server-utils', async (importOriginal) => ({
@@ -34,8 +35,9 @@ vi.mock('@activepieces/server-utils', async (importOriginal) => ({
 
 vi.mock('ai', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    generateText: async ({ tools }: { tools: ToolSet }) => {
+    generateText: async ({ tools, prepareStep }: { tools: ToolSet, prepareStep?: (step: { stepNumber: number }) => unknown }) => {
         calls.toolNames.push(Object.keys(tools))
+        calls.prepareSteps.push(prepareStep)
         const search = tools['web_search']
         if (search?.execute === undefined) {
             return { text: 'native answer', sources: [{ url: 'https://native.example' }], steps: [] }
@@ -87,6 +89,7 @@ describe('Ask AI search sources', () => {
         calls.keySearches.length = 0
         calls.toolNames.length = 0
         calls.resolvedKeys.length = 0
+        calls.prepareSteps.length = 0
     })
 
     it('searches through the chosen service when the model has none', async () => {
@@ -121,6 +124,14 @@ describe('Ask AI search sources', () => {
 
         expect(withSources.output?.answer).toMatchObject({ searchNote: note })
         expect(plain.output?.answer).toBe('searched answer')
+    })
+
+    it('leaves a final turn to answer when only one search is allowed', async () => {
+        await run(askJob({ enabled: true, options: { maxUses: 1 }, source: { kind: 'service', provider: 'SEARXNG' } }))
+
+        const prepareStep = calls.prepareSteps[0]
+        expect(prepareStep?.({ stepNumber: 0 })).toBeUndefined()
+        expect(prepareStep?.({ stepNumber: 1 })).toEqual({ activeTools: [] })
     })
 
     it('fails the step with a clear message when the service is gone between enqueue and run', async () => {
