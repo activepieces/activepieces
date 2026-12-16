@@ -21,7 +21,7 @@ export const aiToolConfigQueries = {
     const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
     return useQuery({
       queryKey: aiToolConfigKeys.all,
-      queryFn: () => aiToolConfigApi.list(),
+      queryFn: () => aiToolConfigApi.listWithSaved(),
       enabled: edition !== ApEdition.COMMUNITY,
     });
   },
@@ -48,12 +48,6 @@ export const aiToolConfigMutations = {
       onSuccess,
       onError,
       meta: { success },
-    }),
-  useDeleteAiToolConfig: ({ onSuccess }: { onSuccess: () => void }) =>
-    useMutation({
-      mutationFn: (id: string) => aiToolConfigApi.delete(id),
-      onSuccess,
-      meta: { inlineError: true },
     }),
 };
 

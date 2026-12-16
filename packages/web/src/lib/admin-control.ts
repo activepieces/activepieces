@@ -8,8 +8,6 @@ export const ADMIN_CONTROL_ATTRIBUTE = 'data-ap-control';
 
 export enum AdminControl {
   AI_API_KEY_LINK = 'ai.api-key.link',
-  AI_CAPABILITY_RESET_CONFIRM = 'ai.capability-reset.confirm',
-  AI_CAPABILITY_RESET_OPEN = 'ai.capability-reset.open',
   AI_CAPABILITY_OPEN = 'ai.capability.open',
   AI_CAPABILITY_SUBMIT = 'ai.capability.submit',
   AI_PROVIDER_KEY_CREDENTIALS_OPEN = 'ai.provider-key-credentials.open',

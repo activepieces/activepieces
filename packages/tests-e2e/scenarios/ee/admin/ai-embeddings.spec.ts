@@ -3,18 +3,18 @@ import { test as accessTest } from '../../../fixtures/access';
 import { Embeddings, expect, LITELLM_VECTORS, test as embeddingsTest } from '../../../fixtures/ai-embeddings';
 import { e2eApi, E2eSession } from '../../../fixtures/api';
 import { AgentPage } from '../../../pages/agent.page';
-import { AiCapabilitiesPage } from '../../../pages/ai-capabilities.page';
+import { AiDefaultsPage } from '../../../pages/ai-defaults.page';
 import { AiProvidersPage } from '../../../pages/ai-providers.page';
 
 const test = mergeTests(embeddingsTest, accessTest);
 
-test.describe('AI capabilities: LiteLLM embeddings', { tag: ['@feature:ai-capabilities', '@platform-state'] }, () => {
+test.describe('AI defaults: LiteLLM embeddings', { tag: ['@feature:ai-defaults', '@platform-state'] }, () => {
   test('admin embeds a knowledge base file through LiteLLM', async ({ page, session, embeddings }) => {
     const { fileId, providerId } = await embedPetsFile({ page, session, embeddings });
 
-    const capabilitiesPage = new AiCapabilitiesPage(page);
-    await capabilitiesPage.visit();
-    await expect(capabilitiesPage.embeddingsStatus()).toContainText('e2e-embed');
+    const defaultsPage = new AiDefaultsPage(page);
+    await defaultsPage.visit();
+    await expect(defaultsPage.embeddingsStatus()).toContainText('e2e-embed');
     expect(await embeddings.read()).toMatchObject({ provider: 'ai_provider', config: { aiProviderId: providerId, modelId: 'e2e-embed' } });
     expect(await embeddings.search({ fileIds: [fileId], vector: LITELLM_VECTORS.big })).toEqual([expect.stringContaining(PET_FEE)]);
   });
@@ -27,18 +27,32 @@ test.describe('AI capabilities: LiteLLM embeddings', { tag: ['@feature:ai-capabi
     const alt = await providersPage.connectLiteLlm({ name: altName, baseUrl: embeddings.proxyUrl('alt'), apiKey: 'sk-e2e', models: '' });
     embeddings.trackProvider(alt.providerId);
 
-    const capabilitiesPage = new AiCapabilitiesPage(page);
-    await capabilitiesPage.visit();
-    await capabilitiesPage.openEmbeddings();
-    await capabilitiesPage.chooseEmbeddingSource(altName);
-    await capabilitiesPage.chooseEmbeddingModel('e2e-embed-alt');
-    const saved = await capabilitiesPage.saveEmbeddings();
+    const defaultsPage = new AiDefaultsPage(page);
+    await defaultsPage.visit();
+    await defaultsPage.openEmbeddings();
+    await defaultsPage.chooseEmbeddingSource(altName);
+    await defaultsPage.chooseEmbeddingModel('e2e-embed-alt');
+    const saved = await defaultsPage.saveEmbeddings();
     expect(saved.ok(), await saved.text()).toBe(true);
 
     await expect.poll(() => embeddings.search({ fileIds: [fileId], vector: LITELLM_VECTORS.alt }), { timeout: REINDEX_TIMEOUT_MS }).toEqual([expect.stringContaining(PET_FEE)]);
     expect(await embeddings.search({ fileIds: [fileId], vector: LITELLM_VECTORS.big })).toEqual([]);
     const files = await embeddings.listFiles();
     expect(files.find((file) => file.id === fileId)).toMatchObject({ updating: false });
+  });
+
+  test('changing the embeddings default warns about re-indexing', async ({ page, embeddings }) => {
+    const providersPage = new AiProvidersPage(page);
+    await providersPage.visit();
+    const key = await providersPage.connectLiteLlm({ name: e2eApi.uniqueName('litellm'), baseUrl: embeddings.proxyUrl('big'), apiKey: 'sk-e2e', models: '' });
+    embeddings.trackProvider(key.providerId);
+
+    const defaultsPage = new AiDefaultsPage(page);
+    await defaultsPage.visit();
+    await defaultsPage.openEmbeddings();
+
+    await expect(defaultsPage.embeddingsDialog().getByText('Files already in knowledge bases are re-indexed')).toBeVisible();
+    expect(await embeddings.read()).toBeUndefined();
   });
 
   test('a LiteLLM embedding model under 768 dimensions is refused', async ({ page, embeddings }) => {
@@ -48,14 +62,14 @@ test.describe('AI capabilities: LiteLLM embeddings', { tag: ['@feature:ai-capabi
     embeddings.trackProvider(small.providerId);
     await expect(providersPage.syncedModelRow('e2e-embed-small')).toContainText('Embedding');
 
-    const capabilitiesPage = new AiCapabilitiesPage(page);
-    await capabilitiesPage.visit();
-    await capabilitiesPage.openEmbeddings();
-    await capabilitiesPage.chooseEmbeddingModel('e2e-embed-small');
-    const saved = await capabilitiesPage.saveEmbeddings();
+    const defaultsPage = new AiDefaultsPage(page);
+    await defaultsPage.visit();
+    await defaultsPage.openEmbeddings();
+    await defaultsPage.chooseEmbeddingModel('e2e-embed-small');
+    const saved = await defaultsPage.saveEmbeddings();
 
     expect(saved.ok()).toBe(false);
-    await expect(capabilitiesPage.embeddingsError()).toContainText('384 dimensions');
+    await expect(defaultsPage.embeddingsError()).toContainText('384 dimensions');
     expect(await embeddings.read()).toBeUndefined();
   });
 
@@ -95,15 +109,15 @@ async function embedPetsFile({ page, session, embeddings }: {
   embeddings.trackProvider(providerId);
   await expect(providersPage.syncedModelRow('e2e-embed')).toContainText('Embedding');
 
-  const capabilitiesPage = new AiCapabilitiesPage(page);
-  await capabilitiesPage.visit();
-  await capabilitiesPage.openEmbeddings();
-  await capabilitiesPage.chooseEmbeddingModel('e2e-embed');
-  const saved = await capabilitiesPage.saveEmbeddings();
+  const defaultsPage = new AiDefaultsPage(page);
+  await defaultsPage.visit();
+  await defaultsPage.openEmbeddings();
+  await defaultsPage.chooseEmbeddingModel('e2e-embed');
+  const saved = await defaultsPage.saveEmbeddings();
   expect(saved.ok(), await saved.text()).toBe(true);
-  await expect(capabilitiesPage.embeddingsStatus()).toContainText('e2e-embed');
+  await expect(defaultsPage.embeddingsStatus()).toContainText('e2e-embed');
   await page.reload();
-  await expect(capabilitiesPage.embeddingsStatus()).toContainText('e2e-embed');
+  await expect(defaultsPage.embeddingsStatus()).toContainText('e2e-embed');
 
   const agent = await embeddings.seedAgent();
   const agentPage = new AgentPage(page);

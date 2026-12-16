@@ -2,6 +2,9 @@ import { AIProviderName } from '@activepieces/core-utils';
 import {
   AIProviderModelType,
   AIProviderWithoutSensitiveData,
+  AiToolCapability,
+  AiToolConfigWithoutSensitiveData,
+  AiToolProvider,
 } from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
@@ -31,6 +34,34 @@ describe('keyAbilities', () => {
       'webSearch',
       'images',
       'embeddings',
+    ]);
+  });
+
+  it('marks the job this key is the default for', () => {
+    const row = (
+      overrides: Partial<AiToolConfigWithoutSensitiveData>,
+    ): AiToolConfigWithoutSensitiveData => ({
+      id: 'row',
+      capability: AiToolCapability.IMAGE_GENERATION,
+      provider: AiToolProvider.AI_PROVIDER,
+      config: { aiProviderId: 'key-1', modelId: 'gpt-image-1.5' },
+      enabled: true,
+      isDefault: true,
+      hasApiKey: false,
+      ...overrides,
+    });
+    const toolConfigs = [
+      row({}),
+      row({ capability: AiToolCapability.EMBEDDINGS, enabled: false }),
+      row({ capability: AiToolCapability.WEB_SEARCH, isDefault: false }),
+      row({
+        capability: AiToolCapability.WEB_SEARCH,
+        config: { aiProviderId: 'key-2' },
+      }),
+    ];
+
+    expect(keyAbilities.defaultsOf({ keyId: 'key-1', toolConfigs })).toEqual([
+      { ability: 'images', modelId: 'gpt-image-1.5' },
     ]);
   });
 

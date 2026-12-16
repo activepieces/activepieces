@@ -7,15 +7,14 @@ export const test = base.extend<{ webSearchCapability: WebSearchCapability }>({
   webSearchCapability: async ({ request, session }, use) => {
     const searxngUrl = process.env.E2E_SEARXNG_URL;
     expect(searxngUrl, 'Set E2E_SEARXNG_URL to a SearXNG the app may reach, such as the fake in benchmark/docker-compose.searxng.yml').toBeTruthy();
-    expect(await readWebSearch({ request, session }), 'The platform already has a Web Search capability; the spec needs one with none so it can remove what it saves').toBeUndefined();
+    expect(await readWebSearchRows({ request, session }), 'The platform already has Web Search rows; the spec needs none so it can remove what it saves').toEqual([]);
 
     await use({ searxngUrl: searxngUrl ?? '', read: () => readWebSearch({ request, session }) });
 
-    const saved = await readWebSearch({ request, session });
-    if (saved) {
+    for (const saved of await readWebSearchRows({ request, session })) {
       await e2eApi.callApiStatus({ request, session, method: 'DELETE', path: `${AI_TOOLS_PATH}/${saved.id}` });
     }
-    expect(await readWebSearch({ request, session }), 'The teardown did not remove the Web Search capability').toBeUndefined();
+    expect(await readWebSearchRows({ request, session }), 'The teardown did not remove the Web Search rows').toEqual([]);
   },
 });
 
@@ -26,6 +25,11 @@ async function readWebSearch({ request, session }: { request: APIRequestContext;
   return configs.find((config) => config.capability === 'WEB_SEARCH');
 }
 
+async function readWebSearchRows({ request, session }: { request: APIRequestContext; session: E2eSession }): Promise<AiToolConfig[]> {
+  const configs = await e2eApi.callApi<AiToolConfig[]>({ request, session, method: 'GET', path: `${AI_TOOLS_PATH}?include=saved` });
+  return configs.filter((config) => config.capability === 'WEB_SEARCH');
+}
+
 export const AI_TOOLS_PATH = '/api/v1/ai-tools';
 
 export type AiToolConfig = {
@@ -34,6 +38,7 @@ export type AiToolConfig = {
   provider: string;
   config: Record<string, unknown> | null;
   enabled: boolean;
+  isDefault: boolean;
   hasApiKey: boolean;
 };
 

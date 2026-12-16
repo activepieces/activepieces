@@ -101,7 +101,7 @@ describe('platform sidebar AI Center', () => {
   });
 
   it.each(['cloud', 'ee'])(
-    'shows Tiers between Providers and Capabilities, then Usage, on %s',
+    'shows Providers, Tiers, then Usage, on %s',
     (edition) => {
       plan.aiProvidersEnabled = true;
       flags.edition = edition;
@@ -113,7 +113,7 @@ describe('platform sidebar AI Center', () => {
         within(aiCenter)
           .getAllByRole('listitem')
           .map((item) => item.getAttribute('aria-label')),
-      ).toEqual(['Providers', 'Tiers', 'Capabilities', 'Usage']);
+      ).toEqual(['Providers', 'Tiers', 'Usage']);
     },
   );
 });
