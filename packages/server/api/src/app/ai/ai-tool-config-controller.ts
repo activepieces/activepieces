@@ -17,6 +17,9 @@ export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
     app.get('/search-sources', ListSearchSources, async (request) => {
         return aiToolSources(request.log).listSearchSources({ platformId: request.principal.platform.id, projectId: request.principal.projectId })
     })
+    app.get('/image-sources', ListImageSources, async (request) => {
+        return aiToolSources(request.log).listImageSources({ platformId: request.principal.platform.id, projectId: request.principal.projectId })
+    })
     app.post('/', UpsertAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
         await aiToolConfigService(app.log).upsert(platformId, request.body)
@@ -58,6 +61,18 @@ const ListSearchSources = {
         hide: true,
         response: {
             [StatusCodes.OK]: z.array(z.object({ value: z.string(), label: z.string() })),
+        },
+    },
+}
+
+const ListImageSources = {
+    config: {
+        security: securityAccess.engine(),
+    },
+    schema: {
+        hide: true,
+        response: {
+            [StatusCodes.OK]: z.array(z.object({ value: z.string(), label: z.string(), models: z.array(z.object({ value: z.string(), label: z.string() })).optional() })),
         },
     },
 }

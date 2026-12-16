@@ -13,7 +13,8 @@ import {
 } from '@activepieces/pieces-framework';
 import mime from 'mime-types';
 import { runOnWorker, uploadAiFiles } from '../../common/ai-step';
-import { aiProps, aiProviderSelection } from '../../common/props';
+import { imageSources, IMAGE_SOURCE } from '../../common/image-sources';
+import { aiProviderSelection } from '../../common/props';
 
 export const generateImageAction = createAction({
   audience: 'both',
@@ -39,8 +40,8 @@ export const generateImageAction = createAction({
     },
   ],
   props: {
-    provider: aiProps({ modelType: 'image' }).provider,
-    model: aiProps({ modelType: 'image' }).model,
+    provider: imageSources.providerProperty(),
+    model: imageSources.modelProperty(),
     prompt: Property.LongText({
       displayName: 'Prompt',
       placeholder: 'e.g. A watercolor fox in a snowy forest',
@@ -149,12 +150,29 @@ export const generateImageAction = createAction({
     }),
   },
   async run(context) {
-    const { provider, configId } = aiProviderSelection.resolveOrThrow(context.propsValue.provider);
-
     const inputImages = collectInputImages({
       inputImages: context.propsValue.inputImages,
       advancedOptions: context.propsValue.advancedOptions,
     });
+    const source = imageSources.sourceOf(context.propsValue.provider);
+    if (!isNil(source)) {
+      const sourceResult = await runOnWorker({
+        context,
+        buildRequest: async () => ({
+          action: AiStepAction.GENERATE_IMAGE,
+          imageSource: source,
+          ...spreadIfDefined('modelId', source === IMAGE_SOURCE.FAL ? context.propsValue.model ?? undefined : undefined),
+          prompt: context.propsValue.prompt,
+          files: await uploadAiFiles({ context, files: inputImages, mimeTypeOf: inputImageMimeType }),
+        }),
+      });
+      return sourceResult.status === 'paused' ? {} : sourceResult.output.answer;
+    }
+
+    const { provider, configId } = aiProviderSelection.resolveOrThrow(context.propsValue.provider);
+    if (isNil(context.propsValue.model)) {
+      throw new Error('Pick a model, or use the platform default.');
+    }
 
     const result = await runOnWorker({
       context,

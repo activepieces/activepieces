@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, AIProviderName, isNil, spreadIfDefined } from '@activepieces/core-utils'
-import { activepiecesAiCost, aiUtils, FlowStepMetadata, vercelGatewayModels } from '@activepieces/server-utils'
+import { activepiecesAiCost, aiToolServices, aiUtils, FlowStepMetadata, vercelGatewayModels } from '@activepieces/server-utils'
 import { AI_PROVIDER_CAPABILITIES, AiProviderCredentials, GenerateImageJobData, getEffectiveProviderAndModel, ResolveAiProviderResponse } from '@activepieces/shared'
 import { generateImage, generateText, ImageModel, ImageModelResponseMetadata, ImagePart, LanguageModel } from 'ai'
 import { JobContext } from '../../types'
@@ -20,6 +20,30 @@ export async function generateImageStep({ ctx, data, resolved, flowStep, billing
         flowRunId: data.flowRunId,
         data: imageBytesOf(image),
         fileName: 'image.png',
+    })
+    return url
+}
+
+export async function generateServiceImageStep({ ctx, data, imageService, inputImages }: {
+    ctx: JobContext
+    data: GenerateImageJobData
+    imageService: { provider: string }
+    inputImages: ResolvedAiFile[]
+}): Promise<string> {
+    if (inputImages.length > 0) {
+        throw new Error('fal.ai models in this step make new images only. Remove the input images, or pick an AI provider model that can edit images.')
+    }
+    const tool = await ctx.apiClient.resolveAiToolService({ platformId: data.platformId, capability: 'IMAGE_GENERATION', provider: imageService.provider })
+    if (isNil(tool)) {
+        throw new Error(`${imageService.provider} is no longer set up. Ask your admin to set it up again or pick another image model.`)
+    }
+    const { bytes, mediaType } = await aiToolServices.generateImage({ tool, modelId: data.modelId, prompt: data.prompt ?? '', timeoutMs: SERVICE_IMAGE_TIMEOUT_MS })
+    const { url } = await ctx.apiClient.saveFlowStepFile({
+        projectId: data.projectId,
+        platformId: data.platformId,
+        flowRunId: data.flowRunId,
+        data: bytes,
+        fileName: `image.${mediaType.includes('jpeg') ? 'jpg' : (mediaType.split('/')[1] ?? 'png')}`,
     })
     return url
 }
@@ -169,6 +193,8 @@ function stripLegacyImageField(advancedOptions: Record<string, unknown> | undefi
     const { image: _legacy, ...rest } = advancedOptions
     return rest
 }
+
+const SERVICE_IMAGE_TIMEOUT_MS = 120_000
 
 const GENERATES_IMAGES_THROUGH_TEXT: ReadonlySet<AIProviderName | string> = new Set([
     AIProviderName.GOOGLE,

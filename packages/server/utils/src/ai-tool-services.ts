@@ -11,6 +11,14 @@ async function search({ tool, query, maxResults, timeoutMs, signal }: SearchRequ
     return runner({ tool, query, maxResults, timeoutMs, signal })
 }
 
+async function generateImage({ tool, modelId, prompt, imageSize, timeoutMs, signal }: ImageRequest): Promise<ServiceImage> {
+    const runner = serviceOf({ provider: tool.provider }).runner.generateImage
+    if (isNil(runner)) {
+        throw serviceError(`${tool.provider} cannot make images`)
+    }
+    return runner({ tool, modelId, prompt, imageSize, timeoutMs, signal })
+}
+
 async function testConnection({ tool }: { tool: AiToolCall }): Promise<void> {
     const { name, runner: { testConnection: test } } = serviceOf({ provider: tool.provider })
     if (isNil(test)) {
@@ -72,6 +80,34 @@ async function searchSearxng({ tool, query, maxResults, timeoutMs, signal }: Sea
         answer: answers.length > 0 ? answers.join('\n') : undefined,
         results: toResults({ raw: body['results'] }).slice(0, maxResults),
     }
+}
+
+async function generateFalImage({ tool, modelId, prompt, imageSize, timeoutMs, signal }: ImageRequest): Promise<ServiceImage> {
+    const response = await safeHttp.axios.post(`https://fal.run/${modelId}`, {
+        prompt,
+        ...(isNil(imageSize) ? {} : { image_size: imageSize }),
+        num_images: 1,
+    }, {
+        signal,
+        timeout: timeoutMs,
+        headers: { Authorization: `Key ${tool.apiKey ?? ''}`, 'Content-Type': 'application/json' },
+    })
+    const body = isObject(response.data) ? response.data : {}
+    const images = Array.isArray(body['images']) ? body['images'] : []
+    const first = isObject(images[0]) ? images[0] : {}
+    const imageUrl = typeof first['url'] === 'string' ? first['url'] : ''
+    if (!imageUrl) {
+        throw new Error('The image provider returned no image.')
+    }
+    const mediaType = typeof first['content_type'] === 'string' ? first['content_type'] : 'image/png'
+    const download = await safeHttp.axios.get<ArrayBuffer>(imageUrl, {
+        signal,
+        timeout: timeoutMs,
+        responseType: 'arraybuffer',
+        maxContentLength: MAX_IMAGE_BYTES,
+        maxBodyLength: MAX_IMAGE_BYTES,
+    })
+    return { bytes: Buffer.from(download.data), mediaType }
 }
 
 function answerText(answer: unknown): string[] {
@@ -140,6 +176,7 @@ function serviceError(message: string): ActivepiecesError {
 const TEST_TIMEOUT_MS = 15_000
 const SEARXNG_JSON_OFF = 'SearXNG did not return JSON. Turn on json under search.formats in its settings.yml.'
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024
 const SEARXNG_HEADERS = {
     Accept: 'application/json, text/html;q=0.9',
     'Accept-Encoding': 'gzip, deflate',
@@ -151,7 +188,7 @@ const RUNNERS: Record<AiToolService, ServiceRunner> = {
     tavily: { search: searchTavily, testConnection: getWithKey({ url: 'https://api.tavily.com/usage' }) },
     firecrawl: { testConnection: getWithKey({ url: 'https://api.firecrawl.dev/v2/team/credit-usage' }) },
     apify: { testConnection: getWithKey({ url: 'https://api.apify.com/v2/users/me' }) },
-    fal: {},
+    fal: { generateImage: generateFalImage },
     searxng: {
         search: searchSearxng,
         testConnection: async ({ tool }) => {
@@ -160,7 +197,14 @@ const RUNNERS: Record<AiToolService, ServiceRunner> = {
     },
 }
 
-export const aiToolServices = { search, testConnection }
+export const aiToolServices = { search, generateImage, testConnection }
+
+export const FAL_IMAGE_MODELS = [
+    { id: 'fal-ai/flux-pro/v1.1', name: 'Flux Pro 1.1' },
+    { id: 'fal-ai/ideogram/v3', name: 'Ideogram v3' },
+    { id: 'fal-ai/recraft-v3', name: 'Recraft v3' },
+    { id: 'fal-ai/flux/dev', name: 'Flux Dev' },
+] as const
 
 export type AiToolCall = {
     provider: string
@@ -181,7 +225,19 @@ type SearchRequest = {
     signal?: AbortSignal
 }
 
+type ImageRequest = {
+    tool: AiToolCall
+    modelId: string
+    prompt: string
+    imageSize?: string
+    timeoutMs: number
+    signal?: AbortSignal
+}
+
+export type ServiceImage = { bytes: Buffer, mediaType: string }
+
 type ServiceRunner = {
     search?: (request: SearchRequest) => Promise<WebSearchApiResult>
+    generateImage?: (request: ImageRequest) => Promise<ServiceImage>
     testConnection?: (request: { tool: AiToolCall }) => Promise<void>
 }

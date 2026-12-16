@@ -388,8 +388,8 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         async reportAiKeyOutcome(input) {
             return aiRpcHandlers(log).reportAiKeyOutcome(input)
         },
-        async resolveWebSearchTool(input) {
-            return aiRpcHandlers(log).resolveWebSearchTool(input)
+        async resolveAiToolService(input) {
+            return aiRpcHandlers(log).resolveAiToolService(input)
         },
         async resolveEventDestinationHeaders(input) {
             return eventDestinationRpcHandlers(log).resolveEventDestinationHeaders(input)
