@@ -86,12 +86,8 @@ describe('Create Records', () => {
 });
 
 describe('Create Table', () => {
-  test('creates the table, then each Field in order, and splits Dropdown options at commas', async () => {
-    replies = [
-      { status: 201, payload: { id: 't1', externalId: 'orders', name: 'Orders', recordCount: 0 } },
-      { status: 201, payload: { id: 'f1', externalId: 'name', name: 'Name', type: FieldType.TEXT } },
-      { status: 201, payload: { id: 'f2', externalId: 'status', name: 'Status', type: FieldType.STATIC_DROPDOWN } },
-    ];
+  test('creates the table and its Fields in one request, splits Dropdown options at commas, and returns the stored Fields', async () => {
+    replies = [{ status: 201, payload: { id: 't1', externalId: 'orders', name: 'Orders', recordCount: 0 } }];
 
     const output = await runCreateTable({
       name: 'Orders',
@@ -102,15 +98,24 @@ describe('Create Table', () => {
     });
 
     expect(requests.map((request) => [request.method, request.url, request.body])).toEqual([
-      ['POST', '/v1/tables-v2', { name: 'Orders' }],
-      ['POST', '/v1/tables-v2/orders/fields', { name: 'Name', type: FieldType.TEXT }],
-      ['POST', '/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Done'] } }],
+      [
+        'POST',
+        '/v1/tables-v2',
+        {
+          name: 'Orders',
+          fields: [
+            { name: 'Name', type: FieldType.TEXT },
+            { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Done'] } },
+          ],
+        },
+      ],
+      ['GET', '/v1/tables-v2/orders/fields', undefined],
     ]);
     expect(output).toEqual({
       id: 't1',
       externalId: 'orders',
       name: 'Orders',
-      fields: [{ externalId: 'name', name: 'Name', type: FieldType.TEXT }, { externalId: 'status', name: 'Status', type: FieldType.STATIC_DROPDOWN }],
+      fields: FIELDS.map((field) => ({ externalId: field.externalId, name: field.name, type: field.type })),
     });
   });
 });
