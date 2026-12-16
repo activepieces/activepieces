@@ -268,13 +268,7 @@ function PieceActionsAndTriggersEditor({
                     {t('Actions and triggers')}
                   </span>
                   <div className="w-56 shrink-0">
-                    <SearchInput
-                      value={search}
-                      onChange={setSearch}
-                      placeholder={t('searchTriggersAndActionsCount', {
-                        count: totalCount,
-                      })}
-                    />
+                    <SearchInput value={search} onChange={setSearch} />
                   </div>
                 </div>
                 {isCustom && hasClassification && (
