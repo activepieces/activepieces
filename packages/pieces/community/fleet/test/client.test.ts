@@ -445,9 +445,9 @@ describe('bug hunt fixes', () => {
     expect(result.truncated).toBe(true);
   });
 
-  it('fetchLatestMatching stops after 3 pages', async () => {
+  it('fetchLatestMatching stops after 3 pages and says no match was found there', async () => {
     const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue(ok({ body: { activities: [{ id: 1, type: 'locked_host' }], meta: { has_next_results: true } } }));
-    expect(await fleetActivity.fetchLatestMatching({ auth, filter: new Set(['ran_script']), limit: 5 })).toEqual([]);
+    await expect(fleetActivity.fetchLatestMatching({ auth, filter: new Set(['ran_script']), limit: 5 })).rejects.toThrow('None of the newest 300');
     expect(spy).toHaveBeenCalledTimes(3);
   });
 

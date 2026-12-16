@@ -98,9 +98,10 @@ function withoutQuery(url: string): string {
 function describeTakenUrl({ current, enabled, webhookUrl }: { current: string; enabled: boolean; webhookUrl: string }): string {
   const parsed = URL.canParse(current) ? new URL(current) : null;
   const own = URL.canParse(webhookUrl) ? new URL(webhookUrl) : null;
-  if (parsed !== null && own !== null && parsed.hostname.toLowerCase() === own.hostname.toLowerCase() && parsed.pathname.includes('/webhooks/')) {
-    const flowId = parsed.pathname.split('/webhooks/')[1]?.split('/')[0] ?? '';
-    return `Activepieces flow ${flowId} already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off or clear the URL in Fleet, or use the New Activity trigger.`;
+  const flowId = parsed === null ? '' : (parsed.pathname.split('/webhooks/')[1]?.split('/')[0] ?? '');
+  if (parsed !== null && own !== null && parsed.host.toLowerCase() === own.host.toLowerCase() && flowId.length > 0) {
+    const how = enabled ? 'already uses' : 'is saved, turned off, as';
+    return `Activepieces flow ${flowId} ${how} the Fleet activities webhook, and Fleet allows only one. Turn that flow off or clear the URL in Fleet, or use the New Activity trigger.`;
   }
   const where = parsed === null ? 'an address that is not a valid URL' : parsed.host;
   const state = enabled ? 'already sends activities to' : 'has a turned-off activities webhook set to';

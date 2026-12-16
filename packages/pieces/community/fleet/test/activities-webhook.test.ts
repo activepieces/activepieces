@@ -175,6 +175,22 @@ describe('instant trigger on/off wiring', () => {
     expect(fleet.state).toEqual({ destinationUrl: `${flowUrl}?secret=${secret}`, enabled: true });
   });
 
+  it('under GitOps a changed-input publish keeps the URL and secret, so the new version reuses them', async () => {
+    const registered = `${flowUrl}?secret=k`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true, gitops: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'k' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    expect(store.size()).toBe(2);
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    expect(fleet.patches).toHaveLength(0);
+    expect(await store.get(key)).toBe(registered);
+  });
+
+  it('a URL on the same host but another port is not called an Activepieces flow', async () => {
+    fakeFleet({ destinationUrl: 'https://cloud.activepieces.com:8443/webhooks/ingest', enabled: true });
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k', settleMs: 0 })).rejects.toThrow('Fleet already sends activities to cloud.activepieces.com:8443');
+  });
+
   it('a republish under GitOps reuses its own URL instead of failing', async () => {
     const fleet = fakeFleet({ destinationUrl: `${flowUrl}?secret=k`, enabled: true, gitops: true });
     expect((await fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k', settleMs: 0 })).outcome).toBe('reused');

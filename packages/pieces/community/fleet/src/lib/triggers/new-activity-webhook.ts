@@ -14,7 +14,7 @@ export const newActivityWebhookTrigger = createTrigger({
   description: 'Real time, but only one flow per Fleet server can use it. Sets itself up in Fleet with an admin token. Can filter by type, actor, host or details.',
   aiMetadata: {
     description:
-      'Fires in real time once per Fleet audit activity delivered by the Fleet activities webhook, which the flow registers in Fleet (with a generated secret) when turned on; turning on fails if the token is not a global admin, Fleet is managed with GitOps, or another URL is already set; optionally filtered by activity type, actor, host and detail values; non-matching activities start no run. Each payload is one activity with type, actor, timestamp and details; webhook deliveries carry no activity ID.',
+      'Fires in real time once per Fleet audit activity delivered by the Fleet activities webhook, which the flow registers in Fleet (with a generated secret) when turned on; turning on fails if the token is not a global admin, Fleet is managed with GitOps (unless Fleet already points at this flow), or another URL is already set; optionally filtered by activity type, actor, host and detail values; non-matching activities start no run. Each payload is one activity with type, actor, timestamp and details; webhook deliveries carry no activity ID.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: activityOutputSchema,
@@ -80,7 +80,10 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
     return;
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
-  await fleetActivitiesWebhook.unregister({ auth, webhookUrl, registeredUrl });
+  const result = await fleetActivitiesWebhook.unregister({ auth, webhookUrl, registeredUrl });
+  if (result === 'left_in_place') {
+    return;
+  }
   await store.delete(REGISTERED_URL_KEY);
   await store.delete(SECRET_KEY);
 }

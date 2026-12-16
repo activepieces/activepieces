@@ -193,9 +193,13 @@ describe('preflight fixes', () => {
     expect(match({ activity: act({ details: { policy_id: 13 } }), details: { policy_id: ['7', 12] } })).toBe(false);
   });
 
-  it('a blank, null or object value fails with a clear error instead of being dropped', () => {
-    for (const value of ['', null, { id: 1 }, []]) {
-      expect(() => fleetActivity.buildFieldFilter({ actor: undefined, host: undefined, details: { policy_id: value } })).toThrow('Detail Matches: the value for "policy_id" must be text, a number, true/false or a list of those.');
+  it('a blank value is ignored like any empty filter, a nested object fails with a clear error', () => {
+    for (const value of ['', '  ', null, [], ['']]) {
+      expect(fleetActivity.buildFieldFilter({ actor: undefined, host: undefined, details: { policy_id: value } })).toBeNull();
+    }
+    expect(match({ activity: act({ details: { policy_id: 12, host_id: 3 } }), details: { policy_id: '', host_id: '3' } })).toBe(true);
+    for (const value of [{ id: 1 }, [{ id: 1 }]]) {
+      expect(() => fleetActivity.buildFieldFilter({ actor: undefined, host: undefined, details: { policy_id: value } })).toThrow('Detail Matches: the value for "policy_id" must be text, a number, true/false or a list of those, not a nested object.');
     }
   });
 
@@ -203,11 +207,13 @@ describe('preflight fixes', () => {
     const activity = fleetActivity.normaliseActivity({ type: 'edited_activity_automations', details: { webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=abc123', enabled: true } });
     expect(activity?.details).toEqual({ webhook_url: 'https://cloud.activepieces.com/api/v1/webhooks/F1?secret=REDACTED', enabled: true });
     expect(fleetActivity.normaliseActivity({ type: 'x', details: { note: 'secret= is a word' } })?.details).toEqual({ note: 'secret= is a word' });
+    expect(fleetActivity.normaliseActivity({ type: 'x', details: { webhook_url: 'https://h/x?a=b%20c&secret=s1#f' } })?.details).toEqual({ webhook_url: 'https://h/x?a=b%20c&secret=REDACTED#f' });
   });
 
   it('Test says so when no match is found in the newest activities it scans', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { activities: [{ id: 2, type: 'ran_script', details: { host_id: 5 } }], meta: { has_next_results: true } } });
     const fieldFilter = fleetActivity.buildFieldFilter({ actor: undefined, host: 'id:7', details: undefined });
     await expect(fleetActivity.fetchLatestMatching({ auth, filter: null, fieldFilter, limit: 5 })).rejects.toThrow('None of the newest 300 Fleet activities match these filters.');
+    await expect(fleetActivity.fetchLatestMatching({ auth, filter: new Set(['a', 'b']), fieldFilter: null, limit: 5 })).rejects.toThrow('None of the newest 300');
   });
 });

@@ -74,7 +74,7 @@ function actorFilter() {
 function hostFilter() {
   return Property.ShortText({
     displayName: 'Host',
-    description: 'Only activities about this host: its display name, or id:<n> for its ID.',
+    description: 'Only activities about this host: its display name, or id:<n> with its Fleet host ID.',
     placeholder: 'Annas-MacBook-Pro or id:42',
     required: false,
     advanced: true,

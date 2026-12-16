@@ -66,15 +66,7 @@ function redactSecrets(details: Record<string, unknown>): Record<string, unknown
 }
 
 function redactUrlSecret(value: string): string {
-  if (!value.includes('secret=') || !URL.canParse(value)) {
-    return value;
-  }
-  const url = new URL(value);
-  if (!url.searchParams.has('secret')) {
-    return value;
-  }
-  url.searchParams.set('secret', REDACTED);
-  return url.toString();
+  return value.replace(/([?&]secret=)[^&#]*/g, `$1${REDACTED}`);
 }
 
 function buildTypeFilter({ selected, other }: { selected: unknown; other: unknown }): Set<string> | null {
@@ -94,7 +86,7 @@ function buildFieldFilter({ actor, host, details }: { actor: unknown; host: unkn
   const detailPairs = fleetClient.isRecord(details)
     ? Object.entries(details).flatMap(([key, value]) => {
         const trimmedKey = key.trim().toLowerCase();
-        return trimmedKey.length === 0 ? [] : [{ key: trimmedKey, values: detailValues({ key: trimmedKey, value }) }];
+        return trimmedKey.length === 0 || isBlank(value) ? [] : [{ key: trimmedKey, values: detailValues({ key: trimmedKey, value }) }];
       })
     : [];
   if (actorText === null && hostFilter === null && detailPairs.length === 0) {
@@ -159,11 +151,18 @@ function normaliseText(value: unknown): string | null {
   return text.length === 0 ? null : text;
 }
 
+function isBlank(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.every(isBlank);
+  }
+  return value === null || value === undefined || (typeof value === 'string' && value.trim().length === 0);
+}
+
 function detailValues({ key, value }: { key: string; value: unknown }): string[] {
-  const items = Array.isArray(value) ? value : [value];
+  const items = (Array.isArray(value) ? value : [value]).filter((item) => !isBlank(item));
   const values = items.map(toComparable);
   if (values.length === 0 || values.some((item) => item === null)) {
-    throw new Error(`Detail Matches: the value for "${key}" must be text, a number, true/false or a list of those.`);
+    throw new Error(`Detail Matches: the value for "${key}" must be text, a number, true/false or a list of those, not a nested object.`);
   }
   return values.filter((item): item is string => item !== null);
 }
@@ -248,7 +247,7 @@ async function fetchLatestMatching({ auth, filter, fieldFilter = null, limit }: 
       break;
     }
   }
-  if (matched.length === 0 && fieldFilter !== null && !scannedAll) {
+  if (matched.length === 0 && (filter !== null || fieldFilter !== null) && !scannedAll) {
     throw new Error(`None of the newest ${SAMPLE_PAGE_SIZE * SAMPLE_MAX_PAGES} Fleet activities match these filters. Test again after a matching activity happens in Fleet.`);
   }
   return matched.slice(0, limit);
