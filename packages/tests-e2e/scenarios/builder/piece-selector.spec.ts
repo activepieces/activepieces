@@ -60,11 +60,13 @@ test.describe('Piece selector', { tag: '@feature:piece-selector' }, () => {
     const { flowId } = await seed.flow({ template: webhookEcho, publish: false });
     const selector = new PieceSelectorPage(page);
     await selector.answerNoAiProviders();
-    const answered = selector.waitForAiProviders();
+    const providersAnswered = selector.waitForAiProviders();
+    const aiPieceLoaded = selector.waitForAiPiece();
     await selector.visitFlow(flowId);
+    await providersAnswered;
+    expect((await aiPieceLoaded).ok(), 'The AI piece is not installed').toBe(true);
 
     await selector.openAfter('step_1');
-    await answered;
     await expect(selector.tab('EXPLORE')).toBeVisible();
     await expect(selector.tab('APPROVALS')).toBeVisible();
     await expect(selector.tab('AI_AND_AGENTS')).toBeHidden();

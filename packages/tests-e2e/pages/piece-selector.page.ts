@@ -47,6 +47,10 @@ export class PieceSelectorPage extends BuilderPage {
     return this.page.waitForResponse((response) => new URL(response.url()).pathname === AI_PROVIDERS);
   }
 
+  waitForAiPiece() {
+    return this.page.waitForResponse((response) => new URL(response.url()).pathname === AI_PIECE);
+  }
+
   item(displayName: string) {
     return this.page.getByTestId(`action-or-trigger-${displayName}`);
   }
@@ -65,3 +69,4 @@ export class PieceSelectorPage extends BuilderPage {
 }
 
 const AI_PROVIDERS = '/api/v1/ai-providers';
+const AI_PIECE = '/api/v1/pieces/@activepieces/piece-ai';
