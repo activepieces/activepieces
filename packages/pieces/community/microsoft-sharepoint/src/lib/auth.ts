@@ -13,7 +13,7 @@ If you'd like to use your own custom Azure app instead of the default app, follo
  - profile
  - offline_access
 
-Leave **Tenant ID** as \`common\` for the default multi-tenant flow, or set it to your Directory (tenant) ID (a GUID) / \`<n>.onmicrosoft.com\` domain if your app registration is single-tenant.`;
+Leave **Tenant ID** as \`common\` for the default multi-tenant flow, or set it to your Directory (tenant) ID (a GUID) / \`<tenant>.onmicrosoft.com\` domain if your app registration is single-tenant.`;
 
 export const microsoftSharePointAuth = PieceAuth.OAuth2({
   description: authDesc,
@@ -21,10 +21,7 @@ export const microsoftSharePointAuth = PieceAuth.OAuth2({
     cloud: microsoftCloudProperty,
     tenantId: Property.ShortText({
       displayName: 'Tenant ID',
-      description:
-        'Use "common" for the default multi-tenant flow, or your Directory ' +
-        '(tenant) ID (a GUID) / "<n>.onmicrosoft.com" domain for a ' +
-        'single-tenant app registration.',
+      description: 'Use "common" for the default multi-tenant flow, or your Directory (tenant) ID (a GUID) / "<tenant>.onmicrosoft.com" domain for a single-tenant app registration.',
       required: true,
       defaultValue: 'common',
     }),
