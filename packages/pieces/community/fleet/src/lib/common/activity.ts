@@ -184,12 +184,7 @@ function matchesFields({ activity, filter }: { activity: FleetActivity; filter: 
 function matchesHost({ details, host }: { details: Record<string, unknown>; host: HostFilter }): boolean {
   if (host.id !== null) {
     const ids = [details['host_id'], ...(Array.isArray(details['host_ids']) ? details['host_ids'] : [])];
-    if (ids.some((value) => toComparable(value) === String(host.id))) {
-      return true;
-    }
-    if (!host.matchName) {
-      return false;
-    }
+    return ids.some((value) => toComparable(value) === String(host.id));
   }
   const names = HOST_TEXT_KEYS.flatMap((key) => {
     const value = details[key];
@@ -199,22 +194,12 @@ function matchesHost({ details, host }: { details: Record<string, unknown>; host
 }
 
 function parseHostFilter(value: unknown): HostFilter | null {
-  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
-    return { id: value, text: String(value), matchName: false };
-  }
-  const text = normaliseText(value);
+  const text = typeof value === 'number' && Number.isFinite(value) ? String(value) : normaliseText(value);
   if (text === null) {
     return null;
   }
   const idMatch = /^id:\s*(\d+)$/.exec(text);
-  if (idMatch !== null) {
-    return { id: Number(idMatch[1]), text, matchName: false };
-  }
-  const nameMatch = /^name:\s*(.+)$/.exec(text);
-  if (nameMatch !== null) {
-    return { id: null, text: nameMatch[1], matchName: true };
-  }
-  return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? { id: Number(text), text, matchName: false } : { id: null, text, matchName: true };
+  return idMatch === null ? { id: null, text } : { id: Number(idMatch[1]), text };
 }
 
 function normaliseText(value: unknown): string | null {
@@ -382,5 +367,4 @@ export type ActivityFieldFilter = {
 type HostFilter = {
   id: number | null;
   text: string;
-  matchName: boolean;
 };

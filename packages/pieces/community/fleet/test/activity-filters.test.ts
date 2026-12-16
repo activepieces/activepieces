@@ -118,10 +118,11 @@ describe('webhook edge cases with field filters', () => {
     }
   });
 
-  it('a host given as id:<n> or as a bare number does not match on name', () => {
+  it('id:<n> matches only the host ID, and a bare number only a name, as in the host actions', () => {
     expect(match({ activity: act({ details: { host_display_name: '7' } }), host: 'id:7' })).toBe(false);
-    expect(match({ activity: act({ details: { host_id: 9, host_display_name: '7' } }), host: '7' })).toBe(false);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'Lab Mac' } }), host: '7' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'Lab Mac' } }), host: 'id:7' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 9, host_display_name: '7' } }), host: '7' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'Lab Mac' } }), host: '7' })).toBe(false);
   });
 
   it('type filter and actor full name combine with AND', () => {
@@ -161,10 +162,10 @@ describe('polling with field filters', () => {
 });
 
 describe('mapped values in filters', () => {
-  it('a host mapped as a number is read as a host ID', () => {
-    expect(match({ activity: act({ details: { host_id: 42 } }), host: 42 })).toBe(true);
-    expect(match({ activity: act({ details: { host_id: 7 } }), host: 42 })).toBe(false);
-    expect(match({ activity: act({ details: { host_ids: [1, 42] } }), host: 42 })).toBe(true);
+  it('a host mapped as a number is read like typed digits, as a name, the way the host actions read it', () => {
+    expect(match({ activity: act({ details: { host_id: 42 } }), host: 42 })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 7, host_serial: '42' } }), host: 42 })).toBe(true);
+    expect(match({ activity: act({ details: { host_ids: [1, 42] } }), host: 'id:42' })).toBe(true);
   });
 
   it('a detail pair matches any item of a list value', () => {
@@ -174,18 +175,17 @@ describe('mapped values in filters', () => {
 });
 
 describe('host typed as digits', () => {
-  it('matches the host ID only, never a host whose name is those digits', () => {
-    expect(match({ activity: act({ details: { host_id: 12 } }), host: '12' })).toBe(true);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: '12' })).toBe(false);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: 'mac' } }), host: '12' })).toBe(false);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: 'id:12' })).toBe(false);
+  it('matches a host whose name or serial is those digits, never the host with that ID', () => {
+    expect(match({ activity: act({ details: { host_id: 12 } }), host: '12' })).toBe(false);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: '12' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '0' } }), host: '0' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '123456789012345678901' } }), host: '123456789012345678901' })).toBe(true);
   });
 
-  it('name:<digits> matches a host whose name is those digits, never the host with that ID', () => {
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '100234' } }), host: 'name:100234' })).toBe(true);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '100234' } }), host: 'NAME: 100234' })).toBe(true);
-    expect(match({ activity: act({ details: { host_id: 100234, host_display_name: 'mac' } }), host: 'name:100234' })).toBe(false);
-    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '123456789012345678901' } }), host: '123456789012345678901' })).toBe(true);
+  it('id:<n> matches the host ID only, never a host whose name is those digits', () => {
+    expect(match({ activity: act({ details: { host_id: 12 } }), host: 'id:12' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 12 } }), host: 'ID: 12' })).toBe(true);
+    expect(match({ activity: act({ details: { host_id: 7, host_display_name: '12' } }), host: 'id:12' })).toBe(false);
   });
 });
 
