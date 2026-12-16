@@ -19,8 +19,9 @@ export function MemoryImportNudgeCard({
   const queryClient = useQueryClient();
   const { capture } = useTelemetry();
   const [importOpen, setImportOpen] = useState(false);
+  const queryKey = [...MEMORY_IMPORT_NUDGE_QUERY_KEY, conversationId];
   const { data } = useQuery({
-    queryKey: MEMORY_IMPORT_NUDGE_QUERY_KEY,
+    queryKey,
     queryFn: chatApi.getMemoryImportNudge,
     staleTime: Infinity,
   });
@@ -29,7 +30,7 @@ export function MemoryImportNudgeCard({
     mutationFn: chatApi.claimMemoryImportNudge,
     onError: () =>
       queryClient.invalidateQueries({
-        queryKey: MEMORY_IMPORT_NUDGE_QUERY_KEY,
+        queryKey,
         refetchType: 'none',
       }),
   });
@@ -37,9 +38,10 @@ export function MemoryImportNudgeCard({
 
   useEffect(() => {
     if (!eligible) return;
-    queryClient.setQueryData(MEMORY_IMPORT_NUDGE_QUERY_KEY, {
-      eligible: false,
-    });
+    queryClient.setQueryData(
+      [...MEMORY_IMPORT_NUDGE_QUERY_KEY, conversationId],
+      { eligible: false },
+    );
     claim(undefined, {
       onSuccess: ({ claimed }) => {
         if (!claimed) return;
