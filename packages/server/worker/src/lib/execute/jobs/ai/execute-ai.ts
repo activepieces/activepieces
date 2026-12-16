@@ -1,13 +1,14 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils, FlowStepMetadata } from '@activepieces/server-utils'
 import { AiStepAction, ClassifyTextJobData, EngineResponseStatus, ExecuteAiJobData, ResolveAiProviderResponse, WorkerJobType } from '@activepieces/shared'
-import { generateText, ModelMessage, stepCountIs } from 'ai'
+import { generateText, ModelMessage, stepCountIs, ToolSet } from 'ai'
 import { JobContext, JobHandler, JobResult, JobResultKind } from '../../types'
 import { resolveAiFiles } from './ai-files'
 import { extractStructuredData } from './extract-structured-data'
 import { generateImageStep } from './generate-image'
 import { routeStep } from './route'
 import { CandidateRun, runWithFallback } from './run-with-fallback'
+import { buildStepSearchTools, stepSearchSources } from './step-search-tool'
 
 export const executeAiJob: JobHandler<ExecuteAiJobData, JobResult> = {
     jobType: WorkerJobType.EXECUTE_AI,
@@ -66,8 +67,10 @@ async function callTheModel({ ctx, data }: { ctx: JobContext, data: ExecuteAiJob
             return routeStep({ data, resolved: await resolveSpecificModel({ ctx, data }), billing })
         case AiStepAction.ASK_AI:
         case AiStepAction.SUMMARIZE_TEXT:
-        case AiStepAction.CLASSIFY_TEXT:
-            return withModel({ ctx, data, attempt: ({ candidate, maxRetries, onStepFinish }) => runTextStep({ data, resolved: candidate, modelId: candidate.modelId, flowStep, billing, maxRetries, onStepFinish }) })
+        case AiStepAction.CLASSIFY_TEXT: {
+            const searchTools = await buildStepSearchTools({ ctx, data, billing })
+            return withModel({ ctx, data, attempt: ({ candidate, maxRetries, onStepFinish }) => runTextStep({ data, resolved: candidate, modelId: candidate.modelId, flowStep, billing, maxRetries, onStepFinish, searchTools }) })
+        }
     }
 }
 
@@ -105,7 +108,7 @@ async function resolveSpecificModel({ ctx, data }: { ctx: JobContext, data: Exec
     })
 }
 
-async function runTextStep({ data, resolved, modelId, flowStep, billing, maxRetries, onStepFinish }: {
+async function runTextStep({ data, resolved, modelId, flowStep, billing, maxRetries, onStepFinish, searchTools }: {
     data: ExecuteAiJobData
     resolved: ResolveAiProviderResponse
     modelId: string
@@ -113,12 +116,13 @@ async function runTextStep({ data, resolved, modelId, flowStep, billing, maxRetr
     billing: ActivepiecesAiBilling
     maxRetries: number | undefined
     onStepFinish: () => void
+    searchTools: ToolSet | null
 }): Promise<unknown> {
     const credentials = resolved
     const { provider } = credentials
-    const webSearchEnabled = data.webSearch?.enabled ?? false
     const webSearchOptions = data.webSearch?.options
-    const tools = aiUtils.buildWebSearchToolsOrThrow({ provider, model: modelId, webSearchEnabled, options: webSearchOptions })
+    const webSearchEnabled = (data.webSearch?.enabled ?? false) && isNil(searchTools)
+    const tools = searchTools ?? aiUtils.buildWebSearchToolsOrThrow({ provider, model: modelId, webSearchEnabled, options: webSearchOptions })
     const model = aiUtils.createModel({
         credentials,
         modelId,
@@ -140,7 +144,8 @@ async function runTextStep({ data, resolved, modelId, flowStep, billing, maxRetr
         ...spreadIfDefined('stopWhen', Object.keys(tools).length === 0 ? undefined : stepCountIs(webSearchOptions?.maxUses ?? DEFAULT_WEB_SEARCH_STEPS)),
     })
 
-    return toStepOutput({ data, text: response.text ?? '', sources: response.sources })
+    const sources = isNil(searchTools) ? response.sources : stepSearchSources({ steps: response.steps })
+    return toStepOutput({ data, text: response.text ?? '', sources })
 }
 
 function billingFor(data: ExecuteAiJobData): ActivepiecesAiBilling {
@@ -193,7 +198,7 @@ function toStepOutput({ data, text, sources }: { data: ExecuteAiJobData, text: s
                 { role: 'assistant' as const, content: text },
             ]
             const answer = data.webSearch?.enabled === true && data.webSearch.options?.includeSources === true
-                ? { text, sources }
+                ? { text, sources, ...spreadIfDefined('searchNote', data.webSearch.note) }
                 : text
             return { answer, ...spreadIfDefined('conversation', conversation) }
         }

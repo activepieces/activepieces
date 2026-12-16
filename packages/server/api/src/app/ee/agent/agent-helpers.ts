@@ -1,14 +1,16 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { ExecuteAgentRunJobData } from '@activepieces/core-execution'
 import { AGENT_STEP_TIMEOUT_MS, AgentResult, AgentTaskStatus } from '@activepieces/core-piece-types'
-import { ActivepiecesAiBilling, ActivepiecesError, AiCallContext, AIProviderName, AiUsageEnvironment, apId, assertNotNullOrUndefined, ErrorCode, isNil, spreadIfDefined, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { aiUtils, modelTierCatalog, ModelTierSurface } from '@activepieces/server-utils'
+import { ActivepiecesAiBilling, ActivepiecesError, AiCallContext, AIProviderName, AiUsageEnvironment, apId, assertNotNullOrUndefined, ErrorCode, isNil, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
+import { aiUtils, ModelTierSurface } from '@activepieces/server-utils'
 import { AGENT_RUN_USAGE_ORIGIN, AgentConfig, AgentConversation, AgentConversationStatus, AgentFlowTool, AgentRunSource, AgentTool, AgentToolType, AI_PROVIDER_CAPABILITIES, AI_PROVIDER_ENTITY_TYPES, AIProviderModelType, FlowVersionState, GetAgentMemoryResponse, GetProviderConfigResponse, Project, ProjectType, ResolvedAgentFlowTool, UserMemory } from '@activepieces/shared'
 import { LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { IsNull, Repository } from 'typeorm'
 import { z } from 'zod'
 import { aiProviderService, ProviderScope } from '../../ai/ai-provider-service'
+import { keyModelIds } from '../../ai/key-model-ids'
+import { modelTierResolution } from '../../ai/model-tier-resolution'
 import { platformModelTierService, TierForRun } from '../../ai/platform-model-tier-service'
 import { aiCallContext } from '../../ai/usage/ai-call-context'
 import { repoFactory } from '../../core/db/repo-factory'
@@ -21,7 +23,6 @@ import { projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
 import { platformPlanService } from '../platform/platform-plan/platform-plan.service'
 import { AgentConversationEntity, AgentConversationWithRelations } from './agent-conversation-entity'
-import { agentModelResolution } from './agent-model-resolution'
 import { agentModelTier } from './agent-model-tier'
 import { flowStepRpc } from './rpc/flow-step-rpc'
 import { UserMemoryEntity } from './user-memory-entity'
@@ -181,7 +182,7 @@ async function resolvePlatformFastModel({ platformId, billing, log }: { platform
         : !isNil(defaultKey)
             ? { config: await aiProviderService(log).configForTierKey({ platformId, key: defaultKey }), modelId: null }
             : await resolvePlatformWorkModelOrThrow({ platformId, log })
-    const fastModelId = modelId ?? await resolveFastModelId({ platformId, providerConfig: config, surface: 'chat', scope, log })
+    const fastModelId = modelId ?? await keyModelIds.resolveFastModelId({ platformId, providerConfig: config, surface: 'chat', scope, log })
     return aiUtils.createModel({ credentials: config, modelId: fastModelId, platformId, providerConfigId: config.configId, billing, usageOnly: true })
 }
 
@@ -211,33 +212,6 @@ async function assertRunProviderConfigured({ platformId, provider, providerConfi
     }
 }
 
-async function resolveModelId({ platformId, providerConfig, selectedModel, surface, scope, fallbackModelId, log }: { platformId: string, providerConfig: GetProviderConfigResponse, selectedModel: string | null, surface: ModelTierSurface, scope: ProviderScope, fallbackModelId?: string, log: FastifyBaseLogger }): Promise<string> {
-    const { provider, config, modelScope, modelIds, configId } = providerConfig
-    const { data, error } = tryCatchSync(() => agentModelResolution.resolveModelIdForProvider({ provider, selectedModel, surface, config, modelScope, modelIds }))
-    if (!isNil(data)) {
-        return data
-    }
-    const keyServesNoKnownModel = error instanceof ActivepiecesError && error.error.code === ErrorCode.ENTITY_NOT_FOUND
-    if (!keyServesNoKnownModel) {
-        throw error
-    }
-    const fallbackStillAllowed = !isNil(fallbackModelId) && (modelScope !== 'selected' || modelIds.includes(fallbackModelId))
-    if (fallbackStillAllowed) {
-        return fallbackModelId
-    }
-    const offered = await aiProviderService(log).listModels({ platformId, provider, scope, configId })
-    const textModels = offered.filter((model) => model.type === AIProviderModelType.TEXT)
-    if (textModels.length === 0) {
-        throw error
-    }
-    const tier = agentModelResolution.resolveTier({ tierId: selectedModel, surface })
-    const nativeModelId = agentModelResolution.nativeModelIdFor({ tier })
-    const picked = textModels.find((model) => model.id === selectedModel)
-        ?? (isNil(nativeModelId) ? undefined : textModels.find((model) => model.id.includes(nativeModelId)))
-        ?? textModels[0]
-    return picked.id
-}
-
 async function resolveImageModelId({ platformId, providerConfig, scope, log }: { platformId: string, providerConfig: GetProviderConfigResponse, scope: ProviderScope, log: FastifyBaseLogger }): Promise<string | undefined> {
     const { provider, configId } = providerConfig
     const preferred = AI_PROVIDER_CAPABILITIES[provider].defaultImageModel
@@ -265,9 +239,6 @@ async function resolveImageModelId({ platformId, providerConfig, scope, log }: {
     return fallback
 }
 
-async function resolveFastModelId({ platformId, providerConfig, surface, scope, fallbackModelId, log }: { platformId: string, providerConfig: GetProviderConfigResponse, surface: ModelTierSurface, scope: ProviderScope, fallbackModelId?: string, log: FastifyBaseLogger }): Promise<string> {
-    return resolveModelId({ platformId, providerConfig, selectedModel: modelTierCatalog.current(surface).fastTierId, surface, scope, log, ...spreadIfDefined('fallbackModelId', fallbackModelId) })
-}
 
 async function usageContextOf({ source, projectId, agentId, flowRunId, userId }: UsageContextParams): Promise<AiCallContext> {
     const origin = AGENT_RUN_USAGE_ORIGIN[source]
@@ -285,7 +256,7 @@ async function usageContextOf({ source, projectId, agentId, flowRunId, userId }:
 
 async function resolveFastModel({ platformId, provider, providerConfigId, surface, scope, fallbackModelId, billing, log }: { platformId: string, provider?: AIProviderName, providerConfigId?: string, surface: ModelTierSurface, scope: ProviderScope, fallbackModelId?: string, billing: ActivepiecesAiBilling, log: FastifyBaseLogger }): Promise<LanguageModel> {
     const providerConfig = await resolveRunProvider({ platformId, scope, log, ...spreadIfDefined('provider', provider), ...spreadIfDefined('providerConfigId', providerConfigId) })
-    const modelId = await resolveFastModelId({ platformId, providerConfig, surface, scope, log, ...spreadIfDefined('fallbackModelId', fallbackModelId) })
+    const modelId = await keyModelIds.resolveFastModelId({ platformId, providerConfig, surface, scope, log, ...spreadIfDefined('fallbackModelId', fallbackModelId) })
     return aiUtils.createModel({ credentials: providerConfig, modelId, platformId, providerConfigId: providerConfig.configId, billing, usageOnly: true })
 }
 
@@ -579,12 +550,12 @@ export const agentHelpers = {
     resolvePlatformWorkModelOrThrow,
     resolvePlatformFastModel,
     assertRunProviderConfigured,
-    ...agentModelResolution,
+    ...modelTierResolution,
     resolveFastModel,
     usageContextOf,
-    resolveFastModelId,
+    resolveFastModelId: keyModelIds.resolveFastModelId,
     resolveImageModelId,
-    resolveModelId,
+    resolveModelId: keyModelIds.resolveModelId,
     resolveRunProvider,
     resolveChatProviderName,
     resolveConversationProviderName,

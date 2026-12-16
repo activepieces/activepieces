@@ -13,7 +13,7 @@ export const ai = createPiece({
   displayName: "AI",
   description: 'Ask, summarize, classify, extract and create images with AI.',
   auth: PieceAuth.None(),
-  minimumSupportedRelease: '0.93.0',
+  minimumSupportedRelease: '0.96.0',
   categories: [
     PieceCategory.ARTIFICIAL_INTELLIGENCE,
     PieceCategory.UNIVERSAL_AI,

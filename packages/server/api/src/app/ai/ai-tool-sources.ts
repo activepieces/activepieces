@@ -1,8 +1,12 @@
+import { AiStepWebSearchSource } from '@activepieces/core-execution'
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, GetProviderConfigResponse, ResolvedAiTool } from '@activepieces/shared'
+import { aiUtils } from '@activepieces/server-utils'
+import { AI_TOOL_SERVICES, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolCapability, GetProviderConfigResponse, isAiToolService, ResolvedAiTool } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
+import { aiKeyScope } from './ai-key-scope'
 import { aiProviderService, ProviderScope } from './ai-provider-service'
 import { aiToolConfigService } from './ai-tool-config-service'
+import { keyModelIds } from './key-model-ids'
 
 export const aiToolSources = (log: FastifyBaseLogger) => ({
     async forRun({ platformId, scope }: { platformId: string, scope: ProviderScope }): Promise<RunToolSources> {
@@ -23,6 +27,39 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
         }
     },
 
+    async forStepSearch({ platformId, projectId, searchWith }: { platformId: string, projectId: string, searchWith: string | undefined }): Promise<StepSearch> {
+        if (isNil(searchWith)) {
+            return {}
+        }
+        const scope: ProviderScope = { type: 'project', projectId }
+        const chosen = await chosenStepSource({ platformId, scope, searchWith, log })
+        if (!isNil(chosen)) {
+            return { source: chosen }
+        }
+        log.warn({ searchWith }, '[aiToolSources#forStepSearch] The step\'s search source is no longer set up, using the platform default')
+        return {
+            source: await defaultStepSource({ platformId, scope, log }),
+            note: 'The search source picked on this step is no longer set up, so the platform default was used.',
+        }
+    },
+
+    async listSearchSources({ platformId, projectId }: { platformId: string, projectId: string }): Promise<SearchSourceOption[]> {
+        const scope: ProviderScope = { type: 'project', projectId }
+        const [defaultSource, saved, keys] = await Promise.all([
+            defaultStepSource({ platformId, scope, log }),
+            aiToolConfigService(log).list({ platformId, includeSaved: true }),
+            aiProviderService(log).listConfigs(platformId),
+        ])
+        const services = saved.filter((row) => row.capability === AiToolCapability.WEB_SEARCH && isAiToolService(row.provider) && (row.hasApiKey || AI_TOOL_SERVICES[row.provider].keyOptional === true))
+        const searchKeys = keys.filter((key) => aiUtils.supportsWebSearch(key.provider) && aiKeyScope.rowAllowsScope({ row: key, scope }))
+        return [
+            { value: SEARCH_WITH.DEFAULT, label: `Platform default (${sourceLabel({ source: defaultSource, keys })})` },
+            ...services.map((row) => ({ value: `${SEARCH_WITH.SERVICE_PREFIX}${row.provider}`, label: isAiToolService(row.provider) ? AI_TOOL_SERVICES[row.provider].name : row.provider })),
+            ...searchKeys.map((key) => ({ value: `${SEARCH_WITH.KEY_PREFIX}${key.id}`, label: `${key.name} search` })),
+            { value: SEARCH_WITH.MODEL, label: MODEL_SEARCH_LABEL },
+        ]
+    },
+
     async forEmbeddings({ platformId, scope }: { platformId: string, scope: ProviderScope }): Promise<EmbeddingSource | null> {
         const choice = (await aiToolConfigService(log).getProviderChoices({ platformId })).embeddings
         const chosen = isNil(choice) ? null : await aiProviderService(log).findKeyConfig({ platformId, configId: choice.aiProviderId, scope })
@@ -40,6 +77,58 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
         return isNil(credits) || isNil(creditsModel) ? null : { credentials: credits, modelId: creditsModel }
     },
 })
+
+async function chosenStepSource({ platformId, scope, searchWith, log }: { platformId: string, scope: ProviderScope, searchWith: string, log: FastifyBaseLogger }): Promise<AiStepWebSearchSource | null> {
+    if (searchWith === SEARCH_WITH.DEFAULT) {
+        return defaultStepSource({ platformId, scope, log })
+    }
+    if (searchWith === SEARCH_WITH.MODEL) {
+        return { kind: 'model' }
+    }
+    if (searchWith.startsWith(SEARCH_WITH.SERVICE_PREFIX)) {
+        const provider = searchWith.slice(SEARCH_WITH.SERVICE_PREFIX.length)
+        const tool = await aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.WEB_SEARCH, provider })
+        return isNil(tool) ? null : { kind: 'service', provider }
+    }
+    if (searchWith.startsWith(SEARCH_WITH.KEY_PREFIX)) {
+        const configId = searchWith.slice(SEARCH_WITH.KEY_PREFIX.length)
+        const credentials = await aiProviderService(log).findKeyConfig({ platformId, configId, scope })
+        return isNil(credentials) || !aiUtils.supportsWebSearch(credentials.provider) ? null : keyStepSource({ platformId, credentials, scope, log })
+    }
+    return null
+}
+
+async function defaultStepSource({ platformId, scope, log }: { platformId: string, scope: ProviderScope, log: FastifyBaseLogger }): Promise<AiStepWebSearchSource> {
+    const { webSearch } = await aiToolSources(log).forRun({ platformId, scope })
+    switch (webSearch.kind) {
+        case 'service':
+            return { kind: 'service', provider: webSearch.tool.provider }
+        case 'key':
+            return await keyStepSource({ platformId, credentials: webSearch.credentials, scope, log }) ?? { kind: 'model' }
+        case 'model':
+            return { kind: 'model' }
+    }
+}
+
+async function keyStepSource({ platformId, credentials, scope, log }: { platformId: string, credentials: GetProviderConfigResponse, scope: ProviderScope, log: FastifyBaseLogger }): Promise<AiStepWebSearchSource | null> {
+    const { data: modelId, error } = await tryCatch(() => keyModelIds.resolveFastModelId({ platformId, providerConfig: credentials, surface: 'flow', scope, log }))
+    if (error) {
+        log.warn({ error, aiProvider: { id: credentials.configId } }, '[aiToolSources#forStepSearch] The search key has no usable model')
+        return null
+    }
+    return { kind: 'key', provider: credentials.provider, configId: credentials.configId, modelId }
+}
+
+function sourceLabel({ source, keys }: { source: AiStepWebSearchSource, keys: AIProviderWithoutSensitiveData[] }): string {
+    switch (source.kind) {
+        case 'service':
+            return isAiToolService(source.provider) ? AI_TOOL_SERVICES[source.provider].name : source.provider
+        case 'key':
+            return `${keys.find((key) => key.id === source.configId)?.name ?? 'AI key'} search`
+        case 'model':
+            return MODEL_SEARCH_LABEL
+    }
+}
 
 function pick<K extends KeySource>({ service, key }: { service: ResolvedAiTool | undefined, key: K | null }): ToolSource<K> {
     if (!isNil(service)) {
@@ -72,6 +161,8 @@ function defaultEmbeddingModel(key: GetProviderConfigResponse): string | undefin
     return aiProviderUtils.embeddingModelIds({ provider: key.provider, config: key.config })[0]
 }
 
+const MODEL_SEARCH_LABEL = 'Model\'s own search'
+
 type KeySource = { credentials: GetProviderConfigResponse, modelId?: string }
 
 export type ToolSource<K extends KeySource = KeySource> =
@@ -86,3 +177,14 @@ export type RunToolSources = {
 }
 
 export type EmbeddingSource = { credentials: GetProviderConfigResponse, modelId: string }
+
+export const SEARCH_WITH = {
+    DEFAULT: 'default',
+    MODEL: 'model',
+    SERVICE_PREFIX: 'service:',
+    KEY_PREFIX: 'key:',
+} as const
+
+export type StepSearch = { source?: AiStepWebSearchSource, note?: string }
+
+export type SearchSourceOption = { value: string, label: string }

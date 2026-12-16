@@ -3,7 +3,8 @@ import {
   PieceAuth,
   Property,
 } from '@activepieces/pieces-framework';
-import { spreadIfDefined, AIProviderName, getEffectiveProviderAndModel } from '@activepieces/pieces-framework';
+import { spreadIfDefined, AIProviderName, getEffectiveProviderAndModel, tryCatch } from '@activepieces/pieces-framework';
+import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 
 function buildWebSearchOptionsProps(provider: string, params?: { showIncludeSources?: boolean }): InputPropertyMap {
   const showIncludeSources = params?.showIncludeSources ?? true;
@@ -127,6 +128,54 @@ function buildWebSearchOptionsProps(provider: string, params?: { showIncludeSour
   return options;
 }
 
+function buildSourceSearchOptionsProps(params?: { showIncludeSources?: boolean }): InputPropertyMap {
+  return {
+    maxUses: Property.Number({
+      displayName: 'Max Web Search Uses',
+      required: false,
+      defaultValue: 5,
+      description: 'Maximum number of web searches for one answer.',
+    }),
+    ...((params?.showIncludeSources ?? true) ? {
+      includeSources: Property.Checkbox({
+        displayName: 'Include Sources',
+        description: 'Returns text and sources as separate fields instead of plain text.',
+        required: false,
+        defaultValue: false,
+      }),
+    } : {}),
+  };
+}
+
+export function buildSearchWithProperty() {
+  return Property.Dropdown({
+    auth: PieceAuth.None(),
+    displayName: 'Search With',
+    description: 'Where the web search runs. Platform default uses what your admin picked.',
+    required: false,
+    defaultValue: SEARCH_WITH_DEFAULT,
+    refreshers: ['webSearch'],
+    options: async (propsValue, ctx) => {
+      if (propsValue['webSearch'] !== true) {
+        return { disabled: true, options: [], placeholder: 'Turn on Web Search first' };
+      }
+      const { data, error } = await tryCatch(() => httpClient.sendRequest<{ value: string; label: string }[]>({
+        method: HttpMethod.GET,
+        url: `${ctx.server.apiUrl}v1/ai-tools/search-sources`,
+        headers: { Authorization: `Bearer ${ctx.server.token}` },
+      }));
+      if (error) {
+        return { disabled: true, options: [], placeholder: 'Could not load search sources' };
+      }
+      return { disabled: false, options: data.body };
+    },
+  });
+}
+
+export function searchesThroughSource(searchWith: unknown): boolean {
+  return typeof searchWith === 'string' && searchWith !== SEARCH_WITH_MODEL;
+}
+
 export function buildWebSearchOptionsProperty(
   getProviderAndModel: (propsValue: Record<string, unknown>) => { provider: string | undefined, model: string | undefined },
   refreshers: string[],
@@ -141,6 +190,9 @@ export function buildWebSearchOptionsProperty(
       const webSearchEnabled = propsValue['webSearch'] as unknown as boolean;
       if (!webSearchEnabled) {
         return {};
+      }
+      if (searchesThroughSource(propsValue['searchWith'])) {
+        return buildSourceSearchOptionsProps(params);
       }
       const { provider, model } = getProviderAndModel(propsValue);
       if (!provider) {
@@ -220,3 +272,5 @@ const NATIVE_WEB_SEARCH_PROVIDERS: ReadonlySet<string> = new Set([
   AIProviderName.GOOGLE,
 ]);
 
+const SEARCH_WITH_DEFAULT = 'default';
+const SEARCH_WITH_MODEL = 'model';

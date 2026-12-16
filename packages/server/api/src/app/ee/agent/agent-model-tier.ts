@@ -5,8 +5,8 @@ import { FastifyBaseLogger } from 'fastify'
 import { aiKeyScope, ProviderScope } from '../../ai/ai-key-scope'
 import { aiModelCandidates, FirstCandidate, TierConfigCandidate, TierConfigs } from '../../ai/ai-model-candidates'
 import { AIProviderSchema } from '../../ai/ai-provider-entity'
+import { modelTierResolution } from '../../ai/model-tier-resolution'
 import { platformModelTierService, TierForRun } from '../../ai/platform-model-tier-service'
-import { agentModelResolution } from './agent-model-resolution'
 
 export const agentModelTier = (log: FastifyBaseLogger) => ({
     async resolveRun({ platformId, tierId, surface, scope }: { platformId: PlatformId, tierId: string, surface: ModelTierSurface, scope: ProviderScope }): Promise<AgentTierRun> {
@@ -18,7 +18,7 @@ export const agentModelTier = (log: FastifyBaseLogger) => ({
         if (run.candidates.length === 0) {
             throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: `No model in tier "${run.tier.name}" can run` } })
         }
-        const consoleBudget = agentModelResolution.resolveTier({ tierId: null, surface }).thinkingBudget
+        const consoleBudget = modelTierResolution.resolveTier({ tierId: null, surface }).thinkingBudget
         const candidates = withBudget({ configs: run, consoleBudget })
         const fastIsThisTier = isNil(fast) || fast.candidates.length === 0 || fast.tier.id === run.tier.id
         return {

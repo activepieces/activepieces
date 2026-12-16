@@ -1,7 +1,7 @@
 import { AgentPieceProps, AiStepAction, createAction, isNil, Property, spreadIfDefined } from '@activepieces/pieces-framework';
 import { runOnWorker } from '../../common/ai-step';
 import { aiModel, AiModelRequestFields } from '../../common/props';
-import { buildWebSearchOptionsProperty, sanitizeWebSearchOptions, usesNativeWebSearchTools } from '../../common/web-search';
+import { buildSearchWithProperty, buildWebSearchOptionsProperty, sanitizeWebSearchOptions, searchesThroughSource, usesNativeWebSearchTools } from '../../common/web-search';
 
 export const askAI = createAction({
   audience: 'both',
@@ -23,7 +23,7 @@ export const askAI = createAction({
       display: 'section',
       label: 'Request',
       icon: 'text',
-      props: ['prompt', 'conversationKey', 'webSearch', 'webSearchOptions'],
+      props: ['prompt', 'conversationKey', 'webSearch', 'searchWith', 'webSearchOptions'],
     },
   ],
   props: {
@@ -62,16 +62,19 @@ export const askAI = createAction({
       defaultValue: false,
       description: 'Let the AI search the web before it answers.',
     }),
+    searchWith: buildSearchWithProperty(),
     webSearchOptions: buildWebSearchOptionsProperty(
       (propsValue) => webSearchModelOf(aiModel.resolve(propsValue[AgentPieceProps.AI_PROVIDER_MODEL])),
-      ['webSearch', AgentPieceProps.AI_PROVIDER_MODEL],
+      ['webSearch', 'searchWith', AgentPieceProps.AI_PROVIDER_MODEL],
     ),
   },
   async run(context) {
     const model = aiModel.resolveOrThrow(context.propsValue.aiProviderModel);
     const webSearchEnabled = !!context.propsValue.webSearch;
+    const searchWith = context.propsValue.searchWith ?? undefined;
     const webSearchOptions = webSearchOptionsToSend({
       ...webSearchModelOf(model),
+      searchWith,
       saved: context.propsValue.webSearchOptions,
     });
     const storageKey = conversationStorageKey(context.propsValue.conversationKey);
@@ -85,7 +88,7 @@ export const askAI = createAction({
         ...spreadIfDefined('maxOutputTokens', context.propsValue.maxOutputTokens),
         ...spreadIfDefined('temperature', isNil(context.propsValue.creativity) ? undefined : context.propsValue.creativity / 100),
         ...spreadIfDefined('conversation', isNil(storageKey) ? undefined : await readConversation(context.store, storageKey)),
-        webSearch: { enabled: webSearchEnabled, options: webSearchOptions },
+        webSearch: { enabled: webSearchEnabled, options: webSearchOptions, ...spreadIfDefined('searchWith', searchWith) },
       }),
     });
 
@@ -108,9 +111,9 @@ function webSearchModelOf(fields: AiModelRequestFields | undefined): { provider:
   return { provider: fields.provider, model: fields.modelId };
 }
 
-function webSearchOptionsToSend({ provider, model, saved }: { provider: string | undefined; model: string | undefined; saved: unknown }): Record<string, unknown> {
+function webSearchOptionsToSend({ provider, model, searchWith, saved }: { provider: string | undefined; model: string | undefined; searchWith: string | undefined; saved: unknown }): Record<string, unknown> {
   const options = sanitizeWebSearchOptions(saved);
-  if (!isNil(provider) && usesNativeWebSearchTools({ provider, model })) {
+  if (searchesThroughSource(searchWith) || (!isNil(provider) && usesNativeWebSearchTools({ provider, model }))) {
     return options;
   }
   const { includeSources: _onlyWithNativeTools, ...rest } = options;
