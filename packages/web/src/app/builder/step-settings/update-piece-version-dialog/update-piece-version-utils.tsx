@@ -162,16 +162,21 @@ function getVersionChangeIssues({
       if (targetProperty.type === property.type) {
         return [];
       }
+      const dynamicInputModeToggled =
+        step.settings.propertySettings?.[name]?.type ===
+        PropertyExecutionType.DYNAMIC;
       const expectedKind = formUtils.getExpectedValueKind({
         property: targetProperty,
-        dynamicInputModeToggled:
-          step.settings.propertySettings?.[name]?.type ===
-          PropertyExecutionType.DYNAMIC,
+        dynamicInputModeToggled,
       });
       const value = input[name];
       if (
         isNil(expectedKind) ||
-        formUtils.getValueKind(value) === expectedKind
+        formUtils.valueFitsProperty({
+          property: targetProperty,
+          value,
+          dynamicInputModeToggled,
+        })
       ) {
         return [
           {

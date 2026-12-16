@@ -453,6 +453,81 @@ describe('applyPieceVersionChange across a minor or major version', () => {
     );
   });
 
+  it('keeps mappings in manual checkbox and multi-select fields that did not change type', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({
+        input: {
+          ...CRM_INPUT,
+          subscribed: '{{trigger.body.subscribed}}',
+          lists: '{{trigger.body.lists}}',
+        },
+      }),
+      piece: crmV2WithChoices,
+      currentPiece: crmV1WithChoices,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    const input = updatedStepRequest(applyOperation).settings.input;
+    expect(input.subscribed).toBe('{{trigger.body.subscribed}}');
+    expect(input.lists).toBe('{{trigger.body.lists}}');
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'subscribed' }),
+    );
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'lists' }),
+    );
+  });
+
+  it('keeps a mapping in a field that became a checkbox, and clears plain text', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({
+        input: {
+          ...CRM_INPUT,
+          subscribed: '{{trigger.body.subscribed}}',
+          lists: 'newsletter',
+        },
+      }),
+      piece: crmV2WithChoices,
+      currentPiece: crmV1WithTextChoices,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    const input = updatedStepRequest(applyOperation).settings.input;
+    expect(input.subscribed).toBe('{{trigger.body.subscribed}}');
+    expect(input.lists).toEqual([]);
+    expect(result.issues).toContainEqual({
+      propertyName: 'subscribed',
+      displayName: 'Subscribed',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        propertyName: 'lists',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        previousValue: 'newsletter',
+      }),
+    );
+  });
+
+  it('clears a mapping in a field that became a list', () => {
+    changeVersionUtils.applyPieceVersionChange({
+      step: createCrmAction({
+        input: { ...CRM_INPUT, tags: '{{trigger.body.tags}}' },
+      }),
+      piece: crmV2,
+      currentPiece: crmV1,
+      targetVersion: '2.0.0',
+      currentVersion: '1.4.0',
+      applyOperation,
+    });
+
+    expect(updatedStepRequest(applyOperation).settings.input.tags).toEqual([]);
+  });
+
   it('drops an empty value the new field type cannot hold, without listing it', () => {
     const result = changeVersionUtils.applyPieceVersionChange({
       step: createCrmAction({ input: { ...CRM_INPUT, metadata: {} } }),
@@ -799,6 +874,50 @@ const crmV2WithBody = createCrmPiece({
       refreshers: [],
       auth: PieceAuth.None(),
       props: async () => ({}),
+    }),
+  },
+});
+const crmV1WithTextChoices = createCrmPiece({
+  version: '1.4.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    subscribed: Property.ShortText({
+      displayName: 'Subscribed',
+      required: false,
+    }),
+    lists: Property.ShortText({ displayName: 'Lists', required: false }),
+  },
+});
+const crmV1WithChoices = createCrmPiece({
+  version: '1.4.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    subscribed: Property.Checkbox({
+      displayName: 'Subscribed',
+      required: false,
+    }),
+    lists: Property.StaticMultiSelectDropdown({
+      displayName: 'Lists',
+      required: false,
+      options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
+    }),
+  },
+});
+const crmV2WithChoices = createCrmPiece({
+  version: '2.0.0',
+  auth: API_KEY_AUTH,
+  props: {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    subscribed: Property.Checkbox({
+      displayName: 'Subscribed',
+      required: false,
+    }),
+    lists: Property.StaticMultiSelectDropdown({
+      displayName: 'Lists',
+      required: false,
+      options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
     }),
   },
 });
