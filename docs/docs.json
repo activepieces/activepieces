@@ -860,7 +860,8 @@
                            "endpoints/piece-upgrade-runs/preview",
                            "endpoints/piece-upgrade-runs/start",
                            "endpoints/piece-upgrade-runs/list",
-                           "endpoints/piece-upgrade-runs/get"
+                           "endpoints/piece-upgrade-runs/get",
+                           "endpoints/piece-upgrade-runs/revert"
                         ]
                      },
                      {

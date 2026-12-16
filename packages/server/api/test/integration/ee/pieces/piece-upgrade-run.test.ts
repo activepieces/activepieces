@@ -1,6 +1,6 @@
 import { apId } from '@activepieces/core-utils'
 import { ActionBase, Property } from '@activepieces/pieces-framework'
-import { DefaultProjectRole, Flow, FlowActionType, FlowOperationType, FlowStatus, FlowTrigger, FlowTriggerType, FlowVersion, FlowVersionState, PackageType, PieceType, PieceUpgradeFlowOutcome, PieceUpgradeFlowVerdict, PieceUpgradeIssueKind, PieceUpgradePreview, PieceUpgradeRun, PieceUpgradeRunStatus, PieceUpgradeRunSummary, SeekPage } from '@activepieces/shared'
+import { DefaultProjectRole, Flow, FlowActionType, FlowOperationType, FlowStatus, FlowTrigger, FlowTriggerType, FlowVersion, FlowVersionState, PackageType, PieceType, PieceUpgradeFlowOutcome, PieceUpgradeFlowVerdict, PieceUpgradeIssueKind, PieceUpgradePreview, PieceUpgradeRun, PieceUpgradeRunStatus, PieceUpgradeRunSummary, PieceUpgradeRunType, SeekPage } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
@@ -436,6 +436,91 @@ describe('piece upgrade runs', () => {
     })
 })
 
+describe('POST /v1/piece-upgrade-runs/:id/revert', () => {
+    it('moves the upgraded steps back and republishes', async () => {
+        const ctx = await createTestContext(app!, MANAGE_PIECES)
+        stubJobScheduling({ jobState: 'waiting' })
+        await savePieceVersions({ ctx, versions: ['1.0.0', '1.0.1'] })
+        const flowId = await saveFlowUsingPiece({ ctx, pieceVersion: '1.0.0', name: 'Published', published: true })
+        const upgrade = await startRun({ ctx, targetVersion: '1.0.1' })
+        await runJob(upgrade)
+
+        const revert = await revertRun({ ctx, id: upgrade.id })
+        await runJob(revert)
+
+        expect(revert).toMatchObject({ type: PieceUpgradeRunType.REVERT, revertOf: upgrade.id, targetVersion: '1.0.1', total: 1 })
+        const finished = await getRun({ ctx, id: revert.id })
+        expect(finished).toMatchObject({ status: PieceUpgradeRunStatus.COMPLETED, upgraded: 1 })
+        expect(finished.results[0].steps).toEqual([{ stepName: 'step_1', fromVersion: '1.0.1' }])
+        expect(await getRun({ ctx, id: upgrade.id })).toMatchObject({ revertedBy: revert.id })
+        const history = await ctx.get('/v1/piece-upgrade-runs', { pieceName: PIECE_NAME })
+        expect(history.json().data.map((run: { id: string, revertedBy: string | null }) => [run.id, run.revertedBy])).toEqual([[revert.id, null], [upgrade.id, revert.id]])
+        const flow = await getFlow(flowId)
+        expect(stepVersion((await getVersion(flow.publishedVersionId!)).trigger)).toBe('1.0.0')
+        expect(stepVersion((await getLatestVersion(flowId)).trigger)).toBe('1.0.0')
+    })
+
+    it('leaves a step alone once it moved off the upgraded version', async () => {
+        const ctx = await createTestContext(app!, MANAGE_PIECES)
+        stubJobScheduling({ jobState: 'waiting' })
+        await savePieceVersions({ ctx, versions: ['1.0.0', '1.0.1', '1.0.2'] })
+        const flowId = await saveFlowUsingPiece({ ctx, pieceVersion: '1.0.0', name: 'Moved on' })
+        const upgrade = await startRun({ ctx, targetVersion: '1.0.1' })
+        await runJob(upgrade)
+        await saveVersion({ flowId, pieceVersion: '1.0.2', actionName: 'create', name: 'Moved on', valid: true, state: FlowVersionState.DRAFT, created: dayjs().add(1, 'minute').toISOString() })
+
+        const revert = await revertRun({ ctx, id: upgrade.id })
+        await runJob(revert)
+
+        const finished = await getRun({ ctx, id: revert.id })
+        expect(finished.results[0].outcome).toBe(PieceUpgradeFlowOutcome.SKIPPED)
+        expect(stepVersion((await getLatestVersion(flowId)).trigger)).toBe('1.0.2')
+    })
+
+    it('reverts a run only once, and never a revert', async () => {
+        const ctx = await createTestContext(app!, MANAGE_PIECES)
+        stubJobScheduling({ jobState: 'waiting' })
+        await savePieceVersions({ ctx, versions: ['1.0.0', '1.0.1'] })
+        await saveFlowUsingPiece({ ctx, pieceVersion: '1.0.0', name: 'Once' })
+        const upgrade = await startRun({ ctx, targetVersion: '1.0.1' })
+        await runJob(upgrade)
+        const revert = await revertRun({ ctx, id: upgrade.id })
+        await runJob(revert)
+
+        const again = await ctx.post(`/v1/piece-upgrade-runs/${upgrade.id}/revert`, {})
+        const ofRevert = await ctx.post(`/v1/piece-upgrade-runs/${revert.id}/revert`, {})
+
+        expect(again.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(ofRevert.statusCode).toBe(StatusCodes.CONFLICT)
+    })
+
+    it('rejects reverting a run that is still running', async () => {
+        const ctx = await createTestContext(app!, MANAGE_PIECES)
+        stubJobScheduling({ jobState: 'active' })
+        await savePieceVersions({ ctx, versions: ['1.0.0', '1.0.1'] })
+        await saveFlowUsingPiece({ ctx, pieceVersion: '1.0.0', name: 'Running' })
+        const upgrade = await startRun({ ctx, targetVersion: '1.0.1' })
+
+        const response = await ctx.post(`/v1/piece-upgrade-runs/${upgrade.id}/revert`, {})
+
+        expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+    })
+
+    it('does not find a run of another platform', async () => {
+        const ctx = await createTestContext(app!, MANAGE_PIECES)
+        const otherCtx = await createTestContext(app!, MANAGE_PIECES)
+        stubJobScheduling({ jobState: 'waiting' })
+        await savePieceVersions({ ctx: otherCtx, versions: ['1.0.0', '1.0.1'] })
+        await saveFlowUsingPiece({ ctx: otherCtx, pieceVersion: '1.0.0', name: 'Theirs' })
+        const theirs = await startRun({ ctx: otherCtx, targetVersion: '1.0.1' })
+        await runJob(theirs)
+
+        const response = await ctx.post(`/v1/piece-upgrade-runs/${theirs.id}/revert`, {})
+
+        expect(response.statusCode).toBe(StatusCodes.NOT_FOUND)
+    })
+})
+
 async function savePieceVersions({ ctx, versions, actions }: SavePieceVersionsParams): Promise<void> {
     await db.save('piece_metadata', versions.map((version) => createMockPieceMetadata({
         name: PIECE_NAME,
@@ -511,6 +596,12 @@ function stubJobScheduling({ jobState }: { jobState: 'waiting' | 'active' | 'unk
 
 async function startRun({ ctx, targetVersion, flowIds }: { ctx: TestContext, targetVersion: string, flowIds?: string[] }): Promise<PieceUpgradeRun> {
     const response = await ctx.post('/v1/piece-upgrade-runs', { pieceName: PIECE_NAME, targetVersion, ...(flowIds ? { flowIds } : {}) })
+    expect(response.statusCode).toBe(StatusCodes.CREATED)
+    return PieceUpgradeRun.parse(response.json())
+}
+
+async function revertRun({ ctx, id }: { ctx: TestContext, id: string }): Promise<PieceUpgradeRun> {
+    const response = await ctx.post(`/v1/piece-upgrade-runs/${id}/revert`, {})
     expect(response.statusCode).toBe(StatusCodes.CREATED)
     return PieceUpgradeRun.parse(response.json())
 }
