@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 
 import { CardListItemSkeleton } from '@/components/custom/card-list';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import {
@@ -92,7 +93,15 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
     return null;
   }
   if (isError) {
-    return <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />;
+    return (
+      <ScrollArea className="h-full w-full">
+        <DataFetchErrorState
+          entity={t('pieces')}
+          onRetry={refetch}
+          className="py-6"
+        />
+      </ScrollArea>
+    );
   }
   return (
     <>

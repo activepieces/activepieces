@@ -321,7 +321,7 @@ export const piecesHooks = {
         data: [],
       };
     }
-    const ready = { isLoading: false, isError: false, refetch };
+    const queryState = { isLoading: false, isError, refetch };
     const piecesMetadataWithoutEmptySuggestions =
       filterOutPiecesWithNoSuggestions(metadata).filter(
         (stepMetadata) =>
@@ -378,7 +378,7 @@ export const piecesHooks = {
     switch (selectedTab) {
       case PieceSelectorTabType.EXPLORE:
         return {
-          ...ready,
+          ...queryState,
           data: getExploreTabContent(
             piecesMetadataWithoutEmptySuggestions,
             platform,
@@ -388,17 +388,17 @@ export const piecesHooks = {
         };
       case PieceSelectorTabType.UTILITY:
         return {
-          ...ready,
+          ...queryState,
           data: [utilitiesCategory, flowControllerCategory],
         };
       case PieceSelectorTabType.AI_AND_AGENTS:
         return {
-          ...ready,
+          ...queryState,
           data: getAiAndAgentsPieces(piecesMetadataWithoutEmptySuggestions),
         };
       case PieceSelectorTabType.APPROVALS:
         return {
-          ...ready,
+          ...queryState,
           data: [],
         };
       case PieceSelectorTabType.CUSTOM: {
@@ -430,7 +430,7 @@ export const piecesHooks = {
           }
         }
         return {
-          ...ready,
+          ...queryState,
           data: categories,
         };
       }
@@ -440,7 +440,7 @@ export const piecesHooks = {
           metadata: popularCategory.metadata.filter(isAppPiece),
         };
         const result = {
-          ...ready,
+          ...queryState,
           data: [popularAppsCategory, appsCategory],
         };
         if (pinnedPieces.length > 0) {
@@ -464,7 +464,7 @@ export const piecesHooks = {
           });
         }
         return {
-          ...ready,
+          ...queryState,
           data: allCategory.metadata.length > 0 ? [allCategory] : [],
         };
       }

@@ -49,7 +49,15 @@ const ExploreTabContent = ({
     return null;
   }
   if (isError) {
-    return <DataFetchErrorState entity={t('pieces')} onRetry={refetch} />;
+    return (
+      <ScrollArea className="h-full w-full">
+        <DataFetchErrorState
+          entity={t('pieces')}
+          onRetry={refetch}
+          className="py-6"
+        />
+      </ScrollArea>
+    );
   }
   if (isLoadingPieces) {
     return (
