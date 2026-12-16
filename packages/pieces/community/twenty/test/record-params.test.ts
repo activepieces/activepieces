@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordParamsUtils } from '../src/lib/common/record-params';
 
-const { parseQueryConditions, parseRecordValues, parseLimit } = recordParamsUtils;
+const {
+  parseQueryConditions,
+  parseRequiredConditions,
+  parseRecordValues,
+  parseOrderBy,
+  parseLimit,
+} = recordParamsUtils;
 
 describe('parseQueryConditions', () => {
   describe('plain fields and subfields', () => {
@@ -390,6 +396,136 @@ describe('parseQueryConditions', () => {
   });
 });
 
+describe('match any', () => {
+  it('joins the fields with or and keeps the conditions of one field together', () => {
+    const result = parseQueryConditions({
+      match: 'any',
+      input: {
+        sector_operator: 'isEmpty',
+        sector_value: '',
+        createdAt_preset: 'custom',
+        createdAt_after: '2026-01-01',
+        createdAt_before: '2026-01-31',
+      },
+    });
+
+    expect(result).toEqual([
+      {
+        conjunction: 'or',
+        conditions: [
+          {
+            conjunction: 'and',
+            conditions: [{ field: 'sector', operator: 'is', value: 'NULL' }],
+          },
+          {
+            conjunction: 'and',
+            conditions: [
+              { field: 'createdAt', operator: 'gte', value: '2026-01-01' },
+              { field: 'createdAt', operator: 'lte', value: '2026-01-31' },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('still stops on an empty filter', () => {
+    const input = { name_operator: 'eq', name_value: 'Acme', id_operator: 'eq', id_value: '' };
+
+    expect(() =>
+      parseRequiredConditions({ fieldKeys: ['name', 'id'], input, match: 'any' })
+    ).toThrow('The filter "id" is empty.');
+  });
+});
+
+describe('empty conditions', () => {
+  it.each([
+    ['isEmpty', 'NULL'],
+    ['isNotEmpty', 'NOT_NULL'],
+  ])('builds %s without a value', (condition, value) => {
+    const input = { sector_operator: condition, sector_value: '' };
+
+    expect(parseRequiredConditions({ fieldKeys: ['sector'], input })).toEqual([
+      { field: 'sector', operator: 'is', value },
+    ]);
+  });
+
+  it.each([
+    ['isEmpty', 'and', 'NULL'],
+    ['isNotEmpty', 'or', 'NOT_NULL'],
+  ])('checks every part of a field for %s', (condition, conjunction, value) => {
+    const input = {
+      address_operator: condition,
+      address_addressCity: '',
+      address_addressCountry: '',
+    };
+
+    expect(parseRequiredConditions({ fieldKeys: ['address'], input })).toEqual([
+      {
+        conjunction,
+        conditions: [
+          { field: 'address.addressCity', operator: 'is', value },
+          { field: 'address.addressCountry', operator: 'is', value },
+        ],
+      },
+    ]);
+  });
+
+  it('builds an empty condition for a date', () => {
+    const input = { closeDate_preset: 'isEmpty' };
+
+    expect(parseRequiredConditions({ fieldKeys: ['closeDate'], input })).toEqual([
+      { field: 'closeDate', operator: 'is', value: 'NULL' },
+    ]);
+  });
+});
+
+describe('parseRequiredConditions', () => {
+  it.each<[string, string[], Record<string, unknown>]>([
+    ['empty text', ['id'], { id_operator: 'eq', id_value: '' }],
+    ['a missing value', ['id'], { id_operator: 'eq' }],
+    ['null', ['id'], { id_operator: 'eq', id_value: null }],
+    ['a missing condition', ['id'], { id_value: 'abc' }],
+    ['only separators', ['id'], { id_operator: 'in', id_value: ' , ' }],
+    ['an empty email', ['emails'], { emails_operator: 'eq', emails_primaryEmail: '' }],
+    ['a custom range without dates', ['createdAt'], { createdAt_preset: 'custom' }],
+    [
+      'one empty filter next to a filled one',
+      ['name', 'id'],
+      { name_operator: 'eq', name_value: 'Acme', id_operator: 'eq', id_value: '' },
+    ],
+  ])('stops on %s', (_, fieldKeys, input) => {
+    expect(() => parseRequiredConditions({ fieldKeys, input })).toThrow(
+      `The filter "${fieldKeys[fieldKeys.length - 1]}" is empty.`
+    );
+  });
+
+  it.each<[string, string[], Record<string, unknown>]>([
+    ['a filled ID', ['id'], { id_operator: 'eq', id_value: 'abc' }],
+    ['an email', ['emails'], { emails_operator: 'eq', emails_primaryEmail: 'a@x.com' }],
+    [
+      'an address with only a city',
+      ['address'],
+      { address_operator: 'eq', address_addressCity: 'Amsterdam', address_addressStreet1: '' },
+    ],
+    [
+      'a custom range with one date',
+      ['createdAt'],
+      { createdAt_preset: 'custom', createdAt_after: '2026-01-01' },
+    ],
+    ['false', ['active'], { active_operator: 'eq', active_value: false }],
+    ['zero', ['employees'], { employees_operator: 'eq', employees_value: 0 }],
+  ])('accepts %s', (_, fieldKeys, input) => {
+    expect(parseRequiredConditions({ fieldKeys, input })).toEqual(
+      parseQueryConditions({ input })
+    );
+  });
+
+  it('returns no conditions when no field is chosen', () => {
+    expect(parseRequiredConditions({ fieldKeys: [], input: {} })).toEqual([]);
+  });
+});
+
 describe('parseRecordValues', () => {
   it('sets a field from its value input and ignores operator and header', () => {
     const result = parseRecordValues({
@@ -421,6 +557,35 @@ describe('parseRecordValues', () => {
     expect(result).toEqual({});
   });
 
+  it.each([
+    ['comma-separated text', 'b@x.com, c@x.com,'],
+    ['a list from an earlier step', '["b@x.com","c@x.com"]'],
+  ])('turns additional emails into a list from %s', (_, additionalEmails) => {
+    const result = parseRecordValues({
+      input: { to_primaryEmail: 'a@x.com', to_additionalEmails: additionalEmails },
+    });
+
+    expect(result).toEqual({
+      to: { primaryEmail: 'a@x.com', additionalEmails: ['b@x.com', 'c@x.com'] },
+    });
+  });
+
+  it.each(['', '[]'])('leaves out additional emails when they are %j', (value) => {
+    const result = parseRecordValues({
+      input: { to_primaryEmail: 'a@x.com', to_additionalEmails: value },
+    });
+
+    expect(result).toEqual({ to: { primaryEmail: 'a@x.com' } });
+  });
+
+  it('leaves out an empty date', () => {
+    const result = parseRecordValues({
+      input: { subject_value: 'Hello', sentAt_value: undefined },
+    });
+
+    expect(result).toEqual({ subject: 'Hello' });
+  });
+
   it('keeps zero and false as real values', () => {
     const result = parseRecordValues({
       input: { employees_value: 0, active_value: false },
@@ -435,6 +600,16 @@ describe('parseRecordValues', () => {
     });
 
     expect(result).toEqual({ name: 'Acme' });
+  });
+});
+
+describe('parseOrderBy', () => {
+  it.each<[string, Parameters<typeof parseOrderBy>[0], string | undefined]>([
+    ['sorts on the chosen field', { fieldKey: 'name', direction: 'AscNullsLast' }, 'name[AscNullsLast]'],
+    ['sorts newest first by default', { fieldKey: 'createdAt', direction: undefined }, 'createdAt[DescNullsLast]'],
+    ['does not sort without a field', { fieldKey: undefined, direction: 'AscNullsLast' }, undefined],
+  ])('%s', (_, params, expected) => {
+    expect(parseOrderBy(params)).toBe(expected);
   });
 });
 

@@ -13,7 +13,7 @@ export const createRecord = createAction({
   description: 'Creates a record of any object in Twenty CRM.',
   aiMetadata: {
     description:
-      'Creates one record of the selected object (people, companies, opportunities or a custom object) in Twenty CRM, setting the chosen fields to the given values. Not idempotent: each call inserts a new record with no de-duplication, so repeated calls create duplicates.',
+      'Creates one record of the selected object (people, companies, opportunities or a custom object) in Twenty CRM, setting the chosen fields to the given values. Additional emails are comma-separated. Empty values are left out. Not idempotent: each call inserts a new record with no de-duplication, so repeated calls create duplicates.',
     idempotent: false,
   },
   propertyGroups: [

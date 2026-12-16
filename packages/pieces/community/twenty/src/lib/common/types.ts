@@ -111,6 +111,10 @@ export type QueryCondition = FieldEntry & { operator: QueryOperator };
 
 export type QueryConjunction = 'and' | 'or' | 'not';
 
+export type FilterMatch = 'all' | 'any';
+
+export type SortDirection = 'AscNullsLast' | 'DescNullsLast';
+
 export type QueryConditionGroup = {
   conjunction: QueryConjunction;
   conditions: QueryConditionNode[];

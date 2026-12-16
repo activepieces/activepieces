@@ -13,7 +13,7 @@ export const deleteRecords = createAction({
     'Deletes the records that match the filters. By default they go to the trash, where they can be restored.',
   aiMetadata: {
     description:
-      'Deletes every record of the selected object in Twenty CRM that matches all given filters. By default the records move to the trash (soft delete) and can still be restored; with permanent set to true they are destroyed and cannot be recovered, so only set it when the user explicitly asks for permanent deletion. Deletes at most limit records per run (default 60), or every match when the limit is turned off. Fails when no filter is set, so it never deletes a whole object by accident. Returns the deleted records. Not idempotent: a repeat call deletes whatever matches at that moment.',
+      'Deletes every record of the selected object in Twenty CRM that matches all given filters. By default the records move to the trash (soft delete) and can still be restored; with permanent set to true they are destroyed and cannot be recovered, so only set it when the user explicitly asks for permanent deletion. Deletes at most limit records per run (default 60), or every match when the limit is turned off. Fails when no filter is set, so it never deletes a whole object by accident. The conditions isEmpty and isNotEmpty need no value; for any other condition an empty value makes the step fail. Returns the deleted records. Not idempotent: a repeat call deletes whatever matches at that moment.',
     idempotent: false,
   },
   classification: 'DESTRUCTIVE',
@@ -64,12 +64,13 @@ export const deleteRecords = createAction({
     }),
   },
   async run(context) {
-    const { object, filters, permanent, limitEnabled, limit } =
+    const { object, fields, filters, permanent, limitEnabled, limit } =
       context.propsValue;
     if (!twentyMetadataUtils.isObjectRef(object))
       throw new Error('Select an object.');
 
-    const conditions = recordParamsUtils.parseQueryConditions({
+    const conditions = recordParamsUtils.parseRequiredConditions({
+      fieldKeys: twentyMetadataUtils.fieldKeys({ refs: fields }),
       input: filters ?? {},
     });
     if (conditions.length === 0)

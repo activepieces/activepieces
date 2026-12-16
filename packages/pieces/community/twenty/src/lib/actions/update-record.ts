@@ -13,7 +13,7 @@ export const updateRecord = createAction({
   description: 'Updates a record of any object in Twenty CRM.',
   aiMetadata: {
     description:
-      'Updates one record of the selected object in Twenty CRM, identified by its record ID (resolve it first with Find Records). Changes only the chosen fields; list fields get the new values added unless Rewrite is on. If no values are given it returns the current record. Idempotent when Rewrite is on; with Rewrite off, list values are merged so repeating the call leaves the record unchanged.',
+      'Updates one record of the selected object in Twenty CRM, identified by its record ID (resolve it first with Find Records). Changes only the chosen fields; list fields get the new values added unless Rewrite is on. Additional emails are comma-separated. Empty values are left out. If no values are given it returns the current record. Idempotent when Rewrite is on; with Rewrite off, list values are merged so repeating the call leaves the record unchanged.',
     idempotent: true,
   },
   propertyGroups: [

@@ -12,7 +12,7 @@ export const findRecords = createAction({
   description: 'Finds records of any object in Twenty CRM.',
   aiMetadata: {
     description:
-      'Finds records of the selected object in Twenty CRM that match every given filter. Emails, links and phones also match their additional values. Use to resolve a record to its ID before updating it, or to check whether it exists. Returns at most limit records (default 60), or every match when the limit is turned off. Idempotent: a read-only query with no side effects.',
+      'Finds records of the selected object in Twenty CRM that match every given filter (or any of them when match is set to any), or all records when no filter field is chosen. The conditions isEmpty and isNotEmpty need no value; for any other condition an empty value makes the step fail. Emails, links and phones also match their additional values. Use to resolve a record to its ID before updating it, or to check whether it exists. Set sortBy and sortDirection to order the results, e.g. the newest first. Linked records come back as IDs only; set includeLinked to true to also get the linked records themselves, one level deep and at most 60 per list. Set showSystem to true to choose system objects and fields, such as workspace members. Returns at most limit records (default 60), or every match when the limit is turned off. Idempotent: a read-only query with no side effects.',
     idempotent: true,
   },
   classification: 'SEARCH',
@@ -29,7 +29,7 @@ export const findRecords = createAction({
       display: 'section',
       label: 'Filter Fields',
       icon: 'filter',
-      props: ['fields', 'filters'],
+      props: ['fields', 'match', 'filters'],
     },
   ],
   props: {
@@ -39,11 +39,20 @@ export const findRecords = createAction({
         'The type of record to search, e.g. People, Companies or one of your custom objects.',
     }),
     fields: twentyRecordProps.fields({
-      required: true,
+      required: false,
       displayName: 'Filter By',
-      description: 'The fields to filter on.',
+      description:
+        'The fields to filter on. Every chosen field must be filled in. Choose none to get all records.',
     }),
-    filters: twentyRecordProps.filters({ required: false }),
+    match: twentyRecordProps.match({ required: false }),
+    filters: twentyRecordProps.filters({
+      required: true,
+      description: 'Set how each field is compared.',
+    }),
+    sortBy: twentyRecordProps.sortBy({ required: false }),
+    sortDirection: twentyRecordProps.sortDirection({ required: false }),
+    includeLinked: twentyRecordProps.includeLinked({ required: false }),
+    showSystem: twentyRecordProps.showSystem({ required: false }),
     limitEnabled: twentyRecordProps.limitEnabled({
       description:
         'Stop after a set number of records. Turn off to return every matching record.',
@@ -54,16 +63,33 @@ export const findRecords = createAction({
     }),
   },
   async run(context) {
-    const { object, filters, limitEnabled, limit } = context.propsValue;
+    const {
+      object,
+      fields,
+      match,
+      filters,
+      sortBy,
+      sortDirection,
+      includeLinked,
+      limitEnabled,
+      limit,
+    } = context.propsValue;
     if (!twentyMetadataUtils.isObjectRef(object))
       throw new Error('Select an object.');
 
     return await twentyApi.findRecords({
       auth: context.auth,
       objectNamePlural: object.namePlural,
-      conditions: recordParamsUtils.parseQueryConditions({
+      conditions: recordParamsUtils.parseRequiredConditions({
+        fieldKeys: twentyMetadataUtils.fieldKeys({ refs: fields }),
         input: filters ?? {},
+        match,
       }),
+      orderBy: recordParamsUtils.parseOrderBy({
+        fieldKey: sortBy?.key,
+        direction: sortDirection,
+      }),
+      depth: includeLinked ? 1 : undefined,
       limit: recordParamsUtils.parseLimit({
         enabled: limitEnabled,
         input: limit?.['limit'],

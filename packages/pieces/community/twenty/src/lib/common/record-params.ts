@@ -1,8 +1,10 @@
 import {
+  FilterMatch,
   QueryCondition,
   QueryConditionNode,
   QueryOperator,
   FieldValue,
+  SortDirection,
 } from './types';
 
 const fieldKeyFormat = {
@@ -24,6 +26,10 @@ const ADDITIONAL_VALUE_SUBFIELDS: Record<string, string> = {
   primaryLinkUrl: 'secondaryLinks',
   primaryPhoneNumber: 'additionalPhones',
 };
+
+const LIST_SUBFIELDS = ['additionalEmails'];
+
+const EMPTY_CONDITIONS = { isEmpty: 'NULL', isNotEmpty: 'NOT_NULL' } as const;
 
 const LIST_OPERATORS: QueryOperator[] = ['in', 'containsAny'];
 
@@ -66,19 +72,28 @@ function groupInputsByField({
 
 function parseQueryConditions({
   input,
+  match,
 }: {
   input: FlatInputs;
+  match?: FilterMatch;
 }): QueryConditionNode[] {
   const grouped = groupInputsByField({
     input,
     delimiter: fieldKeyFormat.delimiter,
   });
 
-  return Object.entries(grouped).flatMap(([field, inputs]) => {
+  const conditionsByField = Object.entries(grouped).map(([field, inputs]) => {
     if (inputs[fieldKeyFormat.preset] !== undefined)
       return toDateRangeConditions({ field, inputs });
 
     const { operator, header: _header, ...values } = inputs;
+    if (isEmptyCondition(operator))
+      return toEmptyConditions({
+        field,
+        parts: Object.keys(values),
+        condition: operator,
+      });
+
     return Object.entries(values).flatMap(
       ([part, value]): QueryConditionNode[] => {
         if (!isQueryOperator(operator) || !isFieldValue(value)) return [];
@@ -103,6 +118,63 @@ function parseQueryConditions({
       }
     );
   });
+  if (match !== 'any') return conditionsByField.flat();
+
+  return [
+    {
+      conjunction: 'or',
+      conditions: conditionsByField.map((conditions) => ({
+        conjunction: 'and',
+        conditions,
+      })),
+    },
+  ];
+}
+
+function parseRequiredConditions({
+  fieldKeys,
+  input,
+  match,
+}: {
+  fieldKeys: string[];
+  input: FlatInputs;
+  match?: FilterMatch;
+}): QueryConditionNode[] {
+  const conditions = parseQueryConditions({ input, match });
+  const filledKeys = conditions.flatMap((node) => filledFieldKeys({ node }));
+  const emptyKey = fieldKeys.find((key) => !filledKeys.includes(key));
+  if (emptyKey !== undefined)
+    throw new Error(
+      `The filter "${emptyKey}" is empty. Fill it in, or remove the field.`
+    );
+
+  return conditions;
+}
+
+function toEmptyConditions({
+  field,
+  parts,
+  condition,
+}: {
+  field: string;
+  parts: string[];
+  condition: EmptyCondition;
+}): QueryConditionNode[] {
+  const conditions = parts.map(
+    (part): QueryCondition => ({
+      field: part === fieldKeyFormat.value ? field : `${field}.${part}`,
+      operator: 'is',
+      value: EMPTY_CONDITIONS[condition],
+    })
+  );
+  if (conditions.length <= 1) return conditions;
+  return [{ conjunction: condition === 'isEmpty' ? 'and' : 'or', conditions }];
+}
+
+function filledFieldKeys({ node }: { node: QueryConditionNode }): string[] {
+  if ('conjunction' in node)
+    return node.conditions.flatMap((child) => filledFieldKeys({ node: child }));
+  return isEmptyValue(node.value) ? [] : [node.field.split('.')[0]];
 }
 
 function parseRecordValues({
@@ -123,9 +195,14 @@ function parseRecordValues({
         ...subfields
       } = inputs;
       if (!isEmptyValue(value)) return [[field, value]];
-      const filled = Object.entries(subfields).filter(
-        ([, subfieldValue]) => !isEmptyValue(subfieldValue)
-      );
+      const filled = Object.entries(subfields)
+        .map(([key, subfieldValue]) => [
+          key,
+          LIST_SUBFIELDS.includes(key)
+            ? toList({ value: subfieldValue })
+            : subfieldValue,
+        ])
+        .filter(([, subfieldValue]) => !isEmptyValue(subfieldValue));
       return filled.length > 0 ? [[field, Object.fromEntries(filled)]] : [];
     })
   );
@@ -209,6 +286,9 @@ function toDateRangeConditions({
   inputs: FieldInputs;
 }): QueryCondition[] {
   const preset = inputs[fieldKeyFormat.preset];
+  if (isEmptyCondition(preset))
+    return [{ field, operator: 'is', value: EMPTY_CONDITIONS[preset] }];
+
   if (typeof preset === 'number') {
     const now = Date.now();
     const shifted = new Date(now + preset * DAY_IN_MS).toISOString();
@@ -254,6 +334,15 @@ function splitListValue({
     .filter((item) => item.length > 0);
 }
 
+function toList({ value }: { value: unknown }): unknown {
+  if (typeof value !== 'string') return value;
+  return value
+    .replace(/[[\]"]/g, '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 function isEmptyValue(value: unknown): boolean {
   return (
     value === undefined ||
@@ -261,6 +350,10 @@ function isEmptyValue(value: unknown): boolean {
     value === '' ||
     (Array.isArray(value) && value.length === 0)
   );
+}
+
+function isEmptyCondition(value: unknown): value is EmptyCondition {
+  return typeof value === 'string' && value in EMPTY_CONDITIONS;
 }
 
 function isQueryOperator(value: unknown): value is QueryOperator {
@@ -274,6 +367,17 @@ function isFieldValue(value: unknown): value is FieldValue {
     typeof value === 'boolean' ||
     (Array.isArray(value) && value.every((item) => typeof item === 'string'))
   );
+}
+
+function parseOrderBy({
+  fieldKey,
+  direction,
+}: {
+  fieldKey: string | undefined;
+  direction: SortDirection | undefined;
+}): string | undefined {
+  if (!fieldKey) return undefined;
+  return `${fieldKey}[${direction || 'DescNullsLast'}]`;
 }
 
 function parseLimit({
@@ -293,9 +397,13 @@ export const recordParamsUtils = {
   fieldKeyFormat,
   recordLimit,
   parseQueryConditions,
+  parseRequiredConditions,
   parseRecordValues,
+  parseOrderBy,
   parseLimit,
 };
+
+export type EmptyCondition = keyof typeof EMPTY_CONDITIONS;
 
 export type FlatInputs = {
   [fieldDelimiterPart: string]: unknown;

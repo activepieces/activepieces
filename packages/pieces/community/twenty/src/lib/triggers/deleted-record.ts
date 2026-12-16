@@ -12,8 +12,8 @@ import {
 import dayjs from 'dayjs';
 import { twentyAuth } from '../auth';
 import { twentyRecordProps } from '../common/record-props';
-import { twentyApi } from '../common/api';
 import { twentyMetadataUtils } from '../common/metadata';
+import { twentyRecordChanges } from '../common/record-changes';
 
 const props = { object: twentyRecordProps.object({ required: true }) };
 const polling: Polling<
@@ -26,15 +26,13 @@ const polling: Polling<
 
     if (!twentyMetadataUtils.isObjectRef(object))
       throw new Error('Select an object.');
-    const items = (
-      await twentyApi.listRecords({
-        auth,
-        objectNamePlural: object.namePlural,
-        orderBy: 'deletedAt[AscNullsLast]',
-        filter: `deletedAt[gt]:"${new Date(lastFetchEpochMS).toISOString()}"`,
-        limit: 100,
-      })
-    ).records;
+    const items = await twentyRecordChanges.findRecordsByDate({
+      auth,
+      object,
+      dateField: 'deletedAt',
+      since: lastFetchEpochMS,
+      limit: 100,
+    });
     return items.map((item) => ({
       epochMilliSeconds: dayjs(item.deletedAt).valueOf(),
       data: item,

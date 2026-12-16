@@ -6,11 +6,13 @@ import {
 import { twentyAuth } from '../auth';
 import { PropParams } from './ai-props';
 import { twentyApi } from './api';
-import { recordParamsUtils } from './record-params';
+import { EmptyCondition, recordParamsUtils } from './record-params';
 import { twentyMetadataUtils } from './metadata';
 import {
   FieldPurpose,
+  FilterMatch,
   QueryOperator,
+  SortDirection,
   TwentyAuthValue,
   TwentyMetadataField,
 } from './types';
@@ -73,6 +75,19 @@ const OPERATORS: Record<QueryOperator, OperatorDefinition> = {
   containsAny: { label: 'contains any of', description: 'At least one.' },
 };
 
+const EMPTY_CONDITION_OPTIONS: EmptyConditionOption[] = [
+  {
+    label: 'is empty',
+    description: 'Has no value. Leave the value below blank.',
+    value: 'isEmpty',
+  },
+  {
+    label: 'is not empty',
+    description: 'Has any value. Leave the value below blank.',
+    value: 'isNotEmpty',
+  },
+];
+
 const TEXT_VALUE_DESCRIPTIONS: Record<FieldPurpose, string> = {
   filter: 'The text to compare against.',
   write: 'The value to set.',
@@ -115,6 +130,8 @@ const DATE_PRESETS: DatePresetOption[] = [
   { label: 'Within 7 days', value: 7 },
   { label: 'Within 30 days', value: 30 },
   { label: 'Custom', value: 'custom' },
+  { label: 'Is empty', value: 'isEmpty' },
+  { label: 'Is not empty', value: 'isNotEmpty' },
 ];
 
 function recordId<R extends boolean>({
@@ -152,8 +169,8 @@ function object<R extends boolean>({
     displayName,
     description,
     required,
-    refreshers: ['auth'],
-    options: async ({ auth }) => {
+    refreshers: ['auth', 'showSystem'],
+    options: async ({ auth, showSystem }) => {
       if (!auth)
         return {
           disabled: true,
@@ -161,7 +178,12 @@ function object<R extends boolean>({
           placeholder: 'Connect your Twenty CRM.',
         };
 
-      return { options: await twentyMetadataUtils.objectOptions({ auth }) };
+      return {
+        options: await twentyMetadataUtils.objectOptions({
+          auth,
+          showSystem: showSystem === true,
+        }),
+      };
     },
   });
 }
@@ -178,8 +200,8 @@ function fields<R extends boolean>({
     displayName,
     description,
     required,
-    refreshers: [objectProp],
-    options: async ({ auth, [objectProp]: object }) => {
+    refreshers: [objectProp, 'showSystem'],
+    options: async ({ auth, [objectProp]: object, showSystem }) => {
       if (!auth || !twentyMetadataUtils.isObjectRef(object))
         return {
           disabled: true,
@@ -192,6 +214,7 @@ function fields<R extends boolean>({
           auth: auth,
           objectId: object.id,
           purpose,
+          showSystem: showSystem === true,
         }),
       };
     },
@@ -212,6 +235,34 @@ function filters<R extends boolean>({
     objectProp,
     fieldsProp,
     purpose: 'filter',
+  });
+}
+
+function match<R extends boolean>({
+  required,
+  displayName = 'Match',
+  description = 'Which of the filters a record must match.',
+}: PropParams<R>) {
+  return Property.StaticDropdown<FilterMatch, R>({
+    displayName,
+    description,
+    required,
+    defaultValue: 'all',
+    display: 'cards',
+    options: {
+      options: [
+        {
+          label: 'All filters',
+          description: 'Every filter matches.',
+          value: 'all',
+        },
+        {
+          label: 'Any filter',
+          description: 'At least one matches.',
+          value: 'any',
+        },
+      ],
+    },
   });
 }
 
@@ -299,7 +350,12 @@ async function buildFieldProps({
               displayName: 'Condition',
               description: 'How the value below is compared.',
               required: true,
-              options: { options: operatorOptions },
+              options: {
+                options:
+                  field.type === 'BOOLEAN'
+                    ? operatorOptions
+                    : [...operatorOptions, ...EMPTY_CONDITION_OPTIONS],
+              },
             }),
           ],
         ];
@@ -326,7 +382,10 @@ function buildValueProps({
   const target = twentyMetadataUtils.resolveFieldTarget({ field });
   if (!target) return [];
 
-  const subfields = twentyMetadataUtils.getCompositeSubfields({ field });
+  const subfields = twentyMetadataUtils.getCompositeSubfields({
+    field,
+    purpose,
+  });
   if (subfields) {
     return subfields.map(
       ({ key, label, isNumber, placeholder, description }) => {
@@ -351,7 +410,7 @@ function buildValueProps({
     description:
       VALUE_DESCRIPTIONS[purpose][field.type] ??
       TEXT_VALUE_DESCRIPTIONS[purpose],
-    required: purpose === 'filter',
+    required: purpose === 'filter' && field.type === 'BOOLEAN',
   };
   const valueKey = `${target.key}${KEY.delimiter}${KEY.value}`;
   const options = twentyMetadataUtils.buildSelectOptions({ field });
@@ -403,9 +462,9 @@ function buildDateProps({
         `${key}${KEY.delimiter}${KEY.value}`,
         Property.DateTime({
           displayName: 'Date',
-          description: 'The date to set.',
+          description: 'The date to set. Left out when empty.',
           placeholder,
-          required: true,
+          required: false,
         }),
       ],
     ];
@@ -441,6 +500,85 @@ function buildDateProps({
       }),
     ],
   ];
+}
+
+function sortBy<R extends boolean>({
+  required,
+  displayName = 'Sort by',
+  description = 'The field to sort the records on, e.g. Creation date.',
+}: PropParams<R>) {
+  return Property.Dropdown({
+    auth: twentyAuth,
+    displayName,
+    description,
+    required,
+    advanced: true,
+    refreshers: ['object', 'showSystem'],
+    options: async ({ auth, object, showSystem }) => {
+      if (!auth || !twentyMetadataUtils.isObjectRef(object))
+        return {
+          disabled: true,
+          options: [],
+          placeholder: 'Select an Object Type.',
+        };
+
+      return {
+        options: await twentyMetadataUtils.sortOptions({
+          auth,
+          objectId: object.id,
+          showSystem: showSystem === true,
+        }),
+      };
+    },
+  });
+}
+
+function sortDirection<R extends boolean>({
+  required,
+  displayName = 'Sort order',
+  description = 'Only used when Sort by is set.',
+}: PropParams<R>) {
+  return Property.StaticDropdown<SortDirection, R>({
+    displayName,
+    description,
+    required,
+    advanced: true,
+    defaultValue: 'DescNullsLast',
+    options: {
+      options: [
+        { label: 'Newest, highest or Z-A first', value: 'DescNullsLast' },
+        { label: 'Oldest, lowest or A-Z first', value: 'AscNullsLast' },
+      ],
+    },
+  });
+}
+
+function includeLinked<R extends boolean>({
+  required,
+  displayName = 'Include details of linked records',
+  description = "Also return the linked records themselves, such as the person's name, instead of only their ID. At most 60 per list.",
+}: PropParams<R>) {
+  return Property.Checkbox({
+    displayName,
+    description,
+    required,
+    advanced: true,
+    defaultValue: false,
+  });
+}
+
+function showSystem<R extends boolean>({
+  required,
+  displayName = 'Show system options',
+  description = 'Also list the objects and fields that Twenty normally hides, such as Workspace members.',
+}: PropParams<R>) {
+  return Property.Checkbox({
+    displayName,
+    description,
+    required,
+    advanced: true,
+    defaultValue: false,
+  });
 }
 
 function limitEnabled({ description }: { description: string }) {
@@ -482,7 +620,12 @@ export const twentyRecordProps = {
   object,
   fields,
   filters,
+  match,
   values,
+  sortBy,
+  sortDirection,
+  includeLinked,
+  showSystem,
   limitEnabled,
   limit,
 };
@@ -499,4 +642,9 @@ export type FieldInputsPropParams<R extends boolean> = PropParams<R> & {
 
 type OperatorDefinition = { label: string; description: string };
 
-type DatePresetOption = { label: string; value: number | 'custom' };
+type EmptyConditionOption = OperatorDefinition & { value: EmptyCondition };
+
+type DatePresetOption = {
+  label: string;
+  value: number | 'custom' | EmptyCondition;
+};

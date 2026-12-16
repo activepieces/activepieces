@@ -18,6 +18,17 @@ const EXCLUDED_FIELD_TYPES = [
   'RAW_JSON',
 ];
 
+const SORTABLE_FIELD_TYPES = [
+  'TEXT',
+  'NUMBER',
+  'NUMERIC',
+  'DATE',
+  'DATE_TIME',
+  'SELECT',
+  'RATING',
+  'BOOLEAN',
+];
+
 const COMPOSITE_SUBFIELDS: Record<string, CompositeSubfield[]> = {
   FULL_NAME: [
     { key: 'firstName', label: 'First name', placeholder: 'John' },
@@ -39,7 +50,16 @@ const COMPOSITE_SUBFIELDS: Record<string, CompositeSubfield[]> = {
     { key: 'addressCountry', label: 'Country', placeholder: 'Netherlands' },
     { key: 'addressPostcode', label: 'Post code', placeholder: '1018 JA' },
   ],
-  EMAILS: [{ key: 'primaryEmail', label: 'Primary email' }],
+  EMAILS: [
+    { key: 'primaryEmail', label: 'Primary email' },
+    {
+      key: 'additionalEmails',
+      label: 'Additional emails',
+      description: 'Other email addresses, separated by commas.',
+      placeholder: 'anna@example.com, bob@example.com',
+      isWriteOnly: true,
+    },
+  ],
   LINKS: [
     { key: 'primaryLinkLabel', label: 'Primary link label' },
     { key: 'primaryLinkUrl', label: 'Primary link URL' },
@@ -89,10 +109,14 @@ const COMPOSITE_SUBFIELDS: Record<string, CompositeSubfield[]> = {
 
 function getCompositeSubfields({
   field,
+  purpose,
 }: {
   field: TwentyMetadataField;
+  purpose: FieldPurpose;
 }): CompositeSubfield[] | undefined {
-  return COMPOSITE_SUBFIELDS[field.type];
+  return COMPOSITE_SUBFIELDS[field.type]?.filter(
+    (subfield) => purpose === 'write' || !subfield.isWriteOnly
+  );
 }
 
 function resolveFieldTarget({
@@ -145,6 +169,12 @@ function isObjectRef(value: unknown): value is TwentyObjectRef {
   );
 }
 
+function fieldKeys({ refs }: { refs: unknown }): string[] {
+  return Array.isArray(refs)
+    ? refs.filter(isFieldRef).map((ref) => ref.key)
+    : [];
+}
+
 function isFieldRef(value: unknown): value is TwentyFieldRef {
   return (
     typeof value === 'object' &&
@@ -158,8 +188,10 @@ function isFieldRef(value: unknown): value is TwentyFieldRef {
 
 async function objectOptions({
   auth,
+  showSystem = false,
 }: {
   auth: TwentyAuthValue;
+  showSystem?: boolean;
 }): Promise<ObjectOption[]> {
   const objects = await twentyApi.listAllObjects({ auth });
   return objects.flatMap((object) => {
@@ -167,7 +199,7 @@ async function objectOptions({
     const nameSingular = object['nameSingular'];
     if (
       object['isActive'] !== true ||
-      object['isSystem'] !== false ||
+      (!showSystem && object['isSystem'] !== false) ||
       typeof namePlural !== 'string' ||
       typeof nameSingular !== 'string'
     )
@@ -186,14 +218,28 @@ async function fieldOptions({
   auth,
   objectId,
   purpose,
+  showSystem,
 }: {
   auth: TwentyAuthValue;
   objectId: string;
   purpose: FieldPurpose;
+  showSystem?: boolean;
 }): Promise<FieldOption[]> {
   const fields = await twentyApi.getObjectFields({ auth, objectId });
+  return toFieldOptions({ fields, purpose, showSystem });
+}
+
+function toFieldOptions({
+  fields,
+  purpose,
+  showSystem,
+}: {
+  fields: TwentyMetadataField[];
+  purpose: FieldPurpose;
+  showSystem?: boolean;
+}): FieldOption[] {
   return fields
-    .filter((field) => isFieldUsable({ field, purpose }))
+    .filter((field) => isFieldUsable({ field, purpose, showSystem }))
     .flatMap((field) => {
       const target = resolveFieldTarget({ field });
       if (!target) return [];
@@ -208,12 +254,31 @@ async function fieldOptions({
     });
 }
 
+async function sortOptions({
+  auth,
+  objectId,
+  showSystem,
+}: {
+  auth: TwentyAuthValue;
+  objectId: string;
+  showSystem?: boolean;
+}): Promise<FieldOption[]> {
+  const fields = await twentyApi.getObjectFields({ auth, objectId });
+  return toFieldOptions({
+    fields: fields.filter((field) => SORTABLE_FIELD_TYPES.includes(field.type)),
+    purpose: 'filter',
+    showSystem,
+  });
+}
+
 function isFieldUsable({
   field,
   purpose,
+  showSystem = false,
 }: {
   field: TwentyMetadataField;
   purpose: FieldPurpose;
+  showSystem?: boolean;
 }): boolean {
   if (
     field['isActive'] !== true ||
@@ -224,7 +289,9 @@ function isFieldUsable({
   if (purpose === 'write')
     return field['isSystem'] !== true && field['writability'] !== 'SYSTEM';
   return (
-    field['isSystem'] !== true || ALLOWED_SYSTEM_FIELDS.includes(field.name)
+    showSystem ||
+    field['isSystem'] !== true ||
+    ALLOWED_SYSTEM_FIELDS.includes(field.name)
   );
 }
 
@@ -235,8 +302,10 @@ export const twentyMetadataUtils = {
   buildSelectOptions,
   isObjectRef,
   isFieldRef,
+  fieldKeys,
   objectOptions,
   fieldOptions,
+  sortOptions,
 };
 
 export type CompositeSubfield = {
@@ -244,6 +313,7 @@ export type CompositeSubfield = {
   label: string;
   description?: string;
   isNumber?: boolean;
+  isWriteOnly?: boolean;
   placeholder?: string;
 };
 

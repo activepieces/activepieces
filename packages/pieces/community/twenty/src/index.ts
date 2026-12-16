@@ -19,6 +19,7 @@ import { createOrUpdateRecords } from './lib/actions/create-or-update-records';
 import { deleteRecords } from './lib/actions/delete-records';
 import { newRecordTrigger } from './lib/triggers/new-record';
 import { updatedRecordTrigger } from './lib/triggers/updated-record';
+import { newOrUpdatedRecordTrigger } from './lib/triggers/new-or-updated-record';
 import { deletedRecordTrigger } from './lib/triggers/deleted-record';
 
 export { twentyAuth };
@@ -58,6 +59,7 @@ export const twenty = createPiece({
     newCompanyTrigger,
     newRecordTrigger,
     updatedRecordTrigger,
+    newOrUpdatedRecordTrigger,
     deletedRecordTrigger,
   ],
 });

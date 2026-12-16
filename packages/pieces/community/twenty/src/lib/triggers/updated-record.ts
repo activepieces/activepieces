@@ -11,15 +11,9 @@ import {
 } from '@activepieces/pieces-common';
 import { twentyAuth } from '../auth';
 import { twentyRecordProps } from '../common/record-props';
-import { twentyApi } from '../common/api';
 import { twentyMetadataUtils } from '../common/metadata';
-import { TwentyDiffCache } from '../common/types';
-import { twentyTimelineUtils } from '../common/timeline';
+import { twentyRecordChanges } from '../common/record-changes';
 import dayjs from 'dayjs';
-
-const SETTLE_DELAY_MS = 30 * 1000;
-const DIFF_CACHE_KEY = 'twenty_timeline_diff_cache';
-const CURSOR_KEY = 'twenty_timeline_cursor';
 
 const props = {
   object: twentyRecordProps.object({ required: true }),
@@ -42,71 +36,21 @@ const polling: Polling<
     if (!twentyMetadataUtils.isObjectRef(object))
       throw new Error('Select an object.');
 
-    const targetColumn = twentyMetadataUtils.createTargetColumn({
-      nameSingular: object.nameSingular,
-    });
-    const trackedKeys = (propsValue.fields ?? [])
-      .filter(twentyMetadataUtils.isFieldRef)
-      .map((ref) => ref.key);
-
-    const cache = (await store.get<TwentyDiffCache>(DIFF_CACHE_KEY)) ?? {};
-    const cursor = Math.max(
-      (await store.get<number>(CURSOR_KEY)) ?? 0,
-      lastFetchEpochMS
-    );
-    const timelines = await twentyApi.listTimelines({
+    const updated = await twentyRecordChanges.findUpdatedRecords({
       auth,
-      targetColumn,
-      since: cursor,
-      until: Date.now() - SETTLE_DELAY_MS,
+      object,
+      trackedKeys: twentyMetadataUtils.fieldKeys({ refs: propsValue.fields }),
+      since: Math.max(
+        (await twentyRecordChanges.getCursor({ store })) ?? 0,
+        lastFetchEpochMS
+      ),
+      until: twentyRecordChanges.settledUntil(),
+      store,
     });
-    await store.put(CURSOR_KEY, timelines.cursor);
-
-    const activities =
-      trackedKeys.length === 0
-        ? timelines.activities
-        : timelines.activities.flatMap((activity) => {
-            const diff = Object.fromEntries(
-              Object.entries(activity.diff).filter(([key]) =>
-                trackedKeys.includes(key)
-              )
-            );
-
-            return Object.keys(diff).length === 0
-              ? []
-              : [{ ...activity, diff }];
-          });
-
-    const changed = twentyTimelineUtils.findNewChanges({ activities, cache });
-    await store.put(
-      DIFF_CACHE_KEY,
-      twentyTimelineUtils.nextDiffCache({ cache, changed, now: Date.now() })
-    );
-    const grouped = twentyTimelineUtils.groupChangesByRecord({ changed });
-
-    const records = await twentyApi.getRecordsByIds({
-      auth,
-      objectNamePlural: object.namePlural,
-      recordIds: [...grouped.keys()],
-    });
-    const recordsById = new Map(
-      records.flatMap((record) =>
-        typeof record.id === 'string' ? [[record.id, record]] : []
-      )
-    );
-    return [...grouped].flatMap(
-      ([recordId, { changes, workspaceMemberIds, updatedAt }]) => {
-        const record = recordsById.get(recordId);
-        if (record === undefined) return [];
-
-        return [
-          {
-            epochMilliSeconds: dayjs(updatedAt).valueOf(),
-            data: { record, changes, workspaceMemberIds },
-          },
-        ];
-      }
-    );
+    return updated.map(({ updatedAt, ...data }) => ({
+      epochMilliSeconds: dayjs(updatedAt).valueOf(),
+      data,
+    }));
   },
 };
 
@@ -166,8 +110,7 @@ export const updatedRecordTrigger = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    await context.store.delete(DIFF_CACHE_KEY);
-    await context.store.delete(CURSOR_KEY);
+    await twentyRecordChanges.reset({ store: context.store });
     return await pollingHelper.test(polling, context);
   },
   async onEnable(context) {
@@ -175,8 +118,7 @@ export const updatedRecordTrigger = createTrigger({
   },
 
   async onDisable(context) {
-    await context.store.delete(DIFF_CACHE_KEY);
-    await context.store.delete(CURSOR_KEY);
+    await twentyRecordChanges.reset({ store: context.store });
     await pollingHelper.onDisable(polling, context);
   },
 

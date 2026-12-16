@@ -184,17 +184,23 @@ async function findRecords({
   auth,
   objectNamePlural,
   conditions,
+  orderBy,
+  depth,
   limit,
 }: {
   auth: TwentyAuthValue;
   objectNamePlural: string;
   conditions: QueryConditionNode[];
+  orderBy?: string;
+  depth?: number;
   limit?: number;
 }): Promise<TwentyRecord[]> {
   return await listAllRecords({
     auth,
     objectNamePlural,
     filter: filterString({ conditions }),
+    orderBy,
+    depth,
     limit,
   });
 }
