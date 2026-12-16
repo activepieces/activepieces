@@ -149,10 +149,12 @@ async function lockRowsInIdOrder({ manager, tableId, recordIds, lock }: LockRows
     await manager.query(`SELECT "id" FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY(CAST($1 AS varchar[])) ORDER BY "id" ${lock}`, [recordIds])
 }
 
-async function countRows({ manager, tableId }: DataTableParams): Promise<number> {
+async function countRows({ manager, tableId, fields = [], filters }: CountRowsParams): Promise<number> {
+    const where = dataTableFilter.toWhere({ filters, fields })
     const counted = await manager.createQueryBuilder()
         .select('CAST(count(*) AS int)', 'count')
         .from(sqlNames.dataTablePath(tableId), ROW)
+        .where(where.sql, where.parameters)
         .getRawOne<{ count: number }>()
     return counted?.count ?? 0
 }
@@ -264,6 +266,11 @@ type ListRowsParams = DataTableParams & {
     sort: DataSortKey[]
     position: DataPagePosition | null
     limit: number
+}
+
+type CountRowsParams = DataTableParams & {
+    fields?: DataField[]
+    filters?: DataFilterGroup
 }
 
 type SelectRowsParams = {

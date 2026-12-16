@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2Field, TableV2ProjectQuery, UpdateTableV2FieldRequest } from '@activepieces/shared'
+import { CreateTableV2FieldRequest, SERVICE_KEY_SECURITY_OPENAPI, TableV2FieldResponse, TableV2ProjectQuery, UpdateTableV2FieldRequest } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -49,7 +49,7 @@ const ListRequest = {
         description: 'List the Fields of a v2 Table, in position order',
         params: TableParams,
         querystring: TableV2ProjectQuery,
-        response: { [StatusCodes.OK]: z.array(TableV2Field) },
+        response: { [StatusCodes.OK]: z.array(TableV2FieldResponse) },
     },
 }
 
@@ -62,7 +62,7 @@ const CreateRequest = {
         params: TableParams,
         querystring: TableV2ProjectQuery,
         body: CreateTableV2FieldRequest,
-        response: { [StatusCodes.CREATED]: TableV2Field },
+        response: { [StatusCodes.CREATED]: TableV2FieldResponse },
     },
 }
 
@@ -71,11 +71,11 @@ const UpdateRequest = {
     schema: {
         tags: ['tables-v2'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'Rename a Field or move it to another position',
+        description: 'Rename a Field, move it, or replace its Dropdown options. The type must be the Field\'s own type. Options are matched by id: an option left out is deleted, and its cells read as empty.',
         params: FieldParams,
         querystring: TableV2ProjectQuery,
         body: UpdateTableV2FieldRequest,
-        response: { [StatusCodes.OK]: TableV2Field },
+        response: { [StatusCodes.OK]: TableV2FieldResponse },
     },
 }
 

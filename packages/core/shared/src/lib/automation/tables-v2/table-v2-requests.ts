@@ -1,6 +1,7 @@
-import { isLengthWithinLimit, Nullable, OptionalArrayFromQuery, SAFE_EXTERNAL_ID_PATTERN } from '@activepieces/core-utils'
+import { isLengthWithinLimit, Nullable, NullableEnum, OptionalArrayFromQuery, SAFE_EXTERNAL_ID_PATTERN } from '@activepieces/core-utils'
 import { z } from 'zod'
 import { formErrors } from '../../form-errors'
+import { ColorName } from '../../management/project/project'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
 import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
@@ -63,7 +64,13 @@ const CreateFieldBase = z.object({
 })
 const UpdateFieldBase = z.object({
     name: Name.optional(),
+    description: Nullable(z.string()),
     position: z.number().int().min(0).optional(),
+})
+const DropdownOptionUpdate = z.object({
+    id: z.string().optional(),
+    value: OptionValue,
+    color: NullableEnum(ColorName),
 })
 
 export const TableV2ProjectQuery = z.object({
@@ -120,7 +127,13 @@ export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
     UpdateFieldBase.extend({ type: z.literal(FieldType.NUMBER) }),
     UpdateFieldBase.extend({ type: z.literal(FieldType.DATE) }),
     UpdateFieldBase.extend({ type: z.literal(FieldType.DATETIME) }),
-    UpdateFieldBase.extend({ type: z.literal(FieldType.STATIC_DROPDOWN) }),
+    UpdateFieldBase.extend({
+        type: z.literal(FieldType.STATIC_DROPDOWN),
+        options: z.array(DropdownOptionUpdate)
+            .max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions)
+            .refine((options) => tableV2Values.hasUniqueOptionNames(options.map((option) => option.value)), formErrors.duplicateOptionName)
+            .optional(),
+    }),
 ])
 
 export type UpdateTableV2FieldRequest = z.infer<typeof UpdateTableV2FieldRequest>
@@ -185,6 +198,16 @@ export type UpdateTableV2RecordsRequest = z.infer<typeof UpdateTableV2RecordsReq
 export const UpdateTableV2RecordsResponse = InsertTableV2RecordsResponse
 
 export type UpdateTableV2RecordsResponse = z.infer<typeof UpdateTableV2RecordsResponse>
+
+export const CountTableV2RecordsRequest = ListTableV2RecordsRequest.pick({ filters: true })
+
+export type CountTableV2RecordsRequest = z.infer<typeof CountTableV2RecordsRequest>
+
+export const CountTableV2RecordsResponse = z.object({
+    count: z.number(),
+})
+
+export type CountTableV2RecordsResponse = z.infer<typeof CountTableV2RecordsResponse>
 
 export const DeleteTableV2RecordsRequest = z.object({
     ids: z.array(z.string()).min(1, formErrors.atLeastOne).max(TABLE_V2_RECORD_LIMITS.maxPerRequest, formErrors.atMostTwoHundred),
