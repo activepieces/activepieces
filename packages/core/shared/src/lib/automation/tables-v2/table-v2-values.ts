@@ -166,6 +166,7 @@ export enum TableV2ValueErrorReason {
     NOT_AN_OPTION = 'NOT_AN_OPTION',
     OPTION_TOO_LONG = 'OPTION_TOO_LONG',
     TOO_MANY_OPTIONS = 'TOO_MANY_OPTIONS',
+    UNKNOWN_FIELD = 'UNKNOWN_FIELD',
 }
 
 type FieldValueResult = Result<string | null, TableV2ValueErrorReason>

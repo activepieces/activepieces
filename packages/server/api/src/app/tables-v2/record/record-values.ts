@@ -36,6 +36,7 @@ async function validateAndCast({ manager, fields, records, typecast }: ValidateA
 }
 
 function validateAndCastWithOptions({ fields, options, records, typecast }: ValidateAndCastWithOptionsParams): FieldValues[] {
+    assertEveryKeyIsAField({ fields, records })
     return records.map((record, recordIndex) => Object.fromEntries(
         fields
             .filter((field) => Object.hasOwn(record, field.externalId))
@@ -49,6 +50,25 @@ function validateAndCastWithOptions({ fields, options, records, typecast }: Vali
                 throw valueError({ field, value, reason: result.error, recordIndex })
             }),
     ))
+}
+
+function assertEveryKeyIsAField({ fields, records }: AssertEveryKeyIsAFieldParams): void {
+    const fieldExternalIds = new Set(fields.map((field) => field.externalId))
+    records.forEach((record, recordIndex) => {
+        const unknownKey = Object.keys(record).find((key) => !fieldExternalIds.has(key))
+        if (!isNil(unknownKey)) {
+            throw new ActivepiecesError({
+                code: ErrorCode.TABLES_VALIDATION,
+                params: {
+                    message: `Record ${recordIndex}: "${unknownKey}" ${valueErrorMessage(TableV2ValueErrorReason.UNKNOWN_FIELD)}`,
+                    fieldExternalId: unknownKey,
+                    value: record[unknownKey],
+                    reason: TableV2ValueErrorReason.UNKNOWN_FIELD,
+                    recordIndex,
+                },
+            })
+        }
+    })
 }
 
 function valueError({ field, value, reason, recordIndex }: ValueErrorParams): ActivepiecesError {
@@ -118,6 +138,8 @@ function valueErrorMessage(reason: TableV2ValueErrorReason): string {
             return `the new option is too long. An option holds up to ${TABLE_V2_OPTION_LIMITS.maxLength} characters.`
         case TableV2ValueErrorReason.TOO_MANY_OPTIONS:
             return `the Field already has the most options it can have (${TABLE_V2_OPTION_LIMITS.maxPerField.toLocaleString('en-US')}), so typecast cannot add a new one.`
+        case TableV2ValueErrorReason.UNKNOWN_FIELD:
+            return 'is not the external id of a Field in this Table.'
     }
 }
 
@@ -156,6 +178,8 @@ type NewOption = {
     value: string
     firstRecordIndex: number
 }
+
+type AssertEveryKeyIsAFieldParams = Pick<ValidateAndCastWithOptionsParams, 'fields' | 'records'>
 
 type ValueErrorParams = {
     field: TableV2Field

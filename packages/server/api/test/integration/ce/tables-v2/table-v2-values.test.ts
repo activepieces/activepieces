@@ -124,6 +124,22 @@ describe('Tables v2 values', () => {
             }))
         })
 
+        it('refuses a key that is not a Field external id, with the key and the record index in the 409', () => {
+            const amount = field({ type: FieldType.NUMBER })
+            const run = (): unknown => recordValues.validateAndCastWithOptions({
+                fields: [amount],
+                options: [],
+                records: [{ [amount.externalId]: 1 }, { [amount.externalId]: 2, Amount: 3 }],
+                typecast: true,
+            })
+            expect(run).toThrow(expect.objectContaining({
+                error: {
+                    code: ErrorCode.TABLES_VALIDATION,
+                    params: expect.objectContaining({ fieldExternalId: 'Amount', value: 3, reason: TableV2ValueErrorReason.UNKNOWN_FIELD, recordIndex: 1 }),
+                },
+            }))
+        })
+
         it('returns only the Fields the record sends', () => {
             const name = field({ type: FieldType.TEXT })
             const amount = field({ type: FieldType.NUMBER })
