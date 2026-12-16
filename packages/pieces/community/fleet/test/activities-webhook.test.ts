@@ -103,7 +103,7 @@ describe('activities webhook auto-registration', () => {
 
   it('does not treat another flow on the same server as its own', async () => {
     fakeFleet({ destinationUrl: 'https://cloud.activepieces.com/api/v1/webhooks/FLOW2', enabled: true });
-    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k', settleMs: 0 })).rejects.toThrow('Activepieces flow FLOW2 already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off or clear the URL in Fleet, or use the New Activity trigger.');
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k', settleMs: 0 })).rejects.toThrow('Activepieces flow FLOW2 already uses the Fleet activities webhook, and Fleet allows only one. Clear the URL in Fleet (or turn that flow off if it still uses this trigger), or use the New Activity trigger.');
   });
 
   it('never registers the builder test URL', async () => {
@@ -188,6 +188,15 @@ describe('instant trigger on/off wiring', () => {
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: true, store });
     expect(fleet.patches).toHaveLength(0);
     expect(store.size()).toBe(1);
+  });
+
+  it('a same-input republish makes no Fleet call on turn-on, so a slow Fleet cannot fail it', async () => {
+    fakeFleet({ destinationUrl: flowUrl, enabled: true });
+    const spy = vi.mocked(httpClient.sendRequest);
+    spy.mockClear();
+    const store = memoryStore({ initial: { [key]: flowUrl, fleet_activities_webhook_secret: 'k' } });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, isRepublish: true, store });
+    expect(spy).not.toHaveBeenCalled();
   });
 
   it('a publish that changes the trigger input clears Fleet, then the new version registers the same URL and secret again', async () => {

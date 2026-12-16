@@ -21,7 +21,7 @@ export const newActivityWebhookTrigger = createTrigger({
   props: {
     replace_warning: Property.MarkDown({
       variant: MarkdownVariant.WARNING,
-      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead. Turning on takes 15 to 30 seconds; activities in that time, including while you publish changes to this trigger, start no run. If the token can no longer edit Fleet settings when you turn the flow off or replace this trigger, clear the URL in Fleet yourself.',
+      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead. Turning on takes 15 to 30 seconds; activities in that time, including while you publish changes to this trigger, start no run. If Fleet cannot be reached, or the token can no longer edit its settings, when you turn the flow off or replace this trigger, clear the URL in Fleet yourself.',
     }),
     activity_types: fleetProps.activityTypes(),
     other_activity_types: fleetProps.otherActivityTypes(),
@@ -32,7 +32,7 @@ export const newActivityWebhookTrigger = createTrigger({
   sampleData: webhookActivitySampleData,
   async onEnable(context) {
     fleetActivity.buildFieldFilter({ actor: context.propsValue.actor, host: context.propsValue.host, details: context.propsValue.detail_matches });
-    await enableWebhook({ auth: context.auth.props, webhookUrl: context.webhookUrl, store: context.store });
+    await enableWebhook({ auth: context.auth.props, webhookUrl: context.webhookUrl, isRepublish: context.isRepublish, store: context.store });
   },
   async onDisable(context) {
     await disableWebhook({ auth: context.auth.props, webhookUrl: context.webhookUrl, isRepublish: context.isRepublish, store: context.store });
@@ -63,8 +63,12 @@ export const newActivityWebhook = {
   sampleActivities,
 };
 
-async function enableWebhook({ auth, webhookUrl, store, settleMs }: { auth: FleetCredentials; webhookUrl: string; store: Store; settleMs?: number }): Promise<void> {
+async function enableWebhook({ auth, webhookUrl, isRepublish, store, settleMs }: { auth: FleetCredentials; webhookUrl: string; isRepublish?: boolean; store: Store; settleMs?: number }): Promise<void> {
   if (fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
+    return;
+  }
+  const registered = await store.get<string>(REGISTERED_URL_KEY);
+  if (isRepublish === true && typeof registered === 'string' && registered.length > 0) {
     return;
   }
   const stored = await store.get<string>(SECRET_KEY);
