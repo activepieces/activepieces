@@ -49,6 +49,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   AgentStructuredOutput,
   ModelPicker,
+  ToolSourcesButton,
   NoEmbeddingSourceNote,
   useKnowledgeBaseEmbeddingSource,
 } from '@/features/agents';
@@ -310,6 +311,22 @@ const ConfigureBehaviorTab = ({
           <FormItem className="flex flex-col gap-2">
             <AgentTools toolsField={field} />
             <FormMessage />
+          </FormItem>
+        )}
+      />
+      <FormField
+        control={form.control}
+        name="draft.toolChoices"
+        render={({ field }) => (
+          <FormItem className="flex flex-col gap-2">
+            <PanelSectionLabel label={t('Tool sources')} />
+            <ToolSourcesButton
+              projectId={projectId}
+              value={field.value}
+              onChange={(next) =>
+                form.setValue('draft.toolChoices', next, { shouldDirty: true })
+              }
+            />
           </FormItem>
         )}
       />

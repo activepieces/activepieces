@@ -5,6 +5,8 @@ export * from './tools'
 export * from './mcp'
 export * from './mcp-tool-name-util'
 
+const MAX_TOOL_CHOICE_LENGTH = 128
+
 export {
     AgentOutputFieldType,
     AgentPieceProps,
@@ -22,6 +24,13 @@ export const AgentOutputField = z.object({
     type: z.nativeEnum(AgentOutputFieldType),
 })
 export type AgentOutputField = z.infer<typeof AgentOutputField>
+
+export const AgentToolChoices = z.object({
+    search: z.string().max(MAX_TOOL_CHOICE_LENGTH).optional(),
+    images: z.string().max(MAX_TOOL_CHOICE_LENGTH).optional(),
+    scrape: z.string().max(MAX_TOOL_CHOICE_LENGTH).optional(),
+})
+export type AgentToolChoices = z.infer<typeof AgentToolChoices>
 
 export type AgentResult = {
     prompt: string

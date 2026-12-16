@@ -2,6 +2,7 @@ import { AiToolConfigWithoutSensitiveData, CreateAiToolConfigRequest, ListAiTool
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
+import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 import { knowledgeBaseReembedJob } from '../knowledge-base/knowledge-base-reembed.job'
 import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
@@ -19,6 +20,9 @@ export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
     })
     app.get('/image-sources', ListImageSources, async (request) => {
         return aiToolSources(request.log).listImageSources({ platformId: request.principal.platform.id, projectId: request.principal.projectId })
+    })
+    app.get('/sources', ListAgentToolSources, async (request) => {
+        return aiToolSources(request.log).listAgentToolSources({ platformId: request.principal.platform.id, projectId: request.query.projectId })
     })
     app.post('/', UpsertAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
@@ -73,6 +77,23 @@ const ListImageSources = {
         hide: true,
         response: {
             [StatusCodes.OK]: z.array(z.object({ value: z.string(), label: z.string(), models: z.array(z.object({ value: z.string(), label: z.string() })).optional() })),
+        },
+    },
+}
+
+const ToolSourceOptions = z.array(z.object({ value: z.string(), label: z.string() }))
+
+const ListAgentToolSources = {
+    config: {
+        security: securityAccess.project([PrincipalType.USER], undefined, { type: ProjectResourceType.QUERY }),
+    },
+    schema: {
+        hide: true,
+        querystring: z.object({
+            projectId: z.string(),
+        }),
+        response: {
+            [StatusCodes.OK]: z.object({ search: ToolSourceOptions, images: ToolSourceOptions, scrape: ToolSourceOptions }),
         },
     },
 }

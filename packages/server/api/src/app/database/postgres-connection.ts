@@ -477,6 +477,7 @@ import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgr
 import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/postgres/1888000000000-AddEmbeddedWithToKnowledgeBaseChunk'
 import { AddRefreshTokenHashesToAppConnection1889000000000 } from './migration/postgres/1889000000000-AddRefreshTokenHashesToAppConnection'
 import { SplitAiToolConfigDefaults1890000000000 } from './migration/postgres/1890000000000-SplitAiToolConfigDefaults'
+import { AddToolChoicesToAgentConversation1891000000000 } from './migration/postgres/1891000000000-AddToolChoicesToAgentConversation'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
@@ -983,6 +984,7 @@ export const getMigrations = (): (new () => Migration)[] => {
         AddEmbeddedWithToKnowledgeBaseChunk1888000000000,
         AddRefreshTokenHashesToAppConnection1889000000000,
         SplitAiToolConfigDefaults1890000000000,
+        AddToolChoicesToAgentConversation1891000000000,
     ]
     return migrations
 }
