@@ -6,5 +6,11 @@
   "Mapping": "Mapping",
   "This step returns the object below, with inserted values filled in.": "This step returns the object below, with inserted values filled in.",
   "Keys become output fields. Put inserted text values in \"quotes\".": "Keys become output fields. Put inserted text values in \"quotes\".",
-  "Data Mapper": "Data Mapper"
+  "Data Mapper": "Data Mapper",
+  "Split List into Batches": "Split List into Batches",
+  "Split a list into smaller lists of a set size.": "Split a list into smaller lists of a set size.",
+  "List": "List",
+  "The list to split. Insert a list from an earlier step.": "The list to split. Insert a list from an earlier step.",
+  "Batch Size": "Batch Size",
+  "How many items go in each batch. The last batch can be smaller.": "How many items go in each batch. The last batch can be smaller."
 }

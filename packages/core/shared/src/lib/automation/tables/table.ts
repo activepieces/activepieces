@@ -1,16 +1,7 @@
+import { TableAutomationStatus, TableAutomationTrigger } from '@activepieces/core-piece-types'
 import { BaseModelSchema, Nullable, NullableEnum } from '@activepieces/core-utils'
 import { z } from 'zod'
 import { Field } from './field'
-
-export enum TableAutomationTrigger {
-    ON_NEW_RECORD = 'ON_NEW_RECORD',
-    ON_UPDATE_RECORD = 'ON_UPDATE_RECORD',
-}
-
-export enum TableAutomationStatus {
-    ENABLED = 'ENABLED',
-    DISABLED = 'DISABLED',
-}
 
 export const Table = z.object({
     ...BaseModelSchema,
@@ -30,3 +21,5 @@ export const PopulatedTable = Table.extend({
 })
 
 export type PopulatedTable = z.infer<typeof PopulatedTable>
+
+export { TableAutomationStatus, TableAutomationTrigger }

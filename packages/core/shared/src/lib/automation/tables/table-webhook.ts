@@ -1,11 +1,6 @@
+import { TableWebhookEventType } from '@activepieces/core-piece-types'
 import { BaseModelSchema } from '@activepieces/core-utils'
 import { z } from 'zod'
-
-export enum TableWebhookEventType {
-    RECORD_CREATED = 'RECORD_CREATED',
-    RECORD_UPDATED = 'RECORD_UPDATED',
-    RECORD_DELETED = 'RECORD_DELETED',
-}
 
 export const TableWebhook = z.object({
     ...BaseModelSchema,
@@ -16,3 +11,5 @@ export const TableWebhook = z.object({
 })
 
 export type TableWebhook = z.infer<typeof TableWebhook>
+
+export { TableWebhookEventType }

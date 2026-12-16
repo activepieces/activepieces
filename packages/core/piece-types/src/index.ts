@@ -48,6 +48,7 @@ export * from './lib/ai-providers'
 export * from './lib/forms'
 
 export * from './lib/tables'
+export * from './lib/tables-v2'
 
 export * from './lib/flow-contracts'
 

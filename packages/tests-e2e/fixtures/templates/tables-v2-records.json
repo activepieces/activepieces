@@ -1,0 +1,175 @@
+{
+  "name": "Tables V2 records",
+  "flows": [
+    {
+      "displayName": "Tables V2 records",
+      "schemaVersion": null,
+      "notes": null,
+      "trigger": {
+        "name": "trigger",
+        "type": "PIECE_TRIGGER",
+        "valid": true,
+        "displayName": "Catch Webhook",
+        "settings": {
+          "pieceName": "@activepieces/piece-webhook",
+          "pieceVersion": "0.1.43",
+          "triggerName": "catch_webhook",
+          "input": {
+            "authType": "none"
+          },
+          "propertySettings": {}
+        },
+        "nextAction": {
+          "name": "step_1",
+          "type": "PIECE",
+          "valid": true,
+          "displayName": "Create a record",
+          "settings": {
+            "pieceName": "@activepieces/piece-tables-v2",
+            "pieceVersion": "0.0.1",
+            "actionName": "create_records",
+            "input": {
+              "tableExternalId": "TABLE_EXTERNAL_ID",
+              "inputMode": "SIMPLE",
+              "values": {
+                "name": "{{trigger['output']['queryParams']['name']}}",
+                "score": 5,
+                "status": "Todo"
+              },
+              "typecast": true
+            },
+            "propertySettings": {},
+            "errorHandlingOptions": {
+              "continueOnFailure": {
+                "value": false
+              },
+              "retryOnFailure": {
+                "value": false
+              }
+            }
+          },
+          "lastUpdatedDate": "2026-12-16T00:00:00.000Z",
+          "nextAction": {
+            "name": "step_2",
+            "type": "PIECE",
+            "valid": true,
+            "displayName": "Find the record",
+            "settings": {
+              "pieceName": "@activepieces/piece-tables-v2",
+              "pieceVersion": "0.0.1",
+              "actionName": "find_records",
+              "input": {
+                "tableExternalId": "TABLE_EXTERNAL_ID",
+                "filterMode": "SIMPLE",
+                "query": {
+                  "match": "and",
+                  "conditions": [
+                    {
+                      "field": "name",
+                      "operator": "eq",
+                      "value": "{{trigger['output']['queryParams']['name']}}"
+                    }
+                  ]
+                },
+                "limit": 10
+              },
+              "propertySettings": {},
+              "errorHandlingOptions": {
+                "continueOnFailure": {
+                  "value": false
+                },
+                "retryOnFailure": {
+                  "value": false
+                }
+              }
+            },
+            "lastUpdatedDate": "2026-12-16T00:00:00.000Z",
+            "nextAction": {
+              "name": "step_3",
+              "type": "PIECE",
+              "valid": true,
+              "displayName": "Update the record",
+              "settings": {
+                "pieceName": "@activepieces/piece-tables-v2",
+                "pieceVersion": "0.0.1",
+                "actionName": "update_record",
+                "input": {
+                  "tableExternalId": "TABLE_EXTERNAL_ID",
+                  "recordId": "{{step_2['output'][0]['id']}}",
+                  "inputMode": "SIMPLE",
+                  "values": {
+                    "status": "Done"
+                  },
+                  "typecast": true
+                },
+                "propertySettings": {},
+                "errorHandlingOptions": {
+                  "continueOnFailure": {
+                    "value": false
+                  },
+                  "retryOnFailure": {
+                    "value": false
+                  }
+                }
+              },
+              "lastUpdatedDate": "2026-12-16T00:00:00.000Z",
+              "nextAction": {
+                "name": "step_4",
+                "type": "PIECE",
+                "valid": true,
+                "displayName": "Get the record",
+                "settings": {
+                  "pieceName": "@activepieces/piece-tables-v2",
+                  "pieceVersion": "0.0.1",
+                  "actionName": "get_record",
+                  "input": {
+                    "tableExternalId": "TABLE_EXTERNAL_ID",
+                    "recordId": "{{step_1['output'][0]['id']}}"
+                  },
+                  "propertySettings": {},
+                  "errorHandlingOptions": {
+                    "continueOnFailure": {
+                      "value": false
+                    },
+                    "retryOnFailure": {
+                      "value": false
+                    }
+                  }
+                },
+                "lastUpdatedDate": "2026-12-16T00:00:00.000Z",
+                "nextAction": {
+                  "name": "step_5",
+                  "type": "PIECE",
+                  "valid": true,
+                  "displayName": "Delete the record",
+                  "settings": {
+                    "pieceName": "@activepieces/piece-tables-v2",
+                    "pieceVersion": "0.0.1",
+                    "actionName": "delete_records",
+                    "input": {
+                      "tableExternalId": "TABLE_EXTERNAL_ID",
+                      "ids": [
+                        "{{step_1['output'][0]['id']}}"
+                      ]
+                    },
+                    "propertySettings": {},
+                    "errorHandlingOptions": {
+                      "continueOnFailure": {
+                        "value": false
+                      },
+                      "retryOnFailure": {
+                        "value": false
+                      }
+                    }
+                  },
+                  "lastUpdatedDate": "2026-12-16T00:00:00.000Z"
+                }
+              }
+            }
+          }
+        },
+        "lastUpdatedDate": "2026-12-16T00:00:00.000Z"
+      }
+    }
+  ]
+}
