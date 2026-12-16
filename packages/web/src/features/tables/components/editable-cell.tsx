@@ -122,6 +122,7 @@ export function EditableCell({
     <div
       ref={containerRef}
       id={`editable-cell-${rowIdx}-${column.idx}`}
+      data-testid={`table-cell-${rowIdx}-${field.uuid}`}
       className={
         isEditing
           ? 'h-full w-full'

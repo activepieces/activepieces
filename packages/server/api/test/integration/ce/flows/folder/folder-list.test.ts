@@ -59,6 +59,22 @@ describe('Folder N+1 fix', () => {
             expect(target.numberOfFlows).toBe(2)
             expect(target.numberOfTables).toBe(1)
         })
+
+        it('counts v1 and v2 Tables in numberOfTables', async () => {
+            const ctx = await createTestContext(app)
+            const folder = createMockFolder({ projectId: ctx.project.id })
+            await db.save('folder', folder)
+            await saveTableInFolder(ctx, folder.id)
+            await ctx.post('/v1/tables-v2', { name: 'Orders', folderId: folder.id }, { query: { projectId: ctx.project.id } })
+            await ctx.post('/v1/tables-v2', { name: 'Leads', folderId: folder.id }, { query: { projectId: ctx.project.id } })
+            await ctx.post('/v1/tables-v2', { name: 'Loose' }, { query: { projectId: ctx.project.id } })
+
+            const listed = await ctx.get('/v1/folders', { projectId: ctx.project.id, limit: 100 })
+            const single = await ctx.get(`/v1/folders/${folder.id}`, { projectId: ctx.project.id })
+
+            expect(listed?.json().data.find((f: { id: string }) => f.id === folder.id).numberOfTables).toBe(3)
+            expect(single?.json().numberOfTables).toBe(3)
+        })
     })
 
     describe('GET /v1/flows?folderIds', () => {

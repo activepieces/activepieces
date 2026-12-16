@@ -36,7 +36,6 @@ export const CreateNewMenu = ({
   onCreateAgent,
   onCreateFolder,
   onImportFlow,
-  onImportTable,
   onSelectTemplate,
   onOpenChange,
 }: CreateNewMenuProps) => {
@@ -151,20 +150,6 @@ export const CreateNewMenu = ({
                   </DropdownMenuItem>
                 </PermissionNeededTooltip>
               )}
-              {!embedState.hideTables && (
-                <PermissionNeededTooltip
-                  hasPermission={userHasPermissionToWriteTable}
-                >
-                  <DropdownMenuItem
-                    disabled={!userHasPermissionToWriteTable}
-                    onClick={onImportTable}
-                    className="cursor-pointer"
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    {t('Import Table')}
-                  </DropdownMenuItem>
-                </PermissionNeededTooltip>
-              )}
             </>
           )}
 
@@ -206,14 +191,8 @@ type CreateNewMenuProps = {
   onCreateAgent?: () => void;
   onCreateFolder?: () => void;
   onImportFlow: () => void;
-  onImportTable: () => void;
   onSelectTemplate?: () => void;
   onOpenChange?: (open: boolean) => void;
 };
 
-export type CreateInFolderKind =
-  | 'flow'
-  | 'table'
-  | 'agent'
-  | 'import-flow'
-  | 'import-table';
+export type CreateInFolderKind = 'flow' | 'table' | 'agent' | 'import-flow';

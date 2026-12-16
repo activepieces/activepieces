@@ -121,6 +121,7 @@ export const AutomationsTableRow = ({
   const [moveFolderId, setMoveFolderId] = useState('');
   const [isCreateTooltipOpen, setIsCreateTooltipOpen] = useState(false);
   const [isDeleteAgentOpen, setIsDeleteAgentOpen] = useState(false);
+  const entityName = item.type === 'table-v2' ? 'table' : item.type;
 
   if (item.type === 'load-more-folder') {
     return (
@@ -261,7 +262,6 @@ export const AutomationsTableRow = ({
                   : undefined
               }
               onImportFlow={() => onCreateInFolder(item.id, 'import-flow')}
-              onImportTable={() => onCreateInFolder(item.id, 'import-table')}
               onOpenChange={(open) => {
                 if (open) setIsCreateTooltipOpen(false);
               }}
@@ -377,12 +377,12 @@ export const AutomationsTableRow = ({
               </DropdownMenuItem>
             ) : (
               <ConfirmationDeleteDialog
-                title={t('Delete {type}', { type: item.type })}
+                title={t('Delete {type}', { type: entityName })}
                 message={t('Deleting "{name}" cannot be undone.', {
                   name: item.name,
                 })}
                 mutationFn={async () => onDelete()}
-                entityName={item.type}
+                entityName={entityName}
                 buttonText={t('Delete')}
               >
                 <DropdownMenuItem

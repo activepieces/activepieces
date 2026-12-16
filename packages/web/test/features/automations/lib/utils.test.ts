@@ -50,6 +50,7 @@ function sortedNames({
     folders,
     rootFlows: [],
     rootTables: [],
+    rootTablesV2: [],
     rootAgents: [],
     folderContents: new Map(),
     folderCounts: new Map(),
@@ -182,9 +183,10 @@ describe('automations tree with agents', () => {
       folders: [folder],
       rootFlows: [],
       rootTables: [makeTable({ id: 'table1', name: 'Leads' })],
+      rootTablesV2: [],
       rootAgents: [makeAgent({ id: 'agentRoot', displayName: 'Triage' })],
       folderContents: new Map([
-        [folder.id, { flows: [], tables: [], agents: [filed] }],
+        [folder.id, { flows: [], tables: [], tablesV2: [], agents: [filed] }],
       ]),
       folderCounts: new Map([[folder.id, 1]]),
       folderVisibleCounts: new Map(),
@@ -207,6 +209,7 @@ describe('automations tree with agents', () => {
       folders: [],
       rootFlows: [],
       rootTables: [makeTable({ id: 'b', name: 'Beta' })],
+      rootTablesV2: [],
       rootAgents: [
         makeAgent({ id: 'c', displayName: 'Gamma' }),
         makeAgent({ id: 'a', displayName: 'Alpha' }),
@@ -228,6 +231,7 @@ describe('automations tree with agents', () => {
     const { items } = buildFilteredTreeItems({
       flows: [],
       tables: [],
+      tablesV2: [],
       agents: [
         makeAgent({ id: 'inFolder', folderId: folder.id }),
         makeAgent({ id: 'atRoot' }),
