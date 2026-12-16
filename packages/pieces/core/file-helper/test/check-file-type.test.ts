@@ -21,12 +21,12 @@ describe('checkFileType', () => {
     });
   });
 
-  test('matches a single selected MIME type exactly', async () => {
+  test('matches a single selected MIME type', async () => {
     const file = new ApFile('photo.png', Buffer.from('fake-png'), 'png');
     const ctx = createMockActionContext({
       propsValue: {
         file,
-        mimeTypes: 'image/png',
+        mimeTypes: ['image/png'],
       },
     });
     const result = await checkFileType.run(ctx);
@@ -41,7 +41,7 @@ describe('checkFileType', () => {
     const ctx = createMockActionContext({
       propsValue: {
         file,
-        mimeTypes: 'image/jpeg',
+        mimeTypes: ['image/jpeg'],
       },
     });
     const result = await checkFileType.run(ctx);
