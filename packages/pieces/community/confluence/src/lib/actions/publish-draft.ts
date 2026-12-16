@@ -15,7 +15,8 @@ export const publishDraftAction = createAction({
 	props: {
 		pageId: Property.ShortText({
 			displayName: 'Draft Page ID',
-			description: 'ID of the draft page to publish.',
+			description: "The number after /pages/ in the draft's URL.",
+			placeholder: '123456789',
 			required: true,
 		}),
 	},

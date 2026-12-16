@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
 import { duplicateProfileId, KlaviyoApiError, klaviyoApi } from '../common/client';
@@ -18,111 +18,166 @@ export const createProfile = createAction({
   },
   outputSchema: klaviyoOutputSchemas.rawProfile,
   props: {
+    identify_info: Property.MarkDown({
+      value: 'Provide at least one of Email, Phone Number or External ID. If a profile already uses one, this step fails: use Create or Update Profile instead.',
+      variant: MarkdownVariant.INFO,
+    }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Email address (recommended identifier)',
+      placeholder: 'jane@example.com',
       required: false,
+      width: 'half',
     }),
     phone_number: Property.ShortText({
       displayName: 'Phone Number',
-      description: 'Phone number in E.164 format (e.g., +15005550006)',
+      description: 'E.164 format, with country code.',
+      placeholder: '+15005550006',
       required: false,
+      width: 'half',
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Unique identifier from external system',
+      description: 'Your own ID for this person, from another system.',
       required: false,
     }),
     first_name: Property.ShortText({
       displayName: 'First Name',
+      placeholder: 'Jane',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
       displayName: 'Last Name',
+      placeholder: 'Doe',
       required: false,
+      width: 'half',
     }),
     organization: Property.ShortText({
       displayName: 'Organization',
-      description: 'Company name',
+      placeholder: 'Acme Inc.',
       required: false,
-    }),
-    locale: Property.ShortText({
-      displayName: 'Locale',
-      description: 'Language tag (e.g., en-US)',
-      required: false,
+      width: 'half',
     }),
     title: Property.ShortText({
       displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
+      required: false,
+      width: 'half',
+    }),
+    locale: Property.ShortText({
+      displayName: 'Locale',
+      description: 'Language tag (IETF BCP 47).',
+      placeholder: 'en-US',
       required: false,
     }),
     image: Property.ShortText({
       displayName: 'Image URL',
-      description: 'Profile image URL',
-      required: false,
-    }),
-    address1: Property.ShortText({
-      displayName: 'Address 1',
-      description: 'Street address line 1',
-      required: false,
-    }),
-    address2: Property.ShortText({
-      displayName: 'Address 2',
-      description: 'Street address line 2',
-      required: false,
-    }),
-    city: Property.ShortText({
-      displayName: 'City',
-      required: false,
-    }),
-    country: Property.ShortText({
-      displayName: 'Country',
-      required: false,
-    }),
-    region: Property.ShortText({
-      displayName: 'Region/State',
-      required: false,
-    }),
-    zip: Property.ShortText({
-      displayName: 'Zip Code',
-      required: false,
-    }),
-    timezone: Property.ShortText({
-      displayName: 'Timezone',
-      description: 'IANA timezone (e.g., America/New_York)',
-      required: false,
-    }),
-    ip: Property.ShortText({
-      displayName: 'IP Address',
-      required: false,
-    }),
-    latitude: Property.Number({
-      displayName: 'Latitude',
-      description: 'Latitude coordinate (4 decimal places recommended)',
-      required: false,
-    }),
-    longitude: Property.Number({
-      displayName: 'Longitude',
-      description: 'Longitude coordinate (4 decimal places recommended)',
+      placeholder: 'https://example.com/jane.jpg',
       required: false,
     }),
     custom_properties: Property.Object({
       displayName: 'Custom Properties',
-      description: 'Key-value pairs for segmentation and personalization',
+      description: 'Key-value pairs saved on the profile.',
       required: false,
+    }),
+    address1: Property.ShortText({
+      displayName: 'Address 1',
+      placeholder: '123 Main St',
+      required: false,
+    }),
+    address2: Property.ShortText({
+      displayName: 'Address 2',
+      placeholder: 'Suite 400',
+      required: false,
+    }),
+    city: Property.ShortText({
+      displayName: 'City',
+      placeholder: 'New York',
+      required: false,
+      width: 'half',
+    }),
+    region: Property.ShortText({
+      displayName: 'Region/State',
+      placeholder: 'NY',
+      required: false,
+      width: 'half',
+    }),
+    zip: Property.ShortText({
+      displayName: 'Zip Code',
+      placeholder: '10001',
+      required: false,
+      width: 'half',
+    }),
+    country: Property.ShortText({
+      displayName: 'Country',
+      description: '2-letter ISO country code.',
+      placeholder: 'US',
+      required: false,
+      width: 'half',
+    }),
+    timezone: Property.ShortText({
+      displayName: 'Timezone',
+      description: 'IANA timezone name.',
+      placeholder: 'America/New_York',
+      required: false,
+      width: 'half',
+    }),
+    ip: Property.ShortText({
+      displayName: 'IP Address',
+      placeholder: '192.0.2.1',
+      required: false,
+      width: 'half',
+    }),
+    latitude: Property.Number({
+      displayName: 'Latitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
+    }),
+    longitude: Property.Number({
+      displayName: 'Longitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
     }),
     include_subscriptions: Property.Checkbox({
       displayName: 'Include Subscriptions',
-      description: 'Return subscription data in response',
+      description: 'Adds subscription status to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
     include_predictive_analytics: Property.Checkbox({
       displayName: 'Include Predictive Analytics',
-      description: 'Return predictive analytics in response',
+      description: 'Adds predictive analytics to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'identify',
+      display: 'section',
+      label: 'Identifiers',
+      icon: 'user',
+      props: ['identify_info', 'email', 'phone_number', 'external_id'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'type',
+      props: ['first_name', 'last_name', 'organization', 'title', 'locale', 'image', 'custom_properties'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['address1', 'address2', 'city', 'region', 'zip', 'country', 'timezone', 'ip', 'latitude', 'longitude'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const attributes = klaviyoInputs.profileAttributes(propsValue);
     if (attributes['email'] === undefined && attributes['phone_number'] === undefined && attributes['external_id'] === undefined) {

@@ -1,4 +1,8 @@
-import { Property, createTrigger } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createTrigger,
+} from '@activepieces/pieces-framework';
 import { TriggerStrategy } from '@activepieces/pieces-framework';
 
 import { googlePubsubAuth } from '../..';
@@ -9,36 +13,50 @@ export const newMessageInTopic = createTrigger({
   name: 'new_message_in_topic',
   classification: 'READ',
   displayName: 'New Message',
-  description: 'Trigger when a new message is sended.',
+  description: 'Triggers when a message is published to a topic.',
   aiMetadata: {
     description: 'Fires when a new message is published to the configured Google Cloud Pub/Sub topic. On enable it creates a push subscription pointing at the flow webhook, so each delivered message represents one event published to that topic.',
   },
   props: {
-    subscription: Property.ShortText({
-      displayName: 'Subscription name',
-      required: true,
-    }),
     topic: Property.Dropdown({
       displayName: 'Topic',
       required: true,
-      auth: googlePubsubAuth, 
+      auth: googlePubsubAuth,
       refreshers: ['auth'],
       options: async ({ auth }) => {
         if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Please connect your account first',
           };
         }
         const json = auth.props.json;
         return common.getTopics(json);
       },
     }),
+    setup_info: Property.MarkDown({
+      value:
+        'A push subscription with this name is created when you test or turn on the flow, and deleted when the flow turns off.',
+      variant: MarkdownVariant.INFO,
+    }),
+    subscription: Property.ShortText({
+      displayName: 'Subscription Name',
+      description:
+        'Letters, numbers and dashes, starting with a letter. Must be new.',
+      placeholder: 'e.g. new-orders',
+      required: true,
+    }),
     ackDeadlineSeconds: Property.Number({
-      displayName: 'Ack Deadline Seconds',
+      displayName: 'Acknowledgement Deadline',
+      description:
+        'Seconds Pub/Sub waits for a reply before resending a message (10–600).',
       required: true,
       defaultValue: 100,
+      display: 'stepper',
+      min: 10,
+      max: 600,
+      step: 10,
     }),
   },
   type: TriggerStrategy.WEBHOOK,

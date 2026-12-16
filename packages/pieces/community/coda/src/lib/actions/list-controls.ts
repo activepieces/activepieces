@@ -10,7 +10,7 @@ export const listControlsAction = createAction({
 	name: 'list_controls',
 	classification: 'SEARCH',
 	displayName: 'List Controls',
-	description: 'Lists the controls (sliders, pickers, buttons…) in a doc, one page at a time.',
+	description: 'Lists a doc\'s controls, such as sliders and buttons, one page at a time.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Lists the controls of a Coda doc (sliders, select lists, date pickers, buttons…) with ID, name and page, one page at a time. Use to find a control before Get Control reads its value. Read-only and idempotent.',

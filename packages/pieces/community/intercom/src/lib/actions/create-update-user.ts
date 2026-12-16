@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient } from '../common';
 import dayjs from 'dayjs';
 import { contactOutputSchema } from '../output-schemas';
@@ -8,29 +8,37 @@ export const createOrUpdateUserAction = createAction({
 	auth: intercomAuth,
 	name: 'create-or-update-user',
 	classification: 'WRITE',
-	displayName: 'Create/Update User',
-	description: 'Update a user within intercom given an email address.',
+	displayName: 'Create or Update User',
+	description: 'Updates the user with this email, or creates one if none exists.',
 	audience: 'both',
 	aiMetadata: { description: 'Upsert a user-role contact keyed by email: updates the existing user if one matches that email, otherwise creates a new one. Repeating with the same email and fields converges on the same record, so it is effectively idempotent. Use for users (signed-up contacts); for prospects use Create or Update Lead.', idempotent: true },
 	props: {
+		info: Property.MarkDown({
+			value: 'Empty fields keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
 		email: Property.ShortText({
-			displayName: 'Lookup Email',
+			displayName: 'Email',
+			description: 'Finds the user. Also their email when a new user is created.',
 			required: true,
 		}),
 		name: Property.ShortText({
 			displayName: 'Full Name',
 			required: false,
-		}),
-		userId: Property.ShortText({
-			displayName: 'User ID',
-			required: false,
+			width: 'half',
 		}),
 		phone: Property.ShortText({
 			displayName: 'Phone',
 			required: false,
+			width: 'half',
+		}),
+		userId: Property.ShortText({
+			displayName: 'User ID',
+			description: 'Your own ID for the user.',
+			required: false,
 		}),
 		createdAt: Property.DateTime({
-			displayName: 'Created At',
+			displayName: 'Signed Up At',
 			required: false,
 		}),
 		customAttributes: Property.Object({
@@ -38,6 +46,22 @@ export const createOrUpdateUserAction = createAction({
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'findUser',
+			display: 'section',
+			label: 'Find User',
+			icon: 'user',
+			props: ['info', 'email'],
+		},
+		{
+			key: 'profile',
+			display: 'section',
+			label: 'Profile',
+			icon: 'type',
+			props: ['name', 'phone', 'userId', 'createdAt', 'customAttributes'],
+		},
+	],
 	outputSchema: contactOutputSchema,
 	async run(context) {
 		const client = await intercomClient(context.auth);
