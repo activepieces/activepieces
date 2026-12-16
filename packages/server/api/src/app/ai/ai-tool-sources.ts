@@ -1,7 +1,7 @@
 import { AiStepWebSearchSource } from '@activepieces/core-execution'
-import { isNil, tryCatch } from '@activepieces/core-utils'
-import { aiUtils } from '@activepieces/server-utils'
-import { AI_TOOL_SERVICES, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolCapability, GetProviderConfigResponse, isAiToolService, ResolvedAiTool } from '@activepieces/shared'
+import { ActivepiecesError, AIProviderName, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
+import { aiUtils, FAL_IMAGE_MODELS } from '@activepieces/server-utils'
+import { AI_PROVIDER_CAPABILITIES, AI_TOOL_SERVICES, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolCapability, AiToolProvider, GetProviderConfigResponse, isAiToolService, ResolvedAiTool } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { aiKeyScope } from './ai-key-scope'
 import { aiProviderService, ProviderScope } from './ai-provider-service'
@@ -57,6 +57,39 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
             ...services.map((row) => ({ value: `${SEARCH_WITH.SERVICE_PREFIX}${row.provider}`, label: isAiToolService(row.provider) ? AI_TOOL_SERVICES[row.provider].name : row.provider })),
             ...searchKeys.map((key) => ({ value: `${SEARCH_WITH.KEY_PREFIX}${key.id}`, label: `${key.name} search` })),
             { value: SEARCH_WITH.MODEL, label: MODEL_SEARCH_LABEL },
+        ]
+    },
+
+    async forStepImage({ platformId, projectId, imageSource, modelId }: { platformId: string, projectId: string, imageSource: ImageSourceChoice, modelId: string | undefined }): Promise<StepImage> {
+        const scope: ProviderScope = { type: 'project', projectId }
+        if (imageSource === IMAGE_SOURCE.FAL) {
+            const fal = await aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.IMAGE_GENERATION, provider: AiToolProvider.FAL })
+            const falModel = FAL_IMAGE_MODELS.find((model) => model.id === modelId)
+            if (isNil(falModel)) {
+                throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Pick one of the fal.ai models' } })
+            }
+            if (!isNil(fal)) {
+                return { kind: 'fal', modelId: falModel.id }
+            }
+            log.warn('[aiToolSources#forStepImage] fal.ai is no longer set up, using the platform default')
+        }
+        const fallback = await defaultImageSource({ platformId, scope, log })
+        if (isNil(fallback)) {
+            throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'No image model is set up. Ask your admin to set an Images default on the AI page.' } })
+        }
+        return fallback
+    },
+
+    async listImageSources({ platformId, projectId }: { platformId: string, projectId: string }): Promise<ImageSourceOption[]> {
+        const scope: ProviderScope = { type: 'project', projectId }
+        const [fallback, fal, keys] = await Promise.all([
+            defaultImageSource({ platformId, scope, log }),
+            aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.IMAGE_GENERATION, provider: AiToolProvider.FAL }),
+            aiProviderService(log).listConfigs(platformId),
+        ])
+        return [
+            { value: IMAGE_SOURCE.DEFAULT, label: `Platform default (${imageLabel({ image: fallback, keys })})` },
+            ...(isNil(fal) ? [] : [{ value: IMAGE_SOURCE.FAL, label: FAL_LABEL, models: FAL_IMAGE_MODELS.map((model) => ({ value: model.id, label: model.name })) }]),
         ]
     },
 
@@ -122,6 +155,35 @@ async function keyStepSource({ platformId, credentials, scope, log }: { platform
     return { kind: 'key', provider: credentials.provider, configId: credentials.configId, modelId }
 }
 
+async function defaultImageSource({ platformId, scope, log }: { platformId: string, scope: ProviderScope, log: FastifyBaseLogger }): Promise<StepImage | null> {
+    const { imageGeneration } = await aiToolSources(log).forRun({ platformId, scope })
+    switch (imageGeneration.kind) {
+        case 'service':
+            return imageGeneration.tool.provider === AiToolProvider.FAL ? { kind: 'fal', modelId: FAL_IMAGE_MODELS[0].id } : null
+        case 'key':
+            return { kind: 'key', provider: imageGeneration.credentials.provider, providerConfigId: imageGeneration.credentials.configId, modelId: imageGeneration.modelId }
+        case 'model': {
+            const chatKey = await aiProviderService(log).getChatProvider({ platformId, scope })
+            if (isNil(chatKey) || !AI_PROVIDER_CAPABILITIES[chatKey.provider].supportsImageGeneration) {
+                return null
+            }
+            const modelId = await keyModelIds.resolveImageModelId({ platformId, providerConfig: chatKey, scope, log })
+            return isNil(modelId) ? null : { kind: 'key', provider: chatKey.provider, providerConfigId: chatKey.configId, modelId }
+        }
+    }
+}
+
+function imageLabel({ image, keys }: { image: StepImage | null, keys: AIProviderWithoutSensitiveData[] }): string {
+    if (isNil(image)) {
+        return 'not set up'
+    }
+    if (image.kind === 'fal') {
+        return FAL_LABEL
+    }
+    const keyName = keys.find((key) => key.id === image.providerConfigId)?.name
+    return [image.modelId, keyName].filter(Boolean).join(' · ')
+}
+
 function sourceLabel({ source, keys }: { source: AiStepWebSearchSource, keys: AIProviderWithoutSensitiveData[] }): string {
     switch (source.kind) {
         case 'service':
@@ -165,6 +227,7 @@ function defaultEmbeddingModel(key: GetProviderConfigResponse): string | undefin
 }
 
 const MODEL_SEARCH_LABEL = 'Model\'s own search'
+const FAL_LABEL = 'fal.ai'
 
 type KeySource = { credentials: GetProviderConfigResponse, modelId?: string }
 
@@ -191,3 +254,16 @@ export const SEARCH_WITH = {
 export type StepSearch = { source?: AiStepWebSearchSource, note?: string }
 
 export type SearchSourceOption = { value: string, label: string }
+
+export const IMAGE_SOURCE = {
+    DEFAULT: 'default',
+    FAL: 'fal',
+} as const
+
+export type ImageSourceChoice = typeof IMAGE_SOURCE[keyof typeof IMAGE_SOURCE]
+
+export type StepImage =
+    | { kind: 'key', provider: AIProviderName, providerConfigId: string, modelId: string }
+    | { kind: 'fal', modelId: string }
+
+export type ImageSourceOption = { value: string, label: string, models?: { value: string, label: string }[] }

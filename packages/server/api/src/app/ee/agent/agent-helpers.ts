@@ -1,9 +1,8 @@
-import { setTimeout as delay } from 'node:timers/promises'
 import { ExecuteAgentRunJobData } from '@activepieces/core-execution'
 import { AGENT_STEP_TIMEOUT_MS, AgentResult, AgentTaskStatus } from '@activepieces/core-piece-types'
 import { ActivepiecesAiBilling, ActivepiecesError, AiCallContext, AIProviderName, AiUsageEnvironment, apId, assertNotNullOrUndefined, ErrorCode, isNil, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
 import { aiUtils, ModelTierSurface } from '@activepieces/server-utils'
-import { AGENT_RUN_USAGE_ORIGIN, AgentConfig, AgentConversation, AgentConversationStatus, AgentFlowTool, AgentRunSource, AgentTool, AgentToolType, AI_PROVIDER_CAPABILITIES, AI_PROVIDER_ENTITY_TYPES, AIProviderModelType, FlowVersionState, GetAgentMemoryResponse, GetProviderConfigResponse, Project, ProjectType, ResolvedAgentFlowTool, UserMemory } from '@activepieces/shared'
+import { AGENT_RUN_USAGE_ORIGIN, AgentConfig, AgentConversation, AgentConversationStatus, AgentFlowTool, AgentRunSource, AgentTool, AgentToolType, AI_PROVIDER_ENTITY_TYPES, FlowVersionState, GetAgentMemoryResponse, GetProviderConfigResponse, Project, ProjectType, ResolvedAgentFlowTool, UserMemory } from '@activepieces/shared'
 import { LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { IsNull, Repository } from 'typeorm'
@@ -45,7 +44,6 @@ const userMemoryRepo = repoFactory(UserMemoryEntity)
 const MAX_MEMORIES = 50
 const MAX_MEMORY_LENGTH = 280
 const MAX_INSTRUCTIONS_LENGTH = 4000
-const IMAGE_MODEL_LOOKUP_TIMEOUT_MS = 3_000
 
 async function getConversationOrThrow({ id, platformId, userId, log }: { id: string, platformId: string, userId: string, log?: FastifyBaseLogger }): Promise<AgentConversation> {
     const conversation = await conversationRepo().findOneBy({ id, platformId, userId })
@@ -212,32 +210,6 @@ async function assertRunProviderConfigured({ platformId, provider, providerConfi
     }
 }
 
-async function resolveImageModelId({ platformId, providerConfig, scope, log }: { platformId: string, providerConfig: GetProviderConfigResponse, scope: ProviderScope, log: FastifyBaseLogger }): Promise<string | undefined> {
-    const { provider, configId } = providerConfig
-    const preferred = AI_PROVIDER_CAPABILITIES[provider].defaultImageModel
-    if (isNil(preferred) || provider === AIProviderName.ACTIVEPIECES) {
-        return preferred
-    }
-    const listed = await Promise.race([
-        tryCatch(() => aiProviderService(log).listModels({ platformId, provider, scope, configId })),
-        delay(IMAGE_MODEL_LOOKUP_TIMEOUT_MS, null),
-    ])
-    if (isNil(listed) || isNil(listed.data)) {
-        log.warn({ error: listed?.error, provider }, '[agentHelpers#resolveImageModelId] Could not list the key\'s models in time, leaving image generation off')
-        return undefined
-    }
-    const versionAt = preferred.search(/\d/)
-    const family = versionAt === -1 ? preferred : preferred.slice(0, versionAt)
-    const imageModelIds = listed.data.filter((model) => model.type === AIProviderModelType.IMAGE).map((model) => model.id)
-    if (imageModelIds.includes(preferred)) {
-        return preferred
-    }
-    const fallback = imageModelIds.find((id) => id.startsWith(family))
-    if (!isNil(fallback)) {
-        log.warn({ provider, preferred, fallback }, '[agentHelpers#resolveImageModelId] Default image model is not offered by this key, falling back')
-    }
-    return fallback
-}
 
 
 async function usageContextOf({ source, projectId, agentId, flowRunId, userId }: UsageContextParams): Promise<AiCallContext> {
@@ -554,7 +526,7 @@ export const agentHelpers = {
     resolveFastModel,
     usageContextOf,
     resolveFastModelId: keyModelIds.resolveFastModelId,
-    resolveImageModelId,
+    resolveImageModelId: keyModelIds.resolveImageModelId,
     resolveModelId: keyModelIds.resolveModelId,
     resolveRunProvider,
     resolveChatProviderName,

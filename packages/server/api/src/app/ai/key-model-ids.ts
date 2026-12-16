@@ -1,6 +1,7 @@
-import { ActivepiecesError, ErrorCode, isNil, spreadIfDefined, tryCatchSync } from '@activepieces/core-utils'
+import { setTimeout as delay } from 'node:timers/promises'
+import { ActivepiecesError, AIProviderName, ErrorCode, isNil, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { modelTierCatalog, ModelTierSurface } from '@activepieces/server-utils'
-import { AIProviderModelType, GetProviderConfigResponse } from '@activepieces/shared'
+import { AI_PROVIDER_CAPABILITIES, AIProviderModelType, GetProviderConfigResponse } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { aiProviderService, ProviderScope } from './ai-provider-service'
 import { modelTierResolution } from './model-tier-resolution'
@@ -36,7 +37,37 @@ async function resolveFastModelId({ platformId, providerConfig, surface, scope, 
     return resolveModelId({ platformId, providerConfig, selectedModel: modelTierCatalog.current(surface).fastTierId, surface, scope, log, ...spreadIfDefined('fallbackModelId', fallbackModelId) })
 }
 
+async function resolveImageModelId({ platformId, providerConfig, scope, log }: { platformId: string, providerConfig: GetProviderConfigResponse, scope: ProviderScope, log: FastifyBaseLogger }): Promise<string | undefined> {
+    const { provider, configId } = providerConfig
+    const preferred = AI_PROVIDER_CAPABILITIES[provider].defaultImageModel
+    if (isNil(preferred) || provider === AIProviderName.ACTIVEPIECES) {
+        return preferred
+    }
+    const listed = await Promise.race([
+        tryCatch(() => aiProviderService(log).listModels({ platformId, provider, scope, configId })),
+        delay(IMAGE_MODEL_LOOKUP_TIMEOUT_MS, null),
+    ])
+    if (isNil(listed) || isNil(listed.data)) {
+        log.warn({ error: listed?.error, provider }, '[keyModelIds#resolveImageModelId] Could not list the key\'s models in time, leaving image generation off')
+        return undefined
+    }
+    const versionAt = preferred.search(/\d/)
+    const family = versionAt === -1 ? preferred : preferred.slice(0, versionAt)
+    const imageModelIds = listed.data.filter((model) => model.type === AIProviderModelType.IMAGE).map((model) => model.id)
+    if (imageModelIds.includes(preferred)) {
+        return preferred
+    }
+    const fallback = imageModelIds.find((id) => id.startsWith(family))
+    if (!isNil(fallback)) {
+        log.warn({ provider, preferred, fallback }, '[keyModelIds#resolveImageModelId] Default image model is not offered by this key, falling back')
+    }
+    return fallback
+}
+
+const IMAGE_MODEL_LOOKUP_TIMEOUT_MS = 3_000
+
 export const keyModelIds = {
     resolveModelId,
     resolveFastModelId,
+    resolveImageModelId,
 }
