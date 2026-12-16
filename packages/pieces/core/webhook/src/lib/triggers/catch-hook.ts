@@ -52,7 +52,6 @@ export const catchWebhook = createTrigger({
     }),
     authType: Property.StaticDropdown<AuthType>({
       displayName: 'Authentication',
-      description: 'Requests that fail the check end as a failed run.',
       display: 'cards',
       required: true,
       options: {
@@ -109,10 +108,10 @@ export const catchWebhook = createTrigger({
               }),
               password: Property.ShortText({
                 displayName: 'Password',
-                description:
-                  'Callers must send this password. Tip: to use it in a later step, use a variable rather than the trigger output. The value a request sends is not saved: runs show **REDACTED**.',
+                description: 'Callers must send this password.',
                 required: true,
               }),
+              credentialNotSaved: credentialNotSavedNote(),
             };
             break;
           case AuthType.HEADER:
@@ -125,10 +124,10 @@ export const catchWebhook = createTrigger({
               }),
               headerValue: Property.ShortText({
                 displayName: 'Header Value',
-                description:
-                  'Requests must carry exactly this value. Tip: to use it in a later step, use a variable rather than the trigger output. The value a request sends is not saved: runs show **REDACTED**.',
+                description: 'Requests must carry exactly this value.',
                 required: true,
               }),
+              credentialNotSaved: credentialNotSavedNote(),
             };
             break;
           case AuthType.HMAC:
@@ -248,7 +247,7 @@ export const catchWebhook = createTrigger({
       );
     }
     return [
-      redactVerifiedCredential({
+      removeVerifiedCredential({
         authenticationType,
         authFields: context.propsValue.authFields ?? {},
         payload: context.payload,
@@ -257,7 +256,14 @@ export const catchWebhook = createTrigger({
   },
 });
 
-function redactVerifiedCredential<
+function credentialNotSavedNote() {
+  return Property.MarkDown({
+    value: 'Incoming credential headers are never saved.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function removeVerifiedCredential<
   T extends { headers: Record<string, string> }
 >({
   authenticationType,
@@ -268,19 +274,18 @@ function redactVerifiedCredential<
   authFields: DynamicPropsValue;
   payload: T;
 }): T {
-  let headerToRedact: string | undefined;
+  let credentialHeader: string | undefined;
   if (authenticationType === AuthType.BASIC) {
-    headerToRedact = 'authorization';
+    credentialHeader = 'authorization';
   } else if (authenticationType === AuthType.HEADER) {
-    headerToRedact = authFields['headerName']?.toLowerCase();
+    credentialHeader = authFields['headerName']?.toLowerCase();
   }
-  if (!headerToRedact || !(headerToRedact in payload.headers)) {
+  if (!credentialHeader || !(credentialHeader in payload.headers)) {
     return payload;
   }
-  return {
-    ...payload,
-    headers: { ...payload.headers, [headerToRedact]: REDACTED_CREDENTIAL },
-  };
+  const { [credentialHeader]: _verifiedCredential, ...headers } =
+    payload.headers;
+  return { ...payload, headers };
 }
 
 function verifyAuth(
@@ -410,5 +415,3 @@ export function verifyHmacAuth(
     return false;
   }
 }
-
-export const REDACTED_CREDENTIAL = '**REDACTED**';

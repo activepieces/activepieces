@@ -2,7 +2,7 @@
 
 import { createHmac } from 'crypto';
 import { createMockActionContext, TriggerStrategy } from '@activepieces/pieces-framework';
-import { AuthType, catchWebhook, REDACTED_CREDENTIAL } from '../src/lib/triggers/catch-hook';
+import { AuthType, catchWebhook } from '../src/lib/triggers/catch-hook';
 
 const rawBody = JSON.stringify({ event: 'push' });
 const basic = (password: string) =>
@@ -57,7 +57,7 @@ describe('catchWebhook.run authentication', () => {
     { authType: AuthType.BASIC, credentialHeader: 'authorization' },
     { authType: AuthType.HEADER, credentialHeader: 'x-secret' },
   ])(
-    'redacts the verified credential from the output when $authType auth matches',
+    'removes the verified credential header from the output when $authType auth matches',
     async ({ authType, credentialHeader }) => {
       const authCase = authCases.find((c) => c.authType === authType)!;
       const payload = buildPayload({ ...authCase.goodHeaders, 'x-other': 'keep' });
@@ -66,7 +66,7 @@ describe('catchWebhook.run authentication', () => {
         authFields: authCase.authFields,
         payload,
       });
-      expect(output.headers[credentialHeader]).toBe(REDACTED_CREDENTIAL);
+      expect(output.headers).not.toHaveProperty(credentialHeader);
       expect(output.headers['x-other']).toBe('keep');
       expect(JSON.stringify(output)).not.toContain(authCase.goodHeaders[credentialHeader]);
       expect(output.body).toEqual(payload.body);
@@ -74,14 +74,14 @@ describe('catchWebhook.run authentication', () => {
     }
   );
 
-  test('redacts a Header Auth credential regardless of the configured header name casing', async () => {
+  test('removes a Header Auth credential regardless of the configured header name casing', async () => {
     const payload = buildPayload({ 'x-secret': 'good' });
     const [output] = await runCatchWebhook({
       authType: AuthType.HEADER,
       authFields: { headerName: 'X-Secret', headerValue: 'good' },
       payload,
     });
-    expect(output.headers['x-secret']).toBe(REDACTED_CREDENTIAL);
+    expect(output.headers).not.toHaveProperty('x-secret');
   });
 
   test.each(authCases)(
