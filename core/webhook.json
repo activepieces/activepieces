@@ -33,7 +33,6 @@
   "triggers.catch_webhook.propertyGroups[key=authentication].label": "Security",
   "triggers.catch_webhook.propertyGroups[key=url].label": "Webhook URL",
   "triggers.catch_webhook.props.authFields.displayName": "Authentication Fields",
-  "triggers.catch_webhook.props.authType.description": "Requests that fail the check end as a failed run.",
   "triggers.catch_webhook.props.authType.displayName": "Authentication",
   "triggers.catch_webhook.props.authType.options.options[value=basic].description": "Login details",
   "triggers.catch_webhook.props.authType.options.options[value=basic].label": "Basic Auth",
