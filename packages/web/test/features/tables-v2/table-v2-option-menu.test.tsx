@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { ColorName, TableV2DropdownOption } from '@activepieces/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('i18next', () => ({ t: (key: string) => key }));
+
+import { TableV2OptionMenu } from '@/features/tables-v2/components/table-v2-option-menu';
+import { TableV2ViewStoreProvider } from '@/features/tables-v2/components/table-v2-view-store-provider';
+
+describe('Tables v2 option menu', () => {
+  it('changes the option colour without passing the click to the row that holds the menu', async () => {
+    const onUpdate = vi.fn();
+    const onRowClick = vi.fn();
+    renderMenu({ onUpdate, onRowClick });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open option menu' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Red' }));
+
+    expect(onUpdate).toHaveBeenCalledWith({ ...OPTION, color: ColorName.RED });
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps a click in the name input inside the menu', async () => {
+    const onRowClick = vi.fn();
+    renderMenu({ onUpdate: vi.fn(), onRowClick });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open option menu' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('textbox', { name: 'Option name' }));
+
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+});
+
+function renderMenu({ onUpdate, onRowClick }: RenderMenuParams) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TableV2ViewStoreProvider tableExternalId="orders">
+        <div role="option" aria-selected={false} onClick={onRowClick}>
+          <TableV2OptionMenu
+            fieldExternalId="status"
+            option={OPTION}
+            optionValues={[OPTION.value]}
+            onUpdate={onUpdate}
+          >
+            <button type="button" aria-label="Open option menu" />
+          </TableV2OptionMenu>
+        </div>
+      </TableV2ViewStoreProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const OPTION: TableV2DropdownOption = { id: 'opt_open', value: 'Open', color: null };
+
+type RenderMenuParams = {
+  onUpdate: (option: TableV2DropdownOption) => void;
+  onRowClick: () => void;
+};

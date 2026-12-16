@@ -150,6 +150,18 @@ function useLoadedFields(): TableV2FieldResponse[] {
   return fields ?? NO_FIELDS;
 }
 
+function useLoadedField(
+  fieldExternalId: string,
+): TableV2FieldResponse | undefined {
+  const { data: field } = tablesV2Hooks.useFields({
+    tableExternalId: useTableExternalId(),
+    refetchOnMount: false,
+    select: (fields) =>
+      fields.find((candidate) => candidate.externalId === fieldExternalId),
+  });
+  return field;
+}
+
 function useViewSortAndFilters(): ViewQueryParams {
   const [tableExternalId, storedSort, viewFilters] = useTableViewStateContext(
     (state) => [
@@ -199,6 +211,7 @@ export const tablesV2UiHooks = {
   useTableViewStore,
   useTableExternalId,
   useLoadedFields,
+  useLoadedField,
   useViewSortAndFilters,
   useSort,
 };

@@ -1,4 +1,5 @@
 import { ErrorCode, Permission } from '@activepieces/core-utils';
+import { TableV2FieldResponse } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -27,17 +28,20 @@ export const tablesV2Hooks = {
       retry: retryUnlessTableNotFound,
     }),
 
-  useFields: ({
+  useFields: <TSelected = TableV2FieldResponse[]>({
     tableExternalId,
     refetchOnMount = 'always',
+    select,
   }: {
     tableExternalId: string;
     refetchOnMount?: boolean | 'always';
+    select?: (fields: TableV2FieldResponse[]) => TSelected;
   }) =>
     useQuery({
       queryKey: tablesV2QueryKeys.fields({ tableExternalId }),
       queryFn: () => tablesV2Api.listFields({ tableExternalId }),
       refetchOnMount,
       retry: retryUnlessTableNotFound,
+      select,
     }),
 };
