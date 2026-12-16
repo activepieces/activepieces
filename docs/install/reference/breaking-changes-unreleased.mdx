@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Webhook 0.3.0: Catch Webhook no longer stores the verified Header Auth and Basic Auth credential, and Authentication has no default
+
+When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is checked and then removed: it no longer appears in the trigger output, run history or sample data, and it cannot be mapped into a later step. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged. **Authentication** no longer defaults to **None**: a new Catch Webhook trigger is incomplete, and cannot be published, until you choose an option.
+
+#### What you need to do
+
+- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating resets the trigger's settings and clears its sample data: choose the authentication type again, enter the credential, send a new test request, and publish.
+- Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive an empty value. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
+- Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it. Updating the trigger does not remove it from earlier runs or earlier flow versions.
+
 #### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
 
 - **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false.
