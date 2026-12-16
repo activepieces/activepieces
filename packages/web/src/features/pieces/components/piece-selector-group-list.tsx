@@ -6,6 +6,10 @@ import {
   PieceSelectorTabConfig,
   PieceSet,
 } from '@activepieces/shared';
+import {
+  restrictToFirstScrollableAncestor,
+  restrictToVerticalAxis,
+} from '@dnd-kit/modifiers';
 import { t } from 'i18next';
 import {
   EyeOffIcon,
@@ -236,6 +240,7 @@ const ExploreEditList = ({
 }) => (
   <Sortable
     value={edit.pinnedPieces.map((name) => ({ id: name }))}
+    modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
     onValueChange={(items) =>
       edit.setPinnedPieces(items.map((item) => item.id))
     }
