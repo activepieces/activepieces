@@ -32,13 +32,13 @@ import { tableV2NewRecordFields } from '../lib/table-v2-new-record-fields';
 
 import { TableV2DeleteFieldDialog } from './table-v2-delete-field-dialog';
 import { tableV2GridColumns } from './table-v2-grid-columns';
-import { TableV2NewRecordSheet } from './table-v2-new-record-sheet';
 import {
   TableV2NoFieldsState,
   TableV2NoMatchingRecordsState,
 } from './table-v2-no-fields-state';
 import { TableV2DeleteOptionDialog } from './table-v2-option-menu';
 import { TableV2RecordBulkActions } from './table-v2-record-bulk-actions';
+import { RecordSheetType, TableV2RecordSheet } from './table-v2-record-sheet';
 
 export function TableV2Grid({ footerEnd }: TableV2GridProps) {
   const { sort, filters } = tablesV2UiHooks.useViewSortAndFilters();
@@ -89,6 +89,7 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
       ),
     [loadedRecordPages],
   );
+  const [expandedRecordId, setExpandedRecordId] = useState<string | null>(null);
   const {
     fieldInsert,
     columns,
@@ -101,6 +102,7 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
     onColumnPinningChange,
   } = tableV2GridColumns.useColumnLayout({
     canEditTable,
+    onExpandRecord: setExpandedRecordId,
     getIsColumnResizing: () =>
       table.atoms.columnResizing.get().isResizingColumn !== false,
   });
@@ -114,6 +116,13 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
     string,
     unknown
   > | null>(null);
+  const viewRecordCount = tablesV2RecordHooks.useViewRecordCount();
+  const expandedRowIndex = rows.findIndex(
+    (row) => tableV2GridRows.readRecordId(row) === expandedRecordId,
+  );
+  const expandedRow = rows[expandedRowIndex];
+  const previousRow = rows[expandedRowIndex - 1];
+  const hasNextRecord = expandedRowIndex + 1 < rows.length || hasNextPage;
 
   const { table, ...dataGridProps } = useDataGrid({
     onUndo: undo,
@@ -281,6 +290,46 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
     }
   }
 
+  async function expandNextRecord() {
+    const nextRow = rows[expandedRowIndex + 1];
+    if (!isNil(nextRow)) {
+      setExpandedRecordId(tableV2GridRows.readRecordId(nextRow));
+      return;
+    }
+    const { data } = await fetchNextPage();
+    const nextRecord = data?.pages.flatMap((page) => page.data)[
+      expandedRowIndex + 1
+    ];
+    if (!isNil(nextRecord)) {
+      setExpandedRecordId(nextRecord.id);
+    }
+  }
+
+  function updateExpandedRecord({
+    recordId,
+    recordFields,
+  }: {
+    recordId: string;
+    recordFields: Record<string, string>;
+  }) {
+    table.updateCells(
+      fields.flatMap((field) =>
+        field.externalId in recordFields
+          ? [
+              {
+                rowId: recordId,
+                columnId: field.externalId,
+                value: tableV2GridRows.parseCellValueForGrid({
+                  field,
+                  value: recordFields[field.externalId],
+                }),
+              },
+            ]
+          : [],
+      ),
+    );
+  }
+
   function onRowsEndReached() {
     if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
       fetchNextPage().catch(() => undefined);
@@ -294,6 +343,7 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
         table={table}
         height={height}
         footerEnd={footerEnd}
+        highlightedRowId={isNil(expandedRow) ? null : expandedRecordId}
         loadingRowCount={
           isLoadingRecords
             ? Math.ceil(height / table.getRowSize())
@@ -344,18 +394,45 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
       {canEditTable && <TableV2RecordBulkActions table={table} />}
       <TableV2DeleteFieldDialog />
       <TableV2DeleteOptionDialog />
-      <TableV2NewRecordSheet
-        onCreate={({ recordFields, onCreated }) =>
-          insertRecords([{ fields: recordFields }], { onSuccess: onCreated })
-        }
-        isCreating={isInsertingRecords}
-        initialValues={newRecordValues ?? {}}
-        open={!isNil(newRecordValues)}
+      <TableV2RecordSheet
+        open={!isNil(newRecordValues) || !isNil(expandedRow)}
         onOpenChange={(open) => {
           if (!open) {
             setNewRecordValues(null);
+            setExpandedRecordId(null);
           }
         }}
+        record={
+          isNil(expandedRow)
+            ? {
+                type: RecordSheetType.NEW,
+                initialValues: newRecordValues ?? {},
+                isCreating: isInsertingRecords,
+                onCreate: ({ recordFields, onCreated }) =>
+                  insertRecords([{ fields: recordFields }], {
+                    onSuccess: onCreated,
+                  }),
+              }
+            : {
+                type: RecordSheetType.EXISTING,
+                recordId: tableV2GridRows.readRecordId(expandedRow),
+                values: tableV2GridRows.toRecordFields(expandedRow),
+                recordNumber: expandedRowIndex + 1,
+                totalCount: viewRecordCount,
+                onPrevious: isNil(previousRow)
+                  ? null
+                  : () =>
+                      setExpandedRecordId(
+                        tableV2GridRows.readRecordId(previousRow),
+                      ),
+                onNext: hasNextRecord
+                  ? () => {
+                      expandNextRecord().catch(() => undefined);
+                    }
+                  : null,
+                onUpdate: updateExpandedRecord,
+              }
+        }
       />
     </div>
   );

@@ -29,6 +29,7 @@ export const DataGridDataCell = React.memo(
     if (prev.isFocused !== next.isFocused) return false;
     if (prev.isEditing !== next.isEditing) return false;
     if (prev.isSelected !== next.isSelected) return false;
+    if (prev.isRowHighlighted !== next.isRowHighlighted) return false;
     if (prev.readOnly !== next.readOnly) return false;
     if (prev.rowHeight !== next.rowHeight) return false;
     if (prev.width !== next.width) return false;
@@ -95,6 +96,7 @@ function DataGridDataCellImpl<TData extends RowData>({
         width={props.width}
         rowHeight={props.rowHeight}
         isSelected={props.isSelected}
+        isRowHighlighted={props.isRowHighlighted}
         readOnly={props.readOnly}
         pinned={props.pinned}
         pinnedOffset={props.pinnedOffset}

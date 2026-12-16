@@ -29,6 +29,7 @@ interface DataGridCellPreviewProps<TData extends RowData> {
   width: string;
   rowHeight: RowHeightValue;
   isSelected: boolean;
+  isRowHighlighted: boolean;
   readOnly: boolean;
   pinned: ColumnPinningPosition;
   pinnedOffset: string;
@@ -40,6 +41,7 @@ export function DataGridCellPreview<TData extends RowData>({
   width,
   rowHeight,
   isSelected,
+  isRowHighlighted,
   readOnly,
   pinned,
   pinnedOffset,
@@ -66,9 +68,11 @@ export function DataGridCellPreview<TData extends RowData>({
       className={cn(
         'cursor-default border-e border-b px-2 pt-1.75 pb-2 text-start text-sm',
         {
-          'bg-gray-1': !isSelected,
-          [dataGridColumnLayout.CELL_TINTS.tinted]: isSelected,
-          [dataGridColumnLayout.CELL_TINTS.selected]: isSelected,
+          'bg-gray-1': !isSelected && !isRowHighlighted,
+          [dataGridColumnLayout.CELL_TINTS.tinted]:
+            isSelected || isRowHighlighted,
+          [dataGridColumnLayout.CELL_TINTS.selected]:
+            isSelected || isRowHighlighted,
         },
       )}
       style={dataGridColumnLayout.getCellLayoutStyle({

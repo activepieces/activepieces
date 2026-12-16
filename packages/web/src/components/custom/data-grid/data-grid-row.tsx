@@ -36,6 +36,7 @@ interface DataGridRowContextValue {
   headerRowCount: number;
   isRowSelectionEnabled: boolean;
   measureRow: ((node: HTMLDivElement | null) => void) | null;
+  highlightedRowId: string | null;
 }
 
 interface DataGridRowProps<TData extends RowData> {
@@ -75,6 +76,7 @@ function DataGridRowImpl<TData extends RowData>({
     >
       {(rowState) => (
         <DataGridRowContent
+          rowId={row.id}
           virtualItem={virtualItem}
           rowState={rowState}
           {...props}
@@ -137,10 +139,12 @@ function getHasKeys(object: object) {
 
 interface DataGridRowContentProps<TData extends RowData>
   extends Omit<DataGridRowProps<TData>, 'row' | 'leafColumns'> {
+  rowId: string;
   rowState: RowState<TData>;
 }
 
 function DataGridRowContent<TData extends RowData>({
+  rowId,
   virtualItem,
   onScreenColumns,
   rowState,
@@ -152,8 +156,10 @@ function DataGridRowContent<TData extends RowData>({
     headerRowCount,
     isRowSelectionEnabled,
     measureRow,
+    highlightedRowId,
   } = useDataGridRowContext();
   const virtualRowIndex = virtualItem.index;
+  const isRowHighlighted = highlightedRowId === rowId;
   const {
     visibleCells,
     rowHeight,
@@ -182,9 +188,10 @@ function DataGridRowContent<TData extends RowData>({
       aria-selected={isRowSelectionEnabled ? isRowSelected : undefined}
       data-index={virtualRowIndex}
       data-slot="data-grid-row"
+      data-highlighted={isRowHighlighted ? '' : undefined}
       tabIndex={-1}
       ref={onRowChange}
-      className="absolute flex w-full"
+      className="group/row absolute flex w-full"
       style={{
         [rowHeight === 'auto'
           ? 'minHeight'
@@ -233,7 +240,7 @@ function DataGridRowContent<TData extends RowData>({
                 columnIndex={columnIndex}
                 width={dataGridColumnLayout.getColumnSizeVar(columnId)}
                 isFocused={isCellFocused}
-                isRowSelected={isRowSelected}
+                isRowTinted={isRowSelected || isRowHighlighted}
                 showEndBorder={
                   !isSelectColumn && columnIndex !== visibleCells.length - 1
                 }
@@ -254,6 +261,7 @@ function DataGridRowContent<TData extends RowData>({
               isFocused={isCellFocused}
               isEditing={isCellEditing}
               isSelected={isCellSelected}
+              isRowHighlighted={isRowHighlighted}
               readOnly={readOnlyColumnIds.has(columnId)}
               pinned={pinned}
               pinnedOffset={pinnedOffset}
@@ -279,7 +287,7 @@ interface DataGridNonSelectableCellProps<TData extends RowData>
   columnIndex: number;
   width: string;
   isFocused: boolean;
-  isRowSelected: boolean;
+  isRowTinted: boolean;
   showEndBorder: boolean;
   showBottomBorder: boolean;
 }
@@ -293,7 +301,7 @@ function DataGridNonSelectableCellImpl<TData extends RowData>({
   columnIndex,
   width,
   isFocused,
-  isRowSelected,
+  isRowTinted,
   showEndBorder,
   showBottomBorder,
   pinned,
@@ -338,9 +346,9 @@ function DataGridNonSelectableCellImpl<TData extends RowData>({
       className={cn('px-3 pt-1.75 pb-2 outline-none', {
         'border-e': showEndBorder,
         'border-b': showBottomBorder,
-        'bg-gray-1': !isRowSelected,
-        [dataGridColumnLayout.CELL_TINTS.tinted]: isRowSelected,
-        [dataGridColumnLayout.CELL_TINTS.selected]: isRowSelected,
+        'bg-gray-1': !isRowTinted,
+        [dataGridColumnLayout.CELL_TINTS.tinted]: isRowTinted,
+        [dataGridColumnLayout.CELL_TINTS.selected]: isRowTinted,
       })}
       style={dataGridColumnLayout.getCellLayoutStyle({
         width,

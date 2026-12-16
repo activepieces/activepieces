@@ -103,6 +103,7 @@ describe('Tables v2 undo entries', () => {
       () => ({
         layout: tableV2GridColumns.useColumnLayout({
           canEditTable: true,
+          onExpandRecord: () => undefined,
           getIsColumnResizing: () => resize.isInProgress,
         }),
         undoRedo: tablesV2UndoHooks.useUndoRedo(),

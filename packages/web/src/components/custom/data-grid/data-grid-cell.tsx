@@ -27,6 +27,7 @@ export function DataGridCell<TData extends RowData>({
   isEditing,
   isFocused,
   isSelected,
+  isRowHighlighted,
   readOnly,
   rowHeight,
   width,
@@ -57,7 +58,7 @@ export function DataGridCell<TData extends RowData>({
     dataGridDom.getCellFocusTarget(element).focus({ preventScroll: true });
   }, [isFocused, isEditing]);
 
-  const isSelectionTinted = isSelected && !isEditing;
+  const isSelectionTinted = (isSelected || isRowHighlighted) && !isEditing;
 
   const onKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
