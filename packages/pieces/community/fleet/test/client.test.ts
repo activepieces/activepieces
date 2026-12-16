@@ -475,11 +475,12 @@ describe('bug hunt fixes', () => {
     expect(fleetActivities.resolveWindow({ startDate: '2026-12-01T10:00:00+02:00', endDate: undefined })).toEqual({ start: '2026-12-01T08:00:00.000Z', end: undefined });
   });
 
-  it('webhook secret allows only safe characters and matches the query value', () => {
+  it('webhook needs the stored secret and matches the query value', () => {
     const body = { type: 'ran_script', details: {} };
     expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'abc_DEF-123' }, sharedSecret: 'abc_DEF-123', filter: null })).toHaveLength(1);
     expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'wrong' }, sharedSecret: 'abc_DEF-123', filter: null })).toEqual([]);
-    expect(() => newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'a+b' }, sharedSecret: 'a+b', filter: null })).toThrow(/letters, digits/);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: null, filter: null })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: '' }, sharedSecret: '', filter: null })).toEqual([]);
   });
 });
 
@@ -628,7 +629,8 @@ describe('UI dropdowns and layout', () => {
     expect(getHostAction.props['host']).toMatchObject({ type: 'DROPDOWN', required: true, refreshOnSearch: true });
     expect(getHostAction.props['exclude_software']).toMatchObject({ advanced: true });
     expect(lockHostAction.props['lock_warning']).toMatchObject({ type: 'MARKDOWN', variant: 'WARNING' });
-    expect(newActivityWebhookTrigger.props['setup']).toMatchObject({ variant: 'INFO' });
+    expect(newActivityWebhookTrigger.props).not.toHaveProperty('setup');
+    expect(newActivityWebhookTrigger.props).not.toHaveProperty('shared_secret');
     expect(newActivityWebhookTrigger.props['replace_warning']).toMatchObject({ variant: 'WARNING' });
     expect(newActivityWebhookTrigger.props['other_activity_types']).toMatchObject({ advanced: true, placeholder: 'ran_script, locked_host' });
     const titles = listSoftwareAction.outputSchema?.fields.find((field) => field.key === 'software_titles');

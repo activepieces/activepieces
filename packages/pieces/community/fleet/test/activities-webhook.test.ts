@@ -68,7 +68,7 @@ describe('activities webhook auto-registration', () => {
   it('refuses to replace another URL, even when that webhook is turned off', async () => {
     for (const enabled of [true, false]) {
       const fleet = fakeFleet({ destinationUrl: 'https://siem.example.com/ingest?token=x', enabled });
-      await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).rejects.toThrow(/another address \(siem\.example\.com\)/);
+      await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).rejects.toThrow('Fleet already sends activities to siem.example.com, and Fleet allows only one URL. Remove it in Fleet, or use the New Activity trigger.');
       expect(fleet.patches).toHaveLength(0);
       vi.restoreAllMocks();
     }
@@ -76,7 +76,7 @@ describe('activities webhook auto-registration', () => {
 
   it('does not treat another flow on the same server as its own', async () => {
     fakeFleet({ destinationUrl: 'https://cloud.activepieces.com/api/v1/webhooks/FLOW2', enabled: true });
-    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).rejects.toThrow(/another address/);
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow(/^Another Activepieces flow already uses the Fleet activities webhook/);
   });
 
   it('never registers the builder test URL', async () => {
@@ -85,15 +85,15 @@ describe('activities webhook auto-registration', () => {
     expect(fleet.patches).toHaveLength(0);
   });
 
-  it('falls back to manual setup without admin rights or under GitOps', async () => {
+  it('refuses to turn on without admin rights or under GitOps', async () => {
     fakeFleet({ forbidGet: true });
-    expect((await fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).outcome).toBe('manual_no_permission');
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow(/needs an API token from a Fleet global admin/);
     vi.restoreAllMocks();
     fakeFleet({ forbidPatch: true });
-    expect((await fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).outcome).toBe('manual_no_permission');
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow(/needs an API token from a Fleet global admin/);
     vi.restoreAllMocks();
     const fleet = fakeFleet({ gitops: true });
-    expect((await fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: '' })).outcome).toBe('manual_gitops');
+    await expect(fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' })).rejects.toThrow(/managed with GitOps/);
     expect(fleet.patches).toHaveLength(0);
   });
 
@@ -142,8 +142,14 @@ describe('instant trigger on/off wiring', () => {
   it('stores the registered URL on enable and removes it on a real turn-off', async () => {
     const fleet = fakeFleet({});
     const store = memoryStore({ initial: {} });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, secretValue: '', store });
-    expect(await store.get(key)).toBe(flowUrl);
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    const secret = await store.get<string>('fleet_activities_webhook_secret');
+    expect(secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(await store.get(key)).toBe(`${flowUrl}?secret=${secret}`);
+    expect(fleet.state).toEqual({ destinationUrl: `${flowUrl}?secret=${secret}`, enabled: true });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    expect(await store.get<string>('fleet_activities_webhook_secret')).toBe(secret);
+    expect(fleet.patches).toHaveLength(1);
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: undefined, store });
     expect(store.size()).toBe(0);
     expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
@@ -167,15 +173,15 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(1);
   });
 
-  it('the manual fallback clears an old record, and the builder test URL changes nothing', async () => {
+  it('without admin rights enabling fails, and the builder test URL changes nothing', async () => {
     fakeFleet({ forbidGet: true });
-    const store = memoryStore({ initial: { [key]: flowUrl } });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, secretValue: '', store });
-    expect(store.size()).toBe(0);
+    const store = memoryStore({ initial: {} });
+    await expect(newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store })).rejects.toThrow(/global admin/);
+    expect(await store.get(key)).toBeNull();
     vi.restoreAllMocks();
     const fleet = fakeFleet({});
     const kept = memoryStore({ initial: { [key]: flowUrl } });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: testUrl, secretValue: '', store: kept });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: testUrl, store: kept });
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: testUrl, isRepublish: undefined, store: kept });
     expect(kept.size()).toBe(1);
     expect(fleet.patches).toHaveLength(0);

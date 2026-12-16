@@ -8,14 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
-#### Fleet 0.1.0: New Activity (Instant) sets its webhook in Fleet itself and will not turn on when Fleet sends activities elsewhere
+#### Fleet 0.1.0: New Activity (Instant) sets its webhook in Fleet itself and needs a Fleet admin token
 
-- When the flow is turned on with a Fleet global admin token, **New Activity (Instant)** sets the flow's URL as Fleet's activities webhook, and removes it when the flow is turned off. With other roles, or when Fleet is managed with GitOps, setup stays manual as before.
-- If Fleet already sends its activities webhook to another URL (for example a SIEM or another flow), the flow no longer turns on. Before, it turned on but never received anything.
+- When the flow is turned on, **New Activity (Instant)** sets the flow's URL in Fleet as the activities webhook, with a secret it generates, and removes it when the flow is turned off. The manual setup steps and the **Shared Secret** field are gone.
+- The connection must use a Fleet global admin token, and Fleet must not be managed with GitOps. Otherwise the flow does not turn on and says why.
+- If Fleet already sends its activities webhook to another URL (for example a SIEM or another flow), the flow does not turn on. Before, it turned on but never received anything.
 
 #### What you need to do
 
-If an Instant flow fails to turn on with "Fleet already sends its activities webhook to another address", remove that URL in Fleet (Dashboard, Activity card, Manage automations) if it is no longer used, or switch the flow to the **New Activity** trigger.
+- Turn existing **New Activity (Instant)** flows off and on again (or republish them) so they register themselves. Clear the URL you set by hand in Fleet first (Dashboard, Activity card, Manage automations).
+- If the connection does not use a Fleet admin token, or Fleet is managed with GitOps, switch the flow to the **New Activity** trigger.
 
 #### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
 

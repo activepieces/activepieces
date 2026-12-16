@@ -15,24 +15,22 @@ async function register({ auth, webhookUrl, secret }: { auth: FleetCredentials; 
   }
   const config = await readConfig({ auth });
   if (config.outcome === 'forbidden') {
-    return { outcome: 'manual_no_permission' };
+    throw new Error(NOT_ADMIN_MESSAGE);
   }
   if (config.gitopsMode) {
-    return { outcome: 'manual_gitops' };
+    throw new Error(GITOPS_MESSAGE);
   }
   const desired = buildDestinationUrl({ webhookUrl, secret });
   const current = config.destinationUrl;
   if (current.length > 0 && !belongsToFlow({ url: current, webhookUrl })) {
-    throw new Error(
-      `Fleet already sends its activities webhook to another address (${describeHost(current)}). Fleet keeps one activities webhook URL per server, so this flow will not replace it. Remove that URL in Fleet (Dashboard, Activity card, Manage automations) if it is no longer used, or use the New Activity trigger instead.`,
-    );
+    throw new Error(describeTakenUrl({ current, webhookUrl }));
   }
   if (current === desired && config.enabled) {
     return { outcome: 'reused', destinationUrl: desired };
   }
   const written = await writeWebhook({ auth, enabled: true, destinationUrl: desired });
   if (written === 'forbidden') {
-    return { outcome: 'manual_no_permission' };
+    throw new Error(NOT_ADMIN_MESSAGE);
   }
   const check = await readConfig({ auth });
   if (check.outcome === 'ok' && check.destinationUrl !== desired) {
@@ -84,9 +82,14 @@ function withoutQuery(url: string): string {
   return cut === -1 ? url : url.slice(0, cut);
 }
 
-function describeHost(url: string): string {
-  const parsed = URL.canParse(url) ? new URL(url) : null;
-  return parsed === null ? 'an address that is not a valid URL' : parsed.host;
+function describeTakenUrl({ current, webhookUrl }: { current: string; webhookUrl: string }): string {
+  const parsed = URL.canParse(current) ? new URL(current) : null;
+  const own = URL.canParse(webhookUrl) ? new URL(webhookUrl) : null;
+  if (parsed !== null && own !== null && parsed.host.toLowerCase() === own.host.toLowerCase() && parsed.pathname.includes('/webhooks/')) {
+    return 'Another Activepieces flow already uses the Fleet activities webhook, and Fleet allows only one. Turn that flow off, or use the New Activity trigger.';
+  }
+  const where = parsed === null ? 'an address that is not a valid URL' : parsed.host;
+  return `Fleet already sends activities to ${where}, and Fleet allows only one URL. Remove it in Fleet, or use the New Activity trigger.`;
 }
 
 async function readConfig({ auth }: { auth: FleetCredentials }): Promise<ConfigRead> {
@@ -128,11 +131,13 @@ async function tryRequest({ auth, method, body }: { auth: FleetCredentials; meth
 }
 
 const FORBIDDEN_STATUSES = [403];
+const NOT_ADMIN_MESSAGE = 'New Activity (Instant) sets its webhook in Fleet, which needs an API token from a Fleet global admin. Use an admin token, or the New Activity trigger.';
+const GITOPS_MESSAGE = 'Fleet is managed with GitOps, so this flow cannot set its webhook in Fleet. Use the New Activity trigger.';
 
 type ConfigRead = { outcome: 'forbidden' } | { outcome: 'ok'; enabled: boolean; destinationUrl: string; gitopsMode: boolean };
 
 export type RegisterResult =
   | { outcome: 'registered' | 'reused'; destinationUrl: string }
-  | { outcome: 'skipped_test' | 'manual_no_permission' | 'manual_gitops' };
+  | { outcome: 'skipped_test' };
 
 export type UnregisterResult = 'removed' | 'left_in_place' | 'nothing_to_remove';

@@ -75,12 +75,12 @@ describe('field filters', () => {
   it('filters combine with AND, including the type filter in the webhook', () => {
     const body = { type: 'ran_script', actor_email: 'jane@example.com', actor_full_name: 'Jane', details: { host_id: 7, policy_id: 3 } };
     const fieldFilter = fleetActivity.buildFieldFilter({ actor: 'jane@example.com', host: 'id:7', details: { policy_id: 3 } });
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: new Set(['ran_script']), fieldFilter })).toHaveLength(1);
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: new Set(['locked_host']), fieldFilter })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: new Set(['ran_script']), fieldFilter })).toHaveLength(1);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: new Set(['locked_host']), fieldFilter })).toEqual([]);
     const wrongActor = fleetActivity.buildFieldFilter({ actor: 'bob@example.com', host: 'id:7', details: { policy_id: 3 } });
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: null, fieldFilter: wrongActor })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null, fieldFilter: wrongActor })).toEqual([]);
     const wrongDetail = fleetActivity.buildFieldFilter({ actor: 'jane@example.com', host: 'id:7', details: { policy_id: 4 } });
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: null, fieldFilter: wrongDetail })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null, fieldFilter: wrongDetail })).toEqual([]);
   });
 });
 
@@ -99,16 +99,16 @@ describe('webhook edge cases with field filters', () => {
 
   it('bodies that are not an activity start no run', () => {
     for (const body of [{}, [janeBody], 'hello', null, 42, { actor_email: 'jane@example.com', details: {} }, { ...janeBody, type: '' }]) {
-      expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: null, fieldFilter: janeFilter })).toEqual([]);
+      expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null, fieldFilter: janeFilter })).toEqual([]);
     }
   });
 
   it('null or array details are read as empty details', () => {
     for (const details of [null, [1, 2]]) {
       const body = { ...janeBody, details };
-      expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: null, fieldFilter: janeFilter }).map((a) => a.details)).toEqual([{}]);
+      expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null, fieldFilter: janeFilter }).map((a) => a.details)).toEqual([{}]);
       const hostFilter = fleetActivity.buildFieldFilter({ actor: undefined, host: 'id:1', details: undefined });
-      expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: null, fieldFilter: hostFilter })).toEqual([]);
+      expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null, fieldFilter: hostFilter })).toEqual([]);
     }
   });
 
@@ -126,9 +126,9 @@ describe('webhook edge cases with field filters', () => {
     const fieldFilter = fleetActivity.buildFieldFilter({ actor: 'Jane Admin', host: undefined, details: undefined });
     const body = { type: 'locked_host', actor_email: 'x@example.com', actor_full_name: 'Jane Admin', details: {} };
     const filter = new Set(['locked_host']);
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter, fieldFilter })).toHaveLength(1);
-    expect(newActivityWebhook.handleWebhook({ body: { ...body, actor_full_name: 'Bob' }, queryParams: {}, sharedSecret: undefined, filter, fieldFilter })).toEqual([]);
-    expect(newActivityWebhook.handleWebhook({ body: { ...body, type: 'ran_script' }, queryParams: {}, sharedSecret: undefined, filter, fieldFilter })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter, fieldFilter })).toHaveLength(1);
+    expect(newActivityWebhook.handleWebhook({ body: { ...body, actor_full_name: 'Bob' }, queryParams: { secret: 'k' }, sharedSecret: 'k', filter, fieldFilter })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body: { ...body, type: 'ran_script' }, queryParams: { secret: 'k' }, sharedSecret: 'k', filter, fieldFilter })).toEqual([]);
   });
 });
 
