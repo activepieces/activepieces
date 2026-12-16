@@ -42,6 +42,11 @@ const SettingsWorkersPage = React.lazy(
   () => import('./platform/infra/workers'),
 );
 const ProjectsPage = React.lazy(() => import('./platform/projects'));
+const PlatformProjectPage = React.lazy(() =>
+  import('./platform/projects/project/project-page').then((m) => ({
+    default: m.PlatformProjectPage,
+  })),
+);
 const ApiKeysPage = React.lazy(() =>
   import('./platform/security/api-keys').then((m) => ({
     default: m.ApiKeysPage,
@@ -138,6 +143,16 @@ export const platformRoutes = [
             <ProjectsPage />
           </SuspenseWrapper>
         </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/projects/:projectId',
+    element: (
+      <PlatformAdminGuard>
+        <SuspenseWrapper>
+          <PlatformProjectPage />
+        </SuspenseWrapper>
       </PlatformAdminGuard>
     ),
   },
