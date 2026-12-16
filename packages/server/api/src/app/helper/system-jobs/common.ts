@@ -23,6 +23,7 @@ export enum SystemJobName {
     RUN_BACKGROUND_MIGRATIONS = 'run-background-migrations',
     AUDIT_LOG_RETENTION = 'audit-log-retention',
     TRIAL_SEAT_GRACE_SWEEP = 'trial-seat-grace-sweep',
+    PIECE_UPGRADE_RUN = 'piece-upgrade-run',
 }
 
 type DeleteFlowDurableSystemJobData =  {
@@ -68,6 +69,11 @@ type RunBackgroundMigrationsSystemJobData = {
     expectedMigrations?: string[]
 }
 
+type PieceUpgradeRunSystemJobData = {
+    runId: string
+    platformId: PlatformId
+}
+
 type SystemJobDataMap = {
     [SystemJobName.PIECES_ANALYTICS]: Record<string, never>
     [SystemJobName.PIECES_SYNC]: Record<string, never>
@@ -88,6 +94,7 @@ type SystemJobDataMap = {
     [SystemJobName.RUN_BACKGROUND_MIGRATIONS]: RunBackgroundMigrationsSystemJobData
     [SystemJobName.AUDIT_LOG_RETENTION]: Record<string, never>
     [SystemJobName.TRIAL_SEAT_GRACE_SWEEP]: Record<string, never>
+    [SystemJobName.PIECE_UPGRADE_RUN]: PieceUpgradeRunSystemJobData
 }
 
 export type SystemJobData<T extends SystemJobName = SystemJobName> = T extends SystemJobName ? SystemJobDataMap[T] : never
@@ -131,6 +138,7 @@ export type SystemJobSchedule = {
 export const systemJobIds = {
     resumeDelay: ({ waitpointId }: { waitpointId: string }): string => `resume-delay-${waitpointId}`,
     legacyResumeDelay: ({ flowRunId }: { flowRunId: FlowRunId }): string => `resume-delay-${flowRunId}`,
+    pieceUpgradeRun: ({ runId }: { runId: string }): string => `piece-upgrade-run-${runId}`,
 }
 
 export type UpsertJobResult = {

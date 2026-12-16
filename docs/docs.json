@@ -854,6 +854,16 @@
                         ]
                      },
                      {
+                        "group": "Piece Upgrade Runs",
+                        "icon": "arrow-up",
+                        "pages": [
+                           "endpoints/piece-upgrade-runs/preview",
+                           "endpoints/piece-upgrade-runs/start",
+                           "endpoints/piece-upgrade-runs/list",
+                           "endpoints/piece-upgrade-runs/get"
+                        ]
+                     },
+                     {
                         "group": "Project Releases",
                         "icon": "cube",
                         "pages": [

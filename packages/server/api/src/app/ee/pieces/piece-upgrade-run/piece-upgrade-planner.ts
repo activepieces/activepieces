@@ -170,7 +170,7 @@ export const pieceUpgradeTargets = {
     upgradeTo,
 }
 
-type StepTarget = (step: { stepName: string, fromVersion: string }) => string | null
+export type StepTarget = (step: { stepName: string, fromVersion: string }) => string | null
 
 type PreviewParams = {
     platformId: PlatformId

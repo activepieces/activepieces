@@ -26,6 +26,7 @@ import { EmbedSubdomainEntity } from '../ee/embed-subdomain/embed-subdomain.enti
 import { FlowApprovalRequestEntity } from '../ee/flows/flow-approval/flow-approval-request.entity'
 import { OAuthAppEntity } from '../ee/oauth-apps/oauth-app.entity'
 import { PieceSetEntity } from '../ee/pieces/piece-set/piece-set.entity'
+import { PieceUpgradeRunEntity } from '../ee/pieces/piece-upgrade-run/piece-upgrade-run.entity'
 import { ConcurrencyPoolEntity } from '../ee/platform/concurrency-pool/concurrency-pool.entity'
 import { PlatformPlanEntity } from '../ee/platform/platform-plan/platform-plan.entity'
 import { ProjectMemberEntity } from '../ee/projects/project-members/project-member.entity'
@@ -95,6 +96,7 @@ function getEntities(): EntitySchema<unknown>[] {
         FolderEntity,
         PieceMetadataEntity,
         PieceTranslationEntity,
+        PieceUpgradeRunEntity,
         PlatformEntity,
         PlatformConfigurationEntity,
         SecretManagerEntity,
