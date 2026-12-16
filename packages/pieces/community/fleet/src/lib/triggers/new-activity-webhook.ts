@@ -63,7 +63,7 @@ export const newActivityWebhook = {
   sampleActivities,
 };
 
-async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentials; webhookUrl: string; store: Store }): Promise<void> {
+async function enableWebhook({ auth, webhookUrl, store, settleMs }: { auth: FleetCredentials; webhookUrl: string; store: Store; settleMs?: number }): Promise<void> {
   if (fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
     return;
   }
@@ -74,7 +74,7 @@ async function enableWebhook({ auth, webhookUrl, store }: { auth: FleetCredentia
   const secret = sameServer && typeof stored === 'string' && stored.length > 0 ? stored : randomBytes(SECRET_BYTES).toString('base64url');
   await store.put(SECRET_KEY, secret);
   await store.put(SERVER_KEY, server);
-  const result = await fleetActivitiesWebhook.register({ auth, webhookUrl, secret });
+  const result = await fleetActivitiesWebhook.register({ auth, webhookUrl, secret, settleMs });
   if (result.outcome === 'registered' || result.outcome === 'reused') {
     await store.put(REGISTERED_URL_KEY, result.destinationUrl);
   }

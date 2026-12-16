@@ -9,7 +9,7 @@ export const fleetActivitiesWebhook = {
   belongsToFlow,
 };
 
-async function register({ auth, webhookUrl, secret, settleMs = CONFIRM_DELAY_MS }: { auth: FleetCredentials; webhookUrl: string; secret: string; settleMs?: number }): Promise<RegisterResult> {
+async function register({ auth, webhookUrl, secret, settleMs = CONFIRM_DELAY_MS }: { auth: FleetCredentials; webhookUrl: string; secret: string; settleMs?: number | undefined }): Promise<RegisterResult> {
   if (isTestUrl(webhookUrl)) {
     return { outcome: 'skipped_test' };
   }
@@ -147,7 +147,7 @@ async function writeWebhook({ auth, enabled, destinationUrl }: { auth: FleetCred
 
 async function tryRequest({ auth, method, body }: { auth: FleetCredentials; method: HttpMethod; body: Record<string, unknown> | undefined }): Promise<unknown> {
   try {
-    const response = await fleetClient.request<unknown>({ auth, method, path: '/config', body, redactBody: true });
+    const response = await fleetClient.request<unknown>({ auth, method, path: '/config', body, redactBody: true, timeoutMs: CONFIG_TIMEOUT_MS });
     return response.body;
   } catch (error) {
     if (error instanceof FleetApiError && FORBIDDEN_STATUSES.includes(error.status)) {
@@ -158,7 +158,8 @@ async function tryRequest({ auth, method, body }: { auth: FleetCredentials; meth
 }
 
 const FORBIDDEN_STATUSES = [403];
-const CONFIRM_DELAY_MS = 2000;
+const CONFIG_TIMEOUT_MS = 5000;
+const CONFIRM_DELAY_MS = 2 * CONFIG_TIMEOUT_MS + 1000;
 const NOT_ADMIN_MESSAGE = 'New Activity (Instant) sets its webhook in Fleet, which needs an API token from a Fleet global admin. Use an admin token, or the New Activity trigger.';
 const GITOPS_MESSAGE = 'Fleet is managed with GitOps, so this flow cannot set its webhook in Fleet. Use the New Activity trigger.';
 

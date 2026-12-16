@@ -38,6 +38,31 @@ function fakeFleet({ destinationUrl = '', enabled = false, gitops = false, forbi
 }
 
 describe('activities webhook auto-registration', () => {
+  it('reads back only after any write that raced this one must have landed (two 5 s /config timeouts)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const fleet = fakeFleet({});
+      const spy = vi.mocked(httpClient.sendRequest);
+      let settled = false;
+      const pending = fleetActivitiesWebhook.register({ auth, webhookUrl: flowUrl, secret: 'k' }).then(() => {
+        settled = true;
+      });
+      for (let turn = 0; turn < 1000 && fleet.patches.length === 0; turn++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(fleet.patches).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(10_999);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(settled).toBe(true);
+      expect(spy.mock.calls.every(([request]) => request.timeout === 5000)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it('registers when Fleet has no activities webhook', async () => {
@@ -144,12 +169,12 @@ describe('instant trigger on/off wiring', () => {
   it('stores the registered URL on enable and removes it on a real turn-off', async () => {
     const fleet = fakeFleet({});
     const store = memoryStore({ initial: {} });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store, settleMs: 0 });
     const secret = await store.get<string>('fleet_activities_webhook_secret');
     expect(secret).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(await store.get(key)).toBe(`${flowUrl}?secret=${secret}`);
     expect(fleet.state).toEqual({ destinationUrl: `${flowUrl}?secret=${secret}`, enabled: true });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store, settleMs: 0 });
     expect(await store.get<string>('fleet_activities_webhook_secret')).toBe(secret);
     expect(fleet.patches).toHaveLength(1);
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: undefined, store });
@@ -274,7 +299,7 @@ describe('instant trigger on/off wiring', () => {
       return { status: 200, headers: {}, body: { webhook_settings: { activities_webhook: { enable_activities_webhook: false, destination_url: '' } } } };
     });
     const store = memoryStore({ initial: {} });
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store, settleMs: 0 });
     expect(patches).toHaveLength(1);
     expect(await store.get<string>(key)).toMatch(/\?secret=/);
   });
