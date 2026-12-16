@@ -32,7 +32,7 @@ function renderTable({
 }) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <AdminDataTable<Row, unknown, string>
+      <AdminDataTable<Row, string>
         columns={[{ accessorKey: 'name', header: 'Name' }]}
         page={{ data, next: null, previous: null }}
         isLoading={false}

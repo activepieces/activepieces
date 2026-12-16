@@ -4,7 +4,6 @@ import {
   MAX_PLATFORM_APP_CONNECTION_OWNERS,
   PlatformAppConnectionsListItem,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import {
   Activity,
@@ -28,6 +27,7 @@ import {
 } from '@/app/components/admin';
 import { CopyTextTooltip } from '@/components/custom/clipboard/copy-text-tooltip';
 import {
+  DataTableColumnDef,
   DataTableFilters,
   RowDataWithActions,
 } from '@/components/custom/data-table';
@@ -108,7 +108,7 @@ export default function PlatformConnectionsPage() {
     },
   ];
 
-  const columns: ColumnDef<
+  const columns: DataTableColumnDef<
     RowDataWithActions<PlatformAppConnectionsListItem>
   >[] = [
     {
