@@ -829,6 +829,7 @@ export function useAgentChat({
       gen: number;
     }) => {
       const chatProjectId = projectIdRef.current;
+      const sentToolChoices = toolChoicesRef.current;
       const abort = new AbortController();
       createAbortRef.current = abort;
       const conv = await chatApi.createConversation({
@@ -837,9 +838,9 @@ export function useAgentChat({
           ...(agentId === undefined
             ? {
                 ...(pick ?? {}),
-                ...(isNil(toolChoicesRef.current)
+                ...(isNil(sentToolChoices)
                   ? {}
-                  : { toolChoices: toolChoicesRef.current }),
+                  : { toolChoices: sentToolChoices }),
                 ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
               }
             : { agentId }),
@@ -862,6 +863,18 @@ export function useAgentChat({
             savedPickRef.current = latestPick;
           }
         });
+      }
+      const latestToolChoices = toolChoicesRef.current;
+      if (agentId === undefined && latestToolChoices !== sentToolChoices) {
+        const toolSave = pickSaveQueueRef.current.then(() =>
+          tryCatch(() =>
+            chatApi.updateConversation(conv.id, {
+              toolChoices: latestToolChoices,
+            }),
+          ),
+        );
+        pickSaveQueueRef.current = toolSave;
+        await toolSave;
       }
       return conv;
     },
@@ -1266,9 +1279,11 @@ export function useAgentChat({
     if (isNil(convId)) {
       return;
     }
-    const { error } = await tryCatch(() =>
-      chatApi.updateConversation(convId, { toolChoices: next }),
+    const save = pickSaveQueueRef.current.then(() =>
+      tryCatch(() => chatApi.updateConversation(convId, { toolChoices: next })),
     );
+    pickSaveQueueRef.current = save;
+    const { error } = await save;
     if (
       !isNil(error) &&
       toolChoicesRef.current === next &&
