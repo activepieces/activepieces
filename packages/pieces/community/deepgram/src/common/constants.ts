@@ -60,6 +60,15 @@ export const LANG_OPTIONS = [
   { label: 'vi', value: 'vi' },
 ];
 
+export const ENGLISH_LANG_OPTIONS = [
+  { label: 'en', value: 'en' },
+  { label: 'en-US', value: 'en-US' },
+  { label: 'en-AU', value: 'en-AU' },
+  { label: 'en-GB', value: 'en-GB' },
+  { label: 'en-NZ', value: 'en-NZ' },
+  { label: 'en-IN', value: 'en-IN' },
+];
+
 export const DEFAULT_STT_MODEL = 'nova-3';
 
 export const DEFAULT_AI_VOICE = 'aura-2-thalia-en';

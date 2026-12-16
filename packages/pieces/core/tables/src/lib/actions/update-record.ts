@@ -1,6 +1,6 @@
 import { createAction, DynamicPropsValue, MarkdownVariant, PieceAuth, Property } from '@activepieces/pieces-framework';
 import { tablesCommon } from '../common';
-import { AuthenticationType, httpClient, HttpMethod, propsValidation } from '@activepieces/pieces-common';
+import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { PopulatedRecord, UpdateRecordRequest } from '@activepieces/pieces-framework';
 import { updateRecordActionOutputSchema } from '../output-schemas';
 
@@ -43,13 +43,8 @@ export const updateRecord = createAction({
       refreshers: ['table_id'],
       props: async ({ table_id }, context): Promise<DynamicPropsValue> => {
         const tableExternalId = table_id as unknown as string;
-        if ((tableExternalId ?? '').toString().length === 0) {
-          return {
-            markdown: Property.MarkDown({
-              value: 'Select a table to load its fields.',
-              variant: MarkdownVariant.INFO,
-            }),
-          };
+        if ((tableExternalId ?? '').toString().trim().length === 0) {
+          throw new Error('Select a table to load its fields.');
         }
         const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
 
@@ -63,15 +58,20 @@ export const updateRecord = createAction({
     const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
 
     const tableFields = await tablesCommon.getTableFields({ tableId, context });
-    const fieldValidations = tablesCommon.createFieldValidations(tableFields);
-    await propsValidation.validateZod(values, fieldValidations);
-
-    const cells: UpdateRecordRequest['cells'] = Object.entries(values)
-      .filter(([_, value]) => value !== null && value !== undefined && value !== '')
-      .map(([fieldExternalId, value]) => ({
-        fieldId: tableFields.find((field) => field.externalId === fieldExternalId)?.id ?? '',
-        value,
-      })).filter((cell) => cell.fieldId !== '');
+    const cells: NonNullable<UpdateRecordRequest['cells']> = [];
+    for (const [fieldExternalId, value] of Object.entries(values ?? {})) {
+      if (value === null || value === undefined || value === '') {
+        continue;
+      }
+      const field = tableFields.find((candidate) => candidate.externalId === fieldExternalId);
+      if (!field) {
+        throw new Error(`A mapped column (internal ID ${JSON.stringify(fieldExternalId)}) no longer exists in this table; it was deleted or recreated. Reselect the table and map the values again. Current columns: ${tableFields.map((candidate) => JSON.stringify(candidate.name)).join(', ')}.`);
+      }
+      const parsed = tablesCommon.parseCellValue({ field, value });
+      if (parsed !== undefined) {
+        cells.push({ fieldId: field.id, value: parsed });
+      }
+    }
 
     const request: UpdateRecordRequest = {
       cells,
@@ -80,7 +80,7 @@ export const updateRecord = createAction({
 
     const response = await httpClient.sendRequest({
       method: HttpMethod.POST,
-      url: `${context.server.apiUrl}v1/records/${record_id}`,
+      url: `${context.server.apiUrl}v1/records/${tablesCommon.recordIdPathSegment(record_id)}`,
       body: request,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,

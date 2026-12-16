@@ -19,9 +19,13 @@ export const listRecentProjectsAction = createAction({
 			'Lists Taskade projects the connected user can access across all workspaces, ordered by when they were last viewed, one page at a time. Use when you do not know which workspace or folder a project is in; pass nextPage to continue. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sort', 'limit'] },
+	],
 	props: {
 		sort: Property.StaticDropdown({
 			displayName: 'Order',
+			description: 'Order of the projects by last view.',
 			required: false,
 			defaultValue: 'viewed-desc',
 			options: {

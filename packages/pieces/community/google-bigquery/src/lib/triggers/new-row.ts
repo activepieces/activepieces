@@ -30,17 +30,18 @@ const props = {
   dataset_id: datasetIdProp,
   table_id: tableIdProp,
   sort_column: Property.ShortText({
-    displayName: 'Sort Column',
-    description:
-      'Name of the column used to detect new rows. The table is ordered by this column (DESC) and any row newer than the last check is returned. Use a TIMESTAMP or DATETIME column, e.g. `created_at`.',
+    displayName: 'Created At Column',
+    description: 'TIMESTAMP column filled in when a row is added.',
+    placeholder: 'created_at',
     required: true,
+    width: 'half',
   }),
   max_results: Property.Number({
     displayName: 'Max Rows per Check',
-    description:
-      'Maximum number of new rows to return per poll (default: 500).',
+    description: 'Most rows per check; the rest arrive on the next one.',
     required: false,
     defaultValue: 500,
+    width: 'half',
   }),
 };
 
@@ -48,7 +49,7 @@ interface QueryResponse {
   jobComplete: boolean;
   schema?: { fields: BQField[] };
   rows?: BQRow[];
-  jobReference: { projectId: string; jobId: string };
+  jobReference: { projectId: string; jobId: string; location?: string };
 }
 
 const polling: Polling<
@@ -79,6 +80,7 @@ const polling: Polling<
     });
 
     let result = response.body;
+    const jobLocation = response.body.jobReference.location;
 
     if (!result.jobComplete) {
       for (let i = 0; i < 30 && !result.jobComplete; i++) {
@@ -88,7 +90,11 @@ const polling: Polling<
             result.jobReference.jobId
           }`,
           headers: { Authorization: `Bearer ${token}` },
-          queryParams: { timeoutMs: '10000', maxResults: String(limit) },
+          queryParams: {
+            timeoutMs: '10000',
+            maxResults: String(limit),
+            ...(jobLocation ? { location: jobLocation } : {}),
+          },
         });
         result = poll.body;
       }
@@ -121,13 +127,28 @@ export const newRowTrigger = createTrigger({
   name: 'new_row',
   classification: 'READ',
   displayName: 'New Row',
-  description:
-    'Triggers when a new row is added to a BigQuery table. Polls every 5 minutes by comparing the latest value in a sort column against the previous check.',
+  description: 'Triggers when a new row is added to a BigQuery table.',
   aiMetadata: {
     description:
       'Fires for each new row appended to a BigQuery table, detected by polling a TIMESTAMP/DATETIME sort column for values newer than the previous check. Each event represents one newly inserted row. Detection depends entirely on the chosen sort column advancing for new rows.',
   },
   props,
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table to Watch',
+      icon: 'file',
+      props: ['project_id', 'dataset_id', 'table_id'],
+    },
+    {
+      key: 'detection',
+      display: 'section',
+      label: 'Finding New Rows',
+      icon: 'sliders',
+      props: ['sort_column', 'max_results'],
+    },
+  ],
   sampleData: {
     id: '1',
     created_at: '2024-01-15T10:30:00Z',

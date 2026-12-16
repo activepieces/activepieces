@@ -20,7 +20,7 @@ export const removePermissionAction = createAction({
 		docId: codaProps.docId(),
 		permissionId: Property.ShortText({
 			displayName: 'Permission ID',
-			description: 'From List Doc Sharing or Share Doc.',
+			description: 'Get it from List Doc Sharing or Share Doc.',
 			required: true,
 		}),
 	},

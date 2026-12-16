@@ -48,6 +48,14 @@ export const userIdentityService = (log: FastifyBaseLogger) => ({
     async verifyIdentityPassword(params: VerifyIdentityPasswordParams): Promise<UserIdentity> {
         const userIdentity = await getIdentityByEmail(params.email)
         if (isNil(userIdentity)) {
+            await passwordHasher.compare(params.password, UNKNOWN_IDENTITY_PASSWORD_HASH)
+            throw new ActivepiecesError({
+                code: ErrorCode.INVALID_CREDENTIALS,
+                params: null,
+            })
+        }
+        const passwordMatches = await passwordHasher.compare(params.password, userIdentity.password)
+        if (!passwordMatches) {
             throw new ActivepiecesError({
                 code: ErrorCode.INVALID_CREDENTIALS,
                 params: null,
@@ -59,14 +67,6 @@ export const userIdentityService = (log: FastifyBaseLogger) => ({
                 params: {
                     email: userIdentity.email,
                 },
-            })
-        }
-
-        const passwordMatches = await passwordHasher.compare(params.password, userIdentity.password)
-        if (!passwordMatches) {
-            throw new ActivepiecesError({
-                code: ErrorCode.INVALID_CREDENTIALS,
-                params: null,
             })
         }
         return userIdentity
@@ -154,6 +154,8 @@ async function getIdentityByEmail(email: string): Promise<UserIdentity | null> {
     const cleanedEmail = email.toLowerCase().trim()
     return userIdentityRepository().findOneBy({ email: cleanedEmail })
 }
+
+const UNKNOWN_IDENTITY_PASSWORD_HASH = '$2b$10$IxTbqJMJWl1uSZ.c08B5i.y1a6M6qckfm6TyjM.A0JTaG0uOVPwJu'
 
 type GetOneOrFailParams = {
     id: string

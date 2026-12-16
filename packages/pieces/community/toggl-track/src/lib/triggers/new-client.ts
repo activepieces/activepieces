@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
@@ -24,17 +25,10 @@ export const newClient = createTrigger({
   props: {
     workspace_id: togglCommon.workspace_id,
     setupInstructions: Property.MarkDown({
-      value: generateTogglWebhookInstructions(
-        TOGGL_WEBHOOK_EVENTS.CLIENT_CREATED,
-        'New Client',
-        'Create a test client to ensure events are received',
-        `This trigger will fire when clients are created and will include:
-- Client ID and details
-- Workspace information
-- Creation timestamp
-- Creator information
-- Client notes and status`
-      ),
+      value: generateTogglWebhookInstructions({
+        eventName: TOGGL_WEBHOOK_EVENTS.CLIENT_CREATED,
+      }),
+      variant: MarkdownVariant.INFO,
     }),
   },
   sampleData: {
