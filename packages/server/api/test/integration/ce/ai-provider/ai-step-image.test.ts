@@ -67,11 +67,12 @@ describe('Generate Image source', () => {
     it('an old image step keeps its provider and model', async () => {
         const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
 
-        const response = await generateImage({ provider: AIProviderName.OPENAI, providerConfigId: key.id, modelId: 'gpt-image-1' })
+        const response = await generateImage({ provider: AIProviderName.OPENAI, providerConfigId: key.id, modelId: 'gpt-image-1', adminChosenImageModelId: 'gpt-image-1' })
 
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(enqueuedJob()).toMatchObject({ provider: AIProviderName.OPENAI, providerConfigId: key.id, modelId: 'gpt-image-1' })
         expect(enqueuedJob()).not.toHaveProperty('imageService')
+        expect(enqueuedJob()).not.toHaveProperty('adminChosenImageModelId')
     })
 
     it('platform default runs the images default', async () => {
@@ -81,7 +82,7 @@ describe('Generate Image source', () => {
         const response = await generateImage({ imageSource: 'default' })
 
         expect(response.statusCode).toBe(StatusCodes.OK)
-        expect(enqueuedJob()).toMatchObject({ provider: AIProviderName.OPENAI, providerConfigId: key.id, modelId: 'gpt-image-1' })
+        expect(enqueuedJob()).toMatchObject({ provider: AIProviderName.OPENAI, providerConfigId: key.id, modelId: 'gpt-image-1', adminChosenImageModelId: 'gpt-image-1' })
     })
 
     it('platform default runs fal when fal is the images default', async () => {
@@ -102,6 +103,7 @@ describe('Generate Image source', () => {
 
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(enqueuedJob()).toMatchObject({ provider: AIProviderName.OPENAI, providerConfigId: chatKey.id, modelId: 'gpt-image-1' })
+        expect(enqueuedJob()).not.toHaveProperty('adminChosenImageModelId')
     })
 
     it('platform default fails clearly when nothing can make images', async () => {

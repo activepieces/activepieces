@@ -505,6 +505,7 @@ export const GenerateImageJobData = AiStepJobBase.extend({
     action: z.literal(AiStepAction.GENERATE_IMAGE),
     provider: z.enum(AIProviderName).optional(),
     imageService: z.object({ provider: z.string() }).optional(),
+    adminChosenImageModelId: z.string().optional(),
     files: z.array(AiStepFile).optional(),
     advancedOptions: z.record(z.string(), z.unknown()).optional(),
 })

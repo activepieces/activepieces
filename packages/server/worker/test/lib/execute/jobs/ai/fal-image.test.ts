@@ -5,10 +5,17 @@ const calls = {
     generated: [] as { provider: string, apiKey?: string, modelId: string, prompt: string }[],
     saved: [] as { fileName: string, bytes: number }[],
     inputImages: [] as { base64: string, mimeType: string }[],
+    imageModels: [] as { modelId: string, adminChosenImageModelId?: string }[],
 }
 
 vi.mock('@activepieces/server-utils', async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
+    aiUtils: {
+        createModelForImages: ({ modelId, adminChosenImageModelId }: { modelId: string, adminChosenImageModelId?: string }) => {
+            calls.imageModels.push({ modelId, adminChosenImageModelId })
+            throw new Error('stop after building the model')
+        },
+    },
     aiToolServices: {
         generateImage: async ({ tool, modelId, prompt }: { tool: { provider: string, apiKey?: string }, modelId: string, prompt: string }) => {
             calls.generated.push({ provider: tool.provider, apiKey: tool.apiKey, modelId, prompt })
@@ -63,6 +70,7 @@ describe('Generate Image on fal.ai', () => {
         calls.generated.length = 0
         calls.saved.length = 0
         calls.inputImages.length = 0
+        calls.imageModels.length = 0
     })
 
     it('generates through fal', async () => {
@@ -80,6 +88,18 @@ describe('Generate Image on fal.ai', () => {
 
         expect(response.failure).toContain('make new images only')
         expect(calls.generated).toEqual([])
+    })
+
+    it('passes the admin-chosen model to the image model on a key default', async () => {
+        const keyJob = { ...falJob(), imageService: undefined, provider: 'openai', providerConfigId: 'key-1', modelId: 'gpt-image-1', adminChosenImageModelId: 'gpt-image-1' } as ExecuteAiJobData
+        const ctx = context()
+        Object.assign((ctx as unknown as { apiClient: Record<string, unknown> }).apiClient, {
+            resolveAiProvider: async () => ({ provider: 'openai', providerConfigId: 'key-1', auth: { apiKey: 'k' }, config: {} }),
+        })
+
+        await executeAiJob.execute(ctx, keyJob)
+
+        expect(calls.imageModels).toEqual([{ modelId: 'gpt-image-1', adminChosenImageModelId: 'gpt-image-1' }])
     })
 
     it('fails clearly when fal is gone between enqueue and run', async () => {

@@ -73,7 +73,7 @@ async function pickModel({ body, platformId, projectId, log }: {
         const image = await aiToolSources(log).forStepImage({ platformId, projectId, imageSource: body.imageSource, modelId: body.modelId })
         return image.kind === 'fal'
             ? { kind: 'fal', modelId: image.modelId }
-            : { kind: 'key', provider: image.provider, providerConfigId: image.providerConfigId, modelId: image.modelId }
+            : { kind: 'key', provider: image.provider, providerConfigId: image.providerConfigId, modelId: image.modelId, ...spreadIfDefined('adminChosenImageModelId', image.adminChosen === true ? image.modelId : undefined) }
     }
     if (!isNil(body.modelTierId)) {
         if (body.action === AiStepAction.GENERATE_IMAGE) {
@@ -176,7 +176,7 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
         case AiStepAction.GENERATE_IMAGE:
             return {
                 ...shared,
-                ...(model.kind === 'fal' ? { imageService: { provider: AiToolProvider.FAL } } : { provider: model.provider }),
+                ...(model.kind === 'fal' ? { imageService: { provider: AiToolProvider.FAL } } : { provider: model.provider, ...spreadIfDefined('adminChosenImageModelId', model.adminChosenImageModelId) }),
                 action: AiStepAction.GENERATE_IMAGE,
                 files: body.files,
                 advancedOptions: body.advancedOptions,
@@ -216,7 +216,7 @@ const ExecuteAiRequest = z.object({
 })
 
 type PickedModel =
-    | { kind: 'key', provider: AIProviderName, providerConfigId?: string, modelId: string }
+    | { kind: 'key', provider: AIProviderName, providerConfigId?: string, modelId: string, adminChosenImageModelId?: string }
     | { kind: 'fal', modelId: string }
 
 const ExecuteAiResponse = z.object({
