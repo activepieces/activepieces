@@ -13,7 +13,7 @@ export async function generateImageStep({ ctx, data, resolved, flowStep, billing
     billing: ActivepiecesAiBilling
     inputImages: ResolvedAiFile[]
 }): Promise<string> {
-    const image = await getGeneratedImage({ credentials: resolved, modelId: data.modelId, prompt: data.prompt ?? '', advancedOptions: data.advancedOptions, inputImages, flowStep, billing, providerConfigId: resolved.providerConfigId })
+    const image = await getGeneratedImage({ credentials: resolved, modelId: data.modelId, prompt: data.prompt ?? '', advancedOptions: data.advancedOptions, inputImages, flowStep, billing, providerConfigId: resolved.providerConfigId, ...spreadIfDefined('adminChosenImageModelId', data.adminChosenImageModelId) })
     const { url } = await ctx.apiClient.saveFlowStepFile({
         projectId: data.projectId,
         platformId: data.platformId,

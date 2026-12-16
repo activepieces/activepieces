@@ -161,7 +161,7 @@ async function defaultImageSource({ platformId, scope, log }: { platformId: stri
         case 'service':
             return imageGeneration.tool.provider === AiToolProvider.FAL ? { kind: 'fal', modelId: FAL_IMAGE_MODELS[0].id } : null
         case 'key':
-            return { kind: 'key', provider: imageGeneration.credentials.provider, providerConfigId: imageGeneration.credentials.configId, modelId: imageGeneration.modelId }
+            return { kind: 'key', provider: imageGeneration.credentials.provider, providerConfigId: imageGeneration.credentials.configId, modelId: imageGeneration.modelId, adminChosen: true }
         case 'model': {
             const chatKey = await aiProviderService(log).getChatProvider({ platformId, scope })
             if (isNil(chatKey) || !AI_PROVIDER_CAPABILITIES[chatKey.provider].supportsImageGeneration) {
@@ -263,7 +263,7 @@ export const IMAGE_SOURCE = {
 export type ImageSourceChoice = typeof IMAGE_SOURCE[keyof typeof IMAGE_SOURCE]
 
 export type StepImage =
-    | { kind: 'key', provider: AIProviderName, providerConfigId: string, modelId: string }
+    | { kind: 'key', provider: AIProviderName, providerConfigId: string, modelId: string, adminChosen?: boolean }
     | { kind: 'fal', modelId: string }
 
 export type ImageSourceOption = { value: string, label: string, models?: { value: string, label: string }[] }
