@@ -190,18 +190,27 @@ describe('instant trigger on/off wiring', () => {
     expect(store.size()).toBe(1);
   });
 
-  it('a publish that changes the trigger input leaves Fleet untouched, so no activity is missed, and the new version reuses the URL and secret', async () => {
+  it('a publish that changes the trigger input clears Fleet, then the new version registers the same URL and secret again', async () => {
     const registered = `${flowUrl}?secret=old`;
     const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
     const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
     await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
-    expect(fleet.patches).toHaveLength(0);
-    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
-    expect(store.size()).toBe(3);
-    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store });
-    expect(fleet.patches).toHaveLength(0);
-    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
     expect(await store.get('fleet_activities_webhook_secret')).toBe('old');
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: flowUrl, store, settleMs: 0 });
+    expect(fleet.state).toEqual({ destinationUrl: registered, enabled: true });
+    expect(await store.get(key)).toBe(registered);
+  });
+
+  it('swapping the Instant trigger for another trigger and publishing leaves Fleet clear, so another flow can take the webhook', async () => {
+    const registered = `${flowUrl}?secret=old`;
+    const fleet = fakeFleet({ destinationUrl: registered, enabled: true });
+    const store = memoryStore({ initial: { [key]: registered, fleet_activities_webhook_secret: 'old', fleet_activities_webhook_server: 'https://fleet.example.com' } });
+    await newActivityWebhook.disableWebhook({ auth, webhookUrl: flowUrl, isRepublish: false, store });
+    expect(fleet.state).toEqual({ destinationUrl: '', enabled: false });
+    const otherFlow = 'https://ap.example.com/api/v1/webhooks/other-flow';
+    await newActivityWebhook.enableWebhook({ auth, webhookUrl: otherFlow, store: memoryStore({ initial: {} }), settleMs: 0 });
+    expect(fleet.state.destinationUrl.startsWith(`${otherFlow}?secret=`)).toBe(true);
   });
 
   it('under GitOps a changed-input publish also reuses the kept URL', async () => {

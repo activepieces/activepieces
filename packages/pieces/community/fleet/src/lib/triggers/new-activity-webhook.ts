@@ -81,7 +81,7 @@ async function enableWebhook({ auth, webhookUrl, store, settleMs }: { auth: Flee
 }
 
 async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: FleetCredentials; webhookUrl: string; isRepublish: boolean | undefined; store: Store }): Promise<void> {
-  if (isRepublish !== undefined || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
+  if (isRepublish === true || fleetActivitiesWebhook.isTestUrl(webhookUrl)) {
     return;
   }
   const registeredUrl = await store.get<string>(REGISTERED_URL_KEY);
@@ -90,6 +90,9 @@ async function disableWebhook({ auth, webhookUrl, isRepublish, store }: { auth: 
     return;
   }
   await store.delete(REGISTERED_URL_KEY);
+  if (isRepublish === false) {
+    return;
+  }
   await store.delete(SECRET_KEY);
   await store.delete(SERVER_KEY);
 }
