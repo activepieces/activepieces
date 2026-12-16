@@ -35,6 +35,8 @@ export type EnginePrincipal = {
     platform: {
         id: PlatformId
     }
+    flowId?: string
+    flowRunId?: string
 }
 
 

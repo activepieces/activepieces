@@ -4,6 +4,7 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { tableV2Security } from '../table-v2-security'
+import { tableV2RecordEvents } from './table-v2-record-events'
 import { tableV2RecordService } from './table-v2-record.service'
 
 export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
@@ -17,6 +18,7 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             tableExternalId: request.params.tableExternalId,
             records: request.body.records,
             typecast: request.body.typecast ?? false,
+            source: tableV2RecordEvents.sourceOf(request.principal),
             log: request.log,
         })
         return { records }
@@ -29,6 +31,7 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             tableExternalId: request.params.tableExternalId,
             records: request.body.records,
             typecast: request.body.typecast ?? false,
+            source: tableV2RecordEvents.sourceOf(request.principal),
             log: request.log,
         })
         return reply.status(StatusCodes.CREATED).send({ records })
@@ -39,6 +42,7 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
             projectId: request.projectId,
             tableExternalId: request.params.tableExternalId,
             recordIds: request.body.ids,
+            source: tableV2RecordEvents.sourceOf(request.principal),
             log: request.log,
         })
         return { records: deletedIds.map((id) => ({ id, deleted: true as const })) }
