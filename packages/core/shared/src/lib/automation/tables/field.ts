@@ -1,13 +1,6 @@
+import { FieldType } from '@activepieces/core-piece-types'
 import { BaseModelSchema } from '@activepieces/core-utils'
 import { z } from 'zod'
-
-export enum FieldType {
-    TEXT = 'TEXT',
-    NUMBER = 'NUMBER',
-    DATE = 'DATE',
-    DATETIME = 'DATETIME',
-    STATIC_DROPDOWN = 'STATIC_DROPDOWN',
-}
 
 export const Field = z.union([z.object({
     ...BaseModelSchema,
@@ -38,3 +31,5 @@ export const StaticDropdownEmptyOption = {
     label: '',
     value: '',
 }
+
+export { FieldType }

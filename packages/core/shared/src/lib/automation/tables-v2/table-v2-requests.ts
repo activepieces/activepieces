@@ -4,7 +4,7 @@ import { formErrors } from '../../form-errors'
 import { ColorName } from '../../management/project/project'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_FILTER_LIMITS, TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
+import { TABLE_V2_FILTER_LIMITS, TABLE_V2_LIST_FILTER_OPERATORS, TABLE_V2_OPTION_LIMITS, TABLE_V2_RECORD_LIMITS, TABLE_V2_SORT_LIMITS, TableV2FilterGroupOperator, TableV2FilterOperator, TableV2Record, TableV2SortOrder } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -45,12 +45,7 @@ const ValueCondition = z.object({
 })
 const OptionListCondition = z.object({
     fieldExternalId: z.string(),
-    operator: z.enum([
-        TableV2FilterOperator.ANY_OF,
-        TableV2FilterOperator.NONE_OF,
-        TableV2FilterOperator.ANY_OF_MATCH_CASE,
-        TableV2FilterOperator.NONE_OF_MATCH_CASE,
-    ]),
+    operator: z.enum(TABLE_V2_LIST_FILTER_OPERATORS),
     value: z.array(z.string()).min(1, formErrors.required).max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions),
 })
 const PresenceCondition = z.object({

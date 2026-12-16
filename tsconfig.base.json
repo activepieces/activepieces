@@ -1389,6 +1389,9 @@
       "@activepieces/piece-tables": [
         "packages/pieces/core/tables/src/index.ts"
       ],
+      "@activepieces/piece-tables-v2": [
+        "packages/pieces/core/tables-v2/src/index.ts"
+      ],
       "@activepieces/piece-tags": ["packages/pieces/core/tags/src/index.ts"],
       "@activepieces/piece-talkable": [
         "packages/pieces/community/talkable/src/index.ts"

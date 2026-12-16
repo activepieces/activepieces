@@ -148,7 +148,7 @@
     },
     "packages/core/piece-types": {
       "name": "@activepieces/core-piece-types",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "dependencies": {
         "@activepieces/core-utils": "workspace:*",
         "tslib": "2.6.2",
@@ -161,7 +161,7 @@
     },
     "packages/core/shared": {
       "name": "@activepieces/shared",
-      "version": "0.238.0",
+      "version": "0.239.0",
       "dependencies": {
         "@activepieces/core-execution": "workspace:*",
         "@activepieces/core-formula": "workspace:*",
@@ -5466,7 +5466,7 @@
     },
     "packages/pieces/community/linkedin": {
       "name": "@activepieces/piece-linkedin",
-      "version": "0.6.6",
+      "version": "0.6.7",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -10798,7 +10798,7 @@
     },
     "packages/pieces/core/data-mapper": {
       "name": "@activepieces/piece-data-mapper",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -11106,6 +11106,20 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/core/tables-v2": {
+      "name": "@activepieces/piece-tables-v2",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/core/tags": {
       "name": "@activepieces/piece-tags",
       "version": "0.1.1",
@@ -11193,7 +11207,7 @@
     },
     "packages/pieces/framework": {
       "name": "@activepieces/pieces-framework",
-      "version": "0.45.0",
+      "version": "0.46.0",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -13014,6 +13028,8 @@
     "@activepieces/piece-tableau": ["@activepieces/piece-tableau@workspace:packages/pieces/community/tableau"],
 
     "@activepieces/piece-tables": ["@activepieces/piece-tables@workspace:packages/pieces/core/tables"],
+
+    "@activepieces/piece-tables-v2": ["@activepieces/piece-tables-v2@workspace:packages/pieces/core/tables-v2"],
 
     "@activepieces/piece-tags": ["@activepieces/piece-tags@workspace:packages/pieces/core/tags"],
 
