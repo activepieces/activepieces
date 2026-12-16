@@ -33,8 +33,9 @@
               "inputMode": "SIMPLE",
               "values": {
                 "name": "{{trigger['output']['queryParams']['name']}}",
-                "score": 5,
-                "status": "Todo"
+                "score": "{{trigger['output']['queryParams']['score']}}",
+                "status": "Todo",
+                "due": "{{trigger['output']['queryParams']['due']}}"
               },
               "typecast": true
             },

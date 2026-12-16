@@ -19,6 +19,16 @@ export const test = merged.extend<{ tablesV2Piece: TablesV2Piece }>({
         });
         return inserted.records[0].id;
       },
+      addDateField: async ({ tableExternalId, name, externalId }) => {
+        await e2eApi.callApi({
+          request,
+          session,
+          method: 'POST',
+          path: `/api/v1/tables-v2/${tableExternalId}/fields`,
+          params: { projectId: session.projectId },
+          data: { name, externalId, type: 'DATE', description: null },
+        });
+      },
     });
   },
 });
@@ -34,4 +44,5 @@ const TABLE_PLACEHOLDER = 'TABLE_EXTERNAL_ID';
 
 type TablesV2Piece = {
   insertRecord: (params: { tableExternalId: string; fields: Record<string, string | number> }) => Promise<string>;
+  addDateField: (params: { tableExternalId: string; name: string; externalId: string }) => Promise<void>;
 };

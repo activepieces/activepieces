@@ -4,20 +4,26 @@ import tablesV2NewRecord from '../../fixtures/templates/tables-v2-new-record.jso
 import tablesV2Records from '../../fixtures/templates/tables-v2-records.json';
 
 test.describe('Tables V2 piece', { tag: '@feature:tables-v2-piece' }, () => {
-  test('tables v2 piece: create, find, update, get and delete a record in a flow', async ({ tablesV2, request, seed, flowRuns }) => {
+  test('tables v2 piece: create, find, update, get and delete a record in a flow', async ({ tablesV2, tablesV2Piece, request, seed, flowRuns }) => {
     test.setTimeout(150000);
     const table = await tablesV2.seedTable();
+    await tablesV2Piece.addDateField({ tableExternalId: table.externalId, name: 'Due', externalId: 'due' });
     const name = e2eApi.uniqueName('record');
     const flow = await seed.flow({ template: tablesV2PieceTemplates.withTable({ template: tablesV2Records, tableExternalId: table.externalId }), publish: true });
 
-    const run = await test.step('Run the flow', async () => {
-      await request.get(flow.webhookUrl, { params: { name } });
+    const run = await test.step('Run the flow with the Score and Due date as text', async () => {
+      await request.get(flow.webhookUrl, { params: { name, score: '12.50', due: 'March 4, 2026' } });
       const [succeeded] = await flowRuns.succeeded({ flowId: flow.flowId, count: 1 });
       return succeeded;
     });
 
-    await test.step('Each step returns the record with the expected values', async () => {
-      const created = { name: { name: 'Name', value: name }, score: { name: 'Score', value: 5 }, status: { name: 'Status', value: 'Todo' } };
+    await test.step('Each step returns the record, with the Number and Date values in clean form', async () => {
+      const created = {
+        name: { name: 'Name', value: name },
+        score: { name: 'Score', value: 12.5 },
+        status: { name: 'Status', value: 'Todo' },
+        due: { name: 'Due', value: '2026-03-04' },
+      };
       const updated = { ...created, status: { name: 'Status', value: 'Done' } };
       const [createdRecord] = run.steps.step_1.output as { id: string }[];
       expect(run.steps.step_1.output).toEqual([expect.objectContaining({ fields: created })]);
