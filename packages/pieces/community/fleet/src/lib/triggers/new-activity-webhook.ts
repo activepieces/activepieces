@@ -21,7 +21,7 @@ export const newActivityWebhookTrigger = createTrigger({
   props: {
     replace_warning: Property.MarkDown({
       variant: MarkdownVariant.WARNING,
-      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead. If the token can no longer edit Fleet settings when you turn the flow off or replace this trigger, clear the URL in Fleet yourself.',
+      value: 'Turning the flow on sets its webhook in Fleet, so the connection needs a Fleet global admin token. Fleet keeps one activities webhook per server: if another URL is set (another flow or a SIEM), this flow will not turn on. To use Fleet activities in more than one flow, use **New Activity** instead. Turning on takes about 15 seconds; activities in that time, including while you publish changes to this trigger, start no run. If the token can no longer edit Fleet settings when you turn the flow off or replace this trigger, clear the URL in Fleet yourself.',
     }),
     activity_types: fleetProps.activityTypes(),
     other_activity_types: fleetProps.otherActivityTypes(),
