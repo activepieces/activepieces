@@ -77,7 +77,10 @@ export const CurrentSubscriptionCard = ({
         style={{ backgroundImage: `url(${nonFreePlanBg})` }}
       >
         <div className="flex items-start justify-between gap-2">
-          <span className="text-2xl font-semibold text-gray-12">
+          <span
+            data-testid="billing-current-plan"
+            className="text-2xl font-semibold text-gray-12"
+          >
             {planName}
           </span>
           <Badge className="border-0 bg-panel text-accent-11 shadow-edge">
@@ -104,7 +107,12 @@ export const CurrentSubscriptionCard = ({
       )}
     >
       <span className="text-sm text-gray-11">{t('Current plan')}</span>
-      <div className="text-2xl font-semibold">{planName}</div>
+      <div
+        data-testid="billing-current-plan"
+        className="text-2xl font-semibold"
+      >
+        {planName}
+      </div>
       <Button
         {...adminControl(AdminControl.BILLING_UPGRADE_OPEN)}
         className="w-full"
