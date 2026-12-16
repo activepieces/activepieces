@@ -31,6 +31,14 @@ describe('Tables v2 record filters', () => {
         expect(await names({ ctx, filters: allOf({ fieldExternalId: 'at', operator: TableV2FilterOperator.GT, value: '2026-01-01T09:30:00+01:00' }) })).toEqual(['Bob 50% off'])
     })
 
+    it('reads loose date text in Date filters, as typecast writes do', async () => {
+        const ctx = await setupTable()
+
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'due', operator: TableV2FilterOperator.EQ, value: '02/10/2026' }) })).toEqual(['Bob 50% off'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'due', operator: TableV2FilterOperator.LT, value: 'Feb 10 2026' }) })).toEqual(['Ann'])
+        expect(await names({ ctx, filters: allOf({ fieldExternalId: 'due', operator: TableV2FilterOperator.GTE, value: 'March 1, 2026' }) })).toEqual(['carl'])
+    })
+
     it('matches an OR group when any item matches, and an AND group when all items match', async () => {
         const ctx = await setupTable()
         const amountAndStatus = allOf(
