@@ -13,7 +13,8 @@ test.describe('Ask AI search source', { tag: ['@feature:ai-defaults', '@platform
     const askAiPage = new AskAiStepPage(page);
 
     await test.step('Admin saves SearXNG for web search', async () => {
-      await e2eApi.callApi({ request, session, method: 'POST', path: AI_TOOLS_PATH, data: { capability: 'WEB_SEARCH', provider: 'searxng', config: { baseUrl: webSearchCapability.searxngUrl } } });
+      const status = await e2eApi.callApiStatus({ request, session, method: 'POST', path: AI_TOOLS_PATH, data: { capability: 'WEB_SEARCH', provider: 'searxng', config: { baseUrl: webSearchCapability.searxngUrl } } });
+      expect(status).toBe(200);
     });
 
     const flow = await seed.flow({ template: askAiSearchTemplate, publish: false });
