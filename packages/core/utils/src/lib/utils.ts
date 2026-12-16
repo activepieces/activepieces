@@ -17,6 +17,10 @@ export function truncateString({ value, maxLength, suffix = '…' }: { value: st
     return value.slice(0, end) + suffix
 }
 
+export function isLengthWithinLimit({ value, limit }: { value: string, limit: number }): boolean {
+    return value.length <= limit || [...value].length <= limit
+}
+
 export function isNil<T>(value: T | null | undefined): value is null | undefined {
     return value === null || value === undefined
 }
