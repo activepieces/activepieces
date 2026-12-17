@@ -15,6 +15,7 @@ vi.mock('i18next', () => ({
 
 vi.mock('@/app/components/chat-panel/chat-window', () => ({
   useChatWidth: () => layout.width,
+  useCanFloat: () => true,
   useActiveConversationId: () => null,
   useChatSheet: () => ({ show: vi.fn(), hide: vi.fn() }),
 }));

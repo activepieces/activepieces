@@ -3,9 +3,9 @@ import { t } from 'i18next';
 import {
   ArrowLeft,
   History,
-  Maximize2,
   PanelLeft,
   PanelRight,
+  PictureInPicture2,
   Plus,
   X,
 } from 'lucide-react';
@@ -18,13 +18,6 @@ import { ChatAppLinks } from '@/app/routes/chat-with-ai/components/chat-app-link
 import { Shortcut, ShortcutProps } from '@/components/custom/shortcut';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
   TooltipContent,
@@ -46,6 +39,7 @@ import { historyMotion } from './chat-history-motion';
 import { ChatSwitcher, ChatSwitcherOpener } from './chat-switcher';
 import {
   useActiveConversationId,
+  useCanFloat,
   useChatSheet,
   useChatWidth,
 } from './chat-window';
@@ -120,6 +114,7 @@ function ChatPane({
   const reduced = useReducedMotion();
   const full = layout === 'full';
   const sheet = layout === 'sheet';
+  const floating = layout === 'floating';
   const chatShown = layout !== 'closed';
   const phone = windowSizeHooks.useIsPhone();
   const railed = full && !phone;
@@ -198,13 +193,17 @@ function ChatPane({
         data-chat-header
         className={cn(
           'relative flex h-14 shrink-0 items-center gap-2 pr-3 pl-1 @chat-sm/chat:pl-4',
-          sheet && 'touch-none select-none',
+          (sheet || floating) && 'touch-none select-none',
+          floating && 'cursor-grab active:cursor-grabbing',
         )}
       >
-        {sheet && (
+        {(sheet || floating) && (
           <span
             aria-hidden
-            className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-gray-6"
+            className={cn(
+              'absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-gray-6',
+              sheet ? 'top-2' : 'top-1.5',
+            )}
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -257,7 +256,7 @@ function ChatPane({
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {!railed && <NewChatButton onClick={startFresh} />}
-          {!phone && !embedded && !full && <LayoutMenu />}
+          {!phone && !embedded && <FloatToggle />}
           {!full && (
             <HeaderButton
               label={t('Close')}
@@ -358,46 +357,32 @@ const ChatBody = memo(function ChatBody({
   );
 });
 
-function LayoutMenu() {
+function FloatToggle() {
+  const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <HeaderButton label={t('Chat layout')}>
-          <PanelLeft />
-        </HeaderButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-44"
-        onCloseAutoFocus={(event) => event.preventDefault()}
+  const canFloat = useCanFloat();
+  if (layout === 'full' || layout === 'floating') {
+    return (
+      <HeaderButton
+        label={t('Dock to the side')}
+        onClick={() =>
+          layout === 'full'
+            ? chatPanelUtils.collapse(mode)
+            : useChatPanel.getState().dock(mode)
+        }
       >
-        <DropdownMenuRadioGroup
-          value={mode}
-          onValueChange={(value) => {
-            if (value === mode) return;
-            if (value === 'full') {
-              chatPanelUtils.expand();
-            } else if (value === 'left' || value === 'right') {
-              chatPanelUtils.collapse(value);
-            }
-          }}
-        >
-          <DropdownMenuRadioItem value="left">
-            <PanelLeft className="size-4" />
-            {t('On the left')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="right">
-            <PanelRight className="size-4" />
-            {t('On the right')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="full">
-            <Maximize2 className="size-4" />
-            {t('Full page')}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {mode === 'left' ? <PanelLeft /> : <PanelRight />}
+      </HeaderButton>
+    );
+  }
+  if (!canFloat) return null;
+  return (
+    <HeaderButton
+      label={t('Float over the page')}
+      onClick={() => useChatPanel.getState().float()}
+    >
+      <PictureInPicture2 />
+    </HeaderButton>
   );
 }
 

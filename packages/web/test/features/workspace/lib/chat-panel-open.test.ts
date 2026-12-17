@@ -66,7 +66,7 @@ describe('chat panel saved layout', () => {
     store.getState().dock('left');
     store.getState().setDockWidth(420);
     expect(JSON.parse(window.localStorage.getItem('chat-panel') ?? '')).toEqual(
-      { side: 'left', dockWidth: 420 },
+      { side: 'left', dockWidth: 420, floating: false, floatRect: null },
     );
     window.sessionStorage.clear();
     const reloaded = loadStore();
@@ -80,6 +80,27 @@ describe('chat panel saved layout', () => {
     store.getState().setOpen(true);
     const reloaded = loadStore();
     expect(reloaded.getState().open).toBe(true);
+  });
+
+  it.each([
+    [
+      { x: 40, y: 30, w: 400, h: 500 },
+      { x: 40, y: 30, w: 400, h: 500 },
+    ],
+    [
+      { x: -50, y: 10, w: 9000, h: 100 },
+      { x: 0, y: 10, w: 560, h: 420 },
+    ],
+    [{ x: 'a', y: 0, w: 400, h: 500 }, null],
+    [null, null],
+  ])('reads a saved floating place %j as %j', (saved, expected) => {
+    window.localStorage.setItem(
+      'chat-panel',
+      JSON.stringify({ mode: 'right', floating: true, floatRect: saved }),
+    );
+    const store = loadStore();
+    expect(store.getState().floating).toBe(true);
+    expect(store.getState().floatRect).toEqual(expected);
   });
 
   it('carries a waiting message into the chat that is shown next', () => {
