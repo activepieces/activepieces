@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { FieldType } from '../tables/field'
 import { TableWebhookEventType } from '../tables/table-webhook'
-import { TABLE_V2_OPTION_LIMITS } from './table-v2'
+import { TABLE_V2_LIST_LIMITS, TABLE_V2_OPTION_LIMITS } from './table-v2'
 import { tableV2Values } from './table-v2-values'
 
 const ExternalId = z.string().regex(SAFE_EXTERNAL_ID_PATTERN, formErrors.invalidExternalId)
@@ -35,7 +35,7 @@ export const TableV2ProjectQuery = z.object({
 export type TableV2ProjectQuery = z.infer<typeof TableV2ProjectQuery>
 
 export const ListTablesV2Request = TableV2ProjectQuery.extend({
-    limit: z.coerce.number().optional(),
+    limit: z.coerce.number().int(formErrors.wholeNumber).min(1, formErrors.atLeastOne).max(TABLE_V2_LIST_LIMITS.maxTablesPerPage, formErrors.atMostTenThousand).optional(),
     cursor: z.string().optional(),
     name: z.string().optional(),
     externalIds: OptionalArrayFromQuery(z.string()),
