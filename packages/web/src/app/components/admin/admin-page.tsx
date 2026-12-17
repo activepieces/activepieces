@@ -20,6 +20,7 @@ export function AdminPage({
   width = 'full',
   fill = false,
   footer,
+  lockedNotice,
   className,
   children,
 }: AdminPageProps) {
@@ -54,6 +55,7 @@ export function AdminPage({
                 data-slot="admin-page-lock-header"
                 className="contents"
               />
+              {lockedNotice}
               {lock.callout}
               <AdminPageLockContext.Provider value={null}>
                 <div
@@ -241,6 +243,7 @@ type AdminPageProps = {
   width?: AdminPageWidth;
   fill?: boolean;
   footer?: ReactNode;
+  lockedNotice?: ReactNode;
   className?: string;
   children: ReactNode;
 };
