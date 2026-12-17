@@ -245,6 +245,7 @@ export const autumnUtils = {
         const teamProjects = entitlements.balances[UnconsumableFeatureId.TEAM_PROJECTS_LIMIT]
         const users = entitlements.balances[UnconsumableFeatureId.USERS_LIMIT]
         const activeFlows = entitlements.balances[UnconsumableFeatureId.ACTIVE_FLOWS_LIMIT]
+        const tableRecords = entitlements.balances[UnconsumableFeatureId.TABLE_RECORDS_LIMIT]
         const credits = entitlements.balances[ConsumableFeatureId.AP_CREDITS]
         return {
             ...toPlatformPlanFlags(entitlements.grantedFeatureIds),
@@ -253,6 +254,7 @@ export const autumnUtils = {
             usersLimit: toPlatformPlanLimit(users, null),
             scheduledUsersLimit: isNil(entitlements.activeSelfServeTrialAddOn) ? entitlements.scheduledUsersLimit : null,
             activeFlowsLimit: toPlatformPlanLimit(activeFlows, null),
+            tableRecordsLimit: toPlatformPlanLimit(tableRecords, null),
             includedCredits: credits?.granted ?? 0,
         }
     },
