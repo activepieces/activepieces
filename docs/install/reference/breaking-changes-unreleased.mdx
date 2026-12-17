@@ -8,6 +8,17 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Fleet 0.1.0: New Activity (Instant) sets its webhook in Fleet itself and needs a Fleet admin token
+
+- When the flow is turned on, **New Activity (Instant)** sets the flow's URL in Fleet as the activities webhook, with a secret it generates, and removes it when the flow is turned off. The manual setup steps and the **Shared Secret** field are gone.
+- The connection must use a Fleet global admin token, and Fleet must not be managed with GitOps. Otherwise the flow does not turn on and says why.
+- If Fleet already sends its activities webhook to another URL (for example a SIEM or another flow), the flow does not turn on. Before, it turned on but never received anything.
+
+#### What you need to do
+
+- Turn existing **New Activity (Instant)** flows off and on again (or republish them) so they register themselves. Clear the URL you set by hand in Fleet first (Dashboard, Activity card, Manage automations).
+- If the connection does not use a Fleet admin token, or Fleet is managed with GitOps, switch the flow to the **New Activity** trigger.
+
 #### Webhook 0.3.0: Catch Webhook no longer stores the verified Header Auth and Basic Auth credential, and Authentication has no default
 
 When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is checked and then removed: it no longer appears in the trigger output, run history or sample data, and it cannot be mapped into a later step. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged. **Authentication** no longer defaults to **None**: a new Catch Webhook trigger is incomplete, and cannot be published, until you choose an option.

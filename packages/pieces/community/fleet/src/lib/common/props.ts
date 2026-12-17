@@ -9,6 +9,9 @@ export const fleetProps = {
   activityTypes,
   otherActivityTypes,
   host,
+  actorFilter,
+  hostFilter,
+  detailsFilter,
   yesNo,
   limit,
   fleetId,
@@ -55,6 +58,35 @@ function host({ description = HOST_DESCRIPTION }: { description?: string } = {})
       }
       return hostDropdownState({ auth: auth.props, search: searchValue });
     },
+  });
+}
+
+function actorFilter() {
+  return Property.ShortText({
+    displayName: 'Actor',
+    description: 'Only activities by this user. Enter their email or full name.',
+    placeholder: 'jane@example.com',
+    required: false,
+    advanced: true,
+  });
+}
+
+function hostFilter() {
+  return Property.ShortText({
+    displayName: 'Host',
+    description: 'Only activities about this host: name, serial, UUID or id:<host ID>.',
+    placeholder: 'Annas-MacBook-Pro or id:42',
+    required: false,
+    advanced: true,
+  });
+}
+
+function detailsFilter() {
+  return Property.Object({
+    displayName: 'Detail Matches',
+    description: 'Keys are detail fields, like policy_id. All rows must match; any case.',
+    required: false,
+    advanced: true,
   });
 }
 

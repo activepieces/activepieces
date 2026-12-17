@@ -3389,7 +3389,7 @@
     },
     "packages/pieces/community/fleet": {
       "name": "@activepieces/piece-fleet",
-      "version": "0.0.1",
+      "version": "0.1.0",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
