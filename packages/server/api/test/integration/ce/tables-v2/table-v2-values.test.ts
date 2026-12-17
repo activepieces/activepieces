@@ -391,7 +391,7 @@ describe('Tables v2 values', () => {
 
         it('drops the column and the row of a Field deleted more than a day ago, and keeps a newer one', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders', log: app!.log })
             const [live, old, recent] = await createTextFields({ projectId: project.id, tableExternalId: table.externalId, names: ['Live', 'Old', 'Recent'] })
             await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: old, hoursAgo: 25 })
             await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: recent, hoursAgo: 23 })
@@ -406,7 +406,7 @@ describe('Tables v2 values', () => {
 
         it('keeps the row and the column of a deleted Field when its column is busy, and still drops the other one', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders', log: app!.log })
             const [busy, old] = await createTextFields({ projectId: project.id, tableExternalId: table.externalId, names: ['Busy', 'Old'] })
             await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: busy, hoursAgo: 25 })
             await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: old, hoursAgo: 25 })
@@ -432,13 +432,11 @@ describe('Tables v2 values', () => {
 
         it('removes the options deleted more than a day ago, and keeps newer deleted options and live ones', async () => {
             const { project } = await createTestContext(app!)
-            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets', log: app!.log })
             const status = await tableV2FieldService.create({
                 projectId: project.id,
                 tableExternalId: table.externalId,
-                name: 'Status',
-                type: FieldType.STATIC_DROPDOWN,
-                options: ['Open', 'Old', 'Recent'],
+                field: { name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options: ['Open', 'Old', 'Recent'] } },
             })
             await deleteOptionHoursAgo({ fieldId: status.id, value: 'Old', hoursAgo: 25 })
             await deleteOptionHoursAgo({ fieldId: status.id, value: 'Recent', hoursAgo: 23 })
@@ -498,7 +496,7 @@ async function dataTableExists(tableId: string): Promise<boolean> {
 async function createTextFields({ projectId, tableExternalId, names }: { projectId: string, tableExternalId: string, names: string[] }): Promise<TableV2Field[]> {
     const fields: TableV2Field[] = []
     for (const name of names) {
-        fields.push(await tableV2FieldService.create({ projectId, tableExternalId, name, type: FieldType.TEXT }))
+        fields.push(await tableV2FieldService.create({ projectId, tableExternalId, field: { name, type: FieldType.TEXT } }))
     }
     return fields
 }

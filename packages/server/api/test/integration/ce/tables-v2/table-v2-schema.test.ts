@@ -256,7 +256,7 @@ describe('Tables v2 schema', () => {
 
     it('answers "Table is busy" to a delete that waits past the lock limit, and keeps the Table', async () => {
         const { project } = await createTestContext(app!)
-        const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+        const table = await tableV2Service.create({ projectId: project.id, name: 'Orders', log: app!.log })
         const lockOne = vi.spyOn(tableV2Service, 'lockOne').mockRejectedValueOnce(lockTimeoutError())
 
         await expect(tableV2Service.delete({ projectId: project.id, externalId: table.externalId }))
