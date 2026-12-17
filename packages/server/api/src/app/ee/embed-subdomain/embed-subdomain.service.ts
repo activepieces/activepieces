@@ -122,6 +122,16 @@ export const embedSubdomainService = (log: FastifyBaseLogger) => ({
     async getByHostname({ hostname }: { hostname: string }): Promise<EmbedSubdomain | null> {
         return repo().findOneBy({ hostname })
     },
+
+    async remove({ platformId }: { platformId: string }): Promise<void> {
+        const record = await repo().findOneBy({ platformId })
+        if (isNil(record)) {
+            return
+        }
+        await cloudflareService(log).deleteCustomHostname({ cloudflareId: record.cloudflareId })
+        await repo().delete({ id: record.id })
+        log.info({ platform: { id: platformId }, hostname: record.hostname }, 'Embed subdomain removed')
+    },
 })
 
 function mapCloudflareStatus({ status, sslStatus }: { status: string | undefined, sslStatus: string | undefined }): EmbedSubdomainStatus {
