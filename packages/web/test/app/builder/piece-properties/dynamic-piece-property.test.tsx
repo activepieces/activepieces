@@ -1,10 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-  PiecePropertyMap,
-  Property,
-} from '@activepieces/pieces-framework';
+import { PiecePropertyMap, Property } from '@activepieces/pieces-framework';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -22,6 +19,10 @@ vi.mock('@/lib/authentication-session', () => ({
   authenticationSession: { getProjectId: () => 'test-project' },
 }));
 
+const versionChange = vi.hoisted((): { marks: VersionChangeMarks | null } => ({
+  marks: null,
+}));
+
 vi.mock('@/app/builder/builder-hooks', () => ({
   useOptionalBuilderStateContext: (
     selector: (state: Record<string, unknown>) => unknown,
@@ -29,6 +30,8 @@ vi.mock('@/app/builder/builder-hooks', () => ({
     selector({
       flowVersion: { id: 'flow-version-id', flowId: 'flow-id' },
       readonly: false,
+      selectedStep: 'step_1',
+      versionChangeMarks: versionChange.marks,
     }),
 }));
 
@@ -62,11 +65,12 @@ type MutateOptions = {
 const mutateCalls: MutateOptions[] = [];
 
 vi.mock('@/features/pieces', async () => {
-  const { formUtils } = await vi.importActual<
+  const { formUtils, ValueKind } = await vi.importActual<
     typeof import('@/features/pieces/utils/form-utils')
   >('@/features/pieces/utils/form-utils');
   return {
     formUtils,
+    ValueKind,
     piecesHooks: {
       usePieceOptions: () => ({
         mutate: (_request: unknown, options: MutateOptions) => {
@@ -79,6 +83,8 @@ vi.mock('@/features/pieces', async () => {
 });
 
 import { DynamicProperties } from '@/app/builder/piece-properties/dynamic-piece-property';
+import type { VersionChangeMarks } from '@/app/builder/state/canvas-state';
+import { VersionChangeIssueReason } from '@/app/builder/step-settings/update-piece-version-dialog/version-change-issues';
 
 const shortTextSchema = (fieldNames: string[]): PiecePropertyMap => {
   const schema: PiecePropertyMap = {};
@@ -131,6 +137,7 @@ describe('DynamicProperties refresher change', () => {
     container?.remove();
     mutateCalls.length = 0;
     formInstance = undefined;
+    versionChange.marks = null;
   });
 
   const mount = () => {
@@ -203,6 +210,103 @@ describe('DynamicProperties refresher change', () => {
 
     expect(formInstance!.getValues('settings.input.fields')).toEqual({
       firstName: 'John',
+    });
+  });
+
+  it('resets a saved value that a sub-field now expecting a list cannot hold, right after a version change', () => {
+    versionChange.marks = {
+      stepName: 'step_1',
+      issues: [
+        {
+          propertyName: 'fields',
+          displayName: 'Fields',
+          reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+        },
+      ],
+    };
+    mount();
+    resolveOptions({
+      data: Property.Object({ displayName: 'Form Data', required: true }),
+    });
+    act(() =>
+      formInstance!.setValue('settings.input.fields.data', {
+        email: '{{trigger.body.email}}',
+      }),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      data: Property.Array({ displayName: 'Form Data', required: true }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      data: [],
+    });
+  });
+
+  it('keeps a saved value of another kind when the version did not change', () => {
+    mount();
+    resolveOptions({
+      data: Property.Object({ displayName: 'Form Data', required: true }),
+    });
+    act(() =>
+      formInstance!.setValue('settings.input.fields.data', {
+        email: '{{trigger.body.email}}',
+      }),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      data: Property.Array({ displayName: 'Form Data', required: true }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      data: { email: '{{trigger.body.email}}' },
+    });
+  });
+
+  it('keeps a saved value whose sub-field only changed between plain kinds', () => {
+    mount();
+    resolveOptions(shortTextSchema(['subscribed']));
+    act(() =>
+      formInstance!.setValue('settings.input.fields.subscribed', 'true'),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      subscribed: Property.Checkbox({
+        displayName: 'subscribed',
+        required: false,
+      }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      subscribed: 'true',
+    });
+  });
+
+  it('keeps a mapping saved in a manual multi-select sub-field', () => {
+    const listsSchema: PiecePropertyMap = {
+      lists: Property.StaticMultiSelectDropdown({
+        displayName: 'lists',
+        required: false,
+        options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
+      }),
+    };
+    mount();
+    resolveOptions(listsSchema);
+    act(() =>
+      formInstance!.setValue(
+        'settings.input.fields.lists',
+        '{{trigger.body.lists}}',
+      ),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions(listsSchema);
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      lists: '{{trigger.body.lists}}',
     });
   });
 

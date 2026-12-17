@@ -22,11 +22,13 @@ import {
 } from '@activepieces/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { toast } from 'sonner';
 import { io } from 'socket.io-client';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BuilderStore, createBuilderStore } from '@/app/builder/builder-hooks';
+import { VersionChangeMarks } from '@/app/builder/state/canvas-state';
+import { VersionChangeIssueReason } from '@/app/builder/step-settings/update-piece-version-dialog/version-change-issues';
 import { RightSideBarType } from '@/app/builder/types';
 
 const flowsApiMock = vi.hoisted(() => ({
@@ -626,9 +628,7 @@ describe('flow state draft check before Publish', () => {
     await store.getState().refreshDraftAfterFailedSave();
 
     expect(flowsApiMock.get).toHaveBeenCalledTimes(2);
-    expect(store.getState().flowVersion.displayName).toBe(
-      'Name on the server',
-    );
+    expect(store.getState().flowVersion.displayName).toBe('Name on the server');
   });
 
   it('fails when the draft cannot be refetched after a failed save', async () => {
@@ -989,6 +989,78 @@ describe('flow state draft refresh', () => {
 
     expect(mostGetsInFlight).toBe(1);
     expect(flowsApiMock.get).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('version change marks', () => {
+  it('drops only the marks of the fields that were edited', () => {
+    const store = createStore(draftFlow('Marks'));
+    store.getState().setVersionChangeMarks({
+      stepName: 'trigger',
+      issues: [
+        {
+          propertyName: 'value',
+          displayName: 'Value',
+          reason: VersionChangeIssueReason.TYPE_CHANGED,
+        },
+        {
+          propertyName: 'key',
+          displayName: 'Key',
+          reason: VersionChangeIssueReason.TYPE_CHANGED,
+        },
+      ],
+    });
+
+    store.getState().clearVersionChangeMarks(['value']);
+
+    expect(store.getState().versionChangeMarks).toEqual({
+      stepName: 'trigger',
+      issues: [
+        {
+          propertyName: 'key',
+          displayName: 'Key',
+          reason: VersionChangeIssueReason.TYPE_CHANGED,
+        },
+      ],
+    });
+  });
+
+  it('keeps the note of a dynamic field when its inner fields reload', () => {
+    const store = createStore(draftFlow('Marks'));
+    const marks: VersionChangeMarks = {
+      stepName: 'trigger',
+      issues: [
+        {
+          propertyName: 'body',
+          displayName: 'Body',
+          reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+        },
+      ],
+    };
+    store.getState().setVersionChangeMarks(marks);
+
+    store.getState().clearVersionChangeMarks(['body']);
+
+    expect(store.getState().versionChangeMarks).toBe(marks);
+  });
+
+  it('keeps the same marks when no field changed', () => {
+    const store = createStore(draftFlow('Marks'));
+    const marks: VersionChangeMarks = {
+      stepName: 'trigger',
+      issues: [
+        {
+          propertyName: 'value',
+          displayName: 'Value',
+          reason: VersionChangeIssueReason.TYPE_CHANGED,
+        },
+      ],
+    };
+    store.getState().setVersionChangeMarks(marks);
+
+    store.getState().clearVersionChangeMarks([]);
+
+    expect(store.getState().versionChangeMarks).toBe(marks);
   });
 });
 
