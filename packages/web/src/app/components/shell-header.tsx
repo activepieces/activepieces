@@ -1,6 +1,9 @@
+import { isNil } from '@activepieces/core-utils';
+import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { BookOpen, Sparkles } from 'lucide-react';
-import { ReactNode, Suspense, useEffect } from 'react';
+import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { useParams } from 'react-router-dom';
 
 import { Dot } from '@/components/custom/dot';
 import { Shortcut } from '@/components/custom/shortcut';
@@ -24,27 +27,32 @@ import {
   getProjectName,
   projectCollectionUtils,
 } from '@/features/projects';
+import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
-import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
+import { flagsHooks } from '@/hooks/flags-hooks';
 import { RouteHandle } from '@/lib/shell-handle';
-import { cn } from '@/lib/utils';
-
-import { usePageTitle } from './page-title';
 
 export function ShellHeader({ handle }: { handle: RouteHandle }) {
   const chatOn = useChatOn();
+  const { data: showCommunity } = flagsHooks.useFlag<boolean>(
+    ApFlagId.SHOW_COMMUNITY,
+  );
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-3 pl-2 max-md:hidden">
-      <ShellBreadcrumb handle={handle} />
-      <div className="flex shrink-0 items-center gap-1">
-        <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
-        <HeaderLink
-          href={CHANGELOG_URL}
-          icon={<Sparkles />}
-          label={t("What's new")}
-        />
+    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pb-1 pl-2 [view-transition-name:ap-header] max-md:hidden">
+      {handle.shell !== 'builder' && <ShellBreadcrumb handle={handle} />}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {showCommunity && (
+          <>
+            <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
+            <HeaderLink
+              href={CHANGELOG_URL}
+              icon={<Sparkles />}
+              label={t("What's new")}
+            />
+          </>
+        )}
         {chatOn && handle.chat !== 'full' && <AskAiButton />}
       </div>
     </header>
@@ -52,16 +60,15 @@ export function ShellHeader({ handle }: { handle: RouteHandle }) {
 }
 
 function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
-  const page = usePageTitle((s) => s.title);
-  if (handle.chat === 'full') return <Crumbs page={t('Chat')} />;
+  const { projectId } = useParams();
+  const page = handle.crumb?.() ?? null;
   if (handle.shell === 'platform') {
     return <Crumbs root={t('Platform Admin')} page={page} />;
   }
+  if (isNil(projectId)) return <Crumbs page={page} />;
   return (
     <Suspense fallback={null}>
-      <ProjectCrumbs
-        page={handle.shell === 'builder' ? t('Automations') : page}
-      />
+      <ProjectCrumbs page={page} />
     </Suspense>
   );
 }
@@ -87,6 +94,7 @@ function ProjectCrumbs({ page }: { page: string | null }) {
 }
 
 function Crumbs({ root, page }: { root?: ReactNode; page: string | null }) {
+  if (!root && !page) return null;
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
@@ -117,24 +125,30 @@ function HeaderLink({
   icon: ReactNode;
   label: string;
 }) {
-  const narrow = windowSizeHooks.useViewportWidth() < NARROW_WIDTH;
-  const link = (
-    <Button variant="ghost" size="sm" asChild>
-      <a
-        href={href}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={narrow ? label : undefined}
-      >
-        {icon}
-        {!narrow && label}
-      </a>
-    </Button>
-  );
-  if (!narrow) return link;
+  const [tipOpen, setTipOpen] = useState(false);
+  const labelRef = useRef<HTMLSpanElement>(null);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
+    <Tooltip
+      open={tipOpen}
+      onOpenChange={(next) =>
+        setTipOpen(next && labelRef.current?.offsetParent === null)
+      }
+    >
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="sm" asChild>
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+          >
+            {icon}
+            <span ref={labelRef} className="@max-4xl/header:hidden">
+              {label}
+            </span>
+          </a>
+        </Button>
+      </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
   );
@@ -142,7 +156,12 @@ function HeaderLink({
 
 function AskAiButton() {
   const open = useChatPanel((s) => s.open);
-  const waiting = useChatWaiting() && !open;
+  const signal = useChatWaiting();
+  const [seen, setSeen] = useState(false);
+  if (seen !== (signal && (seen || open))) {
+    setSeen(signal && (seen || open));
+  }
+  const waiting = signal && !open;
   useTabTitleMark(waiting);
   return (
     <Tooltip delayDuration={TOOLTIP_DELAY_MS}>
@@ -150,17 +169,15 @@ function AskAiButton() {
         <Button
           variant="outline"
           size="sm"
-          aria-pressed={open}
+          aria-expanded={open}
+          aria-controls={chatLayoutUtils.PANEL_ID}
           aria-label={
             waiting ? t('Ask AI, your chat is waiting for you') : undefined
           }
           aria-keyshortcuts="Meta+J Control+J"
-          data-waiting={waiting || undefined}
+          data-waiting={waiting ? (seen ? 'seen' : 'new') : undefined}
           onClick={() => useChatPanel.getState().setOpen(!open)}
-          className={cn(
-            'ask-ai ml-1 font-medium',
-            waiting && 'ring-3 ring-accent-9/10',
-          )}
+          className="ask-ai ml-1 font-medium"
         >
           <ChatSparkIcon
             strokeWidth={1.75}
@@ -173,14 +190,16 @@ function AskAiButton() {
       <TooltipContent
         side="bottom"
         align="end"
-        className="flex items-center gap-2"
+        className="flex max-w-80 items-center gap-2"
       >
-        {waiting ? <WaitingTip /> : open ? t('Close chat') : t('Open chat')}
+        <span className="truncate">
+          {waiting ? <WaitingTip /> : open ? t('Close chat') : t('Open chat')}
+        </span>
         <Shortcut
           variant="compact"
           shortcutKey="J"
           withCtrl
-          className="rounded-sm bg-gray-1/15 px-1.5 text-gray-1"
+          className="shrink-0 rounded-sm bg-gray-1/15 px-1.5 text-gray-1"
         />
       </TooltipContent>
     </Tooltip>
@@ -221,6 +240,5 @@ function useTabTitleMark(waiting: boolean) {
 
 const DOCS_URL = 'https://activepieces.com/docs';
 const CHANGELOG_URL = 'https://github.com/activepieces/activepieces/releases';
-const NARROW_WIDTH = 1100;
 const TOOLTIP_DELAY_MS = 400;
 const TAB_MARK = '● ';

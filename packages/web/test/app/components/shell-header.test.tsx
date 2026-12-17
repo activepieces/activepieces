@@ -1,0 +1,115 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ShellHeader } from '@/app/components/shell-header';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { RouteHandle, shellHandles } from '@/lib/shell-handle';
+
+const state = vi.hoisted(() => ({ waiting: false }));
+
+vi.mock('i18next', () => ({ t: (key: string) => key }));
+vi.mock('@/hooks/flags-hooks', () => ({
+  flagsHooks: { useFlag: () => ({ data: true }) },
+}));
+vi.mock('@/features/workspace/lib/use-chat-on', () => ({
+  useChatOn: () => true,
+}));
+vi.mock('@/features/workspace/lib/use-chat-waiting', () => ({
+  useChatWaiting: () => state.waiting,
+}));
+vi.mock('@/features/chat/lib/use-conversation-title', () => ({
+  useConversationTitle: () => ({ title: null, loading: false }),
+}));
+vi.mock('@/features/projects', () => ({
+  ApProjectDisplay: ({ title }: { title: string }) => <span>{title}</span>,
+  getProjectName: (project: { displayName: string }) => project.displayName,
+  projectCollectionUtils: {
+    useCurrentProjectOrNull: () => ({
+      project: { displayName: 'Northwind', type: 'TEAM' },
+    }),
+  },
+}));
+
+const runs: RouteHandle = { ...shellHandles.project, crumb: () => 'Runs' };
+const users: RouteHandle = { ...shellHandles.platform, crumb: () => 'Users' };
+const account: RouteHandle = {
+  ...shellHandles.project,
+  crumb: () => 'Account Settings',
+};
+
+describe('ShellHeader', () => {
+  beforeEach(() => {
+    state.waiting = false;
+    document.title = 'Runs | Activepieces';
+    useChatPanel.setState({ open: false });
+  });
+
+  it.each([
+    ['a project page', '/projects/p1/runs', runs, 'Northwind / Runs'],
+    ['an admin page', '/platform/users', users, 'Platform Admin / Users'],
+    [
+      'a page outside a project',
+      '/account-settings',
+      account,
+      'Account Settings',
+    ],
+    ['the chat page', '/chat', shellHandles.chat, 'Chat'],
+  ])('shows the trail on %s', (_, path, handle, trail) => {
+    renderAt(path, handle);
+    const crumbs = within(screen.getByRole('navigation'))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(crumbs.join(' / ')).toBe(trail);
+  });
+
+  it('shows no trail in the builder, which has its own', () => {
+    renderAt('/projects/p1/flows/f1', shellHandles.builder);
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
+  it('opens and closes the chat', () => {
+    renderAt('/projects/p1/runs', runs);
+    const askAi = screen.getByRole('button', { name: 'Ask AI' });
+    fireEvent.click(askAi);
+    expect(useChatPanel.getState().open).toBe(true);
+    expect(screen.getByRole('button', { expanded: true })).toBe(askAi);
+    fireEvent.click(askAi);
+    expect(useChatPanel.getState().open).toBe(false);
+  });
+
+  it('marks the button and the tab while the chat waits, until it opens', () => {
+    state.waiting = true;
+    renderAt('/projects/p1/runs', runs);
+    const askAi = screen.getByRole('button', {
+      name: 'Ask AI, your chat is waiting for you',
+    });
+    expect(askAi.dataset.waiting).toBe('new');
+    expect(document.title).toBe('● Runs | Activepieces');
+
+    act(() => useChatPanel.setState({ open: true }));
+
+    expect(screen.getByRole('button', { name: 'Ask AI' })).toBe(askAi);
+    expect(askAi.dataset.waiting).toBeUndefined();
+    expect(document.title).toBe('Runs | Activepieces');
+
+    act(() => useChatPanel.setState({ open: false }));
+
+    expect(askAi.dataset.waiting).toBe('seen');
+  });
+});
+
+function renderAt(path: string, handle: RouteHandle) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route
+          path="/projects/:projectId/*"
+          element={<ShellHeader handle={handle} />}
+        />
+        <Route path="*" element={<ShellHeader handle={handle} />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}

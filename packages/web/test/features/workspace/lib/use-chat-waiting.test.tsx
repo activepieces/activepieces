@@ -9,6 +9,10 @@ vi.mock('@/features/chat/lib/chat-api', () => ({
   chatApi: { getPendingGate },
 }));
 
+vi.mock('@/features/workspace/lib/use-chat-on', () => ({
+  useChatOn: () => true,
+}));
+
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
 

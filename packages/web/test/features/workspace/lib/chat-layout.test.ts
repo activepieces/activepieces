@@ -63,7 +63,7 @@ describe('chatLayoutUtils.toastPlacementFor', () => {
   it('keeps toasts off the composer of a full-page chat', () => {
     expect(chatLayoutUtils.toastPlacementFor('full')).toEqual({
       position: 'top-center',
-      offset: { top: 80 },
+      offset: { top: 120 },
     });
   });
 });

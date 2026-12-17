@@ -155,7 +155,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                 'relative flex-1 flex flex-col overflow-hidden',
                 !embedded &&
                   (tightInset
-                    ? 'px-1.5 pb-1.5'
+                    ? 'px-1.5 pb-1.5 max-md:pt-1.5'
                     : 'pr-2 pb-3 max-md:pl-2 max-md:pt-2'),
               )}
             >

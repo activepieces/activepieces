@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import React, { Suspense, useMemo } from 'react';
 import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 
@@ -117,6 +118,28 @@ const AI_TAB_PATHS = {
   usage: 'usage',
 };
 const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
+const PLATFORM_CRUMBS: Record<string, (() => string) | undefined> = {
+  projects: () => t('Projects'),
+  users: () => t('Users'),
+  connections: () => t('Connections'),
+  analytics: () => t('Analytics'),
+  pieces: () => t('Pieces'),
+  templates: () => t('Templates'),
+  ai: () => t('AI Center'),
+  sso: () => t('Authentication'),
+  'secret-managers': () => t('Secret Managers'),
+  'audit-log': () => t('Audit Logs'),
+  'api-keys': () => t('API Keys'),
+  embedding: () => t('Embedding'),
+  mcp: () => t('MCP Server'),
+  workers: () => t('Workers'),
+  health: () => t('Health'),
+  triggers: () => t('Triggers'),
+  general: () => t('General'),
+  billing: () => t('Billing & subscription'),
+  usage: () => t('Usage'),
+  configurations: () => t('Configurations'),
+};
 
 export const platformRoutes = [
   {
@@ -677,7 +700,13 @@ export const platformRoutes = [
     '/platform/infrastructure/*',
     '/impact',
   ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
-].map((route) => ({ ...route, handle: shellHandles.platform }));
+].map((route) => ({
+  ...route,
+  handle: {
+    ...shellHandles.platform,
+    crumb: PLATFORM_CRUMBS[route.path.split('/')[2]],
+  },
+}));
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   const page = useAdminPage();

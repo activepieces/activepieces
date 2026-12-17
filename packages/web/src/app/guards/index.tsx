@@ -1,4 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
+import { t } from 'i18next';
 import { lazy, Suspense, useEffect } from 'react';
 import {
   Navigate,
@@ -52,7 +53,7 @@ const AgentsPage = lazyWithRetry(
 const agentRoutes = [
   {
     path: '/agents',
-    handle: shellHandles.project,
+    handle: { ...shellHandles.project, crumb: () => t('Agents') },
     element: (
       <AgentsFlagGuard>
         <RoutePermissionGuard requiredPermissions={[Permission.READ_AGENT]}>
@@ -78,7 +79,7 @@ const AccountSettingsPage = lazyWithRetry(
 const accountRoutes = [
   {
     path: '/account-settings',
-    handle: shellHandles.project,
+    handle: { ...shellHandles.project, crumb: () => t('Account Settings') },
     element: (
       <PageTitle title="Account Settings">
         <Suspense fallback={<RouteLoadingBar />}>

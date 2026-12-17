@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { create } from 'zustand';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
 
@@ -13,8 +12,6 @@ const PageTitle = ({ title, children }: PageTitleProps) => {
 
   useEffect(() => {
     document.title = `${title} | ${websiteBranding.websiteName}`;
-    usePageTitle.setState({ title });
-    return () => usePageTitle.setState({ title: null });
   }, [title, websiteBranding.websiteName]);
 
   return children;
@@ -22,6 +19,4 @@ const PageTitle = ({ title, children }: PageTitleProps) => {
 
 PageTitle.displayName = 'PageTitle';
 
-const usePageTitle = create<{ title: string | null }>(() => ({ title: null }));
-
-export { PageTitle, usePageTitle };
+export { PageTitle };

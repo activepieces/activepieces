@@ -16,8 +16,6 @@ export function MobileSidebarBar() {
   const branding = flagsHooks.useWebsiteBranding();
   const chatOn = useChatOn();
   const fullPage = useChatWidth() === 'full';
-  const chatSheet = useChatSheet();
-  const needsYou = useChatWaiting();
 
   if (!isMobile) {
     return null;
@@ -44,25 +42,29 @@ export function MobileSidebarBar() {
       <span className="truncate text-sm font-medium text-gray-12">
         {branding.websiteName}
       </span>
-      {chatOn && !fullPage && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative ml-auto size-8 rounded-md"
-          aria-label={
-            needsYou ? t('Chat is waiting for your answer') : t('Chat')
-          }
-          onClick={chatSheet.show}
-        >
-          <ChatSparkIcon className="size-4" />
-          {needsYou && (
-            <Dot
-              aria-hidden
-              className="absolute top-1 right-1 border-2 border-gray-2 bg-accent-9"
-            />
-          )}
-        </Button>
-      )}
+      {chatOn && !fullPage && <MobileChatButton />}
     </div>
+  );
+}
+
+function MobileChatButton() {
+  const chatSheet = useChatSheet();
+  const needsYou = useChatWaiting();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="relative ml-auto size-8 rounded-md"
+      aria-label={needsYou ? t('Chat is waiting for your answer') : t('Chat')}
+      onClick={chatSheet.show}
+    >
+      <ChatSparkIcon className="size-4" />
+      {needsYou && (
+        <Dot
+          aria-hidden
+          className="absolute top-1 right-1 border-2 border-gray-2 bg-accent-9"
+        />
+      )}
+    </Button>
   );
 }

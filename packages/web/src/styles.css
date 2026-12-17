@@ -1281,14 +1281,15 @@
   --ask-ai-rest: var(--gray-1);
   --ask-ai-hover: var(--accent-1);
   --ask-ai-fill: var(--ask-ai-rest);
+  --ask-ai-ring: 0 0 0 3px color-mix(in oklab, var(--accent-9) 10%, transparent);
   border: 1.5px solid transparent;
   background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
       padding-box,
     conic-gradient(
         from var(--ask-ai-angle),
         transparent 0 70%,
-        var(--accent-9) 86%,
-        #ec4899 94%,
+        var(--accent-7) 80%,
+        var(--accent-9) 94%,
         transparent 100%
       )
       border-box,
@@ -1297,27 +1298,31 @@
 }
 
 [data-theme='dark'] .ask-ai {
-  --ask-ai-hover: var(--accent-2);
+  --ask-ai-hover: color-mix(in oklab, var(--accent-9) 6%, var(--gray-3));
 }
 
 .ask-ai:hover {
   --ask-ai-fill: var(--ask-ai-hover);
 }
 
-.ask-ai[aria-pressed='true'],
+.ask-ai[aria-expanded='true'],
 .ask-ai[data-waiting] {
-  border: 1px solid var(--accent-9);
+  border-color: var(--accent-9);
   background: var(--ask-ai-fill);
   animation: none;
 }
 
-.ask-ai[aria-pressed='true'] {
+.ask-ai[aria-expanded='true'] {
   --ask-ai-rest: var(--accent-3);
   --ask-ai-hover: var(--accent-4);
   border-color: var(--accent-7);
 }
 
-.ask-ai[data-waiting] {
+.ask-ai[data-waiting]:not(:focus-visible) {
+  box-shadow: var(--ask-ai-ring);
+}
+
+.ask-ai[data-waiting='new'] {
   animation: ask-ai-glow 1.2s ease-out;
 }
 
@@ -1329,10 +1334,15 @@
 
 @keyframes ask-ai-glow {
   from {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent-9) 50%, transparent);
+    box-shadow: var(--ask-ai-ring),
+      0 0 0 0 color-mix(in oklab, var(--accent-9) 50%, transparent);
   }
   45% {
-    box-shadow: 0 0 0 7px color-mix(in oklab, var(--accent-9) 15%, transparent);
+    box-shadow: var(--ask-ai-ring),
+      0 0 0 7px color-mix(in oklab, var(--accent-9) 15%, transparent);
+  }
+  to {
+    box-shadow: var(--ask-ai-ring), 0 0 0 3px transparent;
   }
 }
 
@@ -1350,7 +1360,7 @@
   }
 
   .ask-ai,
-  .ask-ai[data-waiting] {
+  .ask-ai[data-waiting='new'] {
     animation: none;
   }
 }
@@ -1396,9 +1406,11 @@
 ::view-transition-group(ap-chat),
 ::view-transition-group(ap-rail),
 ::view-transition-group(ap-card),
+::view-transition-group(ap-header),
 ::view-transition-image-pair(ap-chat),
 ::view-transition-image-pair(ap-rail),
-::view-transition-image-pair(ap-card) {
+::view-transition-image-pair(ap-card),
+::view-transition-image-pair(ap-header) {
   overflow: clip;
 }
 
@@ -1408,6 +1420,8 @@
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
 ::view-transition-new(ap-card),
+::view-transition-old(ap-header),
+::view-transition-new(ap-header),
 ::view-transition-old(ap-page),
 ::view-transition-new(ap-page) {
   width: auto;
@@ -1429,7 +1443,9 @@
 ::view-transition-old(ap-rail),
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
-::view-transition-new(ap-card) {
+::view-transition-new(ap-card),
+::view-transition-old(ap-header),
+::view-transition-new(ap-header) {
   animation-duration: var(--dur-move);
   animation-timing-function: var(--ease-ap-out);
 }
