@@ -3,13 +3,14 @@ import { EntityManager } from 'typeorm'
 import { sqlNames } from './sql-names'
 import { TABLES_V2_LOCK_TIMEOUT } from './tables-v2-transactions-helper'
 
-async function createDataTable({ manager, tableId }: DataTableParams): Promise<void> {
+async function createDataTable({ manager, tableId, fields }: CreateDataTableParams): Promise<void> {
     const table = sqlNames.dataTable(tableId)
+    const fieldColumns = fields.map((field) => `,\n        ${sqlNames.field(field.id)} ${sqlTypeOf(field.type)}`).join('')
     await manager.query(`CREATE TABLE ${table} (
         "id" varchar(21) NOT NULL PRIMARY KEY,
         "created" timestamptz NOT NULL DEFAULT now(),
         "updated" timestamptz NOT NULL DEFAULT now(),
-        "seq" bigint NOT NULL DEFAULT nextval('table_record_seq')
+        "seq" bigint NOT NULL DEFAULT nextval('table_record_seq')${fieldColumns}
     )`)
     await manager.query(`CREATE UNIQUE INDEX ${sqlNames.dataTableCreatedSeqIndex(tableId)} ON ${table} ("created", "seq")`)
 }
@@ -92,6 +93,10 @@ export const dataTableDdl = {
 type DataTableParams = {
     manager: EntityManager
     tableId: string
+}
+
+type CreateDataTableParams = DataTableParams & {
+    fields: { id: string, type: FieldType }[]
 }
 
 type AddFieldParams = DataTableParams & {
