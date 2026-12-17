@@ -27,6 +27,7 @@ async function nextFlows({ platformId, cursor }: { platformId: string, cursor: s
         .createQueryBuilder('flow')
         .select('flow.id', 'id')
         .addSelect('flow."publishedVersionId"', 'publishedVersionId')
+        .addSelect('flow."projectId"', 'projectId')
         .innerJoin('project', 'project', 'project.id = flow."projectId"')
         .where('project."platformId" = :platformId', { platformId })
         .andWhere('project.deleted IS NULL')
@@ -50,8 +51,10 @@ async function versionsOf({ platformId, flows }: { platformId: string, flows: Fl
         : await platformVersions({ platformId, flowIds }).andWhere('fv.id IN (:...publishedIds)', { publishedIds }).getMany()
     const publishedVersionIds = new Set(flows.flatMap((flow) => flow.publishedVersionId === null ? [] : [flow.publishedVersionId]))
     const versions = await Promise.all([...published, ...latest].map((version) => asLoaded({ version })))
+    const projectOf = new Map(flows.map((flow) => [flow.id, flow.projectId]))
     return versions.map((version) => ({
         flowId: version.flowId,
+        projectId: projectOf.get(version.flowId) ?? null,
         version,
         state: publishedVersionIds.has(version.id) ? 'published' : 'draft',
     }))
@@ -84,6 +87,7 @@ export const flowVersionWalker = { walk, BATCH_SIZE }
 
 export type WalkedFlowVersion = {
     flowId: string
+    projectId: string | null
     version: FlowVersion
     state: WalkedVersionState
 }
@@ -93,4 +97,5 @@ export type WalkedVersionState = 'published' | 'draft'
 type FlowRow = {
     id: string
     publishedVersionId: string | null
+    projectId: string
 }

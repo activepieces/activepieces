@@ -2,6 +2,7 @@ import {
   BreakingChangeEdition,
   BreakingChangeImpact,
   BreakingChangeInstallMethod,
+  BuiltInUpgradeCheckId,
   GetDiagnosticsResponse,
   GetSystemHealthChecksResponse,
   isNil,
@@ -10,10 +11,17 @@ import {
   releaseVersion,
   unique,
   UpgradeInstallMethod,
+  UpgradeFinding,
+  UpgradeFindingLevel,
+  UpgradeNoteStatusRecord,
   UpgradeReport,
   UpgradeReportItem,
+  UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
+import { t } from 'i18next';
+
+import { formatUtils } from '@/lib/format-utils';
 
 function notesForReview({
   report,
@@ -34,6 +42,195 @@ function notesForReview({
         releaseVersion.compare({ a: a.release, b: b.release }) ||
         a.title.localeCompare(b.title),
     );
+}
+
+function reportSections({
+  report,
+  notes,
+}: {
+  report: UpgradeReport;
+  notes: UpgradeReportItem[];
+}): ReportSections {
+  const migrations = report.items
+    .filter((item) => item.noteId.startsWith(BuiltInUpgradeCheckId.MIGRATIONS))
+    .sort((a, b) => releaseVersion.compare({ a: a.release, b: b.release }));
+  const statementTimeout = report.items.find(
+    (item) => item.noteId === BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
+  );
+  const before: BeforeRow[] = [
+    ...notes
+      .filter((note) => note.status === UpgradeReportItemStatus.AFFECTED)
+      .map((item) => ({ kind: BeforeRowKind.NOTE as const, item })),
+    ...(migrations.length > 0
+      ? [{ kind: BeforeRowKind.MIGRATIONS as const, items: migrations }]
+      : []),
+    ...(isNil(statementTimeout)
+      ? []
+      : [
+          {
+            kind: BeforeRowKind.STATEMENT_TIMEOUT as const,
+            item: statementTimeout,
+          },
+        ]),
+  ];
+  return {
+    before: before.sort(
+      (a, b) =>
+        beforeRank({ row: a }) - beforeRank({ row: b }) ||
+        releaseVersion.compare({
+          a: beforeRelease({ row: a }),
+          b: beforeRelease({ row: b }),
+        }),
+    ),
+    review: notes.filter(
+      (note) =>
+        note.status === UpgradeReportItemStatus.REVIEW ||
+        note.status === UpgradeReportItemStatus.ERROR,
+    ),
+    notFound: notes.filter(
+      (note) => note.status === UpgradeReportItemStatus.PASS,
+    ),
+  };
+}
+
+function beforeRowImpact({
+  row,
+}: {
+  row: BeforeRow;
+}): BreakingChangeImpact | undefined {
+  switch (row.kind) {
+    case BeforeRowKind.NOTE:
+      return row.item.impact;
+    case BeforeRowKind.MIGRATIONS:
+      return undefined;
+    case BeforeRowKind.STATEMENT_TIMEOUT:
+      return row.item.status === UpgradeReportItemStatus.PASS
+        ? undefined
+        : row.item.impact ?? BreakingChangeImpact.BLOCKS_UPGRADE;
+  }
+}
+
+function rowNoteStatus({
+  row,
+}: {
+  row: BeforeRow;
+}): UpgradeNoteStatusRecord | undefined {
+  switch (row.kind) {
+    case BeforeRowKind.NOTE:
+    case BeforeRowKind.STATEMENT_TIMEOUT:
+      return row.item.noteStatus;
+    case BeforeRowKind.MIGRATIONS:
+      return row.items.find((item) => !isNil(item.noteStatus))?.noteStatus;
+  }
+}
+
+function isOpenAction({ row }: { row: BeforeRow }): boolean {
+  const handled = !isNil(rowNoteStatus({ row }));
+  const impact = beforeRowImpact({ row });
+  return !handled && !isNil(impact) && ACTION_IMPACTS.includes(impact);
+}
+
+function beforeRank({ row }: { row: BeforeRow }): number {
+  const passed =
+    row.kind === BeforeRowKind.STATEMENT_TIMEOUT &&
+    row.item.status === UpgradeReportItemStatus.PASS;
+  const handled = !isNil(rowNoteStatus({ row }));
+  const group = passed || handled ? 1 : 0;
+  return group * (IMPACT_ORDER.length + 1) + rowRank({ row });
+}
+
+function rowRank({ row }: { row: BeforeRow }): number {
+  if (
+    row.kind === BeforeRowKind.MIGRATIONS &&
+    backupSuggested({ items: row.items })
+  ) {
+    return AFTER_ACTIONS_RANK;
+  }
+  return impactRank({ impact: beforeRowImpact({ row }) });
+}
+
+function backupSuggested({ items }: { items: UpgradeReportItem[] }): boolean {
+  return items.some((item) => item.backupSuggested === true);
+}
+
+function beforeRelease({ row }: { row: BeforeRow }): string {
+  return row.kind === BeforeRowKind.MIGRATIONS
+    ? row.items[0].release
+    : row.item.release;
+}
+
+function subjectSummary({
+  findings,
+}: {
+  findings: UpgradeFinding[];
+}): SubjectSummary {
+  const affected = findings.filter(
+    (finding) => finding.level === UpgradeFindingLevel.AFFECTED,
+  );
+  const countOf = (key: (finding: UpgradeFinding) => string | undefined) =>
+    unique(affected.flatMap((finding) => key(finding) ?? [])).length;
+  const envFindings = affected.filter(
+    (finding) => !isNil(finding.subject.envVar),
+  );
+  return {
+    flows: countOf((finding) => finding.subject.flowId),
+    projects: countOf((finding) =>
+      isNil(finding.subject.flowId) ? finding.subject.projectId : undefined,
+    ),
+    connections: countOf((finding) =>
+      isNil(finding.subject.connectionId) && isNil(finding.subject.flowId)
+        ? finding.subject.pieceName
+        : finding.subject.connectionId,
+    ),
+    envOnApp: envFindings.some((finding) => isNil(finding.subject.workerId)),
+    envOnWorkers: envFindings.some(
+      (finding) => !isNil(finding.subject.workerId),
+    ),
+    settings: unique(
+      affected.flatMap((finding) => finding.subject.setting ?? []),
+    ),
+    findings: affected.length,
+  };
+}
+
+function cannotCheck({
+  findings,
+}: {
+  findings: UpgradeFinding[];
+}): UpgradeFinding[] {
+  return findings.filter(
+    (finding) =>
+      finding.level === UpgradeFindingLevel.UNSUPPORTED &&
+      Object.values(finding.subject).some((value) => !isNil(value)),
+  );
+}
+
+function goingBack({
+  migrations,
+}: {
+  migrations: UpgradeReportItem[];
+}): GoingBack {
+  const breaking = migrations.flatMap(
+    (item) => item.migrations?.breaking ?? [],
+  );
+  return {
+    kind: breaking.length > 0 ? GoingBackKind.RESTORE : GoingBackKind.ROLLBACK,
+    breaking,
+  };
+}
+
+function flowPath({
+  projectId,
+  flowId,
+}: {
+  projectId: string;
+  flowId: string;
+}): string {
+  return `/projects/${projectId}/flows/${flowId}`;
+}
+
+function projectPath({ projectId }: { projectId: string }): string {
+  return `/projects/${projectId}/automations`;
 }
 
 function affectsInstance({
@@ -99,11 +296,34 @@ function releasesInRange({
 }: {
   report: UpgradeReport;
 }): UpgradeReportRelease[] {
+  const runningLine = minorLine({ tag: report.runningTag });
   return report.releases.filter(
     (release) =>
       releaseVersion.compare({ a: release.tag, b: report.target }) <= 0 &&
-      (release.kind !== ReleaseKind.RC || release.tag === report.target),
+      (release.tag === report.target ||
+        (release.kind !== ReleaseKind.RC &&
+          !(
+            release.kind === ReleaseKind.HOTFIX &&
+            minorLine({ tag: release.tag }) === runningLine
+          ))),
   );
+}
+
+function minorLine({ tag }: { tag: string }): string {
+  return tag.split('-')[0].split('.').slice(0, 2).join('.');
+}
+
+function checkedAgo({
+  checkedAt,
+  now = new Date(),
+}: {
+  checkedAt: string;
+  now?: Date;
+}): string {
+  const checked = new Date(checkedAt);
+  return now.getTime() - checked.getTime() < JUST_NOW_MS
+    ? t('just now')
+    : formatUtils.formatDateToAgo(checked);
 }
 
 function isUpToDate({ report }: { report: UpgradeReport }): boolean {
@@ -211,6 +431,7 @@ function githubReleaseUrl({ tag }: { tag: string }): string {
 }
 
 const BUILT_IN_PREFIX = 'built-in/';
+const JUST_NOW_MS = 60_000;
 const UNKNOWN = 'unknown';
 const WHAT_TO_DO_HEADING = /^#{1,6}\s+What you need to do\s*$/i;
 const CODE_FENCE = /^\s*(```|~~~)/;
@@ -224,6 +445,14 @@ const IMPACT_ORDER: BreakingChangeImpact[] = [
   BreakingChangeImpact.BEHAVIOR_CHANGES,
   BreakingChangeImpact.FEATURE_REMOVED,
 ];
+
+const ACTION_IMPACTS: BreakingChangeImpact[] = [
+  BreakingChangeImpact.BLOCKS_UPGRADE,
+  BreakingChangeImpact.FLOWS_FAIL,
+  BreakingChangeImpact.FLOWS_MAY_FAIL,
+];
+
+const AFTER_ACTIONS_RANK = ACTION_IMPACTS.length - 0.5;
 
 const NOTE_METHODS_OF_INSTALL: Record<
   UpgradeInstallMethod,
@@ -246,10 +475,58 @@ export enum FeedProblem {
   UNVERIFIED = 'unverified',
 }
 
+export enum BeforeRowKind {
+  NOTE = 'note',
+  MIGRATIONS = 'migrations',
+  STATEMENT_TIMEOUT = 'statement-timeout',
+}
+
+export enum GoingBackKind {
+  RESTORE = 'restore',
+  ROLLBACK = 'rollback',
+}
+
+export type BeforeRow =
+  | { kind: BeforeRowKind.NOTE; item: UpgradeReportItem }
+  | { kind: BeforeRowKind.MIGRATIONS; items: UpgradeReportItem[] }
+  | { kind: BeforeRowKind.STATEMENT_TIMEOUT; item: UpgradeReportItem };
+
+export type ReportSections = {
+  before: BeforeRow[];
+  review: UpgradeReportItem[];
+  notFound: UpgradeReportItem[];
+};
+
+export type SubjectSummary = {
+  flows: number;
+  projects: number;
+  connections: number;
+  envOnApp: boolean;
+  envOnWorkers: boolean;
+  settings: string[];
+  findings: number;
+};
+
+export type GoingBack = {
+  kind: GoingBackKind;
+  breaking: string[];
+};
+
 export const upgradesUtils = {
   notesForReview,
+  reportSections,
+  beforeRowImpact,
+  isOpenAction,
+  rowNoteStatus,
+  backupSuggested,
+  subjectSummary,
+  cannotCheck,
+  goingBack,
+  flowPath,
+  projectPath,
   whatYouNeedToDo,
   releasesInRange,
+  checkedAgo,
   isUpToDate,
   feedProblem,
   supportText,

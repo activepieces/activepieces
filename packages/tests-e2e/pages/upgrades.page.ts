@@ -42,10 +42,39 @@ export class UpgradesPage extends BasePage {
     return this.page.getByTestId('upgrades-refresh-message');
   }
 
-  async refresh(): Promise<void> {
+  async recheck(): Promise<void> {
     const refreshed = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith('/v1/upgrades/report/refresh'));
-    await this.page.getByTestId('upgrades-refresh').click();
+    await this.page.getByTestId('upgrades-recheck').click();
     expect((await refreshed).status()).toBe(200);
+  }
+
+  beforeYouUpgrade(): Locator {
+    return this.page.getByTestId('upgrades-before');
+  }
+
+  beforeSummary(): Locator {
+    return this.page.getByTestId('upgrades-before-summary');
+  }
+
+  needsReview(): Locator {
+    return this.page.getByTestId('upgrades-needs-review');
+  }
+
+  notFound(): Locator {
+    return this.page.getByTestId('upgrades-not-found');
+  }
+
+  async openNotFound(): Promise<void> {
+    await this.notFound().getByRole('button', { name: /^Checked, not found on this instance/ }).click();
+  }
+
+  migrationsRow(): Locator {
+    return this.page.getByTestId('upgrades-migrations-row');
+  }
+
+  async expandRow(row: Locator, title: string): Promise<void> {
+    await row.getByRole('button', { name: title }).click();
+    await expect(row.getByRole('button', { name: title })).toHaveAttribute('aria-expanded', 'true');
   }
 
   feedBanner(): Locator {
@@ -57,7 +86,7 @@ export class UpgradesPage extends BasePage {
   }
 
   reviewRows(): Locator {
-    return this.page.getByTestId('upgrades-review-row');
+    return this.page.getByTestId('upgrades-report-row');
   }
 
   reviewRow(title: string): Locator {
