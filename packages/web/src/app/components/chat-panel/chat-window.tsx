@@ -530,7 +530,7 @@ function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
         <span
           className={cn(
             'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/handle:opacity-100',
-            CORNER_GLYPH[`${x}-${y}`],
+            CORNER_GLYPH[x][y],
           )}
         />
       )}
@@ -744,11 +744,13 @@ const CARD_RADIUS = 12;
 const LABEL_MIN_GAP = 40;
 const LABEL_TOP_OFFSET = 36;
 const CORNER_GLYPH = {
-  'left-top': 'top-[7px] left-[7px] rounded-tl-[9px] border-t-2 border-l-2',
-  'right-top': 'top-[7px] right-[7px] rounded-tr-[9px] border-t-2 border-r-2',
-  'left-bottom':
-    'bottom-[7px] left-[7px] rounded-bl-[9px] border-b-2 border-l-2',
-  'right-bottom':
-    'right-[7px] bottom-[7px] rounded-br-[9px] border-r-2 border-b-2',
+  left: {
+    top: 'top-[7px] left-[7px] rounded-tl-[9px] border-t-2 border-l-2',
+    bottom: 'bottom-[7px] left-[7px] rounded-bl-[9px] border-b-2 border-l-2',
+  },
+  right: {
+    top: 'top-[7px] right-[7px] rounded-tr-[9px] border-t-2 border-r-2',
+    bottom: 'right-[7px] bottom-[7px] rounded-br-[9px] border-r-2 border-b-2',
+  },
 } as const;
 let pendingCapture: string | null = null;
