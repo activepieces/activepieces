@@ -4,13 +4,12 @@ import {
   AIProviderWithoutSensitiveData,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Brain, Eye, LucideIcon, Search, Wrench } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { MouseEvent, ReactNode, useId, useState } from 'react';
 
 import { adminSurface } from '@/app/components/admin';
 import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { DataTableSelectPopover } from '@/components/custom/data-table/data-table-select-popover';
 import { InputWithIcon } from '@/components/custom/input-with-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,12 +35,7 @@ import { cn } from '@/lib/utils';
 
 import { SelectedOnlyButton } from '../components/selected-only-button';
 
-import {
-  keyModelFilters,
-  ModelCapabilityFilter,
-  ModelSort,
-  ModelTypeTab,
-} from './key-model-filters';
+import { keyModelFilters, ModelSort, ModelTypeTab } from './key-model-filters';
 import { KeyModelSelection, keyModelSelection } from './key-model-selection';
 
 export function KeyModelList({
@@ -59,7 +53,6 @@ export function KeyModelList({
   const switchId = useId();
   const [type, setType] = useState<ModelTypeTab>('all');
   const [search, setSearch] = useState('');
-  const [capabilities, setCapabilities] = useState<ModelCapabilityFilter[]>([]);
   const [sort, setSort] = useState<ModelSort>('newest');
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [shown, setShown] = useState(PAGE_SIZE);
@@ -85,7 +78,6 @@ export function KeyModelList({
     models,
     type,
     search,
-    capabilities,
     sort,
     selectedOnly,
     selectedIds: models.map((model) => model.id).filter(isOn),
@@ -180,16 +172,6 @@ export function KeyModelList({
             }}
             placeholder={t('Search models')}
             className="min-w-48 flex-1"
-          />
-          <DataTableSelectPopover
-            title={t('Capabilities')}
-            selectedValues={new Set(capabilities)}
-            options={capabilityOptions()}
-            className="rounded-md border-solid"
-            handleFilterChange={(values) => {
-              setCapabilities(CAPABILITIES.filter((c) => values.includes(c)));
-              resetPaging();
-            }}
           />
           <SelectedOnlyButton
             pressed={selectedOnly}
@@ -307,8 +289,8 @@ export function KeyModelList({
                   aria-label={model.name}
                 />
                 <ModelName model={model} />
-                <span>
-                  <Badge variant="secondary">{typeLabel(model.type)}</Badge>
+                <span className="text-sm text-gray-11">
+                  {typeLabel(model.type)}
                 </span>
                 <span className="hidden md:block">
                   <ModelCapabilityIcons
@@ -466,35 +448,6 @@ function sortLabel(sort: ModelSort): string {
   }
 }
 
-function capabilityOptions(): {
-  label: string;
-  value: ModelCapabilityFilter;
-  icon: LucideIcon;
-}[] {
-  return CAPABILITIES.map((capability) => ({
-    label: capabilityLabel(capability),
-    value: capability,
-    icon: CAPABILITY_ICONS[capability],
-  }));
-}
-
-function capabilityLabel(capability: ModelCapabilityFilter): string {
-  switch (capability) {
-    case 'toolCalling':
-      return t('Tool calling');
-    case 'reasoning':
-      return t('Reasoning');
-    case 'vision':
-      return t('Vision');
-  }
-}
-
-const CAPABILITY_ICONS: Record<ModelCapabilityFilter, LucideIcon> = {
-  toolCalling: Wrench,
-  reasoning: Brain,
-  vision: Eye,
-};
-
 const PAGE_SIZE = 20;
 
 const EMPTY = '—';
@@ -505,12 +458,6 @@ const ROW_GRID =
 const TYPE_TABS: ModelTypeTab[] = ['all', 'text', 'image', 'embedding'];
 
 const SORTS: ModelSort[] = ['newest', 'cheapest', 'context', 'name'];
-
-const CAPABILITIES: ModelCapabilityFilter[] = [
-  'toolCalling',
-  'reasoning',
-  'vision',
-];
 
 type KeyModelListProps = {
   config: AIProviderWithoutSensitiveData;
