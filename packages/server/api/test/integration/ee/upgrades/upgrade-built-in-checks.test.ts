@@ -13,6 +13,7 @@ import {
     ReleaseKind,
     ReleaseMigrations,
     ReleasePieceMigration,
+    UpgradeNoteStatus,
     UpgradeReport,
     UpgradeReportItemStatus,
 } from '@activepieces/shared'
@@ -196,6 +197,24 @@ describe('Built-in upgrade checks', () => {
         ])
         expect(blocked?.pieceMoves?.groups[0].steps).toEqual([{ flowId: draftOnly, flowName: 'Tickets', projectId: ctx.project.id, stepName: 'step_1', stepDisplayName: 'step_1 step', states: ['draft'] }])
         expect(blocked?.findings[0]).toMatchObject({ impact: BreakingChangeImpact.BLOCKS_UPGRADE, detail: '1 step in 1 flow move from Jira Cloud 1.1.0 to 1.2.0, which is not in this instance\'s piece catalogue, so run piece sync before upgrading' })
+    })
+
+    it('marks the piece migrations item done, keeps it through a re-check, and reopens it when another piece move matches', async () => {
+        const ctx = await createTestContext(app!)
+        await saveFlow({ projectId: ctx.project.id, name: 'Invoices', draft: pieceTrigger({ piece: DRIVE, version: '0.7.9' }) })
+        await saveFlow({ projectId: ctx.project.id, name: 'Tickets', draft: pieceTrigger({ piece: JIRA, version: '1.1.0' }) })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
+        await reportFor({ ctx, target: tagAt(1) })
+
+        const marked = await ctx.post(`/v1/upgrades/notes/${encodeURIComponent('built-in/piece-migrations')}/status`, { status: UpgradeNoteStatus.DONE })
+
+        expect(marked?.statusCode).toBe(StatusCodes.OK)
+        expect(marked?.json()).toMatchObject({ noteId: 'built-in/piece-migrations', status: UpgradeNoteStatus.DONE, matchCountAtChange: 1 })
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus?.status).toBe(UpgradeNoteStatus.DONE)
+
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }, { piece: JIRA, from: '1.1.0', to: '1.2.0' }] })]
+
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus).toBeUndefined()
     })
 
     it('passes when the moves in range match no step, and adds no item when no release in range moves a piece', async () => {

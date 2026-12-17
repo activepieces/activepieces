@@ -251,6 +251,18 @@ describe('piece migrations in Before you upgrade', () => {
     expect(upgradesUtils.isOpenAction({ row: passed })).toBe(false);
   });
 
+  it('treats a marked piece migrations item as handled, not an action', () => {
+    const blocking = pieceMigrations({ groups: [group({ piece: SHEETS, targetInCatalogue: false })] });
+    const marked = {
+      ...blocking,
+      noteStatus: { noteId: blocking.noteId, status: UpgradeNoteStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' },
+    };
+    const row: BeforeRow = { kind: BeforeRowKind.PIECE_MIGRATIONS, item: marked };
+
+    expect(upgradesUtils.rowNoteStatus({ row })?.status).toBe(UpgradeNoteStatus.DONE);
+    expect(upgradesUtils.isOpenAction({ row })).toBe(false);
+  });
+
   it('summarises steps, flows and pieces, and counts the targets missing from the catalogue', () => {
     const moves = pieceMigrations({ groups: [group({ piece: SHEETS, targetInCatalogue: false }), group({ piece: SHEETS, from: '0.21.3' }), group({ piece: DRIVE })] }).pieceMoves;
 
