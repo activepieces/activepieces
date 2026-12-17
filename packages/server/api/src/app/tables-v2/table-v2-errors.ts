@@ -17,6 +17,20 @@ function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unkn
     }
 }
 
+function toRecordsError(error: unknown): unknown {
+    switch (postgresCodeOf(error)) {
+        case LOCK_NOT_AVAILABLE:
+            return tableBusy()
+        case QUERY_CANCELED:
+            return new ActivepiecesError({
+                code: ErrorCode.TABLES_QUERY_TIMEOUT,
+                params: { message: 'This request took longer than the Tables time limit. Ask for fewer records, or try again.' },
+            })
+        default:
+            return error
+    }
+}
+
 function isLockNotAvailable(error: unknown): boolean {
     return postgresCodeOf(error) === LOCK_NOT_AVAILABLE
 }
@@ -39,6 +53,13 @@ function tableBusy(): ActivepiecesError {
     })
 }
 
+function tableNotFound(externalId: string): ActivepiecesError {
+    return new ActivepiecesError({
+        code: ErrorCode.ENTITY_NOT_FOUND,
+        params: { entityType: 'table', entityId: externalId },
+    })
+}
+
 function conflict(message: string): ActivepiecesError {
     return new ActivepiecesError({
         code: ErrorCode.VALIDATION,
@@ -49,10 +70,13 @@ function conflict(message: string): ActivepiecesError {
 const LOCK_NOT_AVAILABLE = '55P03'
 const TOO_MANY_COLUMNS = '54011'
 const UNIQUE_VIOLATION = '23505'
+const QUERY_CANCELED = '57014'
 
 export const tableV2Errors = {
     toTableV2Error,
+    toRecordsError,
     isLockNotAvailable,
+    tableNotFound,
 }
 
 type ToTableV2ErrorParams = {
