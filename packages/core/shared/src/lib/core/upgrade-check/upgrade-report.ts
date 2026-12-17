@@ -30,6 +30,11 @@ export enum BuiltInUpgradeCheckId {
     STATEMENT_TIMEOUT = 'built-in/statement-timeout',
 }
 
+export const upgradeBuiltInNoteId = {
+    databaseChanges: ({ target }: { target: string }): string => `${BuiltInUpgradeCheckId.MIGRATIONS}/target/${target}`,
+    isMigrations: ({ noteId }: { noteId: string }): boolean => noteId.startsWith(`${BuiltInUpgradeCheckId.MIGRATIONS}/`),
+}
+
 export const UpgradeReportItem = z.object({
     noteId: z.string(),
     release: z.string(),

@@ -5,10 +5,12 @@ import {
     ReleaseKind,
     ReleaseNote,
     releaseVersion,
+    upgradeBuiltInNoteId,
     UpgradeCheckResult,
     UpgradeCheckStatus,
     UpgradeFeedFreshness,
     UpgradeFindingLevel,
+    UpgradeNoteStatusRecord,
     UpgradeReport,
     UpgradeReportItem,
     UpgradeReportItemStatus,
@@ -37,6 +39,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             runChecks: ({ previous }) => runChecks({ platformId, runningTag, entries: feed.entries, previous, log }),
         })
         const statuses = new Map((await upgradeNoteStatusService(log).list({ platformId })).map((status) => [status.noteId, status]))
+        const databaseChanges = statuses.get(upgradeBuiltInNoteId.databaseChanges({ target }))
         const stored = new Map(run.results.notes.map((item) => [noteKey({ note: { id: item.noteId, release: item.release } }), item]))
         const notes = notesOf({ entries: entriesBetween({ entries: feed.entries, running: runningTag, target }) })
         const items = [
@@ -45,7 +48,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
                 return isNil(item) ? [] : [{ ...item, ...itemBase({ note }) }]
             }),
             ...builtInsFor({ results: run.results, target }),
-        ].map((item) => statuses.has(item.noteId) ? { ...item, noteStatus: statuses.get(item.noteId) } : item)
+        ].map((item) => withStatus({ item, status: statuses.get(item.noteId) ?? (upgradeBuiltInNoteId.isMigrations({ noteId: item.noteId }) ? databaseChanges : undefined) }))
         return { runningTag, target, checkedAt: dayjs(run.checkedAt).toISOString(), installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
 })
@@ -94,6 +97,10 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
 
 function keepPrevious({ items, previous }: { items: UpgradeReportItem[], previous: UpgradeReportItem[] | undefined }): UpgradeReportItem[] {
     return items.map((item) => item.status !== UpgradeReportItemStatus.ERROR ? item : previous?.find((kept) => kept.noteId === item.noteId && kept.release === item.release && kept.status !== UpgradeReportItemStatus.ERROR) ?? item)
+}
+
+function withStatus({ item, status }: { item: UpgradeReportItem, status: UpgradeNoteStatusRecord | undefined }): UpgradeReportItem {
+    return isNil(status) ? item : { ...item, noteStatus: status }
 }
 
 function noteKey({ note }: { note: { id: string, release: string } }): string {

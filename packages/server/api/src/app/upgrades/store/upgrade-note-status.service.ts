@@ -1,5 +1,5 @@
 import { ActivepiecesError, apId, ErrorCode, isNil } from '@activepieces/core-utils'
-import { BuiltInUpgradeCheckId, ReleaseFeedEntry, releaseVersion, UpgradeFindingLevel, UpgradeNoteStatus, UpgradeNoteStatusRecord } from '@activepieces/shared'
+import { BuiltInUpgradeCheckId, ReleaseFeedEntry, releaseVersion, upgradeBuiltInNoteId, UpgradeFindingLevel, UpgradeNoteStatus, UpgradeNoteStatusRecord, UpgradeReportItem } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
@@ -60,15 +60,20 @@ async function setLocked({ platformId, noteId, status, note, userId, ip, log }: 
 
 function matchCountsOf({ results }: { results: UpgradeCheckRunResults }): Map<string, number> {
     const items = [...results.notes, ...results.builtIns.flatMap((builtIn) => builtIn.items)]
-    return items.reduce((counts, item) => {
-        const matches = item.findings.filter((finding) => finding.level === UpgradeFindingLevel.AFFECTED).length
-        return counts.set(item.noteId, Math.max(counts.get(item.noteId) ?? 0, matches))
-    }, new Map<string, number>())
+    const counts = items.reduce((all, item) => all.set(item.noteId, Math.max(all.get(item.noteId) ?? 0, matchesOf({ item }))), new Map<string, number>())
+    return results.builtIns.reduce((all, builtIn) => {
+        const migrations = builtIn.items.filter((item) => upgradeBuiltInNoteId.isMigrations({ noteId: item.noteId }))
+        return migrations.length === 0 ? all : all.set(upgradeBuiltInNoteId.databaseChanges({ target: builtIn.target }), migrations.reduce((total, item) => total + matchesOf({ item }), 0))
+    }, counts)
+}
+
+function matchesOf({ item }: { item: UpgradeReportItem }): number {
+    return item.findings.filter((finding) => finding.level === UpgradeFindingLevel.AFFECTED).length
 }
 
 function passedNoteIds({ runningTag, entries }: { runningTag: string, entries: ReleaseFeedEntry[] }): Set<string> {
     const passed = entries.filter((entry) => releaseVersion.compare({ a: entry.tag, b: runningTag }) <= 0)
-    return new Set(passed.flatMap((entry) => [...entry.notes.map((note) => note.id), `${BuiltInUpgradeCheckId.MIGRATIONS}/${entry.tag}`]))
+    return new Set(passed.flatMap((entry) => [...entry.notes.map((note) => note.id), `${BuiltInUpgradeCheckId.MIGRATIONS}/${entry.tag}`, upgradeBuiltInNoteId.databaseChanges({ target: entry.tag })]))
 }
 
 function toRecord({ row }: { row: UpgradeNoteStatusSchema }): UpgradeNoteStatusRecord {
