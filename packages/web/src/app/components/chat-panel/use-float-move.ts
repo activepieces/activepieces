@@ -1,10 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import {
   ChatWidth,
   FloatBounds,
+  FloatCorner,
   FloatRect,
+  MOTION,
   chatLayoutUtils,
 } from '@/features/workspace/lib/chat-layout';
 import {
@@ -48,79 +50,53 @@ function useFloatMove({
   canFloat: boolean;
 }) {
   const [drag, setDrag] = useState<FloatDrag | null>(null);
-  const [settle, setSettle] = useState<FloatSettle | null>(null);
+  const [settling, setSettling] = useState(false);
+  const [collapsing, setCollapsing] = useState(false);
   const session = useRef<FloatSession | null>(null);
   const frame = useRef(0);
+  const settleTimer = useRef(0);
 
-  const stop = () => {
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      clearTimeout(settleTimer.current);
+      teardown(session.current);
+      session.current = null;
+    },
+    [],
+  );
+
+  const end = () => {
     const current = session.current;
     session.current = null;
     cancelAnimationFrame(frame.current);
     frame.current = 0;
-    current?.cleanup();
-    delete document.documentElement.dataset.chatDrag;
+    teardown(current);
     return current;
   };
 
+  const settle = ({ spacer }: { spacer: boolean }) => {
+    clearTimeout(settleTimer.current);
+    setSettling(true);
+    setCollapsing(spacer);
+    settleTimer.current = window.setTimeout(() => {
+      setSettling(false);
+      setCollapsing(false);
+    }, MOTION.move * 1000);
+  };
+
   const cancel = () => {
-    const current = stop();
-    if (!current?.active) {
-      setDrag(null);
-      return;
+    const current = end();
+    const panel = panelRef.current;
+    if (current && panel?.hasPointerCapture(current.pointerId)) {
+      panel.releasePointerCapture(current.pointerId);
     }
-    if (current.kind === 'move' && !current.floating) {
+    if (current?.active && current.kind === 'move' && !current.floating) {
       layoutMove.run({ waitForRoute: false, update: () => setDrag(null) });
       return;
     }
-    setSettle('cancel');
+    if (current?.active) settle({ spacer: false });
     setDrag(null);
-  };
-
-  const begin = (event: React.PointerEvent<HTMLElement>) => {
-    const panel = panelRef.current;
-    const card = panel?.parentElement;
-    const kind = dragKindOf(event.target);
-    if (!panel || !card || !kind || session.current) return;
-    if (!event.isPrimary || event.button !== 0) return;
-    const docked = chatWidth === 'left' || chatWidth === 'right';
-    if (!canFloat || (!docked && chatWidth !== 'floating')) return;
-    if (!isGrip(event.target)) event.preventDefault();
-    panel.setPointerCapture(event.pointerId);
-    const box = cardBox(card);
-    const own = panel.getBoundingClientRect();
-    const release = () => {
-      cancel();
-      if (panel.hasPointerCapture(event.pointerId)) {
-        panel.releasePointerCapture(event.pointerId);
-      }
-    };
-    session.current = {
-      pointerId: event.pointerId,
-      threshold: !docked
-        ? event.pointerType === 'mouse'
-          ? MOUSE_THRESHOLD
-          : TOUCH_THRESHOLD
-        : UNDOCK_DISTANCE,
-      kind,
-      floating: !docked,
-      active: kind !== 'move',
-      armed: !docked,
-      start: { x: event.clientX, y: event.clientY },
-      box,
-      from: {
-        x: own.left - box.left,
-        y: own.top - box.top,
-        w: own.width,
-        h: own.height,
-      },
-      rect: null,
-      side: null,
-      cleanup: listenForCancel(release),
-    };
-    setSettle(null);
-    if (kind !== 'move') {
-      document.documentElement.dataset.chatDrag = kind.cursor;
-    }
   };
 
   const advance = (event: React.PointerEvent<HTMLElement>) => {
@@ -133,49 +109,99 @@ function useFloatMove({
     if (!current.active && moved < current.threshold) return null;
     if (!current.active) {
       current.active = true;
-      document.documentElement.dataset.chatDrag = 'grabbing';
+      holdCursor('grabbing');
     }
-    const next =
+    const at = { session: current, x: event.clientX, y: event.clientY };
+    Object.assign(
+      current,
       current.kind === 'move'
-        ? moveTo({ session: current, x: event.clientX, y: event.clientY })
-        : resizeTo({
-            session: current,
-            edges: current.kind,
-            x: event.clientX,
-            y: event.clientY,
-          });
-    current.rect = next.rect;
-    current.side = next.side;
+        ? moveTo(at)
+        : resizeTo({ ...at, handle: current.kind }),
+    );
     return current;
-  };
-
-  const show = (current: FloatSession) => {
-    if (!current.rect) return;
-    setDrag({
-      rect: current.rect,
-      side: current.side,
-      undocking: !current.floating,
-      kind: current.kind === 'move' ? 'move' : 'resize',
-    });
   };
 
   return {
     drag,
-    settle,
-    endSettle: () => setSettle(null),
-    onPointerDown: begin,
+    settling,
+    collapsing,
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
+      const panel = panelRef.current;
+      const card = panel?.parentElement;
+      const kind = dragKindOf(event.target);
+      const docked = chatWidth === 'left' || chatWidth === 'right';
+      if (!panel || !card || !kind || session.current || !canFloat) return;
+      if (!event.isPrimary || event.button !== 0) return;
+      if (!docked && chatWidth !== 'floating') return;
+      if (!isGrip(event.target)) event.preventDefault();
+      panel.setPointerCapture(event.pointerId);
+      const cardRect = card.getBoundingClientRect();
+      const own = panel.getBoundingClientRect();
+      const box = {
+        left: cardRect.left + card.clientLeft,
+        top: cardRect.top + card.clientTop,
+        width: card.clientWidth,
+        height: card.clientHeight,
+      };
+      const { floatAnchor, floatSize } = useChatPanel.getState();
+      const size = docked
+        ? chatLayoutUtils.floatRectFor({
+            anchor: null,
+            size: floatSize,
+            bounds: box,
+          })
+        : { w: own.width, h: own.height };
+      session.current = {
+        pointerId: event.pointerId,
+        threshold: docked
+          ? UNDOCK_DISTANCE
+          : event.pointerType === 'mouse'
+          ? MOUSE_THRESHOLD
+          : TOUCH_THRESHOLD,
+        kind,
+        floating: !docked,
+        active: kind !== 'move',
+        armed: !docked,
+        start: { x: event.clientX, y: event.clientY },
+        box,
+        from: {
+          x: own.left - box.left,
+          y: own.top - box.top,
+          w: own.width,
+          h: own.height,
+        },
+        size: { w: size.w, h: size.h },
+        keep: floatAnchor?.corner ?? 'bottom-right',
+        rect: null,
+        side: null,
+        cleanup: listenForCancel(cancel),
+      };
+      clearTimeout(settleTimer.current);
+      setSettling(false);
+      if (kind !== 'move') holdCursor(handleCursor(kind));
+    },
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
       const current = advance(event);
       if (!current || frame.current) return;
       frame.current = requestAnimationFrame(() => {
         frame.current = 0;
-        flushSync(() => show(current));
+        if (!current.rect) return;
+        const rect = current.rect;
+        flushSync(() =>
+          setDrag({
+            rect,
+            side: current.side,
+            undocking: !current.floating,
+            kind: current.kind === 'move' ? 'move' : 'resize',
+            box: current.box,
+          }),
+        );
       });
     },
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
       if (event.pointerId !== session.current?.pointerId) return;
       advance(event);
-      const done = stop();
+      const done = end();
       if (!done?.active || !done.rect) {
         setDrag(null);
         return;
@@ -194,14 +220,14 @@ function useFloatMove({
       }
       const rect =
         done.kind === 'move'
-          ? chatLayoutUtils.magnetize({ rect: done.rect, bounds: done.box })
+          ? magnetize({ rect: done.rect, bounds: done.box })
           : done.rect;
-      if (!sameRect(rect, done.rect)) setSettle('magnet');
+      settle({ spacer: !done.floating });
       panel.placeFloat({
         anchor: chatLayoutUtils.anchorFor({
           rect,
           bounds: done.box,
-          corner: done.kind === 'move' ? undefined : panel.floatAnchor?.corner,
+          corner: done.kind === 'move' ? undefined : done.keep,
         }),
         size: { w: rect.w, h: rect.h },
       });
@@ -221,24 +247,13 @@ function moveTo({
   session: FloatSession;
   x: number;
   y: number;
-}): { rect: FloatRect; side: ChatPanelSide | null } {
-  const { box, from, start } = session;
-  const size = session.floating
-    ? from
-    : chatLayoutUtils.floatRectFor({
-        anchor: null,
-        size: useChatPanel.getState().floatSize,
-        bounds: box,
-      });
-  const startX = start.x - box.left;
-  const grabX = session.floating
-    ? startX - from.x
-    : Math.min(startX - from.x, size.w - GRAB_MARGIN);
-  const grabY = start.y - box.top - from.y;
+}): FloatStep {
+  const { box, from, start, size } = session;
+  const grabX = start.x - box.left - from.x;
   const px = x - box.left;
   const raw = {
-    x: px - grabX,
-    y: y - box.top - grabY,
+    x: px - (session.floating ? grabX : Math.min(grabX, size.w - GRAB_MARGIN)),
+    y: y - start.y + from.y,
     w: size.w,
     h: size.h,
   };
@@ -249,19 +264,11 @@ function moveTo({
     right: Math.max(raw.x + rect.w - (box.width - inset), 0),
   };
   const distance = { left: px, right: box.width - px };
-  if (!session.armed) {
-    session.armed =
-      overshoot.left === 0 &&
+  const armed =
+    session.armed ||
+    (overshoot.left === 0 &&
       overshoot.right === 0 &&
-      Math.min(distance.left, distance.right) > ARM_DISTANCE;
-  }
-  const side = session.armed
-    ? chatLayoutUtils.dockIntent({
-        current: session.side,
-        overshoot,
-        distance,
-      })
-    : null;
+      Math.min(distance.left, distance.right) > UNDOCK_DISTANCE);
   const band = (over: number) =>
     chatLayoutUtils.prefersReducedMotion()
       ? 0
@@ -271,62 +278,81 @@ function moveTo({
       ...rect,
       x: Math.round(rect.x - band(overshoot.left) + band(overshoot.right)),
     },
-    side,
+    side: armed
+      ? dockIntent({ current: session.side, overshoot, distance })
+      : null,
+    armed,
   };
 }
 
 function resizeTo({
   session,
-  edges,
+  handle,
   x,
   y,
 }: {
   session: FloatSession;
-  edges: ResizeEdges;
+  handle: ResizeHandle;
   x: number;
   y: number;
-}): { rect: FloatRect; side: null } {
-  const { box, from, start } = session;
-  const inset = chatLayoutUtils.FLOAT_INSET;
-  const minW = chatLayoutUtils.FLOAT_MIN_WIDTH;
-  const maxW = chatLayoutUtils.FLOAT_MAX_WIDTH;
-  const minH = chatLayoutUtils.FLOAT_MIN_HEIGHT;
-  const dx = x - start.x;
-  const dy = y - start.y;
-  let left = from.x;
-  let right = from.x + from.w;
-  let top = from.y;
-  let bottom = from.y + from.h;
-  if (edges.x === 'left') {
-    left = between({
-      value: left + dx,
-      min: Math.max(right - maxW, inset),
-      max: right - minW,
-    });
-  }
-  if (edges.x === 'right') {
-    right = between({
-      value: right + dx,
-      min: left + minW,
-      max: Math.min(left + maxW, box.width - inset),
-    });
-  }
-  if (edges.y === 'top') {
-    top = between({ value: top + dy, min: inset, max: bottom - minH });
-  }
-  if (edges.y === 'bottom') {
-    bottom = between({
-      value: bottom + dy,
-      min: top + minH,
-      max: box.height - inset,
-    });
-  }
+}): FloatStep {
+  const { from, start } = session;
+  const dx = handle.x === null ? 0 : x - start.x;
+  const dy = handle.y === null ? 0 : y - start.y;
+  const left = handle.x === 'left';
+  const top = handle.y === 'top';
   return {
     rect: chatLayoutUtils.clampFloatRect({
-      rect: { x: left, y: top, w: right - left, h: bottom - top },
-      bounds: box,
+      rect: {
+        x: from.x + (left ? dx : 0),
+        y: from.y + (top ? dy : 0),
+        w: from.w + (left ? -dx : dx),
+        h: from.h + (top ? -dy : dy),
+      },
+      bounds: session.box,
+      keep: session.keep,
     }),
     side: null,
+    armed: session.armed,
+  };
+}
+
+function dockIntent({
+  current,
+  overshoot,
+  distance,
+}: {
+  current: ChatPanelSide | null;
+  overshoot: Record<ChatPanelSide, number>;
+  distance: Record<ChatPanelSide, number>;
+}): ChatPanelSide | null {
+  const keeps = (side: ChatPanelSide) =>
+    overshoot[side] >= DOCK_KEEP_OVERSHOOT ||
+    distance[side] <= DOCK_KEEP_DISTANCE;
+  const shows = (side: ChatPanelSide) =>
+    overshoot[side] >= DOCK_SHOW_OVERSHOOT ||
+    distance[side] <= DOCK_SHOW_DISTANCE;
+  if (current && keeps(current)) return current;
+  return chatLayoutUtils.DOCK_SIDES.find(shows) ?? null;
+}
+
+function magnetize({
+  rect,
+  bounds,
+}: {
+  rect: FloatRect;
+  bounds: FloatBounds;
+}): FloatRect {
+  const inset = chatLayoutUtils.FLOAT_INSET;
+  const snap = ({ value, max }: { value: number; max: number }) => {
+    if (value - inset < MAGNET_DISTANCE) return inset;
+    if (max - value < MAGNET_DISTANCE) return max;
+    return value;
+  };
+  return {
+    ...rect,
+    x: snap({ value: rect.x, max: bounds.width - inset - rect.w }),
+    y: snap({ value: rect.y, max: bounds.height - inset - rect.h }),
   };
 }
 
@@ -336,21 +362,16 @@ function moveByKey(
     'key' | 'altKey' | 'shiftKey' | 'preventDefault'
   >,
 ): void {
-  const side = ARROW_SIDES[event.key];
-  if (event.altKey && side) {
+  const panel = useChatPanel.getState();
+  if (event.altKey) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const panel = useChatPanel.getState();
-    if (!chatLayoutUtils.dockedNow(panel) || panel.mode !== side) {
-      panel.dock(side);
-    }
+    panel.dock(event.key === 'ArrowLeft' ? 'left' : 'right');
     return;
   }
   const step = ARROW_STEPS[event.key];
-  const panel = useChatPanel.getState();
   const card = document.getElementById(chatLayoutUtils.PANEL_ID)?.parentElement;
-  if (!step || !card || event.altKey || chatLayoutUtils.dockedNow(panel)) {
-    return;
-  }
+  if (!step || !card || chatLayoutUtils.isDocked(panel)) return;
   event.preventDefault();
   const bounds = { width: card.clientWidth, height: card.clientHeight };
   const rect = chatLayoutUtils.floatRectFor({
@@ -369,31 +390,35 @@ function moveByKey(
   });
 }
 
-function resizeHandlesFor(
-  corner: (typeof chatLayoutUtils.FLOAT_CORNERS)[number],
-): ResizeHandle[] {
-  const x = corner.endsWith('left') ? 'right' : 'left';
+function resizeHandlesFor(corner: FloatCorner): ResizeHandle[] {
+  const x = chatLayoutUtils.cornerIsLeft(corner) ? 'right' : 'left';
   const y = corner.startsWith('top') ? 'bottom' : 'top';
-  const diagonal = (x === 'left') === (y === 'top') ? 'nwse' : 'nesw';
   return [
-    { x, y, cursor: diagonal },
-    { x, y: null, cursor: 'ew' },
-    { x: null, y, cursor: 'ns' },
+    { x, y },
+    { x, y: null },
+    { x: null, y },
   ];
+}
+
+function handleCursor({ x, y }: ResizeHandle): string {
+  if (x && y) {
+    return (x === 'left') === (y === 'top') ? 'nwse-resize' : 'nesw-resize';
+  }
+  return x ? 'ew-resize' : 'ns-resize';
 }
 
 function dragKindOf(target: EventTarget): FloatSession['kind'] | null {
   if (!(target instanceof Element)) return null;
   const handle = target.closest<HTMLElement>('[data-float-resize]');
   if (handle) {
-    const edges = RESIZE_HANDLES.find(
-      (h) => resizeHandleKey(h) === handle.dataset.floatResize,
-    );
-    return edges ?? null;
+    const { x, y } = handle.dataset;
+    return {
+      x: x === 'left' || x === 'right' ? x : null,
+      y: y === 'top' || y === 'bottom' ? y : null,
+    };
   }
   if (!target.closest('[data-chat-header]')) return null;
-  if (isGrip(target)) return 'move';
-  return target.closest(NOT_DRAGGABLE) === null ? 'move' : null;
+  return isGrip(target) || !target.closest(NOT_DRAGGABLE) ? 'move' : null;
 }
 
 function isGrip(target: EventTarget): boolean {
@@ -402,54 +427,37 @@ function isGrip(target: EventTarget): boolean {
   );
 }
 
-function resizeHandleKey(handle: ResizeEdges): string {
-  return `${handle.y ?? ''}${handle.x ?? ''}`;
+function holdCursor(cursor: string): void {
+  const root = document.documentElement;
+  root.dataset.chatDrag = '';
+  root.style.cursor = cursor;
 }
 
-function listenForCancel(release: () => void): () => void {
+function teardown(current: FloatSession | null): void {
+  current?.cleanup();
+  const root = document.documentElement;
+  delete root.dataset.chatDrag;
+  root.style.removeProperty('cursor');
+}
+
+function listenForCancel(cancel: () => void): () => void {
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    release();
+    cancel();
   };
   const onHidden = () => {
-    if (document.visibilityState === 'hidden') release();
+    if (document.visibilityState === 'hidden') cancel();
   };
   window.addEventListener('keydown', onKey, true);
-  window.addEventListener('blur', release);
+  window.addEventListener('blur', cancel);
   document.addEventListener('visibilitychange', onHidden);
   return () => {
     window.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('blur', release);
+    window.removeEventListener('blur', cancel);
     document.removeEventListener('visibilitychange', onHidden);
   };
-}
-
-function cardBox(card: HTMLElement): FloatBox {
-  const rect = card.getBoundingClientRect();
-  return {
-    left: rect.left + card.clientLeft,
-    top: rect.top + card.clientTop,
-    width: card.clientWidth,
-    height: card.clientHeight,
-  };
-}
-
-function between({
-  value,
-  min,
-  max,
-}: {
-  value: number;
-  min: number;
-  max: number;
-}): number {
-  return Math.max(Math.min(value, max), min);
-}
-
-function sameRect(a: FloatRect, b: FloatRect): boolean {
-  return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
 const NOT_DRAGGABLE =
@@ -457,31 +465,29 @@ const NOT_DRAGGABLE =
 const MOUSE_THRESHOLD = 4;
 const TOUCH_THRESHOLD = 8;
 const UNDOCK_DISTANCE = 24;
-const ARM_DISTANCE = 24;
 const GRAB_MARGIN = 48;
 const RUBBER_FACTOR = 0.15;
 const RUBBER_MAX = 6;
+const MAGNET_DISTANCE = 24;
+const DOCK_SHOW_OVERSHOOT = 32;
+const DOCK_KEEP_OVERSHOOT = 12;
+const DOCK_SHOW_DISTANCE = 24;
+const DOCK_KEEP_DISTANCE = 48;
 const KEY_STEP = 16;
 const KEY_STEP_LARGE = 64;
-const ARROW_SIDES: Record<string, ChatPanelSide | undefined> = {
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-};
 const ARROW_STEPS: Record<string, { x: number; y: number } | undefined> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-const RESIZE_HANDLES: ResizeHandle[] =
-  chatLayoutUtils.FLOAT_CORNERS.flatMap(resizeHandlesFor);
 
 export const floatMove = {
   useFloatMove,
   useFloatBounds,
   moveByKey,
   resizeHandlesFor,
-  resizeHandleKey,
+  handleCursor,
 };
 
 export type FloatDrag = {
@@ -489,14 +495,14 @@ export type FloatDrag = {
   side: ChatPanelSide | null;
   undocking: boolean;
   kind: 'move' | 'resize';
+  box: FloatBox;
 };
-type FloatSettle = 'magnet' | 'cancel';
-type ResizeEdges = {
+type FloatBox = FloatBounds & { left: number; top: number };
+type ResizeHandle = {
   x: 'left' | 'right' | null;
   y: 'top' | 'bottom' | null;
 };
-type ResizeHandle = ResizeEdges & { cursor: 'nwse' | 'nesw' | 'ew' | 'ns' };
-type FloatBox = FloatBounds & { left: number; top: number };
+type FloatStep = Pick<FloatSession, 'rect' | 'side' | 'armed'>;
 type FloatSession = {
   pointerId: number;
   threshold: number;
@@ -507,6 +513,8 @@ type FloatSession = {
   start: { x: number; y: number };
   box: FloatBox;
   from: FloatRect;
+  size: { w: number; h: number };
+  keep: FloatCorner;
   rect: FloatRect | null;
   side: ChatPanelSide | null;
   cleanup: () => void;

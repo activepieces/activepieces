@@ -33,7 +33,7 @@ function readFoldedForChat(): boolean {
   if (!chat.open) return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
   return saved === null
-    ? desktop() && chatLayoutUtils.dockedNow(chat)
+    ? desktop() && chatLayoutUtils.isDocked(chat)
     : saved === 'true';
 }
 
@@ -127,10 +127,9 @@ function foldForDock() {
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  const docked = chatLayoutUtils.dockedNow(chat);
   if (
-    docked &&
-    (!chatLayoutUtils.dockedNow(prev) || chat.docks !== prev.docks)
+    chatLayoutUtils.isDocked(chat) &&
+    (!chatLayoutUtils.isDocked(prev) || chat.docks !== prev.docks)
   ) {
     foldForDock();
   } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
@@ -139,13 +138,13 @@ useChatPanel.subscribe((chat, prev) => {
 });
 
 let wasDesktop = desktop();
-let couldFloat = chatLayoutUtils.canFloatNow();
+let couldFloat = chatLayoutUtils.canFloat();
 windowSizeHooks.subscribe(() => {
   const now = desktop();
-  const canFloat = chatLayoutUtils.canFloatNow();
+  const canFloat = chatLayoutUtils.canFloat();
   const chat = useChatPanel.getState();
   const lostFloat = couldFloat && !canFloat && chat.floating;
-  if (now && chatLayoutUtils.dockedNow(chat) && (!wasDesktop || lostFloat)) {
+  if (now && chatLayoutUtils.isDocked(chat) && (!wasDesktop || lostFloat)) {
     foldForDock();
   }
   wasDesktop = now;

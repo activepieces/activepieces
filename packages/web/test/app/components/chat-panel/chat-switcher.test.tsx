@@ -66,7 +66,7 @@ vi.mock('@/app/components/chat-panel/chat-window', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@/app/components/chat-panel/chat-window')
   >()),
-  useCanFloat: () => true,
+  useFloating: () => ({ canFloat: true, floating: false }),
 }));
 
 vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({

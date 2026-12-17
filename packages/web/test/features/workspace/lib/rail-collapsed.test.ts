@@ -77,8 +77,9 @@ describe('folding the rail for the dock', () => {
     expect(railUtils.store.getState().foldedForChat).toBe(false);
   });
 
-  it('folds again when the chat is docked again', () => {
+  it('folds again when the chat docks on the other side', () => {
     window.innerWidth = 1440;
+    useChatPanel.setState({ mode: 'right' });
     useChatPanel.getState().setOpen(true);
     railUtils.store.setState({ foldedForChat: false });
     useChatPanel.getState().dock('left');

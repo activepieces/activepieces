@@ -17,7 +17,7 @@ function bind({ fullPage }: { fullPage: boolean }) {
       pathname: fullPage ? '/chat' : '/projects/p1/automations',
       search: '',
       hash: '',
-      state: fullPage ? { chatExpanded: true } : null,
+      state: null,
     }),
     isFullPage: () => fullPage,
   });
@@ -44,7 +44,12 @@ describe('dock and full page moves', () => {
       value: () => ({ matches: false }),
       configurable: true,
     });
-    useChatPanel.setState({ open: true, mode: 'left', conversationId: null });
+    useChatPanel.setState({
+      open: true,
+      mode: 'left',
+      conversationId: null,
+      lastPage: '/flows',
+    });
   });
 
   afterEach(() => {
@@ -56,7 +61,7 @@ describe('dock and full page moves', () => {
     chatPanelUtils.collapse('right');
     collapsing.unbind();
 
-    expect(collapsing.navigations).toEqual([{ back: true }]);
+    expect(collapsing.navigations).toEqual([{ to: '/flows', replace: false }]);
     expect(useChatPanel.getState()).toMatchObject({
       open: true,
       mode: 'right',
@@ -74,7 +79,7 @@ describe('dock and full page moves', () => {
     collapsing.unbind();
 
     expect(start).toHaveBeenCalledTimes(1);
-    expect(collapsing.navigations).toEqual([{ back: true }]);
+    expect(collapsing.navigations).toEqual([{ to: '/flows', replace: false }]);
     expect(useChatPanel.getState().mode).toBe('right');
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
   });

@@ -1,12 +1,20 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatChrome } from '@/app/components/chat-panel/chat-chrome';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import {
+  chatPanelUtils,
+  useChatPanel,
+} from '@/features/workspace/lib/chat-panel-open';
 
-const layout = vi.hoisted(() => ({ width: 'left' as string }));
+const layout = vi.hoisted(() => ({
+  width: 'left' as string,
+  canFloat: true,
+  floating: false,
+}));
 
 vi.mock('i18next', () => ({
   default: { language: 'en' },
@@ -15,7 +23,10 @@ vi.mock('i18next', () => ({
 
 vi.mock('@/app/components/chat-panel/chat-window', () => ({
   useChatWidth: () => layout.width,
-  useCanFloat: () => true,
+  useFloating: () => ({
+    canFloat: layout.canFloat,
+    floating: layout.floating,
+  }),
   useActiveConversationId: () => null,
   useChatSheet: () => ({ show: vi.fn(), hide: vi.fn() }),
 }));
@@ -45,6 +56,9 @@ vi.mock('@/features/workspace/lib/chat-panel-open', () => {
     setOpen: vi.fn(),
     showConversation: vi.fn(),
     conversationCreated: vi.fn(),
+    floatAnchor: null,
+    dock: vi.fn(),
+    float: vi.fn(),
   };
   const useChatPanel = Object.assign(
     (select: (current: typeof state) => unknown) => select(state),
@@ -69,6 +83,56 @@ function view() {
     </QueryClientProvider>
   );
 }
+
+afterEach(() => {
+  vi.clearAllMocks();
+  document.body.innerHTML = '';
+  Object.assign(layout, { width: 'left', canFloat: true, floating: false });
+});
+
+function click(name: string) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+describe('ChatChrome layout button', () => {
+  it('floats a docked chat', () => {
+    render(view());
+    click('Float over the page');
+    expect(useChatPanel.getState().float).toHaveBeenCalled();
+  });
+
+  it('docks a floating chat to the side nearest the card', () => {
+    layout.width = 'floating';
+    const card = document.createElement('div');
+    const panel = document.createElement('div');
+    panel.id = 'ap-chat-panel';
+    card.append(panel);
+    document.body.append(card);
+    card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+    panel.getBoundingClientRect = () => new DOMRect(600, 100, 372, 600);
+    render(view());
+    click('Dock to the side');
+    expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
+  });
+
+  it('moves the dock to the other side when the chat cannot float', () => {
+    layout.canFloat = false;
+    render(view());
+    expect(screen.queryByRole('button', { name: 'Float over the page' })).toBe(
+      null,
+    );
+    click('Move to the right');
+    expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
+  });
+
+  it('keeps the chat floating when leaving the full page', () => {
+    layout.width = 'full';
+    layout.floating = true;
+    render(view());
+    click('Dock to the side');
+    expect(chatPanelUtils.collapse).toHaveBeenCalledWith('floating');
+  });
+});
 
 describe('ChatChrome', () => {
   it('keeps rendering when the chat moves from the dock to full page and back', () => {

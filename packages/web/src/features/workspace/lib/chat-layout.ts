@@ -27,53 +27,62 @@ function widthFor({
   return floating ? 'floating' : mode;
 }
 
-function canFloatNow(): boolean {
+function canFloat(): boolean {
+  const card = document.getElementById(PANEL_ID)?.parentElement;
+  const height = card?.clientHeight ?? window.innerHeight - DOCK_INSET_Y * 2;
   return (
     window.innerWidth >= FLOAT_MIN_VIEWPORT_WIDTH &&
-    window.innerHeight >= FLOAT_MIN_VIEWPORT_HEIGHT
+    height >= FLOAT_MIN_HEIGHT + FLOAT_INSET * 2
   );
 }
 
-function dockedNow({
+function isDocked({
   open,
   floating,
 }: {
   open: boolean;
   floating: boolean;
 }): boolean {
-  return open && !(floating && canFloatNow());
+  return open && !(floating && canFloat());
 }
 
 function clampFloatRect({
   rect,
   bounds,
+  keep,
 }: {
   rect: FloatRect;
   bounds: FloatBounds;
+  keep?: FloatCorner;
 }): FloatRect {
-  const w = Math.min(
-    Math.max(rect.w, FLOAT_MIN_WIDTH),
-    FLOAT_MAX_WIDTH,
-    bounds.width - FLOAT_INSET * 2,
-  );
-  const h = Math.min(
-    Math.max(rect.h, FLOAT_MIN_HEIGHT),
-    bounds.height - FLOAT_INSET * 2,
-  );
+  const right = Math.min(rect.x + rect.w, bounds.width - FLOAT_INSET);
+  const bottom = Math.min(rect.y + rect.h, bounds.height - FLOAT_INSET);
+  const left = Math.max(rect.x, FLOAT_INSET);
+  const top = Math.max(rect.y, FLOAT_INSET);
+  const roomW = !keep
+    ? bounds.width - FLOAT_INSET * 2
+    : cornerIsLeft(keep)
+    ? bounds.width - FLOAT_INSET - left
+    : right - FLOAT_INSET;
+  const roomH = !keep
+    ? bounds.height - FLOAT_INSET * 2
+    : cornerIsTop(keep)
+    ? bounds.height - FLOAT_INSET - top
+    : bottom - FLOAT_INSET;
+  const w = Math.min(Math.max(rect.w, FLOAT_MIN_WIDTH), FLOAT_MAX_WIDTH, roomW);
+  const h = Math.min(Math.max(rect.h, FLOAT_MIN_HEIGHT), roomH);
+  const x = keep && !cornerIsLeft(keep) ? right - w : rect.x;
+  const y = keep && !cornerIsTop(keep) ? bottom - h : rect.y;
   return {
     x: Math.round(
-      within({ value: rect.x, max: bounds.width - FLOAT_INSET - w }),
+      Math.max(Math.min(x, bounds.width - FLOAT_INSET - w), FLOAT_INSET),
     ),
     y: Math.round(
-      within({ value: rect.y, max: bounds.height - FLOAT_INSET - h }),
+      Math.max(Math.min(y, bounds.height - FLOAT_INSET - h), FLOAT_INSET),
     ),
     w: Math.round(w),
     h: Math.round(h),
   };
-}
-
-function within({ value, max }: { value: number; max: number }): number {
-  return Math.max(Math.min(value, max), FLOAT_INSET);
 }
 
 function floatRectFor({
@@ -86,10 +95,7 @@ function floatRectFor({
   bounds: FloatBounds;
 }): FloatRect {
   const { corner, dx, dy } = anchor ?? FLOAT_DEFAULT_ANCHOR;
-  const { w, h } = clampFloatRect({
-    rect: { x: 0, y: 0, ...(size ?? FLOAT_DEFAULT_SIZE) },
-    bounds,
-  });
+  const { w, h } = size ?? FLOAT_DEFAULT_SIZE;
   return clampFloatRect({
     rect: {
       x: cornerIsLeft(corner) ? dx : bounds.width - dx - w,
@@ -124,74 +130,19 @@ function anchorFor({
 }
 
 function cornerIsLeft(corner: FloatCorner): boolean {
-  return corner === 'top-left' || corner === 'bottom-left';
+  return corner.endsWith('left');
 }
 
 function cornerIsTop(corner: FloatCorner): boolean {
-  return corner === 'top-left' || corner === 'top-right';
+  return corner.startsWith('top');
 }
 
-function magnetize({
-  rect,
-  bounds,
-}: {
-  rect: FloatRect;
-  bounds: FloatBounds;
-}): FloatRect {
-  const snap = ({ value, max }: { value: number; max: number }) => {
-    if (value - FLOAT_INSET < FLOAT_MAGNET) return FLOAT_INSET;
-    if (max - value < FLOAT_MAGNET) return max;
-    return value;
-  };
-  return clampFloatRect({
-    rect: {
-      ...rect,
-      x: snap({ value: rect.x, max: bounds.width - FLOAT_INSET - rect.w }),
-      y: snap({ value: rect.y, max: bounds.height - FLOAT_INSET - rect.h }),
-    },
-    bounds,
-  });
-}
-
-function dockIntent({
-  current,
-  overshoot,
-  distance,
-}: {
-  current: ChatPanelSide | null;
-  overshoot: Record<ChatPanelSide, number>;
-  distance: Record<ChatPanelSide, number>;
-}): ChatPanelSide | null {
-  const keeps = (side: ChatPanelSide) =>
-    overshoot[side] >= DOCK_KEEP_OVERSHOOT ||
-    distance[side] <= DOCK_KEEP_DISTANCE;
-  const shows = (side: ChatPanelSide) =>
-    overshoot[side] >= DOCK_SHOW_OVERSHOOT ||
-    distance[side] <= DOCK_SHOW_DISTANCE;
-  if (current && keeps(current)) return current;
-  return DOCK_SIDES.find(shows) ?? null;
-}
-
-function toastPlacementFor({
-  chatWidth,
-  floatCorner,
-}: {
-  chatWidth: ChatWidth | null;
-  floatCorner: FloatCorner | null;
-}): ToastPlacement {
+function toastPlacementFor(chatWidth: ChatWidth | null): ToastPlacement {
   switch (chatWidth) {
     case 'full':
       return { position: 'top-center', offset: { top: FULL_TOAST_TOP } };
     case 'sheet':
       return { position: 'top-center', offset: undefined };
-    case 'floating':
-      return {
-        position:
-          floatCorner && cornerIsLeft(floatCorner)
-            ? 'bottom-right'
-            : 'bottom-left',
-        offset: undefined,
-      };
     case 'right':
       return { position: 'bottom-left', offset: undefined };
     default:
@@ -243,6 +194,27 @@ function overlaysPage({ cardWidth }: { cardWidth: number }): boolean {
   return cardWidth - DOCK_MIN_WIDTH < PAGE_COMFORT_WIDTH;
 }
 
+function dockedBox({
+  box,
+  railOpen,
+  tight,
+}: {
+  box: { left: number; top: number; width: number; height: number };
+  railOpen: boolean;
+  tight: boolean;
+}): { left: number; top: number; right: number; bottom: number } {
+  const y = tight ? DOCK_INSET_Y - TIGHT_INSET : 0;
+  return {
+    left:
+      box.left -
+      (tight ? TIGHT_INSET : 0) -
+      (sidebarWidth(railOpen) - sidebarWidth(false)),
+    top: box.top + y,
+    right: box.left + box.width - (tight ? DOCK_INSET_RIGHT - TIGHT_INSET : 0),
+    bottom: box.top + box.height - y,
+  };
+}
+
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -258,15 +230,16 @@ const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
+const TIGHT_INSET = 6;
+const DOCK_INSET_Y = 12;
+const DOCK_INSET_RIGHT = 8;
 const FLOAT_MIN_WIDTH = 340;
 const FLOAT_MAX_WIDTH = 560;
 const FLOAT_MIN_HEIGHT = 420;
 const FLOAT_DEFAULT_WIDTH = 372;
 const FLOAT_DEFAULT_HEIGHT = 642;
 const FLOAT_INSET = 16;
-const FLOAT_MAGNET = 24;
 const FLOAT_MIN_VIEWPORT_WIDTH = 1024;
-const FLOAT_MIN_VIEWPORT_HEIGHT = 480;
 const FLOAT_CORNERS = [
   'top-left',
   'top-right',
@@ -283,10 +256,6 @@ const FLOAT_DEFAULT_SIZE: FloatSize = {
   h: FLOAT_DEFAULT_HEIGHT,
 };
 const DOCK_SIDES: ChatPanelSide[] = ['left', 'right'];
-const DOCK_SHOW_OVERSHOOT = 32;
-const DOCK_KEEP_OVERSHOOT = 12;
-const DOCK_SHOW_DISTANCE = 24;
-const DOCK_KEEP_DISTANCE = 48;
 const PANEL_ID = 'ap-chat-panel';
 const SHELL_HEADER_HEIGHT = 52;
 const FULL_PAGE_TOAST_GAP = 68;
@@ -338,16 +307,16 @@ function applyMotionVars({ root }: { root: HTMLElement }): void {
 
 const chatLayoutUtils = {
   widthFor,
-  canFloatNow,
-  dockedNow,
+  canFloat,
+  isDocked,
   clampFloatRect,
   floatRectFor,
   anchorFor,
-  magnetize,
-  dockIntent,
+  cornerIsLeft,
   dockWidthFor,
   cardInnerWidth,
   shownDockWidth,
+  dockedBox,
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
@@ -362,6 +331,8 @@ const chatLayoutUtils = {
   FLOAT_MIN_HEIGHT,
   FLOAT_INSET,
   FLOAT_CORNERS,
+  FLOAT_DEFAULT_ANCHOR,
+  DOCK_SIDES,
   PANEL_ID,
 };
 

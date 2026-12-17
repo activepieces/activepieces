@@ -389,18 +389,17 @@ describe('chatPanelUtils.showOnFullPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('swaps chats on the full page in place', () => {
-    const navigations: ChatNavTarget[] = [];
-    const unbind = chatPanelUtils.bindRouter({
+  function bindFullPage(navigations: ChatNavTarget[]) {
+    return chatPanelUtils.bindRouter({
       navigate: (target) => navigations.push(target),
-      location: () => ({
-        pathname: '/chat',
-        search: '',
-        hash: '',
-        state: null,
-      }),
+      location: () => ({ pathname: '/chat', search: '', hash: '', state: null }),
       isFullPage: () => true,
     });
+  }
+
+  it('swaps chats on the full page in place', () => {
+    const navigations: ChatNavTarget[] = [];
+    const unbind = bindFullPage(navigations);
     chatPanelUtils.showOnFullPage('c1');
     chatPanelUtils.startNewChat();
     unbind();
@@ -409,6 +408,35 @@ describe('chatPanelUtils.showOnFullPage', () => {
       { to: '/chat/c1', replace: true },
       { to: '/chat', replace: true },
     ]);
+  });
+
+  it('goes back to the page under the chat and docks there', () => {
+    useChatPanel.setState({ lastPage: '/flows', floating: false });
+    const navigations: ChatNavTarget[] = [];
+    const unbind = bindFullPage(navigations);
+    chatPanelUtils.collapse('right');
+    unbind();
+
+    expect(navigations.at(-1)).toEqual({ to: '/flows', replace: false });
+    expect(useChatPanel.getState()).toMatchObject({
+      open: true,
+      mode: 'right',
+      floating: false,
+    });
+  });
+
+  it('keeps the chat floating when leaving the full page', () => {
+    useChatPanel.setState({ lastPage: '/flows', floating: true });
+    const navigations: ChatNavTarget[] = [];
+    const unbind = bindFullPage(navigations);
+    chatPanelUtils.collapse('floating');
+    unbind();
+
+    expect(navigations.at(-1)).toEqual({ to: '/flows', replace: false });
+    expect(useChatPanel.getState()).toMatchObject({
+      open: true,
+      floating: true,
+    });
   });
 });
 

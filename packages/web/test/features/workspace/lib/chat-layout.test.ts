@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
@@ -35,6 +36,15 @@ describe('chatLayoutUtils.widthFor', () => {
   it('is closed when not open', () => {
     expect(chatLayoutUtils.widthFor({ ...base, open: false })).toBe('closed');
   });
+
+  it('floats over the page when floating is on', () => {
+    expect(chatLayoutUtils.widthFor({ ...base, floating: true })).toBe(
+      'floating',
+    );
+    expect(
+      chatLayoutUtils.widthFor({ ...base, floating: true, open: false }),
+    ).toBe('closed');
+  });
 });
 
 describe('chatLayoutUtils.dockWidthFor', () => {
@@ -60,6 +70,16 @@ describe('floating chat placement', () => {
     ).toEqual({ x: 584, y: 16, w: 400, h: 668 });
   });
 
+  it('keeps the anchored corner still when a resize hits a limit', () => {
+    expect(
+      chatLayoutUtils.clampFloatRect({
+        rect: { x: -50, y: 100, w: 700, h: 500 },
+        bounds,
+        keep: 'bottom-right',
+      }),
+    ).toEqual({ x: 90, y: 100, w: 560, h: 500 });
+  });
+
   it('keeps the card at its corner when the page card resizes', () => {
     const rect = { x: 600, y: 240, w: 380, h: 440 };
     const anchor = chatLayoutUtils.anchorFor({ rect, bounds });
@@ -72,88 +92,46 @@ describe('floating chat placement', () => {
       }),
     ).toEqual({ x: 1000, y: 440, w: 380, h: 440 });
   });
-
-  it('snaps an edge that lands near the inset line', () => {
-    expect(
-      chatLayoutUtils.magnetize({
-        rect: { x: 30, y: 200, w: 380, h: 440 },
-        bounds,
-      }),
-    ).toEqual({ x: 16, y: 200, w: 380, h: 440 });
-  });
 });
 
-describe('chatLayoutUtils.dockIntent', () => {
-  const far = { left: 300, right: 300 };
-  const none = { left: 0, right: 0 };
-
-  it('shows the dock preview only after a firm push', () => {
-    const intent = (left: number) =>
-      chatLayoutUtils.dockIntent({
-        current: null,
-        overshoot: { ...none, left },
-        distance: far,
-      });
-    expect(intent(31)).toBeNull();
-    expect(intent(32)).toBe('left');
-  });
-
-  it('keeps the preview until the push eases off and the pointer leaves the edge', () => {
-    const intent = (left: number, distance: number) =>
-      chatLayoutUtils.dockIntent({
-        current: 'left',
-        overshoot: { ...none, left },
-        distance: { ...far, left: distance },
-      });
-    expect(intent(12, 300)).toBe('left');
-    expect(intent(0, 48)).toBe('left');
-    expect(intent(11, 49)).toBeNull();
-  });
-
-  it('shows the preview when the pointer reaches the page edge', () => {
+describe('chatLayoutUtils.dockedBox', () => {
+  it('lands left of the sidebar that folds when the chat docks', () => {
     expect(
-      chatLayoutUtils.dockIntent({
-        current: null,
-        overshoot: none,
-        distance: { left: 300, right: 24 },
+      chatLayoutUtils.dockedBox({
+        box: { left: 249, top: 13, width: 1000, height: 800 },
+        railOpen: true,
+        tight: false,
       }),
-    ).toBe('right');
+    ).toEqual({ left: 49, top: 13, right: 1249, bottom: 813 });
+  });
+
+  it('uses the docked inset when the builder card is tight', () => {
+    expect(
+      chatLayoutUtils.dockedBox({
+        box: { left: 55, top: 7, width: 1000, height: 880 },
+        railOpen: false,
+        tight: true,
+      }),
+    ).toEqual({ left: 49, top: 13, right: 1053, bottom: 881 });
   });
 });
 
 describe('chatLayoutUtils.toastPlacementFor', () => {
   it('keeps toasts in the default corner without a chat panel', () => {
-    expect(chatLayoutUtils.toastPlacementFor({
-        chatWidth: null,
-        floatCorner: null,
-      })).toEqual({
+    expect(chatLayoutUtils.toastPlacementFor(null)).toEqual({
       position: 'bottom-right',
       offset: undefined,
     });
   });
 
   it('moves toasts away from a chat docked on the right', () => {
-    expect(
-      chatLayoutUtils.toastPlacementFor({
-        chatWidth: 'right',
-        floatCorner: null,
-      }).position,
-    ).toBe('bottom-left');
-  });
-
-  it('puts toasts on the side away from a floating card', () => {
-    const position = (floatCorner: 'top-left' | 'bottom-right') =>
-      chatLayoutUtils.toastPlacementFor({ chatWidth: 'floating', floatCorner })
-        .position;
-    expect(position('top-left')).toBe('bottom-right');
-    expect(position('bottom-right')).toBe('bottom-left');
+    expect(chatLayoutUtils.toastPlacementFor('right').position).toBe(
+      'bottom-left',
+    );
   });
 
   it('keeps toasts off the composer of a full-page chat', () => {
-    expect(chatLayoutUtils.toastPlacementFor({
-        chatWidth: 'full',
-        floatCorner: null,
-      })).toEqual({
+    expect(chatLayoutUtils.toastPlacementFor('full')).toEqual({
       position: 'top-center',
       offset: { top: 120 },
     });

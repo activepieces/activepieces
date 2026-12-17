@@ -29,6 +29,7 @@ import {
 } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { templatesHooks } from '@/features/templates';
+import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
@@ -233,10 +234,7 @@ function ShellFrame({
 }) {
   const chatWidth = useChatWidth();
   const tight =
-    handle.shell === 'builder' &&
-    chatWidth !== 'left' &&
-    chatWidth !== 'right' &&
-    chatWidth !== 'floating';
+    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
   return (
     <div
       className={cn(
@@ -274,6 +272,8 @@ export function ChatPanelError({
   const navigate = useNavigate();
   const { key } = useLocation();
   const sheet = useChatSheet();
+  const anchor =
+    useChatPanel((s) => s.floatAnchor) ?? chatLayoutUtils.FLOAT_DEFAULT_ANCHOR;
   if (chatWidth === 'closed') return null;
   const close = () => {
     if (chatWidth === 'sheet') sheet.hide();
@@ -288,13 +288,25 @@ export function ChatPanelError({
   return (
     <div
       role="alert"
+      style={
+        chatWidth === 'floating'
+          ? {
+              [chatLayoutUtils.cornerIsLeft(anchor.corner) ? 'left' : 'right']:
+                anchor.dx,
+              [anchor.corner.startsWith('top') ? 'top' : 'bottom']: anchor.dy,
+            }
+          : undefined
+      }
       className={cn(
         'flex shrink-0 flex-col items-start gap-3 bg-gray-1 p-4',
         chatWidth === 'full' ? 'flex-1' : 'w-72',
         chatWidth === 'floating' &&
-          'absolute right-4 bottom-4 z-50 rounded-xl border shadow-over',
+          'absolute z-50 rounded-xl border bg-panel shadow-over dark:border-gray-7',
         chatWidth === 'right' && 'order-last border-l',
-        chatWidth === 'left' && 'border-r',
+        chatWidth !== 'right' &&
+          chatWidth !== 'full' &&
+          chatWidth !== 'floating' &&
+          'border-r',
       )}
     >
       <p className="text-sm text-gray-11">

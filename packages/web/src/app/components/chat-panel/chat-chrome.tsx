@@ -27,7 +27,7 @@ import {
 import { chatConversations } from '@/features/chat/lib/chat-conversations';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatQueryKeys } from '@/features/chat/lib/chat-query-keys';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { MOTION, chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import {
   chatPanelUtils,
   useChatPanel,
@@ -40,9 +40,9 @@ import { historyMotion } from './chat-history-motion';
 import { ChatSwitcher, ChatSwitcherOpener } from './chat-switcher';
 import {
   useActiveConversationId,
-  useCanFloat,
   useChatSheet,
   useChatWidth,
+  useFloating,
 } from './chat-window';
 import { floatMove } from './use-float-move';
 
@@ -116,12 +116,13 @@ function ChatPane({
   const reduced = useReducedMotion();
   const full = layout === 'full';
   const sheet = layout === 'sheet';
-  const canFloat = useCanFloat();
-  const movable =
-    canFloat &&
-    (layout === 'left' || layout === 'right' || layout === 'floating');
-  const chatShown = layout !== 'closed';
+  const { canFloat } = useFloating();
   const phone = windowSizeHooks.useIsPhone();
+  const placed =
+    !phone &&
+    (layout === 'left' || layout === 'right' || layout === 'floating');
+  const movable = placed && canFloat;
+  const chatShown = layout !== 'closed';
   const railed = full && !phone;
 
   if (railed && historyOpen) {
@@ -209,7 +210,7 @@ function ChatPane({
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {movable && <MoveGrip />}
+          {placed && <MoveGrip draggable={canFloat} />}
           {historyOpen ? (
             <motion.div
               key="history"
@@ -284,7 +285,7 @@ function ChatPane({
                 reduced,
                 instant: switcher.openedBy === 'keyboard',
               })}
-              className="absolute inset-0 z-10 bg-gray-1"
+              className="absolute inset-0 z-10 bg-gray-1 in-data-floating:bg-panel"
             >
               <ChatHistoryList
                 selectedId={conversationId}
@@ -363,18 +364,43 @@ const ChatBody = memo(function ChatBody({
 function FloatToggle() {
   const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const canFloat = useCanFloat();
-  if (layout === 'full' || layout === 'floating') {
+  const { canFloat, floating } = useFloating();
+  const floatsLeft = useChatPanel((s) =>
+    chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
+  );
+  if (layout === 'full') {
     return (
       <HeaderButton
         label={t('Dock to the side')}
-        onClick={() => chatPanelUtils.collapse(mode)}
+        onClick={() => chatPanelUtils.collapse(floating ? 'floating' : mode)}
       >
         {mode === 'left' ? <PanelLeft /> : <PanelRight />}
       </HeaderButton>
     );
   }
-  if (!canFloat) return null;
+  if (layout === 'floating') {
+    return (
+      <HeaderButton
+        label={t('Dock to the side')}
+        onClick={() => useChatPanel.getState().dock(nearestSide() ?? mode)}
+      >
+        {floatsLeft ? <PanelLeft /> : <PanelRight />}
+      </HeaderButton>
+    );
+  }
+  if (!canFloat) {
+    const other = mode === 'left' ? 'right' : 'left';
+    return (
+      <HeaderButton
+        label={
+          other === 'left' ? t('Move to the left') : t('Move to the right')
+        }
+        onClick={() => useChatPanel.getState().dock(other)}
+      >
+        {other === 'left' ? <PanelLeft /> : <PanelRight />}
+      </HeaderButton>
+    );
+  }
   return (
     <HeaderButton
       label={t('Float over the page')}
@@ -385,13 +411,35 @@ function FloatToggle() {
   );
 }
 
-function MoveGrip() {
+function nearestSide(): 'left' | 'right' | null {
+  const panel = document.getElementById(chatLayoutUtils.PANEL_ID);
+  const card = panel?.parentElement;
+  if (!panel || !card) return null;
+  const own = panel.getBoundingClientRect();
+  const page = card.getBoundingClientRect();
+  return own.left + own.width / 2 < page.left + page.width / 2
+    ? 'left'
+    : 'right';
+}
+
+function MoveGrip({ draggable }: { draggable: boolean }) {
   return (
     <HeaderButton
       label={t('Move chat')}
+      tooltip={
+        draggable
+          ? t('Drag to move · Alt+← / Alt+→ to dock')
+          : t('Alt+← / Alt+→ to move')
+      }
+      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+      aria-description={
+        draggable
+          ? t('Drag to move · Alt+← / Alt+→ to dock')
+          : t('Alt+← / Alt+→ to move')
+      }
       data-chat-grip
       onKeyDown={floatMove.moveByKey}
-      className="w-5 shrink-0 cursor-grab text-gray-9 hover:text-gray-12"
+      className={cn('w-5 shrink-0 text-gray-9', draggable && 'cursor-grab')}
     >
       <GripVertical />
     </HeaderButton>
@@ -438,11 +486,14 @@ function NewChatButton({ onClick }: { onClick: () => void }) {
 
 function HeaderButton({
   label,
+  tooltip,
   shortcut,
+  className,
   children,
   ...props
 }: React.ComponentProps<typeof Button> & {
   label: string;
+  tooltip?: string;
   shortcut?: ShortcutProps;
 }) {
   return (
@@ -452,7 +503,10 @@ function HeaderButton({
           variant="ghost"
           size="icon-sm"
           aria-label={label}
-          className="text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12 active:bg-gray-5 aria-pressed:bg-gray-4 aria-pressed:text-gray-12 data-[state=open]:bg-gray-4 data-[state=open]:text-gray-12"
+          className={cn(
+            'text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12 active:bg-gray-5 aria-pressed:bg-gray-4 aria-pressed:text-gray-12 data-[state=open]:bg-gray-4 data-[state=open]:text-gray-12',
+            className,
+          )}
           {...props}
         >
           {children}
@@ -463,7 +517,7 @@ function HeaderButton({
         sideOffset={4}
         className="pointer-events-none flex items-center gap-2"
       >
-        {label}
+        {tooltip ?? label}
         {shortcut && <Shortcut variant="compact" {...shortcut} />}
       </TooltipContent>
     </Tooltip>

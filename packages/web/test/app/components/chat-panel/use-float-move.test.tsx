@@ -42,7 +42,7 @@ function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
         <div data-chat-header>
           <span data-testid="header" />
         </div>
-        <div data-testid="corner" data-float-resize="topleft" />
+        <div data-testid="corner" data-float-resize data-x="left" data-y="top" />
       </div>
     </div>
   );
@@ -203,6 +203,23 @@ describe('moving the floating chat', () => {
     });
   });
 
+  it('cleans up the page when the chat unmounts mid-drag', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    expect(document.documentElement.dataset.chatDrag).toBe('');
+    view.unmount();
+    expect(document.documentElement.dataset.chatDrag).toBeUndefined();
+    expect(document.documentElement.style.cursor).toBe('');
+    const before = useChatPanel.getState();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(useChatPanel.getState()).toBe(before);
+  });
+
   it('does not dock on the way out of the dock it was pulled from', () => {
     useChatPanel.setState({ floating: false });
     const view = setup({
@@ -245,6 +262,18 @@ describe('moving the chat from the keyboard', () => {
     useChatPanel.setState({ floating: true });
     press({ key: 'ArrowRight', altKey: true });
     expect(useChatPanel.getState().floating).toBe(false);
+  });
+
+  it('does nothing when docking to the side the chat is already on', () => {
+    useChatPanel.setState({
+      open: true,
+      mode: 'right',
+      floating: false,
+      announcement: null,
+    });
+    const docks = useChatPanel.getState().docks;
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({ docks, announcement: null });
   });
 
   it('moves a floating chat by 16px, or 64px with Shift', () => {
