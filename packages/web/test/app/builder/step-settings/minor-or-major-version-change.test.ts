@@ -1,0 +1,646 @@
+// @vitest-environment jsdom
+import {
+  PieceAuth,
+  PieceMetadataModel,
+  PiecePropertyMap,
+  Property,
+  TriggerBase,
+} from '@activepieces/pieces-framework';
+import {
+  FlowActionType,
+  FlowOperationRequest,
+  FlowOperationType,
+  FlowTriggerType,
+  PieceAction,
+  PieceTrigger,
+  PropertyExecutionType,
+  PropertySettings,
+} from '@activepieces/shared';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { changeVersionUtils } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
+import {
+  VersionChangeIssueReason,
+  versionChangeIssues,
+} from '@/app/builder/step-settings/update-piece-version-dialog/version-change-issues';
+import { ValueKind } from '@/features/pieces';
+
+const applyOperation = vi.fn<(operation: FlowOperationRequest) => void>();
+
+beforeEach(() => {
+  applyOperation.mockClear();
+});
+
+describe('changing a step across a minor or major version', () => {
+  it('keeps mapped values and the connection, drops removed fields, clears a value that no longer fits and clears the test output', () => {
+    const result = changeVersion({
+      step: crmAction({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: crmAfterUpgrade,
+    });
+
+    expect(applyOperation.mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          type: FlowOperationType.UPDATE_ACTION,
+          request: expect.objectContaining({
+            valid: true,
+            settings: expect.objectContaining({
+              pieceVersion: '2.0.0',
+              input: {
+                auth: CRM_CONNECTION,
+                email: '{{trigger.body.email}}',
+                tags: [],
+                company_name: '',
+              },
+            }),
+          }),
+        }),
+      ],
+      [
+        {
+          type: FlowOperationType.UPDATE_SAMPLE_DATA_INFO,
+          request: { stepName: 'crm', sampleDataSettings: undefined },
+        },
+      ],
+    ]);
+    expect(result.issues).toEqual([
+      {
+        propertyName: 'tags',
+        displayName: 'Tags',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        expectedKind: ValueKind.LIST,
+        previousValue: 'vip',
+      },
+      {
+        propertyName: 'company',
+        displayName: 'Company',
+        reason: VersionChangeIssueReason.REMOVED,
+      },
+    ]);
+  });
+
+  it('keeps mapped values when going down across a minor version', () => {
+    changeVersion({
+      step: crmAction({
+        pieceVersion: '2.0.0',
+        input: { auth: CRM_CONNECTION, email: '{{trigger.body.email}}' },
+      }),
+      from: crmAfterUpgrade,
+      to: crmBeforeUpgrade,
+    });
+
+    expect(getSavedStep().settings.input).toEqual({
+      auth: CRM_CONNECTION,
+      email: '{{trigger.body.email}}',
+      tags: '',
+      company: '',
+    });
+  });
+
+  it('keeps mapped values when a version is not semver', () => {
+    changeVersion({
+      step: crmAction({ pieceVersion: 'dev', input: CRM_INPUT }),
+      from: { ...crmBeforeUpgrade, version: 'dev' },
+      to: crmAfterUpgrade,
+    });
+
+    expect(getSavedStep().settings.input).toMatchObject({
+      auth: CRM_CONNECTION,
+      email: '{{trigger.body.email}}',
+    });
+  });
+
+  it('keeps mapped values and the connection of a trigger', () => {
+    changeVersion({
+      step: crmTrigger({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: crmAfterUpgrade,
+    });
+
+    expect(applyOperation.mock.calls[0][0]).toMatchObject({
+      type: FlowOperationType.UPDATE_TRIGGER,
+      request: {
+        valid: true,
+        settings: {
+          pieceVersion: '2.0.0',
+          input: { auth: CRM_CONNECTION, email: '{{trigger.body.email}}' },
+        },
+      },
+    });
+  });
+});
+
+describe('a field whose type changed', () => {
+  it('keeps the value when it still fits', () => {
+    const result = changeVersion({
+      step: crmAction({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: crmPiece({
+        version: '2.0.0',
+        props: {
+          company: Property.LongText({
+            displayName: 'Company',
+            required: false,
+          }),
+        },
+      }),
+    });
+
+    expect(getSavedStep().settings.input.company).toBe(
+      '{{trigger.body.company}}',
+    );
+    expect(result.issues).toContainEqual({
+      propertyName: 'company',
+      displayName: 'Company',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+  });
+
+  it('keeps a value typed as an expression', () => {
+    const result = changeVersion({
+      step: crmAction({
+        input: CRM_INPUT,
+        propertySettings: {
+          tags: { type: PropertyExecutionType.DYNAMIC, schema: undefined },
+        },
+      }),
+      from: crmBeforeUpgrade,
+      to: crmAfterUpgrade,
+    });
+
+    expect(getSavedStep().settings.input.tags).toBe('vip');
+    expect(result.issues).toContainEqual({
+      propertyName: 'tags',
+      displayName: 'Tags',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+  });
+
+  it('keeps a text value when the field became JSON', () => {
+    changeVersion({
+      step: crmAction({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: crmPiece({
+        version: '2.0.0',
+        props: {
+          company: Property.Json({ displayName: 'Company', required: false }),
+        },
+      }),
+    });
+
+    expect(getSavedStep().settings.input.company).toBe(
+      '{{trigger.body.company}}',
+    );
+  });
+
+  it('keeps a mapping when the field became a checkbox, and clears plain text when it became a multi-select', () => {
+    const result = changeVersion({
+      step: crmAction({
+        input: {
+          ...CRM_INPUT,
+          subscribed: '{{trigger.body.subscribed}}',
+          lists: 'newsletter',
+        },
+      }),
+      from: crmPiece({
+        version: '1.4.0',
+        props: {
+          subscribed: Property.ShortText({
+            displayName: 'Subscribed',
+            required: false,
+          }),
+          lists: Property.ShortText({ displayName: 'Lists', required: false }),
+        },
+      }),
+      to: crmPiece({ version: '2.0.0', props: choiceProps() }),
+    });
+
+    const input = getSavedStep().settings.input;
+    expect(input.subscribed).toBe('{{trigger.body.subscribed}}');
+    expect(input.lists).toEqual([]);
+    expect(result.issues).toContainEqual({
+      propertyName: 'subscribed',
+      displayName: 'Subscribed',
+      reason: VersionChangeIssueReason.TYPE_CHANGED,
+    });
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        propertyName: 'lists',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        previousValue: 'newsletter',
+      }),
+    );
+  });
+
+  it('clears a mapping when the field became a list', () => {
+    changeVersion({
+      step: crmAction({
+        input: { ...CRM_INPUT, tags: '{{trigger.body.tags}}' },
+      }),
+      from: crmBeforeUpgrade,
+      to: crmAfterUpgrade,
+    });
+
+    expect(getSavedStep().settings.input.tags).toEqual([]);
+  });
+
+  it('drops an empty value the new type cannot hold, without listing it', () => {
+    const result = changeVersion({
+      step: crmAction({ input: { ...CRM_INPUT, metadata: {} } }),
+      from: crmPiece({
+        version: '1.4.0',
+        props: {
+          metadata: Property.Object({
+            displayName: 'Metadata',
+            required: false,
+          }),
+        },
+      }),
+      to: crmPiece({
+        version: '2.0.0',
+        props: {
+          metadata: Property.Array({
+            displayName: 'Metadata',
+            required: false,
+          }),
+        },
+      }),
+    });
+
+    expect(getSavedStep().settings.input.metadata).toEqual([]);
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'metadata' }),
+    );
+  });
+
+  it('marks the step invalid when a required value is cleared', () => {
+    changeVersion({
+      step: crmAction({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: crmPiece({
+        version: '2.0.0',
+        props: {
+          tags: Property.Array({ displayName: 'Tags', required: true }),
+        },
+      }),
+    });
+
+    const savedStep = getSavedStep();
+    expect(savedStep.settings.input.tags).toEqual([]);
+    expect(savedStep.valid).toBe(false);
+  });
+});
+
+describe('a field whose type did not change', () => {
+  it('keeps mappings in manual checkbox and multi-select fields', () => {
+    const result = changeVersion({
+      step: crmAction({
+        input: {
+          ...CRM_INPUT,
+          subscribed: '{{trigger.body.subscribed}}',
+          lists: '{{trigger.body.lists}}',
+        },
+      }),
+      from: crmPiece({ version: '1.4.0', props: choiceProps() }),
+      to: crmPiece({ version: '2.0.0', props: choiceProps() }),
+    });
+
+    const input = getSavedStep().settings.input;
+    expect(input.subscribed).toBe('{{trigger.body.subscribed}}');
+    expect(input.lists).toBe('{{trigger.body.lists}}');
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'subscribed' }),
+    );
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'lists' }),
+    );
+  });
+
+  it('warns that a filled dynamic field may lose inner values, and keeps it', () => {
+    const body = { data: { email: '{{trigger.body.email}}' } };
+    const result = changeVersion({
+      step: crmAction({ input: { ...CRM_INPUT, body } }),
+      from: crmPiece({ version: '1.4.0', props: { body: dynamicBody() } }),
+      to: crmPiece({ version: '2.0.0', props: { body: dynamicBody() } }),
+    });
+
+    expect(result.issues).toContainEqual({
+      propertyName: 'body',
+      displayName: 'Body',
+      reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+    });
+    expect(getSavedStep().settings.input.body).toEqual(body);
+  });
+
+  it('does not warn about an empty dynamic field', () => {
+    const result = changeVersion({
+      step: crmAction({ input: { ...CRM_INPUT, body: {} } }),
+      from: crmPiece({ version: '1.4.0', props: { body: dynamicBody() } }),
+      to: crmPiece({ version: '2.0.0', props: { body: dynamicBody() } }),
+    });
+
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'body' }),
+    );
+  });
+});
+
+describe('the connection', () => {
+  it('is cleared when the new version uses another login type', () => {
+    const result = changeVersion({
+      step: crmAction({ input: CRM_INPUT }),
+      from: crmBeforeUpgrade,
+      to: { ...crmAfterUpgrade, auth: OAUTH2_AUTH },
+    });
+
+    const savedStep = getSavedStep();
+    expect(savedStep.valid).toBe(false);
+    expect(savedStep.settings.input).not.toHaveProperty('auth');
+    expect(result.issues[0]).toMatchObject({
+      propertyName: 'auth',
+      reason: VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+    });
+  });
+
+  it('is kept when written as an expression, even when the login type changes', () => {
+    const result = changeVersion({
+      step: crmAction({
+        input: { ...CRM_INPUT, auth: '{{step_1.connection}}' },
+      }),
+      from: crmBeforeUpgrade,
+      to: { ...crmAfterUpgrade, auth: OAUTH2_AUTH },
+    });
+
+    expect(getSavedStep().settings.input.auth).toBe('{{step_1.connection}}');
+    expect(result.issues.map((issue) => issue.reason)).not.toContain(
+      VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+    );
+  });
+});
+
+describe('the issue list in the dialog', () => {
+  it('lists nothing when the version does not have the step under the same name', () => {
+    const targetPiece = { ...crmAfterUpgrade, actions: {} };
+    const step = crmAction({ input: CRM_INPUT });
+
+    expect(
+      changeVersionUtils.hasActionOrTrigger({ piece: targetPiece, step }),
+    ).toBe(false);
+    expect(
+      changeVersionUtils.getVersionChangeIssues({
+        step,
+        currentPiece: crmBeforeUpgrade,
+        targetPiece,
+        currentVersion: '1.4.0',
+        targetVersion: '2.0.0',
+      }),
+    ).toEqual([]);
+  });
+
+  it('groups fields by reason, connection first, and keeps one line per cleared value', () => {
+    const groups = versionChangeIssues.groupIssues([
+      {
+        propertyName: 'body',
+        displayName: 'Body',
+        reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+      },
+      {
+        propertyName: 'proxy',
+        displayName: 'Use proxy',
+        reason: VersionChangeIssueReason.REMOVED,
+      },
+      {
+        propertyName: 'tags',
+        displayName: 'Tags',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        expectedKind: ValueKind.LIST,
+        previousValue: 'a',
+      },
+      {
+        propertyName: 'redirects',
+        displayName: 'Follow redirects',
+        reason: VersionChangeIssueReason.REMOVED,
+      },
+      {
+        propertyName: 'auth',
+        displayName: 'Connection',
+        reason: VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+      },
+    ]);
+
+    expect(
+      groups.map((group) => ({
+        reason: group.reason,
+        grouped: group.heading !== null,
+        fields: group.issues.map((issue) => issue.propertyName),
+      })),
+    ).toEqual([
+      {
+        reason: VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
+        grouped: false,
+        fields: ['auth'],
+      },
+      {
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        grouped: false,
+        fields: ['tags'],
+      },
+      {
+        reason: VersionChangeIssueReason.REMOVED,
+        grouped: true,
+        fields: ['proxy', 'redirects'],
+      },
+      {
+        reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+        grouped: true,
+        fields: ['body'],
+      },
+    ]);
+  });
+});
+
+function changeVersion({
+  step,
+  from,
+  to,
+}: {
+  step: PieceAction | PieceTrigger;
+  from: PieceMetadataModel;
+  to: PieceMetadataModel;
+}) {
+  return changeVersionUtils.applyPieceVersionChange({
+    step,
+    currentPiece: from,
+    targetPiece: to,
+    currentVersion: from.version,
+    targetVersion: to.version,
+    applyOperation,
+  });
+}
+
+function getSavedStep() {
+  const operation = applyOperation.mock.calls[0][0];
+  if (
+    operation.type !== FlowOperationType.UPDATE_ACTION ||
+    operation.request.type !== FlowActionType.PIECE
+  ) {
+    throw new Error(`expected a piece UPDATE_ACTION, got ${operation.type}`);
+  }
+  return operation.request;
+}
+
+function crmAction({
+  pieceVersion = '1.4.0',
+  input,
+  propertySettings = {},
+}: {
+  pieceVersion?: string;
+  input: Record<string, unknown>;
+  propertySettings?: Record<string, PropertySettings>;
+}): PieceAction {
+  return {
+    name: 'crm',
+    valid: true,
+    displayName: 'Create contact',
+    lastUpdatedDate: '2026-01-01T00:00:00.000Z',
+    type: FlowActionType.PIECE,
+    settings: {
+      pieceName: CRM,
+      pieceVersion,
+      actionName: 'create_contact',
+      input,
+      propertySettings,
+      errorHandlingOptions: {},
+    },
+  };
+}
+
+function crmTrigger({
+  input,
+}: {
+  input: Record<string, unknown>;
+}): PieceTrigger {
+  return {
+    name: 'trigger',
+    valid: true,
+    displayName: 'New contact',
+    lastUpdatedDate: '2026-01-01T00:00:00.000Z',
+    type: FlowTriggerType.PIECE,
+    settings: {
+      pieceName: CRM,
+      pieceVersion: '1.4.0',
+      triggerName: 'new_contact',
+      input,
+      propertySettings: {},
+    },
+  };
+}
+
+function crmPiece({
+  version,
+  props,
+}: {
+  version: string;
+  props: PiecePropertyMap;
+}): PieceMetadataModel {
+  const propsWithEmail = {
+    email: Property.ShortText({ displayName: 'Email', required: true }),
+    ...props,
+  };
+  return {
+    name: CRM,
+    displayName: 'Acme CRM',
+    logoUrl: '',
+    description: '',
+    authors: [],
+    version,
+    auth: API_KEY_AUTH,
+    actions: {
+      create_contact: {
+        name: 'create_contact',
+        displayName: 'Create contact',
+        description: '',
+        props: propsWithEmail,
+        requireAuth: true,
+      },
+    },
+    triggers: {
+      new_contact: {
+        name: 'new_contact',
+        displayName: 'New contact',
+        description: '',
+        props: propsWithEmail,
+        requireAuth: true,
+        type: TriggerBase.shape.type.def.entries.POLLING,
+        sampleData: {},
+        testStrategy: TriggerBase.shape.testStrategy.def.entries.TEST_FUNCTION,
+      },
+    },
+    contextInfo: undefined,
+    projectUsage: 0,
+    pieceType: PieceMetadataModel.shape.pieceType.def.entries.OFFICIAL,
+    packageType: PieceMetadataModel.shape.packageType.def.entries.REGISTRY,
+  };
+}
+
+function choiceProps(): PiecePropertyMap {
+  return {
+    subscribed: Property.Checkbox({
+      displayName: 'Subscribed',
+      required: false,
+    }),
+    lists: Property.StaticMultiSelectDropdown({
+      displayName: 'Lists',
+      required: false,
+      options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
+    }),
+  };
+}
+
+function dynamicBody() {
+  return Property.DynamicProperties({
+    displayName: 'Body',
+    required: false,
+    refreshers: [],
+    auth: PieceAuth.None(),
+    props: async () => ({}),
+  });
+}
+
+const CRM = '@acme/piece-crm';
+const CRM_CONNECTION = "{{connections['acme-key']}}";
+const CRM_INPUT = {
+  auth: CRM_CONNECTION,
+  email: '{{trigger.body.email}}',
+  tags: 'vip',
+  company: '{{trigger.body.company}}',
+};
+const API_KEY_AUTH = PieceAuth.SecretText({
+  displayName: 'API key',
+  required: true,
+});
+const OAUTH2_AUTH = PieceAuth.OAuth2({
+  displayName: 'Acme',
+  required: true,
+  authUrl: 'https://acme.example/oauth/authorize',
+  tokenUrl: 'https://acme.example/oauth/token',
+  scope: [],
+});
+const crmBeforeUpgrade = crmPiece({
+  version: '1.4.0',
+  props: {
+    tags: Property.ShortText({ displayName: 'Tags', required: false }),
+    company: Property.ShortText({ displayName: 'Company', required: false }),
+  },
+});
+const crmAfterUpgrade = crmPiece({
+  version: '2.0.0',
+  props: {
+    tags: Property.Array({ displayName: 'Tags', required: false }),
+    company_name: Property.ShortText({
+      displayName: 'Company name',
+      required: false,
+    }),
+  },
+});

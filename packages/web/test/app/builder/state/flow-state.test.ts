@@ -28,7 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BuilderStore, createBuilderStore } from '@/app/builder/builder-hooks';
 import { VersionChangeMarks } from '@/app/builder/state/canvas-state';
-import { VersionChangeIssueReason } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
+import { VersionChangeIssueReason } from '@/app/builder/step-settings/update-piece-version-dialog/version-change-issues';
 import { RightSideBarType } from '@/app/builder/types';
 
 const flowsApiMock = vi.hoisted(() => ({

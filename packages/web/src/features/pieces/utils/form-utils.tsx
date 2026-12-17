@@ -262,34 +262,24 @@ function removeValuesThatDoNotFit({
   props,
   input,
   propertySettings,
-  checkedKinds,
+  onlyCheckKinds,
 }: {
   props: PiecePropertyMap | OAuth2Props;
   input: Record<string, unknown>;
   propertySettings?: Record<string, PropertySettings>;
-  checkedKinds?: ValueKind[];
+  onlyCheckKinds?: ValueKind[];
 }): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(input).filter(([propertyName, value]) => {
-      const property = props[propertyName];
-      if (isNil(property) || isNil(value)) {
-        return true;
-      }
-      const dynamicInputModeToggled =
-        propertySettings?.[propertyName]?.type ===
-        PropertyExecutionType.DYNAMIC;
-      const expectedKind = getExpectedValueKind({
-        property,
-        dynamicInputModeToggled,
-      });
-      if (
-        !isNil(checkedKinds) &&
-        (isNil(expectedKind) || !checkedKinds.includes(expectedKind))
-      ) {
-        return true;
-      }
-      return valueFitsProperty({ property, value, dynamicInputModeToggled });
-    }),
+    Object.entries(input).filter(([propertyName, value]) =>
+      shouldKeepValue({
+        property: props[propertyName],
+        value,
+        dynamicInputModeToggled:
+          propertySettings?.[propertyName]?.type ===
+          PropertyExecutionType.DYNAMIC,
+        onlyCheckKinds,
+      }),
+    ),
   );
 }
 
@@ -312,10 +302,10 @@ function valueFitsProperty({
   if (getValueKind(value) === expectedKind) {
     return true;
   }
-  return (
+  const fieldAcceptsThisText =
     typeof value === 'string' &&
-    parseDynamicValue({ property, value }) === value
-  );
+    parseDynamicValue({ property, value }) === value;
+  return fieldAcceptsThisText;
 }
 
 function getExpectedValueKind({
@@ -331,6 +321,33 @@ function getExpectedValueKind({
   return getValueKind(
     getDefaultPropertyValue({ property, dynamicInputModeToggled }),
   );
+}
+
+function shouldKeepValue({
+  property,
+  value,
+  dynamicInputModeToggled,
+  onlyCheckKinds,
+}: {
+  property: PieceProperty | undefined;
+  value: unknown;
+  dynamicInputModeToggled: boolean;
+  onlyCheckKinds: ValueKind[] | undefined;
+}): boolean {
+  if (isNil(property)) {
+    return true;
+  }
+  const expectedKind = getExpectedValueKind({
+    property,
+    dynamicInputModeToggled,
+  });
+  const kindIsChecked =
+    isNil(onlyCheckKinds) ||
+    (!isNil(expectedKind) && onlyCheckKinds.includes(expectedKind));
+  if (!kindIsChecked) {
+    return true;
+  }
+  return valueFitsProperty({ property, value, dynamicInputModeToggled });
 }
 
 function getValueKind(value: unknown): ValueKind | null {

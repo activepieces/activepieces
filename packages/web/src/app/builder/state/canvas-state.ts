@@ -8,7 +8,7 @@ import { flowRunUtils } from '@/features/flow-runs';
 import { BuilderState } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { CanvasOrientation } from '../flow-canvas/utils/types';
-import { VersionChangeIssue } from '../step-settings/update-piece-version-dialog/update-piece-version-utils';
+import { VersionChangeIssue } from '../step-settings/update-piece-version-dialog/version-change-issues';
 
 export type StepDataPanelView = 'drawer' | 'split';
 
