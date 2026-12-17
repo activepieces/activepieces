@@ -6,6 +6,7 @@ import {
   PlatformRole,
   UserStatus,
 } from '@activepieces/shared';
+import { ActivepiecesClientEventName } from 'ee-embed-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authenticationApi } from '@/api/authentication-api';
@@ -127,7 +128,35 @@ describe('authenticationSession in the embed document', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     window.history.replaceState({}, '', '/');
+  });
+
+  it('tells the host app instead of navigating to sign-in on log out', async () => {
+    const session = await loadSessionAt('/embed');
+    const postMessage = vi.spyOn(window, 'postMessage');
+    vi.stubGlobal('location', { pathname: '/embed', href: '' });
+
+    session.logOut();
+
+    expect(window.location.href).toBe('');
+    expect(postMessage).toHaveBeenCalledWith(
+      {
+        type: ActivepiecesClientEventName.CLIENT_AUTHENTICATION_FAILED,
+        data: {},
+      },
+      '*',
+    );
+  });
+
+  it('still navigates to sign-in on log out outside the embed document', async () => {
+    const session = await loadSessionAt('/flows');
+    vi.stubGlobal('location', { pathname: '/flows', href: '' });
+
+    session.logOut();
+
+    expect(window.location.href).toBe('/sign-in');
   });
 
   it('ignores a token left in localStorage until the vendor JWT is exchanged', async () => {

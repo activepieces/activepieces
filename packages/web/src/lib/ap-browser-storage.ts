@@ -1,6 +1,6 @@
 const EMBED_PATH = '/embed';
 
-function isEmbedDocument(): boolean {
+export function isEmbedDocument(): boolean {
   if (typeof window === 'undefined') {
     return false;
   }
