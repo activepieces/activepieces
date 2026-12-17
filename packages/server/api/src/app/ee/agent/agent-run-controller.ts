@@ -1,4 +1,4 @@
-import { flowStructureUtil } from '@activepieces/core-execution'
+import { AgentToolChoices, flowStructureUtil } from '@activepieces/core-execution'
 import { AGENT_STEP_TIMEOUT_MS } from '@activepieces/core-piece-types'
 import { ActivepiecesError, apId, ApId, ErrorCode, isNil, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
 import { AgentConfig, AgentOutputField, AgentPieceProps, AgentRunSource, AgentTool, AgentToolType, AIProviderName, DEFAULT_AGENT_MAX_STEPS, LATEST_JOB_DATA_SCHEMA_VERSION, MAX_AGENT_OUTPUT_FIELDS, MAX_AGENT_STEP_BUDGET, MAX_AGENT_TEXT_LENGTH, MAX_AGENT_TOOLS, PrincipalType, TASK_COMPLETION_TOOL_NAME, WorkerJobType } from '@activepieces/shared'
@@ -51,6 +51,7 @@ export const agentRunController: FastifyPluginAsyncZod = async (app) => {
                 ...spreadIfDefined('provider', request.body.provider),
                 ...spreadIfDefined('providerConfigId', providerConfigId),
                 ...spreadIfDefined('modelTierId', request.body.modelTierId),
+                ...spreadIfDefined('toolChoices', request.body.toolChoices),
             }
             : agentHelpers.jobFieldsFromConfig({ config: linked.config })
         const { tools, structuredOutput, provider } = runFields
@@ -190,6 +191,7 @@ const StartAgentRunRequest = z.object({
     provider: z.enum(AIProviderName).optional(),
     providerConfigId: z.string().optional(),
     modelTierId: z.optional(ApId),
+    toolChoices: AgentToolChoices.optional(),
 })
 
 const StartAgentRunResponse = z.object({

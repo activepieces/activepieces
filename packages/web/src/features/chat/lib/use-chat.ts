@@ -7,6 +7,7 @@ import {
   FileProducedEvent,
   ImageGeneratedEvent,
   AgentConversationStatus,
+  AgentToolChoices,
   AgentHistoryMessage,
   PersistedAgentMessage,
   ToolProgressEvent,
@@ -390,6 +391,9 @@ export function useAgentChat({
     null,
   );
   const [modelPick, setModelPickState] = useState<ChatModelPick | null>(null);
+  const [toolChoices, setToolChoicesState] = useState<AgentToolChoices | null>(
+    null,
+  );
   const [conversationProjectId, setConversationProjectId] = useState<
     string | null
   >(null);
@@ -442,6 +446,7 @@ export function useAgentChat({
   const conversationIdRef = useRef<string | null>(null);
   const modelPickRef = useRef<ChatModelPick | null>(null);
   const savedPickRef = useRef<ChatModelPick | null>(null);
+  const toolChoicesRef = useRef<AgentToolChoices | null>(null);
   const pickSaveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const projectIdRef = useRef(projectId ?? null);
   projectIdRef.current = projectId ?? null;
@@ -824,6 +829,7 @@ export function useAgentChat({
       gen: number;
     }) => {
       const chatProjectId = projectIdRef.current;
+      const sentToolChoices = toolChoicesRef.current;
       const abort = new AbortController();
       createAbortRef.current = abort;
       const conv = await chatApi.createConversation({
@@ -832,6 +838,9 @@ export function useAgentChat({
           ...(agentId === undefined
             ? {
                 ...(pick ?? {}),
+                ...(isNil(sentToolChoices)
+                  ? {}
+                  : { toolChoices: sentToolChoices }),
                 ...(isNil(chatProjectId) ? {} : { projectId: chatProjectId }),
               }
             : { agentId }),
@@ -854,6 +863,18 @@ export function useAgentChat({
             savedPickRef.current = latestPick;
           }
         });
+      }
+      const latestToolChoices = toolChoicesRef.current;
+      if (agentId === undefined && latestToolChoices !== sentToolChoices) {
+        const toolSave = pickSaveQueueRef.current.then(() =>
+          tryCatch(() =>
+            chatApi.updateConversation(conv.id, {
+              toolChoices: latestToolChoices,
+            }),
+          ),
+        );
+        pickSaveQueueRef.current = toolSave;
+        await toolSave;
       }
       return conv;
     },
@@ -1090,6 +1111,8 @@ export function useAgentChat({
       modelPickRef.current = null;
       savedPickRef.current = null;
       setModelPickState(null);
+      toolChoicesRef.current = null;
+      setToolChoicesState(null);
       setConversationProjectId(null);
       store.getState().resetInteractions();
       store.getState().resetBuilds();
@@ -1154,6 +1177,8 @@ export function useAgentChat({
       modelPickRef.current = savedPick;
       savedPickRef.current = savedPick;
       setModelPickState(savedPick);
+      toolChoicesRef.current = convResult.data.toolChoices ?? null;
+      setToolChoicesState(convResult.data.toolChoices ?? null);
       setConversationProjectId(convResult.data.projectId ?? null);
       if (convResult.data.status === AgentConversationStatus.STREAMING) {
         const lastAssistantIdx = mapped.findLastIndex(
@@ -1246,11 +1271,37 @@ export function useAgentChat({
     }
   }, []);
 
+  const setToolChoices = useCallback(async (next: AgentToolChoices | null) => {
+    const previous = toolChoicesRef.current;
+    toolChoicesRef.current = next;
+    setToolChoicesState(next);
+    const convId = conversationIdRef.current;
+    if (isNil(convId)) {
+      return;
+    }
+    const save = pickSaveQueueRef.current.then(() =>
+      tryCatch(() => chatApi.updateConversation(convId, { toolChoices: next })),
+    );
+    pickSaveQueueRef.current = save;
+    const { error } = await save;
+    if (
+      !isNil(error) &&
+      toolChoicesRef.current === next &&
+      conversationIdRef.current === convId
+    ) {
+      toolChoicesRef.current = previous;
+      setToolChoicesState(previous);
+      toast.error(t("Couldn't switch the tool source. Try again."));
+    }
+  }, []);
+
   return {
     session,
     conversationId,
     conversationProjectId,
     modelPick,
+    toolChoices,
+    setToolChoices,
     messages,
     isStreaming,
     isResumedStream,

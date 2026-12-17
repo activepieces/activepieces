@@ -397,6 +397,7 @@ function jobFieldsFromConfig({ config }: { config: AgentConfig }): AgentJobConfi
         ...spreadIfDefined('provider', config.provider ?? undefined),
         ...spreadIfDefined('providerConfigId', config.providerConfigId ?? undefined),
         ...spreadIfDefined('modelTierId', config.modelTierId ?? undefined),
+        ...spreadIfDefined('toolChoices', config.toolChoices ?? undefined),
         promptOverride: { system: config.instructions },
     }
 }
@@ -550,7 +551,7 @@ const ABANDONED_FLOW_STEP_RESULT: AgentResult = { prompt: '', steps: [], status:
 const SweptConversation = AgentConversation.pick({ id: true, source: true, flowRunId: true, waitpointId: true })
 type SweptConversation = z.infer<typeof SweptConversation>
 
-type AgentJobConfigFields = Pick<ExecuteAgentRunJobData, 'tools' | 'structuredOutput' | 'maxSteps' | 'modelName' | 'provider' | 'providerConfigId' | 'modelTierId' | 'promptOverride'>
+type AgentJobConfigFields = Pick<ExecuteAgentRunJobData, 'tools' | 'structuredOutput' | 'maxSteps' | 'modelName' | 'provider' | 'providerConfigId' | 'modelTierId' | 'toolChoices' | 'promptOverride'>
 
 export type StreamingLockResult = 'acquired' | 'handed-off' | 'busy' | 'superseded' | 'duplicate'
 

@@ -86,6 +86,11 @@ export const runAgent = createAction({
       required: false,
       properties: agentToolArrayItems,
     }),
+    toolChoices: Property.Object({
+      displayName: 'Tool sources',
+      description: 'Which source the agent uses to search the web, make images and read pages. Leave empty to use the platform defaults.',
+      required: false,
+    }),
     [AgentPieceProps.MAX_STEPS]: Property.Number({
       displayName: 'Max Steps',
       description: 'Maximum number of steps before the agent stops.',
@@ -145,6 +150,7 @@ export const runAgent = createAction({
           tools: toolsWithoutResolvedAuth(context.propsValue.agentTools ?? []),
           structuredOutput: context.propsValue.structuredOutput ?? [],
           ...spreadIfDefined('maxSteps', context.propsValue.maxSteps),
+          ...spreadIfDefined('toolChoices', toolChoicesOf(context.propsValue.toolChoices)),
         }),
       },
     });
@@ -153,6 +159,19 @@ export const runAgent = createAction({
     return {};
   },
 });
+
+function toolChoicesOf(value: Record<string, unknown> | undefined): Record<string, string> | undefined {
+  if (isNil(value)) {
+    return undefined;
+  }
+  const picked = TOOL_JOBS.flatMap((job) => {
+    const choice = value[job];
+    return typeof choice === 'string' && choice.length > 0 ? [[job, choice] as const] : [];
+  });
+  return picked.length === 0 ? undefined : Object.fromEntries(picked);
+}
+
+const TOOL_JOBS = ['search', 'images', 'scrape'] as const;
 
 function modelFieldsOf(pick: Record<string, unknown> | undefined): Record<string, string> {
   if (isNil(pick)) {

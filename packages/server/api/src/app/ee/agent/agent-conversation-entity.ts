@@ -62,6 +62,10 @@ export const AgentConversationEntity = new EntitySchema<AgentConversationWithRel
             ...ApIdSchema,
             nullable: true,
         },
+        toolChoices: {
+            type: 'jsonb',
+            nullable: true,
+        },
         status: {
             type: String,
             nullable: false,
