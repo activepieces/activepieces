@@ -1,4 +1,7 @@
+import { t } from 'i18next';
 import type { SVGProps } from 'react';
+
+import { Dot } from '@/components/custom/dot';
 
 export function ChatSparkIcon({
   strokeWidth = 2,
@@ -24,6 +27,31 @@ export function ChatSparkIcon({
       ))}
     </svg>
   );
+}
+
+export function ChatWaitingIcon({
+  waiting,
+  sparkClassName,
+}: {
+  waiting: boolean;
+  sparkClassName?: string;
+}) {
+  return (
+    <span className="relative flex">
+      <ChatSparkIcon
+        spark={!waiting}
+        sparkClassName={sparkClassName}
+        className="size-4"
+      />
+      {waiting && (
+        <Dot aria-hidden className="absolute top-0 left-2.25 bg-accent-9" />
+      )}
+    </span>
+  );
+}
+
+export function chatWaitingLabel(): string {
+  return t('Ask AI, your chat is waiting for you');
 }
 
 const chatSparkPaths = {

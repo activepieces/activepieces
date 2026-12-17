@@ -5,9 +5,11 @@ import { BookOpen, Megaphone } from 'lucide-react';
 import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import { Dot } from '@/components/custom/dot';
 import { Shortcut } from '@/components/custom/shortcut';
-import { ChatSparkIcon } from '@/components/icons/chat-spark';
+import {
+  ChatWaitingIcon,
+  chatWaitingLabel,
+} from '@/components/icons/chat-spark';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -45,7 +47,7 @@ export function ShellHeader({ handle }: { handle: RouteHandle }) {
     ApFlagId.SHOW_COMMUNITY,
   );
   return (
-    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pr-0.75 pb-1 pl-2 max-md:hidden">
+    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pr-2 pb-1 pl-2 max-md:hidden">
       {handle.shell !== 'builder' && <ShellBreadcrumb handle={handle} />}
       <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
         {showCommunity && (
@@ -69,7 +71,12 @@ function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
   const page = handle.crumb?.() ?? null;
   if (handle.shell === 'platform') {
     return (
-      <Crumbs root={t('Platform Admin')} rootHref="/platform" page={page} />
+      <Crumbs
+        root={<span className="truncate">{t('Platform Admin')}</span>}
+        rootLabel={t('Platform Admin')}
+        rootHref="/platform"
+        page={page}
+      />
     );
   }
   if (isNil(projectId)) return <Crumbs page={page} />;
@@ -100,19 +107,23 @@ function ProjectCrumbs({
             projectType={project.type}
             containerClassName="min-w-0"
             iconClassName="size-5"
+            maxLengthToNotShowTooltip={Infinity}
           />
         )
       }
+      rootLabel={project ? getProjectName(project) : ''}
     />
   );
 }
 
 function Crumbs({
   root,
+  rootLabel = '',
   rootHref,
   page,
 }: {
   root?: ReactNode;
+  rootLabel?: string;
   rootHref?: string;
   page: string | null;
 }) {
@@ -124,26 +135,66 @@ function Crumbs({
           <>
             <BreadcrumbItem className="min-w-0">
               {rootHref ? (
-                <BreadcrumbLink asChild className="min-w-0">
-                  <Link to={rootHref}>{root}</Link>
-                </BreadcrumbLink>
+                <RootCrumb href={rootHref} label={rootLabel}>
+                  {root}
+                </RootCrumb>
               ) : (
                 root
               )}
             </BreadcrumbItem>
-            {page && <BreadcrumbSeparator>/</BreadcrumbSeparator>}
+            {page && (
+              <BreadcrumbSeparator className="text-gray-8">
+                /
+              </BreadcrumbSeparator>
+            )}
           </>
         )}
         {page && (
-          <BreadcrumbItem className="min-w-0">
-            <BreadcrumbPage className="truncate font-medium">
-              {page}
-            </BreadcrumbPage>
+          <BreadcrumbItem className="shrink-0">
+            <BreadcrumbPage className="font-medium">{page}</BreadcrumbPage>
           </BreadcrumbItem>
         )}
       </BreadcrumbList>
     </Breadcrumb>
   );
+}
+
+function RootCrumb({
+  href,
+  label,
+  children,
+}: {
+  href: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const [tipOpen, setTipOpen] = useState(false);
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  return (
+    <Tooltip
+      open={tipOpen}
+      onOpenChange={(next) => setTipOpen(next && isTruncated(linkRef.current))}
+    >
+      <TooltipTrigger asChild>
+        <BreadcrumbLink
+          asChild
+          className="min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-gray-8/50"
+        >
+          <Link ref={linkRef} to={href}>
+            {children}
+          </Link>
+        </BreadcrumbLink>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function isTruncated(element: HTMLElement | null): boolean {
+  const text = element?.querySelector('.truncate');
+  return !!text && text.scrollWidth > text.clientWidth;
 }
 
 function HeaderLink({
@@ -208,9 +259,7 @@ function AskAiButton() {
           size="sm"
           aria-expanded={open}
           aria-controls={chatLayoutUtils.PANEL_ID}
-          aria-label={
-            waiting ? t('Ask AI, your chat is waiting for you') : undefined
-          }
+          aria-label={waiting ? chatWaitingLabel() : undefined}
           aria-keyshortcuts="Meta+J Control+J"
           data-waiting={waiting ? (glowed ? 'seen' : 'new') : undefined}
           onPointerEnter={() => {
@@ -231,21 +280,12 @@ function AskAiButton() {
             });
           }}
           onClick={() => useChatPanel.getState().setOpen(!open)}
-          className="ask-ai ml-1 font-medium"
+          className="ask-ai ml-2 font-medium transition-[color,box-shadow]"
         >
-          <span className="relative flex">
-            <ChatSparkIcon
-              strokeWidth={1.75}
-              spark={!waiting}
-              sparkClassName="fill-accent-9 stroke-accent-9"
-            />
-            {waiting && (
-              <Dot
-                aria-hidden
-                className="absolute top-0 left-2.25 bg-accent-9"
-              />
-            )}
-          </span>
+          <ChatWaitingIcon
+            waiting={waiting}
+            sparkClassName="fill-accent-9 stroke-accent-9"
+          />
           {t('Ask AI')}
         </Button>
       </TooltipTrigger>
@@ -254,7 +294,7 @@ function AskAiButton() {
         align="end"
         className="flex max-w-80 items-center gap-2"
       >
-        <span className="truncate">
+        <span className="flex min-w-0 gap-1 whitespace-nowrap">
           {waiting ? <WaitingTip /> : open ? t('Close chat') : t('Open chat')}
         </span>
         <Shortcut
@@ -271,9 +311,13 @@ function AskAiButton() {
 function WaitingTip() {
   const conversationId = useChatPanel((s) => s.conversationId);
   const { title } = useConversationTitle({ conversationId });
-  return title
-    ? t('{title} is waiting for you', { title })
-    : t('Your chat is waiting for you');
+  if (!title) return t('Your chat is waiting for you');
+  return (
+    <>
+      <span className="min-w-0 truncate">{title}</span>
+      <span className="shrink-0">{t('is waiting for you')}</span>
+    </>
+  );
 }
 
 function useTabTitleMark(waiting: boolean) {

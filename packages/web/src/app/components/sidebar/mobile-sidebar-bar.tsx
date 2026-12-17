@@ -1,8 +1,10 @@
 import { t } from 'i18next';
 import { Menu } from 'lucide-react';
 
-import { Dot } from '@/components/custom/dot';
-import { ChatSparkIcon } from '@/components/icons/chat-spark';
+import {
+  ChatWaitingIcon,
+  chatWaitingLabel,
+} from '@/components/icons/chat-spark';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar-shadcn';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
@@ -55,16 +57,10 @@ function MobileChatButton() {
       variant="ghost"
       size="icon"
       className="relative ml-auto size-8 rounded-md"
-      aria-label={needsYou ? t('Chat is waiting for your answer') : t('Chat')}
+      aria-label={needsYou ? chatWaitingLabel() : t('Chat')}
       onClick={chatSheet.show}
     >
-      <ChatSparkIcon className="size-4" />
-      {needsYou && (
-        <Dot
-          aria-hidden
-          className="absolute top-1 right-1 border-2 border-gray-2 bg-accent-9"
-        />
-      )}
+      <ChatWaitingIcon waiting={needsYou} />
     </Button>
   );
 }
