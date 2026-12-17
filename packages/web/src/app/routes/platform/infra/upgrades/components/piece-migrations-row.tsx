@@ -22,7 +22,7 @@ import { AdminControl, adminControl } from '@/lib/admin-control';
 
 import { BeforeRowKind, upgradesUtils } from '../lib/upgrades-utils';
 
-import { ReportRow, rowLook, WhatToDo } from './report-row';
+import { NoteActions, ReportRow, rowLook, WhatToDo } from './report-row';
 
 export function PieceMigrationsRow({
   item,
@@ -61,6 +61,7 @@ export function PieceMigrationsRow({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.PIECE_MIGRATIONS, item },
         }),
+        noteStatus: item.noteStatus?.status,
         passed,
       })}
       open={open}
@@ -97,6 +98,9 @@ export function PieceMigrationsRow({
             />
           )}
         </>
+      )}
+      {!passed && (
+        <NoteActions noteId={item.noteId} noteStatus={item.noteStatus} />
       )}
     </ReportRow>
   );

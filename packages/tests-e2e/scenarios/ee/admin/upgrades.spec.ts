@@ -239,4 +239,23 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await upgradesPage.pickTarget('0.96.0');
     await expect(upgradesPage.pieceMigrationsRow()).toHaveCount(0);
   });
+
+  test('piece migrations marked done stop counting as an action and stay marked through a re-check', async ({ page, upgradesReport }) => {
+    await upgradesReport.answer({ report: pieceMigrationsReport() });
+    const upgradesPage = new UpgradesPage(page);
+    await upgradesPage.open();
+    const row = upgradesPage.pieceMigrationsRow();
+    await upgradesPage.expandRow(row, 'Piece migrations');
+
+    await row.getByRole('button', { name: 'Mark as done' }).click();
+
+    await expect(row).toContainText('Marked as done.');
+    await expect(row).not.toContainText('Blocks upgrade');
+    await expect(upgradesPage.beforeSummary()).toContainText('Nothing blocks the upgrade.');
+
+    await upgradesPage.recheck();
+
+    await expect(row.getByRole('button', { name: 'Reopen' })).toBeVisible();
+    await expect(upgradesPage.beforeSummary()).toContainText('Nothing blocks the upgrade.');
+  });
 });
