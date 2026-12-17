@@ -10,9 +10,10 @@ import {
   ReleaseKind,
   releaseVersion,
   unique,
-  UpgradeInstallMethod,
   UpgradeFinding,
   UpgradeFindingLevel,
+  UpgradeInstallMethod,
+  UpgradeItemStatusRecord,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -58,7 +59,10 @@ function reportSections({
   );
   const before: BeforeRow[] = [
     ...breakingChanges
-      .filter((breakingChange) => breakingChange.status === UpgradeReportItemStatus.AFFECTED)
+      .filter(
+        (breakingChange) =>
+          breakingChange.status === UpgradeReportItemStatus.AFFECTED,
+      )
       .map((item) => ({ kind: BeforeRowKind.BREAKING_CHANGE as const, item })),
     ...(migrations.length > 0
       ? [{ kind: BeforeRowKind.MIGRATIONS as const, items: migrations }]
@@ -87,7 +91,8 @@ function reportSections({
         breakingChange.status === UpgradeReportItemStatus.ERROR,
     ),
     notFound: breakingChanges.filter(
-      (breakingChange) => breakingChange.status === UpgradeReportItemStatus.PASS,
+      (breakingChange) =>
+        breakingChange.status === UpgradeReportItemStatus.PASS,
     ),
   };
 }
@@ -109,9 +114,22 @@ function beforeRowImpact({
   }
 }
 
+function rowItemStatus({
+  row,
+}: {
+  row: BeforeRow;
+}): UpgradeItemStatusRecord | undefined {
+  switch (row.kind) {
+    case BeforeRowKind.BREAKING_CHANGE:
+    case BeforeRowKind.STATEMENT_TIMEOUT:
+      return row.item.itemStatus;
+    case BeforeRowKind.MIGRATIONS:
+      return row.items.find((item) => !isNil(item.itemStatus))?.itemStatus;
+  }
+}
+
 function isOpenAction({ row }: { row: BeforeRow }): boolean {
-  const handled =
-    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.itemStatus);
+  const handled = !isNil(rowItemStatus({ row }));
   const impact = beforeRowImpact({ row });
   return !handled && !isNil(impact) && ACTION_IMPACTS.includes(impact);
 }
@@ -120,8 +138,7 @@ function beforeRank({ row }: { row: BeforeRow }): number {
   const passed =
     row.kind === BeforeRowKind.STATEMENT_TIMEOUT &&
     row.item.status === UpgradeReportItemStatus.PASS;
-  const handled =
-    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.itemStatus);
+  const handled = !isNil(rowItemStatus({ row }));
   const group = passed || handled ? 1 : 0;
   return group * (IMPACT_ORDER.length + 1) + rowRank({ row });
 }
@@ -352,7 +369,8 @@ function supportText({
   diagnostics: GetDiagnosticsResponse | null;
 }): string {
   const countOf = ({ impact }: { impact?: BreakingChangeImpact }) =>
-    breakingChanges.filter((breakingChange) => breakingChange.impact === impact).length;
+    breakingChanges.filter((breakingChange) => breakingChange.impact === impact)
+      .length;
   const workers = health?.release.workers;
   const mismatched = isNil(workers)
     ? UNKNOWN
@@ -395,7 +413,11 @@ function supportText({
     ],
     [
       'Marked done or not applicable',
-      String(breakingChanges.filter((breakingChange) => !isNil(breakingChange.itemStatus)).length),
+      String(
+        breakingChanges.filter(
+          (breakingChange) => !isNil(breakingChange.itemStatus),
+        ).length,
+      ),
     ],
   ];
   return lines.map(([label, value]) => `${label}: ${value}`).join('\n');
@@ -504,6 +526,7 @@ export const upgradesUtils = {
   reportSections,
   beforeRowImpact,
   isOpenAction,
+  rowItemStatus,
   backupSuggested,
   subjectSummary,
   cannotCheck,

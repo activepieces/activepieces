@@ -1,6 +1,7 @@
 import {
   BuiltInUpgradeCheckId,
   isNil,
+  upgradeBuiltInNoteId,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -33,6 +34,7 @@ import {
 } from '../lib/upgrades-utils';
 
 import {
+  NoteActions,
   NoteRow,
   ReportRow,
   rowLook,
@@ -209,6 +211,9 @@ function MigrationsRow({
   );
   const back = upgradesUtils.goingBack({ migrations: withCounts });
   const backup = upgradesUtils.backupSuggested({ items });
+  const noteStatus = upgradesUtils.rowNoteStatus({
+    row: { kind: BeforeRowKind.MIGRATIONS, items },
+  });
   return (
     <ReportRow
       testId="upgrades-migrations-row"
@@ -228,6 +233,7 @@ function MigrationsRow({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.MIGRATIONS, items },
         }),
+        noteStatus: noteStatus?.status,
         backupSuggested: backup,
       })}
       open={open}
@@ -283,6 +289,10 @@ function MigrationsRow({
           {goingBackText({ kind: back.kind, running: report.runningTag })}
         </span>
       </p>
+      <NoteActions
+        noteId={upgradeBuiltInNoteId.databaseChanges({ target: report.target })}
+        noteStatus={noteStatus}
+      />
     </ReportRow>
   );
 }
@@ -308,6 +318,7 @@ function StatementTimeoutRow({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.STATEMENT_TIMEOUT, item },
         }),
+        noteStatus: item.noteStatus?.status,
         passed,
       })}
       open={open}
@@ -332,6 +343,9 @@ function StatementTimeoutRow({
             )}
           />
         </>
+      )}
+      {!passed && (
+        <NoteActions noteId={item.noteId} noteStatus={item.noteStatus} />
       )}
     </ReportRow>
   );

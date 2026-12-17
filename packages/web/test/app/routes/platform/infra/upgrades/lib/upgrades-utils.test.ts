@@ -181,6 +181,31 @@ describe('upgradesUtils database changes', () => {
     expect(upgradesUtils.isOpenAction({ row })).toBe(false);
   });
 
+  it('treats marked database changes and a marked statement_timeout check like marked notes: handled, never an action, ranked with the handled rows', () => {
+    const done = { noteId: 'built-in/migrations/target/0.97.0', status: UpgradeNoteStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' };
+    const report = buildReport({
+      target: '0.97.0',
+      items: [
+        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        { ...migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), noteStatus: done },
+        { ...migrations({ release: '0.97.0', breaking: [] }), noteStatus: done },
+        {
+          ...item({ noteId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+          noteStatus: { ...done, noteId: 'built-in/statement-timeout', status: UpgradeNoteStatus.NOT_APPLICABLE },
+        },
+      ],
+    });
+
+    const before = upgradesUtils.reportSections({ report, notes: upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }) }).before;
+
+    expect(before.map((row) => [row.kind, upgradesUtils.rowNoteStatus({ row })?.status])).toEqual([
+      [BeforeRowKind.NOTE, undefined],
+      [BeforeRowKind.STATEMENT_TIMEOUT, UpgradeNoteStatus.NOT_APPLICABLE],
+      [BeforeRowKind.MIGRATIONS, UpgradeNoteStatus.DONE],
+    ]);
+    expect(before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
+  });
+
   it('places the database changes after the actions and before behavior changes when a backup is suggested, and with the informational rows otherwise', () => {
     const breakingChanges = [
       item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
