@@ -1,9 +1,11 @@
 import {
   isNil,
   omit,
+  upgradeBuiltInNoteId,
   UpgradeNoteStatus,
   UpgradeNoteStatusRecord,
   UpgradeReport,
+  UpgradeReportItem,
 } from '@activepieces/shared';
 import {
   QueryClient,
@@ -76,8 +78,12 @@ export const upgradesMutations = {
         await queryClient.cancelQueries({ queryKey: upgradesKeys.all });
         const previous = queryClient
           .getQueriesData<UpgradeReport>({ queryKey: upgradesKeys.all })
-          .flatMap(([, report]) => report?.items ?? [])
-          .find((item) => item.noteId === noteId)?.noteStatus;
+          .flatMap(([, report]) =>
+            (report?.items ?? []).filter((item) =>
+              statusAppliesTo({ report, item, noteId }),
+            ),
+          )
+          .find((item) => !isNil(item.noteStatus))?.noteStatus;
         setNoteStatus({
           queryClient,
           noteId,
@@ -112,13 +118,33 @@ function setNoteStatus({
       report && {
         ...report,
         items: report.items.map((item) =>
-          item.noteId !== noteId
+          !statusAppliesTo({ report, item, noteId })
             ? item
             : isNil(noteStatus)
             ? omit(item, ['noteStatus'])
             : { ...item, noteStatus },
         ),
       },
+  );
+}
+
+function statusAppliesTo({
+  report,
+  item,
+  noteId,
+}: {
+  report: UpgradeReport | undefined;
+  item: UpgradeReportItem;
+  noteId: string;
+}): boolean {
+  if (item.noteId === noteId) {
+    return true;
+  }
+  return (
+    !isNil(report) &&
+    noteId ===
+      upgradeBuiltInNoteId.databaseChanges({ target: report.target }) &&
+    upgradeBuiltInNoteId.isMigrations({ noteId: item.noteId })
   );
 }
 

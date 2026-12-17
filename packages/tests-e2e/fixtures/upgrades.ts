@@ -5,6 +5,7 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
   upgradesReport: async ({ page }, use) => {
     let hits = 0;
     let answered = false;
+    const statuses = new Map<string, FakeNoteStatus>();
     await use({
       answer: async ({ report, refreshed }) => {
         answered = true;
@@ -12,12 +13,25 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
         await page.route(isReportRequest, async (route: Route) => {
           hits += 1;
           const target = new URL(route.request().url()).searchParams.get('target') ?? report.target;
-          await route.fulfill({ status: 200, json: forTarget({ report, target }) });
+          await route.fulfill({ status: 200, json: withStatuses({ report: forTarget({ report, target }), statuses }) });
         });
         await page.unroute(isRefreshRequest);
         await page.route(isRefreshRequest, async (route: Route) => {
           const body: { target?: string } = route.request().postDataJSON() ?? {};
-          await route.fulfill({ status: 200, json: forTarget({ report: refreshed ?? report, target: body.target ?? report.target }) });
+          await route.fulfill({ status: 200, json: withStatuses({ report: forTarget({ report: refreshed ?? report, target: body.target ?? report.target }), statuses }) });
+        });
+        await page.unroute(isStatusRequest);
+        await page.route(isStatusRequest, async (route: Route) => {
+          const noteId = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-2) ?? '');
+          const body: { status: string | null } = route.request().postDataJSON();
+          if (body.status === null) {
+            statuses.delete(noteId);
+            await route.fulfill({ status: 200, json: null });
+            return;
+          }
+          const record = { noteId, status: body.status, note: null, matchCountAtChange: 0, statusChangedBy: null, statusChangedAt: new Date().toISOString() };
+          statuses.set(noteId, record);
+          await route.fulfill({ status: 200, json: record });
         });
       },
       hits: () => hits,
@@ -133,9 +147,26 @@ function isReportRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report');
 }
 
+function isStatusRequest(url: URL): boolean {
+  return /\/v1\/upgrades\/notes\/[^/]+\/status$/.test(url.pathname);
+}
+
+function withStatuses({ report, statuses }: { report: FakeReport; statuses: Map<string, FakeNoteStatus> }): FakeReport {
+  const databaseChanges = statuses.get(`built-in/migrations/target/${report.target}`);
+  return {
+    ...report,
+    items: report.items.map((item) => {
+      const noteStatus = statuses.get(item.noteId) ?? (item.noteId.startsWith('built-in/migrations/') ? databaseChanges : undefined);
+      return noteStatus === undefined ? item : { ...item, noteStatus };
+    }),
+  };
+}
+
 function isRefreshRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report/refresh');
 }
+
+type FakeNoteStatus = { noteId: string; status: string; note: null; matchCountAtChange: number; statusChangedBy: null; statusChangedAt: string };
 
 type FakeFinding = { noteId: string; checkId: string; level: string; subject: Record<string, string>; detail: string };
 
@@ -151,6 +182,7 @@ type FakeReportItem = {
   runnableFrom?: string;
   migrations?: { blocking: number; background: number; breaking: string[] };
   backupSuggested?: boolean;
+  noteStatus?: FakeNoteStatus;
   findings: FakeFinding[];
 };
 

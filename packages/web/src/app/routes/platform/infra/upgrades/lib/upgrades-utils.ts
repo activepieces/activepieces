@@ -13,6 +13,7 @@ import {
   UpgradeInstallMethod,
   UpgradeFinding,
   UpgradeFindingLevel,
+  UpgradeNoteStatusRecord,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -109,9 +110,22 @@ function beforeRowImpact({
   }
 }
 
+function rowNoteStatus({
+  row,
+}: {
+  row: BeforeRow;
+}): UpgradeNoteStatusRecord | undefined {
+  switch (row.kind) {
+    case BeforeRowKind.NOTE:
+    case BeforeRowKind.STATEMENT_TIMEOUT:
+      return row.item.noteStatus;
+    case BeforeRowKind.MIGRATIONS:
+      return row.items.find((item) => !isNil(item.noteStatus))?.noteStatus;
+  }
+}
+
 function isOpenAction({ row }: { row: BeforeRow }): boolean {
-  const handled =
-    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.noteStatus);
+  const handled = !isNil(rowNoteStatus({ row }));
   const impact = beforeRowImpact({ row });
   return !handled && !isNil(impact) && ACTION_IMPACTS.includes(impact);
 }
@@ -120,8 +134,7 @@ function beforeRank({ row }: { row: BeforeRow }): number {
   const passed =
     row.kind === BeforeRowKind.STATEMENT_TIMEOUT &&
     row.item.status === UpgradeReportItemStatus.PASS;
-  const handled =
-    row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.noteStatus);
+  const handled = !isNil(rowNoteStatus({ row }));
   const group = passed || handled ? 1 : 0;
   return group * (IMPACT_ORDER.length + 1) + rowRank({ row });
 }
@@ -504,6 +517,7 @@ export const upgradesUtils = {
   reportSections,
   beforeRowImpact,
   isOpenAction,
+  rowNoteStatus,
   backupSuggested,
   subjectSummary,
   cannotCheck,

@@ -145,6 +145,29 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('Restore the database backup you took before upgrading');
   });
 
+  test('database changes can be marked done like a note, and stay marked through a re-check', async ({ page, upgradesReport }) => {
+    await upgradesReport.answer({ report: checkedReport(), refreshed: checkedReport() });
+    const upgradesPage = new UpgradesPage(page);
+    await upgradesPage.open();
+    const migrations = upgradesPage.migrationsRow();
+    await upgradesPage.expandRow(migrations, 'Database changes');
+
+    const marked = page.waitForResponse((response) => response.request().method() === 'POST' && decodeURIComponent(new URL(response.url()).pathname).endsWith('/v1/upgrades/notes/built-in/migrations/target/0.97.0/status'));
+    await migrations.getByRole('button', { name: 'Mark as done' }).click();
+    expect((await marked).status()).toBe(200);
+
+    await expect(migrations).toContainText('Marked as done.');
+    await expect(migrations).toContainText('Done');
+    await expect(migrations).not.toContainText('Backup suggested');
+    await expect(migrations.getByRole('button', { name: 'Reopen' })).toBeVisible();
+    await expect(upgradesPage.beforeSummary()).toContainText('2 actions to take first.');
+
+    await upgradesPage.recheck();
+
+    await expect(migrations).toContainText('Marked as done.');
+    await expect(migrations.getByRole('button', { name: 'Reopen' })).toBeVisible();
+  });
+
   test('an unsupported check shows under Needs your review', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: checkedReport() });
     const upgradesPage = new UpgradesPage(page);

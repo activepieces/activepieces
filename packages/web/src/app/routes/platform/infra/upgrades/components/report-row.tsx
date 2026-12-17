@@ -5,6 +5,7 @@ import {
   UpgradeFinding,
   UpgradeFindingLevel,
   UpgradeNoteStatus,
+  UpgradeNoteStatusRecord,
   UpgradeReportItem,
 } from '@activepieces/shared';
 import { t } from 'i18next';
@@ -356,20 +357,26 @@ export function WhatToDo({ steps }: { steps: string }) {
   );
 }
 
-export function NoteActions({ note }: { note: UpgradeReportItem }) {
+export function NoteActions({
+  noteId,
+  noteStatus,
+}: {
+  noteId: string;
+  noteStatus: UpgradeNoteStatusRecord | undefined;
+}) {
   const { mutate: setStatus, isPending } = upgradesMutations.useSetNoteStatus();
-  if (note.noteStatus) {
+  if (noteStatus) {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-gray-11">
-          {NOTE_STATUS_MARKED[note.noteStatus.status]()}
+          {NOTE_STATUS_MARKED[noteStatus.status]()}
         </span>
         <Button
           {...adminControl(AdminControl.UPGRADES_NOTE_REOPEN_RUN)}
           variant="ghost"
           size="sm"
           disabled={isPending}
-          onClick={() => setStatus({ noteId: note.noteId, status: null })}
+          onClick={() => setStatus({ noteId, status: null })}
         >
           {t('Reopen')}
         </Button>
@@ -385,7 +392,7 @@ export function NoteActions({ note }: { note: UpgradeReportItem }) {
           variant={variant}
           size="sm"
           disabled={isPending}
-          onClick={() => setStatus({ noteId: note.noteId, status })}
+          onClick={() => setStatus({ noteId, status })}
         >
           {label()}
         </Button>
@@ -423,7 +430,9 @@ export function NoteRow({
       <WhatToDo
         steps={upgradesUtils.whatYouNeedToDo({ body: note.body ?? '' })}
       />
-      {!checkedClean && <NoteActions note={note} />}
+      {!checkedClean && (
+        <NoteActions noteId={note.noteId} noteStatus={note.noteStatus} />
+      )}
     </ReportRow>
   );
 }
