@@ -30,9 +30,9 @@ export const shareFile = createAction({
     directDownload: Property.Checkbox({
       displayName: 'Direct Download',
       required: true,
-      defaultValue: true,
+      defaultValue: false,
       description:
-        'Turn off to show the FileFerry download page. Password protection applies in both modes.',
+        'Turn on to skip the FileFerry download page. Password protection applies in both modes.',
     }),
     password: Property.ShortText({
       displayName: 'Download Password',

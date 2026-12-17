@@ -111,7 +111,7 @@ async function shareFile({
   token: string;
   options: ShareOptions;
 }) {
-  const { file, keepForDays = 1, directDownload = true } = options;
+  const { file, keepForDays = 1, directDownload = false } = options;
   const key = apiKey(token);
   if (!Buffer.isBuffer(file?.data) || !file.data.length)
     throw new Error('Select a non-empty file.');

@@ -109,8 +109,26 @@ test('omits blank passwords and stops on a hash mismatch', async () => {
     fileName: file.filename,
     length: file.data.length,
     daysToExpire: 1,
+    whiteLabelId: 'FileFerry',
   });
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test('Direct Download defaults to off and can be explicitly enabled', async () => {
+  const action = fileFerry.getAction('share_file');
+  expect(action?.props['directDownload'].defaultValue).toBe(false);
+  const fetch = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(null, { status: 402 }));
+  await expect(
+    fileFerryClient.shareFile({
+      token,
+      options: { file, directDownload: true },
+    })
+  ).rejects.toThrow('Insufficient');
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).not.toHaveProperty(
+    'whiteLabelId'
+  );
 });
 
 test('rejects a different upload destination before sending any bytes', async () => {
