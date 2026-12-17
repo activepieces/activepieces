@@ -424,14 +424,13 @@ describe('Trello Card Deadline behaviour', () => {
     await trigger.onEnable(hookContext({ store, isRepublish: undefined }));
     expect(await poll()).toEqual([]);
   });
-  it('resets to a fresh baseline on a plain disable and enable', async () => {
+  it('does not re-fire on a republish from a server before 0.93 that runs onDisable first', async () => {
     const { poll, store, data } = await enabled();
     addCard({ id: 'A', due: at(HOUR) });
     expect(await poll()).toEqual(['A']);
     await trigger.onDisable(hookContext({ store, isRepublish: false }));
-    expect(data.has(STATE_KEY)).toBe(false);
-    await trigger.onEnable(hookContext({ store, isRepublish: false }));
-    expect(await poll()).toEqual(['A']);
+    expect(data.has(STATE_KEY)).toBe(true);
+    await trigger.onEnable(hookContext({ store, isRepublish: true }));
     expect(await poll()).toEqual([]);
   });
 

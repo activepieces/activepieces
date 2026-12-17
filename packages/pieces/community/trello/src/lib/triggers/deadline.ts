@@ -136,10 +136,8 @@ export const deadlineTrigger = createTrigger({
         await context.store.put(STATE_KEY, fresh);
         await context.store.delete(LEGACY_KEY);
     },
-    async onDisable(context) {
-        if (context.isRepublish === false) {
-            await context.store.delete(STATE_KEY);
-        }
+    async onDisable() {
+        return;
     },
     async run(context) {
         const props = context.propsValue;
