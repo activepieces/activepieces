@@ -12,6 +12,7 @@ import { TableV2FieldOptionEntity } from '../field/table-v2-field-option.entity'
 import { TableV2FieldEntity } from '../field/table-v2-field.entity'
 import { dataTableDdl } from '../store/data-table-ddl'
 import { dataTableDml } from '../store/data-table-dml'
+import { TABLES_V2_LOCK_TIMEOUT } from '../store/tables-v2-transactions-helper'
 import { tableV2Errors } from '../table-v2-errors'
 import { TableV2Entity } from './table-v2.entity'
 
@@ -129,6 +130,7 @@ async function purgeTrashedFields({ log }: { log: FastifyBaseLogger }): Promise<
         })
         for (const { id, tableId } of fields) {
             const { error } = await tryCatch(() => transaction(async (manager) => {
+                await manager.query(`SET LOCAL lock_timeout = '${TABLES_V2_LOCK_TIMEOUT}'`)
                 const locked = await fieldRepo(manager).findOne({ where: { id, deleted: LessThan(cutoff) }, lock: { mode: 'pessimistic_write' } })
                 if (locked === null) {
                     return
