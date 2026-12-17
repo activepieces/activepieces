@@ -7,6 +7,7 @@ const base: Parameters<typeof chatLayoutUtils.widthFor>[0] = {
   open: true,
   mode: 'right',
   phone: false,
+  floating: false,
 };
 
 describe('chatLayoutUtils.widthFor', () => {
@@ -23,6 +24,9 @@ describe('chatLayoutUtils.widthFor', () => {
 
   it('uses the bottom sheet on phones', () => {
     expect(chatLayoutUtils.widthFor({ ...base, phone: true })).toBe('sheet');
+    expect(
+      chatLayoutUtils.widthFor({ ...base, phone: true, floating: true }),
+    ).toBe('sheet');
     expect(
       chatLayoutUtils.widthFor({ ...base, open: false, phone: true }),
     ).toBe('closed');
@@ -41,6 +45,17 @@ describe('chatLayoutUtils.dockWidthFor', () => {
   it('clamps to 320 and 640', () => {
     expect(chatLayoutUtils.dockWidthFor(900)).toBe(640);
     expect(chatLayoutUtils.dockWidthFor(100)).toBe(320);
+  });
+});
+
+describe('chatLayoutUtils.clampFloatRect', () => {
+  it('keeps a floating chat inside a page card that got smaller', () => {
+    expect(
+      chatLayoutUtils.clampFloatRect({
+        rect: { x: 900, y: 500, w: 400, h: 642 },
+        card: { width: 1000, height: 600 },
+      }),
+    ).toEqual({ x: 600, y: 0, w: 400, h: 600 });
   });
 });
 

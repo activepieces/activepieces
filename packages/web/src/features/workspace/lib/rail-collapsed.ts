@@ -28,7 +28,8 @@ function readFlag({ area, key }: { area: 'local' | 'session'; key: string }) {
 }
 
 function readFoldedForChat(): boolean {
-  if (!useChatPanel.getState().open) return false;
+  const chat = useChatPanel.getState();
+  if (!chat.open || chat.floating) return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
   return saved === null ? desktop() : saved === 'true';
 }
@@ -123,9 +124,11 @@ function foldForDock() {
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
+  const docked = chat.open && !chat.floating;
+  const wasDocked = prev.open && !prev.floating;
+  if (docked && (!wasDocked || chat.docks !== prev.docks)) {
     foldForDock();
-  } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
+  } else if (!docked && wasDocked && useRail.getState().foldedForChat) {
     update({ foldedForChat: false });
   }
 });
@@ -133,7 +136,8 @@ useChatPanel.subscribe((chat, prev) => {
 let wasDesktop = desktop();
 windowSizeHooks.subscribe(() => {
   const now = desktop();
-  if (now && !wasDesktop && useChatPanel.getState().open) {
+  const chat = useChatPanel.getState();
+  if (now && !wasDesktop && chat.open && !chat.floating) {
     foldForDock();
   }
   wasDesktop = now;
