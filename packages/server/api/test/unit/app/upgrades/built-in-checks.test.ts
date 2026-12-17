@@ -1,4 +1,4 @@
-import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, ReleaseKind, UpgradeReportItemStatus } from '@activepieces/shared'
+import { BuiltInUpgradeCheckId, ReleaseFeedEntry, ReleaseKind, UpgradeReportItemStatus } from '@activepieces/shared'
 import Fastify from 'fastify'
 import { BUILT_IN_UPGRADE_CHECKS } from '../../../../src/app/upgrades/built-in-checks'
 import { migrationsCheck } from '../../../../src/app/upgrades/built-in/migrations-check'
@@ -19,13 +19,14 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.79.0', runningEntry: undefined, target: '0.82.0-hotfix.1', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.release, item.status, item.impact, item.migrations])).toEqual([
-            ['built-in/migrations/0.80.0', '0.80.0', UpgradeReportItemStatus.PASS, undefined, { blocking: 3, background: 1, breaking: [] }],
-            ['built-in/migrations/0.82.0', '0.82.0', UpgradeReportItemStatus.AFFECTED, BreakingChangeImpact.FLOWS_MAY_FAIL, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
-            ['built-in/migrations/0.82.0-hotfix.1', '0.82.0-hotfix.1', UpgradeReportItemStatus.PASS, undefined, { blocking: 1, background: 0, breaking: [] }],
+        expect(items.map((item) => [item.noteId, item.release, item.status, item.impact, item.backupSuggested, item.migrations])).toEqual([
+            ['built-in/migrations/0.80.0', '0.80.0', UpgradeReportItemStatus.PASS, undefined, undefined, { blocking: 3, background: 1, breaking: [] }],
+            ['built-in/migrations/0.82.0', '0.82.0', UpgradeReportItemStatus.AFFECTED, undefined, true, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
+            ['built-in/migrations/0.82.0-hotfix.1', '0.82.0-hotfix.1', UpgradeReportItemStatus.PASS, undefined, undefined, { blocking: 1, background: 0, breaking: [] }],
         ])
         expect(items[0]).toMatchObject({ title: '0.80.0 runs 3 blocking migrations at startup and 1 background migration after it', findings: [] })
-        expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0', checkId: 'built-in/migrations', impact: BreakingChangeImpact.FLOWS_MAY_FAIL })])
+        expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0', checkId: 'built-in/migrations' })])
+        expect(items[1].findings[0].impact).toBeUndefined()
         expect(items[1].findings[0].detail).toContain('DropLegacyColumn1790000000000 cannot be rolled back, so going back to 0.79.0')
     })
 
