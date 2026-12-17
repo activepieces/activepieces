@@ -86,13 +86,18 @@ export const createAssociationsAction = createAction({
 			}
 		}
 
+		const associationTypeId = Number(associationType);
+		if (associationType === undefined || associationType === null || String(associationType).trim() === '' || !Number.isInteger(associationTypeId)) {
+			throw new Error(`Association Type must be a numeric HubSpot association type ID. Provided: ${JSON.stringify(associationType)}`);
+		}
+
 		// find the association category
 		const associationLabels = await client.crm.associations.v4.schema.definitionsApi.getAll(
 			fromObjectType as string,
 			toObjectType as string,
 		);
 		const association = associationLabels.results.find(
-			(associationLabel) => associationLabel.typeId === associationType,
+			(associationLabel) => associationLabel.typeId === associationTypeId,
 		);
 		if (!association) {
 			throw new Error(
@@ -123,7 +128,7 @@ export const createAssociationsAction = createAction({
 								{
 									associationCategory:
 										associationCategory as unknown as AssociationSpecAssociationCategoryEnum,
-									associationTypeId: associationType,
+									associationTypeId,
 								},
 							],
 						};
@@ -133,8 +138,14 @@ export const createAssociationsAction = createAction({
 			responses.push(response);
 		}
 
+		const errors = responses.flatMap((response) => ('errors' in response && Array.isArray(response.errors) ? response.errors : []));
+		const totalAssociations = responses.reduce((sum, response) => sum + response.results.length, 0);
+
 		return {
-			totalAssociations: toObjectIds.length,
+			totalAssociations,
+			requestedAssociations: toObjectIds.length,
+			numErrors: errors.length,
+			errors,
 			batchCount: chunks.length,
 			responses,
 		};
