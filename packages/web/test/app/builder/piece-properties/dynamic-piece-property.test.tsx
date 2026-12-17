@@ -19,6 +19,10 @@ vi.mock('@/lib/authentication-session', () => ({
   authenticationSession: { getProjectId: () => 'test-project' },
 }));
 
+const versionChange = vi.hoisted((): { marks: VersionChangeMarks | null } => ({
+  marks: null,
+}));
+
 vi.mock('@/app/builder/builder-hooks', () => ({
   useOptionalBuilderStateContext: (
     selector: (state: Record<string, unknown>) => unknown,
@@ -26,6 +30,8 @@ vi.mock('@/app/builder/builder-hooks', () => ({
     selector({
       flowVersion: { id: 'flow-version-id', flowId: 'flow-id' },
       readonly: false,
+      selectedStep: 'step_1',
+      versionChangeMarks: versionChange.marks,
     }),
 }));
 
@@ -77,6 +83,8 @@ vi.mock('@/features/pieces', async () => {
 });
 
 import { DynamicProperties } from '@/app/builder/piece-properties/dynamic-piece-property';
+import type { VersionChangeMarks } from '@/app/builder/state/canvas-state';
+import { VersionChangeIssueReason } from '@/app/builder/step-settings/update-piece-version-dialog/version-change-issues';
 
 const shortTextSchema = (fieldNames: string[]): PiecePropertyMap => {
   const schema: PiecePropertyMap = {};
@@ -129,6 +137,7 @@ describe('DynamicProperties refresher change', () => {
     container?.remove();
     mutateCalls.length = 0;
     formInstance = undefined;
+    versionChange.marks = null;
   });
 
   const mount = () => {
@@ -204,7 +213,17 @@ describe('DynamicProperties refresher change', () => {
     });
   });
 
-  it('resets a saved value that a sub-field now expecting a list cannot hold', () => {
+  it('resets a saved value that a sub-field now expecting a list cannot hold, right after a version change', () => {
+    versionChange.marks = {
+      stepName: 'step_1',
+      issues: [
+        {
+          propertyName: 'fields',
+          displayName: 'Fields',
+          reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+        },
+      ],
+    };
     mount();
     resolveOptions({
       data: Property.Object({ displayName: 'Form Data', required: true }),
@@ -222,6 +241,27 @@ describe('DynamicProperties refresher change', () => {
 
     expect(formInstance!.getValues('settings.input.fields')).toEqual({
       data: [],
+    });
+  });
+
+  it('keeps a saved value of another kind when the version did not change', () => {
+    mount();
+    resolveOptions({
+      data: Property.Object({ displayName: 'Form Data', required: true }),
+    });
+    act(() =>
+      formInstance!.setValue('settings.input.fields.data', {
+        email: '{{trigger.body.email}}',
+      }),
+    );
+
+    act(() => formInstance!.setValue('settings.input.items', ['a', 'b']));
+    resolveOptions({
+      data: Property.Array({ displayName: 'Form Data', required: true }),
+    });
+
+    expect(formInstance!.getValues('settings.input.fields')).toEqual({
+      data: { email: '{{trigger.body.email}}' },
     });
   });
 

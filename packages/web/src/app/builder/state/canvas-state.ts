@@ -101,12 +101,15 @@ export const createCanvasState = (
     setVersionChangeMarks: (marks: VersionChangeMarks | null) =>
       set({ versionChangeMarks: marks }),
     clearVersionChangeMarks: (propertyNames: string[]) =>
-      set((state) => ({
-        versionChangeMarks: removeVersionChangeMarks({
+      set((state) => {
+        const versionChangeMarks = removeVersionChangeMarks({
           marks: state.versionChangeMarks,
           propertyNames,
-        }),
-      })),
+        });
+        return versionChangeMarks === state.versionChangeMarks
+          ? state
+          : { versionChangeMarks };
+      }),
     activeDraggingStep: null,
     rightSidebar:
       initiallySelectedStep && !isEmptyTriggerInitiallySelected
@@ -277,7 +280,10 @@ function removeVersionChangeMarks({
   marks: VersionChangeMarks | null;
   propertyNames: string[];
 }): VersionChangeMarks | null {
-  if (isNil(marks) || propertyNames.length === 0) {
+  if (
+    isNil(marks) ||
+    !marks.issues.some((issue) => propertyNames.includes(issue.propertyName))
+  ) {
     return marks;
   }
   return {

@@ -22,7 +22,8 @@ export function useVersionChange({
   onSuccess,
   onError,
 }: UseVersionChangeParams) {
-  const { pieceModel: currentPiece } = useStepSettingsContext();
+  const { pieceModel: currentPiece, pieceModelLoading: isCurrentPieceLoading } =
+    useStepSettingsContext();
   const [applyOperation, savePendingEdits, setVersionChangeMarks] =
     useBuilderStateContext((state) => [
       state.applyOperation,
@@ -81,7 +82,7 @@ export function useVersionChange({
         mutate();
       }
     },
-    isPending: isPending || isTargetPieceLoading,
+    isPending: isPending || isTargetPieceLoading || isCurrentPieceLoading,
   };
 }
 
