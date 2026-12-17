@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Trello 0.10.0: Card Deadline now fires for every card entering the window
+
+**Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
+
+After you upgrade, flows may run for cards that were silently skipped before, and again for cards whose due date was moved. Reminders already sent before the upgrade are not repeated.
+
+#### What you need to do
+
+- Nothing, unless a flow should run only once per card. In that case, check the card ID in the flow before acting, for example with a Storage step.
+
 #### HubSpot 0.16.0: empty multi-checkbox fields, property-change triggers, Find steps and association results changed
 - **Empty multiple-checkbox fields:** when the contact already exists, Create or Update Contact now leaves a multiple-checkbox or multi-select field that is empty in the step unchanged in HubSpot, instead of clearing it. This matches Update Contact. Create Contact, Company, Deal, Ticket, Line Item, Product and Custom Object also stop sending empty lists. Flows that relied on an empty field to clear a value need a HubSpot step that sets the property explicitly, for example a Custom API Call.
 - **Property-change triggers** (for example New Deal Property Change): they no longer fire when a record is created with the watched property already set. They fire only when the value changes on an existing record. Add a "new record" trigger if your flow also needs records that are created with the value.
