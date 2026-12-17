@@ -157,9 +157,10 @@ export function ChatPanel({
   useChatKeys({ chatWidth, sheet });
 
   useEffect(() => {
+    if (!mounted) return;
     useChatPanel.getState().setPanelMounted(true);
     return () => useChatPanel.getState().setPanelMounted(false);
-  }, []);
+  }, [mounted]);
 
   useComposerFocus({ panelRef, visible });
 

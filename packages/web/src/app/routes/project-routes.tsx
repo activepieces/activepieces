@@ -119,7 +119,7 @@ export const projectRoutes = [
     handle: shellHandles.projectWithHeader,
     element: (
       <RoutePermissionGuard requiredPermissions={automationsPagePermissions}>
-        <PageTitle title="Flows">
+        <PageTitle title="Automations">
           <SuspenseWrapper>
             <AutomationsPage />
           </SuspenseWrapper>

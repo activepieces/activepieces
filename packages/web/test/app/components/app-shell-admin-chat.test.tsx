@@ -114,8 +114,8 @@ vi.mock('@/app/components/chat-panel/chat-window', () => ({
   useChatWidth: () => 'closed',
 }));
 
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => <button type="button">Chat notch</button>,
+vi.mock('@/app/components/shell-header', () => ({
+  ShellHeader: () => <header>Shell header</header>,
 }));
 
 vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
@@ -139,12 +139,12 @@ describe('AppShellRoute chat on admin pages', () => {
 
   afterEach(cleanup);
 
-  it('shows the chat and notch to an admin on an admin route', () => {
+  it('shows the chat and header to an admin on an admin route', () => {
     renderAt({ path: '/platform/projects' });
 
     expect(screen.getByText('Admin page')).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
-    expect(screen.getByText('Chat notch')).toBeTruthy();
+    expect(screen.getByText('Shell header')).toBeTruthy();
   });
 
   it('sends a member to the home page without mounting the chat', () => {
@@ -156,11 +156,11 @@ describe('AppShellRoute chat on admin pages', () => {
     expect(screen.queryByRole('complementary', { name: 'Chat' })).toBeNull();
   });
 
-  it('shows the chat and notch on a project page', () => {
+  it('shows the chat and header on a project page', () => {
     renderAt({ path: '/flows' });
 
     expect(screen.getByRole('complementary', { name: 'Chat' })).toBeTruthy();
-    expect(screen.getByText('Chat notch')).toBeTruthy();
+    expect(screen.getByText('Shell header')).toBeTruthy();
   });
 
   it('restores the dock as it was when returning from admin', async () => {

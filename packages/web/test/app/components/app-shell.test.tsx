@@ -145,8 +145,8 @@ vi.mock('@/app/components/chat-panel/chat-window', () => ({
   useChatSheet: () => ({ show: () => undefined, hide: () => undefined }),
 }));
 
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => null,
+vi.mock('@/app/components/shell-header', () => ({
+  ShellHeader: () => null,
 }));
 
 vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
@@ -218,7 +218,9 @@ describe('AppShellRoute on the chat page', () => {
   it('offers a retry when the chat crashes', () => {
     chat.on = true;
     chat.crash = true;
-    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const quiet = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
     renderAt('/chat');
 
     expect(screen.getByRole('alert')).toBeTruthy();

@@ -1271,6 +1271,90 @@
   .recurring-chip-gradient { animation: none; }
 }
 
+@property --ask-ai-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ask-ai {
+  --ask-ai-rest: var(--gray-1);
+  --ask-ai-hover: var(--accent-1);
+  --ask-ai-fill: var(--ask-ai-rest);
+  border: 1.5px solid transparent;
+  background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
+      padding-box,
+    conic-gradient(
+        from var(--ask-ai-angle),
+        transparent 0 70%,
+        var(--accent-9) 86%,
+        #ec4899 94%,
+        transparent 100%
+      )
+      border-box,
+    linear-gradient(var(--gray-6), var(--gray-6)) border-box;
+  animation: ask-ai-beam 3s linear infinite;
+}
+
+[data-theme='dark'] .ask-ai {
+  --ask-ai-hover: var(--accent-2);
+}
+
+.ask-ai:hover {
+  --ask-ai-fill: var(--ask-ai-hover);
+}
+
+.ask-ai[aria-pressed='true'],
+.ask-ai[data-waiting] {
+  border: 1px solid var(--accent-9);
+  background: var(--ask-ai-fill);
+  animation: none;
+}
+
+.ask-ai[aria-pressed='true'] {
+  --ask-ai-rest: var(--accent-3);
+  --ask-ai-hover: var(--accent-4);
+  border-color: var(--accent-7);
+}
+
+.ask-ai[data-waiting] {
+  animation: ask-ai-glow 1.2s ease-out;
+}
+
+@keyframes ask-ai-beam {
+  to {
+    --ask-ai-angle: 360deg;
+  }
+}
+
+@keyframes ask-ai-glow {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent-9) 50%, transparent);
+  }
+  45% {
+    box-shadow: 0 0 0 7px color-mix(in oklab, var(--accent-9) 15%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai {
+    background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
+        padding-box,
+      linear-gradient(
+          135deg,
+          var(--accent-7),
+          var(--gray-6) 40% 65%,
+          var(--accent-7)
+        )
+        border-box;
+  }
+
+  .ask-ai,
+  .ask-ai[data-waiting] {
+    animation: none;
+  }
+}
+
 @layer base {
   :root,
   [data-theme='light'] {

@@ -5,8 +5,8 @@ import { Dot } from '@/components/custom/dot';
 import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar-shadcn';
-import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
+import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
 import { flagsHooks } from '@/hooks/flags-hooks';
 
 import { useChatSheet, useChatWidth } from '../chat-panel/chat-window';
@@ -17,7 +17,7 @@ export function MobileSidebarBar() {
   const chatOn = useChatOn();
   const fullPage = useChatWidth() === 'full';
   const chatSheet = useChatSheet();
-  const needsYou = useChatPanel((s) => s.gateOpen);
+  const needsYou = useChatWaiting();
 
   if (!isMobile) {
     return null;

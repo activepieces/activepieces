@@ -133,7 +133,7 @@ const CanvasControls = ({
       id="canvas-controls"
       className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
     >
-      <div className="flex w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
+      <div className="flex w-fit ml-2 items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
         <CanvasControlButton
           tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
           icon={Map}
