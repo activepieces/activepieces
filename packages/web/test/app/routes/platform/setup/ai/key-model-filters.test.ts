@@ -34,7 +34,6 @@ const base = {
   models: MODELS,
   type: 'all' as const,
   search: '',
-  capabilities: [],
   sort: 'name' as const,
   selectedOnly: false,
   selectedIds: [],
@@ -45,17 +44,6 @@ describe('keyModelFilters.apply', () => {
     expect(ids(keyModelFilters.apply({ ...base, search: 'pricey' }))).toEqual([
       'new-pricey',
     ]);
-  });
-
-  it('keeps only models with every chosen capability', () => {
-    expect(
-      ids(
-        keyModelFilters.apply({
-          ...base,
-          capabilities: ['toolCalling', 'reasoning'],
-        }),
-      ),
-    ).toEqual(['new-pricey']);
   });
 
   it('keeps only the models of the chosen type tab', () => {

@@ -4,7 +4,6 @@ function apply({
   models,
   type,
   search,
-  capabilities,
   sort,
   selectedOnly,
   selectedIds,
@@ -12,7 +11,6 @@ function apply({
   models: AIProviderModel[];
   type: ModelTypeTab;
   search: string;
-  capabilities: ModelCapabilityFilter[];
   sort: ModelSort;
   selectedOnly: boolean;
   selectedIds: string[];
@@ -26,28 +24,8 @@ function apply({
         model.name.toLowerCase().includes(needle) ||
         model.id.toLowerCase().includes(needle),
     )
-    .filter((model) =>
-      capabilities.every((capability) => hasCapability({ model, capability })),
-    )
     .filter((model) => !selectedOnly || selectedIds.includes(model.id))
     .sort((a, b) => compareModels({ a, b, sort }));
-}
-
-function hasCapability({
-  model,
-  capability,
-}: {
-  model: AIProviderModel;
-  capability: ModelCapabilityFilter;
-}): boolean {
-  switch (capability) {
-    case 'toolCalling':
-      return model.metadata?.supportsToolCalling === true;
-    case 'reasoning':
-      return model.metadata?.supportsReasoning === true;
-    case 'vision':
-      return model.metadata?.supportsVision === true;
-  }
 }
 
 function typeCounts(models: AIProviderModel[]): Record<ModelTypeTab, number> {
@@ -128,8 +106,6 @@ const TYPE_OF_TAB: Record<Exclude<ModelTypeTab, 'all'>, AIProviderModelType> = {
 };
 
 export const keyModelFilters = { apply, typeCounts };
-
-export type ModelCapabilityFilter = 'toolCalling' | 'reasoning' | 'vision';
 
 export type ModelTypeTab = 'all' | 'text' | 'image' | 'embedding';
 
