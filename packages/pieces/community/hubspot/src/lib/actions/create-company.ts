@@ -1,3 +1,4 @@
+import { propertyValue } from '../common/property-value';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { getDefaultPropertiesForObject, standardObjectDynamicProperties, standardObjectPropertiesDropdown} from '../common/props';
@@ -47,8 +48,10 @@ Pick more under **Advanced**.`,
 
 		// Add additional properties to the companyProperties object
 		Object.entries(objectProperties).forEach(([key, value]) => {
-			// Format values if they are arrays
-			companyProperties[key] = Array.isArray(value) ? value.join(';') : value;
+			if (Array.isArray(value) && value.length === 0) {
+				return;
+			}
+			companyProperties[key] = propertyValue.format({ name: key, value });
 		});
 
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
