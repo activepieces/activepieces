@@ -8,7 +8,10 @@ import { flowRunUtils } from '@/features/flow-runs';
 import { BuilderState } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { CanvasOrientation } from '../flow-canvas/utils/types';
-import { VersionChangeIssue } from '../step-settings/update-piece-version-dialog/version-change-issues';
+import {
+  VersionChangeIssue,
+  VersionChangeIssueReason,
+} from '../step-settings/update-piece-version-dialog/version-change-issues';
 
 export type StepDataPanelView = 'drawer' | 'split';
 
@@ -282,16 +285,29 @@ function removeVersionChangeMarks({
 }): VersionChangeMarks | null {
   if (
     isNil(marks) ||
-    !marks.issues.some((issue) => propertyNames.includes(issue.propertyName))
+    !marks.issues.some((issue) => isClearedByEdit({ issue, propertyNames }))
   ) {
     return marks;
   }
   return {
     ...marks,
     issues: marks.issues.filter(
-      (issue) => !propertyNames.includes(issue.propertyName),
+      (issue) => !isClearedByEdit({ issue, propertyNames }),
     ),
   };
+}
+
+function isClearedByEdit({
+  issue,
+  propertyNames,
+}: {
+  issue: VersionChangeIssue;
+  propertyNames: string[];
+}): boolean {
+  return (
+    propertyNames.includes(issue.propertyName) &&
+    issue.reason !== VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE
+  );
 }
 
 function getTestPanelOpenFromLocalStorage(): boolean {

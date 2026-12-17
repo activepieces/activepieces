@@ -1025,6 +1025,25 @@ describe('version change marks', () => {
     });
   });
 
+  it('keeps the note of a dynamic field when its inner fields reload', () => {
+    const store = createStore(draftFlow('Marks'));
+    const marks: VersionChangeMarks = {
+      stepName: 'trigger',
+      issues: [
+        {
+          propertyName: 'body',
+          displayName: 'Body',
+          reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
+        },
+      ],
+    };
+    store.getState().setVersionChangeMarks(marks);
+
+    store.getState().clearVersionChangeMarks(['body']);
+
+    expect(store.getState().versionChangeMarks).toBe(marks);
+  });
+
   it('keeps the same marks when no field changed', () => {
     const store = createStore(draftFlow('Marks'));
     const marks: VersionChangeMarks = {
