@@ -1,15 +1,11 @@
 import { microsoftSharePointAuth } from '../auth';
 import {
   createAction,
-  OAuth2PropertyValue,
   Property,
-  DropdownOption,
-  PiecePropValueSchema,
 } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client, PageCollection, ResponseType } from '@microsoft/microsoft-graph-client';
-import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { Client, ResponseType } from '@microsoft/microsoft-graph-client';
 import { microsoftSharepointCopyItemOutputSchema } from '../output-schemas';
 
 const polling_delay_ms = 2000; 
@@ -58,55 +54,11 @@ export const copyItemWithinSiteAction = createAction({
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     itemId: microsoftSharePointCommon.itemId,
-    destinationFolderId: Property.Dropdown({
-      auth: microsoftSharePointAuth,
+    destinationFolderId: microsoftSharePointCommon.createFolderDropdown({
       displayName: 'Destination Folder',
-      description: 'Pick "Root" for the top level of the library.',
+      description: 'Pick "Root Folder" for the top level of the library.',
       required: true,
-      refreshers: ['siteId', 'driveId'],
-      options: async ({ auth, siteId, driveId }) => {
-        if (!auth || !siteId || !driveId) {
-          return {
-            disabled: true,
-            placeholder: 'Please select a site and library first.',
-            options: [],
-          };
-        }
-        const authValue = auth as PiecePropValueSchema<
-          typeof microsoftSharePointAuth
-        >;
-        const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
-        const client = Client.initWithMiddleware({
-          authProvider: {
-            getAccessToken: () => Promise.resolve(authValue.access_token),
-          },
-          baseUrl: getGraphBaseUrl(cloud),
-        });
-
-        const options: DropdownOption<string>[] = [
-            { label: 'Root', value: 'root' }
-        ];
-        let response: PageCollection = await client
-          .api(
-            `/sites/${siteId}/drives/${driveId}/root/children?$filter=folder ne null&$select=id,name`
-          )
-          .get();
-
-        while (response.value.length > 0) {
-          for (const item of response.value as DriveItem[]) {
-            options.push({
-              label: item.name!,
-              value: item.id!,
-            });
-          }
-          if (response['@odata.nextLink']) {
-            response = await client.api(response['@odata.nextLink']).get();
-          } else {
-            break;
-          }
-        }
-        return { disabled: false, options };
-      },
+      includeRoot: true,
     }),
     newName: Property.ShortText({
       displayName: 'New Name',
