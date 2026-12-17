@@ -91,6 +91,10 @@ Pick more under **Advanced**.`,
             },
         ];
 
+        if (secondSearchPropertyName && (secondSearchPropertyValue === undefined || secondSearchPropertyValue === null || String(secondSearchPropertyValue).trim() === '')) {
+            throw new Error(`Second Search Property Value is empty while Second Search Property "${secondSearchPropertyName}" is set. Provide a value or clear the second property.`);
+        }
+
         if (secondSearchPropertyName && secondSearchPropertyValue) {
             filters.push({
                 propertyName: secondSearchPropertyName as string,

@@ -40,10 +40,10 @@ export const newCompanyPropertyChangeTrigger = createTrigger({
 	name: 'new-company-property-change',
 	classification: 'READ',
 	displayName: 'New Company Property Change',
-	description: 'Triggers when a specified property is updated on a company.',
+	description: 'Triggers when a specified property is updated on a company (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the value of a chosen property changes on a HubSpot company. Polls the CRM companies API for companies modified since the last check, then inspects each company\'s property history to confirm the selected property was actually updated, emitting the company with its default properties and the watched property only when that property\'s most recent change is newer than the last poll. Clearing the watched property also fires. Represents a tracked field (e.g. lifecycle stage, domain, name) being modified on an existing company.',
+			'Fires when the value of a chosen property changes on a HubSpot company. Polls the CRM companies API for companies modified since the last check, then inspects each company\'s property history to confirm the selected property was actually updated, emitting the company with its default properties and the watched property only when that property\'s most recent change is newer than the last poll. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Represents a tracked field (e.g. lifecycle stage, domain, name) being modified on an existing company.',
 	},
 	props: {
 		propertyName: standardObjectPropertiesDropdown(
