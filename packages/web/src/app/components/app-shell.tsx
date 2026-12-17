@@ -27,6 +27,7 @@ import {
   InviteRewardNotifier,
   useInviteOffer,
 } from '@/features/members';
+import { UpgradeBanner } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { templatesHooks } from '@/features/templates';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
@@ -193,6 +194,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                 )}
                 <ChatContentColumn>
                   {!isBuilder && <SelfServeTrialEndingAlert />}
+                  {isPlatform && <UpgradeBanner />}
                   {!isNil(headerProjectId) && (
                     <ProjectHeader projectId={headerProjectId} />
                   )}

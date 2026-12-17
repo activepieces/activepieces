@@ -82,6 +82,10 @@ vi.mock('@/features/billing', () => ({
   SelfServeTrialEndingAlert: () => null,
 }));
 
+vi.mock('@/features/platform-admin', () => ({
+  UpgradeBanner: () => null,
+}));
+
 vi.mock('@/features/members', () => ({
   InviteRewardButton: () => null,
   InviteRewardNotifier: () => null,

@@ -1,7 +1,8 @@
-import { GetUpgradeReportRequest, PrincipalType, SetUpgradeNoteStatusParams, SetUpgradeNoteStatusRequest, UpgradeNoteStatusRecord, UpgradeReport } from '@activepieces/shared'
+import { DismissUpgradeBannerRequest, GetUpgradeReportRequest, PrincipalType, SetUpgradeNoteStatusParams, SetUpgradeNoteStatusRequest, UpgradeBannerState, UpgradeNoteStatusRecord, UpgradeReport } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { securityAccess } from '../core/security/authorization/fastify-security'
 import { networkUtils } from '../helper/network-utils'
+import { upgradeBannerService } from './banner/upgrade-banner.service'
 import { upgradeNoteStatusService } from './store/upgrade-note-status.service'
 import { upgradeReportService } from './upgrade-report.service'
 
@@ -27,6 +28,14 @@ const upgradesController: FastifyPluginAsyncZod = async (app) => {
             userId: request.principal.id,
             ip: networkUtils.clientIp(request),
         })
+    })
+
+    app.get('/banner', GetUpgradeBannerRouteConfig, async (request) => {
+        return upgradeBannerService(request.log).get({ userId: request.principal.id, platformId: request.principal.platform.id })
+    })
+
+    app.post('/banner/dismiss', DismissUpgradeBannerRouteConfig, async (request) => {
+        return upgradeBannerService(request.log).dismiss({ userId: request.principal.id, platformId: request.principal.platform.id, tag: request.body.tag })
     })
 }
 
@@ -69,6 +78,33 @@ const SetUpgradeNoteStatusRouteConfig = {
         body: SetUpgradeNoteStatusRequest,
         response: {
             200: UpgradeNoteStatusRecord.nullable(),
+        },
+    },
+}
+
+const GetUpgradeBannerRouteConfig = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+    },
+    schema: {
+        tags: ['upgrades'],
+        description: 'Whether the Platform Admin banner and the Upgrades sidebar dot show for the current admin: both need a fresh, verified release feed with a release newer than the running one, and the banner stays hidden while the admin has dismissed that release',
+        response: {
+            200: UpgradeBannerState,
+        },
+    },
+}
+
+const DismissUpgradeBannerRouteConfig = {
+    config: {
+        security: securityAccess.platformAdminOnly([PrincipalType.USER]),
+    },
+    schema: {
+        tags: ['upgrades'],
+        description: 'Hides the Platform Admin banner for the current admin until the release feed has a release other than the dismissed tag',
+        body: DismissUpgradeBannerRequest,
+        response: {
+            200: UpgradeBannerState,
         },
     },
 }

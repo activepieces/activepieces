@@ -82,3 +82,13 @@ export {
   RefreshAnalyticsContext,
   RefreshAnalyticsProvider,
 } from './stores/refresh-analytics-context';
+export {
+  upgradeBannerQueries,
+  upgradeBannerMutations,
+  upgradeBannerKeys,
+} from './hooks/upgrade-banner-hooks';
+export {
+  UpgradeBanner,
+  UpgradeAvailableDot,
+} from './components/upgrade-banner';
+export type { UpgradeBannerVariant } from './components/upgrade-banner';
