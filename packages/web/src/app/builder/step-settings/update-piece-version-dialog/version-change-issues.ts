@@ -15,6 +15,8 @@ import { t } from 'i18next';
 
 import { formUtils, ValueKind } from '@/features/pieces';
 
+const MAX_VALUE_LENGTH = 80;
+
 function findIssues({
   step,
   before,
@@ -176,21 +178,23 @@ function getFieldIssue({
           reason: VersionChangeIssueReason.TYPE_CHANGED,
         };
   }
+  const expectedKind = formUtils.getExpectedValueKind({
+    property: propertyAfter,
+    dynamicInputModeToggled,
+  });
   const previousValue = shortenValue(value);
-  if (formUtils.isMissingFromOptions({ property: propertyAfter, value })) {
+  const kindFits = formUtils.valueFitsKind({
+    property: propertyAfter,
+    value,
+    expectedKind,
+  });
+  if (kindFits || isNil(expectedKind)) {
     return {
       propertyName,
       displayName,
       reason: VersionChangeIssueReason.OPTION_REMOVED,
       previousValue,
     };
-  }
-  const expectedKind = formUtils.getExpectedValueKind({
-    property: propertyAfter,
-    dynamicInputModeToggled,
-  });
-  if (isNil(expectedKind)) {
-    return null;
   }
   return {
     propertyName,
@@ -246,8 +250,6 @@ export const versionChangeIssues = {
   getMessage,
   groupIssues,
 };
-
-const MAX_VALUE_LENGTH = 80;
 
 export enum VersionChangeIssueReason {
   CONNECTION_NOT_ACCEPTED = 'CONNECTION_NOT_ACCEPTED',

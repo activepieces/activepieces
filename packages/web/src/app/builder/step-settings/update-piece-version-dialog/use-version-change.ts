@@ -56,6 +56,7 @@ export function useVersionChange({
       if (isNil(targetPiece)) {
         throw new Error(t('Could not load this version. Please try again.'));
       }
+      setVersionChangeMarks({ stepName: step.name, issues });
       return changeVersionUtils.applyPieceVersionChange({
         step,
         targetPiece,
@@ -67,11 +68,13 @@ export function useVersionChange({
       });
     },
     onSuccess: (result) => {
-      setVersionChangeMarks({ stepName: step.name, issues: result.issues });
       changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
       onSuccess();
     },
-    onError: (error) => onError(error.message),
+    onError: (error) => {
+      setVersionChangeMarks(null);
+      onError(error.message);
+    },
   });
 
   return {
