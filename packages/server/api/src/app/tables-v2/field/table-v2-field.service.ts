@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, TableV2Field, TableV2FieldOption, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
+import { ActivepiecesError, apId, chunk, CreateTableV2FieldRequest, ErrorCode, FieldType, isNil, spreadIfDefined, TableV2Field, TableV2FieldOption, tryCatch, UpdateTableV2FieldRequest } from '@activepieces/shared'
 import { EntityManager, FindOptionsWhere, In, IsNull } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { transaction } from '../../core/db/transaction'
@@ -12,6 +12,7 @@ import { TableV2FieldEntity } from './table-v2-field.entity'
 
 const fieldRepo = repoFactory(TableV2FieldEntity)
 const optionRepo = repoFactory(TableV2FieldOptionEntity)
+const OPTION_INSERT_BATCH_SIZE = 5000
 
 function fieldNotFound(fieldExternalId: string): ActivepiecesError {
     return new ActivepiecesError({
@@ -44,8 +45,8 @@ function assertFieldsFit({ fieldCount, addedCount }: { fieldCount: number, added
     }
 }
 
-async function saveField({ manager, tableId, definition, position }: SaveFieldParams): Promise<TableV2Field> {
-    const field = await fieldRepo(manager).save({
+function buildFieldRow({ tableId, definition, position }: BuildFieldRowParams): NewFieldRow {
+    return {
         id: apId(),
         tableId,
         externalId: definition.externalId ?? apId(),
@@ -53,17 +54,23 @@ async function saveField({ manager, tableId, definition, position }: SaveFieldPa
         type: definition.type,
         description: definition.description ?? null,
         position,
-    })
-    const options = definition.type === FieldType.STATIC_DROPDOWN ? definition.settings?.options ?? [] : []
-    if (options.length > 0) {
-        await optionRepo(manager).insert(options.map((value, optionPosition) => ({
-            id: apId(),
-            fieldId: field.id,
-            value,
-            color: null,
-            position: optionPosition,
-        })))
     }
+}
+
+function buildOptionRows({ fieldId, definition }: BuildOptionRowsParams): NewOptionRow[] {
+    const values = definition.type === FieldType.STATIC_DROPDOWN ? definition.settings?.options ?? [] : []
+    return values.map((value, position) => ({ id: apId(), fieldId, value, color: null, position }))
+}
+
+async function insertOptionRows({ manager, optionRows }: InsertOptionRowsParams): Promise<void> {
+    for (const batch of chunk(optionRows, OPTION_INSERT_BATCH_SIZE)) {
+        await optionRepo(manager).insert(batch)
+    }
+}
+
+async function saveField({ manager, tableId, definition, position }: SaveFieldParams): Promise<TableV2Field> {
+    const field = await fieldRepo(manager).save(buildFieldRow({ tableId, definition, position }))
+    await insertOptionRows({ manager, optionRows: buildOptionRows({ fieldId: field.id, definition }) })
     return field
 }
 
@@ -97,13 +104,19 @@ export const tableV2FieldService = {
         return data
     },
 
-    async saveAllInNewTable({ manager, tableId, fields }: SaveAllInNewTableParams): Promise<TableV2Field[]> {
+    async saveAllInNewTable({ manager, tableId, fields }: SaveAllInNewTableParams): Promise<NewFieldRow[]> {
         assertFieldsFit({ fieldCount: 0, addedCount: fields.length })
-        const savedFields: TableV2Field[] = []
-        for (const [position, definition] of fields.entries()) {
-            savedFields.push(await saveField({ manager, tableId, definition, position }))
+        if (fields.length === 0) {
+            return []
         }
-        return savedFields
+        const planned = fields.map((definition, position) => {
+            const fieldRow = buildFieldRow({ tableId, definition, position })
+            return { fieldRow, optionRows: buildOptionRows({ fieldId: fieldRow.id, definition }) }
+        })
+        const fieldRows = planned.map(({ fieldRow }) => fieldRow)
+        await fieldRepo(manager).insert(fieldRows)
+        await insertOptionRows({ manager, optionRows: planned.flatMap(({ optionRows }) => optionRows) })
+        return fieldRows
     },
 
     async list({ projectId, tableExternalId }: ListParams): Promise<TableV2Field[]> {
@@ -230,6 +243,26 @@ type SaveFieldParams = {
     definition: CreateTableV2FieldRequest
     position: number
 }
+
+type BuildFieldRowParams = {
+    tableId: string
+    definition: CreateTableV2FieldRequest
+    position: number
+}
+
+type BuildOptionRowsParams = {
+    fieldId: string
+    definition: CreateTableV2FieldRequest
+}
+
+type InsertOptionRowsParams = {
+    manager: EntityManager
+    optionRows: NewOptionRow[]
+}
+
+type NewFieldRow = Omit<TableV2Field, 'created' | 'updated'>
+
+type NewOptionRow = Omit<TableV2FieldOption, 'created' | 'updated'>
 
 type ListParams = {
     projectId: string

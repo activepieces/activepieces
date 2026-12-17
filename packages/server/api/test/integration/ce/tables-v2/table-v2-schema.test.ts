@@ -98,6 +98,44 @@ describe('Tables v2 schema', () => {
         expect(options.map((option) => option.value)).toEqual(['Open', 'Done'])
     })
 
+    it('puts each Dropdown Field\'s options on that Field when the options need more than one insert', async () => {
+        const { project } = await createTestContext(app!)
+        const fieldCount = 14
+        const optionsPerField = 1000
+        const table = await tableV2Service.create({
+            projectId: project.id,
+            name: 'Catalog',
+            fields: Array.from({ length: fieldCount }, (_, fieldIndex) => ({
+                name: `Dropdown ${fieldIndex}`,
+                type: FieldType.STATIC_DROPDOWN,
+                settings: { options: Array.from({ length: optionsPerField }, (_, optionIndex) => `${fieldIndex}-${optionIndex}`) },
+            })),
+            log: app!.log,
+        })
+
+        const fields = await tableV2FieldService.getAll({ tableId: table.id })
+        const optionSummaries: { fieldId: string, optionCount: string, firstValue: string, lastValue: string }[] = await databaseConnection().query(
+            `SELECT "fieldId",
+                    COUNT(*) AS "optionCount",
+                    (array_agg("value" ORDER BY "position"))[1] AS "firstValue",
+                    (array_agg("value" ORDER BY "position" DESC))[1] AS "lastValue"
+             FROM "table_v2_field_option"
+             WHERE "fieldId" = ANY($1)
+             GROUP BY "fieldId"`,
+            [fields.map((field) => field.id)],
+        )
+        const summaryByFieldId = new Map(optionSummaries.map((summary) => [summary.fieldId, summary]))
+        expect(fields.map((field) => {
+            const summary = summaryByFieldId.get(field.id)
+            return [field.name, Number(summary?.optionCount), summary?.firstValue, summary?.lastValue]
+        })).toEqual(Array.from({ length: fieldCount }, (_, fieldIndex) => [
+            `Dropdown ${fieldIndex}`,
+            optionsPerField,
+            `${fieldIndex}-0`,
+            `${fieldIndex}-${optionsPerField - 1}`,
+        ]))
+    })
+
     it('makes no Table when one of its Fields fails', async () => {
         const { project } = await createTestContext(app!)
         const externalId = apId()
