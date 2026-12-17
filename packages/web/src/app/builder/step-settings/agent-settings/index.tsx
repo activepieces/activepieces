@@ -170,4 +170,4 @@ const selectAgentFormComponentForProperty = (
   }
 };
 
-const TOOL_CHOICES_PROP = 'toolChoices';
+const TOOL_CHOICES_PROP = 'toolChoices' as const;
