@@ -51,6 +51,7 @@ import {
   useChatSheet,
   useChatWidth,
 } from './chat-panel/chat-window';
+import { floatMove } from './chat-panel/use-float-move';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
 import { ShellHeader, useShellHeaderShown } from './shell-header';
@@ -272,8 +273,15 @@ export function ChatPanelError({
   const navigate = useNavigate();
   const { key } = useLocation();
   const sheet = useChatSheet();
-  const anchor =
-    useChatPanel((s) => s.floatAnchor) ?? chatLayoutUtils.FLOAT_DEFAULT_ANCHOR;
+  const anchor = useChatPanel((s) => s.floatAnchor);
+  const size = useChatPanel((s) => s.floatSize);
+  const ref = useRef<HTMLDivElement>(null);
+  const floating = chatWidth === 'floating';
+  const bounds = floatMove.useFloatBounds({ panelRef: ref, enabled: floating });
+  const rect = bounds && chatLayoutUtils.floatRectFor({ anchor, size, bounds });
+  const top = (
+    anchor ?? chatLayoutUtils.FLOAT_DEFAULT_ANCHOR
+  ).corner.startsWith('top');
   if (chatWidth === 'closed') return null;
   const close = () => {
     if (chatWidth === 'sheet') sheet.hide();
@@ -287,21 +295,25 @@ export function ChatPanelError({
   };
   return (
     <div
+      ref={ref}
       role="alert"
       style={
-        chatWidth === 'floating'
+        floating && rect && bounds
           ? {
-              [chatLayoutUtils.cornerIsLeft(anchor.corner) ? 'left' : 'right']:
-                anchor.dx,
-              [anchor.corner.startsWith('top') ? 'top' : 'bottom']: anchor.dy,
+              left: rect.x,
+              width: rect.w,
+              ...(top
+                ? { top: rect.y }
+                : { bottom: bounds.height - rect.y - rect.h }),
             }
           : undefined
       }
       className={cn(
         'flex shrink-0 flex-col items-start gap-3 bg-gray-1 p-4',
         chatWidth === 'full' ? 'flex-1' : 'w-72',
-        chatWidth === 'floating' &&
-          'absolute z-50 rounded-xl border bg-panel shadow-over dark:border-gray-7',
+        floating &&
+          'absolute z-50 rounded-xl border bg-panel shadow-lg dark:border-gray-7',
+        floating && !rect && 'invisible',
         chatWidth === 'right' && 'order-last border-l',
         chatWidth !== 'right' &&
           chatWidth !== 'full' &&

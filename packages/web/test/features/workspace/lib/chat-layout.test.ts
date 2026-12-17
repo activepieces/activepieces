@@ -94,6 +94,20 @@ describe('floating chat placement', () => {
   });
 });
 
+describe('chatLayoutUtils.canFloat', () => {
+  it.each([
+    [454, true],
+    [453, false],
+  ])('floats only when the page card is %ipx tall or more', (height, fits) => {
+    window.innerWidth = 1440;
+    document.body.innerHTML = `<div id="card"><div id="${chatLayoutUtils.PANEL_ID}"></div></div>`;
+    const card = document.getElementById('card');
+    if (card) card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, height);
+    expect(chatLayoutUtils.canFloat()).toBe(fits);
+    document.body.innerHTML = '';
+  });
+});
+
 describe('chatLayoutUtils.dockedBox', () => {
   it('lands left of the sidebar that folds when the chat docks', () => {
     expect(

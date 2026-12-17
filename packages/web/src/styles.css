@@ -1441,7 +1441,9 @@
 ::view-transition-group(ap-chat),
 ::view-transition-group(ap-rail),
 ::view-transition-group(ap-card),
+::view-transition-group(ap-page),
 ::view-transition-image-pair(ap-chat),
+::view-transition-image-pair(ap-page),
 ::view-transition-image-pair(ap-rail),
 ::view-transition-image-pair(ap-card) {
   overflow: clip;
@@ -1461,16 +1463,21 @@
   object-position: left top;
 }
 
-::view-transition-old(ap-chat) {
-  animation: ap-view-fade-out calc(var(--dur-move) * 0.4) var(--ease-ap-out) both;
+::view-transition-group(ap-chat),
+::view-transition-group(ap-page) {
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-::view-transition-new(ap-chat) {
-  animation: ap-view-fade-in var(--dur-move) var(--ease-ap-out) both;
+::view-transition-old(ap-chat),
+::view-transition-old(ap-page) {
+  display: none;
 }
 
-::view-transition-old(ap-page),
-::view-transition-new(ap-page),
+::view-transition-new(ap-chat),
+::view-transition-new(ap-page) {
+  animation: none;
+}
+
 ::view-transition-old(ap-rail),
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
@@ -1485,15 +1492,6 @@
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-old(ap-page) {
-  animation: none;
-  opacity: 0;
-}
-
-::view-transition-new(ap-page) {
   animation: none;
 }
 
@@ -1516,18 +1514,6 @@
 :root[data-chat-move='close']::view-transition-old(ap-chat),
 :root[data-chat-move='close']::view-transition-new(ap-chat) {
   animation-name: none;
-}
-
-@keyframes ap-view-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes ap-view-fade-in {
-  from {
-    opacity: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

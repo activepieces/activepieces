@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import {
   afterEach,
@@ -111,6 +111,13 @@ beforeAll(() => {
     value: TestPointerEvent,
     configurable: true,
   });
+  Object.defineProperty(window, 'ResizeObserver', {
+    value: class {
+      observe() {}
+      disconnect() {}
+    },
+    configurable: true,
+  });
 });
 
 describe('moving the floating chat', () => {
@@ -220,6 +227,39 @@ describe('moving the floating chat', () => {
     expect(useChatPanel.getState()).toBe(before);
   });
 
+  it('cancels a drag when the chat closes under it and never reopens it', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    act(() => useChatPanel.getState().setOpen(false));
+    expect(drag).toBeNull();
+    fireEvent.pointerUp(header, pointer({ x: 450, y: 170 }));
+    expect(useChatPanel.getState()).toMatchObject({
+      open: false,
+      floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
+    });
+  });
+
+  it('cancels a drag when the window resizes', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(drag).toBeNull();
+    fireEvent.pointerUp(header, pointer({ x: 450, y: 170 }));
+    expect(savedRect()).toMatchObject({ x: 400, y: 100 });
+  });
+
   it('does not dock on the way out of the dock it was pulled from', () => {
     useChatPanel.setState({ floating: false });
     const view = setup({
@@ -241,6 +281,7 @@ describe('moving the chat from the keyboard', () => {
     const card = document.getElementById('card');
     Object.defineProperty(card, 'clientWidth', { value: bounds.width });
     Object.defineProperty(card, 'clientHeight', { value: bounds.height });
+    if (card) card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
   });
 
   function press(init: { key: string; altKey?: boolean; shiftKey?: boolean }) {
@@ -262,6 +303,16 @@ describe('moving the chat from the keyboard', () => {
     useChatPanel.setState({ floating: true });
     press({ key: 'ArrowRight', altKey: true });
     expect(useChatPanel.getState().floating).toBe(false);
+  });
+
+  it('only switches sides below 1024px and keeps the floating choice', () => {
+    window.innerWidth = 1000;
+    useChatPanel.setState({ open: true, mode: 'left', floating: true });
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({
+      mode: 'right',
+      floating: true,
+    });
   });
 
   it('does nothing when docking to the side the chat is already on', () => {

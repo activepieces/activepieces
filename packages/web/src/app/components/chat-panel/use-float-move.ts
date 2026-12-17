@@ -50,7 +50,7 @@ function useFloatMove({
   canFloat: boolean;
 }) {
   const [drag, setDrag] = useState<FloatDrag | null>(null);
-  const [settling, setSettling] = useState(false);
+  const [settling, setSettling] = useState<FloatSettle | null>(null);
   const [collapsing, setCollapsing] = useState(false);
   const session = useRef<FloatSession | null>(null);
   const frame = useRef(0);
@@ -75,12 +75,12 @@ function useFloatMove({
     return current;
   };
 
-  const settle = ({ spacer }: { spacer: boolean }) => {
+  const settle = ({ kind, spacer }: { kind: FloatSettle; spacer: boolean }) => {
     clearTimeout(settleTimer.current);
-    setSettling(true);
+    setSettling(kind);
     setCollapsing(spacer);
     settleTimer.current = window.setTimeout(() => {
-      setSettling(false);
+      setSettling(null);
       setCollapsing(false);
     }, MOTION.move * 1000);
   };
@@ -95,13 +95,17 @@ function useFloatMove({
       layoutMove.run({ waitForRoute: false, update: () => setDrag(null) });
       return;
     }
-    if (current?.active) settle({ spacer: false });
+    if (current?.active) settle({ kind: 'cancel', spacer: false });
     setDrag(null);
   };
 
   const advance = (event: React.PointerEvent<HTMLElement>) => {
     const current = session.current;
     if (!current || event.pointerId !== current.pointerId) return null;
+    if (current.chatWidth !== chatWidth || !useChatPanel.getState().open) {
+      cancel();
+      return null;
+    }
     const moved = Math.hypot(
       event.clientX - current.start.x,
       event.clientY - current.start.y,
@@ -163,6 +167,7 @@ function useFloatMove({
         active: kind !== 'move',
         armed: !docked,
         start: { x: event.clientX, y: event.clientY },
+        chatWidth,
         box,
         from: {
           x: own.left - box.left,
@@ -174,10 +179,10 @@ function useFloatMove({
         keep: floatAnchor?.corner ?? 'bottom-right',
         rect: null,
         side: null,
-        cleanup: listenForCancel(cancel),
+        cleanup: listenForCancel({ cancel, card }),
       };
       clearTimeout(settleTimer.current);
-      setSettling(false);
+      setSettling(null);
       if (kind !== 'move') holdCursor(handleCursor(kind));
     },
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
@@ -200,7 +205,7 @@ function useFloatMove({
     },
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
       if (event.pointerId !== session.current?.pointerId) return;
-      advance(event);
+      if (!advance(event) && !session.current) return;
       const done = end();
       if (!done?.active || !done.rect) {
         setDrag(null);
@@ -222,7 +227,7 @@ function useFloatMove({
         done.kind === 'move'
           ? magnetize({ rect: done.rect, bounds: done.box })
           : done.rect;
-      settle({ spacer: !done.floating });
+      settle({ kind: 'magnet', spacer: !done.floating });
       panel.placeFloat({
         anchor: chatLayoutUtils.anchorFor({
           rect,
@@ -440,7 +445,13 @@ function teardown(current: FloatSession | null): void {
   root.style.removeProperty('cursor');
 }
 
-function listenForCancel(cancel: () => void): () => void {
+function listenForCancel({
+  cancel,
+  card,
+}: {
+  cancel: () => void;
+  card: HTMLElement;
+}): () => void {
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
@@ -452,11 +463,31 @@ function listenForCancel(cancel: () => void): () => void {
   };
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('blur', cancel);
+  window.addEventListener('resize', cancel);
   document.addEventListener('visibilitychange', onHidden);
+  const stopChat = useChatPanel.subscribe((chat, prev) => {
+    if (
+      chat.open !== prev.open ||
+      chat.floating !== prev.floating ||
+      chat.mode !== prev.mode
+    ) {
+      cancel();
+    }
+  });
+  const size = { width: card.clientWidth, height: card.clientHeight };
+  const resized = new ResizeObserver(() => {
+    if (card.clientWidth !== size.width || card.clientHeight !== size.height) {
+      cancel();
+    }
+  });
+  resized.observe(card);
   return () => {
     window.removeEventListener('keydown', onKey, true);
     window.removeEventListener('blur', cancel);
+    window.removeEventListener('resize', cancel);
     document.removeEventListener('visibilitychange', onHidden);
+    stopChat();
+    resized.disconnect();
   };
 }
 
@@ -502,6 +533,7 @@ type ResizeHandle = {
   x: 'left' | 'right' | null;
   y: 'top' | 'bottom' | null;
 };
+type FloatSettle = 'magnet' | 'cancel';
 type FloatStep = Pick<FloatSession, 'rect' | 'side' | 'armed'>;
 type FloatSession = {
   pointerId: number;
@@ -511,6 +543,7 @@ type FloatSession = {
   active: boolean;
   armed: boolean;
   start: { x: number; y: number };
+  chatWidth: ChatWidth;
   box: FloatBox;
   from: FloatRect;
   size: { w: number; h: number };

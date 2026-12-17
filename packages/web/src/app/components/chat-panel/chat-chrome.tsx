@@ -198,7 +198,8 @@ function ChatPane({
       <div
         data-chat-header
         className={cn(
-          'relative flex h-14 shrink-0 items-center gap-2 pr-3 pl-1 @chat-sm/chat:pl-4',
+          'relative flex h-14 shrink-0 items-center gap-2',
+          movable ? 'px-2' : 'pr-3 pl-1 @chat-sm/chat:pl-4',
           sheet && 'touch-none select-none',
           movable && 'cursor-grab touch-none select-none',
         )}
@@ -210,7 +211,7 @@ function ChatPane({
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {placed && <MoveGrip draggable={canFloat} />}
+          {movable && <MoveGrip />}
           {historyOpen ? (
             <motion.div
               key="history"
@@ -371,10 +372,16 @@ function FloatToggle() {
   if (layout === 'full') {
     return (
       <HeaderButton
-        label={t('Dock to the side')}
+        label={floating ? t('Float over the page') : t('Dock to the side')}
         onClick={() => chatPanelUtils.collapse(floating ? 'floating' : mode)}
       >
-        {mode === 'left' ? <PanelLeft /> : <PanelRight />}
+        {floating ? (
+          <PictureInPicture2 />
+        ) : mode === 'left' ? (
+          <PanelLeft />
+        ) : (
+          <PanelRight />
+        )}
       </HeaderButton>
     );
   }
@@ -395,6 +402,8 @@ function FloatToggle() {
         label={
           other === 'left' ? t('Move to the left') : t('Move to the right')
         }
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        onKeyDown={floatMove.moveByKey}
         onClick={() => useChatPanel.getState().dock(other)}
       >
         {other === 'left' ? <PanelLeft /> : <PanelRight />}
@@ -422,24 +431,17 @@ function nearestSide(): 'left' | 'right' | null {
     : 'right';
 }
 
-function MoveGrip({ draggable }: { draggable: boolean }) {
+function MoveGrip() {
+  const hint = t('Drag to move · Alt+← / Alt+→ to dock');
   return (
     <HeaderButton
       label={t('Move chat')}
-      tooltip={
-        draggable
-          ? t('Drag to move · Alt+← / Alt+→ to dock')
-          : t('Alt+← / Alt+→ to move')
-      }
+      tooltip={hint}
       aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-      aria-description={
-        draggable
-          ? t('Drag to move · Alt+← / Alt+→ to dock')
-          : t('Alt+← / Alt+→ to move')
-      }
+      aria-description={hint}
       data-chat-grip
       onKeyDown={floatMove.moveByKey}
-      className={cn('w-5 shrink-0 text-gray-9', draggable && 'cursor-grab')}
+      className="shrink-0 cursor-grab text-gray-9"
     >
       <GripVertical />
     </HeaderButton>

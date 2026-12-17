@@ -16,19 +16,21 @@ export function AppToaster() {
   const floatsLeft = useChatPanel((s) =>
     chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
   );
-  const side = floatsLeft ? 'left' : 'right';
+  const floatSide = floatsLeft ? 'floating-left' : 'floating-right';
   const target = panelMounted
     ? chatWidth === 'floating'
-      ? side
+      ? floatSide
       : chatWidth
     : null;
   const showing = useSonner().toasts.length > 0;
-  const [placedFor, setPlacedFor] = useState(target);
+  const [placedFor, setPlacedFor] = useState<ToastTarget>(target);
   if (!showing && placedFor !== target) {
     setPlacedFor(target);
   }
-  const cardLeft = useCardLeft(placedFor === 'right');
-  const placement = chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);
+  const placement =
+    placedFor === 'floating-left' || placedFor === 'floating-right'
+      ? besideFloatingCard(placedFor)
+      : chatLayoutUtils.toastPlacementFor(placedFor);
   return (
     <>
       {panelMounted && <ChatWidthProbe onChange={setChatWidth} />}
@@ -41,29 +43,24 @@ export function AppToaster() {
   );
 }
 
-function useCardLeft(enabled: boolean): number | null {
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      if (!enabled) return () => undefined;
-      const observer = new ResizeObserver(onChange);
-      const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
-      if (card) observer.observe(card);
-      window.addEventListener('resize', onChange);
-      return () => {
-        observer.disconnect();
-        window.removeEventListener('resize', onChange);
+function besideFloatingCard(target: 'floating-left' | 'floating-right') {
+  const card = document
+    .getElementById(chatLayoutUtils.PANEL_ID)
+    ?.parentElement?.getBoundingClientRect();
+  const edge = chatLayoutUtils.FLOAT_INSET + 1;
+  const bottom = card ? window.innerHeight - card.bottom + edge : edge;
+  return target === 'floating-left'
+    ? {
+        position: 'bottom-right' as const,
+        offset: {
+          right: card ? window.innerWidth - card.right + edge : edge,
+          bottom,
+        },
+      }
+    : {
+        position: 'bottom-left' as const,
+        offset: { left: card ? card.left + edge : edge, bottom },
       };
-    },
-    [enabled],
-  );
-  return useSyncExternalStore(subscribe, () =>
-    enabled ? cardLeftEdge() : null,
-  );
-}
-
-function cardLeftEdge(): number | null {
-  const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
-  return card ? Math.round(card.getBoundingClientRect().left) : null;
 }
 
 function ChatWidthProbe({
@@ -77,3 +74,5 @@ function ChatWidthProbe({
   }, [chatWidth, onChange]);
   return null;
 }
+
+type ToastTarget = ChatWidth | 'floating-left' | 'floating-right' | null;

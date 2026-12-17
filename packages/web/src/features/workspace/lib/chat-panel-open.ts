@@ -367,13 +367,15 @@ const initChatPanel = (
       });
     },
     dock: (side) => {
-      const { open, floating, mode } = get();
-      if (open && !floating && mode === side && !router?.isFullPage()) return;
+      const state = get();
+      const docked = chatLayoutUtils.isDocked(state);
+      if (docked && state.mode === side && !router?.isFullPage()) return;
+      const floating = state.floating && !chatLayoutUtils.canFloat();
       layoutMove.run({
         waitForRoute: false,
         update: () => {
           set({ docks: get().docks + 1 });
-          update({ open: true, mode: side, floating: false });
+          update({ open: true, mode: side, floating });
         },
       });
       get().announce(

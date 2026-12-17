@@ -121,6 +121,7 @@ describe('ChatChrome layout button', () => {
     expect(screen.queryByRole('button', { name: 'Float over the page' })).toBe(
       null,
     );
+    expect(screen.queryByRole('button', { name: 'Move chat' })).toBe(null);
     click('Move to the right');
     expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
   });
@@ -129,7 +130,7 @@ describe('ChatChrome layout button', () => {
     layout.width = 'full';
     layout.floating = true;
     render(view());
-    click('Dock to the side');
+    click('Float over the page');
     expect(chatPanelUtils.collapse).toHaveBeenCalledWith('floating');
   });
 });

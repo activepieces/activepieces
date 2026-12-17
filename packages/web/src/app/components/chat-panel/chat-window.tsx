@@ -290,10 +290,14 @@ export function ChatPanel({
               ]
             : floating
             ? [
-                'group/float absolute top-0 left-0 z-50 flex flex-col rounded-xl border bg-panel shadow-over [view-transition-name:ap-chat] dark:border-gray-7',
+                'group/float absolute top-0 left-0 z-50 flex flex-col rounded-xl border bg-panel shadow-lg [view-transition-name:ap-chat] dark:border-gray-7',
                 (!visible || !floatRect) && 'invisible',
                 move.settling &&
-                  'transition-[transform,width,height] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
+                  'transition-[transform,width,height] motion-reduce:transition-none',
+                move.settling === 'magnet' &&
+                  'duration-160 ease-(--ease-ap-out)',
+                move.settling === 'cancel' &&
+                  'duration-(--dur-move) ease-[cubic-bezier(0.2,0,0,1)]',
               ]
             : [
                 'relative flex shrink-0 flex-col overflow-hidden bg-gray-1 [view-transition-name:ap-chat]',
@@ -403,9 +407,16 @@ function DockPreview({ drag }: { drag: FloatDrag }) {
   const chatWidth = useChatWidth();
   const tight = builder && chatWidth !== 'left' && chatWidth !== 'right';
   const docked = chatLayoutUtils.dockedBox({ box: drag.box, railOpen, tight });
+  const card = {
+    top: drag.box.top + drag.rect.y,
+    bottom: drag.box.top + drag.rect.y + drag.rect.h,
+    left: drag.box.left + drag.rect.x,
+    right: drag.box.left + drag.rect.x + drag.rect.w,
+  };
   return chatLayoutUtils.DOCK_SIDES.map((side) => {
     const x = side === 'left' ? docked.left : docked.right - width;
     const outside = Math.max(drag.box.left - x, 0);
+    const seam = outside > 0 ? outside + CARD_RADIUS : 0;
     const rect = {
       left: x,
       top: docked.top,
@@ -413,25 +424,32 @@ function DockPreview({ drag }: { drag: FloatDrag }) {
       height: docked.bottom - docked.top,
     };
     const fade = cn(
-      'pointer-events-none transition-opacity duration-(--dur-fast) ease-(--ease-ap-out)',
-      drag.side === side ? 'opacity-100' : 'opacity-0',
+      'pointer-events-none transition-opacity ease-(--ease-ap-out) motion-reduce:duration-75',
+      drag.side === side
+        ? 'opacity-100 duration-(--dur-fast)'
+        : 'opacity-0 duration-(--dur-micro)',
     );
-    const fill = 'rounded-lg border border-accent-8 bg-accent-3';
+    const fill = cn(
+      'border-accent-9/50 bg-accent-9/10',
+      side === 'left'
+        ? 'rounded-l-[11px] border-r'
+        : 'rounded-r-[11px] border-l',
+    );
     return (
       <Fragment key={side}>
         <div
           aria-hidden
           style={{
             ...rect,
-            left: x + outside - drag.box.left,
+            left: x + seam - drag.box.left,
             top: rect.top - drag.box.top,
-            width: width - outside,
+            width: width - seam,
           }}
           className={cn(
             fade,
             fill,
             'absolute z-40',
-            outside > 0 && 'rounded-l-none border-l-0',
+            seam > 0 && 'rounded-l-none',
           )}
         />
         {createPortal(
@@ -442,8 +460,8 @@ function DockPreview({ drag }: { drag: FloatDrag }) {
               style={{
                 ...rect,
                 clipPath:
-                  outside > 0
-                    ? `inset(0 ${width - outside - CARD_RADIUS}px 0 0)`
+                  seam > 0
+                    ? `inset(0 ${width - seam}px 0 0)`
                     : 'inset(0 0 0 100%)',
               }}
               className={cn(fade, fill, 'fixed z-20')}
@@ -453,7 +471,7 @@ function DockPreview({ drag }: { drag: FloatDrag }) {
               data-dock-preview-label={side}
               style={{
                 left: x + width / 2,
-                top: rect.top + rect.height / 2,
+                top: labelTop({ rect, card }),
               }}
               className={cn(
                 fade,
@@ -470,6 +488,26 @@ function DockPreview({ drag }: { drag: FloatDrag }) {
   });
 }
 
+function labelTop({
+  rect,
+  card,
+}: {
+  rect: { left: number; top: number; width: number; height: number };
+  card: { top: number; bottom: number; left: number; right: number };
+}): number {
+  const bottom = rect.top + rect.height;
+  const overlaps = card.left < rect.left + rect.width && card.right > rect.left;
+  if (!overlaps) return rect.top + rect.height / 2;
+  const above = card.top - rect.top;
+  const below = bottom - card.bottom;
+  if (Math.max(above, below) < LABEL_MIN_GAP) {
+    return rect.top + LABEL_TOP_OFFSET;
+  }
+  return above >= below
+    ? (rect.top + card.top) / 2
+    : (card.bottom + bottom) / 2;
+}
+
 function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
   return floatMove.resizeHandlesFor(corner).map(({ x, y }) => (
     <div
@@ -480,7 +518,7 @@ function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
       data-y={y ?? undefined}
       style={{ cursor: floatMove.handleCursor({ x, y }) }}
       className={cn(
-        'absolute z-20 touch-none',
+        'group/handle absolute z-20 touch-none',
         x && y ? 'size-4' : x ? 'inset-y-3 w-2' : 'inset-x-3 h-2',
         x === 'left' && '-left-1',
         x === 'right' && '-right-1',
@@ -491,7 +529,7 @@ function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
       {x && y && (
         <span
           className={cn(
-            'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/float:opacity-100',
+            'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/handle:opacity-100',
             CORNER_GLYPH[`${x}-${y}`],
           )}
         />
@@ -703,10 +741,14 @@ const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
 const CARD_RADIUS = 12;
+const LABEL_MIN_GAP = 40;
+const LABEL_TOP_OFFSET = 36;
 const CORNER_GLYPH = {
-  'left-top': 'top-1.5 left-1.5 rounded-tl-md border-t-2 border-l-2',
-  'right-top': 'top-1.5 right-1.5 rounded-tr-md border-t-2 border-r-2',
-  'left-bottom': 'bottom-1.5 left-1.5 rounded-bl-md border-b-2 border-l-2',
-  'right-bottom': 'right-1.5 bottom-1.5 rounded-br-md border-r-2 border-b-2',
+  'left-top': 'top-[7px] left-[7px] rounded-tl-[9px] border-t-2 border-l-2',
+  'right-top': 'top-[7px] right-[7px] rounded-tr-[9px] border-t-2 border-r-2',
+  'left-bottom':
+    'bottom-[7px] left-[7px] rounded-bl-[9px] border-b-2 border-l-2',
+  'right-bottom':
+    'right-[7px] bottom-[7px] rounded-br-[9px] border-r-2 border-b-2',
 } as const;
 let pendingCapture: string | null = null;

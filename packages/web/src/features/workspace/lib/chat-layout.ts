@@ -28,11 +28,16 @@ function widthFor({
 }
 
 function canFloat(): boolean {
-  const card = document.getElementById(PANEL_ID)?.parentElement;
-  const height = card?.clientHeight ?? window.innerHeight - DOCK_INSET_Y * 2;
+  const card = document
+    .getElementById(PANEL_ID)
+    ?.parentElement?.getBoundingClientRect();
+  const width = card?.width ?? window.innerWidth;
+  const height = card?.height ?? window.innerHeight - DOCK_INSET_Y * 2;
+  const chrome = FLOAT_INSET * 2 + CARD_BORDER * 2;
   return (
     window.innerWidth >= FLOAT_MIN_VIEWPORT_WIDTH &&
-    height >= FLOAT_MIN_HEIGHT + FLOAT_INSET * 2
+    width >= FLOAT_MIN_WIDTH + chrome &&
+    height >= FLOAT_MIN_HEIGHT + chrome
   );
 }
 
@@ -231,6 +236,7 @@ const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
 const TIGHT_INSET = 6;
+const CARD_BORDER = 1;
 const DOCK_INSET_Y = 12;
 const DOCK_INSET_RIGHT = 8;
 const FLOAT_MIN_WIDTH = 340;
