@@ -60,6 +60,10 @@ function tableNotFound(externalId: string): ActivepiecesError {
     })
 }
 
+function invalidListRequest(message: string): ActivepiecesError {
+    return new ActivepiecesError({ code: ErrorCode.TABLES_INVALID_LIST_REQUEST, params: { message } })
+}
+
 function conflict(message: string): ActivepiecesError {
     return new ActivepiecesError({
         code: ErrorCode.VALIDATION,
@@ -77,6 +81,7 @@ export const tableV2Errors = {
     toRecordsError,
     isLockNotAvailable,
     tableNotFound,
+    invalidListRequest,
 }
 
 type ToTableV2ErrorParams = {

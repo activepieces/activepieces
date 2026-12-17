@@ -2,6 +2,7 @@ import { FieldType, isNil } from '@activepieces/shared'
 import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm'
 import { tableV2Service } from '../table/table-v2.service'
 import { dataTableDdl } from './data-table-ddl'
+import { DataField, DataFilterGroup, dataTableFilter } from './data-table-filter'
 import { sqlNames } from './sql-names'
 import { TABLES_V2_LOCK_TIMEOUT } from './tables-v2-transactions-helper'
 
@@ -40,8 +41,10 @@ async function getRow({ manager, tableId, fields, recordId }: GetRowParams): Pro
     return row ?? null
 }
 
-async function listRows({ manager, tableId, fields, limit }: ListRowsParams): Promise<DataRow[]> {
+async function listRows({ manager, tableId, fields, filters, limit }: ListRowsParams): Promise<DataRow[]> {
+    const where = dataTableFilter.toWhere({ filters, fields })
     return selectRows({ manager, source: sqlNames.dataTablePath(tableId), fields })
+        .where(where.sql, where.parameters)
         .orderBy(`${ROW}."created"`)
         .addOrderBy(`${ROW}."seq"`)
         .limit(limit)
@@ -223,11 +226,6 @@ export type ClearRowsResult =
     | { outcome: ClearRowsOutcome.CLEARED, deletedCount: number }
     | { outcome: ClearRowsOutcome.TABLE_NOT_FOUND }
 
-type DataField = {
-    id: string
-    type: FieldType
-}
-
 type DataTableParams = {
     manager: EntityManager
     tableId: string
@@ -235,6 +233,7 @@ type DataTableParams = {
 
 type ListRowsParams = DataTableParams & {
     fields: DataField[]
+    filters: DataFilterGroup | undefined
     limit: number
 }
 

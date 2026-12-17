@@ -147,7 +147,7 @@ describe('Tables v2 routes', () => {
 
             const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann', [amount]: 12.5 } }] }, { query })
             const [record] = inserted.json().records
-            const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+            const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
             const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
             const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { [amount]: 20 } }] }, { query })
             const deleted = await app!.inject({
@@ -176,9 +176,9 @@ describe('Tables v2 routes', () => {
                 await ctx.post('/v1/tables-v2/orders/records', { records: [] }, { query }),
                 await ctx.post('/v1/tables-v2/orders/records', { records: tooMany }, { query }),
                 await ctx.post('/v1/tables-v2/orders/records/update', { records: [] }, { query }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '0' }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '2.5' }),
-                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '201' }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 0 }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 2.5 }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/list', { limit: 201 }, { query }),
                 await app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids: [] } }),
             ]
 
@@ -208,7 +208,7 @@ describe('Tables v2 routes', () => {
 
                 const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { due: '2026-02-01', at: '2026-02-01T00:30:00+02:00' } }] }, { query })
                 const [record] = inserted.json().records
-                const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+                const listed = await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })
                 const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
 
                 expect(record.fields).toEqual({ due: '2026-02-01', at: '2026-01-31T22:30:00.000Z' })
@@ -241,6 +241,18 @@ describe('Tables v2 routes', () => {
             expect(updated.statusCode).toBe(StatusCodes.OK)
             expect(got.json().fields).toEqual({ name: 'cd' })
         })
+
+        it('removes NUL characters from filter values, so the filter finds the stored value', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'ab' } }, { fields: { [name]: 'cd' } }] }, { query })
+
+            const listed = await ctx.post('/v1/tables-v2/orders/records/list', { filters: { operator: 'and', items: [{ fieldExternalId: name, operator: 'eq', value: 'a\u0000b' }] } }, { query })
+
+            expect(listed.statusCode).toBe(StatusCodes.OK)
+            expect(listed.json().data.map((record: { fields: Record<string, unknown> }) => record.fields[name])).toEqual(['ab'])
+        })
     })
 
     describe('Access', () => {
@@ -262,7 +274,7 @@ describe('Tables v2 routes', () => {
             const query = { projectId: owner.project.id }
             await setupTable(owner)
 
-            const read = await viewer.get('/v1/tables-v2/orders/records', query)
+            const read = await viewer.post('/v1/tables-v2/orders/records/list', {}, { query })
             const write = await viewer.post('/v1/tables-v2/orders/records', { records: [{ fields: {} }] }, { query })
 
             expect(read.statusCode).toBe(StatusCodes.OK)

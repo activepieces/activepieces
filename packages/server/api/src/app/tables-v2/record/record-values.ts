@@ -157,6 +157,7 @@ export const recordValues = {
     validateAndCast,
     validateAndCastWithOptions,
     keyFieldValuesByFieldExternalId,
+    valueErrorMessage,
 }
 
 type FieldValues = Record<string, string | null>
