@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+import { fireEvent, render } from '@testing-library/react';
+import { useRef } from 'react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import { floatMove } from '@/app/components/chat-panel/use-float-move';
+import {
+  ChatWidth,
+  chatLayoutUtils,
+} from '@/features/workspace/lib/chat-layout';
+import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+
+vi.mock('i18next', () => ({ t: (key: string) => key }));
+
+const bounds = { width: 1000, height: 800 };
+const panelBox = { left: 0, top: 0, width: 0, height: 0 };
+let drag: ReturnType<typeof floatMove.useFloatMove>['drag'] = null;
+
+function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const move = floatMove.useFloatMove({ panelRef, chatWidth, canFloat: true });
+  drag = move.drag;
+  return (
+    <div data-testid="card">
+      <div
+        ref={panelRef}
+        id={chatLayoutUtils.PANEL_ID}
+        data-testid="panel"
+        onPointerDown={move.onPointerDown}
+        onPointerMove={move.onPointerMove}
+        onPointerUp={move.onPointerUp}
+        onLostPointerCapture={move.onLostPointerCapture}
+      >
+        <div data-chat-header>
+          <span data-testid="header" />
+        </div>
+        <div data-testid="corner" data-float-resize="topleft" />
+      </div>
+    </div>
+  );
+}
+
+function setup({
+  chatWidth,
+  panel,
+}: {
+  chatWidth: ChatWidth;
+  panel: typeof panelBox;
+}) {
+  Object.assign(panelBox, panel);
+  const view = render(<Harness chatWidth={chatWidth} />);
+  const card = view.getByTestId('card');
+  Object.defineProperty(card, 'clientWidth', { value: bounds.width });
+  Object.defineProperty(card, 'clientHeight', { value: bounds.height });
+  card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+  view.getByTestId('panel').getBoundingClientRect = () =>
+    new DOMRect(panelBox.left, panelBox.top, panelBox.width, panelBox.height);
+  return view;
+}
+
+function pointer({
+  pointerId = 1,
+  x,
+  y,
+}: {
+  pointerId?: number;
+  x: number;
+  y: number;
+}) {
+  return {
+    pointerId,
+    clientX: x,
+    clientY: y,
+    button: 0,
+    isPrimary: true,
+    pointerType: 'mouse',
+  };
+}
+
+function savedRect() {
+  const { floatAnchor, floatSize } = useChatPanel.getState();
+  return chatLayoutUtils.floatRectFor({
+    anchor: floatAnchor,
+    size: floatSize,
+    bounds,
+  });
+}
+
+class TestPointerEvent extends MouseEvent {
+  pointerId: number;
+  isPrimary: boolean;
+  pointerType: string;
+  constructor(type: string, init: PointerEventInit = {}) {
+    super(type, init);
+    this.pointerId = init.pointerId ?? 1;
+    this.isPrimary = init.isPrimary ?? true;
+    this.pointerType = init.pointerType ?? 'mouse';
+  }
+}
+
+beforeAll(() => {
+  Object.defineProperty(window, 'PointerEvent', {
+    value: TestPointerEvent,
+    configurable: true,
+  });
+});
+
+describe('moving the floating chat', () => {
+  beforeEach(() => {
+    window.innerWidth = 1440;
+    window.innerHeight = 900;
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+      run(0);
+      return 0;
+    });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    Element.prototype.setPointerCapture = vi.fn();
+    Element.prototype.hasPointerCapture = vi.fn(() => true);
+    Element.prototype.releasePointerCapture = vi.fn();
+    useChatPanel.setState({
+      open: true,
+      mode: 'left',
+      floating: true,
+      floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
+      floatSize: { w: 372, h: 600 },
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('ignores a second pointer while one is dragging', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    fireEvent.pointerDown(header, pointer({ pointerId: 2, x: 100, y: 600 }));
+    fireEvent.pointerMove(header, pointer({ pointerId: 2, x: 100, y: 700 }));
+    fireEvent.pointerUp(header, pointer({ pointerId: 2, x: 100, y: 700 }));
+    expect(drag?.rect).toMatchObject({ x: 350, y: 150 });
+    fireEvent.pointerUp(header, pointer({ x: 450, y: 170 }));
+    expect(savedRect()).toMatchObject({ x: 350, y: 150, w: 372, h: 600 });
+  });
+
+  it('starts a resize without a jump from where the handle was grabbed', () => {
+    useChatPanel.setState({
+      floatAnchor: { corner: 'bottom-right', dx: 228, dy: 100 },
+    });
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const corner = view.getByTestId('corner');
+    fireEvent.pointerDown(corner, pointer({ x: 403, y: 103 }));
+    fireEvent.pointerMove(corner, pointer({ x: 402, y: 102 }));
+    expect(drag?.rect).toEqual({ x: 399, y: 99, w: 373, h: 601 });
+    fireEvent.pointerUp(corner, pointer({ x: 402, y: 102 }));
+    expect(useChatPanel.getState().floatAnchor?.corner).toBe('bottom-right');
+  });
+
+  it('drops an undocked chat exactly where it was dragged', () => {
+    useChatPanel.setState({ floating: false });
+    const view = setup({
+      chatWidth: 'left',
+      panel: { left: 0, top: 0, width: 400, height: 800 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 150, y: 20 }));
+    fireEvent.pointerMove(header, pointer({ x: 500, y: 150 }));
+    const dragged = drag?.rect;
+    expect(dragged).toEqual({ x: 350, y: 130, w: 372, h: 600 });
+    fireEvent.pointerUp(header, pointer({ x: 500, y: 150 }));
+    expect(useChatPanel.getState().floating).toBe(true);
+    expect(savedRect()).toEqual(dragged);
+  });
+
+  it('docks on a push against the wall and keeps the saved floating place', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 950, y: 120 }));
+    expect(drag?.side).toBe('right');
+    fireEvent.pointerUp(header, pointer({ x: 950, y: 120 }));
+    expect(useChatPanel.getState()).toMatchObject({
+      floating: false,
+      mode: 'right',
+      floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
+    });
+  });
+
+  it('does not dock on the way out of the dock it was pulled from', () => {
+    useChatPanel.setState({ floating: false });
+    const view = setup({
+      chatWidth: 'left',
+      panel: { left: 0, top: 0, width: 400, height: 800 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 10, y: 20 }));
+    fireEvent.pointerMove(header, pointer({ x: 10, y: 60 }));
+    expect(drag?.side).toBeNull();
+  });
+});
+
+describe('moving the chat from the keyboard', () => {
+  beforeEach(() => {
+    window.innerWidth = 1440;
+    window.innerHeight = 900;
+    document.body.innerHTML = `<div id="card"><div id="${chatLayoutUtils.PANEL_ID}"></div></div>`;
+    const card = document.getElementById('card');
+    Object.defineProperty(card, 'clientWidth', { value: bounds.width });
+    Object.defineProperty(card, 'clientHeight', { value: bounds.height });
+  });
+
+  function press(init: { key: string; altKey?: boolean; shiftKey?: boolean }) {
+    floatMove.moveByKey({
+      altKey: false,
+      shiftKey: false,
+      preventDefault: () => undefined,
+      ...init,
+    });
+  }
+
+  it('docks to either side with Alt and the arrow keys', () => {
+    useChatPanel.setState({ open: true, mode: 'left', floating: false });
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({
+      mode: 'right',
+      floating: false,
+    });
+    useChatPanel.setState({ floating: true });
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState().floating).toBe(false);
+  });
+
+  it('moves a floating chat by 16px, or 64px with Shift', () => {
+    useChatPanel.setState({
+      open: true,
+      floating: true,
+      floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
+      floatSize: { w: 372, h: 600 },
+    });
+    press({ key: 'ArrowLeft' });
+    expect(savedRect()).toMatchObject({ x: 384, y: 100 });
+    press({ key: 'ArrowDown', shiftKey: true });
+    expect(savedRect()).toMatchObject({ x: 384, y: 164 });
+  });
+});

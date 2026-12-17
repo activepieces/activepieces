@@ -66,7 +66,13 @@ describe('chat panel saved layout', () => {
     store.getState().dock('left');
     store.getState().setDockWidth(420);
     expect(JSON.parse(window.localStorage.getItem('chat-panel') ?? '')).toEqual(
-      { side: 'left', dockWidth: 420, floating: false, floatRect: null },
+      {
+        side: 'left',
+        dockWidth: 420,
+        floating: false,
+        floatAnchor: null,
+        floatSize: null,
+      },
     );
     window.sessionStorage.clear();
     const reloaded = loadStore();
@@ -84,23 +90,52 @@ describe('chat panel saved layout', () => {
 
   it.each([
     [
-      { x: 40, y: 30, w: 400, h: 500 },
-      { x: 40, y: 30, w: 400, h: 500 },
+      { corner: 'top-left', dx: 40, dy: 30 },
+      { w: 400, h: 500 },
+      { corner: 'top-left', dx: 40, dy: 30 },
+      { w: 400, h: 500 },
     ],
     [
-      { x: -50, y: 10, w: 9000, h: 100 },
-      { x: 0, y: 10, w: 560, h: 420 },
+      { corner: 'top-left', dx: 40, dy: 30 },
+      { w: 9000, h: 100 },
+      { corner: 'top-left', dx: 40, dy: 30 },
+      { w: 560, h: 420 },
     ],
-    [{ x: 'a', y: 0, w: 400, h: 500 }, null],
-    [null, null],
-  ])('reads a saved floating place %j as %j', (saved, expected) => {
-    window.localStorage.setItem(
-      'chat-panel',
-      JSON.stringify({ mode: 'right', floating: true, floatRect: saved }),
-    );
+    [{ corner: 'middle', dx: 0, dy: 0 }, { w: 'wide', h: 500 }, null, null],
+    [{ corner: 'top-left', dx: -5, dy: 0 }, null, null, null],
+    [null, null, null, null],
+  ])(
+    'reads a saved floating place %j %j as %j %j',
+    (anchor, size, expectedAnchor, expectedSize) => {
+      window.localStorage.setItem(
+        'chat-panel',
+        JSON.stringify({
+          mode: 'right',
+          floating: true,
+          floatAnchor: anchor,
+          floatSize: size,
+        }),
+      );
+      const store = loadStore();
+      expect(store.getState().floating).toBe(true);
+      expect(store.getState().floatAnchor).toEqual(expectedAnchor);
+      expect(store.getState().floatSize).toEqual(expectedSize);
+    },
+  );
+
+  it('keeps the saved floating place when the card docks', () => {
     const store = loadStore();
-    expect(store.getState().floating).toBe(true);
-    expect(store.getState().floatRect).toEqual(expected);
+    const anchor = { corner: 'top-left' as const, dx: 40, dy: 30 };
+    store.getState().placeFloat({ anchor, size: { w: 400, h: 500 } });
+    store.getState().dock('right');
+    expect(store.getState()).toMatchObject({
+      floating: false,
+      mode: 'right',
+      floatAnchor: anchor,
+    });
+    expect(
+      JSON.parse(window.localStorage.getItem('chat-panel') ?? '').floatAnchor,
+    ).toEqual(anchor);
   });
 
   it('carries a waiting message into the chat that is shown next', () => {

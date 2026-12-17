@@ -233,7 +233,10 @@ function ShellFrame({
 }) {
   const chatWidth = useChatWidth();
   const tight =
-    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
+    handle.shell === 'builder' &&
+    chatWidth !== 'left' &&
+    chatWidth !== 'right' &&
+    chatWidth !== 'floating';
   return (
     <div
       className={cn(
@@ -288,8 +291,10 @@ export function ChatPanelError({
       className={cn(
         'flex shrink-0 flex-col items-start gap-3 bg-gray-1 p-4',
         chatWidth === 'full' ? 'flex-1' : 'w-72',
+        chatWidth === 'floating' &&
+          'absolute right-4 bottom-4 z-50 rounded-xl border shadow-over',
         chatWidth === 'right' && 'order-last border-l',
-        chatWidth !== 'right' && chatWidth !== 'full' && 'border-r',
+        chatWidth === 'left' && 'border-r',
       )}
     >
       <p className="text-sm text-gray-11">

@@ -48,34 +48,112 @@ describe('chatLayoutUtils.dockWidthFor', () => {
   });
 });
 
-describe('chatLayoutUtils.clampFloatRect', () => {
-  it('keeps a floating chat inside a page card that got smaller', () => {
+describe('floating chat placement', () => {
+  const bounds = { width: 1000, height: 700 };
+
+  it('keeps a floating chat 16px inside a page card that got smaller', () => {
     expect(
       chatLayoutUtils.clampFloatRect({
-        rect: { x: 900, y: 500, w: 400, h: 642 },
-        card: { width: 1000, height: 600 },
+        rect: { x: 900, y: 500, w: 400, h: 690 },
+        bounds,
       }),
-    ).toEqual({ x: 600, y: 0, w: 400, h: 600 });
+    ).toEqual({ x: 584, y: 16, w: 400, h: 668 });
+  });
+
+  it('keeps the card at its corner when the page card resizes', () => {
+    const rect = { x: 600, y: 240, w: 380, h: 440 };
+    const anchor = chatLayoutUtils.anchorFor({ rect, bounds });
+    expect(anchor).toEqual({ corner: 'bottom-right', dx: 20, dy: 20 });
+    expect(
+      chatLayoutUtils.floatRectFor({
+        anchor,
+        size: { w: 380, h: 440 },
+        bounds: { width: 1400, height: 900 },
+      }),
+    ).toEqual({ x: 1000, y: 440, w: 380, h: 440 });
+  });
+
+  it('snaps an edge that lands near the inset line', () => {
+    expect(
+      chatLayoutUtils.magnetize({
+        rect: { x: 30, y: 200, w: 380, h: 440 },
+        bounds,
+      }),
+    ).toEqual({ x: 16, y: 200, w: 380, h: 440 });
+  });
+});
+
+describe('chatLayoutUtils.dockIntent', () => {
+  const far = { left: 300, right: 300 };
+  const none = { left: 0, right: 0 };
+
+  it('shows the dock preview only after a firm push', () => {
+    const intent = (left: number) =>
+      chatLayoutUtils.dockIntent({
+        current: null,
+        overshoot: { ...none, left },
+        distance: far,
+      });
+    expect(intent(31)).toBeNull();
+    expect(intent(32)).toBe('left');
+  });
+
+  it('keeps the preview until the push eases off and the pointer leaves the edge', () => {
+    const intent = (left: number, distance: number) =>
+      chatLayoutUtils.dockIntent({
+        current: 'left',
+        overshoot: { ...none, left },
+        distance: { ...far, left: distance },
+      });
+    expect(intent(12, 300)).toBe('left');
+    expect(intent(0, 48)).toBe('left');
+    expect(intent(11, 49)).toBeNull();
+  });
+
+  it('shows the preview when the pointer reaches the page edge', () => {
+    expect(
+      chatLayoutUtils.dockIntent({
+        current: null,
+        overshoot: none,
+        distance: { left: 300, right: 24 },
+      }),
+    ).toBe('right');
   });
 });
 
 describe('chatLayoutUtils.toastPlacementFor', () => {
   it('keeps toasts in the default corner without a chat panel', () => {
-    expect(chatLayoutUtils.toastPlacementFor(null)).toEqual({
+    expect(chatLayoutUtils.toastPlacementFor({
+        chatWidth: null,
+        floatCorner: null,
+      })).toEqual({
       position: 'bottom-right',
       offset: undefined,
     });
   });
 
-  it('moves toasts away from a chat docked on the right, inside the page card', () => {
-    expect(chatLayoutUtils.toastPlacementFor('right', 248)).toEqual({
-      position: 'bottom-left',
-      offset: { left: 264 },
-    });
+  it('moves toasts away from a chat docked on the right', () => {
+    expect(
+      chatLayoutUtils.toastPlacementFor({
+        chatWidth: 'right',
+        floatCorner: null,
+      }).position,
+    ).toBe('bottom-left');
+  });
+
+  it('puts toasts on the side away from a floating card', () => {
+    const position = (floatCorner: 'top-left' | 'bottom-right') =>
+      chatLayoutUtils.toastPlacementFor({ chatWidth: 'floating', floatCorner })
+        .position;
+    expect(position('top-left')).toBe('bottom-right');
+    expect(position('bottom-right')).toBe('bottom-left');
   });
 
   it('keeps toasts off the composer of a full-page chat', () => {
-    expect(chatLayoutUtils.toastPlacementFor('full')).toEqual({
+    expect(chatLayoutUtils.toastPlacementFor({
+        chatWidth: 'full',
+        floatCorner: null,
+      })).toEqual({
       position: 'top-center',
       offset: { top: 120 },
     });

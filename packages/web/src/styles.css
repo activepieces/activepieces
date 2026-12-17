@@ -1401,6 +1401,39 @@
   }
 }
 
+:root[data-chat-drag] {
+  user-select: none;
+}
+
+:root[data-chat-drag] * {
+  cursor: inherit !important;
+}
+
+:root[data-chat-drag] iframe,
+:root[data-chat-drag] canvas {
+  pointer-events: none;
+}
+
+:root[data-chat-drag='grabbing'] {
+  cursor: grabbing;
+}
+
+:root[data-chat-drag='nwse'] {
+  cursor: nwse-resize;
+}
+
+:root[data-chat-drag='nesw'] {
+  cursor: nesw-resize;
+}
+
+:root[data-chat-drag='ew'] {
+  cursor: ew-resize;
+}
+
+:root[data-chat-drag='ns'] {
+  cursor: ns-resize;
+}
+
 :root[data-chat-move] [data-slot='sidebar-gap'],
 :root[data-chat-move] [data-slot='sidebar-container'],
 :root[data-chat-move] #ap-chat-panel {

@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 
+import { chatLayoutUtils } from './chat-layout';
 import { useChatPanel } from './chat-panel-open';
 import { layoutMove } from './layout-move';
 import { useChatOn } from './use-chat-on';
@@ -29,9 +30,11 @@ function readFlag({ area, key }: { area: 'local' | 'session'; key: string }) {
 
 function readFoldedForChat(): boolean {
   const chat = useChatPanel.getState();
-  if (!chat.open || chat.floating) return false;
+  if (!chat.open) return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
-  return saved === null ? desktop() : saved === 'true';
+  return saved === null
+    ? desktop() && chatLayoutUtils.dockedNow(chat)
+    : saved === 'true';
 }
 
 function desktop(): boolean {
@@ -124,23 +127,29 @@ function foldForDock() {
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  const docked = chat.open && !chat.floating;
-  const wasDocked = prev.open && !prev.floating;
-  if (docked && (!wasDocked || chat.docks !== prev.docks)) {
+  const docked = chatLayoutUtils.dockedNow(chat);
+  if (
+    docked &&
+    (!chatLayoutUtils.dockedNow(prev) || chat.docks !== prev.docks)
+  ) {
     foldForDock();
-  } else if (!docked && wasDocked && useRail.getState().foldedForChat) {
+  } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
     update({ foldedForChat: false });
   }
 });
 
 let wasDesktop = desktop();
+let couldFloat = chatLayoutUtils.canFloatNow();
 windowSizeHooks.subscribe(() => {
   const now = desktop();
+  const canFloat = chatLayoutUtils.canFloatNow();
   const chat = useChatPanel.getState();
-  if (now && !wasDesktop && chat.open && !chat.floating) {
+  const lostFloat = couldFloat && !canFloat && chat.floating;
+  if (now && chatLayoutUtils.dockedNow(chat) && (!wasDesktop || lostFloat)) {
     foldForDock();
   }
   wasDesktop = now;
+  couldFloat = canFloat;
 });
 
 function isChatPageHandle(handle: unknown): boolean {

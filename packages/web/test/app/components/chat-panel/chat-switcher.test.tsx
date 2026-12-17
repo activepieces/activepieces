@@ -62,6 +62,13 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
   useChatOn: () => true,
 }));
 
+vi.mock('@/app/components/chat-panel/chat-window', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/app/components/chat-panel/chat-window')
+  >()),
+  useCanFloat: () => true,
+}));
+
 vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
   FollowAlongController: () => null,
 }));

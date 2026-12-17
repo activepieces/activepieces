@@ -55,7 +55,6 @@ vi.mock('@/features/workspace/lib/chat-panel-open', () => {
     chatPanelUtils: {
       startNewChat: vi.fn(),
       showOnFullPage: vi.fn(),
-      expand: vi.fn(),
       collapse: vi.fn(),
     },
   };

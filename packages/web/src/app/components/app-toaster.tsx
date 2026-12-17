@@ -12,12 +12,19 @@ import { useShownChatWidth } from './chat-panel/chat-window';
 
 export function AppToaster() {
   const panelMounted = useChatPanel((s) => s.panelMounted);
+  const floatCorner = useChatPanel((s) => s.floatAnchor?.corner ?? null);
   const [chatWidth, setChatWidth] = useState<ChatWidth | null>(null);
   const target = panelMounted ? chatWidth : null;
   const showing = useSonner().toasts.length > 0;
-  const [placedFor, setPlacedFor] = useState(target);
-  if (!showing && placedFor !== target) {
-    setPlacedFor(target);
+  const [placedFor, setPlacedFor] = useState({
+    chatWidth: target,
+    floatCorner,
+  });
+  if (
+    !showing &&
+    (placedFor.chatWidth !== target || placedFor.floatCorner !== floatCorner)
+  ) {
+    setPlacedFor({ chatWidth: target, floatCorner });
   }
   const cardLeft = useCardLeft(placedFor === 'right');
   const placement = chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   ArrowLeft,
+  GripVertical,
   History,
   PanelLeft,
   PanelRight,
@@ -43,6 +44,7 @@ import {
   useChatSheet,
   useChatWidth,
 } from './chat-window';
+import { floatMove } from './use-float-move';
 
 export function ChatChrome() {
   const full = useChatWidth() === 'full';
@@ -114,7 +116,10 @@ function ChatPane({
   const reduced = useReducedMotion();
   const full = layout === 'full';
   const sheet = layout === 'sheet';
-  const floating = layout === 'floating';
+  const canFloat = useCanFloat();
+  const movable =
+    canFloat &&
+    (layout === 'left' || layout === 'right' || layout === 'floating');
   const chatShown = layout !== 'closed';
   const phone = windowSizeHooks.useIsPhone();
   const railed = full && !phone;
@@ -193,20 +198,18 @@ function ChatPane({
         data-chat-header
         className={cn(
           'relative flex h-14 shrink-0 items-center gap-2 pr-3 pl-1 @chat-sm/chat:pl-4',
-          (sheet || floating) && 'touch-none select-none',
-          floating && 'cursor-grab active:cursor-grabbing',
+          sheet && 'touch-none select-none',
+          movable && 'cursor-grab touch-none select-none',
         )}
       >
-        {(sheet || floating) && (
+        {sheet && (
           <span
             aria-hidden
-            className={cn(
-              'absolute left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-gray-6',
-              sheet ? 'top-2' : 'top-1.5',
-            )}
+            className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-gray-6"
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
+          {movable && <MoveGrip />}
           {historyOpen ? (
             <motion.div
               key="history"
@@ -365,11 +368,7 @@ function FloatToggle() {
     return (
       <HeaderButton
         label={t('Dock to the side')}
-        onClick={() =>
-          layout === 'full'
-            ? chatPanelUtils.collapse(mode)
-            : useChatPanel.getState().dock(mode)
-        }
+        onClick={() => chatPanelUtils.collapse(mode)}
       >
         {mode === 'left' ? <PanelLeft /> : <PanelRight />}
       </HeaderButton>
@@ -382,6 +381,19 @@ function FloatToggle() {
       onClick={() => useChatPanel.getState().float()}
     >
       <PictureInPicture2 />
+    </HeaderButton>
+  );
+}
+
+function MoveGrip() {
+  return (
+    <HeaderButton
+      label={t('Move chat')}
+      data-chat-grip
+      onKeyDown={floatMove.moveByKey}
+      className="w-5 shrink-0 cursor-grab text-gray-9 hover:text-gray-12"
+    >
+      <GripVertical />
     </HeaderButton>
   );
 }

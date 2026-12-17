@@ -9,17 +9,17 @@ import {
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
-function bind() {
+function bind({ fullPage }: { fullPage: boolean }) {
   const navigations: ChatNavTarget[] = [];
   const unbind = chatPanelUtils.bindRouter({
     navigate: (target) => navigations.push(target),
     location: () => ({
-      pathname: '/projects/p1/automations',
+      pathname: fullPage ? '/chat' : '/projects/p1/automations',
       search: '',
       hash: '',
-      state: null,
+      state: fullPage ? { chatExpanded: true } : null,
     }),
-    isFullPage: () => false,
+    isFullPage: () => fullPage,
   });
   return { navigations, unbind };
 }
@@ -52,27 +52,30 @@ describe('dock and full page moves', () => {
   });
 
   it('switches at once when the browser has no View Transitions', () => {
-    const expanding = bind();
-    chatPanelUtils.expand();
-    expanding.unbind();
+    const collapsing = bind({ fullPage: true });
+    chatPanelUtils.collapse('right');
+    collapsing.unbind();
 
-    expect(expanding.navigations).toEqual([
-      { to: chatPanelUtils.routeFor(null), replace: false },
-    ]);
+    expect(collapsing.navigations).toEqual([{ back: true }]);
+    expect(useChatPanel.getState()).toMatchObject({
+      open: true,
+      mode: 'right',
+    });
   });
 
-  it('runs expand inside a View Transition when there is one', async () => {
+  it('runs collapse inside a View Transition when there is one', async () => {
     const start = stubViewTransitions();
 
-    const expanding = bind();
-    chatPanelUtils.expand();
+    const collapsing = bind({ fullPage: true });
+    chatPanelUtils.collapse('right');
     expect(document.documentElement.dataset.chatMove).toBe('');
     chatPanelUtils.routeCommitted();
     await start.mock.results[0].value.finished;
-    expanding.unbind();
+    collapsing.unbind();
 
     expect(start).toHaveBeenCalledTimes(1);
-    expect(expanding.navigations).toHaveLength(1);
+    expect(collapsing.navigations).toEqual([{ back: true }]);
+    expect(useChatPanel.getState().mode).toBe('right');
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
   });
 
