@@ -7442,6 +7442,17 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/polarrank": {
+      "name": "@activepieces/piece-polarrank",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/pollybot-ai": {
       "name": "@activepieces/piece-pollybot-ai",
       "version": "0.2.5",
@@ -12745,6 +12756,8 @@
     "@activepieces/piece-pocketbase": ["@activepieces/piece-pocketbase@workspace:packages/pieces/community/pocketbase"],
 
     "@activepieces/piece-podio": ["@activepieces/piece-podio@workspace:packages/pieces/community/podio"],
+
+    "@activepieces/piece-polarrank": ["@activepieces/piece-polarrank@workspace:packages/pieces/community/polarrank"],
 
     "@activepieces/piece-pollybot-ai": ["@activepieces/piece-pollybot-ai@workspace:packages/pieces/community/pollybot-ai"],
 
