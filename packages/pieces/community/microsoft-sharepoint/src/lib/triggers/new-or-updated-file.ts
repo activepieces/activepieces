@@ -2,8 +2,6 @@ import { microsoftSharePointAuth } from '../auth';
 import {
 	createTrigger,
 	TriggerStrategy,
-	Property,
-	DropdownOption,
 	AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
@@ -101,48 +99,12 @@ export const newOrUpdatedFileTrigger = createTrigger({
 	props: {
 		siteId: microsoftSharePointCommon.siteId,
 		driveId: microsoftSharePointCommon.driveId,
-		folderId: Property.Dropdown({
-			auth: microsoftSharePointAuth,
-			displayName: 'Folder to Monitor',	
-			description:
-				'Pick "Root Folder" for the top level of the library.',
-			required: true,
-			refreshers: ['siteId', 'driveId'],
-			options: async ({ auth, siteId, driveId }) => {
-				if (!auth || !siteId || !driveId) {
-					return {
-						disabled: true,
-						placeholder: 'Please select a site and library first.',
-						options: [],
-					};
-				}
-				const authValue = auth;
-				const cloud = authValue.props?.['cloud'] as string | undefined;
-				const client = Client.initWithMiddleware({
-					authProvider: {
-						getAccessToken: () => Promise.resolve(authValue.access_token),
-					},
-					baseUrl: getGraphBaseUrl(cloud),
-				});
-				const options: DropdownOption<string>[] = [{ label: 'Root Folder', value: 'root' }];
-				let response: PageCollection = await client
-					.api(
-						`/sites/${siteId}/drives/${driveId}/items/root/children?$filter=folder ne null&$select=id,name`,
-					)
-					.get();
-				while (response.value.length > 0) {
-					for (const item of response.value as DriveItem[]) {
-						options.push({ label: item.name!, value: item.id! });
-					}
-					if (response['@odata.nextLink']) {
-						response = await client.api(response['@odata.nextLink']).get();
-					} else {
-						break;
-					}
-				}
-				return { disabled: false, options };
-			},
-		}),
+		folderId: microsoftSharePointCommon.createFolderDropdown({
+      displayName: 'Folder to Monitor',
+      description: 'Pick "Root Folder" for the top level of the library.',
+      required: true,
+      includeRoot: true,
+    }),
 	},
 	type: TriggerStrategy.POLLING,
 

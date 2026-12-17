@@ -1,15 +1,11 @@
 import { microsoftSharePointAuth } from '../auth';
 import {
   createAction,
-  OAuth2PropertyValue,
   Property,
-  DropdownOption,
-  PiecePropValueSchema,
 } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client, PageCollection, GraphError } from '@microsoft/microsoft-graph-client';
-import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 import { microsoftSharepointFindFileOutputSchema } from '../output-schemas';
 
 export const findFileAction = createAction({
@@ -67,49 +63,11 @@ export const findFileAction = createAction({
         placeholder: 'Q1-Report.docx',
         required: false,
     }),
-    searchFolderId: Property.Dropdown({
-      auth: microsoftSharePointAuth,
+    searchFolderId: microsoftSharePointCommon.createFolderDropdown({
       displayName: 'Search In',
       description: 'Used with By Name. Leave empty to search the whole library.',
       required: false,
-      refreshers: ['siteId', 'driveId'],
-      options: async ({ auth, siteId, driveId }) => {
-        if (!auth || !siteId || !driveId) {
-          return {
-            disabled: true,
-            placeholder: 'Please select a site and library first.',
-            options: [],
-          };
-        }
-        const authValue = auth as PiecePropValueSchema<
-          typeof microsoftSharePointAuth
-        >;
-        const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
-        const client = Client.initWithMiddleware({
-          authProvider: {
-            getAccessToken: () => Promise.resolve(authValue.access_token),
-          },
-          baseUrl: getGraphBaseUrl(cloud),
-        });
-        const options: DropdownOption<string>[] = [];
-        let response: PageCollection = await client
-          .api(
-            `/sites/${siteId}/drives/${driveId}/root/children?$filter=folder ne null&$select=id,name`
-          )
-          .get();
-
-        while (response.value.length > 0) {
-          for (const item of response.value as DriveItem[]) {
-            options.push({ label: item.name!, value: item.id! });
-          }
-          if (response['@odata.nextLink']) {
-            response = await client.api(response['@odata.nextLink']).get();
-          } else {
-            break;
-          }
-        }
-        return { disabled: false, options };
-      },
+      includeRoot: false,
     }),
   },
   async run(context) {
