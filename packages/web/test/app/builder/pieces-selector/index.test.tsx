@@ -86,14 +86,6 @@ vi.mock('@/app/builder/builder-hooks', () => ({
   },
 }));
 
-vi.mock('@/app/builder/pieces-selector/explore-tab-content', () => ({
-  ExploreTabContent: () => null,
-}));
-
-vi.mock('@/app/builder/pieces-selector/approvals-tab-content', () => ({
-  ApprovalsTabContent: () => null,
-}));
-
 vi.mock('@/app/builder/pieces-selector/pieces-card-list', () => ({
   PiecesCardList: () => null,
 }));
