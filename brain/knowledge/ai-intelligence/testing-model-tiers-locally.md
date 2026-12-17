@@ -15,3 +15,9 @@ How to see the published tier file drive chat, agents and the pickers on a dev b
 The Activepieces provider must be enabled for chat under Platform, AI, which needs `AP_EDITION=cloud` and `AP_OPENROUTER_PROVISION_KEY` on the dev box.
 
 **Changed a curated model list (`core-piece-types`)?** Rebuild it with `npx turbo run build --filter=@activepieces/core-piece-types`, then restart the backend, or touch any file under `packages/server/api/src`. The running API keeps the old build in memory, while the web already has the new list, so the picker sorts with old data but stars with new data.
+
+## Gotchas
+- **A test run of an AI step needs every piece in the flow in `AP_DEV_PIECES`**, the trigger too (`ai,webhook`). Otherwise the worker fails with `PieceNotFoundError` for the webhook piece, and the builder just shows the step as still testing.
+- **Anthropic calls time out on a box with Tailscale** (`Connect Timeout Error ... api.anthropic.com:443`). Tailscale gives the box IPv6, and Anthropic's IPv6 address does not answer. Start the API and the worker with `NODE_OPTIONS=--dns-result-order=ipv4first`.
+- **A key drops out of every model picker while its model list fails**, so a step pinned to it shows "Unavailable" while it still runs. On a flaky network, reload before you call it a bug.
+- **A step seeded through `IMPORT_FLOW` needs `[]` for its optional array props** (`inputImages`, `structuredOutput`), or it stays "Incomplete" and Test Step is disabled. A step added in the builder gets these values on its own.
