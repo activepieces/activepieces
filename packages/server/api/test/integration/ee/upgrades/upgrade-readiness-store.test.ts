@@ -2,12 +2,14 @@ import { apVersionUtil } from '@activepieces/server-utils'
 import {
     ApplicationEventName,
     BreakingChangeImpact,
+    BuiltInUpgradeCheckId,
     PlatformRole,
     PrincipalType,
     ReleaseFeedEntry,
     ReleaseKind,
     ReleaseMigrations,
     ReleaseNote,
+    upgradeBuiltInNoteId,
     UpgradeNoteStatus,
     UpgradeNoteStatusRecord,
     UpgradeReport,
@@ -95,6 +97,48 @@ describe('Upgrade readiness store', () => {
             expect(marked.json()).toMatchObject({ noteId, status: UpgradeNoteStatus.NOT_APPLICABLE, note: null, matchCountAtChange: 1 })
             expect(itemOf({ report: await report({ ctx, target: tagAt(1) }), noteId })?.noteStatus?.status).toBe(UpgradeNoteStatus.NOT_APPLICABLE)
             expect((await setStatus({ ctx, noteId: 'not-in-the-feed', body: { status: UpgradeNoteStatus.DONE } })).statusCode).toBe(StatusCodes.NOT_FOUND)
+        })
+
+        it('marks the database changes of a target once, shows it on every release of that range through a re-check, and the statement_timeout check by its id', async () => {
+            const ctx = await createTestContext(app!)
+            feed.entries = [
+                entry({ tag: tagAt(1), notes: [], migrations: { blocking: 2, background: 0, breaking: [] } }),
+                entry({ tag: tagAt(2), notes: [], migrations: { blocking: 1, background: 1, breaking: ['DropOldColumn'] } }),
+            ]
+            await report({ ctx, target: tagAt(2) })
+            const databaseChanges = upgradeBuiltInNoteId.databaseChanges({ target: tagAt(2) })
+
+            const marked = await setStatus({ ctx, noteId: databaseChanges, body: { status: UpgradeNoteStatus.DONE } })
+            const statementTimeout = await setStatus({ ctx, noteId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT, body: { status: UpgradeNoteStatus.NOT_APPLICABLE } })
+
+            expect(marked.statusCode).toBe(StatusCodes.OK)
+            expect(marked.json()).toMatchObject({ noteId: databaseChanges, status: UpgradeNoteStatus.DONE, matchCountAtChange: 1 })
+            expect(statementTimeout.statusCode).toBe(StatusCodes.OK)
+            const rechecked = await refreshAfterAMinute({ ctx, target: tagAt(2) })
+            expect(rechecked.items.map((item) => [item.noteId, item.noteStatus?.status])).toEqual([
+                [`built-in/migrations/${tagAt(1)}`, UpgradeNoteStatus.DONE],
+                [`built-in/migrations/${tagAt(2)}`, UpgradeNoteStatus.DONE],
+                [BuiltInUpgradeCheckId.STATEMENT_TIMEOUT, UpgradeNoteStatus.NOT_APPLICABLE],
+            ])
+            const otherTarget = await report({ ctx, target: tagAt(1) })
+            expect(otherTarget.items.map((item) => [item.noteId, item.noteStatus?.status])).toEqual([
+                [`built-in/migrations/${tagAt(1)}`, undefined],
+                [BuiltInUpgradeCheckId.STATEMENT_TIMEOUT, UpgradeNoteStatus.NOT_APPLICABLE],
+            ])
+        })
+
+        it('reopens the database changes when the range gains a migration that cannot be undone', async () => {
+            const ctx = await createTestContext(app!)
+            feed.entries = [entry({ tag: tagAt(1), notes: [], migrations: { blocking: 1, background: 0, breaking: ['DropOldColumn'] } })]
+            await report({ ctx, target: tagAt(1) })
+            const databaseChanges = upgradeBuiltInNoteId.databaseChanges({ target: tagAt(1) })
+            expect((await setStatus({ ctx, noteId: databaseChanges, body: { status: UpgradeNoteStatus.DONE } })).statusCode).toBe(StatusCodes.OK)
+
+            feed.entries = [entry({ tag: tagAt(1), notes: [], migrations: { blocking: 2, background: 0, breaking: ['DropOldColumn', 'DropOtherColumn'] } })]
+            const more = await report({ ctx, target: tagAt(1) })
+
+            expect(itemOf({ report: more, noteId: `built-in/migrations/${tagAt(1)}` })?.noteStatus).toBeUndefined()
+            expect(await databaseConnection().getRepository('upgrade_note_status').countBy({ platformId: ctx.platform.id })).toBe(0)
         })
 
         it('answers only platform admins', async () => {

@@ -5,10 +5,12 @@ import {
     ReleaseFeedEntry,
     ReleaseKind,
     releaseVersion,
+    upgradeBuiltInItemId,
     UpgradeCheckResult,
     UpgradeCheckStatus,
     UpgradeFeedFreshness,
     UpgradeFindingLevel,
+    UpgradeItemStatusRecord,
     UpgradeReport,
     UpgradeReportItem,
     UpgradeReportItemStatus,
@@ -37,6 +39,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             runChecks: ({ previous }) => runChecks({ platformId, runningTag, entries: feed.entries, previous, log }),
         })
         const statuses = new Map((await upgradeItemStatusService(log).list({ platformId })).map((status) => [status.itemId, status]))
+        const databaseChanges = statuses.get(upgradeBuiltInItemId.databaseChanges({ target }))
         const stored = new Map(run.results.breakingChanges.map((item) => [breakingChangeKey({ breakingChange: { id: item.itemId, release: item.release } }), item]))
         const breakingChanges = breakingChangesOf({ entries: entriesBetween({ entries: feed.entries, running: runningTag, target }) })
         const items = [
@@ -45,7 +48,7 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
                 return isNil(item) ? [] : [{ ...item, ...itemBase({ breakingChange }) }]
             }),
             ...builtInsFor({ results: run.results, target }),
-        ].map((item) => statuses.has(item.itemId) ? { ...item, itemStatus: statuses.get(item.itemId) } : item)
+        ].map((item) => withStatus({ item, status: statuses.get(item.itemId) ?? (upgradeBuiltInItemId.isMigrations({ itemId: item.itemId }) ? databaseChanges : undefined) }))
         return { runningTag, target, checkedAt: dayjs(run.checkedAt).toISOString(), installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
 })
@@ -94,6 +97,10 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
 
 function keepPrevious({ items, previous }: { items: UpgradeReportItem[], previous: UpgradeReportItem[] | undefined }): UpgradeReportItem[] {
     return items.map((item) => item.status !== UpgradeReportItemStatus.ERROR ? item : previous?.find((kept) => kept.itemId === item.itemId && kept.release === item.release && kept.status !== UpgradeReportItemStatus.ERROR) ?? item)
+}
+
+function withStatus({ item, status }: { item: UpgradeReportItem, status: UpgradeItemStatusRecord | undefined }): UpgradeReportItem {
+    return isNil(status) ? item : { ...item, itemStatus: status }
 }
 
 function breakingChangeKey({ breakingChange }: { breakingChange: { id: string, release: string } }): string {
