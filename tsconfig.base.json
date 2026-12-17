@@ -1359,6 +1359,9 @@
       "@activepieces/piece-stable-diffusion-webui": [
         "packages/pieces/community/stable-diffusion-webui/src/index.ts"
       ],
+      "@activepieces/piece-stalkchain": [
+        "packages/pieces/community/stalkchain/src/index.ts"
+      ],
       "@activepieces/piece-store": ["packages/pieces/core/store/src/index.ts"],
       "@activepieces/piece-straico": [
         "packages/pieces/community/straico/src/index.ts"
