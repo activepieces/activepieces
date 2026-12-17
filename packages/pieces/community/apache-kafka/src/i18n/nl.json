@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "Berichten publiceren en consumeren op een Apache Kafka-cluster.",
+  "Connection": "Koppeling",
   "Markdown": "Markdown",
   "Bootstrap servers": "Bootstrapservers",
   "Security protocol": "Beveiligingsprotocol",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "Optionele tekstheaders, bijvoorbeeld source = checkout.",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "Optioneel partitienummer, beginnend bij 0. Laat leeg zodat Kafka op basis van de sleutel kan kiezen.",
   "Messages published in order. Each result includes that message key, partition, and offset.": "Berichten gepubliceerd in volgorde. Elk resultaat bevat die berichtsleutel, partitie en offset.",
+  "Offset": "Verschuiving",
+  "Published Messages": "Gepubliceerde berichten",
   "New message in topic": "Nieuw bericht in topic",
   "New messages in topic": "Nieuwe berichten in topic",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "Leest elk nieuw bericht op een topic, inclusief de payload, sleutel, partitie en offset. Berichten worden als gelezen gemarkeerd voordat de flow wordt uitgevoerd, dus als een run mislukt, wordt dat bericht niet opnieuw afgeleverd.",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "Wordt alleen gebruikt wanneer deze consumentengroep nog geen gecommitteerde offset heeft. Alleen nieuwe berichten slaat de geschiedenis over. Begin van het topic leest wat nog bewaard is.",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "Maximaal aantal berichten dat in één batch is opgenomen. Geheel getal van 1 tot 500.",
   "New messages only": "Alleen nieuwe berichten",
-  "Beginning of the topic": "Begin van het topic"
+  "Beginning of the topic": "Begin van het topic",
+  "Payload": "Payload",
+  "Timestamp (Unix ms)": "Tijdstempel (Unix ms)",
+  "Message Count": "Berichtenaantal"
 }

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
 import { klaviyoApi, pathFor, normalizeProfileIds, requirePrivateKey } from '../common/client';
@@ -18,25 +18,30 @@ export const addTagToGroup = createAction({
   },
   outputSchema: klaviyoOutputSchemas.tagGroupAdded,
   props: {
+    private_key_info: Property.MarkDown({
+      value: "Needs a Private API Key connection. OAuth connections can't change tags.",
+      variant: MarkdownVariant.INFO,
+    }),
     tag_id: Property.ShortText({
       displayName: 'Tag ID',
-      description: 'The tag ID. Find it with Find Tag by Name.',
+      description: 'Find it with Find Tag by Name.',
       required: true,
     }),
     target_type: Property.StaticDropdown<string>({
       displayName: 'Target Type',
       description: 'Whether the IDs below are lists or segments.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'List', value: 'list' },
-          { label: 'Segment', value: 'segment' },
+          { label: 'List', value: 'list', icon: 'inbox' },
+          { label: 'Segment', value: 'segment', icon: 'filter' },
         ],
       },
     }),
     target_ids: Property.Array({
       displayName: 'List or Segment IDs',
-      description: 'One or more list or segment IDs (up to 100).',
+      description: 'Up to 100 IDs of the type chosen above.',
       required: true,
     }),
   },

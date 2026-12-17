@@ -7,7 +7,10 @@ const toolNames = (categories: ReturnType<typeof getToolCategories>) =>
 
 describe('getToolCategories', () => {
   it('includes the tool-search pair in the locked Discovery category when the flag is on', () => {
-    const categories = getToolCategories({ toolSearchEnabled: true });
+    const categories = getToolCategories({
+      toolSearchEnabled: true,
+      agentsEnabled: true,
+    });
     const discovery = categories.find((c) => c.label === 'Discovery');
 
     expect(discovery?.locked).toBe(true);
@@ -17,16 +20,20 @@ describe('getToolCategories', () => {
   });
 
   it('omits the tool-search pair when the flag is off', () => {
-    const names = toolNames(getToolCategories({ toolSearchEnabled: false }));
+    const names = toolNames(
+      getToolCategories({ toolSearchEnabled: false, agentsEnabled: true }),
+    );
 
     expect(names).not.toContain('ap_search_actions');
     expect(names).not.toContain('ap_search_triggers');
   });
 
   it('only differs by the tool-search pair between flag states', () => {
-    const withFlag = toolNames(getToolCategories({ toolSearchEnabled: true }));
+    const withFlag = toolNames(
+      getToolCategories({ toolSearchEnabled: true, agentsEnabled: true }),
+    );
     const withoutFlag = toolNames(
-      getToolCategories({ toolSearchEnabled: false }),
+      getToolCategories({ toolSearchEnabled: false, agentsEnabled: true }),
     );
 
     expect(withFlag.filter((name) => !withoutFlag.includes(name))).toEqual([
@@ -40,11 +47,37 @@ describe('getToolCategories', () => {
 
     expect(
       toolNames(
-        getToolCategories({ toolSearchEnabled: true, scope: 'platform' }),
+        getToolCategories({
+          toolSearchEnabled: true,
+          agentsEnabled: true,
+          scope: 'platform',
+        }),
       ),
     ).toEqual(expect.arrayContaining(adminTools));
     expect(
-      toolNames(getToolCategories({ toolSearchEnabled: true })),
+      toolNames(
+        getToolCategories({ toolSearchEnabled: true, agentsEnabled: true }),
+      ),
     ).not.toEqual(expect.arrayContaining(['ap_platform_read']));
+  });
+
+  it('shows the agent tools only when agents are enabled, with ap_run_agent outside the locked set', () => {
+    const agentTools = ['ap_list_agents', 'ap_run_agent', 'ap_get_agent_run'];
+    const enabled = getToolCategories({
+      toolSearchEnabled: true,
+      agentsEnabled: true,
+    });
+    const disabled = getToolCategories({
+      toolSearchEnabled: true,
+      agentsEnabled: false,
+    });
+
+    expect(toolNames(enabled)).toEqual(expect.arrayContaining(agentTools));
+    expect(
+      toolNames(disabled).filter((name) => agentTools.includes(name)),
+    ).toEqual([]);
+    expect(
+      enabled.find((c) => c.label === 'Discovery')?.tools.map((t) => t.name),
+    ).not.toContain('ap_run_agent');
   });
 });

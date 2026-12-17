@@ -1,5 +1,6 @@
 {
   "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.": "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.",
+  "API Key": "API キー",
   "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n": "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n",
   "Create Event": "イベントを作成",
   "Update Event": "予定を更新",
@@ -55,8 +56,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "出力としてエラーを返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "Follow redirects",
   "The event title.": "The event title.",
   "The calendar to use.": "The calendar to use.",

@@ -13,12 +13,21 @@ export const newTaskTrigger = createTrigger({
 	outputSchema: newTaskOutputSchema,
 	classification: 'READ',
 	displayName: 'New Task',
-	description: 'Triggers when a new task is created in specified project.',
+	description: 'Triggers when a task is created in a project.',
 	aiMetadata: {
 		description:
 			'Fires when a new task is created in the specified Clockify project, emitting the created task. Scoped to one workspace and project.',
 	},
 	type: TriggerStrategy.WEBHOOK,
+	propertyGroups: [
+		{
+			key: 'where',
+			display: 'section',
+			label: 'Where',
+			icon: 'location',
+			props: ['workspaceId', 'projectId'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
 		projectId: clockifyProps.projectId({ required: true }),

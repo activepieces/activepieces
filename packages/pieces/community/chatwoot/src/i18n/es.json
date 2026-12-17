@@ -1,5 +1,6 @@
 {
   "Receive and reply to customer messages with Chatwoot": "Recibir y responder a los mensajes del cliente con Chatwoot",
+  "Chatwoot Connection": "Conexión con Chatwoot",
   "Chatwoot URL": "Chatwoot URL",
   "API Access Token": "Token de acceso API",
   "Account ID": "ID de cuenta",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "Si la solicitud falla, devuelve el error en lugar de fallar el paso.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera de la respuesta. Vacío: hasta el límite del flujo (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Seguir las redirecciones 3xx en lugar de devolverlas como respuesta.",
+  "Thanks for reaching out! We're looking into it.": "¡Gracias por ponerte en contacto! Estamos revisándolo.",
   "GET": "RECOGER",
   "POST": "POST",
   "PATCH": "PATCH",

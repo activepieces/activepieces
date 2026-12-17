@@ -26,6 +26,10 @@ export const uploadFileAction = createAction({
     }),
     ...totalcmsOperations.uploadExtraProps(),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Upload To', icon: 'inbox', props: ['collection', 'object_id', 'field'] },
+    { key: 'file', display: 'section', label: 'File to Upload', icon: 'paperclip', props: ['file', 'file_url'] },
+  ],
   outputSchema: totalcmsOutputSchemas.upload,
   async run(context) {
     return totalcmsOperations.uploadFile({ auth: context.auth, input: context.propsValue });
