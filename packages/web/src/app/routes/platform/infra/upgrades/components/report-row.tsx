@@ -192,10 +192,10 @@ export function SubjectList({ findings }: { findings: UpgradeFinding[] }) {
   return (
     <>
       {affected.length > 0 && (
-        <div className="flex flex-col gap-1.5" data-testid="upgrades-subjects">
-          <p className="text-xs font-semibold text-gray-11">
-            {t('Found on this instance')}
-          </p>
+        <RowSection
+          title={t('Found on this instance')}
+          testId="upgrades-subjects"
+        >
           <ul className="flex flex-col gap-1.5">
             {shown.map((finding, index) => (
               <li
@@ -220,16 +220,13 @@ export function SubjectList({ findings }: { findings: UpgradeFinding[] }) {
               </Button>
             </div>
           )}
-        </div>
+        </RowSection>
       )}
       {unchecked.length > 0 && (
-        <div
-          className="flex flex-col gap-1.5"
-          data-testid="upgrades-unchecked-subjects"
+        <RowSection
+          title={t('Could not check here')}
+          testId="upgrades-unchecked-subjects"
         >
-          <p className="text-xs font-semibold text-gray-11">
-            {t('Could not check here')}
-          </p>
           <ul className="flex flex-col gap-1.5">
             {unchecked.map((finding, index) => (
               <li
@@ -241,9 +238,26 @@ export function SubjectList({ findings }: { findings: UpgradeFinding[] }) {
               </li>
             ))}
           </ul>
-        </div>
+        </RowSection>
       )}
     </>
+  );
+}
+
+export function RowSection({
+  title,
+  action,
+  testId,
+  children,
+}: RowSectionProps) {
+  return (
+    <section className="flex flex-col gap-2" data-testid={testId}>
+      <div className="flex h-5 items-center justify-between gap-2">
+        <h4 className="text-xs font-semibold text-gray-11">{title}</h4>
+        {action}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -310,26 +324,25 @@ export function WhatToDo({ steps }: { steps: string }) {
     return null;
   }
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold text-gray-11">
-          {t('What you need to do')}
-        </p>
+    <RowSection
+      title={t('What you need to do')}
+      action={
         <CopyButton
           {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
           value={steps}
           variant="ghost"
           size="icon-xs"
         />
-      </div>
-      <div className="max-w-[72ch] min-w-0 overflow-x-auto">
+      }
+    >
+      <div className="max-w-[72ch] min-w-0 overflow-x-auto [&_:is(p,ul,ol):first-child]:mt-0 [&_:is(p,ul,ol):last-child]:mb-0">
         <ApMarkdown
           markdown={steps}
           variant={MarkdownVariant.BORDERLESS}
           literal
         />
       </div>
-    </div>
+    </RowSection>
   );
 }
 
@@ -501,6 +514,13 @@ type ReportRowProps = {
   look: RowLook;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  children: ReactNode;
+};
+
+type RowSectionProps = {
+  title: string;
+  action?: ReactNode;
+  testId?: string;
   children: ReactNode;
 };
 
