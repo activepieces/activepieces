@@ -118,28 +118,29 @@ const AI_TAB_PATHS = {
   usage: 'usage',
 };
 const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
-const PLATFORM_CRUMBS: Record<string, (() => string) | undefined> = {
-  projects: () => t('Projects'),
-  users: () => t('Users'),
-  connections: () => t('Connections'),
-  analytics: () => t('Analytics'),
-  pieces: () => t('Pieces'),
-  templates: () => t('Templates'),
-  ai: () => t('AI Center'),
-  sso: () => t('Authentication'),
-  'secret-managers': () => t('Secret Managers'),
-  'audit-log': () => t('Audit Logs'),
-  'api-keys': () => t('API Keys'),
-  embedding: () => t('Embedding'),
-  mcp: () => t('MCP Server'),
-  workers: () => t('Workers'),
-  health: () => t('Health'),
-  triggers: () => t('Triggers'),
-  general: () => t('General'),
-  billing: () => t('Billing & subscription'),
-  usage: () => t('Usage'),
-  configurations: () => t('Configurations'),
-};
+const PLATFORM_CRUMBS: [string, () => string][] = [
+  ['/platform/projects', () => t('Projects')],
+  ['/platform/users', () => t('Users')],
+  ['/platform/connections', () => t('Connections')],
+  ['/platform/analytics', () => t('Analytics')],
+  ['/platform/pieces', () => t('Pieces')],
+  ['/platform/templates', () => t('Templates')],
+  ['/platform/ai', () => t('AI Center')],
+  ['/platform/sso', () => t('Authentication')],
+  ['/platform/secret-managers', () => t('Secret Managers')],
+  ['/platform/audit-log/streaming', () => t('Event Streaming')],
+  ['/platform/audit-log', () => t('Audit Logs')],
+  ['/platform/api-keys', () => t('API Keys')],
+  ['/platform/embedding', () => t('Embedding')],
+  ['/platform/mcp', () => t('MCP Server')],
+  ['/platform/workers', () => t('Workers')],
+  ['/platform/health', () => t('Health')],
+  ['/platform/triggers', () => t('Triggers')],
+  ['/platform/general', () => t('General')],
+  ['/platform/billing', () => t('Billing & subscription')],
+  ['/platform/usage', () => t('Usage')],
+  ['/platform/configurations', () => t('Configurations')],
+];
 
 export const platformRoutes = [
   {
@@ -704,7 +705,10 @@ export const platformRoutes = [
   ...route,
   handle: {
     ...shellHandles.platform,
-    crumb: PLATFORM_CRUMBS[route.path.split('/')[2]],
+    crumb: PLATFORM_CRUMBS.find(
+      ([prefix]) =>
+        route.path === prefix || route.path.startsWith(`${prefix}/`),
+    )?.[1],
   },
 }));
 

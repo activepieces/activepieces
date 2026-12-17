@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ErrorCode } from '@activepieces/core-utils';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
@@ -48,5 +49,27 @@ describe('useChatWaiting', () => {
     useChatPanel.setState({ panelMounted: true, gateOpen: false });
 
     await waitFor(() => expect(result.current).toBe(false));
+  });
+
+  it.each([
+    ['a deleted chat', ErrorCode.ENTITY_NOT_FOUND, null],
+    ['a plan without chat', ErrorCode.FEATURE_DISABLED, 'conv-1'],
+  ])('gives up at once on %s', async (_, code, conversationAfter) => {
+    getPendingGate.mockReset().mockRejectedValue({
+      isAxiosError: true,
+      response: { status: 404, data: { code } },
+    });
+    const { result } = renderHook(() => useChatWaiting(), { wrapper });
+
+    await waitFor(() =>
+      expect(useChatPanel.getState().conversationId).toBe(conversationAfter),
+    );
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(['chat-pending-gate', 'conv-1'])?.status,
+      ).not.toBe('pending'),
+    );
+    expect(getPendingGate).toHaveBeenCalledTimes(1);
+    expect(result.current).toBe(false);
   });
 });

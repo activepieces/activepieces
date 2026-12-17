@@ -1406,11 +1406,9 @@
 ::view-transition-group(ap-chat),
 ::view-transition-group(ap-rail),
 ::view-transition-group(ap-card),
-::view-transition-group(ap-header),
 ::view-transition-image-pair(ap-chat),
 ::view-transition-image-pair(ap-rail),
-::view-transition-image-pair(ap-card),
-::view-transition-image-pair(ap-header) {
+::view-transition-image-pair(ap-card) {
   overflow: clip;
 }
 
@@ -1420,8 +1418,6 @@
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
 ::view-transition-new(ap-card),
-::view-transition-old(ap-header),
-::view-transition-new(ap-header),
 ::view-transition-old(ap-page),
 ::view-transition-new(ap-page) {
   width: auto;
@@ -1444,8 +1440,10 @@
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
 ::view-transition-new(ap-card),
-::view-transition-old(ap-header),
-::view-transition-new(ap-header) {
+::view-transition-old(ap-header-crumbs),
+::view-transition-new(ap-header-crumbs),
+::view-transition-old(ap-header-actions),
+::view-transition-new(ap-header-actions) {
   animation-duration: var(--dur-move);
   animation-timing-function: var(--ease-ap-out);
 }

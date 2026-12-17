@@ -1,5 +1,6 @@
 import { isNil } from '@activepieces/core-utils';
 import { ApFlagId } from '@activepieces/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { BookOpen, Sparkles } from 'lucide-react';
 import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { PendingGate } from '@/features/chat/lib/chat-api';
 import { useConversationTitle } from '@/features/chat/lib/use-conversation-title';
 import {
   ApProjectDisplay,
@@ -32,6 +34,7 @@ import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { safeStorage } from '@/lib/safe-storage';
 import { RouteHandle } from '@/lib/shell-handle';
 
 export function ShellHeader({ handle }: { handle: RouteHandle }) {
@@ -40,9 +43,9 @@ export function ShellHeader({ handle }: { handle: RouteHandle }) {
     ApFlagId.SHOW_COMMUNITY,
   );
   return (
-    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pb-1 pl-2 [view-transition-name:ap-header] max-md:hidden">
+    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pr-0.75 pb-1 pl-2 max-md:hidden">
       {handle.shell !== 'builder' && <ShellBreadcrumb handle={handle} />}
-      <div className="ml-auto flex shrink-0 items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
         {showCommunity && (
           <>
             <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
@@ -96,7 +99,7 @@ function ProjectCrumbs({ page }: { page: string | null }) {
 function Crumbs({ root, page }: { root?: ReactNode; page: string | null }) {
   if (!root && !page) return null;
   return (
-    <Breadcrumb className="min-w-0">
+    <Breadcrumb className="min-w-0 [view-transition-name:ap-header-crumbs]">
       <BreadcrumbList className="flex-nowrap">
         {root && (
           <>
@@ -143,7 +146,7 @@ function HeaderLink({
             aria-label={label}
           >
             {icon}
-            <span ref={labelRef} className="@max-4xl/header:hidden">
+            <span ref={labelRef} className="@max-[52rem]/header:hidden">
               {label}
             </span>
           </a>
@@ -156,12 +159,9 @@ function HeaderLink({
 
 function AskAiButton() {
   const open = useChatPanel((s) => s.open);
-  const signal = useChatWaiting();
-  const [seen, setSeen] = useState(false);
-  if (seen !== (signal && (seen || open))) {
-    setSeen(signal && (seen || open));
-  }
-  const waiting = signal && !open;
+  const waiting = useChatWaiting() && !open;
+  const glowKey = useGlowKey();
+  const glowed = safeStorage.read({ area: 'session', key: GLOWED_KEY });
   useTabTitleMark(waiting);
   return (
     <Tooltip delayDuration={TOOLTIP_DELAY_MS}>
@@ -175,7 +175,17 @@ function AskAiButton() {
             waiting ? t('Ask AI, your chat is waiting for you') : undefined
           }
           aria-keyshortcuts="Meta+J Control+J"
-          data-waiting={waiting ? (seen ? 'seen' : 'new') : undefined}
+          data-waiting={
+            waiting ? (glowed === glowKey ? 'seen' : 'new') : undefined
+          }
+          onAnimationEnd={(event) => {
+            if (event.animationName !== 'ask-ai-glow') return;
+            safeStorage.write({
+              area: 'session',
+              key: GLOWED_KEY,
+              value: glowKey,
+            });
+          }}
           onClick={() => useChatPanel.getState().setOpen(!open)}
           className="ask-ai ml-1 font-medium"
         >
@@ -204,6 +214,15 @@ function AskAiButton() {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+function useGlowKey(): string {
+  const conversationId = useChatPanel((s) => s.conversationId);
+  const gate = useQueryClient().getQueryData<PendingGate | null>([
+    'chat-pending-gate',
+    conversationId,
+  ]);
+  return `${conversationId ?? ''}:${gate?.gateId ?? ''}`;
 }
 
 function WaitingTip() {
@@ -242,3 +261,4 @@ const DOCS_URL = 'https://activepieces.com/docs';
 const CHANGELOG_URL = 'https://github.com/activepieces/activepieces/releases';
 const TOOLTIP_DELAY_MS = 400;
 const TAB_MARK = '● ';
+const GLOWED_KEY = 'chat:waiting-glowed';

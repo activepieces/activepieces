@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,7 @@ describe('ShellHeader', () => {
   beforeEach(() => {
     state.waiting = false;
     document.title = 'Runs | Activepieces';
+    sessionStorage.clear();
     useChatPanel.setState({ open: false });
   });
 
@@ -96,20 +98,38 @@ describe('ShellHeader', () => {
 
     act(() => useChatPanel.setState({ open: false }));
 
-    expect(askAi.dataset.waiting).toBe('seen');
+    expect(askAi.dataset.waiting).toBe('new');
+  });
+
+  it('glows once per gate, even after the header remounts', () => {
+    state.waiting = true;
+    const { unmount } = renderAt('/projects/p1/runs', runs);
+    fireEvent(
+      screen.getByRole('button'),
+      Object.assign(new Event('animationend', { bubbles: true }), {
+        animationName: 'ask-ai-glow',
+      }),
+    );
+    unmount();
+
+    renderAt('/platform/users', users);
+
+    expect(screen.getByRole('button').dataset.waiting).toBe('seen');
   });
 });
 
 function renderAt(path: string, handle: RouteHandle) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route
-          path="/projects/:projectId/*"
-          element={<ShellHeader handle={handle} />}
-        />
-        <Route path="*" element={<ShellHeader handle={handle} />} />
-      </Routes>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route
+            path="/projects/:projectId/*"
+            element={<ShellHeader handle={handle} />}
+          />
+          <Route path="*" element={<ShellHeader handle={handle} />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }

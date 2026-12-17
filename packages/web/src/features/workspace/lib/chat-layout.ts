@@ -92,8 +92,8 @@ const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
 const PANEL_ID = 'ap-chat-panel';
 const SHELL_HEADER_HEIGHT = 52;
-const CHAT_TITLE_ROW_HEIGHT = 68;
-const FULL_TOAST_TOP = SHELL_HEADER_HEIGHT + CHAT_TITLE_ROW_HEIGHT;
+const FULL_PAGE_TOAST_GAP = 68;
+const FULL_TOAST_TOP = SHELL_HEADER_HEIGHT + FULL_PAGE_TOAST_GAP;
 
 const EASE_OUT: CubicBezier = [0.23, 1, 0.32, 1];
 const EASE_DRAWER: CubicBezier = [0.32, 0.72, 0, 1];
