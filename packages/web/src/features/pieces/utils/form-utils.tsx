@@ -49,6 +49,7 @@ import {
   AUTHENTICATION_PROPERTY_NAME,
   OAuth2GrantType,
 } from '@activepieces/shared';
+import deepEqual from 'deep-equal';
 import { t } from 'i18next';
 import { z, ZodObject, ZodType } from 'zod';
 
@@ -296,16 +297,57 @@ function valueFitsProperty({
     property,
     dynamicInputModeToggled,
   });
-  if (isNil(value) || isNil(expectedKind)) {
+  if (isNil(value)) {
     return true;
   }
-  if (getValueKind(value) === expectedKind) {
+  if (!dynamicInputModeToggled && isMissingFromOptions({ property, value })) {
+    return false;
+  }
+  if (isNil(expectedKind) || getValueKind(value) === expectedKind) {
     return true;
   }
   const fieldAcceptsThisText =
     typeof value === 'string' &&
     parseDynamicValue({ property, value }) === value;
   return fieldAcceptsThisText;
+}
+
+function isMissingFromOptions({
+  property,
+  value,
+}: {
+  property: PieceProperty;
+  value: unknown;
+}): boolean {
+  switch (property.type) {
+    case PropertyType.STATIC_DROPDOWN:
+      return !isOptionOrMapping({ options: property.options.options, value });
+    case PropertyType.STATIC_MULTI_SELECT_DROPDOWN:
+      return (
+        Array.isArray(value) &&
+        value.some(
+          (item) =>
+            !isOptionOrMapping({
+              options: property.options.options,
+              value: item,
+            }),
+        )
+      );
+    default:
+      return false;
+  }
+}
+
+function isOptionOrMapping({
+  options,
+  value,
+}: {
+  options: { value: unknown }[];
+  value: unknown;
+}): boolean {
+  const isMapping =
+    typeof value === 'string' && extractMustacheTokens(value).length > 0;
+  return isMapping || options.some((option) => deepEqual(option.value, value));
 }
 
 function getExpectedValueKind({
@@ -782,6 +824,7 @@ export const formUtils = {
   parseDynamicValue,
   removeValuesThatDoNotFit,
   valueFitsProperty,
+  isMissingFromOptions,
   getExpectedValueKind,
 };
 

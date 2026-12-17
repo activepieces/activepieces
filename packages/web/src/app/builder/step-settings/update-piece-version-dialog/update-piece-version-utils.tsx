@@ -91,13 +91,18 @@ function getInputAfterVersionChange({
   if (versionChangeType === VersionChangeType.PATCH_UPGRADE) {
     return currentInput;
   }
+  const existingInput =
+    versionChangeType === VersionChangeType.MINOR_OR_MAJOR
+      ? formUtils.removeValuesThatDoNotFit({
+          props,
+          input: currentInput,
+          propertySettings,
+        })
+      : currentInput;
   return formUtils.getDefaultValueForProperties({
     props: { ...props },
-    existingInput: formUtils.removeValuesThatDoNotFit({
-      props,
-      input: currentInput,
-      propertySettings,
-    }),
+    existingInput,
+    propertySettings,
   });
 }
 

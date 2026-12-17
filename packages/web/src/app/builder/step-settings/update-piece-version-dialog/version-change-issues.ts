@@ -68,6 +68,11 @@ function getMessage(issue: VersionChangeIssue): string {
       return t(
         'Its inner fields come from the piece and may have changed in this version. Values that no longer fit will be cleared.',
       );
+    case VersionChangeIssueReason.OPTION_REMOVED:
+      return t(
+        'Its old option is not in this version and is cleared: {value}',
+        { value: issue.previousValue },
+      );
     case VersionChangeIssueReason.VALUE_CLEARED:
       return t(
         'This version expects {expected}. Its old value does not fit and is cleared: {value}',
@@ -80,11 +85,13 @@ function getMessage(issue: VersionChangeIssue): string {
 }
 
 function groupIssues(issues: VersionChangeIssue[]): VersionChangeIssueGroup[] {
-  return ISSUE_ORDER.map((reason) => ({
-    reason,
-    heading: getGroupHeading(reason),
-    issues: issues.filter((issue) => issue.reason === reason),
-  })).filter((group) => group.issues.length > 0);
+  return Object.values(VersionChangeIssueReason)
+    .map((reason) => ({
+      reason,
+      heading: getGroupHeading(reason),
+      issues: issues.filter((issue) => issue.reason === reason),
+    }))
+    .filter((group) => group.issues.length > 0);
 }
 
 function getGroupHeading(reason: VersionChangeIssueReason): string | null {
@@ -99,6 +106,7 @@ function getGroupHeading(reason: VersionChangeIssueReason): string | null {
       );
     case VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED:
     case VersionChangeIssueReason.VALUE_CLEARED:
+    case VersionChangeIssueReason.OPTION_REMOVED:
       return null;
   }
 }
@@ -154,34 +162,50 @@ function getFieldIssue({
       reason: VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
     };
   }
-  if (propertyAfter.type === propertyBefore.type) {
-    return null;
+  const valueFits = formUtils.valueFitsProperty({
+    property: propertyAfter,
+    value,
+    dynamicInputModeToggled,
+  });
+  if (valueFits) {
+    return propertyAfter.type === propertyBefore.type
+      ? null
+      : {
+          propertyName,
+          displayName,
+          reason: VersionChangeIssueReason.TYPE_CHANGED,
+        };
+  }
+  const previousValue = shortenValue(value);
+  if (formUtils.isMissingFromOptions({ property: propertyAfter, value })) {
+    return {
+      propertyName,
+      displayName,
+      reason: VersionChangeIssueReason.OPTION_REMOVED,
+      previousValue,
+    };
   }
   const expectedKind = formUtils.getExpectedValueKind({
     property: propertyAfter,
     dynamicInputModeToggled,
   });
-  const valueStillFits =
-    isNil(expectedKind) ||
-    formUtils.valueFitsProperty({
-      property: propertyAfter,
-      value,
-      dynamicInputModeToggled,
-    });
-  if (valueStillFits) {
-    return {
-      propertyName,
-      displayName,
-      reason: VersionChangeIssueReason.TYPE_CHANGED,
-    };
+  if (isNil(expectedKind)) {
+    return null;
   }
   return {
     propertyName,
     displayName,
     reason: VersionChangeIssueReason.VALUE_CLEARED,
     expectedKind,
-    previousValue: typeof value === 'string' ? value : JSON.stringify(value),
+    previousValue,
   };
+}
+
+function shortenValue(value: unknown): string {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > MAX_VALUE_LENGTH
+    ? `${text.slice(0, MAX_VALUE_LENGTH)}…`
+    : text;
 }
 
 function sharesLoginType({
@@ -223,21 +247,16 @@ export const versionChangeIssues = {
   groupIssues,
 };
 
+const MAX_VALUE_LENGTH = 80;
+
 export enum VersionChangeIssueReason {
+  CONNECTION_NOT_ACCEPTED = 'CONNECTION_NOT_ACCEPTED',
+  VALUE_CLEARED = 'VALUE_CLEARED',
+  OPTION_REMOVED = 'OPTION_REMOVED',
   REMOVED = 'REMOVED',
   TYPE_CHANGED = 'TYPE_CHANGED',
-  VALUE_CLEARED = 'VALUE_CLEARED',
-  CONNECTION_NOT_ACCEPTED = 'CONNECTION_NOT_ACCEPTED',
   INNER_FIELDS_MAY_CHANGE = 'INNER_FIELDS_MAY_CHANGE',
 }
-
-const ISSUE_ORDER: VersionChangeIssueReason[] = [
-  VersionChangeIssueReason.CONNECTION_NOT_ACCEPTED,
-  VersionChangeIssueReason.VALUE_CLEARED,
-  VersionChangeIssueReason.REMOVED,
-  VersionChangeIssueReason.TYPE_CHANGED,
-  VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE,
-];
 
 export type StepAtVersion = {
   auth: PieceMetadataModel['auth'];
@@ -260,9 +279,15 @@ export type VersionChangeIssue =
       reason: VersionChangeIssueReason.VALUE_CLEARED;
       expectedKind: ValueKind;
       previousValue: string;
+    }
+  | {
+      propertyName: string;
+      displayName: string;
+      reason: VersionChangeIssueReason.OPTION_REMOVED;
+      previousValue: string;
     };
 
-export type VersionChangeIssueGroup = {
+type VersionChangeIssueGroup = {
   reason: VersionChangeIssueReason;
   heading: string | null;
   issues: VersionChangeIssue[];

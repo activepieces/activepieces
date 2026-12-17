@@ -755,6 +755,7 @@
   "This version uses a different login type. Pick a new connection.": "This version uses a different login type. Pick a new connection.",
   "Could not load this version. Please try again.": "Could not load this version. Please try again.",
   "This version expects {expected}. Its old value does not fit and is cleared: {value}": "This version expects {expected}. Its old value does not fit and is cleared: {value}",
+  "Its old option is not in this version and is cleared: {value}": "Its old option is not in this version and is cleared: {value}",
   "a list": "a list",
   "an object": "an object",
   "true or false": "true or false",

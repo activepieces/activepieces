@@ -333,6 +333,101 @@ describe('a field whose type did not change', () => {
     expect(getSavedStep().settings.input.body).toEqual(body);
   });
 
+  it('lists a value it clears even when the type stayed the same', () => {
+    const tagsWithItems = Property.Array({
+      displayName: 'Tags',
+      required: false,
+      properties: {
+        name: Property.ShortText({ displayName: 'Name', required: true }),
+      },
+    });
+    const result = changeVersion({
+      step: crmAction({
+        input: { ...CRM_INPUT, tags: '{{trigger.body.tags}}' },
+        propertySettings: { tags: { type: PropertyExecutionType.DYNAMIC } },
+      }),
+      from: crmPiece({
+        version: '1.4.0',
+        props: {
+          tags: Property.Array({ displayName: 'Tags', required: false }),
+        },
+      }),
+      to: crmPiece({ version: '2.0.0', props: { tags: tagsWithItems } }),
+    });
+
+    expect(result.issues).toContainEqual({
+      propertyName: 'tags',
+      displayName: 'Tags',
+      reason: VersionChangeIssueReason.VALUE_CLEARED,
+      expectedKind: ValueKind.OBJECT,
+      previousValue: '{{trigger.body.tags}}',
+    });
+    expect(getSavedStep().settings.input.tags).toEqual({});
+  });
+
+  it('clears and lists a dropdown option the new version no longer has, and keeps a mapping', () => {
+    const failureMode = (values: string[]) =>
+      Property.StaticDropdown({
+        displayName: 'On failure',
+        required: false,
+        options: {
+          options: values.map((value) => ({ label: value, value })),
+        },
+      });
+    const result = changeVersion({
+      step: crmAction({
+        input: {
+          ...CRM_INPUT,
+          failureMode: 'continue',
+          mode: '{{trigger.body.mode}}',
+        },
+      }),
+      from: crmPiece({
+        version: '1.4.0',
+        props: {
+          failureMode: failureMode(['continue', 'stop']),
+          mode: failureMode(['fast']),
+        },
+      }),
+      to: crmPiece({
+        version: '2.0.0',
+        props: {
+          failureMode: failureMode(['continue_none', 'retry_all']),
+          mode: failureMode(['slow']),
+        },
+      }),
+    });
+
+    expect(result.issues).toContainEqual({
+      propertyName: 'failureMode',
+      displayName: 'On failure',
+      reason: VersionChangeIssueReason.OPTION_REMOVED,
+      previousValue: 'continue',
+    });
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'mode' }),
+    );
+    const input = getSavedStep().settings.input;
+    expect(input.failureMode).toBeNull();
+    expect(input.mode).toBe('{{trigger.body.mode}}');
+  });
+
+  it('shortens a long old value in the list', () => {
+    const longValue = 'x'.repeat(200);
+    const result = changeVersion({
+      step: crmAction({ input: { ...CRM_INPUT, tags: longValue } }),
+      from: crmBeforeUpgrade,
+      to: crmAfterUpgrade,
+    });
+
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        propertyName: 'tags',
+        previousValue: `${'x'.repeat(80)}…`,
+      }),
+    );
+  });
+
   it('does not warn about an empty dynamic field', () => {
     const result = changeVersion({
       step: crmAction({ input: { ...CRM_INPUT, body: {} } }),

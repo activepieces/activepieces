@@ -10,6 +10,7 @@ import { useFormContext, UseFormReturn, useWatch } from 'react-hook-form';
 import { useDeepCompareEffectNoCheck } from 'use-deep-compare-effect';
 
 import { useOptionalBuilderStateContext } from '@/app/builder/builder-hooks';
+import { VersionChangeMarks } from '@/app/builder/state/canvas-state';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { piecesHooks, formUtils, ValueKind } from '@/features/pieces';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -42,6 +43,14 @@ const DynamicPropertiesImplementation = React.memo(
     );
     const readonly =
       useOptionalBuilderStateContext((state) => state.readonly) ?? false;
+    const versionJustChanged =
+      useOptionalBuilderStateContext((state) =>
+        hasVersionChangeMark({
+          marks: state.versionChangeMarks,
+          selectedStep: state.selectedStep,
+          propertyName: props.propertyName,
+        }),
+      ) ?? false;
     const form = useFormContext();
     const watchConfig: Record<string, unknown> = {
       name:
@@ -156,12 +165,14 @@ const DynamicPropertiesImplementation = React.memo(
             }
             const defaultValue = formUtils.getDefaultValueForProperties({
               props: response.options,
-              existingInput: formUtils.removeValuesThatDoNotFit({
-                props: response.options,
-                input: lastKnownValue.current ?? {},
-                propertySettings: props.propertySettings ?? {},
-                onlyCheckKinds: [ValueKind.LIST, ValueKind.OBJECT],
-              }),
+              existingInput: versionJustChanged
+                ? formUtils.removeValuesThatDoNotFit({
+                    props: response.options,
+                    input: lastKnownValue.current ?? {},
+                    propertySettings: props.propertySettings ?? {},
+                    onlyCheckKinds: [ValueKind.LIST, ValueKind.OBJECT],
+                  })
+                : lastKnownValue.current ?? {},
               propertySettings: props.propertySettings ?? {},
             });
             setPropertyMap(response.options);
@@ -236,6 +247,22 @@ const DynamicProperties = React.memo((props: DynamicPropertiesProps) => {
 DynamicPropertiesImplementation.displayName = 'DynamicPropertiesImplementation';
 DynamicProperties.displayName = 'DynamicProperties';
 export { DynamicProperties };
+
+function hasVersionChangeMark({
+  marks,
+  selectedStep,
+  propertyName,
+}: {
+  marks: VersionChangeMarks | null;
+  selectedStep: string | null;
+  propertyName: string;
+}): boolean {
+  return (
+    !isNil(marks) &&
+    marks.stepName === selectedStep &&
+    marks.issues.some((issue) => issue.propertyName === propertyName)
+  );
+}
 
 const prependPrefixToPropertyName = ({
   propertyName,
