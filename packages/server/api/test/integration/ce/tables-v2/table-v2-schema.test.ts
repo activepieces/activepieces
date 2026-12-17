@@ -250,12 +250,27 @@ describe('Tables v2 schema', () => {
     })
 
     it('reports a lock wait past its limit as "Table is busy", not as a validation error', () => {
-        const driverError = Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
-
-        expect(tableV2Errors.toTableV2Error({ error: new QueryFailedError('ALTER TABLE', [], driverError), duplicateMessage: 'unused' }))
+        expect(tableV2Errors.toTableV2Error({ error: lockTimeoutError(), duplicateMessage: 'unused' }))
             .toMatchObject({ error: { code: ErrorCode.TABLES_BUSY } })
     })
+
+    it('answers "Table is busy" to a delete that waits past the lock limit, and keeps the Table', async () => {
+        const { project } = await createTestContext(app!)
+        const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+        const lockOne = vi.spyOn(tableV2Service, 'lockOne').mockRejectedValueOnce(lockTimeoutError())
+
+        await expect(tableV2Service.delete({ projectId: project.id, externalId: table.externalId }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_BUSY } })
+        lockOne.mockRestore()
+        const kept = await tableV2Service.getOneByExternalIdOrThrow({ projectId: project.id, externalId: table.externalId })
+        expect(kept.id).toBe(table.id)
+    })
 })
+
+function lockTimeoutError(): QueryFailedError {
+    const driverError = Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' })
+    return new QueryFailedError('SELECT', [], driverError)
+}
 
 async function dataTableColumns(tableId: string): Promise<string[]> {
     const rows = await dataTableAttributes(tableId)
