@@ -126,6 +126,7 @@ async function setLockTimeout({ manager, timeout }: { manager: EntityManager, ti
 }
 
 async function lockRowsInIdOrder({ manager, tableId, recordIds, lock }: LockRowsInIdOrderParams): Promise<void> {
+    await setLockTimeout({ manager, timeout: TABLES_V2_LOCK_TIMEOUT })
     await manager.query(`SELECT "id" FROM ${sqlNames.dataTable(tableId)} WHERE "id" = ANY(CAST($1 AS varchar[])) ORDER BY "id" ${lock}`, [recordIds])
 }
 

@@ -1,6 +1,6 @@
 import { CreateTableV2FieldRequest, ErrorCode, FieldType, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
-import { QueryFailedError } from 'typeorm'
+import { EntityManager, QueryFailedError } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { tableV2RecordService } from '../../../../src/app/tables-v2/record/table-v2-record.service'
@@ -199,6 +199,18 @@ describe('Tables v2 records', () => {
             .rejects.toMatchObject({ error: { code: ErrorCode.ENTITY_NOT_FOUND } })
     })
 
+    it('waits at most 3 s for records another write holds, on update and on delete', async () => {
+        const { project, tableExternalId, fields } = await setupTable()
+        const [ann] = await insert({ project, tableExternalId, records: [{ [fields.name]: 'Ann' }] })
+
+        const lockTimeouts = await lockTimeoutsWhenRecordsAreLocked(async () => {
+            await updateRecords({ project, tableExternalId, records: [{ id: ann.id, fields: { [fields.name]: 'Changed' } }] })
+            await tableV2RecordService.delete({ projectId: project.id, tableExternalId, recordIds: [ann.id] })
+        })
+
+        expect(lockTimeouts).toEqual(['3s', '3s'])
+    })
+
     it.each([
         { name: 'a lock wait past its limit as "Table is busy"', code: '55P03', expected: ErrorCode.TABLES_BUSY },
         { name: 'a query past its time limit as a Tables timeout', code: '57014', expected: ErrorCode.TABLES_QUERY_TIMEOUT },
@@ -246,6 +258,20 @@ function updateRecords({ project, tableExternalId, records }: UpdateRecordsParam
 async function recordCount(tableExternalId: string): Promise<number> {
     const rows: { recordCount: number }[] = await databaseConnection().query('SELECT "recordCount" FROM "table_v2" WHERE "externalId" = $1', [tableExternalId])
     return rows[0].recordCount
+}
+
+async function lockTimeoutsWhenRecordsAreLocked(operation: () => Promise<void>): Promise<string[]> {
+    const runQuery = EntityManager.prototype.query
+    const lockTimeouts: string[] = []
+    const query = vi.spyOn(EntityManager.prototype, 'query').mockImplementation(async function (this: EntityManager, sql: string, parameters?: unknown[]) {
+        if (sql.includes('ORDER BY "id" FOR')) {
+            const [setting] = await this.query<{ lock_timeout: string }[]>('SHOW lock_timeout')
+            lockTimeouts.push(setting.lock_timeout)
+        }
+        return runQuery.call(this, sql, parameters)
+    })
+    await operation().finally(() => query.mockRestore())
+    return lockTimeouts
 }
 
 type TableSetup = {
