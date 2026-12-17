@@ -101,11 +101,7 @@ function beforeRowImpact({
     case BeforeRowKind.NOTE:
       return row.item.impact;
     case BeforeRowKind.MIGRATIONS:
-      return row.items.some(
-        (item) => (item.migrations?.breaking ?? []).length > 0,
-      )
-        ? BreakingChangeImpact.FLOWS_MAY_FAIL
-        : undefined;
+      return undefined;
     case BeforeRowKind.STATEMENT_TIMEOUT:
       return row.item.status === UpgradeReportItemStatus.PASS
         ? undefined
@@ -127,10 +123,21 @@ function beforeRank({ row }: { row: BeforeRow }): number {
   const handled =
     row.kind !== BeforeRowKind.MIGRATIONS && !isNil(row.item.noteStatus);
   const group = passed || handled ? 1 : 0;
-  return (
-    group * (IMPACT_ORDER.length + 1) +
-    impactRank({ impact: beforeRowImpact({ row }) })
-  );
+  return group * (IMPACT_ORDER.length + 1) + rowRank({ row });
+}
+
+function rowRank({ row }: { row: BeforeRow }): number {
+  if (
+    row.kind === BeforeRowKind.MIGRATIONS &&
+    backupSuggested({ items: row.items })
+  ) {
+    return AFTER_ACTIONS_RANK;
+  }
+  return impactRank({ impact: beforeRowImpact({ row }) });
+}
+
+function backupSuggested({ items }: { items: UpgradeReportItem[] }): boolean {
+  return items.some((item) => item.backupSuggested === true);
 }
 
 function beforeRelease({ row }: { row: BeforeRow }): string {
@@ -432,6 +439,8 @@ const ACTION_IMPACTS: BreakingChangeImpact[] = [
   BreakingChangeImpact.FLOWS_MAY_FAIL,
 ];
 
+const AFTER_ACTIONS_RANK = ACTION_IMPACTS.length - 0.5;
+
 const NOTE_METHODS_OF_INSTALL: Record<
   UpgradeInstallMethod,
   BreakingChangeInstallMethod[] | null
@@ -495,6 +504,7 @@ export const upgradesUtils = {
   reportSections,
   beforeRowImpact,
   isOpenAction,
+  backupSuggested,
   subjectSummary,
   cannotCheck,
   goingBack,

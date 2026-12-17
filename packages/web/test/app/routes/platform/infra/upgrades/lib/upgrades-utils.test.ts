@@ -18,6 +18,7 @@ import {
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
+  BeforeRow,
   BeforeRowKind,
   FeedProblem,
   GoingBackKind,
@@ -96,7 +97,7 @@ describe('upgradesUtils.reportSections', () => {
       'matched-done',
       'built-in/statement-timeout',
     ]);
-    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(2);
+    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(1);
     expect(sections.review.map((note) => note.noteId)).toEqual(['failed', 'no-check']);
     expect(sections.notFound.map((note) => note.noteId)).toEqual(['clean']);
   });
@@ -158,6 +159,43 @@ describe('upgradesUtils.isOpenAction', () => {
     });
 
     expect(openActionIds({ report })).toEqual([]);
+  });
+});
+
+describe('upgradesUtils database changes', () => {
+  it('suggests a backup when a migration in range cannot be undone, without making it an action or giving it an impact', () => {
+    const items = [migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), migrations({ release: '0.97.0', breaking: [] })];
+    const row: BeforeRow = { kind: BeforeRowKind.MIGRATIONS, items };
+
+    expect(upgradesUtils.backupSuggested({ items })).toBe(true);
+    expect(upgradesUtils.beforeRowImpact({ row })).toBeUndefined();
+    expect(upgradesUtils.isOpenAction({ row })).toBe(false);
+  });
+
+  it('stays informational when every migration in range can be rolled back', () => {
+    const items = [migrations({ release: '0.97.0', breaking: [] })];
+    const row: BeforeRow = { kind: BeforeRowKind.MIGRATIONS, items };
+
+    expect(upgradesUtils.backupSuggested({ items })).toBe(false);
+    expect(upgradesUtils.beforeRowImpact({ row })).toBeUndefined();
+    expect(upgradesUtils.isOpenAction({ row })).toBe(false);
+  });
+
+  it('places the database changes after the actions and before behavior changes when a backup is suggested, and with the informational rows otherwise', () => {
+    const notes = [
+      item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+      item({ noteId: 'may-fail', impact: BreakingChangeImpact.FLOWS_MAY_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+      item({ noteId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+    ];
+    const order = ({ breaking }: { breaking: string[] }) => {
+      const report = buildReport({ items: [...notes, migrations({ release: '0.96.0', breaking })] });
+      return upgradesUtils
+        .reportSections({ report, notes: upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }) })
+        .before.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? 'database-changes' : row.item.noteId));
+    };
+
+    expect(order({ breaking: ['DropOldColumn1700000000000'] })).toEqual(['may-fail', 'database-changes', 'behavior', 'removed']);
+    expect(order({ breaking: [] })).toEqual(['may-fail', 'behavior', 'removed', 'database-changes']);
   });
 });
 
@@ -456,7 +494,7 @@ function migrations({ release, breaking }: { release: string; breaking: string[]
     noteId: `built-in/migrations/${release}`,
     release,
     title: `${release} migrations`,
-    ...(breaking.length > 0 ? { impact: BreakingChangeImpact.FLOWS_MAY_FAIL } : {}),
+    ...(breaking.length > 0 ? { backupSuggested: true } : {}),
     status: breaking.length > 0 ? UpgradeReportItemStatus.AFFECTED : UpgradeReportItemStatus.PASS,
     migrations: { blocking: 2, background: 1, breaking },
     findings: [],

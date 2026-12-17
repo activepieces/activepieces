@@ -119,7 +119,9 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(before.getByTestId('upgrades-report-row').filter({ hasText: 'E2E queue variable is renamed' })).toContainText('On the app');
     await expect(before.getByTestId('upgrades-report-row').filter({ hasText: 'E2E sheets trigger skips bulk rows' })).toContainText('1 flow, 1 connection');
     await expect(upgradesPage.migrationsRow()).toContainText('Database changes: 3 migrations at startup, 1 in the background');
-    await expect(upgradesPage.beforeSummary()).toContainText('3 actions to take first.');
+    await expect(upgradesPage.migrationsRow()).toContainText('Backup suggested');
+    await expect(upgradesPage.migrationsRow()).not.toContainText('Flows may fail');
+    await expect(upgradesPage.beforeSummary()).toContainText('2 actions to take first.');
     await expect(upgradesPage.beforeSummary()).toContainText('Covers 3 releases, 0.96.0 to 0.97.0.');
     await expect(upgradesPage.needsReview()).not.toContainText('E2E queue variable is renamed');
   });
@@ -139,6 +141,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     await upgradesPage.expandRow(upgradesPage.migrationsRow(), 'Database changes');
     await expect(upgradesPage.migrationsRow().getByRole('row', { name: /^0\.97\.0/ })).toContainText('3');
+    await expect(upgradesPage.migrationsRow().getByTestId('upgrades-backup-suggested')).toContainText("Includes a migration that can't be undone, so if you need to roll back you'll need a backup taken before upgrading.");
     await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('Restore the database backup you took before upgrading');
   });
 

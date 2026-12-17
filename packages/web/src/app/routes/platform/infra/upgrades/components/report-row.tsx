@@ -105,10 +105,12 @@ export function rowLook({
   impact,
   noteStatus,
   passed = false,
+  backupSuggested = false,
 }: {
   impact: BreakingChangeImpact | undefined;
   noteStatus?: UpgradeNoteStatus;
   passed?: boolean;
+  backupSuggested?: boolean;
 }): RowLook {
   if (!isNil(noteStatus)) {
     const label = NOTE_STATUS_LABEL[noteStatus]();
@@ -124,6 +126,14 @@ export function rowLook({
       tone: RowTone.DONE,
       label,
       pill: <StatusBadge status={HealthCheckStatus.PASSED} text={label} />,
+    };
+  }
+  if (backupSuggested) {
+    const label = t('Backup suggested');
+    return {
+      tone: RowTone.WARNING,
+      label,
+      pill: <Badge variant="warning">{label}</Badge>,
     };
   }
   if (isNil(impact)) {

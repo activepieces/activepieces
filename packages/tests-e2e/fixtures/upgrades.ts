@@ -79,7 +79,7 @@ export function checkedReport({ queueVariableSet = true }: { queueVariableSet?: 
         noteId: 'built-in/migrations/0.97.0',
         release: '0.97.0',
         title: '0.97.0 runs 3 blocking migrations at startup and 1 background migration after it',
-        impact: 'flows-may-fail',
+        backupSuggested: true,
         status: 'affected',
         migrations: { blocking: 3, background: 1, breaking: ['E2EDropColumn1765000000000'] },
         findings: [finding({ noteId: 'built-in/migrations/0.97.0', subject: {}, detail: 'Migration E2EDropColumn1765000000000 cannot be rolled back' })],
@@ -150,6 +150,7 @@ type FakeReportItem = {
   reviewReason?: string;
   runnableFrom?: string;
   migrations?: { blocking: number; background: number; breaking: string[] };
+  backupSuggested?: boolean;
   findings: FakeFinding[];
 };
 
