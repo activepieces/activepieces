@@ -157,6 +157,11 @@ import { workerCapacity } from './workers/machine/worker-capacity'
 import { migrateQueuesAndRunConsumers, workerModule } from './workers/worker-module'
 
 export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> => {
+    app.addHook('onClose', async () => {
+        await redisConnections.destroy()
+        await distributedLock(app.log).destroy()
+        await shutdownTelemetry()
+    })
 
     app.addContentTypeParser('application/octet-stream', { parseAs: 'buffer' }, async (_request: FastifyRequest, payload: unknown) => {
         return payload as Buffer
@@ -508,10 +513,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
     app.addHook('onClose', async () => {
         app.log.info('Shutting down')
         await systemJobsSchedule(app.log).close()
-        await redisConnections.destroy()
-        await distributedLock(app.log).destroy()
         await engineResponseWatcher(app.log).shutdown()
-        await shutdownTelemetry()
     })
 
     return app
