@@ -303,7 +303,22 @@ function valueFitsProperty({
   if (!dynamicInputModeToggled && isMissingFromOptions({ property, value })) {
     return false;
   }
-  if (isNil(expectedKind) || getValueKind(value) === expectedKind) {
+  return valueFitsKind({ property, value, expectedKind });
+}
+
+function valueFitsKind({
+  property,
+  value,
+  expectedKind,
+}: {
+  property: PieceProperty;
+  value: unknown;
+  expectedKind: ValueKind | null;
+}): boolean {
+  if (isNil(value) || isNil(expectedKind)) {
+    return true;
+  }
+  if (getValueKind(value) === expectedKind) {
     return true;
   }
   const fieldAcceptsThisText =
@@ -319,6 +334,9 @@ function isMissingFromOptions({
   property: PieceProperty;
   value: unknown;
 }): boolean {
+  if (isNil(value) || value === '') {
+    return false;
+  }
   switch (property.type) {
     case PropertyType.STATIC_DROPDOWN:
       return !isOptionOrMapping({ options: property.options.options, value });
@@ -824,6 +842,7 @@ export const formUtils = {
   parseDynamicValue,
   removeValuesThatDoNotFit,
   valueFitsProperty,
+  valueFitsKind,
   isMissingFromOptions,
   getExpectedValueKind,
 };

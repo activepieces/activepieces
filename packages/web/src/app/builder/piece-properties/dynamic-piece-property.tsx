@@ -44,12 +44,14 @@ const DynamicPropertiesImplementation = React.memo(
     const readonly =
       useOptionalBuilderStateContext((state) => state.readonly) ?? false;
     const versionJustChanged =
-      useOptionalBuilderStateContext((state) =>
-        hasVersionChangeMark({
-          marks: state.versionChangeMarks,
-          selectedStep: state.selectedStep,
-          propertyName: props.propertyName,
-        }),
+      useOptionalBuilderStateContext(
+        (state) =>
+          props.placedInside === 'stepSettings' &&
+          hasVersionChangeMark({
+            marks: state.versionChangeMarks,
+            selectedStep: state.selectedStep,
+            propertyName: props.propertyName,
+          }),
       ) ?? false;
     const form = useFormContext();
     const watchConfig: Record<string, unknown> = {

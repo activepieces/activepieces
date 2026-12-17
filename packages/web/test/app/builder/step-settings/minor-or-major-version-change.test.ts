@@ -16,9 +16,14 @@ import {
   PropertyExecutionType,
   PropertySettings,
 } from '@activepieces/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { VersionChangeMarks } from '@/app/builder/state/canvas-state';
 import { changeVersionUtils } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
+import { useVersionChange } from '@/app/builder/step-settings/update-piece-version-dialog/use-version-change';
 import {
   VersionChangeIssueReason,
   versionChangeIssues,
@@ -27,8 +32,53 @@ import { ValueKind } from '@/features/pieces';
 
 const applyOperation = vi.fn<(operation: FlowOperationRequest) => void>();
 
+const hookState = vi.hoisted(
+  (): {
+    marks: VersionChangeMarks | null;
+    marksWhenApplied: (VersionChangeMarks | null)[];
+    currentPiece: unknown;
+    targetPiece: unknown;
+  } => ({
+    marks: null,
+    marksWhenApplied: [],
+    currentPiece: undefined,
+    targetPiece: undefined,
+  }),
+);
+
+vi.mock('@/app/builder/builder-hooks', () => ({
+  useBuilderStateContext: (selector: (state: unknown) => unknown) =>
+    selector({
+      applyOperation: () => {
+        hookState.marksWhenApplied.push(hookState.marks);
+      },
+      savePendingEdits: () => undefined,
+      setVersionChangeMarks: (marks: VersionChangeMarks | null) => {
+        hookState.marks = marks;
+      },
+    }),
+}));
+
+vi.mock('@/app/builder/step-settings/step-settings-context', () => ({
+  useStepSettingsContext: () => ({
+    pieceModel: hookState.currentPiece,
+    pieceModelLoading: false,
+  }),
+}));
+
+vi.mock('@/features/pieces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/pieces')>()),
+  piecesHooks: {
+    usePiece: () => ({ pieceModel: hookState.targetPiece, isLoading: false }),
+  },
+}));
+
+vi.mock('sonner', () => ({ toast: { success: () => undefined } }));
+
 beforeEach(() => {
   applyOperation.mockClear();
+  hookState.marks = null;
+  hookState.marksWhenApplied = [];
 });
 
 describe('changing a step across a minor or major version', () => {
@@ -412,6 +462,48 @@ describe('a field whose type did not change', () => {
     expect(input.mode).toBe('{{trigger.body.mode}}');
   });
 
+  it('keeps an empty dropdown value without listing it', () => {
+    const mode = Property.StaticDropdown({
+      displayName: 'Mode',
+      required: false,
+      options: { options: [{ label: 'Fast', value: 'fast' }] },
+    });
+    const result = changeVersion({
+      step: crmAction({ input: { ...CRM_INPUT, mode: '' } }),
+      from: crmPiece({ version: '1.4.0', props: { mode } }),
+      to: crmPiece({ version: '2.0.0', props: { mode } }),
+    });
+
+    expect(getSavedStep().settings.input.mode).toBe('');
+    expect(result.issues).not.toContainEqual(
+      expect.objectContaining({ propertyName: 'mode' }),
+    );
+  });
+
+  it('says what the field expects when a list does not fit an expression-mode multi-select', () => {
+    const lists = Property.StaticMultiSelectDropdown({
+      displayName: 'Lists',
+      required: false,
+      options: { options: [{ label: 'Newsletter', value: 'newsletter' }] },
+    });
+    const result = changeVersion({
+      step: crmAction({
+        input: { ...CRM_INPUT, lists: ['newsletter'] },
+        propertySettings: { lists: { type: PropertyExecutionType.DYNAMIC } },
+      }),
+      from: crmPiece({ version: '1.4.0', props: { lists } }),
+      to: crmPiece({ version: '2.0.0', props: { lists } }),
+    });
+
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        propertyName: 'lists',
+        reason: VersionChangeIssueReason.VALUE_CLEARED,
+        expectedKind: ValueKind.TEXT,
+      }),
+    );
+  });
+
   it('shortens a long old value in the list', () => {
     const longValue = 'x'.repeat(200);
     const result = changeVersion({
@@ -552,6 +644,41 @@ describe('the issue list in the dialog', () => {
         fields: ['body'],
       },
     ]);
+  });
+});
+
+describe('applying from the dialog', () => {
+  it('saves the notes before the step changes, so the reloaded fields see them', async () => {
+    hookState.currentPiece = crmBeforeUpgrade;
+    hookState.targetPiece = crmAfterUpgrade;
+    const onSuccess = vi.fn();
+    const queryClient = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result } = renderHook(
+      () =>
+        useVersionChange({
+          step: crmAction({ input: CRM_INPUT }),
+          currentVersion: '1.4.0',
+          targetVersion: '2.0.0',
+          otherSteps: [],
+          onSuccess,
+          onError: () => undefined,
+        }),
+      { wrapper },
+    );
+
+    act(() => result.current.applyVersionChange());
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+
+    expect(hookState.marksWhenApplied.length).toBeGreaterThan(0);
+    hookState.marksWhenApplied.forEach((marks) =>
+      expect(marks).toEqual({
+        stepName: 'crm',
+        issues: result.current.issues,
+      }),
+    );
+    expect(result.current.issues).not.toEqual([]);
   });
 });
 
