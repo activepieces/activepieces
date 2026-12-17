@@ -2,7 +2,7 @@ import { ActivepiecesAiBilling, isNil, isObject, spreadIfDefined, tryCatch, tryC
 import { aiToolServices, safeHttp, WebSearchResult } from '@activepieces/server-utils'
 import { AiProviderCredentials, SaveAgentFileResponse } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
-import { stripHtml } from 'string-strip-html'
+import { convert as htmlToText } from 'html-to-text'
 import { z } from 'zod'
 import { ResolvedAiFile } from '../../../ai/ai-files'
 import { getGeneratedImage, imageBytesOf } from '../../../ai/generate-image'
@@ -41,7 +41,7 @@ export function createWebTools({ taintState }: { taintState: TaintState }): Tool
                         if (!isReadableTextContentType(contentType)) {
                             return { content: [{ type: 'text', text: `${toolInput.url} returned ${contentType || 'unknown'} content, which can't be read as text.` }] }
                         }
-                        const { data: text, error: parseError } = tryCatchSync(() => /html/i.test(contentType) ? stripHtml(response.data).result : response.data)
+                        const { data: text, error: parseError } = tryCatchSync(() => /html/i.test(contentType) ? htmlToText(response.data, { wordwrap: false }) : response.data)
                         if (parseError) {
                             return { content: [{ type: 'text', text: `Failed to parse the content of ${toolInput.url}.` }] }
                         }
