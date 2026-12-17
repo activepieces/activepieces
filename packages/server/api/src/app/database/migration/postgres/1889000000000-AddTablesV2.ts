@@ -1,4 +1,5 @@
 import { QueryRunner } from 'typeorm'
+import { sqlNames } from '../../../tables-v2/store/sql-names'
 import { Migration } from '../../migration'
 
 export class AddTablesV21889000000000 implements Migration {
@@ -82,6 +83,15 @@ export class AddTablesV21889000000000 implements Migration {
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
+        const publicTables: { name: string }[] = await queryRunner.query(`
+            SELECT tablename AS name
+            FROM pg_tables
+            WHERE schemaname = 'public'
+        `)
+        const dataTableNames = publicTables.map((table) => table.name).filter(sqlNames.isDataTableName)
+        for (const name of dataTableNames) {
+            await queryRunner.query(`DROP TABLE IF EXISTS "public".${sqlNames.quoteIdentifier(name)}`)
+        }
         await queryRunner.query('DROP TABLE IF EXISTS "table_v2_webhook"')
         await queryRunner.query('DROP TABLE IF EXISTS "table_v2_field_option"')
         await queryRunner.query('DROP TABLE IF EXISTS "table_v2_field"')
