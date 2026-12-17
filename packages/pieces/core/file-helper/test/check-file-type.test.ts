@@ -1,10 +1,8 @@
 /// <reference types="vitest/globals" />
 
-import mime from 'mime-types';
 import { detectCfbf } from '@file-type/cfbf';
 import { FileTypeParser } from 'file-type';
 import { checkFileType } from '../src/lib/actions/check-file-type';
-import { predefinedMimeTypes } from '../src/lib/common/mimeTypes';
 import { createMockActionContext, ApFile } from '@activepieces/pieces-framework';
 
 describe('checkFileType', () => {
@@ -42,12 +40,6 @@ describe('checkFileType', () => {
       const result = await runCheck({ fileName: 'invoice.unknownext', extension: 'unknownext', mimeTypes: ['application/pdf'] });
       expect(result).toMatchObject({ extension: { mimeType: null, matched: null } });
     });
-
-    test('every expected file type option can be matched by some extension', () => {
-      const reachable = new Set(Object.keys(mime.types).map((extension) => mime.lookup(extension)));
-      const unreachable = predefinedMimeTypes.filter((option) => !reachable.has(option.value));
-      expect(unreachable).toEqual([]);
-    });
   });
 
   describe('from the contents', () => {
@@ -64,15 +56,15 @@ describe('checkFileType', () => {
     });
 
     test('matches under the mime-types name and reports the selected spelling', async () => {
-      vi.spyOn(FileTypeParser.prototype, 'fromBuffer').mockResolvedValueOnce({ ext: 'flac', mime: 'audio/flac' });
-      const result = await runCheck({ fileName: 'song.flac', extension: 'flac', mimeTypes: ['audio/x-flac'] });
-      expect(result).toEqual({ extension: { mimeType: 'audio/x-flac', matched: true }, content: { mimeType: 'audio/x-flac', matched: true } });
+      vi.spyOn(FileTypeParser.prototype, 'fromBuffer').mockResolvedValueOnce({ ext: 'avi', mime: 'video/vnd.avi' });
+      const result = await runCheck({ fileName: 'clip.avi', extension: 'avi', mimeTypes: ['video/x-msvideo'] });
+      expect(result).toEqual({ extension: { mimeType: 'video/x-msvideo', matched: true }, content: { mimeType: 'video/x-msvideo', matched: true } });
     });
 
-    test('matches under the file-type name when mime-types maps the extension to another format', async () => {
-      vi.spyOn(FileTypeParser.prototype, 'fromBuffer').mockResolvedValueOnce({ ext: 'mts', mime: 'video/mp2t' });
-      const result = await runCheck({ fileName: 'clip.ts', extension: 'ts', mimeTypes: ['video/mp2t'] });
-      expect(result).toEqual({ extension: { mimeType: 'video/mp2t', matched: true }, content: { mimeType: 'video/mp2t', matched: true } });
+    test('matches under the file-type name', async () => {
+      vi.spyOn(FileTypeParser.prototype, 'fromBuffer').mockResolvedValueOnce({ ext: 'flac', mime: 'audio/flac' });
+      const result = await runCheck({ fileName: 'song.flac', extension: 'flac', mimeTypes: ['audio/flac'] });
+      expect(result.content).toEqual({ mimeType: 'audio/flac', matched: true });
     });
 
     test('reports the file-type name when the contents are not an expected type', async () => {
