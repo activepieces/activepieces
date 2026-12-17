@@ -1,6 +1,7 @@
+import { isNil } from '@activepieces/core-utils';
 import { AgentToolChoices } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronDown, Wrench } from 'lucide-react';
+import { ChevronsUpDown, Wrench } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 
@@ -17,6 +18,7 @@ export function ToolSourcesButton({
   onChange: (next: AgentToolChoices | null) => void;
   disabled?: boolean;
 }) {
+  const custom = !isNil(value);
   return (
     <ToolSourcesMenu
       projectId={projectId}
@@ -27,14 +29,19 @@ export function ToolSourcesButton({
         <Button
           type="button"
           variant="outline"
-          className="justify-between"
+          className="w-full justify-between bg-gray-1 px-3 font-normal"
           data-testid="tool-sources-trigger"
         >
-          <span className="flex items-center gap-2">
-            <Wrench className="size-4" />
-            {value ? t('Custom sources') : t('Platform defaults')}
+          <span className="flex min-w-0 items-center gap-2">
+            <Wrench className="size-4 text-gray-11" />
+            <span className="truncate">
+              {custom ? t('Custom sources') : t('Platform defaults')}
+            </span>
+            {custom && (
+              <span className="size-1.5 shrink-0 rounded-full bg-accent-10" />
+            )}
           </span>
-          <ChevronDown className="size-4" />
+          <ChevronsUpDown className="size-4 text-gray-11" />
         </Button>
       }
     />
