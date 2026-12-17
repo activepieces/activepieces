@@ -152,6 +152,23 @@ describe('codeBuilder.processCodeStep', () => {
         await expect(runStub(stub)).rejects.toThrow('boom `backtick` and ${injection}')
     })
 
+    it.each([true, false])('fails the step with a readable error instead of crashing when the stored source has no code (useDeno %s)', async (useDeno) => {
+        const codesFolderPath = uniqueFolder()
+        const storedSourceCode = JSON.parse('{"packageJson":"{}"}')
+        const artifact = { ...buildArtifact('{}', useDeno), sourceCode: storedSourceCode }
+
+        await expect(
+            codeBuilder(noopLog, getSettings).processCodeStep({ artifact, codesFolderPath }),
+        ).resolves.toBe('compile-failed')
+
+        expect(transpileMock).not.toHaveBeenCalled()
+        expect(buildMock).not.toHaveBeenCalled()
+        const ref = { flowVersionId: artifact.flowVersionId, stepName: artifact.name }
+        const entryPath = useDeno ? codeCache(codesFolderPath).stepEntryPath(ref) : codeCache(codesFolderPath).compiledStepPath(ref)
+        const stub = await readFile(entryPath, 'utf8')
+        await expect(runStub(stub)).rejects.toThrow('This code step has no code')
+    })
+
     it('transpiles a deno step to index.cjs, keeps the raw index.ts beside it, and keeps node_modules', async () => {
         const codesFolderPath = uniqueFolder()
         const artifact = withSource(buildArtifact('{"dependencies":{"pkg":"1.0.0"}}'), COMMONJS_SOURCE)

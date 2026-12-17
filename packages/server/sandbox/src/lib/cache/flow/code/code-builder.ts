@@ -39,6 +39,8 @@ const DENO_TRANSPILER_VERSION = 'sucrase-v2'
 
 const INVALID_ARTIFACT_ERROR_PLACEHOLDER = '__AP_ERROR_MESSAGE__'
 
+const MISSING_SOURCE_CODE_ERROR = 'This code step has no code. Open the step, add its code, and save the flow again.'
+
 const INVALID_DENO_ARTIFACT_TEMPLATE = `
     export const code = async () => {
       throw new Error(${INVALID_ARTIFACT_ERROR_PLACEHOLDER});
@@ -86,6 +88,17 @@ export const codeBuilder = (log: ApLogger, getSettings: () => SandboxSettings) =
                 await fileSystemUtils.threadSafeMkdir(codePath)
                 await cache.clear()
                 await removeStaleBuildOutputs({ codes, flowVersionId, stepName: name })
+
+                if (typeof sourceCode.code !== 'string') {
+                    log.info({ codePath }, 'Code step has no source code')
+                    await writeInvalidArtifact({
+                        entryPath,
+                        useDeno,
+                        errorMessage: MISSING_SOURCE_CODE_ERROR,
+                    })
+                    buildStatus = 'compile-failed'
+                    return currentHash
+                }
 
                 const installError = await wideEvent.timed({
                     name: 'codeDeps',
