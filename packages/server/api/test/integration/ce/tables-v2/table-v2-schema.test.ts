@@ -170,6 +170,19 @@ describe('Tables v2 schema', () => {
         expect(outWithUncategorizedId.folderId).toBeNull()
     })
 
+    it('answers "Table is busy" to a rename that waits past the lock limit, and keeps the old name', async () => {
+        const { project } = await createTestContext(app!)
+        const table = await tableV2Service.create({ projectId: project.id, log: app!.log, name: 'Orders' })
+        const lockTimeout = new QueryFailedError('SELECT', [], Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }))
+        const lockOne = vi.spyOn(tableV2Service, 'lockOne').mockRejectedValueOnce(lockTimeout)
+
+        await expect(tableV2Service.update({ projectId: project.id, externalId: table.externalId, name: 'Orders 2', log: app!.log }))
+            .rejects.toMatchObject({ error: { code: ErrorCode.TABLES_BUSY } })
+        lockOne.mockRestore()
+        const kept = await tableV2Service.getOneByExternalIdOrThrow({ projectId: project.id, externalId: table.externalId })
+        expect(kept.name).toBe('Orders')
+    })
+
     describe('tenant check', () => {
         it('gives 404 for a Table of another project on every path', async () => {
             const owner = await createTestContext(app!)

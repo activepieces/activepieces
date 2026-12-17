@@ -75,12 +75,18 @@ export const tableV2Service = {
     async update({ projectId, externalId, name, folderId: requestFolderId, log }: UpdateParams): Promise<TableV2> {
         const folderId = requestFolderId === UncategorizedFolderId ? null : requestFolderId
         await assertFolderInProject({ projectId, folderId, log })
-        const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
-        await tableRepo().update({ id: table.id, projectId }, {
-            ...spreadIfDefined('name', name),
-            folderId,
-        })
-        return tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
+        const { data, error } = await tryCatch(() => transaction(async (manager) => {
+            const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId, manager })
+            await tableRepo(manager).update({ id: table.id, projectId }, {
+                ...spreadIfDefined('name', name),
+                folderId,
+            })
+            return tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId, manager })
+        }))
+        if (error !== null) {
+            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Table with this external id already exists in this project.' })
+        }
+        return data
     },
 
     async getOneByExternalIdOrThrow({ projectId, externalId, manager }: GetOneByExternalIdParams): Promise<TableV2> {
