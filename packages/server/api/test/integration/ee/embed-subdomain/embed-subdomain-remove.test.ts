@@ -104,7 +104,48 @@ describe('DELETE /v1/embed-subdomain', () => {
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(response.json().hostname).toBe(hostname)
     })
+
+    it('keeps a domain saved while a removal was waiting on Cloudflare', async () => {
+        const ctx = await createTestContext(app, { plan: { embeddingEnabled: true } })
+        await saveEmbedSubdomain(ctx)
+        const removal = holdFirstCloudflareDelete()
+        const newHostname = `new-${apId().slice(0, 8).toLowerCase()}.example.com`
+        createCustomHostname.mockResolvedValue({
+            cloudflareId: `cf-${apId()}`,
+            hostname: newHostname,
+            verificationRecords: [],
+            status: 'pending',
+            sslStatus: 'pending_validation',
+        })
+
+        const deleteRequest = ctx.delete('/v1/embed-subdomain')
+        await removal.started
+        const saveRequest = ctx.post('/v1/embed-subdomain', { hostname: newHostname })
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        removal.finish()
+        const [deleteResponse, saveResponse] = await Promise.all([deleteRequest, saveRequest])
+
+        expect(deleteResponse.statusCode).toBe(StatusCodes.NO_CONTENT)
+        expect(saveResponse.statusCode).toBe(StatusCodes.OK)
+        expect(await findEmbedSubdomain(ctx)).toMatchObject({ hostname: newHostname })
+    })
 })
+
+function holdFirstCloudflareDelete(): { started: Promise<void>, finish: () => void } {
+    let markStarted!: () => void
+    let finish!: () => void
+    const started = new Promise<void>((resolve) => {
+        markStarted = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+        finish = resolve
+    })
+    deleteCustomHostname.mockImplementationOnce(async () => {
+        markStarted()
+        await released
+    })
+    return { started, finish }
+}
 
 async function saveEmbedSubdomain(ctx: TestContext): Promise<{ hostname: string, cloudflareId: string }> {
     const hostname = `test-${apId().slice(0, 8).toLowerCase()}.example.com`
