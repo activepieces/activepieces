@@ -28,10 +28,9 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
 
     async listAgentToolSources({ platformId, projectId }: { platformId: string, projectId: string }): Promise<AgentToolSourceOptions> {
         const scope: ProviderScope = { type: 'project', projectId }
-        const [search, defaults, keys, saved] = await Promise.all([
+        const [search, defaults, saved] = await Promise.all([
             aiToolSources(log).listSearchSources({ platformId, projectId }),
             platformDefaults({ platformId, scope, log }),
-            aiProviderService(log).listConfigs(platformId),
             aiToolConfigService(log).list({ platformId, includeSaved: true }),
         ])
         const savedService = (capability: AiToolCapability) => saved.filter((row) => row.capability === capability && isAiToolService(row.provider) && (row.hasApiKey || AI_TOOL_SERVICES[row.provider].keyOptional === true))
@@ -39,7 +38,7 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
         return {
             search,
             images: [
-                { value: TOOL_CHOICE.DEFAULT, label: `Platform default (${imageLabel({ image: defaultImage, keys })})` },
+                { value: TOOL_CHOICE.DEFAULT, label: `Platform default (${imageLabel(defaultImage)})` },
                 { value: TOOL_CHOICE.MODEL, label: MODEL_IMAGES_LABEL },
                 ...savedService(AiToolCapability.IMAGE_GENERATION).map((row) => ({ value: `${TOOL_CHOICE.SERVICE_PREFIX}${row.provider}`, label: serviceName(row.provider) })),
             ],
