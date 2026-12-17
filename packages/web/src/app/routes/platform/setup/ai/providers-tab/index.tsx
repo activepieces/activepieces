@@ -258,7 +258,7 @@ export function ProvidersTab() {
         )}
       </AdminPageHeader>
 
-      {!locked && !isProvidersError && (
+      {!locked && !isProvidersError && (configs.length > 0 || hasCredits) && (
         <DefaultsSection
           showChat={configs.length > 0 || hasCredits}
           configs={configs}
