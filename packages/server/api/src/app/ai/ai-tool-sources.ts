@@ -82,13 +82,12 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
 
     async listImageSources({ platformId, projectId }: { platformId: string, projectId: string }): Promise<ImageSourceOption[]> {
         const scope: ProviderScope = { type: 'project', projectId }
-        const [fallback, fal, keys] = await Promise.all([
+        const [fallback, fal] = await Promise.all([
             defaultImageSource({ platformId, scope, log }),
             aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.IMAGE_GENERATION, provider: AiToolProvider.FAL }),
-            aiProviderService(log).listConfigs(platformId),
         ])
         return [
-            { value: IMAGE_SOURCE.DEFAULT, label: `Platform default (${imageLabel({ image: fallback, keys })})` },
+            { value: IMAGE_SOURCE.DEFAULT, label: `Platform default (${imageLabel(fallback)})` },
             ...(isNil(fal) ? [] : [{ value: IMAGE_SOURCE.FAL, label: FAL_LABEL, models: FAL_IMAGE_MODELS.map((model) => ({ value: model.id, label: model.name })) }]),
         ]
     },
@@ -173,15 +172,11 @@ async function defaultImageSource({ platformId, scope, log }: { platformId: stri
     }
 }
 
-function imageLabel({ image, keys }: { image: StepImage | null, keys: AIProviderWithoutSensitiveData[] }): string {
+function imageLabel(image: StepImage | null): string {
     if (isNil(image)) {
         return 'not set up'
     }
-    if (image.kind === 'fal') {
-        return FAL_LABEL
-    }
-    const keyName = keys.find((key) => key.id === image.providerConfigId)?.name
-    return [image.modelId, keyName].filter(Boolean).join(' · ')
+    return image.kind === 'fal' ? FAL_LABEL : image.modelId
 }
 
 function sourceLabel({ source, keys }: { source: AiStepWebSearchSource, keys: AIProviderWithoutSensitiveData[] }): string {
