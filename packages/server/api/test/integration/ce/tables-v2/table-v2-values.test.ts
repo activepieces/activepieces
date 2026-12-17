@@ -1,9 +1,11 @@
 import { apId, ErrorCode, FieldType, TableV2Field, TableV2FieldOption, TableV2ValueErrorReason } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
+import { QueryFailedError } from 'typeorm'
 import { transaction } from '../../../../src/app/core/db/transaction'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { tableV2FieldService } from '../../../../src/app/tables-v2/field/table-v2-field.service'
 import { recordValues } from '../../../../src/app/tables-v2/record/record-values'
+import { dataTableDdl } from '../../../../src/app/tables-v2/store/data-table-ddl'
 import { sqlNames } from '../../../../src/app/tables-v2/store/sql-names'
 import { tableV2Cleanup } from '../../../../src/app/tables-v2/table/table-v2-cleanup'
 import { tableV2Service } from '../../../../src/app/tables-v2/table/table-v2.service'
@@ -386,6 +388,66 @@ describe('Tables v2 values', () => {
             const rows: { recordCount: number }[] = await databaseConnection().query('SELECT "recordCount" FROM "table_v2" WHERE "id" = $1', [kept.id])
             expect(rows[0].recordCount).toBe(0)
         })
+
+        it('drops the column and the row of a Field deleted more than a day ago, and keeps a newer one', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+            const [live, old, recent] = await createTextFields({ projectId: project.id, tableExternalId: table.externalId, names: ['Live', 'Old', 'Recent'] })
+            await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: old, hoursAgo: 25 })
+            await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: recent, hoursAgo: 23 })
+
+            await tableV2Cleanup(app!.log).run()
+
+            const columns = await dataTableColumns(table.id)
+            expect(columns).toEqual(expect.arrayContaining([`c_${live.id}`, `c_${recent.id}`]))
+            expect(columns).not.toContain(`c_${old.id}`)
+            expect(await fieldRowIds(table.id)).toEqual([live.id, recent.id].sort())
+        })
+
+        it('keeps the row and the column of a deleted Field when its column is busy, and still drops the other one', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Orders' })
+            const [busy, old] = await createTextFields({ projectId: project.id, tableExternalId: table.externalId, names: ['Busy', 'Old'] })
+            await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: busy, hoursAgo: 25 })
+            await deleteFieldHoursAgo({ projectId: project.id, tableExternalId: table.externalId, field: old, hoursAgo: 25 })
+            const dropField = dataTableDdl.dropField
+            const dropFieldSpy = vi.spyOn(dataTableDdl, 'dropField').mockImplementation(async (params) => {
+                if (params.fieldId === busy.id) {
+                    throw new QueryFailedError('ALTER TABLE', [], Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }))
+                }
+                return dropField(params)
+            })
+            const warnLogs = vi.spyOn(app!.log, 'warn')
+
+            await tableV2Cleanup(app!.log).run().finally(() => dropFieldSpy.mockRestore())
+
+            expect(warnLogs).toHaveBeenCalledWith({ table: { id: table.id }, field: { id: busy.id } }, expect.stringContaining('the next run drops the column'))
+            warnLogs.mockRestore()
+            const columns = await dataTableColumns(table.id)
+            expect(columns).toContain(`c_${busy.id}`)
+            expect(columns).not.toContain(`c_${old.id}`)
+            const rows: { id: string, isDeleted: boolean }[] = await databaseConnection().query('SELECT "id", "deleted" IS NOT NULL AS "isDeleted" FROM "table_v2_field" WHERE "tableId" = $1', [table.id])
+            expect(rows).toEqual([{ id: busy.id, isDeleted: true }])
+        })
+
+        it('removes the options deleted more than a day ago, and keeps newer deleted options and live ones', async () => {
+            const { project } = await createTestContext(app!)
+            const table = await tableV2Service.create({ projectId: project.id, name: 'Tickets' })
+            const status = await tableV2FieldService.create({
+                projectId: project.id,
+                tableExternalId: table.externalId,
+                name: 'Status',
+                type: FieldType.STATIC_DROPDOWN,
+                options: ['Open', 'Old', 'Recent'],
+            })
+            await deleteOptionHoursAgo({ fieldId: status.id, value: 'Old', hoursAgo: 25 })
+            await deleteOptionHoursAgo({ fieldId: status.id, value: 'Recent', hoursAgo: 23 })
+
+            await tableV2Cleanup(app!.log).run()
+
+            const rows: { value: string }[] = await databaseConnection().query('SELECT "value" FROM "table_v2_field_option" WHERE "fieldId" = $1 ORDER BY "position"', [status.id])
+            expect(rows.map((row) => row.value)).toEqual(['Open', 'Recent'])
+        })
     })
 
     describe('column limit', () => {
@@ -431,4 +493,34 @@ function errorParams(params: { reason: TableV2ValueErrorReason, recordIndex: num
 async function dataTableExists(tableId: string): Promise<boolean> {
     const rows: { found: string | null }[] = await databaseConnection().query('SELECT to_regclass($1) AS found', [sqlNames.dataTable(tableId)])
     return rows[0].found !== null
+}
+
+async function createTextFields({ projectId, tableExternalId, names }: { projectId: string, tableExternalId: string, names: string[] }): Promise<TableV2Field[]> {
+    const fields: TableV2Field[] = []
+    for (const name of names) {
+        fields.push(await tableV2FieldService.create({ projectId, tableExternalId, name, type: FieldType.TEXT }))
+    }
+    return fields
+}
+
+async function deleteFieldHoursAgo({ projectId, tableExternalId, field, hoursAgo }: { projectId: string, tableExternalId: string, field: TableV2Field, hoursAgo: number }): Promise<void> {
+    await tableV2FieldService.delete({ projectId, tableExternalId, fieldExternalId: field.externalId })
+    await databaseConnection().query('UPDATE "table_v2_field" SET "deleted" = now() - make_interval(hours => $2::int) WHERE "id" = $1', [field.id, hoursAgo])
+}
+
+async function deleteOptionHoursAgo({ fieldId, value, hoursAgo }: { fieldId: string, value: string, hoursAgo: number }): Promise<void> {
+    await databaseConnection().query('UPDATE "table_v2_field_option" SET "deleted" = now() - make_interval(hours => $3::int) WHERE "fieldId" = $1 AND "value" = $2', [fieldId, value, hoursAgo])
+}
+
+async function dataTableColumns(tableId: string): Promise<string[]> {
+    const rows: { attname: string }[] = await databaseConnection().query(
+        'SELECT attname FROM pg_attribute WHERE attrelid = $1::regclass AND attnum > 0 AND NOT attisdropped ORDER BY attnum',
+        [sqlNames.dataTable(tableId)],
+    )
+    return rows.map((row) => row.attname)
+}
+
+async function fieldRowIds(tableId: string): Promise<string[]> {
+    const rows: { id: string }[] = await databaseConnection().query('SELECT "id" FROM "table_v2_field" WHERE "tableId" = $1 ORDER BY "id"', [tableId])
+    return rows.map((row) => row.id)
 }
