@@ -1,0 +1,401 @@
+import { apId, DefaultProjectRole, FieldType, TableV2RecordEventSourceType, TableWebhookEventType } from '@activepieces/shared'
+import { FastifyInstance } from 'fastify'
+import { StatusCodes } from 'http-status-codes'
+import { accessTokenManager } from '../../../../src/app/authentication/lib/access-token-manager'
+import { webhookService } from '../../../../src/app/webhooks/webhook.service'
+import { db } from '../../../helpers/db'
+import { createMockFlow } from '../../../helpers/mocks'
+import { createMemberContext, createServiceContext, createTestContext, TestContext } from '../../../helpers/test-context'
+import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
+
+let app: FastifyInstance | null = null
+
+beforeAll(async () => {
+    app = await setupTestEnvironment()
+})
+
+afterAll(async () => {
+    await teardownTestEnvironment()
+})
+
+afterEach(() => {
+    vi.restoreAllMocks()
+})
+
+describe('Tables v2 routes', () => {
+    describe('Tables', () => {
+        it('creates, lists, gets, renames and deletes a Table', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+
+            const created = await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            const listed = await ctx.get('/v1/tables-v2', query)
+            const renamed = await ctx.post('/v1/tables-v2/orders', { name: 'Sales' }, { query })
+            const deleted = await ctx.delete('/v1/tables-v2/orders', query)
+            const gone = await ctx.get('/v1/tables-v2/orders', query)
+
+            expect(created.statusCode).toBe(StatusCodes.CREATED)
+            expect(created.json()).toMatchObject({ name: 'Orders', externalId: 'orders', projectId: ctx.project.id, recordCount: 0 })
+            expect(listed.json().data.map((table: { externalId: string }) => table.externalId)).toEqual(['orders'])
+            expect(renamed.json()).toMatchObject({ name: 'Sales', externalId: 'orders' })
+            expect(deleted.statusCode).toBe(StatusCodes.NO_CONTENT)
+            expect(gone.statusCode).toBe(StatusCodes.NOT_FOUND)
+        })
+
+        it('finds Tables by name, treating % and _ as plain characters', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: '50% off' }, { query })
+            await ctx.post('/v1/tables-v2', { name: '500 items' }, { query })
+
+            const found = await ctx.get('/v1/tables-v2', { ...query, name: '50%' })
+
+            expect(found.json().data.map((table: { name: string }) => table.name)).toEqual(['50% off'])
+        })
+
+        it('refuses an external id that is not URL-safe', async () => {
+            const ctx = await createTestContext(app!)
+
+            const response = await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'a/b' }, { query: { projectId: ctx.project.id } })
+
+            expect(response.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        })
+
+        it('clears a Table and returns how many records it removed', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }, { fields: { [name]: 'Bob' } }] }, { query })
+
+            const cleared = await ctx.post('/v1/tables-v2/orders/clear', {}, { query })
+
+            expect(cleared.json()).toEqual({ deletedCount: 2 })
+            expect((await ctx.get('/v1/tables-v2/orders', query)).json().recordCount).toBe(0)
+        })
+    })
+
+    describe('Fields', () => {
+        it('adds, lists, renames, moves and deletes Fields', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            for (const name of ['A', 'B', 'C']) {
+                const added = await ctx.post('/v1/tables-v2/orders/fields', { name, type: FieldType.TEXT, externalId: name.toLowerCase() }, { query })
+                expect(added.statusCode).toBe(StatusCodes.CREATED)
+            }
+
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/c', { type: FieldType.TEXT, name: 'Charlie', position: 0 }, { query })
+            const deleted = await ctx.delete('/v1/tables-v2/orders/fields/a', query)
+            const listed = await ctx.get('/v1/tables-v2/orders/fields', query)
+
+            expect(renamed.json()).toMatchObject({ externalId: 'c', name: 'Charlie', position: 0 })
+            expect(deleted.statusCode).toBe(StatusCodes.NO_CONTENT)
+            expect(listed.json().map((field: { externalId: string, position: number }) => [field.externalId, field.position])).toEqual([['c', 0], ['b', 2]])
+        })
+
+        it('refuses a blank Table or Field name and trims the name it keeps', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const blankTable = await ctx.post('/v1/tables-v2', { name: '   ', externalId: 'blank' }, { query })
+            const table = await ctx.post('/v1/tables-v2', { name: '  Orders  ', externalId: 'orders' }, { query })
+            const renamedTable = await ctx.post('/v1/tables-v2/orders', { name: '' }, { query })
+            const blankField = await ctx.post('/v1/tables-v2/orders/fields', { name: '', type: FieldType.TEXT, externalId: 'email' }, { query })
+            await ctx.post('/v1/tables-v2/orders/fields', { name: 'Email', type: FieldType.TEXT, externalId: 'email' }, { query })
+            const renamedField = await ctx.post('/v1/tables-v2/orders/fields/email', { type: FieldType.TEXT, name: '   ' }, { query })
+
+            expect(blankTable.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(table.json()).toMatchObject({ name: 'Orders' })
+            expect(renamedTable.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(blankField.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(renamedField.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        })
+    })
+
+    describe('Dropdown options', () => {
+        it('refuses more than 1,000 options or an option over 255 characters when a Field is added', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+            const field = (options: string[]) => ({ name: 'Status', type: FieldType.STATIC_DROPDOWN, settings: { options } })
+
+            const tooMany = await ctx.post('/v1/tables-v2/orders/fields', field(Array.from({ length: 1001 }, (_, index) => `Option ${index}`)), { query })
+            const tooLong = await ctx.post('/v1/tables-v2/orders/fields', field(['a'.repeat(256)]), { query })
+            const atLimits = await ctx.post('/v1/tables-v2/orders/fields', field([...Array.from({ length: 999 }, (_, index) => `Option ${index}`), '😀'.repeat(255)]), { query })
+
+            expect(tooMany.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(tooLong.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(atLimits.statusCode).toBe(StatusCodes.CREATED)
+        })
+
+        it('refuses two options with the same name in any letter case', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+
+            const createdWithCaseDuplicate = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Size', type: FieldType.STATIC_DROPDOWN, externalId: 'size', settings: { options: ['Big', ' big '] } }, { query })
+
+            expect(createdWithCaseDuplicate.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect(createdWithCaseDuplicate.body).toContain('duplicateOptionName')
+        })
+    })
+
+    describe('Records', () => {
+        it('inserts, lists, gets, updates and deletes records', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name, amount } = await setupTable(ctx)
+
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann', [amount]: 12.5 } }] }, { query })
+            const [record] = inserted.json().records
+            const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+            const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
+            const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { [amount]: 20 } }] }, { query })
+            const deleted = await app!.inject({
+                method: 'DELETE',
+                url: '/api/v1/tables-v2/orders/records',
+                query,
+                headers: { authorization: `Bearer ${ctx.token}` },
+                body: { ids: [record.id, 'missing'] },
+            })
+
+            expect(inserted.statusCode).toBe(StatusCodes.CREATED)
+            expect(record.fields).toEqual({ [name]: 'Ann', [amount]: 12.5 })
+            expect(listed.json().data).toEqual([record])
+            expect(got.json()).toEqual(record)
+            expect(updated.json().records[0].fields).toEqual({ [name]: 'Ann', [amount]: 20 })
+            expect(deleted.json()).toEqual({ records: [{ id: record.id, deleted: true }] })
+        })
+
+        it('refuses a record request outside 1 to 200 items with a validation error', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const tooMany = Array.from({ length: 201 }, () => ({ fields: { [name]: 'Ann' } }))
+
+            const responses = [
+                await ctx.post('/v1/tables-v2/orders/records', { records: [] }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records', { records: tooMany }, { query }),
+                await ctx.post('/v1/tables-v2/orders/records/update', { records: [] }, { query }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '0' }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '2.5' }),
+                await ctx.get('/v1/tables-v2/orders/records', { ...query, limit: '201' }),
+                await app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids: [] } }),
+            ]
+
+            expect(responses.map((response) => response.statusCode)).toEqual(Array(responses.length).fill(StatusCodes.BAD_REQUEST))
+            expect(responses.map((response) => response.json().code)).toEqual(Array(responses.length).fill('FST_ERR_VALIDATION'))
+        })
+
+        it('gives 409 with the Field and the record index for a value that does not fit', async () => {
+            const ctx = await createTestContext(app!)
+            const { amount } = await setupTable(ctx)
+
+            const response = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [amount]: 1 } }, { fields: { [amount]: 'N/A' } }] }, { query: { projectId: ctx.project.id } })
+
+            expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(response.json().params).toMatchObject({ fieldExternalId: amount, value: 'N/A', recordIndex: 1 })
+        })
+
+        it('returns a Date as YYYY-MM-DD and a Date and time as ISO in UTC, whatever the server time zone', async () => {
+            const serverTimeZone = process.env.TZ
+            process.env.TZ = 'Asia/Amman'
+            try {
+                const ctx = await createTestContext(app!)
+                const query = { projectId: ctx.project.id }
+                await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+                await ctx.post('/v1/tables-v2/orders/fields', { name: 'Due', type: FieldType.DATE, externalId: 'due' }, { query })
+                await ctx.post('/v1/tables-v2/orders/fields', { name: 'At', type: FieldType.DATETIME, externalId: 'at' }, { query })
+
+                const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { due: '2026-02-01', at: '2026-02-01T00:30:00+02:00' } }] }, { query })
+                const [record] = inserted.json().records
+                const listed = await ctx.get('/v1/tables-v2/orders/records', query)
+                const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
+
+                expect(record.fields).toEqual({ due: '2026-02-01', at: '2026-01-31T22:30:00.000Z' })
+                expect(record.created).toMatch(ISO_DATE_TIME)
+                expect(record.updated).toMatch(ISO_DATE_TIME)
+                expect(listed.json().data).toEqual([record])
+                expect(got.json()).toEqual(record)
+            }
+            finally {
+                process.env.TZ = serverTimeZone
+            }
+        })
+    })
+
+    describe('NUL characters', () => {
+        it('removes NUL characters from a Table name, a Field name and record values', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+
+            const table = await ctx.post('/v1/tables-v2', { name: 'Ord\u0000ers', externalId: 'orders' }, { query })
+            const field = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Na\u0000me', type: FieldType.TEXT, externalId: 'name' }, { query })
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { name: 'a\u0000b' } }] }, { query })
+            const [record] = inserted.json().records
+            const updated = await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { name: 'c\u0000d' } }] }, { query })
+            const got = await ctx.get(`/v1/tables-v2/orders/records/${record.id}`, query)
+
+            expect(table.json().name).toBe('Orders')
+            expect(field.json().name).toBe('Name')
+            expect(record.fields).toEqual({ name: 'ab' })
+            expect(updated.statusCode).toBe(StatusCodes.OK)
+            expect(got.json().fields).toEqual({ name: 'cd' })
+        })
+    })
+
+    describe('Access', () => {
+        it('gives 404 for a Table of another project, and 403 for a project the user is not in', async () => {
+            const owner = await createTestContext(app!)
+            const other = await createTestContext(app!)
+            await setupTable(owner)
+
+            const ownProject = await other.get('/v1/tables-v2/orders', { projectId: other.project.id })
+            const foreignProject = await other.get('/v1/tables-v2/orders', { projectId: owner.project.id })
+
+            expect(ownProject.statusCode).toBe(StatusCodes.NOT_FOUND)
+            expect(foreignProject.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('lets a viewer read but not write', async () => {
+            const owner = await createTestContext(app!)
+            const viewer = await createMemberContext(app!, owner, { projectRole: DefaultProjectRole.VIEWER })
+            const query = { projectId: owner.project.id }
+            await setupTable(owner)
+
+            const read = await viewer.get('/v1/tables-v2/orders/records', query)
+            const write = await viewer.post('/v1/tables-v2/orders/records', { records: [{ fields: {} }] }, { query })
+
+            expect(read.statusCode).toBe(StatusCodes.OK)
+            expect(write.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('works with an API key when the request gives the project', async () => {
+            const owner = await createTestContext(app!)
+            const service = await createServiceContext(app!, owner)
+            await setupTable(owner)
+
+            const response = await service.get('/v1/tables-v2/orders/fields', { projectId: owner.project.id })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json()).toHaveLength(2)
+        })
+    })
+
+    describe('Webhooks', () => {
+        it('starts the flow of a matching webhook after a write, and only for its events', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+
+            const webhook = await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }] }, { query })
+            const [record] = inserted.json().records
+            await ctx.post('/v1/tables-v2/orders/records/update', { records: [{ id: record.id, fields: { [name]: 'Bob' } }] }, { query })
+
+            expect(webhook.statusCode).toBe(StatusCodes.CREATED)
+            expect(handleWebhook).toHaveBeenCalledTimes(1)
+            const [{ flowId, data }] = handleWebhook.mock.calls[0]
+            expect(flowId).toBe(flow.id)
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record, metadata: { source: { type: TableV2RecordEventSourceType.USER, userId: ctx.user.id } } })
+        })
+
+        it('keeps starting flows in later batches when one webhook call fails', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook')
+                .mockRejectedValueOnce(new Error('queue unavailable'))
+                .mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
+
+            const records = Array.from({ length: 51 }, (_, index) => ({ fields: { [name]: `Customer ${index}` } }))
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records }, { query })
+
+            expect(inserted.statusCode).toBe(StatusCodes.CREATED)
+            expect(handleWebhook).toHaveBeenCalledTimes(51)
+        })
+
+        it('sends the full deleted record to a delete webhook, and starts no flow when no delete webhook exists', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            const inserted = await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }, { fields: { [name]: 'Bob' } }] }, { query })
+            const [first, second] = inserted.json().records
+            const deleteRecords = (ids: string[]) => app!.inject({ method: 'DELETE', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${ctx.token}` }, body: { ids } })
+
+            const deletedWithoutWebhook = await deleteRecords([first.id])
+            const callCountWithoutWebhook = handleWebhook.mock.calls.length
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_DELETED], flowId: flow.id }, { query })
+            await deleteRecords([second.id])
+
+            expect(deletedWithoutWebhook.json()).toEqual({ records: [{ id: first.id, deleted: true }] })
+            expect(callCountWithoutWebhook).toBe(0)
+            expect(handleWebhook).toHaveBeenCalledTimes(1)
+            const [{ flowId, data }] = handleWebhook.mock.calls[0]
+            expect(flowId).toBe(flow.id)
+            expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record: second, metadata: { source: { type: TableV2RecordEventSourceType.USER, userId: ctx.user.id } } })
+        })
+
+        it('says in the event who changed the record: an API key, or the flow and run of an engine token', async () => {
+            const ctx = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            const { name } = await setupTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+            await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: flow.id }, { query })
+            const service = await createServiceContext(app!, ctx)
+            const apiKey = await db.findOneByOrFail<{ id: string }>('api_key', { platformId: ctx.platform.id })
+            const flowRunId = apId()
+            const engineToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id, flowId: flow.id, flowRunId })
+            const insertAsEngine = () => app!.inject({ method: 'POST', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${engineToken}` }, body: { records: [{ fields: { [name]: 'Bob' } }] } })
+
+            await service.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }] }, { query })
+            const insertedAsEngine = await insertAsEngine()
+
+            expect(insertedAsEngine.statusCode).toBe(StatusCodes.CREATED)
+            const sources = await Promise.all(handleWebhook.mock.calls.map(async ([{ data }]) => JSON.parse(JSON.stringify((await data(ctx.project.id)).body)).metadata.source))
+            expect(sources).toEqual([
+                { type: TableV2RecordEventSourceType.API_KEY, apiKeyId: apiKey.id },
+                { type: TableV2RecordEventSourceType.FLOW, flowId: flow.id, flowRunId },
+            ])
+        })
+
+        it('refuses a flow of another project, and deletes a webhook', async () => {
+            const ctx = await createTestContext(app!)
+            const other = await createTestContext(app!)
+            const query = { projectId: ctx.project.id }
+            await setupTable(ctx)
+            const ownFlow = createMockFlow({ projectId: ctx.project.id })
+            const foreignFlow = createMockFlow({ projectId: other.project.id })
+            await db.save('flow', [ownFlow, foreignFlow])
+
+            const refused = await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_CREATED], flowId: foreignFlow.id }, { query })
+            const created = await ctx.post('/v1/tables-v2/orders/webhooks', { events: [TableWebhookEventType.RECORD_DELETED], flowId: ownFlow.id }, { query })
+            const deleted = await ctx.delete(`/v1/tables-v2/orders/webhooks/${created.json().id}`, query)
+            const deletedAgain = await ctx.delete(`/v1/tables-v2/orders/webhooks/${created.json().id}`, query)
+
+            expect(refused.statusCode).toBe(StatusCodes.NOT_FOUND)
+            expect(deleted.statusCode).toBe(StatusCodes.NO_CONTENT)
+            expect(deletedAgain.statusCode).toBe(StatusCodes.NOT_FOUND)
+        })
+    })
+})
+
+async function setupTable(ctx: TestContext): Promise<{ name: string, amount: string }> {
+    const query = { projectId: ctx.project.id }
+    await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
+    await ctx.post('/v1/tables-v2/orders/fields', { name: 'Name', type: FieldType.TEXT, externalId: 'name' }, { query })
+    await ctx.post('/v1/tables-v2/orders/fields', { name: 'Amount', type: FieldType.NUMBER, externalId: 'amount' }, { query })
+    return { name: 'name', amount: 'amount' }
+}
+
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/

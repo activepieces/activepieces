@@ -1,5 +1,5 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { ConsumeJobRequest, ConsumeJobResponse, EngineResponseStatus, JobData } from '@activepieces/shared'
+import { ConsumeJobRequest, ConsumeJobResponse, EngineResponseStatus, JobData, WorkerJobType } from '@activepieces/shared'
 import { Worker as BullMQWorker, Job, UnrecoverableError } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
 import { Socket } from 'socket.io'
@@ -161,6 +161,7 @@ async function tryDequeue(worker: BullMQWorker, queueName: string, log: FastifyB
         jobId,
         projectId: migratedData.projectId as string,
         platformId: migratedData.platformId,
+        ...(migratedData.jobType === WorkerJobType.EXECUTE_FLOW ? { flowId: migratedData.flowId, flowRunId: migratedData.runId } : {}),
     })
 
     return {

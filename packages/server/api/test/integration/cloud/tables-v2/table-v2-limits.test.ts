@@ -1,4 +1,4 @@
-import { ErrorCode, PlatformUsageMetric } from '@activepieces/shared'
+import { apId, ErrorCode, PlatformUsageMetric, TableV2RecordEventSourceType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { distributedStore } from '../../../../src/app/database/redis-connections'
@@ -45,6 +45,7 @@ describe('Tables v2 record limit (Cloud)', () => {
             tableExternalId,
             records: Array.from({ length: count }, () => ({ fields: {} })),
             typecast: false,
+            source: { type: TableV2RecordEventSourceType.USER, userId: apId() },
             log: app!.log,
         })
         await insert({ tableExternalId: leads.externalId, count: 20 })
