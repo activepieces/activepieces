@@ -71,7 +71,7 @@ function context({ serviceSetUp = true }: { serviceSetUp?: boolean } = {}): Para
                 calls.resolvedKeys.push(input)
                 return { provider: input.provider, providerConfigId: input.providerConfigId ?? 'step-key', auth: { apiKey: 'k' }, config: {} }
             },
-            resolveWebSearchTool: async ({ provider }: { provider: string }) => (serviceSetUp ? { provider, config: { baseUrl: 'https://searx.example' } } : null),
+            resolveAiToolService: async ({ provider }: { provider: string }) => (serviceSetUp ? { provider, config: { baseUrl: 'https://searx.example' } } : null),
         },
         log: { info: () => undefined, warn: () => undefined, error: () => undefined },
     } as unknown as Parameters<typeof executeAiJob.execute>[0]

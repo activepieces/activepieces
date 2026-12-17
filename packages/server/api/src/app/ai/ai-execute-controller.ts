@@ -1,5 +1,5 @@
 import { ActivepiecesError, AiCallContext, AIProviderName, ApId, apId, ErrorCode, isNil, spreadIfDefined } from '@activepieces/core-utils'
-import { AiStepAction, AiStepFile, AiStepSchema, AiStepWebSearch, ExecuteAiJobData, LATEST_JOB_DATA_SCHEMA_VERSION, maxSocketHttpBufferSizeBytes, PrincipalType, WorkerJobType } from '@activepieces/shared'
+import { AiStepAction, AiStepFile, AiStepSchema, AiStepWebSearch, AiToolProvider, ExecuteAiJobData, LATEST_JOB_DATA_SCHEMA_VERSION, maxSocketHttpBufferSizeBytes, PrincipalType, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -12,7 +12,7 @@ import { aiExecution } from './ai-execution'
 import { aiModelCandidates } from './ai-model-candidates'
 import { aiModelResolution } from './ai-model-resolution'
 import { aiProviderService } from './ai-provider-service'
-import { aiToolSources } from './ai-tool-sources'
+import { aiToolSources, IMAGE_SOURCE } from './ai-tool-sources'
 import { aiCallContext } from './usage/ai-call-context'
 
 export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
@@ -69,11 +69,17 @@ async function pickModel({ body, platformId, projectId, log }: {
     projectId: string
     log: FastifyBaseLogger
 }): Promise<PickedModel> {
+    if (body.action === AiStepAction.GENERATE_IMAGE && !isNil(body.imageSource)) {
+        const image = await aiToolSources(log).forStepImage({ platformId, projectId, imageSource: body.imageSource, modelId: body.modelId })
+        return image.kind === 'fal'
+            ? { kind: 'fal', modelId: image.modelId }
+            : { kind: 'key', provider: image.provider, providerConfigId: image.providerConfigId, modelId: image.modelId, ...spreadIfDefined('adminChosenImageModelId', image.adminChosen === true ? image.modelId : undefined) }
+    }
     if (!isNil(body.modelTierId)) {
         if (body.action === AiStepAction.GENERATE_IMAGE) {
             throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Image steps pick a specific model, not a tier' } })
         }
-        return aiModelCandidates(log).firstCandidate({ platformId, tierId: body.modelTierId, scope: { type: 'project', projectId } })
+        return { kind: 'key', ...await aiModelCandidates(log).firstCandidate({ platformId, tierId: body.modelTierId, scope: { type: 'project', projectId } }) }
     }
     if (isNil(body.provider) || isNil(body.modelId)) {
         throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Pick a tier or a provider and model' } })
@@ -90,7 +96,7 @@ async function pickModel({ body, platformId, projectId, log }: {
             ...spreadIfDefined('configId', body.providerConfigId),
         })
     }
-    return { provider: body.provider, providerConfigId: body.providerConfigId, modelId }
+    return { kind: 'key', provider: body.provider, providerConfigId: body.providerConfigId, modelId }
 }
 
 async function stepWebSearch({ webSearch, platformId, projectId, log }: {
@@ -124,6 +130,7 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
     webserverId?: string
     callContext: AiCallContext
 }): ExecuteAiJobData {
+    const keyModel = model.kind === 'key' ? model : undefined
     const shared = {
         schemaVersion: LATEST_JOB_DATA_SCHEMA_VERSION,
         jobType: WorkerJobType.EXECUTE_AI,
@@ -134,11 +141,10 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
         flowRunId: body.flowRunId,
         waitpointId: body.waitpointId,
         webserverId,
-        provider: model.provider,
         modelId: model.modelId,
         modelTierId: body.modelTierId,
         prompt: body.prompt,
-        providerConfigId: model.providerConfigId,
+        providerConfigId: keyModel?.providerConfigId,
         maxOutputTokens: body.maxOutputTokens,
         temperature: body.temperature,
         webSearch,
@@ -147,12 +153,13 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
 
     switch (body.action) {
         case AiStepAction.ASK_AI:
-            return { ...shared, action: AiStepAction.ASK_AI, conversation: body.conversation }
+            return { ...shared, provider: textProviderOf(model), action: AiStepAction.ASK_AI, conversation: body.conversation }
         case AiStepAction.SUMMARIZE_TEXT:
-            return { ...shared, action: AiStepAction.SUMMARIZE_TEXT, text: body.text }
+            return { ...shared, provider: textProviderOf(model), action: AiStepAction.SUMMARIZE_TEXT, text: body.text }
         case AiStepAction.CLASSIFY_TEXT:
             return {
                 ...shared,
+                provider: textProviderOf(model),
                 action: AiStepAction.CLASSIFY_TEXT,
                 text: body.text,
                 categories: body.categories,
@@ -160,6 +167,7 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
         case AiStepAction.EXTRACT_STRUCTURED_DATA:
             return {
                 ...shared,
+                provider: textProviderOf(model),
                 action: AiStepAction.EXTRACT_STRUCTURED_DATA,
                 text: body.text,
                 files: body.files,
@@ -168,11 +176,19 @@ function aiJobFor({ body, model, webSearch, requestId, projectId, platformId, we
         case AiStepAction.GENERATE_IMAGE:
             return {
                 ...shared,
+                ...(model.kind === 'fal' ? { imageService: { provider: AiToolProvider.FAL } } : { provider: model.provider, ...spreadIfDefined('adminChosenImageModelId', model.adminChosenImageModelId) }),
                 action: AiStepAction.GENERATE_IMAGE,
                 files: body.files,
                 advancedOptions: body.advancedOptions,
             }
     }
+}
+
+function textProviderOf(model: PickedModel): AIProviderName {
+    if (model.kind !== 'key') {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'Only image steps can run on fal.ai' } })
+    }
+    return model.provider
 }
 
 const RUN_PRINCIPALS = [PrincipalType.ENGINE] as const
@@ -196,13 +212,12 @@ const ExecuteAiRequest = z.object({
     maxOutputTokens: z.number().optional(),
     temperature: z.number().optional(),
     webSearch: AiStepWebSearch.optional(),
+    imageSource: z.enum([IMAGE_SOURCE.DEFAULT, IMAGE_SOURCE.FAL]).optional(),
 })
 
-type PickedModel = {
-    provider: AIProviderName
-    providerConfigId?: string
-    modelId: string
-}
+type PickedModel =
+    | { kind: 'key', provider: AIProviderName, providerConfigId?: string, modelId: string, adminChosenImageModelId?: string }
+    | { kind: 'fal', modelId: string }
 
 const ExecuteAiResponse = z.object({
     requestId: z.string(),

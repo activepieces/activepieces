@@ -217,8 +217,8 @@ export function createImageTools({ generate, billedAtCost, readImage, conversati
 export function falImageGenerator({ apiKey }: { apiKey: string }): ImageGenerator {
     return async ({ prompt, style, aspectRatio, signal }) => {
         const modelId = FAL_MODEL_BY_STYLE[style]
-        const image = await generateImageWithFal({ modelId, imageSize: FAL_IMAGE_SIZE_BY_ASPECT[aspectRatio], prompt, apiKey, signal })
-        return { ...image, model: modelId }
+        const { bytes, mediaType } = await aiToolServices.generateImage({ tool: { provider: 'fal', apiKey }, modelId, prompt, imageSize: FAL_IMAGE_SIZE_BY_ASPECT[aspectRatio], timeoutMs: IMAGE_TIMEOUT_MS, signal })
+        return { bytes, mediaType, extension: extensionOf(mediaType), model: modelId }
     }
 }
 
@@ -359,43 +359,6 @@ async function scrapeWithApify({ url, apiKey, signal }: { url: string, apiKey: s
     }
 }
 
-async function generateImageWithFal({ modelId, imageSize, prompt, apiKey, signal }: {
-    modelId: string
-    imageSize: string
-    prompt: string
-    apiKey: string
-    signal: AbortSignal
-}): Promise<GeneratedImage> {
-    const response = await safeHttp.axios.post(`https://fal.run/${modelId}`, {
-        prompt,
-        image_size: imageSize,
-        num_images: 1,
-    }, {
-        signal,
-        timeout: IMAGE_TIMEOUT_MS,
-        headers: { Authorization: `Key ${apiKey}`, 'Content-Type': 'application/json' },
-    })
-    const body = isObject(response.data) ? response.data : {}
-    const images = Array.isArray(body['images']) ? body['images'] : []
-    const first = isObject(images[0]) ? images[0] : {}
-    const imageUrl = typeof first['url'] === 'string' ? first['url'] : ''
-    if (!imageUrl) {
-        throw new Error('The image provider returned no image.')
-    }
-    const mediaType = typeof first['content_type'] === 'string' ? first['content_type'] : 'image/png'
-    const download = await safeHttp.axios.get<ArrayBuffer>(imageUrl, {
-        signal,
-        timeout: IMAGE_TIMEOUT_MS,
-        responseType: 'arraybuffer',
-        maxContentLength: 20 * 1024 * 1024,
-        maxBodyLength: 20 * 1024 * 1024,
-    })
-    return {
-        bytes: Buffer.from(download.data),
-        mediaType,
-        extension: extensionOf(mediaType),
-    }
-}
 
 type ImageRequest = { prompt: string, style: ImageStyle, aspectRatio: ImageAspect, inputImages: ResolvedAiFile[], signal: AbortSignal }
 type ImageReader = (fileId: string) => Promise<ResolvedAiFile>
