@@ -8,8 +8,19 @@ export const test = base.extend<{ webSearchCapability: WebSearchCapability }>({
     const searxngUrl = process.env.E2E_SEARXNG_URL;
     expect(searxngUrl, 'Set E2E_SEARXNG_URL to a SearXNG the app may reach, such as the fake in benchmark/docker-compose.searxng.yml').toBeTruthy();
     expect(await readWebSearchRows({ request, session }), 'The platform already has Web Search rows; the spec needs none so it can remove what it saves').toEqual([]);
+    const litellmUrl = process.env.E2E_LITELLM_URL;
+    expect(litellmUrl, 'Set E2E_LITELLM_URL to a LiteLLM the app may reach: the Defaults section shows only once the platform has an AI key').toBeTruthy();
+    const key = await e2eApi.callApi<{ id: string }>({
+      request,
+      session,
+      method: 'POST',
+      path: '/api/v1/ai-providers',
+      data: { displayName: e2eApi.uniqueName('defaults key'), provider: 'litellm', config: { apiKeyHeader: 'Authorization', baseUrl: `${litellmUrl}/big/v1`, models: [] }, auth: { apiKey: 'sk-e2e' } },
+    });
 
     await use({ searxngUrl: searxngUrl ?? '', read: () => readWebSearch({ request, session }) });
+
+    await e2eApi.deleteAiProvider({ request, session, providerId: key.id });
 
     for (const saved of await readWebSearchRows({ request, session })) {
       await e2eApi.callApiStatus({ request, session, method: 'DELETE', path: `${AI_TOOLS_PATH}/${saved.id}` });
