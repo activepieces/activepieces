@@ -1,10 +1,9 @@
 import { isNil } from '@activepieces/core-utils';
 import { ApFlagId } from '@activepieces/shared';
-import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { BookOpen, Sparkles } from 'lucide-react';
+import { BookOpen, Megaphone } from 'lucide-react';
 import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 
 import { Dot } from '@/components/custom/dot';
 import { Shortcut } from '@/components/custom/shortcut';
@@ -12,6 +11,7 @@ import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import {
   Breadcrumb,
   BreadcrumbItem,
+  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -22,7 +22,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { PendingGate } from '@/features/chat/lib/chat-api';
 import { useConversationTitle } from '@/features/chat/lib/use-conversation-title';
 import {
   ApProjectDisplay,
@@ -32,7 +31,10 @@ import {
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
-import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
+import {
+  useChatWaiting,
+  useWaitingGateId,
+} from '@/features/workspace/lib/use-chat-waiting';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { safeStorage } from '@/lib/safe-storage';
 import { RouteHandle } from '@/lib/shell-handle';
@@ -51,7 +53,7 @@ export function ShellHeader({ handle }: { handle: RouteHandle }) {
             <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
             <HeaderLink
               href={CHANGELOG_URL}
-              icon={<Sparkles />}
+              icon={<Megaphone />}
               label={t("What's new")}
             />
           </>
@@ -66,21 +68,30 @@ function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
   const { projectId } = useParams();
   const page = handle.crumb?.() ?? null;
   if (handle.shell === 'platform') {
-    return <Crumbs root={t('Platform Admin')} page={page} />;
+    return (
+      <Crumbs root={t('Platform Admin')} rootHref="/platform" page={page} />
+    );
   }
   if (isNil(projectId)) return <Crumbs page={page} />;
   return (
     <Suspense fallback={null}>
-      <ProjectCrumbs page={page} />
+      <ProjectCrumbs projectId={projectId} page={page} />
     </Suspense>
   );
 }
 
-function ProjectCrumbs({ page }: { page: string | null }) {
+function ProjectCrumbs({
+  projectId,
+  page,
+}: {
+  projectId: string;
+  page: string | null;
+}) {
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   return (
     <Crumbs
       page={page}
+      rootHref={`/projects/${projectId}`}
       root={
         project && (
           <ApProjectDisplay
@@ -96,14 +107,30 @@ function ProjectCrumbs({ page }: { page: string | null }) {
   );
 }
 
-function Crumbs({ root, page }: { root?: ReactNode; page: string | null }) {
+function Crumbs({
+  root,
+  rootHref,
+  page,
+}: {
+  root?: ReactNode;
+  rootHref?: string;
+  page: string | null;
+}) {
   if (!root && !page) return null;
   return (
     <Breadcrumb className="min-w-0 [view-transition-name:ap-header-crumbs]">
       <BreadcrumbList className="flex-nowrap">
         {root && (
           <>
-            <BreadcrumbItem className="min-w-0">{root}</BreadcrumbItem>
+            <BreadcrumbItem className="min-w-0">
+              {rootHref ? (
+                <BreadcrumbLink asChild className="min-w-0">
+                  <Link to={rootHref}>{root}</Link>
+                </BreadcrumbLink>
+              ) : (
+                root
+              )}
+            </BreadcrumbItem>
             {page && <BreadcrumbSeparator>/</BreadcrumbSeparator>}
           </>
         )}
@@ -146,7 +173,7 @@ function HeaderLink({
             aria-label={label}
           >
             {icon}
-            <span ref={labelRef} className="@max-[52rem]/header:hidden">
+            <span ref={labelRef} className="@max-[36rem]/header:hidden">
               {label}
             </span>
           </a>
@@ -159,12 +186,22 @@ function HeaderLink({
 
 function AskAiButton() {
   const open = useChatPanel((s) => s.open);
+  const conversationId = useChatPanel((s) => s.conversationId);
   const waiting = useChatWaiting() && !open;
-  const glowKey = useGlowKey();
-  const glowed = safeStorage.read({ area: 'session', key: GLOWED_KEY });
+  const gateId = useWaitingGateId(waiting);
+  const glowKey = gateId && `${conversationId}:${gateId}`;
+  const glowed =
+    !glowKey ||
+    safeStorage.read({ area: 'session', key: GLOWED_KEY }) === glowKey;
+  const [tipOpen, setTipOpen] = useState(false);
+  const hovered = useRef(false);
   useTabTitleMark(waiting);
   return (
-    <Tooltip delayDuration={TOOLTIP_DELAY_MS}>
+    <Tooltip
+      delayDuration={TOOLTIP_DELAY_MS}
+      open={tipOpen}
+      onOpenChange={(next) => setTipOpen(next && hovered.current)}
+    >
       <TooltipTrigger asChild>
         <Button
           variant="outline"
@@ -175,11 +212,18 @@ function AskAiButton() {
             waiting ? t('Ask AI, your chat is waiting for you') : undefined
           }
           aria-keyshortcuts="Meta+J Control+J"
-          data-waiting={
-            waiting ? (glowed === glowKey ? 'seen' : 'new') : undefined
-          }
+          data-waiting={waiting ? (glowed ? 'seen' : 'new') : undefined}
+          onPointerEnter={() => {
+            hovered.current = true;
+          }}
+          onPointerLeave={() => {
+            hovered.current = false;
+          }}
+          onKeyUp={(event) => {
+            if (event.key === 'Tab') setTipOpen(true);
+          }}
           onAnimationEnd={(event) => {
-            if (event.animationName !== 'ask-ai-glow') return;
+            if (event.animationName !== 'ask-ai-glow' || !glowKey) return;
             safeStorage.write({
               area: 'session',
               key: GLOWED_KEY,
@@ -189,12 +233,20 @@ function AskAiButton() {
           onClick={() => useChatPanel.getState().setOpen(!open)}
           className="ask-ai ml-1 font-medium"
         >
-          <ChatSparkIcon
-            strokeWidth={1.75}
-            sparkClassName="fill-accent-9 stroke-accent-9"
-          />
+          <span className="relative flex">
+            <ChatSparkIcon
+              strokeWidth={1.75}
+              spark={!waiting}
+              sparkClassName="fill-accent-9 stroke-accent-9"
+            />
+            {waiting && (
+              <Dot
+                aria-hidden
+                className="absolute top-0 left-2.25 bg-accent-9"
+              />
+            )}
+          </span>
           {t('Ask AI')}
-          {waiting && <Dot aria-hidden className="bg-accent-9" />}
         </Button>
       </TooltipTrigger>
       <TooltipContent
@@ -214,15 +266,6 @@ function AskAiButton() {
       </TooltipContent>
     </Tooltip>
   );
-}
-
-function useGlowKey(): string {
-  const conversationId = useChatPanel((s) => s.conversationId);
-  const gate = useQueryClient().getQueryData<PendingGate | null>([
-    'chat-pending-gate',
-    conversationId,
-  ]);
-  return `${conversationId ?? ''}:${gate?.gateId ?? ''}`;
 }
 
 function WaitingTip() {

@@ -287,7 +287,7 @@ export const projectRoutes = [
   },
   {
     path: '/mcp-server/:tab?',
-    handle: { ...shellHandles.project, crumb: () => t('MCP Server') },
+    handle: { ...shellHandles.project, crumb: () => t('MCP') },
     element: (
       <McpReachGuard>
         <PageTitle title="MCP Server">

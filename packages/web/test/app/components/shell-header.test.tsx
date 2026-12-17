@@ -2,13 +2,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShellHeader } from '@/app/components/shell-header';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { RouteHandle, shellHandles } from '@/lib/shell-handle';
 
-const state = vi.hoisted(() => ({ waiting: false }));
+const state = vi.hoisted(() => ({
+  waiting: false,
+  gateId: 'gate-1' as string | null,
+}));
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/hooks/flags-hooks', () => ({
@@ -19,6 +22,7 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
 }));
 vi.mock('@/features/workspace/lib/use-chat-waiting', () => ({
   useChatWaiting: () => state.waiting,
+  useWaitingGateId: () => state.gateId,
 }));
 vi.mock('@/features/chat/lib/use-conversation-title', () => ({
   useConversationTitle: () => ({ title: null, loading: false }),
@@ -41,11 +45,23 @@ const account: RouteHandle = {
 };
 
 describe('ShellHeader', () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
   beforeEach(() => {
     state.waiting = false;
+    state.gateId = 'gate-1';
     document.title = 'Runs | Activepieces';
     sessionStorage.clear();
-    useChatPanel.setState({ open: false });
+    useChatPanel.setState({ open: false, conversationId: 'conv-1' });
   });
 
   it.each([
@@ -101,6 +117,28 @@ describe('ShellHeader', () => {
     expect(askAi.dataset.waiting).toBe('new');
   });
 
+  it('keeps the tooltip shut when focus comes back on its own', () => {
+    renderAt('/projects/p1/runs', runs);
+    const askAi = screen.getByRole('button', { name: 'Ask AI' });
+
+    act(() => askAi.focus());
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    fireEvent.keyUp(askAi, { key: 'Tab' });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+  });
+
+  it('waits for the gate id before it can mark a glow as played', () => {
+    state.waiting = true;
+    state.gateId = null;
+    const { rerender } = renderAt('/projects/p1/runs', runs);
+    expect(screen.getByRole('button').dataset.waiting).toBe('seen');
+
+    state.gateId = 'gate-1';
+    rerender(header('/projects/p1/runs', runs));
+    expect(screen.getByRole('button').dataset.waiting).toBe('new');
+  });
+
   it('glows once per gate, even after the header remounts', () => {
     state.waiting = true;
     const { unmount } = renderAt('/projects/p1/runs', runs);
@@ -119,8 +157,12 @@ describe('ShellHeader', () => {
 });
 
 function renderAt(path: string, handle: RouteHandle) {
-  return render(
-    <QueryClientProvider client={new QueryClient()}>
+  return render(header(path, handle));
+}
+
+function header(path: string, handle: RouteHandle) {
+  return (
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route
@@ -130,6 +172,8 @@ function renderAt(path: string, handle: RouteHandle) {
           <Route path="*" element={<ShellHeader handle={handle} />} />
         </Routes>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
 }
+
+const queryClient = new QueryClient();
