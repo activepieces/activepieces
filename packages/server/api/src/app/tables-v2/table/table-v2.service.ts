@@ -56,8 +56,13 @@ export const tableV2Service = {
     },
 
     async delete({ projectId, externalId }: DeleteParams): Promise<void> {
-        const table = await tableV2Service.getOneByExternalIdOrThrow({ projectId, externalId })
-        await tableRepo().delete({ id: table.id, projectId })
+        const { error } = await tryCatch(() => transaction(async (manager) => {
+            const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId, manager })
+            await tableRepo(manager).delete({ id: table.id, projectId })
+        }))
+        if (error !== null) {
+            throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Table with this external id already exists in this project.' })
+        }
     },
 }
 
