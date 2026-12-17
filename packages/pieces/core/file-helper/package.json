@@ -6,10 +6,9 @@
   "dependencies": {
     "@activepieces/pieces-common": "workspace:*",
     "@activepieces/pieces-framework": "workspace:*",
-    "@file-type/cfbf": "0.2.2",
     "@zip.js/zip.js": "^2.8.15",
-    "file-type": "22.3.0",
     "mime-types": "2.1.35",
+    "wasmagic": "1.0.12",
     "@activepieces/core-piece-types": "workspace:*",
     "@activepieces/core-utils": "workspace:*"
   },

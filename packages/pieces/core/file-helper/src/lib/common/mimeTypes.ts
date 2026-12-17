@@ -55,3 +55,19 @@ export const predefinedMimeTypes = [
     { label: 'JSON-LD', value: 'application/ld+json' },
     { label: 'XML', value: 'application/xml' },
 ]
+
+// Other names for a predefinedMimeTypes value, such as those wasmagic (libmagic) reports; re-check when upgrading wasmagic.
+export const mimeTypeAliases: Record<string, string> = {
+    'application/vnd.ms-opentype': 'font/otf',
+    'application/x-gtar': 'application/x-tar',
+    'application/x-gzip': 'application/gzip',
+    'application/x-ustar': 'application/x-tar',
+    'application/x-zip': 'application/zip',
+    'audio/x-wav': 'audio/wav',
+    'image/vnd.microsoft.icon': 'image/x-icon',
+    'image/x-ms-bmp': 'image/bmp',
+    'text/javascript': 'application/javascript',
+    'text/rtf': 'application/rtf',
+    'text/xml': 'application/xml',
+    'video/x-m4v': 'video/mp4',
+}

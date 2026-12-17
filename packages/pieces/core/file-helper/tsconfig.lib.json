@@ -4,10 +4,7 @@
     "module": "commonjs",
     "rootDir": ".",
     "baseUrl": ".",
-    "paths": {
-      "file-type": ["node_modules/file-type/source/index.d.ts"],
-      "@file-type/cfbf": ["node_modules/@file-type/cfbf/lib/index.d.ts"]
-    },
+    "paths": {},
     "outDir": "./dist",
     "declaration": true,
     "declarationMap": true,
