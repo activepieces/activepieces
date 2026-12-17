@@ -133,7 +133,7 @@ function ToolSourceRow({
             id={id}
             size="sm"
             className={cn(
-              'w-full bg-gray-1 text-xs',
+              'w-full bg-gray-1 text-xs *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate',
               choice !== DEFAULT_TOOL_CHOICE &&
                 'border-accent-7 text-accent-11',
             )}
