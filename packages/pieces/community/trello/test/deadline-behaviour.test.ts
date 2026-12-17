@@ -341,13 +341,13 @@ describe('Trello Card Deadline behaviour', () => {
     expect(memory.data.has('lastPoll')).toBe(false);
   });
 
-  it('keeps the legacy cutoff until it passes, so a reported card that was away does not re-fire', async () => {
+  it('uses the legacy cutoff only on the first poll after an upgrade, so a sooner card added later still fires', async () => {
     const memory = memoryStore();
     addCard({ id: 'sent', due: at(30 * MIN) });
-    findCard({ id: 'sent' }).closed = true;
     await memory.store.put('lastPoll', clock + 30 * MIN);
     expect(ids(await trigger.run(hookContext({ store: memory.store })))).toEqual([]);
-    findCard({ id: 'sent' }).closed = false;
+    addCard({ id: 'sooner', due: at(10 * MIN) });
+    expect(ids(await trigger.run(hookContext({ store: memory.store })))).toEqual(['sooner']);
     expect(ids(await trigger.run(hookContext({ store: memory.store })))).toEqual([]);
   });
 

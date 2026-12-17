@@ -162,8 +162,7 @@ export const deadlineTrigger = createTrigger({
             }
             fired.push(card);
         }
-        const keepCutoff = legacyCutoff !== undefined && legacyCutoff > now;
-        const nextState: DeadlineState = keepCutoff ? { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }), legacyCutoff } : { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }) };
+        const nextState: DeadlineState = { propsKey, seen: pruneSeen({ seen: nextSeen, cards, now }) };
         await context.store.put<DeadlineState>(STATE_KEY, nextState);
         if (!stored && legacyCutoff !== undefined) {
             await context.store.delete(LEGACY_KEY);
