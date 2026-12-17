@@ -17,6 +17,7 @@ import { authenticationSession } from '@/lib/authentication-session';
 import { DynamicPropertiesErrorBoundary } from './dynamic-piece-properties-error-boundary';
 import { DynamicPropertiesContext } from './dynamic-properties-context';
 import { GenericPropertiesForm } from './generic-properties-form';
+import { VersionChangeNote } from './version-change-note';
 
 const removeOptionsFromDropdownPropertiesSchema = (
   schema: PiecePropertyMap,
@@ -159,7 +160,7 @@ const DynamicPropertiesImplementation = React.memo(
                 props: response.options,
                 input: lastKnownValue.current ?? {},
                 propertySettings: props.propertySettings ?? {},
-                checkedKinds: [ValueKind.LIST, ValueKind.OBJECT],
+                onlyCheckKinds: [ValueKind.LIST, ValueKind.OBJECT],
               }),
               propertySettings: props.propertySettings ?? {},
             });
@@ -214,6 +215,12 @@ const DynamicPropertiesImplementation = React.memo(
             }}
           ></GenericPropertiesForm>
         )}
+        <VersionChangeNote
+          inputName={prependPrefixToPropertyName({
+            propertyName: props.propertyName,
+            prefix: propertyPrefix,
+          })}
+        />
       </>
     );
   },

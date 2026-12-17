@@ -9,7 +9,7 @@ import {
   PropertyExecutionType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { AlertTriangle, Calendar, File } from 'lucide-react';
+import { Calendar, File } from 'lucide-react';
 import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { ControllerRenderProps, useFormContext } from 'react-hook-form';
@@ -27,12 +27,10 @@ import {
 import { formUtils } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
-import { useOptionalBuilderStateContext } from '../builder-hooks';
-import { changeVersionUtils } from '../step-settings/update-piece-version-dialog/update-piece-version-utils';
-
 import { ArrayPiecePropertyInInlineItemMode } from './array-property-in-inline-item-mode';
 import { DynamicValueToggleButton } from './dynamic-value-toggle-button';
 import { FormFieldMentionInput } from './text-input-with-mentions';
+import { VersionChangeNote } from './version-change-note';
 
 function AutoFormFieldWrapper({
   placeBeforeLabelText = false,
@@ -52,13 +50,6 @@ function AutoFormFieldWrapper({
   const isArrayProperty =
     !isPieceAuthProperty(property) && property.type === PropertyType.ARRAY;
   const isAuthProperty = isForConnectionSelect || Array.isArray(property);
-  const versionChangeIssue = useOptionalBuilderStateContext((state) =>
-    state.versionChangeMarks?.stepName === state.selectedStep
-      ? state.versionChangeMarks.issues.find(
-          (issue) => `settings.input.${issue.propertyName}` === inputName,
-        )
-      : undefined,
-  );
   return (
     <AutoFormFielWrapperErrorBoundary
       field={field}
@@ -121,14 +112,7 @@ function AutoFormFieldWrapper({
           property.description && (
             <ReadMoreDescription text={property.description} />
           )}
-        {versionChangeIssue && (
-          <p className="flex items-start gap-1.5 text-xs text-warning-11 break-words">
-            <AlertTriangle className="size-3.5 shrink-0 mt-px" />
-            {changeVersionUtils.getVersionChangeIssueMessage(
-              versionChangeIssue,
-            )}
-          </p>
-        )}
+        <VersionChangeNote inputName={inputName} />
       </FormItem>
     </AutoFormFielWrapperErrorBoundary>
   );
