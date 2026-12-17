@@ -39,6 +39,7 @@ export const UpgradeReportItem = z.object({
     reviewReason: z.enum(UpgradeReviewReason).optional(),
     runnableFrom: z.string().optional(),
     migrations: ReleaseMigrations.optional(),
+    backupSuggested: z.boolean().optional(),
     findings: z.array(UpgradeFinding),
 })
 

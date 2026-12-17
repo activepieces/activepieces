@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { BreakingChangeImpact, BuiltInUpgradeCheckId, ReleaseFeedEntry, ReleaseKind, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
+import { BuiltInUpgradeCheckId, ReleaseFeedEntry, ReleaseKind, UpgradeFindingLevel, UpgradeReportItem, UpgradeReportItemStatus } from '@activepieces/shared'
 import { BuiltInUpgradeCheckParams } from '../built-in-checks'
 
 async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgradeCheckParams): Promise<UpgradeReportItem[]> {
@@ -59,12 +59,11 @@ function itemFor({ entry, runningTag, countedInFull }: { entry: ReleaseFeedEntry
     }
     return {
         ...base,
-        impact: BreakingChangeImpact.FLOWS_MAY_FAIL,
+        backupSuggested: true,
         status: UpgradeReportItemStatus.AFFECTED,
         findings: breaking.map((name) => ({
             noteId: base.noteId,
             checkId: BuiltInUpgradeCheckId.MIGRATIONS,
-            impact: BreakingChangeImpact.FLOWS_MAY_FAIL,
             level: UpgradeFindingLevel.AFFECTED,
             subject: {},
             detail: `Migration ${name} cannot be rolled back, so going back to ${runningTag} after it runs needs a database backup taken before the upgrade`,

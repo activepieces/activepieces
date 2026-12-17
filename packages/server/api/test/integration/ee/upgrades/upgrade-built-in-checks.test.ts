@@ -61,7 +61,9 @@ describe('Built-in upgrade checks', () => {
             [`built-in/migrations/${tagAt(1)}`, tagAt(1), UpgradeReportItemStatus.PASS, { blocking: 2, background: 1, breaking: [] }],
             [`built-in/migrations/${tagAt(3)}`, tagAt(3), UpgradeReportItemStatus.AFFECTED, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
         ])
-        expect(migrations[1].impact).toBe(BreakingChangeImpact.FLOWS_MAY_FAIL)
+        expect(migrations[0]).not.toHaveProperty('backupSuggested')
+        expect(migrations[1]).toMatchObject({ backupSuggested: true })
+        expect(migrations[1]).not.toHaveProperty('impact')
         expect(migrations[1].findings.map((finding) => [finding.checkId, finding.detail])).toEqual([
             ['built-in/migrations', `Migration DropLegacyColumn1790000000000 cannot be rolled back, so going back to ${running} after it runs needs a database backup taken before the upgrade`],
         ])
