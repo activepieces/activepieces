@@ -1,10 +1,19 @@
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
     BreakingChangeImpact,
+    FlowAction,
+    FlowActionType,
+    FlowOperationStatus,
+    FlowStatus,
+    FlowTrigger,
+    FlowTriggerType,
+    FlowVersionState,
     ReleaseFeedEntry,
     ReleaseFeedStatus,
     ReleaseKind,
     ReleaseMigrations,
+    ReleasePieceMigration,
+    UpgradeNoteStatus,
     UpgradeReport,
     UpgradeReportItemStatus,
 } from '@activepieces/shared'
@@ -12,7 +21,10 @@ import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { pieceUpgradeRegister } from '../../../../src/app/flows/flow-version/piece-upgrade-register'
 import { statementTimeoutCheck } from '../../../../src/app/upgrades/built-in/statement-timeout-check'
+import { flowVersionWalker } from '../../../../src/app/upgrades/checks/flow-version-walker'
+import { createMockFlow, createMockFlowVersion, createMockPieceMetadata } from '../../../helpers/mocks'
 import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -141,6 +153,138 @@ describe('Built-in upgrade checks', () => {
         }
     })
 
+    it('lists the steps a release in (running, target] moves to another piece version, grouped by piece, and blocks on a target missing from the catalogue', async () => {
+        const ctx = await createTestContext(app!)
+        await databaseConnection().getRepository('piece_metadata').save([
+            createMockPieceMetadata({ name: DRIVE, version: '0.7.9', displayName: 'Google Drive' }),
+            createMockPieceMetadata({ name: DRIVE, version: '0.7.10', displayName: 'Google Drive' }),
+            createMockPieceMetadata({ name: JIRA, version: '1.1.0', displayName: 'Jira Cloud' }),
+        ])
+        const both = await saveFlow({ projectId: ctx.project.id, name: 'Invoices', published: pieceTrigger({ piece: DRIVE, version: '0.7.9', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }), draft: pieceTrigger({ piece: DRIVE, version: '0.7.9', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }) })
+        const draftOnly = await saveFlow({ projectId: ctx.project.id, name: 'Tickets', draft: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: JIRA, version: '1.1.0', next: pieceAction({ name: 'step_2', piece: DRIVE, version: '0.7.10' }) }) }) })
+        await saveFlow({ projectId: ctx.project.id, name: 'Being deleted', operationStatus: FlowOperationStatus.DELETING, draft: pieceTrigger({ piece: DRIVE, version: '0.7.9' }) })
+        feed.entries = [
+            entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '>=0.7.0 <0.7.10', to: '0.7.10' }] }),
+            entry({ tag: tagAt(2), pieceMigrations: [{ piece: JIRA, from: '1.1.0', to: '1.2.0' }] }),
+        ]
+
+        const first = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+        expect(first).toMatchObject({ status: UpgradeReportItemStatus.AFFECTED, impact: BreakingChangeImpact.BEHAVIOR_CHANGES, release: tagAt(1), title: 'Piece migrations: 2 steps move to newer piece versions' })
+        expect(first?.pieceMoves).toEqual({ stepCount: 2, flowCount: 1, groups: [{
+            piece: DRIVE,
+            pieceDisplayName: 'Google Drive',
+            from: '0.7.9',
+            to: '0.7.10',
+            release: tagAt(1),
+            targetInCatalogue: true,
+            stepCount: 2,
+            flowCount: 1,
+            steps: [
+                { flowId: both, flowName: 'Invoices', projectId: ctx.project.id, stepName: 'step_1', stepDisplayName: 'step_1 step', states: ['published', 'draft'] },
+                { flowId: both, flowName: 'Invoices', projectId: ctx.project.id, stepName: 'trigger', stepDisplayName: 'trigger step', states: ['published', 'draft'] },
+            ],
+        }] })
+        expect(first?.findings.map((finding) => [finding.impact, finding.subject, finding.detail])).toEqual([
+            [BreakingChangeImpact.BEHAVIOR_CHANGES, { pieceName: DRIVE }, '2 steps in 1 flow move from Google Drive 0.7.9 to 0.7.10'],
+        ])
+
+        const blocked = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(2) }) })
+        expect(blocked).toMatchObject({ status: UpgradeReportItemStatus.AFFECTED, impact: BreakingChangeImpact.BLOCKS_UPGRADE, release: tagAt(2), title: 'Piece migrations: 3 steps move to newer piece versions' })
+        expect(blocked?.pieceMoves).toMatchObject({ stepCount: 3, flowCount: 2 })
+        expect(blocked?.pieceMoves?.groups.map((group) => [group.piece, group.from, group.to, group.release, group.targetInCatalogue, group.stepCount, group.flowCount])).toEqual([
+            [JIRA, '1.1.0', '1.2.0', tagAt(2), false, 1, 1],
+            [DRIVE, '0.7.9', '0.7.10', tagAt(1), true, 2, 1],
+        ])
+        expect(blocked?.pieceMoves?.groups[0].steps).toEqual([{ flowId: draftOnly, flowName: 'Tickets', projectId: ctx.project.id, stepName: 'step_1', stepDisplayName: 'step_1 step', states: ['draft'] }])
+        expect(blocked?.findings[0]).toMatchObject({ impact: BreakingChangeImpact.BLOCKS_UPGRADE, detail: '1 step in 1 flow move from Jira Cloud 1.1.0 to 1.2.0, which is not in this instance\'s piece catalogue, so run piece sync before upgrading' })
+    })
+
+    it('marks the piece migrations item done, keeps it through a re-check, and reopens it when another piece move matches', async () => {
+        const ctx = await createTestContext(app!)
+        await saveFlow({ projectId: ctx.project.id, name: 'Invoices', draft: pieceTrigger({ piece: DRIVE, version: '0.7.9' }) })
+        await saveFlow({ projectId: ctx.project.id, name: 'Tickets', draft: pieceTrigger({ piece: JIRA, version: '1.1.0' }) })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
+        await reportFor({ ctx, target: tagAt(1) })
+
+        const marked = await ctx.post(`/v1/upgrades/notes/${encodeURIComponent('built-in/piece-migrations')}/status`, { status: UpgradeNoteStatus.DONE })
+
+        expect(marked?.statusCode).toBe(StatusCodes.OK)
+        expect(marked?.json()).toMatchObject({ noteId: 'built-in/piece-migrations', status: UpgradeNoteStatus.DONE, matchCountAtChange: 1 })
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus?.status).toBe(UpgradeNoteStatus.DONE)
+
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }, { piece: JIRA, from: '1.1.0', to: '1.2.0' }] })]
+
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus).toBeUndefined()
+    })
+
+    it('passes when the moves in range match no step, and adds no item when no release in range moves a piece', async () => {
+        const ctx = await createTestContext(app!)
+        await saveFlow({ projectId: ctx.project.id, name: 'Invoices', draft: pieceTrigger({ piece: DRIVE, version: '0.7.10' }) })
+        feed.entries = [entry({ tag: tagAt(1) }), entry({ tag: tagAt(2), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
+
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })).toBeUndefined()
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(2) }) })).toMatchObject({ status: UpgradeReportItemStatus.PASS, pieceMoves: { stepCount: 0, flowCount: 0, groups: [] }, findings: [] })
+    })
+
+    it('counts a step once when its published and draft versions start from different versions', async () => {
+        const ctx = await createTestContext(app!)
+        await databaseConnection().getRepository('piece_metadata').save(createMockPieceMetadata({ name: DRIVE, version: '0.7.10', displayName: 'Google Drive' }))
+        const flowId = await saveFlow({
+            projectId: ctx.project.id,
+            name: 'Invoices',
+            published: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.8' }) }),
+            draft: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }),
+        })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '>=0.7.0 <0.7.10', to: '0.7.10' }] })]
+
+        const item = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+
+        expect(item?.title).toBe('Piece migrations: 1 step moves to a newer piece version')
+        expect(item?.pieceMoves).toMatchObject({ stepCount: 1, flowCount: 1 })
+        expect(item?.pieceMoves?.groups.map((group) => [group.from, group.to, group.stepCount, group.steps.map((step) => [step.flowId, step.stepName, step.states])])).toEqual([
+            ['0.7.8', '0.7.10', 1, [[flowId, 'step_1', ['published', 'draft']]]],
+        ])
+    })
+
+    it('reads each step at the version the running release\'s own flow migrations move it to', async () => {
+        const ctx = await createTestContext(app!)
+        vi.spyOn(pieceUpgradeRegister, 'lookup').mockImplementation(async ({ pieceName, pieceVersion }) =>
+            pieceName === DRIVE && pieceVersion === '0.7.5' ? { target: '0.7.9' } : undefined)
+        await databaseConnection().getRepository('piece_metadata').save(createMockPieceMetadata({ name: DRIVE, version: '0.7.10', displayName: 'Google Drive' }))
+        const flow = createMockFlow({ projectId: ctx.project.id, status: FlowStatus.DISABLED })
+        await databaseConnection().getRepository('flow').save(flow)
+        await databaseConnection().getRepository('flow_version').save({
+            ...createMockFlowVersion({ flowId: flow.id, displayName: 'Invoices', state: FlowVersionState.DRAFT, trigger: pieceTrigger({ piece: SLACK, version: '0.9.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.5' }) }) }),
+            schemaVersion: '23',
+        })
+        feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
+
+        const item = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+        vi.restoreAllMocks()
+
+        expect(item?.pieceMoves?.groups.map((group) => [group.from, group.to, group.stepCount])).toEqual([['0.7.9', '0.7.10', 1]])
+    })
+
+    it('scans the flow versions once for every target in a report', async () => {
+        const ctx = await createTestContext(app!)
+        await saveFlow({ projectId: ctx.project.id, name: 'Invoices', draft: pieceTrigger({ piece: JIRA, version: '1.1.0', next: pieceAction({ name: 'step_1', piece: DRIVE, version: '0.7.9' }) }) })
+        feed.entries = [
+            entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] }),
+            entry({ tag: tagAt(2), pieceMigrations: [{ piece: JIRA, from: '1.1.0', to: '1.2.0' }] }),
+        ]
+        const walk = vi.spyOn(flowVersionWalker, 'walk')
+
+        const first = pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })
+        const response = await ctx.get('/v1/upgrades/report', { target: tagAt(2) })
+        const second = pieceMigrationsItem({ report: UpgradeReport.parse(response?.json()) })
+        const walks = walk.mock.calls.length
+        vi.restoreAllMocks()
+
+        expect(walks).toBe(1)
+        expect(first?.pieceMoves?.groups.map((group) => group.piece)).toEqual([DRIVE])
+        expect(second?.pieceMoves?.groups.map((group) => group.piece).sort()).toEqual([DRIVE, JIRA].sort())
+    })
+
     it('marks the feed stale when the last good fetch is older than 24 h, with its age and state', async () => {
         const ctx = await createTestContext(app!)
         feed.fetchedAt = dayjs().subtract(25, 'hour').toISOString()
@@ -185,7 +329,49 @@ function timeoutItem({ report }: { report: UpgradeReport }): UpgradeReport['item
     return report.items.find((item) => item.noteId === 'built-in/statement-timeout')
 }
 
-function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations }): ReleaseFeedEntry {
+function pieceMigrationsItem({ report }: { report: UpgradeReport }): UpgradeReport['items'][number] | undefined {
+    return report.items.find((item) => item.noteId === 'built-in/piece-migrations')
+}
+
+async function saveFlow({ projectId, name, published, draft, operationStatus = FlowOperationStatus.NONE }: { projectId: string, name: string, published?: FlowTrigger, draft?: FlowTrigger, operationStatus?: FlowOperationStatus }): Promise<string> {
+    const flow = createMockFlow({ projectId, status: FlowStatus.DISABLED, operationStatus })
+    await databaseConnection().getRepository('flow').save(flow)
+    if (published !== undefined) {
+        const version = createMockFlowVersion({ flowId: flow.id, displayName: name, trigger: published, state: FlowVersionState.LOCKED, created: dayjs().subtract(1, 'hour').toISOString() })
+        await databaseConnection().getRepository('flow_version').save(version)
+        await databaseConnection().getRepository('flow').update(flow.id, { publishedVersionId: version.id })
+    }
+    if (draft !== undefined) {
+        await databaseConnection().getRepository('flow_version').save(createMockFlowVersion({ flowId: flow.id, displayName: name, trigger: draft, state: FlowVersionState.DRAFT, created: dayjs().toISOString() }))
+    }
+    return flow.id
+}
+
+function pieceTrigger({ piece, version, next }: { piece: string, version: string, next?: FlowAction }): FlowTrigger {
+    return {
+        type: FlowTriggerType.PIECE,
+        name: 'trigger',
+        displayName: 'trigger step',
+        valid: true,
+        lastUpdatedDate: dayjs().toISOString(),
+        settings: { pieceName: piece, pieceVersion: version, triggerName: 'new_item', input: {}, propertySettings: {} },
+        nextAction: next,
+    }
+}
+
+function pieceAction({ name, piece, version, next }: { name: string, piece: string, version: string, next?: FlowAction }): FlowAction {
+    return {
+        type: FlowActionType.PIECE,
+        name,
+        displayName: `${name} step`,
+        valid: true,
+        lastUpdatedDate: dayjs().toISOString(),
+        settings: { pieceName: piece, pieceVersion: version, actionName: 'do_it', input: {}, propertySettings: {} },
+        nextAction: next,
+    }
+}
+
+function entry({ tag, migrations = NO_MIGRATIONS, pieceMigrations = [] }: { tag: string, migrations?: ReleaseMigrations, pieceMigrations?: ReleasePieceMigration[] }): ReleaseFeedEntry {
     return {
         tag,
         kind: tag.includes('-hotfix.') ? ReleaseKind.HOTFIX : ReleaseKind.MINOR,
@@ -194,10 +380,15 @@ function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations,
         notes: [],
-        pieceMigrations: [],
+        pieceMigrations,
         supportedUntil: null,
     }
 }
+
+const NO_MIGRATIONS: ReleaseMigrations = { blocking: 0, background: 0, breaking: [] }
+const DRIVE = '@activepieces/piece-google-drive'
+const JIRA = '@activepieces/piece-jira-cloud'
+const SLACK = '@activepieces/piece-slack'
 
 type FeedState = {
     entries: ReleaseFeedEntry[]

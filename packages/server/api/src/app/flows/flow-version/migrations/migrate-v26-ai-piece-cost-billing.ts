@@ -5,6 +5,7 @@ import { Migration } from '.'
 
 export const migrateV26AiPieceCostBilling: Migration = {
     targetSchemaVersion: '26',
+    movesPieces: [{ piece: AI_PIECE_NAME, from: `<${AI_PIECE_COST_BILLING_VERSION}`, to: AI_PIECE_COST_BILLING_VERSION }],
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE || step.settings.pieceName !== AI_PIECE_NAME) {

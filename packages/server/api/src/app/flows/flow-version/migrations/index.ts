@@ -29,6 +29,7 @@ import { migratePropertySettingsV6 } from './migrate-v6-property-settings'
 import { moveAgentsToFlowVerion } from './migrate-v7-agents-to-flow-version'
 import { cleanUpAgentTools } from './migrate-v8-agent-tools'
 import { migrateV9AiPieces } from './migrate-v9-ai-pieces'
+import { FlowMigrationPieceMoves } from './piece-moves'
 
 export type MigrationContext = {
     log: FastifyBaseLogger
@@ -39,6 +40,7 @@ export type MigrationContext = {
 export type Migration = {
     targetSchemaVersion: string | undefined
     migrate: (flowVersion: FlowVersion, context?: MigrationContext) => Promise<FlowVersion>
+    movesPieces?: FlowMigrationPieceMoves
 }
 
 const migrations: Migration[] = [
@@ -85,6 +87,7 @@ async function applyChain({ chain, flowVersion, context }: { chain: Migration[],
 }
 
 export const flowMigrations = {
+    list: (): readonly Migration[] => migrations,
     apply: async (flowVersion: FlowVersion, context?: MigrationContext): Promise<FlowVersion> => {
         return applyChain({ chain: migrations, flowVersion, context })
     },

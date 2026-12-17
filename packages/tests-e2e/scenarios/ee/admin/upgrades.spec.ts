@@ -1,4 +1,4 @@
-import { checkedReport, E2E_FLOW_ID, E2E_PROJECT_ID, expect, releaseFeedReport, test, upToDateReport } from '../../../fixtures/upgrades';
+import { checkedReport, E2E_FLOW_ID, E2E_PROJECT_ID, E2E_SECOND_FLOW_ID, expect, pieceMigrationsReport, releaseFeedReport, test, upToDateReport } from '../../../fixtures/upgrades';
 import { UpgradesPage } from '../../../pages/upgrades.page';
 
 test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
@@ -210,5 +210,52 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.notFound()).not.toContainText('E2E queue variable is renamed');
     await expect(upgradesPage.refreshMessage()).toBeHidden();
     await expect(upgradesPage.versionCard().getByTestId('upgrades-recheck')).toHaveCount(0);
+  });
+
+  test('piece migrations list the steps an upgrade will move', async ({ page, upgradesReport }) => {
+    await upgradesReport.answer({ report: pieceMigrationsReport() });
+    const upgradesPage = new UpgradesPage(page);
+    await upgradesPage.open();
+
+    const row = upgradesPage.pieceMigrationsRow();
+    await expect(row).toContainText('Piece migrations: 3 steps move to newer piece versions');
+    await expect(row).toContainText('2 flows, 2 pieces');
+    await expect(row).toContainText('Blocks upgrade');
+    await upgradesPage.expandRow(row, 'Piece migrations');
+
+    const jira = upgradesPage.pieceMove('Jira Cloud');
+    await expect(jira).toContainText('Jira Cloud: 1.1.0 → 1.2.0, 1 step in 1 flow');
+    await expect(jira.getByTestId('upgrades-piece-move-missing')).toContainText('1.2.0 is not in this instance’s piece catalogue');
+    await expect(jira.getByRole('link', { name: 'E2E tickets' })).toHaveAttribute('href', `/projects/${E2E_PROJECT_ID}/flows/${E2E_SECOND_FLOW_ID}`);
+    const sheets = upgradesPage.pieceMove('Google Sheets');
+    await expect(sheets).toContainText('Google Sheets: 0.21.4 → 0.21.5, 2 steps in 1 flow');
+    await expect(sheets.getByTestId('upgrades-piece-move-missing')).toHaveCount(0);
+    await expect(sheets.getByRole('row', { name: /Add row/ })).toContainText('Published and draft');
+    await expect(sheets.getByRole('row', { name: /New Row Added/ })).toContainText('Published');
+    await expect(sheets.getByRole('link', { name: 'E2E invoices' }).first()).toHaveAttribute('href', `/projects/${E2E_PROJECT_ID}/flows/${E2E_FLOW_ID}`);
+    await expect(row).toContainText('Run piece sync before upgrading');
+    await expect(upgradesPage.beforeSummary()).toContainText('1 action to take first.');
+
+    await upgradesPage.pickTarget('0.96.0');
+    await expect(upgradesPage.pieceMigrationsRow()).toHaveCount(0);
+  });
+
+  test('piece migrations marked done stop counting as an action and stay marked through a re-check', async ({ page, upgradesReport }) => {
+    await upgradesReport.answer({ report: pieceMigrationsReport() });
+    const upgradesPage = new UpgradesPage(page);
+    await upgradesPage.open();
+    const row = upgradesPage.pieceMigrationsRow();
+    await upgradesPage.expandRow(row, 'Piece migrations');
+
+    await row.getByRole('button', { name: 'Mark as done' }).click();
+
+    await expect(row).toContainText('Marked as done.');
+    await expect(row).not.toContainText('Blocks upgrade');
+    await expect(upgradesPage.beforeSummary()).toContainText('Nothing blocks the upgrade.');
+
+    await upgradesPage.recheck();
+
+    await expect(row.getByRole('button', { name: 'Reopen' })).toBeVisible();
+    await expect(upgradesPage.beforeSummary()).toContainText('Nothing blocks the upgrade.');
   });
 });

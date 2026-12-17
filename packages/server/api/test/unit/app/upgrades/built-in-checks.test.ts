@@ -5,8 +5,8 @@ import { migrationsCheck } from '../../../../src/app/upgrades/built-in/migration
 
 describe('built-in upgrade checks', () => {
     it('keep their check ids, so Done and Dismiss stay attached across releases', () => {
-        expect(BUILT_IN_UPGRADE_CHECKS.map((check) => check.id)).toEqual(['built-in/migrations', 'built-in/statement-timeout'])
-        expect(Object.values(BuiltInUpgradeCheckId)).toEqual(['built-in/migrations', 'built-in/statement-timeout'])
+        expect(BUILT_IN_UPGRADE_CHECKS.map((check) => check.id)).toEqual(['built-in/migrations', 'built-in/statement-timeout', 'built-in/piece-migrations'])
+        expect(Object.values(BuiltInUpgradeCheckId)).toEqual(['built-in/migrations', 'built-in/statement-timeout', 'built-in/piece-migrations'])
     })
 
     it('reports each release on the upgrade path with the migrations its tag adds, and names breaking ones', async () => {
