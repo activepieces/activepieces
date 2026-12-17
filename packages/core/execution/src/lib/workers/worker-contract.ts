@@ -150,6 +150,7 @@ export type GetAgentConfigRequest = {
     promptOverride?: AgentPromptOverride
     dryRun?: boolean
     discoveryOnly?: boolean
+    omitAllMessages?: boolean
 }
 
 export type ResolvedAiToolConfig = {
@@ -179,7 +180,8 @@ export type AgentConfigResponse = {
     projectId?: string
     systemPrompt: string
     messages: unknown[]
-    allMessages: unknown[]
+    allMessages?: unknown[]
+    storedMessageCount?: number
     previousUiMessages: unknown[]
     readsData?: boolean
     tier: { id: string, thinkingBudget: number, modelId: string }
@@ -204,8 +206,9 @@ export type AgentModelCandidate = AiModelCandidate & {
 export type SaveAgentMessagesRequest = {
     conversationId: string
     runId?: string
-    messages: unknown[]
-    uiMessages: unknown[]
+    messages?: unknown[]
+    uiMessages?: unknown[]
+    turn?: AgentProgressTurn
     title?: string
     modelName?: string
     answeredBy?: AgentTurnModel
