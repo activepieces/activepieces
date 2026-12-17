@@ -40,10 +40,10 @@ export const newTicketPropertyChangeTrigger = createTrigger({
 	name: 'new-ticket-property-change',
 	classification: 'READ',
 	displayName: 'New Ticket Property Change',
-	description: 'Triggers when a specified property is updated on a ticket.',
+	description: 'Triggers when a specified property is updated on a ticket (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the chosen property changes on any HubSpot support ticket. Each event represents one ticket whose selected property was modified since the last poll, returning the ticket with its default properties (subject, pipeline, stage, priority, owner, etc.) and the watched property. Clearing the watched property also fires. Use to react to specific field updates rather than every ticket change.',
+			'Fires when the chosen property changes on any HubSpot support ticket. Each event represents one ticket whose selected property was modified since the last poll, returning the ticket with its default properties (subject, pipeline, stage, priority, owner, etc.) and the watched property. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Use to react to specific field updates rather than every ticket change.',
 	},
 	props: {
 		propertyName: standardObjectPropertiesDropdown(
