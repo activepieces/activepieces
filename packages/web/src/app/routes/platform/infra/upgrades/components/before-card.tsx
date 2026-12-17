@@ -208,6 +208,7 @@ function MigrationsRow({
     0,
   );
   const back = upgradesUtils.goingBack({ migrations: withCounts });
+  const backup = upgradesUtils.backupSuggested({ items });
   return (
     <ReportRow
       testId="upgrades-migrations-row"
@@ -215,13 +216,19 @@ function MigrationsRow({
         'Database changes: {startup, plural, =1 {# migration} other {# migrations}} at startup, {background} in the background',
         { startup, background },
       )}
-      summary={t('{count, plural, =1 {# release} other {# releases}}', {
-        count: withCounts.length,
-      })}
+      summary={[
+        t('{count, plural, =1 {# release} other {# releases}}', {
+          count: withCounts.length,
+        }),
+        backup ? t("Includes a migration that can't be undone") : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       look={rowLook({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.MIGRATIONS, items },
         }),
+        backupSuggested: backup,
       })}
       open={open}
       onOpenChange={onOpenChange}
@@ -260,6 +267,16 @@ function MigrationsRow({
           'Startup migrations run before the app starts serving. Background migrations run after it starts, while flows keep running.',
         )}
       </p>
+      {backup && (
+        <p
+          data-testid="upgrades-backup-suggested"
+          className="max-w-[72ch] text-sm text-warning-11"
+        >
+          {t(
+            "Includes a migration that can't be undone, so if you need to roll back you'll need a backup taken before upgrading.",
+          )}
+        </p>
+      )}
       <p data-testid="upgrades-going-back" className="max-w-[72ch] text-sm">
         <span className="font-medium text-gray-12">{t('Going back:')}</span>{' '}
         <span className="text-gray-12">
