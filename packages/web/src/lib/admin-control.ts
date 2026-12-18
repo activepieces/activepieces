@@ -81,6 +81,8 @@ export enum AdminControl {
   EMBEDDING_HOSTNAME_UPDATE_CONFIRM = 'embedding.hostname-update.confirm',
   EMBEDDING_HOSTNAME_UPDATE_OPEN = 'embedding.hostname-update.open',
   EMBEDDING_HOSTNAME_SUBMIT = 'embedding.hostname.submit',
+  EMBEDDING_HOSTNAME_REMOVE_CONFIRM = 'embedding.hostname-remove.confirm',
+  EMBEDDING_HOSTNAME_REMOVE_OPEN = 'embedding.hostname-remove.open',
   EMBEDDING_SIGNING_KEY_DELETE_CONFIRM = 'embedding.signing-key-delete.confirm',
   EMBEDDING_SIGNING_KEY_DELETE_OPEN = 'embedding.signing-key-delete.open',
   EMBEDDING_SIGNING_KEY_NEW_OPEN = 'embedding.signing-key-new.open',
