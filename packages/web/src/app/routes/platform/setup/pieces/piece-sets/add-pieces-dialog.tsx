@@ -1,7 +1,6 @@
 import {
   ComponentSelection,
   isPieceVisible,
-  PieceSelectionMode,
   PieceSet,
   tryCatch,
   UpdatePieceSetRequestBody,
@@ -34,6 +33,7 @@ import { pieceSetInclusionUtils } from './piece-set-inclusion-utils';
 export const AddPiecesDialog = ({
   pieceSet,
   open,
+  blocking,
   onOpenChange,
 }: AddPiecesDialogProps) => {
   return (
@@ -42,6 +42,7 @@ export const AddPiecesDialog = ({
         <AddPiecesForm
           key={open ? 'open' : 'closed'}
           pieceSet={pieceSet}
+          isBlockMode={blocking}
           onOpenChange={onOpenChange}
         />
       </DialogContent>
@@ -52,17 +53,17 @@ AddPiecesDialog.displayName = 'AddPiecesDialog';
 
 function AddPiecesForm({
   pieceSet,
+  isBlockMode,
   onOpenChange,
 }: {
   pieceSet: PieceSet;
+  isBlockMode: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [requestToConfirm, setRequestToConfirm] =
     useState<UpdatePieceSetRequestBody | null>(null);
-  const isBlockMode =
-    pieceSet.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
   const { pieces, isLoading, isError, refetch } = piecesHooks.usePieces({
     includeHidden: true,
     isTableQuery: true,
@@ -395,5 +396,6 @@ type PieceCandidate = {
 type AddPiecesDialogProps = {
   pieceSet: PieceSet;
   open: boolean;
+  blocking: boolean;
   onOpenChange: (open: boolean) => void;
 };

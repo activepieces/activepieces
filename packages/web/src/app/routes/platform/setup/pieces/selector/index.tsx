@@ -203,6 +203,7 @@ export const PieceSelectorPage = () => {
             saveControl={AdminControl.PIECES_SELECTOR_SUBMIT}
             locked={lockedSave}
             leaveGuard={leaveGuard}
+            width="wide"
           />
         )
       }
