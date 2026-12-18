@@ -27,7 +27,7 @@ Fixes ENG-
 
 ### Breaking change?  (required — CI fails if this is left unedited)
 
-<!-- Tick exactly one box. If either "yes", apply the "⛓️‍💥 breaking-change" label AND add an entry file to docs/install/reference/breaking-changes/entries/ (front-matter with id, title, added, impact and affects.editions; add affects.installMethods only when the change affects specific setups, since leaving it out means every install method; then what changed + the action self-hosters must take), then run: bun tools/scripts/breaking-changes-render.ts. The release sets its release field; never write one by hand. -->
+<!-- Tick exactly one box. If either "yes", apply the "⛓️‍💥 breaking-change" label AND add an entry file to docs/install/reference/breaking-changes/entries/ (front-matter with id, title, added, impact and affects.editions; add affects.installMethods only when the change affects specific setups, since leaving it out means every install method; then what changed + the action self-hosters must take), then run: bun tools/scripts/breaking-changes-render.ts. The release sets its release field; never write one by hand. The upgrade-check-author skill (.agents/skills/upgrade-check-author) writes the entry and its upgrade check from your diff, and bun tools/scripts/breaking-change-check.ts --entry <file> validates it. -->
 
 - [ ] no — reviewed, not breaking
 - [ ] yes — technical (removed/renamed API field or endpoint, dropped column, new required field, removed/required env var)
