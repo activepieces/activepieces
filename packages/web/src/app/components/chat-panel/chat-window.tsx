@@ -141,10 +141,12 @@ export function ChatPanel({
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const side = full ? 'left' : mode;
   const width = useDockWidth({ dragWidth });
   const cardWidth = useCardWidth();
-  const overlay = useOverlay(full);
+  const overlay =
+    useShellHandle().shell === 'builder' &&
+    !full &&
+    chatLayoutUtils.overlaysPage({ cardWidth });
   const side = full || overlay ? 'left' : mode;
   const dropZone = useCallback(
     () => (full ? pageRootRef?.current : null) ?? panelRef.current,
@@ -297,6 +299,8 @@ export function ChatPanel({
                   'duration-160 ease-(--ease-ap-out)',
                 move.settling === 'cancel' &&
                   'duration-(--dur-move) ease-[cubic-bezier(0.2,0,0,1)]',
+                move.settling === 'pin' &&
+                  'duration-(--dur-fast) ease-(--ease-ap-out)',
               ]
             : [
                 'relative flex shrink-0 flex-col overflow-hidden bg-gray-1 [view-transition-name:ap-chat]',
@@ -397,7 +401,9 @@ export function ChatPanel({
           )}
         />
       )}
-      {drag?.kind === 'move' && <DockPreview side={drag.side} />}
+      {drag?.kind === 'move' && (
+        <DockPreview side={overlay && drag.side ? 'left' : drag.side} />
+      )}
     </>
   );
 }
@@ -468,15 +474,15 @@ function FloatResizeHandles({
       ))}
       <svg
         aria-hidden
-        viewBox="0 0 8 8"
+        viewBox="0 0 10 10"
         className={cn(
-          'pointer-events-none absolute z-10 size-2 transition-colors duration-(--dur-micro) ease-[ease] group-has-[[data-float-resize]:hover]/float:text-gray-11',
+          'pointer-events-none absolute z-10 size-2.5 transition-colors duration-(--dur-micro) ease-[ease] group-has-[[data-float-resize]:hover]/float:text-gray-11',
           resizing ? 'text-gray-11' : 'text-gray-8',
           RESIZE_MARK[corner],
         )}
       >
         <path
-          d="M7.5 1.5 1.5 7.5M7.5 5 5 7.5"
+          d="M9 1 1 9M9 5.5 5.5 9"
           stroke="currentColor"
           strokeWidth="1.5"
           strokeLinecap="round"
@@ -689,9 +695,9 @@ const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
 const RESIZE_MARK: Record<FloatCorner, string> = {
-  'bottom-right': 'top-[3px] left-[3px] rotate-180',
-  'bottom-left': 'top-[3px] right-[3px] -scale-y-100',
-  'top-right': 'bottom-[3px] left-[3px] -scale-x-100',
-  'top-left': 'right-[3px] bottom-[3px]',
+  'bottom-right': 'top-[6px] left-[6px] rotate-180',
+  'bottom-left': 'top-[6px] right-[6px] -scale-y-100',
+  'top-right': 'bottom-[6px] left-[6px] -scale-x-100',
+  'top-left': 'right-[6px] bottom-[6px]',
 };
 let pendingCapture: string | null = null;

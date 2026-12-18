@@ -27,10 +27,11 @@ export function AppToaster() {
   if (!showing && placedFor !== target) {
     setPlacedFor(target);
   }
+  const cardLeft = useCardLeft(placedFor === 'right');
   const placement =
     placedFor === 'floating-left' || placedFor === 'floating-right'
       ? besideFloatingCard(placedFor)
-      : chatLayoutUtils.toastPlacementFor(placedFor);
+      : chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);
   return (
     <>
       {panelMounted && <ChatWidthProbe onChange={setChatWidth} />}
@@ -41,6 +42,31 @@ export function AppToaster() {
       />
     </>
   );
+}
+
+function useCardLeft(enabled: boolean): number | null {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!enabled) return () => undefined;
+      const observer = new ResizeObserver(onChange);
+      const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
+      if (card) observer.observe(card);
+      window.addEventListener('resize', onChange);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', onChange);
+      };
+    },
+    [enabled],
+  );
+  return useSyncExternalStore(subscribe, () =>
+    enabled ? cardLeftEdge() : null,
+  );
+}
+
+function cardLeftEdge(): number | null {
+  const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
+  return card ? Math.round(card.getBoundingClientRect().left) : null;
 }
 
 function besideFloatingCard(target: 'floating-left' | 'floating-right') {

@@ -212,10 +212,10 @@ function ChatPane({
         })}
         className={cn(
           'relative flex h-14 shrink-0 items-center gap-2 @chat-sm/chat:pl-4',
-          movable ? 'pr-4 pl-2' : 'pr-3 pl-1',
+          movable ? 'px-4' : 'pr-3 pl-1',
           sheet && 'touch-none select-none',
           movable &&
-            'cursor-grab touch-none rounded-t-[inherit] outline-none select-none focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset [&_button]:cursor-pointer',
+            'cursor-grab touch-none outline-none in-data-floating:rounded-t-[11px] select-none focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset [&_button]:cursor-pointer',
         )}
       >
         {sheet && (

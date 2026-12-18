@@ -237,7 +237,7 @@ describe('moving the floating chat', () => {
     });
   });
 
-  it('keeps the chat under the pointer while the page card widens for the dock preview', () => {
+  it('pins the chat to the wall while the page card widens for the dock preview', () => {
     const view = setup({
       chatWidth: 'floating',
       panel: { left: 400, top: 100, width: 372, height: 600 },
@@ -248,7 +248,7 @@ describe('moving the floating chat', () => {
     expect(useChatPanel.getState().dockPreview).toBe('left');
     Object.assign(cardBox, { left: -192, width: bounds.width + 192 });
     act(() => observers.forEach((run) => run([], {} as ResizeObserver)));
-    expect(drag?.rect.x).toBe(30 - 100 + 192);
+    expect(drag?.rect.x).toBe(chatLayoutUtils.FLOAT_INSET);
     expect(drag?.side).toBe('left');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(drag).toBeNull();

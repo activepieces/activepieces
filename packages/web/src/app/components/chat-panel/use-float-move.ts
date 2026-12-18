@@ -55,6 +55,7 @@ function useFloatMove({
   const session = useRef<FloatSession | null>(null);
   const frame = useRef(0);
   const settleTimer = useRef(0);
+  const shownSide = useRef<ChatPanelSide | null>(null);
 
   useEffect(
     () => () => {
@@ -89,6 +90,15 @@ function useFloatMove({
   const show = (current: FloatSession) => {
     const rect = current.rect;
     if (!rect) return;
+    if (current.side !== shownSide.current) {
+      shownSide.current = current.side;
+      clearTimeout(settleTimer.current);
+      setSettling('pin');
+      settleTimer.current = window.setTimeout(
+        () => setSettling(null),
+        MOTION.fast * 1000,
+      );
+    }
     flushSync(() =>
       setDrag({
         rect,
@@ -282,22 +292,21 @@ function moveTo({
     chatLayoutUtils.prefersReducedMotion()
       ? 0
       : Math.min(over * RUBBER_FACTOR, RUBBER_MAX);
-  return {
-    rect: {
-      ...shown.rect,
-      x: Math.round(
-        shown.rect.x - band(shown.overshoot.left) + band(shown.overshoot.right),
-      ),
-    },
-    side: armed
-      ? dockIntent({
-          current: session.side,
-          overshoot: intent.overshoot,
-          distance: intent.distance,
-        })
-      : null,
-    armed,
-  };
+  const side = armed
+    ? dockIntent({
+        current: session.side,
+        overshoot: intent.overshoot,
+        distance: intent.distance,
+      })
+    : null;
+  const inset = chatLayoutUtils.FLOAT_INSET;
+  const shownX =
+    side === 'left'
+      ? inset - band(shown.overshoot.left)
+      : side === 'right'
+      ? session.live.width - inset - shown.rect.w + band(shown.overshoot.right)
+      : shown.rect.x - band(shown.overshoot.left) + band(shown.overshoot.right);
+  return { rect: { ...shown.rect, x: Math.round(shownX) }, side, armed };
 }
 
 function landing(session: FloatSession): FloatRect {
@@ -588,7 +597,7 @@ export type ResizeHandle = {
   x: 'left' | 'right' | null;
   y: 'top' | 'bottom' | null;
 };
-type FloatSettle = 'magnet' | 'cancel';
+type FloatSettle = 'magnet' | 'cancel' | 'pin';
 type FloatStep = Pick<FloatSession, 'rect' | 'side' | 'armed'>;
 type FloatSession = {
   pointerId: number;

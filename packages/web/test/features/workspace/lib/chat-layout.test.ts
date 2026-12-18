@@ -117,10 +117,11 @@ describe('chatLayoutUtils.toastPlacementFor', () => {
     });
   });
 
-  it('moves toasts away from a chat docked on the right', () => {
-    expect(chatLayoutUtils.toastPlacementFor('right').position).toBe(
-      'bottom-left',
-    );
+  it('moves toasts away from a chat docked on the right, inside the page card', () => {
+    expect(chatLayoutUtils.toastPlacementFor('right', 248)).toEqual({
+      position: 'bottom-left',
+      offset: { left: 264 },
+    });
   });
 
   it('keeps toasts off the composer of a full-page chat', () => {

@@ -143,14 +143,21 @@ function cornerIsTop(corner: FloatCorner): boolean {
   return corner.startsWith('top');
 }
 
-function toastPlacementFor(chatWidth: ChatWidth | null): ToastPlacement {
+function toastPlacementFor(
+  chatWidth: ChatWidth | null,
+  cardLeft: number | null = null,
+): ToastPlacement {
   switch (chatWidth) {
     case 'full':
       return { position: 'top-center', offset: { top: FULL_TOAST_TOP } };
     case 'sheet':
       return { position: 'top-center', offset: undefined };
     case 'right':
-      return { position: 'bottom-left', offset: undefined };
+      return {
+        position: 'bottom-left',
+        offset:
+          cardLeft === null ? undefined : { left: cardLeft + TOAST_CARD_INSET },
+      };
     default:
       return { position: 'bottom-right', offset: undefined };
   }
