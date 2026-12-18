@@ -42,6 +42,7 @@ export enum PlatformUsageMetric {
     CREDITS = 'credits',
     ACTIVE_FLOWS = 'active-flows',
     USERS = 'users',
+    TABLE_RECORDS = 'table-records',
 }
 
 export const SAFE_STRING_PATTERN = '^[^./]+$'

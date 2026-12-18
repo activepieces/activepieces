@@ -146,6 +146,10 @@ export const PlatformPlanEntity = new EntitySchema<PlatformPlanSchema>({
             type: Number,
             nullable: true,
         },
+        tableRecordsLimit: {
+            type: Number,
+            nullable: true,
+        },
         eventStreamingEnabled: {
             type: Boolean,
         },
