@@ -143,9 +143,13 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
   const [viewMode, setViewMode] = useState<'friendly' | 'advanced'>('friendly');
   const [showDataSelector, setShowDataSelector] = useState(false);
   const shellShowsProject = useShellShowsProject();
-  const dockedHeight = shellShowsProject
-    ? Math.max(Math.min(DOCKED_HEIGHT, parentHeight - CANVAS_TOP_CLEARANCE), 0)
-    : DOCKED_HEIGHT;
+  const dockedHeight =
+    shellShowsProject && parentHeight > 0
+      ? Math.max(
+          Math.min(DOCKED_HEIGHT, parentHeight - CANVAS_TOP_CLEARANCE),
+          0,
+        )
+      : DOCKED_HEIGHT;
 
   const { steps, sampleData, isFocusInsideListMapperModeInput } =
     useBuilderStateContext(getStepsAndData);
