@@ -60,7 +60,7 @@ export const lemonSqueezy = createPiece({
   description: "Lemon Squeezy is a payment gateway for e-commerce and subscription-based businesses.",
   minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/lemon-squeezy.png",
-  authors: ["onyedikachi-david", "Harmatta"],
+  authors: ["onyedikachi-david", "Harmatta", "Talaljaber"],
   actions: [
     listProducts,
     listOrders,
