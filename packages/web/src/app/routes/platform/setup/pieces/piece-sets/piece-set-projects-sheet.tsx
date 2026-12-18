@@ -65,12 +65,14 @@ PieceSetProjectsSheet.displayName = 'PieceSetProjectsSheet';
 export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
   projects: ProjectWithLimits[];
   isLoading: boolean;
+  isLoadingError: boolean;
   isError: boolean;
   refetch: () => Promise<unknown>;
 } {
   const {
     projects: allProjects,
     isLoading,
+    isLoadingError,
     isError,
     refetch,
   } = pieceSetQueries.usePlatformProjects();
@@ -81,7 +83,7 @@ export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
       ),
     [allProjects, pieceSet],
   );
-  return { projects, isLoading, isError, refetch };
+  return { projects, isLoading, isLoadingError, isError, refetch };
 }
 
 export function useLiveFlowsInSet({
