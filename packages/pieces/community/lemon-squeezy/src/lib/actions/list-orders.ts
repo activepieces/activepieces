@@ -7,15 +7,16 @@ export const listOrders = createAction({
   name: 'list_orders',
   classification: 'SEARCH',
   displayName: 'List Orders',
-  description: 'Retrieve a paginated list of orders from your Lemon Squeezy store, with optional filters.',
+  description: 'List orders, filtered by store, customer email or status.',
   audience: 'both',
   aiMetadata: { description: 'List orders from Lemon Squeezy, optionally narrowed by store (empty store spans all stores), customer email, and order status (pending, paid, refunded, etc.), with page-based pagination. Use to find or audit orders by criteria; pair with Get Order for full detail on a single order. Read-only and idempotent.', idempotent: true },
   auth: lemonSqueezyAuth,
   outputSchema: rawSchemas.orders,
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'userEmail', 'status'] }],
   props: {
     storeId: Property.Dropdown({
       displayName: 'Store',
-      description: 'Filter orders by store. Leave empty to return orders from all stores.',
+      description: 'Leave empty to include every store your API key can see.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth'],
@@ -23,12 +24,13 @@ export const listOrders = createAction({
     }),
     userEmail: Property.ShortText({
       displayName: 'Customer Email',
-      description: 'Filter orders by customer email address.',
+      width: 'half',
+      placeholder: 'jane@example.com',
       required: false,
     }),
     status: Property.StaticDropdown({
-      displayName: 'Order Status',
-      description: 'Filter orders by status.',
+      displayName: 'Status',
+      width: 'half',
       required: false,
       options: {
         options: [
@@ -44,14 +46,19 @@ export const listOrders = createAction({
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number for pagination (starts at 1).',
+      description: 'Page of results to return, starting at 1.',
       required: false,
+      advanced: true,
       defaultValue: 1,
     }),
     perPage: Property.Number({
       displayName: 'Per Page',
-      description: 'Number of orders to return per page (1–100). Default is 10.',
+      description: 'How many orders to return, from 1 to 100.',
       required: false,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
       defaultValue: 10,
     }),
   },

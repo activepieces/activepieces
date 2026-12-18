@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { isoDateOrUndefined, lsRequest, numericId } from '../common/client';
 import { storeOptions, productOptions, variantOptions } from '../common/props';
@@ -7,7 +7,7 @@ export const createCheckout = createAction({
   name: 'create_checkout',
   classification: 'WRITE',
   displayName: 'Create Checkout',
-  description: 'Create a checkout URL for a specific Lemon Squeezy product variant.',
+  description: 'Create a checkout link for a product variant.',
   audience: 'both',
   aiMetadata: { description: 'Create a hosted Lemon Squeezy checkout URL for a given store and product variant, optionally pre-filling customer email/name, applying a discount code, overriding the price, attaching custom data, or setting a redirect and expiry. Use to generate a payable link to send a customer. Not idempotent: each call creates a new checkout, so repeated calls yield distinct URLs. Requires a store and variant ID.', idempotent: false },
   auth: lemonSqueezyAuth,
@@ -23,7 +23,7 @@ export const createCheckout = createAction({
     }),
     productId: Property.Dropdown({
       displayName: 'Product',
-      description: 'Select a product to filter the variant list below.',
+      description: 'Narrows the variant list below.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth', 'storeId'],
@@ -37,42 +37,57 @@ export const createCheckout = createAction({
       refreshers: ['auth', 'productId'],
       options: async ({ auth, productId }) => variantOptions({ auth, productId }),
     }),
-    customerEmail: Property.ShortText({
-      displayName: 'Customer Email',
-      description: 'Pre-fill the customer email address on the checkout page.',
-      required: false,
+    customerInfo: Property.MarkDown({
+      value: 'Pre-filled on the checkout page.',
+      variant: MarkdownVariant.INFO,
     }),
     customerName: Property.ShortText({
       displayName: 'Customer Name',
-      description: 'Pre-fill the customer name on the checkout page.',
       required: false,
+      placeholder: 'Jane Doe',
+      width: 'half',
     }),
-    customPrice: Property.Number({
-      displayName: 'Custom Price (cents)',
-      description: 'Override the product price in the smallest currency unit (e.g. 999 = $9.99). Only works if custom prices are enabled on the variant.',
+    customerEmail: Property.ShortText({
+      displayName: 'Customer Email',
       required: false,
+      placeholder: 'jane@example.com',
+      width: 'half',
     }),
     discountCode: Property.ShortText({
       displayName: 'Discount Code',
-      description: 'Pre-apply a discount code to the checkout.',
+      description: 'Applied to the checkout automatically.',
+      required: false,
+      placeholder: 'SUMMER20',
+    }),
+    customPrice: Property.Number({
+      displayName: 'Custom Price',
+      description: 'In cents (999 = $9.99). Subscriptions renew at this price.',
       required: false,
     }),
     redirectUrl: Property.ShortText({
       displayName: 'Redirect URL',
-      description: 'URL to redirect the customer to after a successful purchase.',
+      description: 'Where the customer goes after paying.',
       required: false,
+      placeholder: 'https://example.com/thanks',
     }),
     expiresAt: Property.ShortText({
       displayName: 'Expires At',
-      description: 'ISO 8601 datetime when this checkout URL expires (e.g. 2024-12-31T23:59:59Z). Leave empty for no expiry.',
+      description: 'When the link stops working. Empty: it never expires.',
       required: false,
+      placeholder: '2026-12-31T23:59:59Z',
     }),
     customData: Property.Json({
       displayName: 'Custom Data',
-      description: 'Key-value pairs of custom data to attach to the order (accessible via webhooks).',
+      description: 'Key-value pairs saved on the order and sent in webhooks.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'product', display: 'section', label: 'Product', icon: 'tag', props: ['storeId', 'productId', 'variantId'] },
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'user', props: ['customerInfo', 'customerName', 'customerEmail'] },
+    { key: 'options', display: 'section', label: 'Options', icon: 'sliders', props: ['discountCode', 'customPrice', 'redirectUrl', 'expiresAt'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const storeId = numericId({ value: propsValue.storeId, label: 'Store' });

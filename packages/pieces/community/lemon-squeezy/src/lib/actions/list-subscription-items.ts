@@ -17,9 +17,10 @@ export const listSubscriptionItems = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.subscriptionItem, itemLabel: 'id' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['subscriptionId', 'priceId'] }],
   props: {
-    subscriptionId: Property.ShortText({ displayName: 'Subscription ID', description: 'Only items of this subscription.', required: false }),
-    priceId: Property.ShortText({ displayName: 'Price ID', description: 'Only items on this price.', required: false }),
+    subscriptionId: Property.ShortText({ displayName: 'Subscription ID', description: 'Only items of this subscription.', required: false, width: 'half', placeholder: '123456' }),
+    priceId: Property.ShortText({ displayName: 'Price ID', description: 'Only items on this price.', required: false, width: 'half', placeholder: '123456' }),
     ...pageProps('items'),
   },
   async run(context) {

@@ -49,14 +49,19 @@ export const storeDropdown = ({ required, description }: { required: boolean; de
 export const pageProps = (noun: string) => ({
   page: Property.Number({
     displayName: 'Page',
-    description: 'Page number for pagination (starts at 1).',
+    description: 'Page of results to return, starting at 1.',
     required: false,
+    advanced: true,
     defaultValue: 1,
   }),
   perPage: Property.Number({
     displayName: 'Per Page',
-    description: `Number of ${noun} to return per page (1–100). Default is 10.`,
+    description: `How many ${noun} to return, from 1 to 100.`,
     required: false,
+    display: 'stepper',
+    min: 1,
+    max: 100,
+    step: 1,
     defaultValue: 10,
   }),
 });

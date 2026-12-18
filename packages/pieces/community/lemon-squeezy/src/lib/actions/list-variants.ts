@@ -17,14 +17,18 @@ export const listVariants = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.variant, itemLabel: 'name' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['productId', 'status'] }],
   props: {
     productId: Property.ShortText({
       displayName: 'Product ID',
       description: 'Only variants of this product.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      width: 'half',
       required: false,
       options: { options: [{ label: 'Published', value: 'published' }, { label: 'Draft', value: 'draft' }, { label: 'Pending', value: 'pending' }] },
     }),

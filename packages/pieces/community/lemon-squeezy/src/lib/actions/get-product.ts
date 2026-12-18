@@ -19,7 +19,8 @@ export const getProduct = createAction({
   props: {
     productId: Property.ShortText({
       displayName: 'Product ID',
-      description: 'The numeric ID of the product.',
+      description: 'Numeric ID from List Products.',
+      placeholder: '123456',
       required: true,
     }),
   },
