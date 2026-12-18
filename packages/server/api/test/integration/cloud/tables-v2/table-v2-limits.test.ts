@@ -37,8 +37,8 @@ describe('Tables v2 record limit (Cloud)', () => {
     it('counts the records of every Table on the platform, refuses an insert past the total, and keeps the counters', async () => {
         const { platform, project } = await createTestContext(app!, { plan: { tableRecordsLimit: 30 } })
         await distributedStore.put(getBillingEnforcedKey(platform.id), true, 300)
-        const leads = await tableV2Service.create({ projectId: project.id, name: 'Leads' })
-        const deals = await tableV2Service.create({ projectId: project.id, name: 'Deals' })
+        const leads = await tableV2Service.create({ projectId: project.id, name: 'Leads', log: app!.log })
+        const deals = await tableV2Service.create({ projectId: project.id, name: 'Deals', log: app!.log })
         const insert = ({ tableExternalId, count }: { tableExternalId: string, count: number }) => tableV2RecordService.insert({
             projectId: project.id,
             platformId: platform.id,
