@@ -1,7 +1,7 @@
 import { isNil } from '@activepieces/core-utils';
-import { ApFlagId } from '@activepieces/shared';
+import { ApFlagId, ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { BookOpen, Megaphone } from 'lucide-react';
+import { BookOpen, Lock, Megaphone } from 'lucide-react';
 import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -129,18 +129,36 @@ function ProjectCrumbs({
       rootHref={`/projects/${projectId}`}
       root={
         project && (
-          <ApProjectDisplay
-            title={getProjectName(project)}
-            icon={project.icon}
-            projectType={project.type}
-            containerClassName="min-w-0"
-            iconClassName="size-5"
-            maxLengthToNotShowTooltip={Infinity}
-          />
+          <span className="relative flex min-w-0">
+            <ApProjectDisplay
+              title={getProjectName(project)}
+              icon={project.icon}
+              projectType={project.type}
+              containerClassName="min-w-0"
+              iconClassName="size-5"
+              maxLengthToNotShowTooltip={Infinity}
+            />
+            {project.type === ProjectType.PERSONAL && <PrivateProjectLock />}
+          </span>
         )
       }
       rootLabel={project ? getProjectName(project) : ''}
     />
+  );
+}
+
+function PrivateProjectLock() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Lock className="absolute top-2.5 left-2.5 size-3 rounded-xs bg-gray-2 p-px" />
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start">
+        <p>
+          {t('This is your private project. Only you can see and access it.')}
+        </p>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

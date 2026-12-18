@@ -18,7 +18,7 @@ import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 
-import { ProjectDashboardPageHeader } from './project-dashboard-page-header';
+import { ProjectHeaderActions } from './project-dashboard-page-header';
 
 type AnimatedIconHandle = {
   startAnimation: () => void;
@@ -52,7 +52,11 @@ const AnimatedTab = ({
       onMouseEnter={() => iconRef.current?.startAnimation()}
       onMouseLeave={() => iconRef.current?.stopAnimation()}
     >
-      <IconComponent ref={iconRef} size={16} className="mr-2 @max-xl:hidden" />
+      <IconComponent
+        ref={iconRef}
+        size={16}
+        className="mr-2 @max-[53rem]/project-tabs:hidden"
+      />
       {tab.label}
       {tab.beta && (
         <span className="ml-1.5 rounded-full bg-accent-3 px-1.5 py-0.5 text-xs font-medium leading-none text-accent-11">
@@ -143,10 +147,9 @@ export const ProjectDashboardLayoutHeader = () => {
 
   return (
     <div className="flex flex-col">
-      {!isEmbedded && <ProjectDashboardPageHeader />}
       {!embedState.hideSideNav && (
-        <Tabs className="@container px-3 pt-2 border-b">
-          <TabsList variant="outline" className="flex-wrap">
+        <Tabs className="@container/project-tabs flex items-center gap-3 border-b px-3 pt-2">
+          <TabsList variant="outline" className="min-w-0">
             {visiblePrimaryTabs.map((tab) => (
               <AnimatedTab
                 key={tab.to}
@@ -171,6 +174,7 @@ export const ProjectDashboardLayoutHeader = () => {
               />
             ))}
           </TabsList>
+          {!isEmbedded && <ProjectHeaderActions />}
         </Tabs>
       )}
     </div>
