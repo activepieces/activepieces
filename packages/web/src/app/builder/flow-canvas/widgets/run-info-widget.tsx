@@ -8,6 +8,7 @@ import { useReactFlow } from '@xyflow/react';
 import { t } from 'i18next';
 import { ArrowRight, Info, Magnet } from 'lucide-react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import {
   HoverCard,
@@ -98,52 +99,32 @@ const RunInfoWidget = () => {
     status: run.status,
     ignoreInternalError: false,
   });
+  const statusText = getStatusText({
+    status: run.status,
+    timeout: timeoutSeconds ?? -1,
+    memoryLimit: memoryLimit ?? -1,
+    logSizeLimit: logSizeLimit ?? -1,
+  });
+  const details = isRunTerminal ? runTimes(run) : '';
   return (
     <LargeWidgetWrapper
       containerClassName={cn(
-        'text-xs leading-tight rounded-md bg-gray-1 border border-gray-6',
+        'flex-nowrap text-xs leading-tight rounded-md bg-gray-1 border border-gray-6',
         statusColors.of(run.status).text,
       )}
       key={run.id + run.status}
     >
-      <div className="flex items-center justify-between w-full flex-wrap">
-        <div className="flex items-center text-sm shrink-0">
-          <Icon className="size-5 mr-2" />
-          <span className="text-gray-12 font-medium">
-            {getStatusText({
-              status: run.status,
-              timeout: timeoutSeconds ?? -1,
-              memoryLimit: memoryLimit ?? -1,
-              logSizeLimit: logSizeLimit ?? -1,
-            })}
-          </span>
-
-          <div className="shrink-0 text-gray-12">
-            {isRunTerminal && (
-              <>
-                &nbsp;-&nbsp;
-                {run.startTime && (
-                  <DateSection
-                    text={t('Started')}
-                    dateOrDuration={formatUtils.formatDateWithTime(
-                      new Date(run.startTime),
-                      true,
-                    )}
-                  />
-                )}
-                {', '}
-                {run.finishTime && run.startTime && (
-                  <DateSection
-                    text={t('Took')}
-                    dateOrDuration={formatUtils.formatDuration(
-                      new Date(run.finishTime).getTime() -
-                        new Date(run.startTime).getTime(),
-                    )}
-                  />
-                )}
-              </>
-            )}
-          </div>
+      <div className="flex w-full min-w-0 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center text-sm">
+          <Icon className="size-5 mr-2 shrink-0" />
+          <TextWithTooltip
+            tooltipMessage={details ? `${statusText} - ${details}` : statusText}
+          >
+            <span className="truncate text-gray-12">
+              <span className="font-medium">{statusText}</span>
+              {details && ` - ${details}`}
+            </span>
+          </TextWithTooltip>
           {isRunTerminal && !isTimelineEmpty(run.timeline) && (
             <HoverCard openDelay={200} closeDelay={100}>
               <HoverCardTrigger className="ml-1 inline-flex cursor-default items-center">
@@ -156,7 +137,7 @@ const RunInfoWidget = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />
           {run.failedStep && (
             <JumpToFailedStepButton failedStepName={run.failedStep.name} />
@@ -172,20 +153,21 @@ const RunInfoWidget = () => {
 RunInfoWidget.displayName = 'RunInfoWidget';
 export { RunInfoWidget };
 
-const DateSection = ({
-  text,
-  dateOrDuration,
-}: {
-  text: string;
-  dateOrDuration: string;
-}) => {
-  return (
-    <>
-      <span>{`${text}: `}</span>
-      <span>{`${dateOrDuration}`}</span>
-    </>
-  );
-};
+function runTimes(run: {
+  startTime?: string | null;
+  finishTime?: string | null;
+}): string {
+  if (!run.startTime) return '';
+  const started = `${t('Started')}: ${formatUtils.formatDateWithTime(
+    new Date(run.startTime),
+    true,
+  )}`;
+  if (!run.finishTime) return started;
+  const took = `${t('Took')}: ${formatUtils.formatDuration(
+    new Date(run.finishTime).getTime() - new Date(run.startTime).getTime(),
+  )}`;
+  return `${started}, ${took}`;
+}
 
 const ResumeLiveFollowButton = ({
   isRunTerminal,
