@@ -1,11 +1,10 @@
-import { createAction, PieceAuth, Property } from '@activepieces/pieces-framework';
+import { createAction, Property } from '@activepieces/pieces-framework';
 import { PDFDocument, degrees } from 'pdf-lib';
 import { getTargetPages, mapVisualToIntrinsic } from '../common';
 import mime from 'mime-types';
 import { addImageToPdfActionOutputSchema } from '../output-schemas';
 
 export const addImageToPdf = createAction({
-  auth: PieceAuth.None(),
   audience: 'both',
   name: 'addImageToPdf',
   classification: 'READ',

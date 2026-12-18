@@ -1,11 +1,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { ApFile, createMockActionContext } from '@activepieces/pieces-framework';
 import { PDFDocument, PDFPage, StandardFonts } from 'pdf-lib';
-import { addImageToPdf } from '../src/lib/actions/add-image-to-pdf';
-import { extractText as extractTextAction } from '../src/lib/actions/extract-text';
 import { pageRangeToIndexes } from '../src/lib/actions/extract-pdf-pages';
-import { imageToPdf } from '../src/lib/actions/image-to-pdf';
 
 async function createTestPdf(pageCount = 1, textPerPage?: string[]): Promise<Buffer> {
   const doc = await PDFDocument.create();
@@ -135,12 +131,11 @@ describe('extractText', () => {
   });
 
   test('should extract text from a small PDF decoded from base64', async () => {
-    const pdf = decodeIntoSharedPool(await createTestPdf(1, ['Small PDF']));
-    const context = createMockActionContext<typeof extractTextAction.props>({
-      propsValue: { file: new ApFile('small.pdf', pdf, 'pdf') },
-    });
+    const { extractText } = await import('../src/lib/actions/extract-text');
+    const pdfBuffer = decodeIntoSharedPool(await createTestPdf(1, ['Small PDF']));
+    const ctx = createMockContext({ file: makeFileProperty(pdfBuffer) });
 
-    const result = await extractTextAction.run(context);
+    const result = await extractText.run(ctx as any);
 
     expect(result).toBe('Small PDF');
   });
@@ -148,25 +143,24 @@ describe('extractText', () => {
 
 describe('addImageToPdf', () => {
   test('should add a small JPEG decoded from base64', async () => {
-    const context = createMockActionContext<typeof addImageToPdf.props>({
-      propsValue: {
-        file: new ApFile('document.pdf', await createTestPdf(), 'pdf'),
-        imageItems: [
-          {
-            imageFile: new ApFile('photo.jpg', decodeIntoSharedPool(createJpegRotated90()), 'jpg'),
-            applyToAllPages: false,
-            pageNumber: 1,
-            distanceFromLeft: 50,
-            distanceFromTop: 50,
-            scale: 1,
-          },
-        ],
-      },
+    const { addImageToPdf } = await import('../src/lib/actions/add-image-to-pdf');
+    const ctx = createMockContext({
+      file: makeFileProperty(await createTestPdf()),
+      imageItems: [
+        {
+          imageFile: { filename: 'photo.jpg', extension: 'jpg', data: decodeIntoSharedPool(createJpegRotated90()) },
+          applyToAllPages: false,
+          pageNumber: 1,
+          distanceFromLeft: 50,
+          distanceFromTop: 50,
+          scale: 1,
+        },
+      ],
     });
 
-    const result = await addImageToPdf.run(context);
+    await addImageToPdf.run(ctx as any);
 
-    expect(result).toBe('test-file-url');
+    expect(ctx.writtenFiles).toHaveLength(1);
   });
 });
 
@@ -175,13 +169,12 @@ describe('imageToPdf', () => {
     { source: 'its own memory', toData: (jpeg: Buffer) => Buffer.from(new Uint8Array(jpeg).buffer) },
     { source: 'the shared pool', toData: decodeIntoSharedPool },
   ])('should apply the EXIF rotation of a JPEG stored in $source', async ({ toData }) => {
+    const { imageToPdf } = await import('../src/lib/actions/image-to-pdf');
     const drawImage = vi.spyOn(PDFPage.prototype, 'drawImage');
-    const context = createMockActionContext<typeof imageToPdf.props>({
-      propsValue: { image: new ApFile('photo.jpg', toData(createJpegRotated90()), 'jpg') },
-    });
+    const image = { filename: 'photo.jpg', extension: 'jpg', data: toData(createJpegRotated90()) };
 
     try {
-      await imageToPdf.run(context);
+      await imageToPdf.run(createMockContext({ image }) as any);
 
       expect(drawImage.mock.calls[0][1]?.rotate?.angle).toBe(-90);
     } finally {
