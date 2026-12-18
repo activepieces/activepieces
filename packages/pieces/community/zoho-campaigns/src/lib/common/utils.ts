@@ -1,3 +1,5 @@
+import dayjs from 'dayjs';
+
 import type { ZohoCampaignsResponse } from './types';
 
 function assertSuccess<T extends ZohoCampaignsResponse>({ body }: { body: T }): T {
@@ -54,7 +56,15 @@ function contactInfo({
 	};
 }
 
-export const zohoCampaignsUtils = { assertSuccess, joinEmails, contactInfo };
+function epochMs(value: string | undefined): number {
+	if (typeof value !== 'string') {
+		return dayjs(value).valueOf();
+	}
+	const trimmed = value.trim();
+	return /^\d+$/.test(trimmed) ? Number(trimmed) : dayjs(value).valueOf();
+}
+
+export const zohoCampaignsUtils = { assertSuccess, joinEmails, contactInfo, epochMs };
 
 const MAX_EMAILS = 10;
 const SUCCESS_CODES = ['0', '200'];

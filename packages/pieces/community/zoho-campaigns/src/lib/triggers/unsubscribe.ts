@@ -9,10 +9,10 @@ import {
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
 import { zohoCampaignsAuth } from '../auth';
 import { zohoCampaignsApi } from '../common/api';
 import { zohoCampaignsProps } from '../common/props';
+import { zohoCampaignsUtils } from '../common/utils';
 import type { ZohoCampaignsContactStatus } from '../common/types';
 import { zohoCampaignsContactOutputSchema } from '../output-schemas';
 
@@ -38,7 +38,7 @@ const polling: Polling<
       status,
     });
     return items.map((item) => ({
-      epochMilliSeconds: dayjs(item.added_time).valueOf(),
+      epochMilliSeconds: zohoCampaignsUtils.epochMs(item.added_time),
       data: item,
     }));
   },
@@ -49,9 +49,8 @@ export const unsubscribeTrigger = createTrigger({
   name: 'unsubscribe',
   outputSchema: zohoCampaignsContactOutputSchema,
   classification: 'READ',
-  displayName: 'Unsubscribe',
-  description:
-    'Fires when a contact is removed from a mailing list or unsubscribed.',
+  displayName: 'New Unsubscribe',
+  description: 'Fires when a newly added contact unsubscribes or bounces.',
   aiMetadata: {
     description:
       'Fires when a contact in the selected mailing list reaches the unsubscribed status, representing a subscriber who has opted out or been removed. Polls the list for contacts with that status.',
@@ -59,10 +58,9 @@ export const unsubscribeTrigger = createTrigger({
   props: {
     listkey: zohoCampaignsProps.listKey({ required: true }),
     status: Property.StaticDropdown<ZohoCampaignsContactStatus, false>({
-      displayName: 'Unsubscribe Type',
-      description:
-        'Type of contact removal to monitor (default: unsubscribed)',
+      displayName: 'Watch For',
       required: false,
+      defaultValue: 'unsub',
       options: {
         options: [
           { label: 'Unsubscribed', value: 'unsub' },
