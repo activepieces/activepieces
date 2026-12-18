@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { numericId, patchRecord, seg } from '../common/client';
 import { productOptions, variantOptions } from '../common/props';
@@ -8,7 +8,7 @@ export const changeSubscriptionPlan = createAction({
   auth: lemonSqueezyAuth,
   name: 'change_subscription_plan',
   displayName: 'Change Subscription Plan',
-  description: 'Move a subscription to another variant (plan). This can charge the customer.',
+  description: 'Move a subscription to another variant. This can charge the customer.',
   audience: 'human',
   classification: 'WRITE',
   aiMetadata: {
@@ -20,12 +20,12 @@ export const changeSubscriptionPlan = createAction({
   props: {
     subscriptionId: Property.ShortText({
       displayName: 'Subscription ID',
-      description: 'The numeric ID of the subscription.',
+      description: 'Numeric ID from a subscription trigger or List Subscriptions.',
       required: true,
     }),
     productId: Property.Dropdown({
       displayName: 'Product',
-      description: 'Select a product to filter the variant list below.',
+      description: 'Narrows the variant list below.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth'],
@@ -38,6 +38,10 @@ export const changeSubscriptionPlan = createAction({
       auth: lemonSqueezyAuth,
       refreshers: ['auth', 'productId'],
       options: async ({ auth, productId }) => variantOptions({ auth, productId }),
+    }),
+    billingInfo: Property.MarkDown({
+      value: 'Leave both unticked to prorate on the next invoice. Tick one at most.',
+      variant: MarkdownVariant.INFO,
     }),
     invoiceImmediately: Property.Checkbox({
       displayName: 'Charge Prorated Amount Now',
@@ -52,6 +56,11 @@ export const changeSubscriptionPlan = createAction({
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'subscription', display: 'section', label: 'Subscription', icon: 'tag', props: ['subscriptionId'] },
+    { key: 'plan', display: 'section', label: 'New Plan', icon: 'tag', props: ['productId', 'variantId'] },
+    { key: 'billing', display: 'section', label: 'Billing', icon: 'sliders', props: ['billingInfo', 'invoiceImmediately', 'disableProrations'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     if (propsValue.invoiceImmediately && propsValue.disableProrations) {

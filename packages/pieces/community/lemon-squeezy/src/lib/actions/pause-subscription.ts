@@ -19,22 +19,34 @@ export const pauseSubscription = createAction({
   props: {
     subscriptionId: Property.ShortText({
       displayName: 'Subscription ID',
-      description: 'The numeric ID of the subscription.',
+      description: 'Numeric ID from a subscription trigger or List Subscriptions.',
       required: true,
+      placeholder: '123456',
     }),
     mode: Property.StaticDropdown({
       displayName: 'Pause Mode',
-      description: 'Void stops access while paused; Free keeps access without paying.',
+      description: 'What happens to billing while paused.',
       required: true,
       defaultValue: 'void',
-      options: { options: [{ label: 'Void (no access)', value: 'void' }, { label: 'Free (keep access)', value: 'free' }] },
+      display: 'cards',
+      options: {
+        options: [
+          { label: 'Void', value: 'void', description: 'No access', icon: 'file' },
+          { label: 'Free', value: 'free', description: 'Keeps access', icon: 'user' },
+        ],
+      },
     }),
     resumesAt: Property.ShortText({
       displayName: 'Resumes At',
-      description: 'Auto-resume date (ISO 8601). Empty keeps it paused until unpaused.',
+      description: 'Empty: stays paused until you unpause it.',
       required: false,
+      placeholder: '2027-01-31T00:00:00Z',
     }),
   },
+  propertyGroups: [
+    { key: 'subscription', display: 'section', label: 'Subscription', icon: 'tag', props: ['subscriptionId'] },
+    { key: 'pause', display: 'section', label: 'Pause', icon: 'sliders', props: ['mode', 'resumesAt'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     if (propsValue.mode !== 'void' && propsValue.mode !== 'free') throw new Error('Pause Mode must be "void" or "free".');

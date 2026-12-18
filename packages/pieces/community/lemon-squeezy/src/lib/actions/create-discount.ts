@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { createRecord, isoDateOrUndefined, numericId } from '../common/client';
 import { storeDropdown } from '../common/props';
@@ -19,31 +19,46 @@ export const createDiscount = createAction({
   outputSchema: recordSchema(flatFields.discount),
   props: {
     storeId: storeDropdown({ required: true, description: 'The store the discount belongs to.' }),
-    name: Property.ShortText({ displayName: 'Name', description: 'Internal name, for example "Black Friday".', required: true }),
-    code: Property.ShortText({ displayName: 'Code', description: 'The code customers enter: 3-256 uppercase letters and numbers.', required: true }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Only you see this name.', required: true, placeholder: 'Black Friday', width: 'half' }),
+    code: Property.ShortText({ displayName: 'Code', description: '3–256 uppercase letters and numbers.', required: true, placeholder: 'BLACKFRIDAY', width: 'half' }),
     amountType: Property.StaticDropdown({
       displayName: 'Amount Type',
       required: true,
       defaultValue: 'percent',
-      options: { options: [{ label: 'Percent', value: 'percent' }, { label: 'Fixed amount (cents)', value: 'fixed' }] },
+      display: 'cards',
+      options: {
+        options: [
+          { label: 'Percentage', value: 'percent', description: 'Percent off', icon: 'tag' },
+          { label: 'Fixed Amount', value: 'fixed', description: 'Cents off', icon: 'sliders' },
+        ],
+      },
     }),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'Percent off (1-100) or a fixed amount in cents (500 = $5.00).',
+      description: 'Percent off (1–100), or cents off for a fixed amount (500 = $5.00).',
       required: true,
     }),
-    maxRedemptions: Property.Number({ displayName: 'Max Redemptions', description: 'Leave empty for unlimited.', required: false }),
-    startsAt: Property.ShortText({ displayName: 'Starts At', description: 'ISO 8601 date-time. Leave empty to start now.', required: false }),
-    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'ISO 8601 date-time. Leave empty for no expiry.', required: false }),
+    maxRedemptions: Property.Number({ displayName: 'Max Redemptions', description: 'Leave empty for unlimited redemptions.', required: false }),
+    startsAt: Property.ShortText({ displayName: 'Starts At', description: 'Empty: starts now.', required: false, placeholder: '2026-11-27', width: 'half' }),
+    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'Empty: never expires.', required: false, placeholder: '2026-12-01', width: 'half' }),
+    subscriptionInfo: Property.MarkDown({
+      value: 'Only applies when the code is used on a subscription.',
+      variant: MarkdownVariant.INFO,
+    }),
     duration: Property.StaticDropdown({
-      displayName: 'Duration (subscriptions)',
-      description: 'How long the discount applies to a subscription.',
+      displayName: 'Duration',
+      description: 'How long a subscription keeps the discount.',
       required: false,
       defaultValue: 'once',
       options: { options: [{ label: 'Once', value: 'once' }, { label: 'Repeating', value: 'repeating' }, { label: 'Forever', value: 'forever' }] },
     }),
     durationInMonths: Property.Number({ displayName: 'Duration in Months', description: 'Required when Duration is Repeating.', required: false }),
   },
+  propertyGroups: [
+    { key: 'discount', display: 'section', label: 'Discount', icon: 'tag', props: ['storeId', 'name', 'code', 'amountType', 'amount'] },
+    { key: 'limits', display: 'section', label: 'Limits and Dates', icon: 'calendar', props: ['maxRedemptions', 'startsAt', 'expiresAt'] },
+    { key: 'subscriptions', display: 'section', label: 'Subscriptions', icon: 'sliders', props: ['subscriptionInfo', 'duration', 'durationInMonths'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const storeId = numericId({ value: propsValue.storeId, label: 'Store' });

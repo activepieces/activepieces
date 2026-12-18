@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { isoDateOrUndefined, numericId, patchRecord, seg } from '../common/client';
 import { flatFields, recordSchema } from '../common/output-schemas';
@@ -19,20 +19,28 @@ export const updateLicenseKey = createAction({
   props: {
     licenseKeyId: Property.ShortText({
       displayName: 'License Key ID',
-      description: 'The numeric ID of the license key.',
+      description: 'Numeric ID from List License Keys or a license key trigger.',
       required: true,
+      placeholder: '123456',
     }),
-    activationLimit: Property.Number({ displayName: 'Activation Limit', description: 'New maximum number of activations.', required: false }),
-    unlimitedActivations: Property.Checkbox({ displayName: 'Unlimited Activations', description: 'Remove the activation limit.', required: false, defaultValue: false }),
-    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'New ISO 8601 expiry date-time, for example 2027-01-31T00:00:00Z.', required: false }),
-    neverExpires: Property.Checkbox({ displayName: 'Never Expires', description: 'Remove the expiry date.', required: false, defaultValue: false }),
+    changesInfo: Property.MarkDown({
+      value: 'Fields you leave empty keep their current value. Set a limit or Unlimited, and a date or Never Expires, not both.',
+      variant: MarkdownVariant.INFO,
+    }),
+    activationLimit: Property.Number({ displayName: 'Activation Limit', description: 'New maximum number of activations.', required: false, width: 'half' }),
+    unlimitedActivations: Property.Checkbox({ displayName: 'Unlimited Activations', description: 'Removes the limit.', required: false, defaultValue: false, width: 'half' }),
+    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'New expiry date and time.', required: false, placeholder: '2027-01-31', width: 'half' }),
+    neverExpires: Property.Checkbox({ displayName: 'Never Expires', description: 'Removes the expiry date.', required: false, defaultValue: false, width: 'half' }),
     disabled: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Leave empty to keep the current state.',
       required: false,
-      options: { options: [{ label: 'Disable key', value: 'disable' }, { label: 'Enable key', value: 'enable' }] },
+      options: { options: [{ label: 'Disabled', value: 'disable' }, { label: 'Enabled', value: 'enable' }] },
     }),
   },
+  propertyGroups: [
+    { key: 'licenseKey', display: 'section', label: 'License Key', icon: 'tag', props: ['licenseKeyId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesInfo', 'activationLimit', 'unlimitedActivations', 'expiresAt', 'neverExpires', 'disabled'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const id = numericId({ value: propsValue.licenseKeyId, label: 'License Key ID' });
