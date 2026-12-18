@@ -8,7 +8,6 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import { createPortal } from 'react-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +16,6 @@ import {
   useShellHeaderShown,
 } from '@/app/components/shell-header';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-import { useShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
 import { RouteHandle, shellHandles } from '@/lib/shell-handle';
 
 const state = vi.hoisted(() => ({
@@ -98,33 +96,31 @@ describe('ShellHeader', () => {
     expect(crumbs.join(' / ')).toBe(trail);
   });
 
-  it('carries the name a builder screen puts in the trail', () => {
-    render(
-      <>
-        {header('/projects/p1/flows/f1', shellHandles.automationEditor)}
-        <FlowName />
-      </>,
-    );
+  it.each([
+    [
+      'the builder',
+      '/projects/p1/flows/f1',
+      shellHandles.automationEditor,
+      'Automations',
+      '/projects/p1/automations',
+    ],
+    [
+      'a run',
+      '/projects/p1/runs/r1',
+      shellHandles.runDetails,
+      'Runs',
+      '/projects/p1/runs',
+    ],
+  ])('shows where %s lives, as links', (_, path, handle, section, href) => {
+    renderAt(path, handle);
     const nav = screen.getByRole('navigation');
     const crumbs = within(nav)
       .getAllByRole('listitem')
       .map((item) => item.textContent);
-    expect(crumbs).toEqual(['Northwind', 'Automations', 'Daily report']);
-    expect(
-      within(nav).getByRole('link', { name: 'Automations' }),
-    ).toMatchObject({ pathname: '/projects/p1/automations' });
-  });
-
-  it('leaves the name in the builder bar on phones', () => {
-    vi.stubGlobal('innerWidth', 390);
-    render(
-      <>
-        {header('/projects/p1/runs/r1', shellHandles.runDetails)}
-        <FlowName />
-      </>,
-    );
-    expect(screen.queryByText('Daily report')).toBeNull();
-    vi.stubGlobal('innerWidth', 1440);
+    expect(crumbs).toEqual(['Northwind', section]);
+    expect(within(nav).getByRole('link', { name: section })).toMatchObject({
+      pathname: href,
+    });
   });
 
   it.each([
@@ -216,11 +212,6 @@ describe('ShellHeader', () => {
   });
 });
 
-function FlowName() {
-  const slot = useShellCrumbSlot();
-  return slot && createPortal(<span>Daily report</span>, slot);
-}
-
 function renderAt(path: string, handle: RouteHandle) {
   return render(header(path, handle));
 }
@@ -234,7 +225,10 @@ function header(path: string, handle: RouteHandle) {
             path="/projects/:projectId/*"
             element={<ShellHeader handle={handle} tight={false} />}
           />
-          <Route path="*" element={<ShellHeader handle={handle} tight={false} />} />
+          <Route
+            path="*"
+            element={<ShellHeader handle={handle} tight={false} />}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>

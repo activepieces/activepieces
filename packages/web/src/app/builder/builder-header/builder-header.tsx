@@ -10,7 +10,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ChevronDown, CircleHelp, HistoryIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import {
   createSearchParams,
   useLocation,
@@ -40,7 +39,7 @@ import { flowHooks } from '@/features/flows';
 import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
-import { useShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
+import { useShellShowsProject } from '@/features/workspace/lib/use-shell-shows-project';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -95,7 +94,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
   });
 
   const { embedState } = useEmbedding();
-  const crumbSlot = useShellCrumbSlot();
+  const shellShowsProject = useShellShowsProject();
   const { project } = projectCollectionUtils.useCurrentProject();
 
   const { data: folderData } = foldersHooks.useFolder(
@@ -119,71 +118,11 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
     });
   };
 
-  const flowName = (
-    <div
-      data-ai-field={aiHighlightKey.flowName(flow.id)}
-      className={cn(
-        'relative flex min-w-0 items-center gap-1 rounded-md px-1 text-sm',
-        {
-          'max-w-[500px]': !isEditingFlowName || readonly,
-        },
-      )}
-      data-testid="builder-flow-name"
-    >
-      <EditableText
-        className="hover:cursor-text"
-        value={flowVersion.displayName}
-        readonly={readonly}
-        onValueChange={(value) => {
-          applyOperation(
-            {
-              type: FlowOperationType.CHANGE_NAME,
-              request: {
-                displayName: value,
-              },
-            },
-            () => {
-              flowHooks.invalidateFlowsQuery(queryClient);
-            },
-          );
-        }}
-        isEditing={isEditingFlowName && !readonly}
-        setIsEditing={setIsEditingFlowName}
-        tooltipContent=""
-      />
-      <FlowActionMenu
-        onVersionsListClick={() => {
-          setRightSidebar(RightSideBarType.VERSIONS);
-        }}
-        insideBuilder={true}
-        savePendingEdits={savePendingEdits}
-        flow={flow}
-        flowVersion={flowVersion}
-        readonly={readonly}
-        onDelete={goToFlowsPage}
-        onRename={() => {
-          setIsEditingFlowName(true);
-        }}
-        onMoveTo={(folderId) => moveToFolderClientSide(folderId)}
-        onDuplicate={() => {}}
-      >
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          data-testid="builder-flow-menu"
-          aria-label={t('Actions')}
-        >
-          <ChevronDown className="h-4 w-4 text-gray-11" />
-        </Button>
-      </FlowActionMenu>
-    </div>
-  );
-
   const titleContent = (
     <div className="flex min-w-0 items-center gap-2 px-4">
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap">
-          {!embedState.disableNavigationInBuilder && (
+          {!embedState.disableNavigationInBuilder && !shellShowsProject && (
             <>
               <BreadcrumbItem className="min-w-0 @max-xl:hidden">
                 <BreadcrumbLink
@@ -203,7 +142,63 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
                 role={undefined}
                 aria-disabled={undefined}
               >
-                {flowName}
+                <div
+                  data-ai-field={aiHighlightKey.flowName(flow.id)}
+                  className={cn(
+                    'relative flex min-w-0 items-center gap-1 rounded-md px-1 text-sm',
+                    {
+                      'max-w-[500px]': !isEditingFlowName || readonly,
+                    },
+                  )}
+                  data-testid="builder-flow-name"
+                >
+                  <EditableText
+                    className="hover:cursor-text"
+                    value={flowVersion.displayName}
+                    readonly={readonly}
+                    onValueChange={(value) => {
+                      applyOperation(
+                        {
+                          type: FlowOperationType.CHANGE_NAME,
+                          request: {
+                            displayName: value,
+                          },
+                        },
+                        () => {
+                          flowHooks.invalidateFlowsQuery(queryClient);
+                        },
+                      );
+                    }}
+                    isEditing={isEditingFlowName && !readonly}
+                    setIsEditing={setIsEditingFlowName}
+                    tooltipContent=""
+                  />
+                  <FlowActionMenu
+                    onVersionsListClick={() => {
+                      setRightSidebar(RightSideBarType.VERSIONS);
+                    }}
+                    insideBuilder={true}
+                    savePendingEdits={savePendingEdits}
+                    flow={flow}
+                    flowVersion={flowVersion}
+                    readonly={readonly}
+                    onDelete={goToFlowsPage}
+                    onRename={() => {
+                      setIsEditingFlowName(true);
+                    }}
+                    onMoveTo={(folderId) => moveToFolderClientSide(folderId)}
+                    onDuplicate={() => {}}
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      data-testid="builder-flow-menu"
+                      aria-label={t('Actions')}
+                    >
+                      <ChevronDown className="h-4 w-4 text-gray-11" />
+                    </Button>
+                  </FlowActionMenu>
+                </div>
               </BreadcrumbPage>
             </BreadcrumbItem>
           )}
@@ -259,17 +254,14 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
     <div
       className="@container"
       style={{
-        height: `${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
+        height: `$${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
       }}
     >
-      {crumbSlot &&
-        !embedState.hideFlowNameInBuilder &&
-        createPortal(flowName, crumbSlot)}
       <PageHeader
-        title={crumbSlot ? null : titleContent}
+        title={titleContent}
         rightContent={rightContent}
         leftContent={leftContent}
-        className="h-full select-none border-b py-0"
+        className="select-none border-b"
       />
     </div>
   );

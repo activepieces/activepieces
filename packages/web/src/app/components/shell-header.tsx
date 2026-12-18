@@ -34,7 +34,6 @@ import {
 } from '@/features/projects';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
-import { ShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import {
   useChatWaiting,
@@ -195,9 +194,7 @@ function Crumbs({
       <BreadcrumbList className="flex-nowrap">
         {root && (
           <>
-            <BreadcrumbItem
-              className={cn('min-w-0', pageHref && 'max-w-2/5 shrink-0')}
-            >
+            <BreadcrumbItem className="min-w-0">
               {rootHref ? (
                 <RootCrumb href={rootHref} label={rootLabel}>
                   {root}
@@ -226,16 +223,6 @@ function Crumbs({
               <BreadcrumbPage className="font-medium">{page}</BreadcrumbPage>
             )}
           </BreadcrumbItem>
-        )}
-        {pageHref && (
-          <>
-            <BreadcrumbSeparator className="text-gray-8 [&:has(+li>[data-shell-crumb-slot]:empty)]:hidden">
-              /
-            </BreadcrumbSeparator>
-            <BreadcrumbItem className="min-w-16">
-              <ShellCrumbSlot />
-            </BreadcrumbItem>
-          </>
         )}
       </BreadcrumbList>
     </Breadcrumb>
