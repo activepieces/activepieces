@@ -10,7 +10,6 @@ import { useState } from 'react';
 import { adminLayout } from '@/app/components/admin';
 import { SearchInput } from '@/components/custom/search-input';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
-import { Badge } from '@/components/ui/badge';
 import {
   Collapsible,
   CollapsibleContent,
@@ -23,8 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { PieceIcon } from '@/features/pieces';
-import { ACTION_CLASSIFICATION_BADGES } from '@/features/pieces/utils/action-classification';
+import { ActionClassificationBadge, PieceIcon } from '@/features/pieces';
 import { cn } from '@/lib/utils';
 
 export const PieceCapabilitiesSheet = ({
@@ -115,7 +113,7 @@ function CapabilitiesBody({ piece }: { piece: PieceMetadataModel }) {
     <div className="flex-1 overflow-y-auto p-6 flex flex-col gap-6">
       <div className="shrink-0">
         <SearchInput
-          placeholder={t('Search {count} triggers and actions', {
+          placeholder={t('searchTriggersAndActionsCount', {
             count: groups.reduce((sum, group) => sum + group.items.length, 0),
           })}
           value={query}
@@ -199,10 +197,6 @@ function CapabilityRow({
   showClassification: boolean;
   hasBorder: boolean;
 }) {
-  const classification =
-    'classification' in item && item.classification
-      ? item.classification
-      : 'WRITE';
   return (
     <div
       className={cn(
@@ -223,14 +217,7 @@ function CapabilityRow({
         )}
       </div>
       {showClassification && (
-        <Badge
-          variant={
-            classification === 'DESTRUCTIVE' ? 'destructive' : 'secondary'
-          }
-          className="shrink-0"
-        >
-          {ACTION_CLASSIFICATION_BADGES[classification].label()}
-        </Badge>
+        <ActionClassificationBadge classification={item.classification} />
       )}
     </div>
   );
