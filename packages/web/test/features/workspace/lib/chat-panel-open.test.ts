@@ -32,22 +32,45 @@ describe('chat panel saved layout', () => {
     window.sessionStorage.clear();
   });
 
-  it('docks left and closed by default', () => {
+  it('docks right and closed by default', () => {
     const store = loadStore();
-    expect(store.getState().mode).toBe('left');
+    expect(store.getState().mode).toBe('right');
     expect(store.getState().open).toBe(false);
   });
 
+  it('ignores a side saved before the user could pick one', () => {
+    window.localStorage.setItem(
+      'chat-panel',
+      JSON.stringify({ mode: 'left', dockWidth: 420 }),
+    );
+    const store = loadStore();
+    expect(store.getState().mode).toBe('right');
+    expect(store.getState().dockWidth).toBe(420);
+  });
+
+  it.each(['left', 'right'] as const)(
+    'remembers the %s side after a reload',
+    (side) => {
+      const store = loadStore();
+      store.getState().dock(side === 'left' ? 'right' : 'left');
+      store.getState().dock(side);
+      expect(
+        JSON.parse(window.localStorage.getItem('chat-panel') ?? ''),
+      ).toMatchObject({ side });
+      expect(loadStore().getState().mode).toBe(side);
+    },
+  );
+
   it('remembers the side and width for every tab', () => {
     const store = loadStore();
-    store.getState().dock('right');
+    store.getState().dock('left');
     store.getState().setDockWidth(420);
     expect(JSON.parse(window.localStorage.getItem('chat-panel') ?? '')).toEqual(
-      { mode: 'right', dockWidth: 420 },
+      { side: 'left', dockWidth: 420 },
     );
     window.sessionStorage.clear();
     const reloaded = loadStore();
-    expect(reloaded.getState().mode).toBe('right');
+    expect(reloaded.getState().mode).toBe('left');
     expect(reloaded.getState().dockWidth).toBe(420);
     expect(reloaded.getState().open).toBe(false);
   });

@@ -181,7 +181,7 @@ function readSaved(): SavedChatPanel {
   if (!isObject(prefs)) return { ...DEFAULTS, open };
   return {
     open,
-    mode: prefs.mode === 'right' ? 'right' : 'left',
+    mode: prefs.side === 'left' ? 'left' : 'right',
     dockWidth:
       typeof prefs.dockWidth === 'number'
         ? chatLayoutUtils.dockWidthFor(prefs.dockWidth)
@@ -198,7 +198,7 @@ function save({ open, mode, dockWidth }: SavedChatPanel) {
   safeStorage.writeJson({
     area: 'local',
     key: STORAGE_KEY,
-    value: { mode, dockWidth },
+    value: { side: mode, dockWidth },
   });
   safeStorage.writeJson({
     area: 'session',
@@ -312,7 +312,7 @@ const SHEET_STATE = 'chatSheet';
 
 const DEFAULTS: SavedChatPanel = {
   open: false,
-  mode: 'left',
+  mode: 'right',
   dockWidth: chatLayoutUtils.DOCK_DEFAULT_WIDTH,
 };
 
