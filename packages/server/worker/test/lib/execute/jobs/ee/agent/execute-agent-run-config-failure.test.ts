@@ -196,6 +196,26 @@ describe('executeAgentRunJob — a config failure must not swallow the turn', ()
     })
 })
 
+describe('executeAgentRunJob — the worker does not load the stored history', () => {
+    it('asks the server to leave the full history out of the config', async () => {
+        const requests: Record<string, unknown>[] = []
+        const apiClient = {
+            getAgentConfig: (input: Record<string, unknown>) => {
+                requests.push(input)
+                return Promise.reject(new Error('You have run out of AI credits'))
+            },
+            saveAgentMessages: () => Promise.resolve(),
+            sendAgentEvent: () => Promise.resolve(),
+        }
+        const ctx = { apiClient, log: noopLogger } as unknown as JobContext
+
+        await executeAgentRunJob.execute(ctx, buildJobData({ source: AgentRunSource.CHAT }))
+
+        expect(requests).toHaveLength(1)
+        expect(requests[0]).toMatchObject({ omitAllMessages: true })
+    })
+})
+
 function capturingContext() {
     const captured: Record<string, unknown>[] = []
     const logged: { fields: unknown, message: unknown }[] = []

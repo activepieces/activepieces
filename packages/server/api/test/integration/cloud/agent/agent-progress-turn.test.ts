@@ -52,6 +52,23 @@ describe('progress saves that carry only the turn', () => {
     })
 })
 
+describe('final saves that carry only the turn', () => {
+    it('appends the turn to the stored history and marks the conversation idle', async () => {
+        const conversationId = await streamingConversation({ messages: HISTORY, uiMessages: UI_HISTORY })
+        await saveTurn({ conversationId, messages: [STEP_1], uiMessages: [assistantUi('step 1')] })
+
+        await agentRpcHandlers(app.log).saveAgentMessages({
+            conversationId,
+            turn: { baseMessageCount: HISTORY.length, messages: [STEP_1, STEP_2], baseUiMessageCount: UI_HISTORY.length, uiMessages: [assistantUi('done')] },
+        })
+
+        const stored = await agentHelpers.conversationRepo().findOneByOrFail({ id: conversationId })
+        expect(stored.messages).toEqual([...HISTORY, STEP_1, STEP_2])
+        expect(stored.uiMessages).toEqual([...UI_HISTORY, assistantUi('done')])
+        expect(stored.status).toBe(AgentConversationStatus.IDLE)
+    })
+})
+
 async function streamingConversation({ messages, uiMessages }: { messages: unknown[], uiMessages: unknown[] }): Promise<string> {
     const ctx = await createTestContext(app, { plan: { chatEnabled: true } })
     const response = await ctx.post('/v1/agents/conversations', { title: 'Long chat' })
