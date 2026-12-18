@@ -19,7 +19,8 @@ export const getDiscount = createAction({
   props: {
     discountId: Property.ShortText({
       displayName: 'Discount ID',
-      description: 'The numeric ID of the discount (not the code).',
+      description: 'Numeric ID from List Discounts, not the code customers enter.',
+      placeholder: '123456',
       required: true,
     }),
   },

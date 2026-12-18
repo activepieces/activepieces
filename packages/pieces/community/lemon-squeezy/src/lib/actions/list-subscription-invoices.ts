@@ -17,15 +17,19 @@ export const listSubscriptionInvoices = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.subscriptionInvoice, itemLabel: 'total_formatted' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'subscriptionId', 'status'] }],
   props: {
-    storeId: storeDropdown({ required: false, description: 'Filter by store. Leave empty to include every store the API key can see.' }),
+    storeId: storeDropdown({ required: false, description: 'Leave empty to include every store your API key can see.' }),
     subscriptionId: Property.ShortText({
       displayName: 'Subscription ID',
       description: 'Only invoices of this subscription.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      width: 'half',
       required: false,
       options: {
         options: [

@@ -1,20 +1,21 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { lsRequest, pageParams, seg } from '../common/client';
-import { storeOptions, orderOptions, productOptions, variantOptions } from '../common/props';
+import { pageProps, storeOptions, orderOptions, productOptions, variantOptions } from '../common/props';
 import { rawSchemas } from '../common/output-schemas';
 export const listSubscriptions = createAction({
   name: 'list_subscriptions',
   classification: 'SEARCH',
   displayName: 'List Subscriptions',
-  description: 'Retrieve a paginated list of subscriptions from your Lemon Squeezy store.',
+  description: 'List subscriptions, filtered by store, plan, customer or status.',
   audience: 'human',
   auth: lemonSqueezyAuth,
   outputSchema: rawSchemas.subscriptions,
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'productId', 'variantId', 'orderId', 'orderItemId', 'userEmail', 'status'] }],
   props: {
     storeId: Property.Dropdown({
       displayName: 'Store',
-      description: 'Filter subscriptions by store.',
+      description: 'Leave empty to include every store your API key can see.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth'],
@@ -22,7 +23,7 @@ export const listSubscriptions = createAction({
     }),
     orderId: Property.Dropdown({
       displayName: 'Order',
-      description: 'Filter subscriptions by order.',
+      description: 'Leave empty to include every order.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth', 'storeId'],
@@ -30,12 +31,13 @@ export const listSubscriptions = createAction({
     }),
     orderItemId: Property.ShortText({
       displayName: 'Order Item ID',
-      description: 'Filter subscriptions by a specific order item ID.',
+      description: 'Numeric ID of one line of an order.',
+      placeholder: '123456',
       required: false,
     }),
     productId: Property.Dropdown({
       displayName: 'Product',
-      description: 'Filter subscriptions by product.',
+      description: 'Leave empty to include every product.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth', 'storeId'],
@@ -43,7 +45,7 @@ export const listSubscriptions = createAction({
     }),
     variantId: Property.Dropdown({
       displayName: 'Variant',
-      description: 'Filter subscriptions by variant.',
+      description: 'Leave empty to include every variant.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth', 'productId'],
@@ -51,12 +53,13 @@ export const listSubscriptions = createAction({
     }),
     userEmail: Property.ShortText({
       displayName: 'Customer Email',
-      description: 'Filter subscriptions by customer email address.',
+      width: 'half',
+      placeholder: 'jane@example.com',
       required: false,
     }),
     status: Property.StaticDropdown({
-      displayName: 'Subscription Status',
-      description: 'Filter subscriptions by status.',
+      displayName: 'Status',
+      width: 'half',
       required: false,
       options: {
         options: [
@@ -71,18 +74,7 @@ export const listSubscriptions = createAction({
         ],
       },
     }),
-    page: Property.Number({
-      displayName: 'Page',
-      description: 'Page number for pagination (starts at 1).',
-      required: false,
-      defaultValue: 1,
-    }),
-    perPage: Property.Number({
-      displayName: 'Per Page',
-      description: 'Number of subscriptions to return per page (1–100). Default is 10.',
-      required: false,
-      defaultValue: 10,
-    }),
+    ...pageProps('subscriptions'),
   },
   async run(context) {
     const { auth, propsValue } = context;

@@ -1,21 +1,22 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { lsRequest, pageParams } from '../common/client';
-import { storeOptions } from '../common/props';
+import { pageProps, storeOptions } from '../common/props';
 import { rawSchemas } from '../common/output-schemas';
 export const listCustomers = createAction({
   name: 'list_customers',
   classification: 'SEARCH',
   displayName: 'List Customers',
-  description: 'Retrieve a paginated list of customers from your Lemon Squeezy store.',
+  description: 'List customers, filtered by store or email.',
   audience: 'both',
   aiMetadata: { description: 'List customers from Lemon Squeezy, optionally narrowed by store (empty store spans all stores) and email address, with page-based pagination. Use to look up a customer by email or enumerate the customer base. Read-only and idempotent.', idempotent: true },
   auth: lemonSqueezyAuth,
   outputSchema: rawSchemas.customers,
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'email'] }],
   props: {
     storeId: Property.Dropdown({
       displayName: 'Store',
-      description: 'Filter customers by store. Leave empty to return customers from all stores.',
+      description: 'Leave empty to include every store your API key can see.',
       required: false,
       auth: lemonSqueezyAuth,
       refreshers: ['auth'],
@@ -23,21 +24,11 @@ export const listCustomers = createAction({
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Filter customers by their email address.',
+      description: 'Only the customer with this email address.',
+      placeholder: 'jane@example.com',
       required: false,
     }),
-    page: Property.Number({
-      displayName: 'Page',
-      description: 'Page number for pagination (starts at 1).',
-      required: false,
-      defaultValue: 1,
-    }),
-    perPage: Property.Number({
-      displayName: 'Per Page',
-      description: 'Number of customers to return per page (1–100). Default is 10.',
-      required: false,
-      defaultValue: 10,
-    }),
+    ...pageProps('customers'),
   },
   async run(context) {
     const { auth, propsValue } = context;

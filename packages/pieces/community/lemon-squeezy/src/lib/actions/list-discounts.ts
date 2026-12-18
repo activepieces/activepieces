@@ -17,8 +17,9 @@ export const listDiscounts = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.discount, itemLabel: 'code' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId'] }],
   props: {
-    storeId: storeDropdown({ required: false, description: 'Filter by store. Leave empty to include every store the API key can see.' }),
+    storeId: storeDropdown({ required: false, description: 'Leave empty to include every store your API key can see.' }),
     ...pageProps('discounts'),
   },
   async run(context) {

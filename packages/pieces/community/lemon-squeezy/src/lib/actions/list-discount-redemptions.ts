@@ -17,9 +17,10 @@ export const listDiscountRedemptions = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.discountRedemption, itemLabel: 'discount_code' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['discountId', 'orderId'] }],
   props: {
-    discountId: Property.ShortText({ displayName: 'Discount ID', description: 'Only redemptions of this discount.', required: false }),
-    orderId: Property.ShortText({ displayName: 'Order ID', description: 'Only redemptions on this order.', required: false }),
+    discountId: Property.ShortText({ displayName: 'Discount ID', description: 'Only redemptions of this discount.', required: false, width: 'half', placeholder: '123456' }),
+    orderId: Property.ShortText({ displayName: 'Order ID', description: 'Only redemptions on this order.', required: false, width: 'half', placeholder: '123456' }),
     ...pageProps('redemptions'),
   },
   async run(context) {
