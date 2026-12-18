@@ -1,9 +1,12 @@
-import { FlowStatus } from '@activepieces/shared';
+import { Permission } from '@activepieces/core-utils';
+import { FlowStatus, UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
+import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ProjectFilter } from '@/components/custom/project-filter';
+import { ProjectPickerButton } from '@/components/custom/project-picker-button';
 import { SearchInput } from '@/components/custom/search-input';
 import { SortMenu } from '@/components/custom/sort-menu';
 import { ViewToggle } from '@/components/custom/view-toggle';
@@ -21,20 +24,35 @@ import {
   allItemsEntries,
   allItemsHooks,
   allItemsToolbar,
+  useAllItemsPins,
   useAllItemsView,
+  useWritableProjects,
 } from '@/features/all-items';
+import { flowHooks } from '@/features/flows';
 
 export function AllFlowsPage() {
   const navigate = useNavigate();
   const { projects, items, isLoading, isError, refetch } =
     allItemsHooks.useAllFlows();
+  const projectIds = useMemo(
+    () => projects.map((project) => project.id),
+    [projects],
+  );
+  const pins = useAllItemsPins(projectIds);
   const view = useAllItemsView({
     items,
     projects,
     nameOf,
     projectIdOf,
   });
+  const writableProjects = useWritableProjects({
+    projects: view.projectOptions,
+    permission: Permission.WRITE_FLOW,
+  });
   const [tab, setTab] = useState<FlowsTab>('all');
+  const { mutate: createFlow, isPending } = flowHooks.useStartFromScratch(
+    UncategorizedFolderId,
+  );
 
   const byTab = useMemo(
     (): Record<FlowsTab, FlowItem[]> => ({
@@ -51,9 +69,9 @@ export function AllFlowsPage() {
       allItemsEntries.arrange({
         entries: byTab[tab].map(toEntry),
         sort: view.sort,
-        rank: notPinned,
+        rank: pins.rank,
       }),
-    [byTab, tab, view.sort],
+    [byTab, tab, view.sort, pins.rank],
   );
   const open = (entry: AllItemsEntry) => navigate(allItemsEntries.path(entry));
 
@@ -104,7 +122,20 @@ export function AllFlowsPage() {
           />
         </>
       }
-      action={null}
+      action={
+        writableProjects.length === 0 ? null : (
+          <ProjectPickerButton
+            projects={writableProjects}
+            pending={isPending}
+            onCreate={(projectId) => createFlow({ projectId })}
+            size="sm"
+            className="px-3.5 text-gray-11"
+            icon={<Plus size={15} />}
+            label={t('New workflow')}
+            testId="all-items-new-flow"
+          />
+        )
+      }
     >
       {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
         <AllItemsStatus
@@ -132,6 +163,7 @@ export function AllFlowsPage() {
         <AllItemsList
           key={`${view.listKey}|${tab}`}
           entries={entries}
+          pins={pins}
           onOpen={open}
         />
       ) : (
@@ -167,10 +199,6 @@ function projectIdOf(item: FlowItem): string {
 
 function toEntry(item: FlowItem): AllItemsEntry {
   return { kind: 'flow', item };
-}
-
-function notPinned(): number {
-  return Number.POSITIVE_INFINITY;
 }
 
 type FlowsTab = 'all' | 'on' | 'drafts';

@@ -78,7 +78,6 @@ test.describe('All items › projects', { tag: ['@feature:all-items', '@surface'
     }
   });
 
-
   test('all flows filters by project and groups cards by project', async ({ page, flowsList, secondProject, allItems }) => {
     const prefix = flowsList.newPrefix();
     const [own] = await flowsList.seedFlows({ prefix, count: 1, publish: false });
@@ -103,5 +102,46 @@ test.describe('All items › projects', { tag: ['@feature:all-items', '@surface'
     await expect(allItemsPage.card(own.flowName)).toBeVisible();
     await expect(allItemsPage.card(other.flowName)).toBeVisible();
     await expect(allItemsPage.projectSection(otherProjectName)).toBeVisible();
+  });
+
+  test('all flows new workflow asks which project', async ({ page, secondProject, allItems, cleanup }) => {
+    const otherProjectName = await allItems.projectDisplayName({ projectId: secondProject.id });
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+
+    await allItemsPage.newFlowButton().click();
+    await expect(page.getByText('Create it in', { exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: otherProjectName, exact: true })).toBeVisible();
+
+    const flowId = await allItemsPage.createFlowIn({
+      projectName: otherProjectName,
+      onCreated: (id) => cleanup.track({ resource: 'flows', id }),
+    });
+    await expect(page).toHaveURL(new RegExp(`/projects/${secondProject.id}/flows/${flowId}`));
+  });
+
+  test('all flows hides edit actions on a view-only project', async ({ browser, baseURL, flowsList, secondProject, viewer }) => {
+    const prefix = flowsList.newPrefix();
+    const [readable] = await flowsList.seedFlows({ prefix, count: 1, publish: true, session: secondProject.session });
+
+    const viewerContext = await browser.newContext({
+      baseURL,
+      storageState: {
+        cookies: [],
+        origins: [{ origin: new URL(baseURL ?? '').origin, localStorage: [{ name: 'token', value: viewer.session.token }, { name: 'projectId', value: secondProject.id }] }],
+      },
+    });
+    try {
+      const allItemsPage = new AllItemsPage(await viewerContext.newPage());
+      await allItemsPage.visitFlows();
+      await allItemsPage.search(prefix);
+      await expect(allItemsPage.row(readable.flowName)).toBeVisible();
+
+      await expect(allItemsPage.flowSwitch(readable.flowName)).toBeDisabled();
+      await allItemsPage.openRowMenuFor(readable.flowName);
+      await expect(allItemsPage.menuItems()).toHaveText(['Export']);
+    } finally {
+      await viewerContext.close();
+    }
   });
 });
