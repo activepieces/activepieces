@@ -10,7 +10,7 @@ export const sortCompanies = createAction({
   classification: 'READ',
   displayName: 'Sort Companies',
   description:
-    'Rank a list of companies (up to 100 LinkedIn URLs or domains) by how well-connected you are to people there. Each result includes a score, label, LinkedIn URL, and domain.',
+    'Rank companies by how well your network connects you to people there, strongest first.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,8 +20,7 @@ export const sortCompanies = createAction({
   props: {
     companies: Property.Array({
       displayName: 'Companies',
-      description:
-        'Array of company URLs (LinkedIn URLs or domains), e.g. "https://linkedin.com/company/acme-corp" or "example.com". Max 100.',
+      description: 'LinkedIn company URLs or domains, up to 100.',
       required: true,
     }),
   },

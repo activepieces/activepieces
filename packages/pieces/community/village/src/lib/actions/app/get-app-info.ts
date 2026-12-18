@@ -8,7 +8,7 @@ export const getAppInfo = createAction({
   classification: 'READ',
   displayName: 'Get App Information',
   description:
-    'Get information about the partner application associated with your token — title, description, domain, logo URL, public key, and active flag. Useful for verifying your app configuration.',
+    'Show the partner app tied to your API token: title, domain, logo, public key and whether it is active.',
   audience: 'both',
   aiMetadata: {
     description:
