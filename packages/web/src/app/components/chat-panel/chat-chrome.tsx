@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   ArrowLeft,
-  GripVertical,
   History,
   PanelLeft,
   PanelRight,
@@ -197,11 +196,26 @@ function ChatPane({
     <>
       <div
         data-chat-header
+        {...(movable && {
+          role: 'group',
+          tabIndex: 0,
+          'aria-label': t('Chat header'),
+          'aria-description': t(
+            'Press arrow keys to move, Alt+Left or Alt+Right to dock',
+          ),
+          'aria-keyshortcuts':
+            'ArrowLeft ArrowRight ArrowUp ArrowDown Alt+ArrowLeft Alt+ArrowRight',
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (event.target === event.currentTarget)
+              floatMove.moveByKey(event);
+          },
+        })}
         className={cn(
-          'relative flex h-14 shrink-0 items-center gap-2',
-          movable ? 'px-2' : 'pr-3 pl-1 @chat-sm/chat:pl-4',
+          'relative flex h-14 shrink-0 items-center gap-2 @chat-sm/chat:pl-4',
+          movable ? 'pr-4 pl-2' : 'pr-3 pl-1',
           sheet && 'touch-none select-none',
-          movable && 'cursor-grab touch-none select-none',
+          movable &&
+            'cursor-grab touch-none rounded-t-[inherit] outline-none select-none focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset [&_button]:cursor-pointer',
         )}
       >
         {sheet && (
@@ -211,7 +225,6 @@ function ChatPane({
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {movable && <MoveGrip />}
           {historyOpen ? (
             <motion.div
               key="history"
@@ -429,23 +442,6 @@ function nearestSide(): 'left' | 'right' | null {
   return own.left + own.width / 2 < page.left + page.width / 2
     ? 'left'
     : 'right';
-}
-
-function MoveGrip() {
-  const hint = t('Drag to move · Alt+← / Alt+→ to dock');
-  return (
-    <HeaderButton
-      label={t('Move chat')}
-      tooltip={hint}
-      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-      aria-description={hint}
-      data-chat-grip
-      onKeyDown={floatMove.moveByKey}
-      className="shrink-0 cursor-grab text-gray-9"
-    >
-      <GripVertical />
-    </HeaderButton>
-  );
 }
 
 function focusRailSearch() {

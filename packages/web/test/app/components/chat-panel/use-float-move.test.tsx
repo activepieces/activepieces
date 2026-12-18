@@ -188,7 +188,20 @@ describe('moving the floating chat', () => {
     fireEvent.pointerMove(corner, pointer({ x: 402, y: 102 }));
     expect(drag?.rect).toEqual({ x: 399, y: 99, w: 373, h: 601 });
     fireEvent.pointerUp(corner, pointer({ x: 402, y: 102 }));
-    expect(useChatPanel.getState().floatAnchor?.corner).toBe('bottom-right');
+    expect(savedRect()).toEqual({ x: 399, y: 99, w: 373, h: 601 });
+  });
+
+  it('stops a resize at the minimum size and the page inset, without a jump', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const corner = view.getByTestId('corner');
+    fireEvent.pointerDown(corner, pointer({ x: 400, y: 100 }));
+    fireEvent.pointerMove(corner, pointer({ x: 900, y: 900 }));
+    expect(drag?.rect).toEqual({ x: 432, y: 280, w: 340, h: 420 });
+    fireEvent.pointerMove(corner, pointer({ x: -500, y: -500 }));
+    expect(drag?.rect).toEqual({ x: 212, y: 16, w: 560, h: 684 });
   });
 
   it('drops an undocked chat exactly where it was dragged', () => {
@@ -388,3 +401,31 @@ describe('moving the chat from the keyboard', () => {
     expect(savedRect()).toMatchObject({ x: 384, y: 164 });
   });
 });
+
+describe('resize hit zones', () => {
+  it('puts every corner after every edge, so a corner wins where they meet', () => {
+    const kinds = floatMove.RESIZE_HANDLES.map(({ x, y }) =>
+      x && y ? 'corner' : 'edge',
+    );
+    expect(kinds).toEqual([...Array(4).fill('edge'), ...Array(4).fill('corner')]);
+  });
+
+  it.each([
+    [{ x: 'left', y: 'top' }, 'bottom-right'],
+    [{ x: 'right', y: 'bottom' }, 'top-left'],
+    [{ x: null, y: 'top' }, 'bottom-left'],
+    [{ x: 'left', y: null }, 'top-right'],
+  ] as const)('a %j handle keeps the %s corner still', (handle, corner) => {
+    expect(floatMove.keepFor(handle)).toBe(corner);
+  });
+
+  it.each([
+    [{ x: 'left', y: 'top' }, 'nwse-resize'],
+    [{ x: 'right', y: 'top' }, 'nesw-resize'],
+    [{ x: 'left', y: null }, 'ew-resize'],
+    [{ x: null, y: 'bottom' }, 'ns-resize'],
+  ] as const)('a %j handle shows %s', (handle, cursor) => {
+    expect(floatMove.handleCursor(handle)).toBe(cursor);
+  });
+});
+

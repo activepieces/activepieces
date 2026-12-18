@@ -333,7 +333,10 @@ export function ChatPanel({
           )}
         </div>
         {visible && floating && drag?.kind !== 'move' && (
-          <FloatResizeHandles corner={floatAnchor?.corner ?? 'bottom-right'} />
+          <FloatResizeHandles
+            corner={floatAnchor?.corner ?? 'bottom-right'}
+            resizing={drag?.kind === 'resize'}
+          />
         )}
         {visible && !full && !phone && !floating && (
           <div
@@ -420,34 +423,67 @@ function DockPreview({ side }: { side: ChatPanelSide | null }) {
   ));
 }
 
-function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
-  return floatMove.resizeHandlesFor(corner).map(({ x, y }) => (
-    <div
-      key={`${x}-${y}`}
-      aria-hidden
-      data-float-resize
-      data-x={x ?? undefined}
-      data-y={y ?? undefined}
-      style={{ cursor: floatMove.handleCursor({ x, y }) }}
-      className={cn(
-        'group/handle absolute z-20 touch-none',
-        x && y ? 'size-4' : x ? 'inset-y-3 w-2' : 'inset-x-3 h-2',
-        x === 'left' && '-left-1',
-        x === 'right' && '-right-1',
-        y === 'top' && '-top-1',
-        y === 'bottom' && '-bottom-1',
-      )}
-    >
-      {x && y && (
-        <span
+function FloatResizeHandles({
+  corner,
+  resizing,
+}: {
+  corner: FloatCorner;
+  resizing: boolean;
+}) {
+  return (
+    <>
+      {floatMove.RESIZE_HANDLES.map(({ x, y }) => (
+        <div
+          key={`${x}-${y}`}
+          aria-hidden
+          data-float-resize
+          data-x={x ?? undefined}
+          data-y={y ?? undefined}
+          style={{ cursor: floatMove.handleCursor({ x, y }) }}
           className={cn(
-            'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/handle:opacity-100',
-            CORNER_GLYPH[x][y],
+            'absolute z-20 touch-none',
+            x && y
+              ? 'size-[17px] pointer-coarse:size-[34px]'
+              : x
+              ? 'inset-y-1 w-[9px] pointer-coarse:inset-y-[9px] pointer-coarse:w-[18px]'
+              : 'inset-x-1 h-[9px] pointer-coarse:inset-x-[9px] pointer-coarse:h-[18px]',
+            x === 'left' &&
+              (y
+                ? '-left-[13px] pointer-coarse:-left-[25px]'
+                : '-left-[7px] pointer-coarse:-left-[13px]'),
+            x === 'right' &&
+              (y
+                ? '-right-[13px] pointer-coarse:-right-[25px]'
+                : '-right-[7px] pointer-coarse:-right-[13px]'),
+            y === 'top' &&
+              (x
+                ? '-top-[13px] pointer-coarse:-top-[25px]'
+                : '-top-[7px] pointer-coarse:-top-[13px]'),
+            y === 'bottom' &&
+              (x
+                ? '-bottom-[13px] pointer-coarse:-bottom-[25px]'
+                : '-bottom-[7px] pointer-coarse:-bottom-[13px]'),
           )}
         />
-      )}
-    </div>
-  ));
+      ))}
+      <svg
+        aria-hidden
+        viewBox="0 0 8 8"
+        className={cn(
+          'pointer-events-none absolute z-10 size-2 transition-colors duration-(--dur-micro) ease-[ease] group-has-[[data-float-resize]:hover]/float:text-gray-11',
+          resizing ? 'text-gray-11' : 'text-gray-8',
+          RESIZE_MARK[corner],
+        )}
+      >
+        <path
+          d="M7.5 1.5 1.5 7.5M7.5 5 5 7.5"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    </>
+  );
 }
 
 function floatStyle(rect: FloatRect | null): React.CSSProperties | undefined {
@@ -652,14 +688,10 @@ const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
-const CORNER_GLYPH = {
-  left: {
-    top: 'top-[7px] left-[7px] rounded-tl-[9px] border-t-2 border-l-2',
-    bottom: 'bottom-[7px] left-[7px] rounded-bl-[9px] border-b-2 border-l-2',
-  },
-  right: {
-    top: 'top-[7px] right-[7px] rounded-tr-[9px] border-t-2 border-r-2',
-    bottom: 'right-[7px] bottom-[7px] rounded-br-[9px] border-r-2 border-b-2',
-  },
-} as const;
+const RESIZE_MARK: Record<FloatCorner, string> = {
+  'bottom-right': 'top-[3px] left-[3px] rotate-180',
+  'bottom-left': 'top-[3px] right-[3px] -scale-y-100',
+  'top-right': 'bottom-[3px] left-[3px] -scale-x-100',
+  'top-left': 'right-[3px] bottom-[3px]',
+};
 let pendingCapture: string | null = null;

@@ -121,7 +121,7 @@ describe('ChatChrome layout button', () => {
     expect(screen.queryByRole('button', { name: 'Float over the page' })).toBe(
       null,
     );
-    expect(screen.queryByRole('button', { name: 'Move chat' })).toBe(null);
+    expect(screen.queryByRole('group', { name: 'Chat header' })).toBe(null);
     click('Move to the right');
     expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
   });

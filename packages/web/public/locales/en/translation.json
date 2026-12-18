@@ -852,13 +852,11 @@
   "History": "History",
   "Float over the page": "Float over the page",
   "Dock to the side": "Dock to the side",
-  "Move chat": "Move chat",
   "Chat docked left": "Chat docked left",
   "Chat docked right": "Chat docked right",
   "Chat is floating over the page": "Chat is floating over the page",
   "Move to the left": "Move to the left",
   "Move to the right": "Move to the right",
-  "Drag to move · Alt+← / Alt+→ to dock": "Drag to move · Alt+← / Alt+→ to dock",
   "Hide chats": "Hide chats",
   "Show chats": "Show chats",
   "New chat": "New chat",
@@ -4735,5 +4733,7 @@
   "Location": "Location",
   "Your chat is waiting for you": "Your chat is waiting for you",
   "Documentation": "Documentation",
-  "Need Help?": "Need Help?"
+  "Need Help?": "Need Help?",
+  "Chat header": "Chat header",
+  "Press arrow keys to move, Alt+Left or Alt+Right to dock": "Press arrow keys to move, Alt+Left or Alt+Right to dock"
 }

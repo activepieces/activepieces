@@ -171,11 +171,11 @@ function useFloatMove({
       if (!panel || !card || !kind || session.current || !canFloat) return;
       if (!event.isPrimary || event.button !== 0) return;
       if (!docked && chatWidth !== 'floating') return;
-      if (!isGrip(event.target)) event.preventDefault();
+      event.preventDefault();
       panel.setPointerCapture(event.pointerId);
       const own = panel.getBoundingClientRect();
       const box = boxOf(card);
-      const { floatAnchor, floatSize } = useChatPanel.getState();
+      const { floatSize } = useChatPanel.getState();
       const size = docked
         ? chatLayoutUtils.floatRectFor({
             anchor: null,
@@ -204,7 +204,7 @@ function useFloatMove({
           h: own.height,
         },
         size: { w: size.w, h: size.h },
-        keep: floatAnchor?.corner ?? 'bottom-right',
+        keep: kind === 'move' ? 'top-left' : keepFor(kind),
         rect: null,
         side: null,
         previewed: false,
@@ -251,11 +251,7 @@ function useFloatMove({
           : done.rect;
       settle({ kind: 'magnet', spacer: !done.floating });
       panel.placeFloat({
-        anchor: chatLayoutUtils.anchorFor({
-          rect,
-          bounds: done.box,
-          corner: done.kind === 'move' ? undefined : done.keep,
-        }),
+        anchor: chatLayoutUtils.anchorFor({ rect, bounds: done.box }),
         size: { w: rect.w, h: rect.h },
       });
       setDrag(null);
@@ -449,14 +445,8 @@ function moveByKey(
   });
 }
 
-function resizeHandlesFor(corner: FloatCorner): ResizeHandle[] {
-  const x = chatLayoutUtils.cornerIsLeft(corner) ? 'right' : 'left';
-  const y = corner.startsWith('top') ? 'bottom' : 'top';
-  return [
-    { x, y },
-    { x, y: null },
-    { x: null, y },
-  ];
+function keepFor({ x, y }: ResizeHandle): FloatCorner {
+  return `${y === 'top' ? 'bottom' : 'top'}-${x === 'left' ? 'right' : 'left'}`;
 }
 
 function handleCursor({ x, y }: ResizeHandle): string {
@@ -477,13 +467,7 @@ function dragKindOf(target: EventTarget): FloatSession['kind'] | null {
     };
   }
   if (!target.closest('[data-chat-header]')) return null;
-  return isGrip(target) || !target.closest(NOT_DRAGGABLE) ? 'move' : null;
-}
-
-function isGrip(target: EventTarget): boolean {
-  return (
-    target instanceof Element && target.closest('[data-chat-grip]') !== null
-  );
+  return target.closest(NOT_DRAGGABLE) ? null : 'move';
 }
 
 function holdCursor(cursor: string): void {
@@ -552,6 +536,16 @@ function listenForCancel({
   };
 }
 
+const RESIZE_HANDLES: ResizeHandle[] = [
+  { x: null, y: 'top' },
+  { x: null, y: 'bottom' },
+  { x: 'left', y: null },
+  { x: 'right', y: null },
+  { x: 'left', y: 'top' },
+  { x: 'right', y: 'top' },
+  { x: 'left', y: 'bottom' },
+  { x: 'right', y: 'bottom' },
+];
 const NOT_DRAGGABLE =
   'button, a, input, textarea, select, label, [contenteditable], [role="menuitem"], [role="button"], [data-no-drag]';
 const MOUSE_THRESHOLD = 4;
@@ -578,7 +572,8 @@ export const floatMove = {
   useFloatMove,
   useFloatBounds,
   moveByKey,
-  resizeHandlesFor,
+  RESIZE_HANDLES,
+  keepFor,
   handleCursor,
 };
 
@@ -589,7 +584,7 @@ export type FloatDrag = {
   kind: 'move' | 'resize';
 };
 type FloatBox = FloatBounds & { left: number; top: number };
-type ResizeHandle = {
+export type ResizeHandle = {
   x: 'left' | 'right' | null;
   y: 'top' | 'bottom' | null;
 };
