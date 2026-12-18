@@ -1414,6 +1414,20 @@
   pointer-events: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-rail-slide] [data-slot='sidebar-gap'],
+  :root[data-rail-slide] [data-slot='sidebar-container'],
+  :root[data-rail-slide] [data-shell-inset] {
+    transition-property: width, padding;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-ap-out);
+  }
+}
+
+:root[data-rail-slide] [data-slot='sidebar-container'] {
+  overflow: clip;
+}
+
 :root[data-chat-move] [data-slot='sidebar-gap'],
 :root[data-chat-move] [data-slot='sidebar-container'],
 :root[data-chat-move] #ap-chat-panel {

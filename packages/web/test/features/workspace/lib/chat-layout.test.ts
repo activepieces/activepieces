@@ -109,28 +109,6 @@ describe('chatLayoutUtils.canFloat', () => {
   });
 });
 
-describe('chatLayoutUtils.dockedBox', () => {
-  it('lands left of the sidebar that folds when the chat docks', () => {
-    expect(
-      chatLayoutUtils.dockedBox({
-        box: { left: 249, top: 13, width: 1000, height: 800 },
-        railOpen: true,
-        tight: false,
-      }),
-    ).toEqual({ left: 49, top: 13, right: 1249, bottom: 813 });
-  });
-
-  it('uses the docked inset when the builder card is tight', () => {
-    expect(
-      chatLayoutUtils.dockedBox({
-        box: { left: 55, top: 7, width: 1000, height: 880 },
-        railOpen: false,
-        tight: true,
-      }),
-    ).toEqual({ left: 49, top: 7, right: 1053, bottom: 881 });
-  });
-});
-
 describe('chatLayoutUtils.toastPlacementFor', () => {
   it('keeps toasts in the default corner without a chat panel', () => {
     expect(chatLayoutUtils.toastPlacementFor(null)).toEqual({

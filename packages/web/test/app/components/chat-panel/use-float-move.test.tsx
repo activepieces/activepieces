@@ -22,6 +22,8 @@ vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 const bounds = { width: 1000, height: 800 };
 const panelBox = { left: 0, top: 0, width: 0, height: 0 };
+const cardBox = { left: 0, width: bounds.width };
+const observers: ResizeObserverCallback[] = [];
 let drag: ReturnType<typeof floatMove.useFloatMove>['drag'] = null;
 
 function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
@@ -42,7 +44,12 @@ function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
         <div data-chat-header>
           <span data-testid="header" />
         </div>
-        <div data-testid="corner" data-float-resize data-x="left" data-y="top" />
+        <div
+          data-testid="corner"
+          data-float-resize
+          data-x="left"
+          data-y="top"
+        />
       </div>
     </div>
   );
@@ -58,9 +65,11 @@ function setup({
   Object.assign(panelBox, panel);
   const view = render(<Harness chatWidth={chatWidth} />);
   const card = view.getByTestId('card');
-  Object.defineProperty(card, 'clientWidth', { value: bounds.width });
+  Object.assign(cardBox, { left: 0, width: bounds.width });
+  Object.defineProperty(card, 'clientWidth', { get: () => cardBox.width });
   Object.defineProperty(card, 'clientHeight', { value: bounds.height });
-  card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+  card.getBoundingClientRect = () =>
+    new DOMRect(cardBox.left, 0, cardBox.width, bounds.height);
   view.getByTestId('panel').getBoundingClientRect = () =>
     new DOMRect(panelBox.left, panelBox.top, panelBox.width, panelBox.height);
   return view;
@@ -113,6 +122,9 @@ beforeAll(() => {
   });
   Object.defineProperty(window, 'ResizeObserver', {
     value: class {
+      constructor(callback: ResizeObserverCallback) {
+        observers.push(callback);
+      }
       observe() {}
       disconnect() {}
     },
@@ -138,7 +150,9 @@ describe('moving the floating chat', () => {
       floating: true,
       floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
       floatSize: { w: 372, h: 600 },
+      dockPreview: null,
     });
+    observers.length = 0;
   });
 
   afterEach(() => {
@@ -208,6 +222,37 @@ describe('moving the floating chat', () => {
       mode: 'right',
       floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
     });
+  });
+
+  it('keeps the chat under the pointer while the page card widens for the dock preview', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 30, y: 120 }));
+    expect(useChatPanel.getState().dockPreview).toBe('left');
+    Object.assign(cardBox, { left: -192, width: bounds.width + 192 });
+    act(() => observers.forEach((run) => run([], {} as ResizeObserver)));
+    expect(drag?.rect.x).toBe(30 - 100 + 192);
+    expect(drag?.side).toBe('left');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drag).toBeNull();
+    expect(useChatPanel.getState().dockPreview).toBeNull();
+  });
+
+  it('cancels a drag when the page card resizes without a dock preview', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    Object.assign(cardBox, { width: bounds.width - 192 });
+    act(() => observers.forEach((run) => run([], {} as ResizeObserver)));
+    expect(drag).toBeNull();
   });
 
   it('cleans up the page when the chat unmounts mid-drag', () => {
@@ -324,7 +369,10 @@ describe('moving the chat from the keyboard', () => {
     });
     const docks = useChatPanel.getState().docks;
     press({ key: 'ArrowRight', altKey: true });
-    expect(useChatPanel.getState()).toMatchObject({ docks, announcement: null });
+    expect(useChatPanel.getState()).toMatchObject({
+      docks,
+      announcement: null,
+    });
   });
 
   it('moves a floating chat by 16px, or 64px with Shift', () => {

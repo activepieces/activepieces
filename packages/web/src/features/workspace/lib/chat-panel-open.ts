@@ -354,6 +354,7 @@ const initChatPanel = (
     autoFollow: readAutoFollow(),
     panelMounted: false,
     docks: 0,
+    dockPreview: null,
     gateOpen: false,
     announcement: null,
     newChatToken: 0,
@@ -398,6 +399,9 @@ const initChatPanel = (
         floatSize: size,
       });
       if (!wasFloating) get().announce(t('Chat is floating over the page'));
+    },
+    previewDock: (dockPreview) => {
+      if (dockPreview !== get().dockPreview) set({ dockPreview });
     },
     setDockWidth: (width) =>
       update({ dockWidth: chatLayoutUtils.dockWidthFor(width) }),
@@ -523,6 +527,7 @@ type ChatPanelState = SavedChatPanel & {
   autoFollow: boolean;
   panelMounted: boolean;
   docks: number;
+  dockPreview: ChatPanelSide | null;
   gateOpen: boolean;
   announcement: { text: string; id: number } | null;
   newChatToken: number;
@@ -531,6 +536,7 @@ type ChatPanelState = SavedChatPanel & {
   dock: (side: ChatPanelSide) => void;
   float: () => void;
   placeFloat: (place: { anchor: FloatAnchor; size: FloatSize }) => void;
+  previewDock: (side: ChatPanelSide | null) => void;
   setDockWidth: (width: number) => void;
   newChat: (prompt?: string) => void;
   conversationCreated: (conversationId: string) => void;

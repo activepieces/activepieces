@@ -234,10 +234,15 @@ function ShellFrame({
   children: React.ReactNode;
 }) {
   const chatWidth = useChatWidth();
+  const dockPreview = useChatPanel((s) => s.dockPreview);
   const tight =
-    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
+    handle.shell === 'builder' &&
+    chatWidth !== 'left' &&
+    chatWidth !== 'right' &&
+    dockPreview === null;
   return (
     <div
+      data-shell-inset
       className={cn(
         'relative flex-1 flex flex-col overflow-hidden',
         !embedded &&

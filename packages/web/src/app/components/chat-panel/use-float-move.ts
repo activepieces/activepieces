@@ -62,6 +62,7 @@ function useFloatMove({
       clearTimeout(settleTimer.current);
       teardown(session.current);
       session.current = null;
+      useChatPanel.getState().previewDock(null);
     },
     [],
   );
@@ -85,8 +86,22 @@ function useFloatMove({
     }, MOTION.move * 1000);
   };
 
+  const show = (current: FloatSession) => {
+    const rect = current.rect;
+    if (!rect) return;
+    flushSync(() =>
+      setDrag({
+        rect,
+        side: current.side,
+        undocking: !current.floating,
+        kind: current.kind === 'move' ? 'move' : 'resize',
+      }),
+    );
+  };
+
   const cancel = () => {
     const current = end();
+    useChatPanel.getState().previewDock(null);
     const panel = panelRef.current;
     if (current && panel?.hasPointerCapture(current.pointerId)) {
       panel.releasePointerCapture(current.pointerId);
@@ -115,14 +130,33 @@ function useFloatMove({
       current.active = true;
       holdCursor('grabbing');
     }
-    const at = { session: current, x: event.clientX, y: event.clientY };
+    current.at = { x: event.clientX, y: event.clientY };
+    const at = { session: current, ...current.at };
     Object.assign(
       current,
       current.kind === 'move'
         ? moveTo(at)
         : resizeTo({ ...at, handle: current.kind }),
     );
+    current.previewed ||= current.side !== null;
+    useChatPanel.getState().previewDock(current.side);
     return current;
+  };
+
+  const reflow = (card: HTMLElement) => {
+    const current = session.current;
+    if (!current) return;
+    const live = boxOf(card);
+    if (!current.previewed) {
+      const same =
+        live.width === current.box.width && live.height === current.box.height;
+      if (!same) cancel();
+      return;
+    }
+    current.live = live;
+    if (current.at)
+      current.rect = moveTo({ session: current, ...current.at }).rect;
+    show(current);
   };
 
   return {
@@ -139,14 +173,8 @@ function useFloatMove({
       if (!docked && chatWidth !== 'floating') return;
       if (!isGrip(event.target)) event.preventDefault();
       panel.setPointerCapture(event.pointerId);
-      const cardRect = card.getBoundingClientRect();
       const own = panel.getBoundingClientRect();
-      const box = {
-        left: cardRect.left + card.clientLeft,
-        top: cardRect.top + card.clientTop,
-        width: card.clientWidth,
-        height: card.clientHeight,
-      };
+      const box = boxOf(card);
       const { floatAnchor, floatSize } = useChatPanel.getState();
       const size = docked
         ? chatLayoutUtils.floatRectFor({
@@ -179,7 +207,10 @@ function useFloatMove({
         keep: floatAnchor?.corner ?? 'bottom-right',
         rect: null,
         side: null,
-        cleanup: listenForCancel({ cancel, card }),
+        previewed: false,
+        live: box,
+        at: null,
+        cleanup: listenForCancel({ cancel, card, reflow }),
       };
       clearTimeout(settleTimer.current);
       setSettling(null);
@@ -190,17 +221,7 @@ function useFloatMove({
       if (!current || frame.current) return;
       frame.current = requestAnimationFrame(() => {
         frame.current = 0;
-        if (!current.rect) return;
-        const rect = current.rect;
-        flushSync(() =>
-          setDrag({
-            rect,
-            side: current.side,
-            undocking: !current.floating,
-            kind: current.kind === 'move' ? 'move' : 'resize',
-            box: current.box,
-          }),
-        );
+        show(current);
       });
     },
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => {
@@ -219,13 +240,14 @@ function useFloatMove({
           update: () => {
             setDrag(null);
             panel.dock(side);
+            panel.previewDock(null);
           },
         });
         return;
       }
       const rect =
         done.kind === 'move'
-          ? magnetize({ rect: done.rect, bounds: done.box })
+          ? magnetize({ rect: landing(done), bounds: done.box })
           : done.rect;
       settle({ kind: 'magnet', spacer: !done.floating });
       panel.placeFloat({
@@ -253,40 +275,72 @@ function moveTo({
   x: number;
   y: number;
 }): FloatStep {
-  const { box, from, start, size } = session;
-  const grabX = start.x - box.left - from.x;
-  const px = x - box.left;
-  const raw = {
-    x: px - (session.floating ? grabX : Math.min(grabX, size.w - GRAB_MARGIN)),
-    y: y - start.y + from.y,
-    w: size.w,
-    h: size.h,
-  };
-  const rect = chatLayoutUtils.clampFloatRect({ rect: raw, bounds: box });
-  const inset = chatLayoutUtils.FLOAT_INSET;
-  const overshoot = {
-    left: Math.max(inset - raw.x, 0),
-    right: Math.max(raw.x + rect.w - (box.width - inset), 0),
-  };
-  const distance = { left: px, right: box.width - px };
+  const intent = placeIn({ session, box: session.box, x, y });
+  const shown = placeIn({ session, box: session.live, x, y });
   const armed =
     session.armed ||
-    (overshoot.left === 0 &&
-      overshoot.right === 0 &&
-      Math.min(distance.left, distance.right) > UNDOCK_DISTANCE);
+    (intent.overshoot.left === 0 &&
+      intent.overshoot.right === 0 &&
+      Math.min(intent.distance.left, intent.distance.right) > UNDOCK_DISTANCE);
   const band = (over: number) =>
     chatLayoutUtils.prefersReducedMotion()
       ? 0
       : Math.min(over * RUBBER_FACTOR, RUBBER_MAX);
   return {
     rect: {
-      ...rect,
-      x: Math.round(rect.x - band(overshoot.left) + band(overshoot.right)),
+      ...shown.rect,
+      x: Math.round(
+        shown.rect.x - band(shown.overshoot.left) + band(shown.overshoot.right),
+      ),
     },
     side: armed
-      ? dockIntent({ current: session.side, overshoot, distance })
+      ? dockIntent({
+          current: session.side,
+          overshoot: intent.overshoot,
+          distance: intent.distance,
+        })
       : null,
     armed,
+  };
+}
+
+function landing(session: FloatSession): FloatRect {
+  if (!session.at || !session.rect) return session.rect ?? session.from;
+  return (
+    moveTo({ session: { ...session, live: session.box }, ...session.at })
+      .rect ?? session.rect
+  );
+}
+
+function placeIn({
+  session,
+  box,
+  x,
+  y,
+}: {
+  session: FloatSession;
+  box: FloatBox;
+  x: number;
+  y: number;
+}) {
+  const { from, start, size } = session;
+  const grabX = start.x - session.box.left - from.x;
+  const px = x - box.left;
+  const raw = {
+    x: px - (session.floating ? grabX : Math.min(grabX, size.w - GRAB_MARGIN)),
+    y: y - box.top - (start.y - session.box.top - from.y),
+    w: size.w,
+    h: size.h,
+  };
+  const rect = chatLayoutUtils.clampFloatRect({ rect: raw, bounds: box });
+  const inset = chatLayoutUtils.FLOAT_INSET;
+  return {
+    rect,
+    overshoot: {
+      left: Math.max(inset - raw.x, 0),
+      right: Math.max(raw.x + rect.w - (box.width - inset), 0),
+    },
+    distance: { left: px, right: box.width - px },
   };
 }
 
@@ -445,12 +499,24 @@ function teardown(current: FloatSession | null): void {
   root.style.removeProperty('cursor');
 }
 
+function boxOf(card: HTMLElement): FloatBox {
+  const rect = card.getBoundingClientRect();
+  return {
+    left: rect.left + card.clientLeft,
+    top: rect.top + card.clientTop,
+    width: card.clientWidth,
+    height: card.clientHeight,
+  };
+}
+
 function listenForCancel({
   cancel,
   card,
+  reflow,
 }: {
   cancel: () => void;
   card: HTMLElement;
+  reflow: (card: HTMLElement) => void;
 }): () => void {
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== 'Escape') return;
@@ -474,12 +540,7 @@ function listenForCancel({
       cancel();
     }
   });
-  const size = { width: card.clientWidth, height: card.clientHeight };
-  const resized = new ResizeObserver(() => {
-    if (card.clientWidth !== size.width || card.clientHeight !== size.height) {
-      cancel();
-    }
-  });
+  const resized = new ResizeObserver(() => reflow(card));
   resized.observe(card);
   return () => {
     window.removeEventListener('keydown', onKey, true);
@@ -526,7 +587,6 @@ export type FloatDrag = {
   side: ChatPanelSide | null;
   undocking: boolean;
   kind: 'move' | 'resize';
-  box: FloatBox;
 };
 type FloatBox = FloatBounds & { left: number; top: number };
 type ResizeHandle = {
@@ -550,5 +610,8 @@ type FloatSession = {
   keep: FloatCorner;
   rect: FloatRect | null;
   side: ChatPanelSide | null;
+  previewed: boolean;
+  live: FloatBox;
+  at: { x: number; y: number } | null;
   cleanup: () => void;
 };

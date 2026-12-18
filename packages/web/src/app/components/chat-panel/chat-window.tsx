@@ -1,7 +1,6 @@
 import { isObject } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import {
-  Fragment,
   Suspense,
   useCallback,
   useEffect,
@@ -10,7 +9,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
@@ -24,6 +22,7 @@ import {
   chatLayoutUtils,
 } from '@/features/workspace/lib/chat-layout';
 import {
+  ChatPanelSide,
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
@@ -35,7 +34,7 @@ import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
 import { FollowAlongController } from './follow-along-controller';
-import { FloatDrag, floatMove } from './use-float-move';
+import { floatMove } from './use-float-move';
 import { useKeyboardInset } from './use-keyboard-inset';
 import { useSheetSwipe } from './use-sheet-swipe';
 
@@ -395,117 +394,30 @@ export function ChatPanel({
           )}
         />
       )}
-      {drag?.kind === 'move' && <DockPreview drag={drag} />}
+      {drag?.kind === 'move' && <DockPreview side={drag.side} />}
     </>
   );
 }
 
-function DockPreview({ drag }: { drag: FloatDrag }) {
+function DockPreview({ side }: { side: ChatPanelSide | null }) {
   const width = useDockWidth({ folded: true });
-  const railOpen = useRailOpen();
-  const builder = useShellHandle().shell === 'builder';
-  const chatWidth = useChatWidth();
-  const tight = builder && chatWidth !== 'left' && chatWidth !== 'right';
-  const docked = chatLayoutUtils.dockedBox({ box: drag.box, railOpen, tight });
-  const card = {
-    top: drag.box.top + drag.rect.y,
-    bottom: drag.box.top + drag.rect.y + drag.rect.h,
-    left: drag.box.left + drag.rect.x,
-    right: drag.box.left + drag.rect.x + drag.rect.w,
-  };
-  return chatLayoutUtils.DOCK_SIDES.map((side) => {
-    const x = side === 'left' ? docked.left : docked.right - width;
-    const outside = Math.max(drag.box.left - x, 0);
-    const seam = outside > 0 ? outside + CARD_RADIUS : 0;
-    const rect = {
-      left: x,
-      top: docked.top,
-      width,
-      height: docked.bottom - docked.top,
-    };
-    const fade = cn(
-      'pointer-events-none transition-opacity ease-(--ease-ap-out) motion-reduce:duration-75',
-      drag.side === side
-        ? 'opacity-100 duration-(--dur-fast)'
-        : 'opacity-0 duration-(--dur-micro)',
-    );
-    const fill = cn(
-      'border-accent-9/50 bg-accent-9/10',
-      side === 'left'
-        ? 'rounded-l-[11px] border-r'
-        : 'rounded-r-[11px] border-l',
-    );
-    return (
-      <Fragment key={side}>
-        <div
-          aria-hidden
-          style={{
-            ...rect,
-            left: x + seam - drag.box.left,
-            top: rect.top - drag.box.top,
-            width: width - seam,
-          }}
-          className={cn(
-            fade,
-            fill,
-            'absolute z-40',
-            seam > 0 && 'rounded-l-none',
-          )}
-        />
-        {createPortal(
-          <>
-            <div
-              aria-hidden
-              data-dock-preview={side}
-              style={{
-                ...rect,
-                clipPath:
-                  seam > 0
-                    ? `inset(0 ${width - seam}px 0 0)`
-                    : 'inset(0 0 0 100%)',
-              }}
-              className={cn(fade, fill, 'fixed z-20')}
-            />
-            <span
-              aria-hidden
-              data-dock-preview-label={side}
-              style={{
-                left: x + width / 2,
-                top: labelTop({ rect, card }),
-              }}
-              className={cn(
-                fade,
-                'fixed z-20 -translate-1/2 rounded-md bg-accent-9 px-2 py-1 text-xs font-medium whitespace-nowrap text-on-accent shadow-sm',
-              )}
-            >
-              {side === 'left' ? t('Dock left') : t('Dock right')}
-            </span>
-          </>,
-          document.body,
-        )}
-      </Fragment>
-    );
-  });
-}
-
-function labelTop({
-  rect,
-  card,
-}: {
-  rect: { left: number; top: number; width: number; height: number };
-  card: { top: number; bottom: number; left: number; right: number };
-}): number {
-  const bottom = rect.top + rect.height;
-  const overlaps = card.left < rect.left + rect.width && card.right > rect.left;
-  if (!overlaps) return rect.top + rect.height / 2;
-  const above = card.top - rect.top;
-  const below = bottom - card.bottom;
-  if (Math.max(above, below) < LABEL_MIN_GAP) {
-    return rect.top + LABEL_TOP_OFFSET;
-  }
-  return above >= below
-    ? (rect.top + card.top) / 2
-    : (card.bottom + bottom) / 2;
+  return chatLayoutUtils.DOCK_SIDES.map((each) => (
+    <div
+      key={each}
+      aria-hidden
+      data-dock-preview={each}
+      style={{ width }}
+      className={cn(
+        'pointer-events-none absolute inset-y-0 z-40 border-accent-9/50 bg-accent-9/10 transition-opacity ease-(--ease-ap-out) motion-reduce:duration-75',
+        each === 'left'
+          ? 'left-0 rounded-l-[11px] border-r'
+          : 'right-0 rounded-r-[11px] border-l',
+        side === each
+          ? 'opacity-100 duration-(--dur-fast)'
+          : 'opacity-0 duration-(--dur-micro)',
+      )}
+    />
+  ));
 }
 
 function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
@@ -740,9 +652,6 @@ const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
-const CARD_RADIUS = 12;
-const LABEL_MIN_GAP = 40;
-const LABEL_TOP_OFFSET = 36;
 const CORNER_GLYPH = {
   left: {
     top: 'top-[7px] left-[7px] rounded-tl-[9px] border-t-2 border-l-2',
