@@ -22,6 +22,7 @@ export const changeSubscriptionPlan = createAction({
       displayName: 'Subscription ID',
       description: 'Numeric ID from a subscription trigger or List Subscriptions.',
       required: true,
+      placeholder: '123456',
     }),
     productId: Property.Dropdown({
       displayName: 'Product',

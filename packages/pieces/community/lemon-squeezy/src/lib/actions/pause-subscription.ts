@@ -31,8 +31,8 @@ export const pauseSubscription = createAction({
       display: 'cards',
       options: {
         options: [
-          { label: 'Void', value: 'void', description: 'No access', icon: 'file' },
-          { label: 'Free', value: 'free', description: 'Keeps access', icon: 'user' },
+          { label: 'Void', value: 'void', description: 'Invoices voided', icon: 'file' },
+          { label: 'Free', value: 'free', description: 'Free service', icon: 'user' },
         ],
       },
     }),
