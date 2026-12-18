@@ -9,8 +9,8 @@ import { outputSchemas } from '../output-schemas';
 export const getRecord = createAction({
 	name: 'get_record',
 	classification: 'READ',
-	displayName: 'Get a Record',
-	description: 'Retrieves a specific record by ID',
+	displayName: 'Get Record',
+	description: 'Gets a record by its ID.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Fetches a single SmartSuite record by its record ID, with fields keyed by their table label (for example "Title", "Status"). Agents should use Get Record (by ID), which returns values keyed by field slug. Read-only and idempotent.',

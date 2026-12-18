@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { smartsuiteAuth } from '../auth';
 import { smartSuiteApi, SmartSuiteRecord } from '../common';
@@ -58,7 +58,7 @@ export const upsertRecord = createAction({
 	name: 'upsert_record',
 	classification: 'WRITE',
 	displayName: 'Create or Update Record',
-	description: 'Updates the record whose field matches a value, or creates it when none matches.',
+	description: 'Updates the record that matches a field, or creates one.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Builder version with solution, table and field pickers; agents should use Create or Update Record (by ID). One match: patches it. No match: creates a record with the match value (formatted for the field type, for example an array for email fields) plus the fields. More than one match: fails without changing anything. Not atomic: two runs at the same moment can both create. Idempotent for sequential runs with the same input.',
@@ -70,15 +70,25 @@ export const upsertRecord = createAction({
 		tableId: smartsuiteCommon.tableId,
 		matchField: smartsuiteCommon.tableFieldDropdown({
 			displayName: 'Match Field',
-			description: 'The field that identifies the record, for example an email or external ID field.',
+			description: 'A field with unique values, such as an email.',
 			required: true,
 		}),
 		matchValue: Property.ShortText({
 			displayName: 'Match Value',
+			description: 'The value to look for in that field.',
 			required: true,
+		}),
+		keepNote: Property.MarkDown({
+			value: 'When a record matches, fields you leave empty keep their current value.',
+			variant: MarkdownVariant.INFO,
 		}),
 		fields: smartsuiteCommon.tableFields,
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'file', props: ['solutionId', 'tableId'] },
+		{ key: 'match', display: 'section', label: 'Match', icon: 'filter', props: ['matchField', 'matchValue'] },
+		{ key: 'values', display: 'section', label: 'Field Values', icon: 'sliders', props: ['keepNote', 'fields'] },
+	],
 	outputSchema: outputSchemas['upsertRecord'],
 	async run({ auth, propsValue }) {
 		const matchField = smartSuiteInputs.requireText({ value: propsValue.matchField, label: 'Match Field' });
