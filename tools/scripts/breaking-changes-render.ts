@@ -108,7 +108,7 @@ const GENERATED_NOTE = '{/* Generated from install/reference/breaking-changes/en
 
 const UPGRADE_GUIDE_INTRO = `To see which of these apply to your instance, open the Upgrades page (**Platform Admin → Operations → Upgrades**, Enterprise edition). It checks your instance against every release between yours and the target.
 
-For the upgrade itself (backup, commands for each install method, the way back), see [Upgrading](/install/configure-operate/upgrading).`
+For the upgrade itself (versions, backup, the swap, the way back), see [Upgrading](/install/configure-operate/upgrading).`
 
 const PUBLISHED_PREAMBLE = `---
 title: "Breaking Changes"
