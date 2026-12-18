@@ -6,31 +6,53 @@ export const getList = createAction({
   auth: villageAuth,
   name: 'get_list',
   classification: 'READ',
-  displayName: 'Get a list',
+  displayName: 'Get a List',
   description:
-    'Get a list with all its items. Returns the list metadata plus paginated items. For people lists, items are sorted by connection strength (warmth score).',
+    'Get a list and one page of its items. People lists are sorted by connection strength.',
   audience: 'both',
   aiMetadata: {
     description:
       'Fetch a single list by ID along with its items, paginated via an opaque cursor. Read-only and idempotent. Use this to read members of one known list (and to obtain item IDs for removal); use List all lists to discover list IDs first.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'inbox',
+      props: ['id'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   props: {
     id: Property.ShortText({
       displayName: 'List ID',
-      description: 'List ID',
+      description: 'Copy it from the output of List All Lists or Create a List.',
       required: true,
     }),
     cursor: Property.ShortText({
       displayName: 'Cursor',
-      description: 'Opaque cursor for items pagination (from previous response)',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      advanced: true,
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Number of items per page (max 100)',
+      description: 'Results per page, up to 100.',
       required: false,
       defaultValue: 20,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
   },
   async run(context) {

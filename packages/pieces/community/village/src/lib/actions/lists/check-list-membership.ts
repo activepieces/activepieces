@@ -8,29 +8,39 @@ export const checkListMembership = createAction({
   auth: villageAuth,
   name: 'check_list_membership',
   classification: 'SEARCH',
-  displayName: 'Check list membership',
+  displayName: 'Check List Membership',
   description:
-    'Check which lists contain the given entities. Returns a map of entity_id to the lists that contain it. Entities not in any list are omitted.',
+    'Find which lists contain the given people or companies. Ones in no list are left out.',
   audience: 'both',
   aiMetadata: {
     description:
       'For up to 1000 entity IDs (all people or all companies), look up which lists each one belongs to. Read-only and idempotent despite using POST. Use to reverse the list-to-members relationship — finding an entity\'s memberships rather than reading a list\'s contents.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'entities',
+      display: 'section',
+      label: 'Entities',
+      icon: 'users',
+      props: ['entity_type', 'entity_ids'],
+    },
+  ],
   props: {
     entity_ids: Property.Array({
       displayName: 'Entity IDs',
-      description: 'Array of entity IDs (person or company IDs) to check membership for (max 1000)',
+      description: 'Person or company IDs to check, up to 1,000.',
       required: true,
     }),
     entity_type: Property.StaticDropdown({
       displayName: 'Entity Type',
-      description: 'Type of entities being checked',
+      description: 'What the IDs below belong to.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'People', value: 'people' },
-          { label: 'Company', value: 'company' },
+          { label: 'People', value: 'people', description: 'Person IDs', icon: 'user' },
+          { label: 'Companies', value: 'company', description: 'Company IDs', icon: 'tag' },
         ],
       },
     }),

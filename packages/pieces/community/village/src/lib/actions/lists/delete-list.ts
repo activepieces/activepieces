@@ -6,9 +6,9 @@ export const deleteList = createAction({
   auth: villageAuth,
   name: 'delete_list',
   classification: 'DESTRUCTIVE',
-  displayName: 'Delete a list',
+  displayName: 'Delete a List',
   description:
-    'Permanently delete a list and all its items. This action cannot be undone.',
+    'Permanently delete a list and all its items. This cannot be undone.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const deleteList = createAction({
   props: {
     id: Property.ShortText({
       displayName: 'List ID',
-      description: 'List ID',
+      description: 'Copy it from the output of List All Lists or Create a List.',
       required: true,
     }),
   },
