@@ -1,7 +1,7 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { createBatchCallAction } from './lib/actions/create-batch-call';
 import { createPhoneNumber } from './lib/actions/create-phone-number';
+import { retellCustomApiCall } from './lib/actions/custom-api-call';
 import { getAgent } from './lib/actions/get-agent';
 import { getCall } from './lib/actions/get-call';
 import { getPhoneNumber } from './lib/actions/get-phone-number';
@@ -49,7 +49,6 @@ import { updateContactAction } from './lib/actions/ai/update-contact';
 import { updatePhoneNumberAgentsAction } from './lib/actions/ai/update-phone-number-agents';
 import { updateRetellLlmPromptAction } from './lib/actions/ai/update-retell-llm-prompt';
 import { retellAiAuth } from './lib/common/auth';
-import { RETELL_BASE_URL } from './lib/common/client';
 import { callAnalyzedTrigger } from './lib/triggers/call-analyzed';
 import { callEndedTrigger } from './lib/triggers/call-ended';
 import { newCallTrigger } from './lib/triggers/new-call';
@@ -110,13 +109,7 @@ export const retellAi = createPiece({
     updateContactAction,
     updatePhoneNumberAgentsAction,
     updateRetellLlmPromptAction,
-    createCustomApiCallAction({
-      auth: retellAiAuth,
-      baseUrl: () => RETELL_BASE_URL,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.props.apiKey.trim()}`,
-      }),
-    }),
+    retellCustomApiCall,
   ],
   triggers: [newCallTrigger, callEndedTrigger, callAnalyzedTrigger],
 });
