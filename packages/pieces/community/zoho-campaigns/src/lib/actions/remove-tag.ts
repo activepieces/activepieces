@@ -23,7 +23,7 @@ export const removeTagAction = createAction({
     tagName: zohoCampaignsProps.tagName({ required: true }),
     lead_email: Property.ShortText({
       displayName: 'Contact Email',
-      description: 'Email address of the contact to remove the tag from',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },

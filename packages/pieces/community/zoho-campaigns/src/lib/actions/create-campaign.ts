@@ -12,8 +12,7 @@ export const createCampaignAction = createAction({
   outputSchema: zohoCampaignsCreateCampaignOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Campaign',
-  description:
-    'Create a new campaign with campaign name, subject, topic, sender name/address, and mailing list.',
+  description: 'Create a campaign for one or more mailing lists.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,27 +22,44 @@ export const createCampaignAction = createAction({
   props: {
     campaignname: Property.ShortText({
       displayName: 'Campaign Name',
-      description: 'A name to your campaign',
+      placeholder: 'March newsletter',
       required: true,
     }),
     from_email: Property.ShortText({
       displayName: 'From Email',
-      description: 'Sender email address for the campaign',
+      placeholder: 'news@example.com',
       required: true,
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'The subject line of the campaign',
+      placeholder: 'Our spring sale starts today',
       required: true,
     }),
     list_details: zohoCampaignsProps.listKeys({ required: true }),
     content_url: Property.ShortText({
       displayName: 'Content URL',
-      description: 'Public URL containing the HTML content for your campaign',
+      description: 'Public URL of the HTML content for the email.',
+      placeholder: 'https://example.com/newsletter.html',
       required: false,
     }),
     topicId: zohoCampaignsProps.topicId({ required: false }),
   },
+  propertyGroups: [
+    {
+      key: 'campaign',
+      display: 'section',
+      label: 'Campaign',
+      icon: 'inbox',
+      props: ['campaignname', 'subject', 'from_email', 'content_url'],
+    },
+    {
+      key: 'audience',
+      display: 'section',
+      label: 'Audience',
+      icon: 'users',
+      props: ['list_details', 'topicId'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, schema);
     return await zohoCampaignsApi.createCampaign({

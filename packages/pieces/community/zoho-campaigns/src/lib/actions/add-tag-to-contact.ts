@@ -12,8 +12,7 @@ export const addTagToContactAction = createAction({
   outputSchema: zohoCampaignsStatusOutputSchema,
   classification: 'WRITE',
   displayName: 'Add Tag to Contact',
-  description:
-    "Apply a tag to a contact by email. Creates the tag if it doesn't exist.",
+  description: 'Apply a tag to a contact by email.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,10 +20,13 @@ export const addTagToContactAction = createAction({
     idempotent: true,
   },
   props: {
-    tagName: zohoCampaignsProps.tagName({ required: true }),
+    tagName: zohoCampaignsProps.tagName({
+      required: true,
+      description: 'Pick a tag, or map a name to create it.',
+    }),
     lead_email: Property.ShortText({
       displayName: 'Contact Email',
-      description: 'Email address of the contact to tag',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },

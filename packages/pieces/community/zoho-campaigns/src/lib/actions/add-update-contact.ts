@@ -13,7 +13,7 @@ export const addUpdateContactAction = createAction({
   classification: 'WRITE',
   displayName: 'Add/Update Contact',
   description:
-    'Add a new contact or update an existing one. Confirmation email sent based on mailing list settings.',
+    'Add or update a contact on a mailing list. May send a confirmation email.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -25,10 +25,14 @@ export const addUpdateContactAction = createAction({
     contactinfo: zohoCampaignsProps.contactInfo({ required: true }),
     source: Property.ShortText({
       displayName: 'Source',
-      description: 'Contact source can be added.',
+      placeholder: 'Website form',
       required: false,
+      advanced: true,
     }),
-    topic_id: zohoCampaignsProps.topicId({ required: false }),
+    topic_id: {
+      ...zohoCampaignsProps.topicId({ required: false }),
+      advanced: true,
+    },
   },
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, schema);
