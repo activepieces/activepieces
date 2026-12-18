@@ -13,7 +13,7 @@ import { videoGenerationFailed } from './lib/triggers/video-generation-failed';
 
 export const joggAiAuth = PieceAuth.SecretText({
   displayName: 'API Key',
-  description: 'Your Jogg AI API Key',
+  description: 'In JoggAI, click your avatar, then API, and copy your API key.',
   required: true,
 });
 
@@ -22,7 +22,7 @@ export const joggAi = createPiece({
   description:
     'AI-powered content creation platform for generating avatar photos, videos, and product content using advanced AI technology.',
   auth: joggAiAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/jogg-ai.png',
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE, PieceCategory.MARKETING],
   authors: ['fortunamide', 'onyedikachi-david'],
