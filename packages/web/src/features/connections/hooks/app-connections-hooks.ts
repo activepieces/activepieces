@@ -51,12 +51,11 @@ type UseReplaceConnectionsProps = {
 };
 
 type UseRenameAppConnectionProps = {
-  currentName: string;
-  setIsRenameDialogOpen: (isOpen: boolean) => void;
+  connection: AppConnectionWithoutSensitiveData;
   renameConnectionForm: UseFormReturn<{
     displayName: string;
   }>;
-  refetch: () => void;
+  onRenamed: () => void;
 };
 
 type UseUpsertAppConnectionProps = {
@@ -234,35 +233,31 @@ export const appConnectionsMutations = {
   },
 
   useRenameAppConnection: ({
-    currentName,
-    setIsRenameDialogOpen,
+    connection,
     renameConnectionForm,
-    refetch,
+    onRenamed,
   }: UseRenameAppConnectionProps) => {
     return useMutation({
-      mutationFn: async ({
-        connectionId,
-        displayName,
-      }: {
-        connectionId: string;
-        displayName: string;
-      }) => {
-        const existingConnection = await isConnectionNameUnique({
-          isGlobalConnection: false,
-          displayName,
-        });
-        if (!existingConnection && displayName !== currentName) {
-          throw new ConnectionNameAlreadyExists();
+      mutationFn: async ({ displayName }: { displayName: string }) => {
+        const isGlobalConnection =
+          connection.scope === AppConnectionScope.PLATFORM;
+        if (displayName !== connection.displayName) {
+          const isNameUnique = await isConnectionNameUnique({
+            isGlobalConnection,
+            displayName,
+            projectId: connection.projectIds[0],
+          });
+          if (!isNameUnique) {
+            throw new ConnectionNameAlreadyExists();
+          }
         }
-        return appConnectionsApi.update(connectionId, { displayName });
+        return isGlobalConnection
+          ? globalConnectionsApi.update(connection.id, { displayName })
+          : appConnectionsApi.update(connection.id, { displayName });
       },
       onSuccess: () => {
-        refetch();
-        toast.success(t('Success'), {
-          description: t('Connection has been renamed.'),
-          duration: 3000,
-        });
-        setIsRenameDialogOpen(false);
+        toast.success(t('Connection renamed'));
+        onRenamed();
       },
       onError: (error) => {
         if (error instanceof ConnectionNameAlreadyExists) {
