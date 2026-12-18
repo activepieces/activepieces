@@ -33,7 +33,7 @@ export const getFileUrl = createAction({
 	name: 'download_record_file',
 	classification: 'READ',
 	displayName: 'Get File Download URLs',
-	description: 'Gets temporary download links for the files in a record\'s Files & Images field.',
+	description: 'Gets temporary download links for a record\'s files.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Builder version that picks the record and Files & Images field; agents should use Get File Download URL (by Handle). Returns a temporary URL for each file in the field (up to 50). Files are not downloaded. Read-only and idempotent.',

@@ -19,7 +19,7 @@ export const getTableSchema = createAction({
 	name: 'get_table_schema',
 	classification: 'READ',
 	displayName: 'Get Table Schema',
-	description: 'Gets a table and its fields (slug, label, type and choices).',
+	description: 'Gets a table and its fields.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Builder version with solution and table pickers; agents should use Get Table Schema (by ID). Returns every field of the table with slug, label, type, required/system flags and choices. Read-only and idempotent.',
