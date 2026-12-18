@@ -102,7 +102,8 @@ describe('chatLayoutUtils.canFloat', () => {
     window.innerWidth = 1440;
     document.body.innerHTML = `<div id="card"><div id="${chatLayoutUtils.PANEL_ID}"></div></div>`;
     const card = document.getElementById('card');
-    if (card) card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, height);
+    if (card)
+      card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, height);
     expect(chatLayoutUtils.canFloat()).toBe(fits);
     document.body.innerHTML = '';
   });
@@ -126,7 +127,7 @@ describe('chatLayoutUtils.dockedBox', () => {
         railOpen: false,
         tight: true,
       }),
-    ).toEqual({ left: 49, top: 13, right: 1053, bottom: 881 });
+    ).toEqual({ left: 49, top: 7, right: 1053, bottom: 881 });
   });
 });
 

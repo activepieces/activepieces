@@ -32,7 +32,8 @@ function canFloat(): boolean {
     .getElementById(PANEL_ID)
     ?.parentElement?.getBoundingClientRect();
   const width = card?.width ?? window.innerWidth;
-  const height = card?.height ?? window.innerHeight - DOCK_INSET_Y * 2;
+  const height =
+    card?.height ?? window.innerHeight - SHELL_HEADER_HEIGHT - DOCK_INSET_Y;
   const chrome = FLOAT_INSET * 2 + CARD_BORDER * 2;
   return (
     window.innerWidth >= FLOAT_MIN_VIEWPORT_WIDTH &&
@@ -214,7 +215,7 @@ function dockedBox({
       box.left -
       (tight ? TIGHT_INSET : 0) -
       (sidebarWidth(railOpen) - sidebarWidth(false)),
-    top: box.top + y,
+    top: box.top,
     right: box.left + box.width - (tight ? DOCK_INSET_RIGHT - TIGHT_INSET : 0),
     bottom: box.top + box.height - y,
   };
