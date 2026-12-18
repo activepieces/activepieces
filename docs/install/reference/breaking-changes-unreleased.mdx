@@ -18,6 +18,34 @@ The new piece provides a separate native action for each of the 425 public API o
 
 Flows remain on the piece version they were built with until you upgrade. Before upgrading, reconnect with a workspace key carrying the required scopes, replace numeric IDs with workspace UUIDs, reconfigure step inputs and remap downstream fields from the current response. Check polling intervals and use test data before testing billable actions. Existing assistant/channel webhook destinations remain unchanged.
 
+#### Trello 0.10.0: Card Deadline now fires for every card entering the window
+
+**Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
+
+After you upgrade, flows may run for cards that were silently skipped before, and again for cards whose due date was moved. Reminders already sent before the upgrade are not repeated.
+
+#### What you need to do
+
+- Nothing, unless a flow should run only once per card. In that case, check the card ID in the flow before acting, for example with a Storage step.
+
+#### HubSpot 0.16.0: empty multi-checkbox fields, property-change triggers, Find steps and association results changed
+- **Empty multiple-checkbox fields:** when the contact already exists, Create or Update Contact now leaves a multiple-checkbox or multi-select field that is empty in the step unchanged in HubSpot, instead of clearing it. This matches Update Contact. Create Contact, Company, Deal, Ticket, Line Item, Product and Custom Object also stop sending empty lists. Flows that relied on an empty field to clear a value need a HubSpot step that sets the property explicitly, for example a Custom API Call.
+- **Property-change triggers** (for example New Deal Property Change): they no longer fire when a record is created with the watched property already set. They fire only when the value changes on an existing record. Add a "new record" trigger if your flow also needs records that are created with the value.
+- **Find steps** (Find Contact, Company, Deal, Ticket, Product, Line Item and Custom Object): when a second search property is chosen but its value is empty, the step now fails, instead of silently dropping the second condition and returning every match of the first one. Leave the second property unset when you don't need it.
+- **Create Associations:** when HubSpot links only some of the records, the step still succeeds, but `totalAssociations` now counts only the links that were created (before, it counted every requested record). The new `requestedAssociations`, `numErrors` and `errors` fields report the failures. Flows that should stop on a failed link need to check `numErrors`.
+- **Create Blog Post:** Featured Image and Meta Description are now optional, and a featured image is used only when one is given.
+
+#### Fleet 0.1.0: New Activity (Instant) sets its webhook in Fleet itself and needs a Fleet admin token
+
+- When the flow is turned on, **New Activity (Instant)** sets the flow's URL in Fleet as the activities webhook, with a secret it generates, and removes it when the flow is turned off. The manual setup steps and the **Shared Secret** field are gone.
+- The connection must use a Fleet global admin token, and Fleet must not be managed with GitOps. Otherwise the flow does not turn on and says why.
+- If Fleet already sends its activities webhook to another URL (for example a SIEM or another flow), the flow does not turn on. Before, it turned on but never received anything.
+
+#### What you need to do
+
+- Turn existing **New Activity (Instant)** flows off and on again (or republish them) so they register themselves. Clear the URL you set by hand in Fleet first (Dashboard, Activity card, Manage automations).
+- If the connection does not use a Fleet admin token, or Fleet is managed with GitOps, switch the flow to the **New Activity** trigger.
+
 #### Webhook 0.3.0: Catch Webhook no longer stores the verified Header Auth and Basic Auth credential, and Authentication has no default
 
 When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is checked and then removed: it no longer appears in the trigger output, run history or sample data, and it cannot be mapped into a later step. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged. **Authentication** no longer defaults to **None**: a new Catch Webhook trigger is incomplete, and cannot be published, until you choose an option.

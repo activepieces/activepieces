@@ -1,3 +1,4 @@
+import { propertyValue } from '../common/property-value';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { Client } from '@hubspot/api-client';
 
@@ -91,8 +92,10 @@ Pick more under **Advanced**.`,
 
 		// Add additional properties to the ticketProperties object
 		Object.entries(objectProperties).forEach(([key, value]) => {
-			// Format values if they are arrays
-			ticketProperties[key] = Array.isArray(value) ? value.join(';') : value;
+			if (Array.isArray(value) && value.length === 0) {
+				return;
+			}
+			ticketProperties[key] = propertyValue.format({ name: key, value });
 		});
 
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
