@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth, VILLAGE_API_BASE_URL } from '../../common/auth';
 
@@ -8,43 +8,89 @@ export const updateIntegration = createAction({
   classification: 'WRITE',
   displayName: 'Update Gmail Integration',
   description:
-    'Update settings for a connected Gmail integration — adjust rate limits, timezone, status, or set as the default sending account. Provide only the fields you want to change.',
+    'Change sending limits, timezone, status or default for a Gmail integration.',
   audience: 'both',
   aiMetadata: {
     description:
       'Update settings on an existing connected Gmail integration by numeric ID: email send rate limits, minimum delay, timezone, connection status, or default-sender flag. Idempotent: only the supplied fields change and re-applying the same values is a no-op. Use List Gmail Integrations to find the ID first.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'integration',
+      display: 'section',
+      label: 'Integration',
+      icon: 'inbox',
+      props: ['info', 'id'],
+    },
+    {
+      key: 'limits',
+      display: 'section',
+      label: 'Sending Limits',
+      icon: 'sliders',
+      props: [
+        'email_sending_per_day',
+        'email_sending_per_hour',
+        'email_sending_min_delay_seconds',
+      ],
+    },
+    {
+      key: 'settings',
+      display: 'section',
+      label: 'Schedule and Status',
+      icon: 'calendar',
+      props: ['timezone', 'status', 'email_sending_default'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     id: Property.Number({
       displayName: 'Integration ID',
-      description: 'Numeric ID of the integration to update',
+      description: 'Copy it from List Gmail Integrations output.',
       required: true,
     }),
     email_sending_per_day: Property.Number({
       displayName: 'Emails Per Day',
-      description: 'Daily email sending limit (1-500)',
+      description: 'Daily sending limit, 1 to 500.',
       required: false,
+      display: 'stepper',
+      min: 1,
+      max: 500,
+      step: 1,
     }),
     email_sending_per_hour: Property.Number({
       displayName: 'Emails Per Hour',
-      description: 'Hourly email sending limit (1-100)',
+      description: 'Hourly sending limit, 1 to 100.',
       required: false,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
     email_sending_min_delay_seconds: Property.Number({
-      displayName: 'Minimum Delay (seconds)',
-      description: 'Minimum delay between emails in seconds (60-3600)',
+      displayName: 'Minimum Delay',
+      description: 'Seconds between emails, 60 to 3600.',
       required: false,
+      display: 'stepper',
+      min: 60,
+      max: 3600,
+      step: 1,
     }),
     timezone: Property.ShortText({
       displayName: 'Timezone',
-      description: 'Timezone for scheduling, e.g. "America/New_York"',
+      description: 'Used to schedule sending.',
+      placeholder: 'America/New_York',
       required: false,
+      width: 'half',
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Integration status',
+      description: 'Connection status to set.',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'Connected', value: 'connected' },
@@ -55,7 +101,7 @@ export const updateIntegration = createAction({
     }),
     email_sending_default: Property.Checkbox({
       displayName: 'Set as Default',
-      description: 'Whether this should be the default integration for email sending',
+      description: 'Use this account for sending by default.',
       required: false,
     }),
   },
@@ -78,18 +124,18 @@ export const updateIntegration = createAction({
 
     const body: Record<string, unknown> = {};
     if (email_sending_per_day !== undefined && email_sending_per_day !== null) {
-      assertRange(email_sending_per_day, 1, 500, 'email_sending_per_day');
+      assertRange(email_sending_per_day, 1, 500, 'Emails Per Day');
       body['email_sending_per_day'] = email_sending_per_day;
     }
     if (email_sending_per_hour !== undefined && email_sending_per_hour !== null) {
-      assertRange(email_sending_per_hour, 1, 100, 'email_sending_per_hour');
+      assertRange(email_sending_per_hour, 1, 100, 'Emails Per Hour');
       body['email_sending_per_hour'] = email_sending_per_hour;
     }
     if (
       email_sending_min_delay_seconds !== undefined &&
       email_sending_min_delay_seconds !== null
     ) {
-      assertRange(email_sending_min_delay_seconds, 60, 3600, 'email_sending_min_delay_seconds');
+      assertRange(email_sending_min_delay_seconds, 60, 3600, 'Minimum Delay');
       body['email_sending_min_delay_seconds'] = email_sending_min_delay_seconds;
     }
     if (timezone !== undefined && timezone !== null && timezone !== '') {
@@ -104,7 +150,7 @@ export const updateIntegration = createAction({
 
     if (Object.keys(body).length === 0) {
       throw new Error(
-        'At least one field must be provided for update (email_sending_per_day, email_sending_per_hour, email_sending_min_delay_seconds, timezone, status, or email_sending_default)',
+        'Fill in at least one field to update: Emails Per Day, Emails Per Hour, Minimum Delay, Timezone, Status or Set as Default.',
       );
     }
 

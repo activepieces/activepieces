@@ -8,7 +8,7 @@ export const joinTeam = createAction({
   classification: 'WRITE',
   displayName: 'Join Team',
   description:
-    'Join a team using an invite link. Provide the invite link code (the part after /join/ in the URL).',
+    'Join a team with an invite code.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const joinTeam = createAction({
   props: {
     team_invite_link: Property.ShortText({
       displayName: 'Team Invite Link',
-      description: 'The invite link code shared by a team admin (e.g. the part after /join/ in the invite URL)',
+      description: 'The invite code, the part after /join/ in the invite link.',
       required: true,
     }),
   },

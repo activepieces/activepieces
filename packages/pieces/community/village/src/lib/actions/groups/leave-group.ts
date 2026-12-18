@@ -8,7 +8,7 @@ export const leaveGroup = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Leave Group',
   description:
-    'Leave a group you are a member of. If you are the last member, the group is deleted. Admins must remove all other members before leaving.',
+    'Leave a group. The group is deleted if you are its last member.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const leaveGroup = createAction({
   props: {
     group_id: Property.ShortText({
       displayName: 'Group ID',
-      description: 'ID of the group to leave',
+      description: 'Copy it from List Groups output.',
       required: true,
     }),
   },

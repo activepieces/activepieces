@@ -6,9 +6,9 @@ export const resyncIntegration = createAction({
   auth: villageAuth,
   name: 'resync_integration',
   classification: 'WRITE',
-  displayName: 'Reset Integration',
+  displayName: 'Resync Integration',
   description:
-    'Trigger a full resync of a Google or LinkedIn integration. Clears sync cursors and re-imports all contacts/calendar data; all graph operations use MERGE so it is fully idempotent.',
+    'Re-import all data from a Google or LinkedIn integration.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const resyncIntegration = createAction({
   props: {
     id: Property.Number({
       displayName: 'Integration ID',
-      description: 'Numeric ID of the integration to resync',
+      description: 'The numeric ID of the Google or LinkedIn integration to resync.',
       required: true,
     }),
   },

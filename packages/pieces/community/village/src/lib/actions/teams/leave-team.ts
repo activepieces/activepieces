@@ -8,7 +8,7 @@ export const leaveTeam = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Leave Team',
   description:
-    'Leave a team you are a member of. If you are the last member of a non-paid team, the team is deleted. Admins of paid teams cannot leave — use Cancel Plan instead.',
+    'Leave a team. A non-paid team is deleted if you are its last member.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const leaveTeam = createAction({
   props: {
     team_id: Property.ShortText({
       displayName: 'Team ID',
-      description: 'ID of the team to leave',
+      description: 'Copy it from List Teams output.',
       required: true,
     }),
   },
