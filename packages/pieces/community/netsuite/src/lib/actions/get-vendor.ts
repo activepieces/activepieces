@@ -8,7 +8,7 @@ export const getVendor = createAction({
   classification: 'READ',
   auth: netsuiteAuth,
   displayName: 'Get Vendor',
-  description: 'Gets vendor details from NetSuite.',
+  description: 'Gets one vendor by its internal ID.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +19,8 @@ export const getVendor = createAction({
     vendorId: Property.ShortText({
       displayName: 'Vendor ID',
       required: true,
-      description: 'The ID of the vendor to retrieve.',
+      description: "The number after id= in the vendor's NetSuite page URL.",
+      placeholder: '1234',
     }),
   },
   async run(context) {
