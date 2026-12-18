@@ -71,17 +71,16 @@ export async function handleRetellWebhook({
 
 export function webhookInstructions(eventName: RetellCallEvent) {
   return Property.MarkDown({
-    value: `Retell sends call events to one account-level webhook URL. To use this trigger:
+    value: `Retell sends call events to one account-level webhook URL.
 
-1. In the Retell AI dashboard, open **Settings > Webhooks**.
-2. Set the account webhook URL to:
+1. In Retell, open **Settings > Webhooks**.
+2. Set the webhook URL to:
 \`\`\`text
 {{webhookUrl}}
 \`\`\`
-3. Save. Retell sends **call_started**, **call_ended** and **call_analyzed** to that URL; this trigger only reacts to **${eventName}**.
-4. The connection must use the API key with the **webhook** badge (Settings > API Keys). Deliveries whose X-Retell-Signature does not match that key are ignored.
+3. Connect with the API key that has the **webhook** badge (Settings > API Keys). Deliveries signed with any other key are ignored.
 
-An agent with its own webhook URL sends its events there instead of to the account URL. Nothing is registered or removed automatically when this flow is turned on or off.`,
+This trigger only reacts to **${eventName}** events. An agent with its own webhook URL sends its events there instead.`,
   });
 }
 
