@@ -25,7 +25,7 @@ export async function queryMetabaseApi(
 ) {
   const request: HttpRequest = {
     method: params.method,
-    url: `${auth.props.baseUrl}/api/${params.endpoint}`,
+    url: `${auth.props.baseUrl.replace(/\/+$/, '')}/api/${params.endpoint}`,
     queryParams: params.queryParams,
     headers: {
       ...params.headers,

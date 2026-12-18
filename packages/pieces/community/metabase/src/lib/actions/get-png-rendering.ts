@@ -9,8 +9,7 @@ export const getQuestionPngPreview = createAction({
   auth: metabaseAuth,
   requireAuth: true,
   displayName: 'Get Question PNG Preview',
-  description:
-    'Get PNG preview rendering (low resolution) of a Metabase card/question.',
+  description: 'Get a low-resolution PNG image of a Metabase question.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +18,9 @@ export const getQuestionPngPreview = createAction({
   },
   props: {
     questionId: Property.ShortText({
-      displayName: 'Metabase question ID',
+      displayName: 'Question ID',
+      description: "The number after /question/ in the question's URL.",
+      placeholder: '42',
       required: true,
     }),
   },

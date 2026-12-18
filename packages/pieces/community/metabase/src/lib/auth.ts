@@ -9,13 +9,14 @@ import { queryMetabaseApi } from './common';
 
 const baseProps = {
   baseUrl: Property.ShortText({
-    displayName: 'Metabase API base URL',
+    displayName: 'Metabase URL',
+    description: "Without /api, as in your browser's address bar.",
+    placeholder: 'https://metabase.example.com',
     required: true,
   }),
   apiKey: PieceAuth.SecretText({
-    displayName: 'API key',
-    description:
-      'Generate one on your Metabase instance (settings -> authentication -> API keys)',
+    displayName: 'API Key',
+    description: 'Create one in Admin settings → Authentication → API keys.',
     required: true,
   }),
 };
@@ -24,16 +25,20 @@ const authProps = is_chromium_installed()
   ? {
       ...baseProps,
       embeddingKey: Property.ShortText({
-        displayName: 'Embedding key',
+        displayName: 'Embedding Key',
         description:
-          'Needed if you want to generate a graph of a question (settings -> embedding -> static embedding).',
+          'Needed only for Get Question Graph. Find it under Admin settings → Embedding.',
         required: false,
       }),
     }
   : baseProps;
 
 export const metabaseAuth = PieceAuth.CustomAuth({
-  description: 'Metabase authentication requires a baseUrl and a password.',
+  description: `Connect with a Metabase API key.
+
+1. In Metabase, open **Admin settings → Authentication → API keys**.
+2. Click **Create API key**, pick a group and copy the key.
+3. Paste it below with your Metabase URL.`,
   required: true,
   props: authProps,
 
