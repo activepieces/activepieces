@@ -42,6 +42,7 @@ import {
   useChatSheet,
   useChatWidth,
   useFloating,
+  useOverlay,
 } from './chat-window';
 import { floatMove } from './use-float-move';
 
@@ -379,6 +380,7 @@ function FloatToggle() {
   const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
   const { canFloat, floating } = useFloating();
+  const overlay = useOverlay({ full: layout === 'full', folded: true });
   const floatsLeft = useChatPanel((s) =>
     chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
   );
@@ -402,13 +404,16 @@ function FloatToggle() {
     return (
       <HeaderButton
         label={t('Dock to the side')}
-        onClick={() => useChatPanel.getState().dock(nearestSide() ?? mode)}
+        onClick={() =>
+          useChatPanel.getState().dock(overlay ? 'left' : nearestSide() ?? mode)
+        }
       >
-        {floatsLeft ? <PanelLeft /> : <PanelRight />}
+        {overlay || floatsLeft ? <PanelLeft /> : <PanelRight />}
       </HeaderButton>
     );
   }
   if (!canFloat) {
+    if (overlay) return null;
     const other = mode === 'left' ? 'right' : 'left';
     return (
       <HeaderButton

@@ -14,6 +14,7 @@ const layout = vi.hoisted(() => ({
   width: 'left' as string,
   canFloat: true,
   floating: false,
+  overlay: false,
 }));
 
 vi.mock('i18next', () => ({
@@ -27,6 +28,7 @@ vi.mock('@/app/components/chat-panel/chat-window', () => ({
     canFloat: layout.canFloat,
     floating: layout.floating,
   }),
+  useOverlay: () => layout.overlay,
   useActiveConversationId: () => null,
   useChatSheet: () => ({ show: vi.fn(), hide: vi.fn() }),
 }));
@@ -87,7 +89,12 @@ function view() {
 afterEach(() => {
   vi.clearAllMocks();
   document.body.innerHTML = '';
-  Object.assign(layout, { width: 'left', canFloat: true, floating: false });
+  Object.assign(layout, {
+    width: 'left',
+    canFloat: true,
+    floating: false,
+    overlay: false,
+  });
 });
 
 function click(name: string) {
@@ -113,6 +120,19 @@ describe('ChatChrome layout button', () => {
     render(view());
     click('Dock to the side');
     expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
+  });
+
+  it('docks a floating chat left when it overlays a narrow builder', () => {
+    Object.assign(layout, { width: 'floating', overlay: true });
+    render(view());
+    click('Dock to the side');
+    expect(useChatPanel.getState().dock).toHaveBeenCalledWith('left');
+  });
+
+  it('shows no move button when the chat overlays a narrow builder', () => {
+    Object.assign(layout, { canFloat: false, overlay: true });
+    render(view());
+    expect(screen.queryByRole('button', { name: /Move to the/ })).toBe(null);
   });
 
   it('moves the dock to the other side when the chat cannot float', () => {

@@ -68,6 +68,27 @@ function useDockWidth({
   });
 }
 
+export function useOverlay({
+  full,
+  folded = false,
+}: {
+  full: boolean;
+  folded?: boolean;
+}): boolean {
+  const cardWidth = useCardWidth({ folded });
+  return (
+    useShellHandle().shell === 'builder' &&
+    !full &&
+    chatLayoutUtils.overlaysPage({ cardWidth })
+  );
+}
+
+export function useShownChatWidth(): ChatWidth {
+  const chatWidth = useChatWidth();
+  const overlay = useOverlay({ full: chatWidth === 'full' });
+  return chatWidth === 'right' && overlay ? 'left' : chatWidth;
+}
+
 export function useFloating(): { canFloat: boolean; floating: boolean } {
   const fits = useSyncExternalStore(
     windowSizeHooks.subscribe,
@@ -143,17 +164,20 @@ export function ChatPanel({
   const phone = windowSizeHooks.useIsPhone() && !full;
   const width = useDockWidth({ dragWidth });
   const cardWidth = useCardWidth();
-  const overlay =
-    useShellHandle().shell === 'builder' &&
-    !full &&
-    chatLayoutUtils.overlaysPage({ cardWidth });
+  const overlay = useOverlay({ full });
+  const dockOverlay = useOverlay({ full, folded: true });
   const side = full || overlay ? 'left' : mode;
   const dropZone = useCallback(
     () => (full ? pageRootRef?.current : null) ?? panelRef.current,
     [full, pageRootRef],
   );
   const { canFloat, floating: floatingSaved } = useFloating();
-  const move = floatMove.useFloatMove({ panelRef, chatWidth, canFloat });
+  const move = floatMove.useFloatMove({
+    panelRef,
+    chatWidth,
+    canFloat,
+    overlay: dockOverlay,
+  });
   const floatAnchor = useChatPanel((s) => s.floatAnchor);
   const floatSize = useChatPanel((s) => s.floatSize);
   const drag = move.drag;
@@ -274,6 +298,7 @@ export function ChatPanel({
         onPointerUp={move.onPointerUp}
         onLostPointerCapture={move.onLostPointerCapture}
         data-floating={floating || undefined}
+        data-overlay={dockOverlay || undefined}
         style={
           phone
             ? { bottom: keyboardInset }
@@ -401,9 +426,7 @@ export function ChatPanel({
           )}
         />
       )}
-      {drag?.kind === 'move' && (
-        <DockPreview side={overlay && drag.side ? 'left' : drag.side} />
-      )}
+      {drag?.kind === 'move' && <DockPreview side={drag.side} />}
     </>
   );
 }

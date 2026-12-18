@@ -44,10 +44,12 @@ function useFloatMove({
   panelRef,
   chatWidth,
   canFloat,
+  overlay,
 }: {
   panelRef: React.RefObject<HTMLElement | null>;
   chatWidth: ChatWidth;
   canFloat: boolean;
+  overlay: boolean;
 }) {
   const [drag, setDrag] = useState<FloatDrag | null>(null);
   const [settling, setSettling] = useState<FloatSettle | null>(null);
@@ -218,6 +220,7 @@ function useFloatMove({
         rect: null,
         side: null,
         previewed: false,
+        sides: overlay ? OVERLAY_SIDES : chatLayoutUtils.DOCK_SIDES,
         live: box,
         at: null,
         cleanup: listenForCancel({ cancel, card, reflow }),
@@ -294,6 +297,7 @@ function moveTo({
       : Math.min(over * RUBBER_FACTOR, RUBBER_MAX);
   const side = armed
     ? dockIntent({
+        sides: session.sides,
         current: session.side,
         overshoot: intent.overshoot,
         distance: intent.distance,
@@ -382,10 +386,12 @@ function resizeTo({
 }
 
 function dockIntent({
+  sides,
   current,
   overshoot,
   distance,
 }: {
+  sides: readonly ChatPanelSide[];
   current: ChatPanelSide | null;
   overshoot: Record<ChatPanelSide, number>;
   distance: Record<ChatPanelSide, number>;
@@ -397,7 +403,7 @@ function dockIntent({
     overshoot[side] >= DOCK_SHOW_OVERSHOOT ||
     distance[side] <= DOCK_SHOW_DISTANCE;
   if (current && keeps(current)) return current;
-  return chatLayoutUtils.DOCK_SIDES.find(shows) ?? null;
+  return sides.find(shows) ?? null;
 }
 
 function magnetize({
@@ -429,6 +435,10 @@ function moveByKey(
   const panel = useChatPanel.getState();
   if (event.altKey) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const overlay = document
+      .getElementById(chatLayoutUtils.PANEL_ID)
+      ?.hasAttribute('data-overlay');
+    if (overlay && event.key === 'ArrowRight') return;
     event.preventDefault();
     panel.dock(event.key === 'ArrowLeft' ? 'left' : 'right');
     return;
@@ -555,6 +565,7 @@ const RESIZE_HANDLES: ResizeHandle[] = [
   { x: 'left', y: 'bottom' },
   { x: 'right', y: 'bottom' },
 ];
+const OVERLAY_SIDES: readonly ChatPanelSide[] = ['left'];
 const NOT_DRAGGABLE =
   'button, a, input, textarea, select, label, [contenteditable], [role="menuitem"], [role="button"], [data-no-drag]';
 const MOUSE_THRESHOLD = 4;
@@ -615,6 +626,7 @@ type FloatSession = {
   rect: FloatRect | null;
   side: ChatPanelSide | null;
   previewed: boolean;
+  sides: readonly ChatPanelSide[];
   live: FloatBox;
   at: { x: number; y: number } | null;
   cleanup: () => void;

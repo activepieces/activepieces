@@ -26,9 +26,20 @@ const cardBox = { left: 0, width: bounds.width };
 const observers: ResizeObserverCallback[] = [];
 let drag: ReturnType<typeof floatMove.useFloatMove>['drag'] = null;
 
-function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
+function Harness({
+  chatWidth,
+  overlay = false,
+}: {
+  chatWidth: ChatWidth;
+  overlay?: boolean;
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const move = floatMove.useFloatMove({ panelRef, chatWidth, canFloat: true });
+  const move = floatMove.useFloatMove({
+    panelRef,
+    chatWidth,
+    canFloat: true,
+    overlay,
+  });
   drag = move.drag;
   return (
     <div data-testid="card">
@@ -58,12 +69,14 @@ function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
 function setup({
   chatWidth,
   panel,
+  overlay = false,
 }: {
   chatWidth: ChatWidth;
   panel: typeof panelBox;
+  overlay?: boolean;
 }) {
   Object.assign(panelBox, panel);
-  const view = render(<Harness chatWidth={chatWidth} />);
+  const view = render(<Harness chatWidth={chatWidth} overlay={overlay} />);
   const card = view.getByTestId('card');
   Object.assign(cardBox, { left: 0, width: bounds.width });
   Object.defineProperty(card, 'clientWidth', { get: () => cardBox.width });
@@ -268,6 +281,24 @@ describe('moving the floating chat', () => {
     expect(drag).toBeNull();
   });
 
+  it('never previews the right wall when the chat overlays a narrow builder', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+      overlay: true,
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 990, y: 120 }));
+    expect(drag?.side).toBeNull();
+    fireEvent.pointerMove(header, pointer({ x: 30, y: 120 }));
+    expect(drag?.side).toBe('left');
+    fireEvent.pointerMove(header, pointer({ x: 990, y: 120 }));
+    fireEvent.pointerUp(header, pointer({ x: 990, y: 120 }));
+    expect(useChatPanel.getState()).toMatchObject({ floating: true });
+    expect(savedRect().x).toBe(bounds.width - 16 - 372);
+  });
+
   it('cleans up the page when the chat unmounts mid-drag', () => {
     const view = setup({
       chatWidth: 'floating',
@@ -371,6 +402,16 @@ describe('moving the chat from the keyboard', () => {
       mode: 'right',
       floating: true,
     });
+  });
+
+  it('never docks right from the keyboard when the chat overlays a narrow builder', () => {
+    document
+      .getElementById(chatLayoutUtils.PANEL_ID)
+      ?.setAttribute('data-overlay', 'true');
+    useChatPanel.setState({ open: true, mode: 'left', floating: true });
+    const docks = useChatPanel.getState().docks;
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({ docks, floating: true });
   });
 
   it('does nothing when docking to the side the chat is already on', () => {
