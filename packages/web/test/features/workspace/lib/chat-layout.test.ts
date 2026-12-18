@@ -145,3 +145,19 @@ describe('chatLayoutUtils.overlaysPage', () => {
     expect(chatLayoutUtils.overlaysPage({ cardWidth: 1080 })).toBe(false);
   });
 });
+
+describe('chatLayoutUtils.dragOutcome', () => {
+  it.each([
+    { rawWidth: 400, width: 400, overshoot: 0, closes: false },
+    { rawWidth: 250, width: 320, overshoot: 35, closes: false },
+    { rawWidth: 240, width: 320, overshoot: 40, closes: true },
+    { rawWidth: -20, width: 320, overshoot: 72, closes: true },
+  ])(
+    'dragging to $rawWidth px shows $width px and closes: $closes',
+    ({ rawWidth, width, overshoot, closes }) => {
+      expect(
+        chatLayoutUtils.dragOutcome({ rawWidth, cardWidth: 1400 }),
+      ).toEqual({ width, overshoot, closes });
+    },
+  );
+});

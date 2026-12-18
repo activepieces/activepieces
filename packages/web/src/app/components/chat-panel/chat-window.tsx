@@ -1,4 +1,4 @@
-import { isObject } from '@activepieces/core-utils';
+import { isObject, tryCatch } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import {
   Suspense,
@@ -11,12 +11,16 @@ import {
 } from 'react';
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
+import { queryClient } from '@/app/query-client';
 import { useEmbedding } from '@/components/providers/embed-provider';
+import { aiModelUtils } from '@/features/agents/ai-model/hooks';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { ChatDropZoneProvider } from '@/features/chat/lib/chat-drop-zone';
 import { chatScrollAnchor } from '@/features/chat/lib/chat-scroll-anchor';
+import { chatAutoOpen } from '@/features/workspace/lib/chat-auto-open';
 import {
   ChatWidth,
+  DockDrag,
   FloatCorner,
   FloatRect,
   chatLayoutUtils,
@@ -26,9 +30,13 @@ import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
-import { useRailOpen } from '@/features/workspace/lib/rail-collapsed';
+import {
+  railUtils,
+  useRailOpen,
+} from '@/features/workspace/lib/rail-collapsed';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
+import { useSessionProjectId } from '@/hooks/use-session-project-id';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
@@ -43,13 +51,13 @@ const loadChatChrome = () =>
 const ChatChrome = lazyWithRetry(loadChatChrome, 'chat-chrome');
 
 function useCardWidth({ folded = false }: { folded?: boolean } = {}): number {
-  const railOpen = useRailOpen() && !folded;
+  const railOpen = useRailOpen() && (!folded || railUtils.keptOpenWithChat());
   const viewportWidth = windowSizeHooks.useViewportWidth();
   const builder = useShellHandle().shell === 'builder';
   return chatLayoutUtils.cardInnerWidth({
     viewportWidth,
     railOpen,
-    chrome: builder ? BUILDER_CARD_CHROME : undefined,
+    chrome: builder ? chatLayoutUtils.BUILDER_CARD_CHROME : undefined,
   });
 }
 
@@ -153,16 +161,17 @@ export function ChatPanel({
 }) {
   const chatWidth = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const [edgeDrag, setEdgeDrag] = useState<DockDrag | null>(null);
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
+  const edgeGrab = useRef(0);
   const scrimRef = useRef<HTMLButtonElement>(null);
   const sheet = useChatSheet();
   const full = chatWidth === 'full';
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const width = useDockWidth({ dragWidth });
+  const width = useDockWidth({ dragWidth: edgeDrag?.width ?? null });
   const cardWidth = useCardWidth();
   const overlay = useOverlay({ full });
   const dockOverlay = useOverlay({ full, folded: true });
@@ -234,17 +243,19 @@ export function ChatPanel({
 
   useComposerFocus({ panelRef, visible });
 
-  const widthAt = (event: React.PointerEvent<HTMLDivElement>) => {
+  const pointerWidth = (event: React.PointerEvent<HTMLDivElement>) => {
     const card = panelRef.current?.parentElement?.getBoundingClientRect();
     if (!card) return width;
-    return chatLayoutUtils.shownDockWidth({
-      savedWidth:
-        side === 'left'
-          ? event.clientX - card.left
-          : card.right - event.clientX,
+    return side === 'left'
+      ? event.clientX - card.left
+      : card.right - event.clientX;
+  };
+
+  const dragAt = (event: React.PointerEvent<HTMLDivElement>): DockDrag =>
+    chatLayoutUtils.dragOutcome({
+      rawWidth: pointerWidth(event) - edgeGrab.current,
       cardWidth,
     });
-  };
 
   const resizeByKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -297,6 +308,8 @@ export function ChatPanel({
         onPointerMove={move.onPointerMove}
         onPointerUp={move.onPointerUp}
         onLostPointerCapture={move.onLostPointerCapture}
+        onPointerDownCapture={claimPanel}
+        onKeyDownCapture={claimPanel}
         data-floating={floating || undefined}
         data-overlay={dockOverlay || undefined}
         style={
@@ -342,10 +355,20 @@ export function ChatPanel({
           style={
             phone
               ? undefined
-              : { width: full || floating ? '100%' : `${width}px` }
+              : {
+                  width: full || floating ? '100%' : `${width}px`,
+                  translate: edgeDrag?.overshoot
+                    ? `${
+                        side === 'left'
+                          ? -edgeDrag.overshoot
+                          : edgeDrag.overshoot
+                      }px`
+                    : undefined,
+                }
           }
           className={cn(
-            '@container/chat flex flex-col',
+            '@container/chat flex flex-col transition-opacity duration-(--dur-fast) ease-(--ease-ap-out)',
+            edgeDrag?.closes && 'opacity-40',
             phone
               ? 'min-h-0 flex-1'
               : floating
@@ -381,20 +404,27 @@ export function ChatPanel({
               event.preventDefault();
               event.currentTarget.setPointerCapture(event.pointerId);
               cancelOnEscape(event);
-              setDragWidth(width);
+              edgeGrab.current = pointerWidth(event) - width;
+              setEdgeDrag({ width, overshoot: 0, closes: false });
             }}
             onPointerMove={(event) => {
               if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                setDragWidth(widthAt(event));
+                setEdgeDrag(dragAt(event));
               }
             }}
             onPointerUp={(event) => {
               if (!event.currentTarget.hasPointerCapture(event.pointerId))
                 return;
-              useChatPanel.getState().setDockWidth(widthAt(event));
-              setDragWidth(null);
+              const outcome = dragAt(event);
+              setEdgeDrag(null);
+              if (outcome.closes) {
+                useChatPanel.getState().setOpen(false);
+                useChatPanel.getState().announce(t('Chat closed.'));
+                return;
+              }
+              useChatPanel.getState().setDockWidth(outcome.width);
             }}
-            onLostPointerCapture={() => setDragWidth(null)}
+            onLostPointerCapture={() => setEdgeDrag(null)}
             onKeyDown={resizeByKey}
             onDoubleClick={() =>
               useChatPanel
@@ -410,7 +440,7 @@ export function ChatPanel({
               className={cn(
                 'absolute inset-y-0 w-0.5 bg-gray-8 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/edge:opacity-100 group-focus-visible/edge:opacity-100',
                 side === 'left' ? 'right-0' : 'left-0',
-                dragWidth === null ? 'opacity-0' : 'opacity-100',
+                edgeDrag === null ? 'opacity-0' : 'opacity-100',
               )}
             />
           </div>
@@ -630,11 +660,28 @@ function stateObject(state: unknown): Record<string, unknown> {
 function ChatRouterBinding() {
   const navigate = useNavigate();
   const location = useLocation();
-  const fullPage = useShellHandle().chat === 'full';
-  const latest = useRef({ location, fullPage });
-  latest.current = { location, fullPage };
+  const handle = useShellHandle();
+  const railOpen = useRailOpen();
+  const projectId = useSessionProjectId();
+  const fullPage = handle.chat === 'full';
+  const latest = useRef({ location, fullPage, handle, railOpen, projectId });
+  latest.current = { location, fullPage, handle, railOpen, projectId };
 
   useLayoutEffect(() => chatPanelUtils.routeCommitted(), [location.key]);
+
+  useEffect(() => {
+    const current = latest.current;
+    chatPanelUtils
+      .applyDefault({
+        page: chatAutoOpen.pageFor({
+          pathname: location.pathname,
+          handle: current.handle,
+        }),
+        railOpen: railUtils.railOpenWithDock(current.railOpen),
+        canAnswer: () => chatCanAnswer(current.projectId),
+      })
+      .catch(() => undefined);
+  }, [location.pathname]);
 
   useEffect(
     () =>
@@ -648,6 +695,33 @@ function ChatRouterBinding() {
   );
 
   return null;
+}
+
+async function chatCanAnswer(projectId: string | null): Promise<boolean> {
+  const key = projectId ?? '';
+  const failedAt = failedModelChecks.get(key);
+  if (failedAt !== undefined && Date.now() - failedAt < MODEL_RETRY_MS) {
+    return false;
+  }
+  const options = await tryCatch(() =>
+    queryClient.ensureQueryData({
+      ...aiModelUtils.modelOptionsQuery({
+        projectId: projectId ?? undefined,
+        surface: 'chat',
+      }),
+      staleTime: MODEL_STALE_MS,
+      revalidateIfStale: true,
+    }),
+  );
+  if (options.error) {
+    failedModelChecks.set(key, Date.now());
+    return false;
+  }
+  return aiModelUtils.hasAnyModel({ options: options.data });
+}
+
+function claimPanel(): void {
+  useChatPanel.getState().claim();
 }
 
 function useComposerFocus({
@@ -665,6 +739,7 @@ function useComposerFocus({
     wasVisible.current = visible;
     const panel = panelRef.current;
     if (visible) {
+      if (useChatPanel.getState().byDefault) return;
       const active = document.activeElement;
       returnTo.current =
         active instanceof HTMLElement && active !== document.body
@@ -687,7 +762,7 @@ function focusComposerWhenReady(panel: HTMLElement): (() => void) | undefined {
     const input = panel.querySelector('textarea');
     if (!input) return false;
     input.focus({ preventScroll: true });
-    return true;
+    return document.activeElement === input;
   };
   if (focus()) return undefined;
   const observer = new MutationObserver(() => {
@@ -705,7 +780,11 @@ function focusComposerWhenReady(panel: HTMLElement): (() => void) | undefined {
       document.removeEventListener(name, onElsewhere, true),
     );
   };
-  observer.observe(panel, { childList: true, subtree: true });
+  observer.observe(panel, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ['class', 'style'],
+  });
   HANDOFF_STOP_EVENTS.forEach((name) =>
     document.addEventListener(name, onElsewhere, true),
   );
@@ -716,7 +795,6 @@ function focusComposerWhenReady(panel: HTMLElement): (() => void) | undefined {
 const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
-const BUILDER_CARD_CHROME = 14;
 const RESIZE_MARK: Record<FloatCorner, string> = {
   'bottom-right': 'top-[6px] left-[6px] rotate-180',
   'bottom-left': 'top-[6px] right-[6px] -scale-y-100',
@@ -724,3 +802,6 @@ const RESIZE_MARK: Record<FloatCorner, string> = {
   'top-left': 'right-[6px] bottom-[6px]',
 };
 let pendingCapture: string | null = null;
+const failedModelChecks = new Map<string, number>();
+const MODEL_RETRY_MS = 60_000;
+const MODEL_STALE_MS = 5 * 60_000;

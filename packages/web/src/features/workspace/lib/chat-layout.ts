@@ -203,6 +203,23 @@ function shownDockWidth({
   );
 }
 
+function dragOutcome({
+  rawWidth,
+  cardWidth,
+}: {
+  rawWidth: number;
+  cardWidth: number;
+}): DockDrag {
+  return {
+    width: shownDockWidth({ savedWidth: rawWidth, cardWidth }),
+    overshoot: Math.round(
+      Math.min(Math.max(DOCK_MIN_WIDTH - rawWidth, 0), CLOSE_SNAP_WIDTH * 2) /
+        2,
+    ),
+    closes: rawWidth < DOCK_MIN_WIDTH - CLOSE_SNAP_WIDTH,
+  };
+}
+
 function overlaysPage({ cardWidth }: { cardWidth: number }): boolean {
   return cardWidth - DOCK_MIN_WIDTH < PAGE_COMFORT_WIDTH;
 }
@@ -218,10 +235,12 @@ function rootFontSize(): number {
 const DOCK_MIN_WIDTH = 320;
 const DOCK_MAX_WIDTH = 640;
 const DOCK_DEFAULT_WIDTH = 372;
+const CLOSE_SNAP_WIDTH = 72;
 const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
+const BUILDER_CARD_CHROME = 14;
 const CARD_BORDER = 1;
 const DOCK_INSET_Y = 12;
 const FLOAT_MIN_WIDTH = 340;
@@ -307,6 +326,7 @@ const chatLayoutUtils = {
   dockWidthFor,
   cardInnerWidth,
   shownDockWidth,
+  dragOutcome,
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
@@ -316,6 +336,7 @@ const chatLayoutUtils = {
   DOCK_MIN_WIDTH,
   DOCK_MAX_WIDTH,
   DOCK_DEFAULT_WIDTH,
+  BUILDER_CARD_CHROME,
   FLOAT_MIN_WIDTH,
   FLOAT_MAX_WIDTH,
   FLOAT_MIN_HEIGHT,
@@ -330,6 +351,7 @@ export { chatLayoutUtils, MOTION };
 
 type CubicBezier = [number, number, number, number];
 
+export type DockDrag = { width: number; overshoot: number; closes: boolean };
 export type ChatWidth =
   | ChatPanelSide
   | 'floating'
