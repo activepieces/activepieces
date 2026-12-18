@@ -2,8 +2,6 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth, VILLAGE_API_BASE_URL } from '../../common/auth';
 
-const ALLOWED_DEGREES = [1, 2, 3];
-
 export const listPeople = createAction({
   auth: villageAuth,
   name: 'list_people',
@@ -85,6 +83,8 @@ export const listPeople = createAction({
     return response.body;
   },
 });
+
+const ALLOWED_DEGREES = [1, 2, 3];
 
 function parseDegrees({ values }: { values: unknown[] }): number[] {
   return values
