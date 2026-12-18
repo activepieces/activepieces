@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: ${AP_POSTGRES_DATABASE:-activepieces}
       POSTGRES_USER: ${AP_POSTGRES_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${AP_POSTGRES_PASSWORD:-A79Vm5D4p2VQHOp2gd5}
+      POSTGRES_PASSWORD: ${AP_POSTGRES_PASSWORD}
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
