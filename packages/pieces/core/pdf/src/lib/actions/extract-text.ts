@@ -1,8 +1,9 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, PieceAuth, Property } from '@activepieces/pieces-framework';
 import { extractText as pdfExtractText, getDocumentProxy } from 'unpdf';
 import { extractTextActionOutputSchema } from '../output-schemas';
 
 export const extractText = createAction({
+  auth: PieceAuth.None(),
   audience: 'both',
   name: 'extractText',
   classification: 'READ',

@@ -1,8 +1,9 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, PieceAuth, Property } from '@activepieces/pieces-framework';
 import { PDFDocument, PDFImage, RotationTypes, PageSizes } from 'pdf-lib';
 import { imageToPdfActionOutputSchema } from '../output-schemas';
 
 export const imageToPdf = createAction({
+  auth: PieceAuth.None(),
   audience: 'both',
 	name: 'imageToPdf',
 	classification: 'READ',
