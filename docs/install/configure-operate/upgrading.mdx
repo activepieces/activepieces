@@ -4,7 +4,7 @@ description: "Move a self-hosted instance to a newer release: pick the tag, back
 icon: "arrow-up"
 ---
 
-This page is the whole upgrade, for every install method. Read it once before your first upgrade. After that, the steps for your install method are all you need.
+This page covers what every upgrade has in common, whatever your install method. Read it once before your first upgrade.
 
 ## How versions and tags work
 
@@ -55,137 +55,11 @@ The database backup does **not** include:
 
 ## Upgrade
 
-In these steps, `0.95.0` is the target. Use the tag you chose.
+Set the exact new tag on the app and on every worker, then deploy it the way you normally deploy: Compose, Helm, manifests, ECS or your own tooling. The app and every worker must end on the same version. Upgrade the workers right after the app; until they match, workers get no jobs (see [What happens to runs](#what-happens-to-runs-during-the-swap)).
 
-<Tabs>
-<Tab title="Docker Compose">
-**One-command install.** The version is pinned in `AP_VERSION` inside `.env`. Set it to the target:
+For setup specifics of each install method, see its page: [Docker Compose](/install/options/docker-compose#upgrade), [Docker](/install/options/docker#upgrade), [Kubernetes (Helm)](/install/options/helm#upgrading), [Railway](/install/options/railway#upgrading), [AWS](/install/options/aws), [GCP](/install/options/gcp), [Easypanel](/install/options/easypanel) and [Elestio](/install/options/elestio).
 
-```bash title=".env"
-AP_VERSION=0.95.0
-```
-
-Then run the upgrade from the install folder:
-
-```bash
-curl -fsSL https://get.activepieces.com | sh -s -- --upgrade
-```
-
-Your `.env`, your data and your edits to `docker-compose.yml` are left alone.
-
-**Compose file you manage yourself.** Change the image tag on both the `app` and `worker` services:
-
-```yaml
-services:
-  app:
-    image: ghcr.io/activepieces/activepieces:0.95.0
-  worker:
-    image: ghcr.io/activepieces/activepieces:0.95.0
-```
-
-Then pull and restart:
-
-```bash
-docker compose -p activepieces pull
-docker compose -p activepieces up -d
-```
-
-Check it:
-
-```bash
-docker compose -p activepieces ps
-curl http://localhost:8080/api/v1/health
-```
-</Tab>
-<Tab title="Helm">
-The chart lives in the repository. Each release tag pins the chart's `appVersion` to that release, so check out the tag and upgrade from it:
-
-```bash
-cd activepieces
-git fetch --tags
-git checkout 0.95.0
-
-helm dependency build deploy/activepieces-helm
-helm upgrade activepieces deploy/activepieces-helm -f my-values.yaml
-```
-
-If you set `image.tag` in `my-values.yaml`, change it to `0.95.0` too, since it overrides `appVersion`.
-
-Wait for the rollout:
-
-```bash
-# StatefulSet
-kubectl rollout status statefulset/activepieces
-# Argo Rollout
-kubectl wait --for=jsonpath='{.status.phase}'=Healthy rollout/activepieces --timeout=10m
-```
-
-With Helm 4 and `workloadType: rollout`, add `--force-conflicts` to `helm upgrade`. See [Kubernetes (Helm)](/install/options/helm#upgrading).
-</Tab>
-<Tab title="Kubernetes manifests">
-Change the image on every app and worker container to `ghcr.io/activepieces/activepieces:0.95.0` in your manifests, then apply them:
-
-```bash
-kubectl apply -f activepieces/
-```
-
-Or set the image directly. Replace the workload and container names with yours:
-
-```bash
-kubectl set image deployment/activepieces-app app=ghcr.io/activepieces/activepieces:0.95.0
-kubectl rollout status deployment/activepieces-app
-
-kubectl set image deployment/activepieces-worker worker=ghcr.io/activepieces/activepieces:0.95.0
-kubectl rollout status deployment/activepieces-worker
-```
-
-Upgrade the app first and the workers right after it. Until the workers run the same release, they get no jobs (see [What happens to runs](#what-happens-to-runs-during-the-swap)).
-</Tab>
-<Tab title="Amazon ECS">
-**Pulumi template.** Which image it deploys depends on `deployLocalBuild` in your stack config. The sample `Pulumi.activepieces-prod.yaml` turns it on.
-
-With `deployLocalBuild` off, the template runs the image in the `IMAGE_NAME` environment variable if it is set, and the `imageName` config otherwise. Unset `IMAGE_NAME` so the config wins, then set the image and deploy:
-
-```bash
-cd activepieces/deploy/pulumi
-unset IMAGE_NAME
-pulumi config set imageName ghcr.io/activepieces/activepieces:0.95.0
-pulumi up
-```
-
-With `deployLocalBuild` on, the template ignores `imageName` and `IMAGE_NAME`. It builds an image from the checkout it runs in and pushes it to your ECR repository, so check out the release tag first and make sure the checkout has no local changes:
-
-```bash
-cd activepieces
-git fetch --tags
-git checkout 0.95.0
-git status --short
-
-cd deploy/pulumi
-pulumi up
-```
-
-To run the published image instead, turn it off with `pulumi config set deployLocalBuild false` and follow the steps above.
-
-**Your own task definitions.** Register a new revision with the new image, then point each service at it. Replace `activepieces` (the task definition family and the container name), `my-cluster` and the service names with yours. Only the container with that name gets the new image, so sidecars such as a log router keep theirs:
-
-```bash
-aws ecs describe-task-definition --task-definition activepieces --query taskDefinition \
-  | jq --arg name activepieces --arg image ghcr.io/activepieces/activepieces:0.95.0 \
-      '.containerDefinitions |= map(if .name == $name then .image = $image else . end)
-        | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' \
-  > task-definition.json
-aws ecs register-task-definition --cli-input-json file://task-definition.json
-
-aws ecs update-service --cluster my-cluster --service activepieces-app --task-definition activepieces
-aws ecs wait services-stable --cluster my-cluster --services activepieces-app
-```
-
-Do the same for the worker task definition and service, right after the app.
-</Tab>
-</Tabs>
-
-Railway, Easypanel and Elestio have their own steps on their [install pages](/install/options/railway#upgrading). The rules on this page still apply.
+Then check the app answers on `/api/v1/health`.
 
 ## What happens to runs during the swap
 
@@ -198,7 +72,7 @@ So while the app and workers run different releases:
 - A worker that loses its app (for example when the app restarts) stops the flows it was running. The app puts them back in the queue, and they start again from the first step on a matching worker.
 - Webhooks that wait for a flow's response can time out, because no worker picks the flow up.
 
-System Health shows this on the **Release Integrity** row: how many workers run another release, and which. Keep the gap short by upgrading the workers right after the app.
+System Health shows this on the **Release Integrity** row: how many workers run another release, and which.
 
 ## After upgrading: check background migrations
 
@@ -219,7 +93,7 @@ Call it as a platform admin, with an API key or your session in the browser. `pe
 
 Before you go back, check whether the upgrade ran a migration marked `breaking`. The Upgrades page tells you under **Before you upgrade**, and the release notes list them.
 
-- **No breaking migration:** every database change can be undone. Run the rollback command with the new image to undo them, then deploy the previous tag with the same steps as above.
+- **No breaking migration:** every database change can be undone. Run the rollback command with the new image to undo them, then deploy the previous tag the way you deployed the new one.
 - **A breaking migration ran:** that change cannot be undone. Restore the backup you took, then deploy the previous tag.
 
 The rollback command, the restore commands and the order to run them in are on [Rollback](/install/configure-operate/rollback).
@@ -227,17 +101,15 @@ The rollback command, the restore commands and the order to run them in are on [
 ## Read the Upgrades page
 
 <Note>
-The Upgrades page is in the Enterprise edition only. Open **Platform Admin → Operations → Upgrades**. On other editions, use [Breaking Changes](/install/reference/breaking-changes) and the [GitHub Releases](https://github.com/activepieces/activepieces/releases).
+Enterprise edition only, under **Platform Admin → Operations → Upgrades**. On other editions, use [Breaking Changes](/install/reference/breaking-changes) and [GitHub Releases](https://github.com/activepieces/activepieces/releases).
 </Note>
 
-The page reads the release feed and checks your instance against every release between the version you run and the target.
+The page checks your instance against every release between the version you run and the target you pick.
 
-- **Version card.** The version you run, the target, and how many releases are in between. The target is the newest release, or the hotfix on your line if that is newer. **Change target** picks another release. Releases marked **avoid** say why. The card also shows the install method it detected, and **Copy for support**.
-- **Before you upgrade.** Things to do before the upgrade, found by checks on your instance. It lists the database migrations each release runs at startup and in the background, and the way back for this upgrade. It also checks that Postgres `statement_timeout` will not cancel the migrations, and lists flow steps a piece migration will move. **Re-check** runs the checks again.
-- **Needs your review.** Breaking changes that no check could test on your instance. Read each one, then choose **Mark as done** or **Not applicable**.
-- **Checked, not found on this instance.** Breaking changes whose check ran and found nothing to change here.
-- **Release notes.** The button in the page header opens the written notes for every release on the way, with a link to each GitHub Release.
-- **Copy for support.** Copies your version, install method, app and worker versions, Postgres and Redis versions, release feed status, target and review counts. Paste it into a support request.
+- **Before you upgrade:** what to do first, found on your instance, plus the migrations each release runs and the way back.
+- **Needs your review:** breaking changes no check could test here. Read each and mark it done or not applicable.
+- **Checked, not found on this instance:** nothing to do.
+- **Copy for support:** your versions and setup, ready to paste into a support request.
 
 ## Air-gapped instances
 
