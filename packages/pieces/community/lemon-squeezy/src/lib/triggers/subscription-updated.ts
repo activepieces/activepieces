@@ -8,7 +8,7 @@ export const subscriptionUpdatedTrigger = createTrigger({
   name: 'subscription_updated',
   classification: 'READ',
   displayName: 'Subscription Updated',
-  description: 'Triggers when a subscription\'s data is changed or updated',
+  description: 'Triggers when any detail of a subscription changes',
   aiMetadata: {
     description: 'Fires whenever a subscription in Lemon Squeezy changes (status change, plan/variant swap, renewal, or other attribute update). Represents the subscription in its updated state; this is a broad event covering many kinds of change.',
   },

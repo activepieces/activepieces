@@ -8,7 +8,7 @@ export const licenseKeyCreatedTrigger = createTrigger({
   name: 'license_key_created',
   classification: 'READ',
   displayName: 'License Key Created',
-  description: 'Triggers when a license key is created from a new order',
+  description: 'Triggers when a new order creates a license key',
   aiMetadata: {
     description: 'Fires when a license key is generated in Lemon Squeezy as a result of a new order for a license-enabled product. Represents the newly issued license key record.',
   },
