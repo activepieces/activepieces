@@ -12,34 +12,30 @@ export type MatomoAuthType = {
   siteId: string;
 };
 
-const description = `
-Authenticate with Matomo.
+const description = `Connect your Matomo instance.
 
-Your Matomo domain is the URL of your Matomo account, e.g. https://matomo.example.com
-
-Your Token Auth key can be found in your Matomo account under Settings > API.
-
-Your Site ID can be found in your Matomo account under Administration > Websites.
-`;
+1. **Matomo URL**: the address you open Matomo at.
+2. **Auth Token**: in Matomo, go to **Administration > Personal > Security** and click **Create new token**.
+3. **Site ID**: go to **Administration > Websites > Manage**; the ID is shown under each site name.`;
 
 export const matomoAuth = PieceAuth.CustomAuth({
   description: description,
   props: {
     domain: Property.ShortText({
-      displayName: 'Matomo Domain',
-      description:
-        'The domain of your Matomo account: https://matomo.example.com',
+      displayName: 'Matomo URL',
+      description: 'The address you open Matomo at.',
+      placeholder: 'https://matomo.example.com',
       required: true,
     }),
     tokenAuth: PieceAuth.SecretText({
-      displayName: 'Token Auth',
-      description: 'The Token Auth key from your Matomo account',
+      displayName: 'Auth Token',
+      description: 'Created under Administration > Personal > Security.',
       required: true,
     }),
     siteId: Property.ShortText({
       displayName: 'Site ID',
-      description:
-        'The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.',
+      description: 'Shown under each site name in Administration > Websites > Manage.',
+      placeholder: '1',
       required: true,
     }),
   },
@@ -52,7 +48,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
     } catch (e) {
       return {
         valid: false,
-        error: (e as Error)?.message,
+        error: e instanceof Error ? e.message : 'Could not connect to Matomo.',
       };
     }
   },
