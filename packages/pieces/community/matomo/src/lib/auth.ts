@@ -1,25 +1,16 @@
-import {
-  PieceAuth,
-  Property,
-} from '@activepieces/pieces-framework';
-import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
-import { getVersion } from './api';
-
-export type MatomoAuthType = {
-  tokenAuth: string;
-  domain: string;
-  siteId: string;
-};
+import { PieceAuth, Property } from '@activepieces/pieces-framework';
+import * as z from 'zod/mini';
+import { matomoApi } from './api';
 
 const description = `
 Authenticate with Matomo.
 
-Your Matomo domain is the URL of your Matomo account, e.g. https://matomo.example.com
+Your Matomo domain is the address you open Matomo at, e.g. https://matomo.example.com
 
-Your Token Auth key can be found in your Matomo account under Settings > API.
+Create a Token Auth in Matomo under Administration > Personal > Security > Auth tokens. Its user needs at least view access to the site.
 
-Your Site ID can be found in your Matomo account under Administration > Websites.
+Your Site ID can be found in Matomo under Administration > Websites > Manage.
 `;
 
 export const matomoAuth = PieceAuth.CustomAuth({
@@ -27,8 +18,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
   props: {
     domain: Property.ShortText({
       displayName: 'Matomo Domain',
-      description:
-        'The domain of your Matomo account: https://matomo.example.com',
+      description: 'The address you open Matomo at: https://matomo.example.com',
       required: true,
     }),
     tokenAuth: PieceAuth.SecretText({
@@ -39,7 +29,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
     siteId: Property.ShortText({
       displayName: 'Site ID',
       description:
-        'The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.',
+        'The site this connection uses unless an action picks another one. Site IDs are on the Websites > Manage page.',
       required: true,
     }),
   },
@@ -52,7 +42,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
     } catch (e) {
       return {
         valid: false,
-        error: (e as Error)?.message,
+        error: e instanceof Error ? e.message : String(e),
       };
     }
   },
@@ -66,10 +56,11 @@ const validateAuth = async (auth: MatomoAuthType) => {
     siteId: z.string().check(z.regex(/^[0-9]+$/)),
   });
 
-  const response = await getVersion(auth);
-  if (response.success !== true) {
-    throw new Error(
-      'Authentication failed. Please check your setup and try again.'
-    );
-  }
+  await matomoApi.checkConnection({ auth });
+};
+
+export type MatomoAuthType = {
+  tokenAuth: string;
+  domain: string;
+  siteId: string;
 };
