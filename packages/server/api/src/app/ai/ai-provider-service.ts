@@ -327,6 +327,10 @@ export const aiProviderService = (log: FastifyBaseLogger) => ({
                 'UPDATE "platform_configuration" SET "defaultChatModel" = NULL WHERE "platformId" = $1 AND "defaultChatModel"->>\'providerConfigId\' = $2',
                 [platformId, providerId],
             )
+            await manager.query(
+                'DELETE FROM "ai_tool_config" WHERE "platformId" = $1 AND "provider" = $2 AND "config"->>\'aiProviderId\' = $3',
+                [platformId, AiToolProvider.AI_PROVIDER, providerId],
+            )
             const row = await deleteRowForUpdate({ manager, where: { platformId, id: providerId } })
             await aiUsageHooks.get(log).unpinConversationsFromKey({ manager, platformId, configId: providerId, key: null })
             return row
