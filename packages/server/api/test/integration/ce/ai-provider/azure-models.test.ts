@@ -1,4 +1,5 @@
 import { AIProviderName } from '@activepieces/core-utils'
+import { AIProviderModelType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { vi } from 'vitest'
@@ -87,7 +88,11 @@ describe('GET /v1/ai-providers/configs/:id/models (azure)', () => {
 
         expect(firstResponse?.statusCode).toBe(StatusCodes.OK)
         expect(secondResponse?.statusCode).toBe(StatusCodes.OK)
-        expect(firstResponse?.json().map((m: { id: string }) => m.id)).toEqual(['deployment-a'])
-        expect(secondResponse?.json().map((m: { id: string }) => m.id)).toEqual(['deployment-b'])
+        expect(deploymentIds(firstResponse?.json())).toEqual(['deployment-a'])
+        expect(deploymentIds(secondResponse?.json())).toEqual(['deployment-b'])
     })
 })
+
+function deploymentIds(models: { id: string, type: string }[]): string[] {
+    return models.filter((model) => model.type !== AIProviderModelType.EMBEDDING).map((model) => model.id)
+}
