@@ -7,8 +7,8 @@ export const removeLeadFromUnsubscribeList = createAction({
   auth: lemlistAuth,
   name: 'removeLeadFromUnsubscribeList',
   classification: 'WRITE',
-  displayName: 'Remove Lead From Unsubscribe List',
-  description: 'Remove a lead from the “unsubscribe” list so lemlist can contact them again. Only do this when the person opted back in.',
+  displayName: 'Remove Lead from Unsubscribe List',
+  description: 'Let lemlist email a lead again. Use only if they opted back in.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const removeLeadFromUnsubscribeList = createAction({
   props: {
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to remove from the unsubscribe list.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },

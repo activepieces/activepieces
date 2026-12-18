@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemlistAuth } from '../common/constants';
 import { campaignsDropdown } from '../common/props';
 import { lemlistLeads } from '../common/requests';
@@ -8,8 +8,8 @@ export const updateLeadFromCampaign = createAction({
   auth: lemlistAuth,
   name: 'updateLeadFromCampaign',
   classification: 'WRITE',
-  displayName: 'Update Lead From Campaign',
-  description: 'Updates a lead in a specific campaign. Empty fields are left unchanged.',
+  displayName: 'Update Lead in Campaign',
+  description: "Change a lead's details in a campaign.",
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,19 +20,92 @@ export const updateLeadFromCampaign = createAction({
     campaignId: campaignsDropdown({ refreshers: ['auth'] }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to update.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
-    firstName: Property.ShortText({ displayName: 'First Name', required: false }),
-    lastName: Property.ShortText({ displayName: 'Last Name', required: false }),
-    picture: Property.ShortText({ displayName: 'Picture URL', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    linkedinUrl: Property.ShortText({ displayName: 'LinkedIn URL', required: false }),
-    companyName: Property.ShortText({ displayName: 'Company Name', required: false }),
-    companyDomain: Property.ShortText({ displayName: 'Company Domain', required: false }),
-    icebreaker: Property.LongText({ displayName: 'Icebreaker', required: false }),
-    jobTitle: Property.ShortText({ displayName: 'Job Title', required: false }),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    firstName: Property.ShortText({
+      displayName: 'First Name',
+      placeholder: 'Jane',
+      required: false,
+      width: 'half',
+    }),
+    lastName: Property.ShortText({
+      displayName: 'Last Name',
+      placeholder: 'Doe',
+      required: false,
+      width: 'half',
+    }),
+    phone: Property.ShortText({
+      displayName: 'Phone',
+      placeholder: '+1 555 010 2030',
+      required: false,
+      width: 'half',
+    }),
+    jobTitle: Property.ShortText({
+      displayName: 'Job Title',
+      placeholder: 'Head of Sales',
+      required: false,
+      width: 'half',
+    }),
+    companyName: Property.ShortText({
+      displayName: 'Company Name',
+      placeholder: 'Acme',
+      required: false,
+      width: 'half',
+    }),
+    companyDomain: Property.ShortText({
+      displayName: 'Company Domain',
+      placeholder: 'acme.com',
+      required: false,
+      width: 'half',
+    }),
+    linkedinUrl: Property.ShortText({
+      displayName: 'LinkedIn URL',
+      placeholder: 'https://www.linkedin.com/in/janedoe',
+      required: false,
+    }),
+    picture: Property.ShortText({
+      displayName: 'Picture URL',
+      placeholder: 'https://acme.com/jane.jpg',
+      required: false,
+    }),
+    icebreaker: Property.LongText({
+      displayName: 'Icebreaker',
+      placeholder: 'Loved your talk at SaaStr last week.',
+      required: false,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'lead',
+      display: 'section',
+      label: 'Lead',
+      icon: 'user',
+      props: ['campaignId', 'email'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: [
+        'changesInfo',
+        'firstName',
+        'lastName',
+        'phone',
+        'jobTitle',
+        'companyName',
+        'companyDomain',
+        'linkedinUrl',
+        'picture',
+        'icebreaker',
+      ],
+    },
+  ],
   outputSchema: lemlistSchemas.leadWithWarnings,
   async run({ auth, propsValue }) {
     return lemlistLeads.updateLeadInCampaign({
