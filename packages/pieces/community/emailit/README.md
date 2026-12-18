@@ -1,37 +1,44 @@
-# Emailit Piece for Activepieces
+# Emailit Piece for Activepieces (`v2.0.0`)
 
-This piece integrates Emailit's transactional email service (API v2) with Activepieces.
+Full Activepieces integration for **Emailit API v2** — covering transactional & marketing emails, inbound email, single & bulk email verification, contacts/tags/lead scoring, audiences & subscribers, suppressions, templates, campaigns, automations, forms, segments, domains, custom events, eCommerce, and instant signed webhook triggers.
 
-## Features
+## Triggers (11 Instant Signed Webhooks)
 
-- Send HTML or plain text emails through Emailit API v2
-- Simple API key authentication
-- Customizable sender information
-- Support for multiple recipients (TO, CC, BCC)
-- Reply-to header support
-- Open and click tracking options
-- Custom API call action for advanced use cases
+All triggers automatically register a webhook via `POST /v2/webhooks` when a flow is enabled (recovering cleanly on `409`), verify `X-Emailit-Signature` / `X-Emailit-Timestamp` HMAC-SHA256 headers with a 300-second replay window, unpack Emailit's batched JSON arrays, and delete the webhook on disable:
+
+- **Email Delivered** (`email.delivered`)
+- **Email Bounced** (`email.bounced`)
+- **Email Complained** (`email.complained`)
+- **Email Opened** (`email.loaded`)
+- **Email Clicked** (`email.clicked`)
+- **Email Failed or Rejected** (`email.failed`, `email.rejected`)
+- **Inbound Email Received** (`email.received`)
+- **Form Submitted** (`form.submitted`, optional Form filter)
+- **Contact Subscribed** (`subscriber.created`, `subscriber.resubscribed`, optional Audience filter)
+- **Contact Unsubscribed** (`subscriber.updated`, `subscriber.deleted`, `email.unsubscribed`, `contact.updated`, optional Audience filter)
+- **Watch Emailit Event** (any combination of all 50+ public Emailit events, `all_events`, and custom `c:<name>` / workspace `w:<name>` events)
+
+## Actions (67 Actions across Emailit API v2)
+
+- **Emails**: Send Email (HTML/text/templates/attachments/scheduling/tracking), Get Email, Get Email Body, List Emails, Reschedule Email, Cancel Email, Retry Email, Forward Email
+- **Contacts, Tags & Scoring**: Find Contact, List Contacts, Create or Update Contact, Delete Contact, Add Contact Tags, Remove Contact Tags, Update Contact Lead Score
+- **Audiences & Subscribers**: List/Create/Update/Delete Audience, List/Add/Update/Remove Subscriber
+- **Suppressions**: List/Add/Remove Suppression
+- **Templates**: List/Get/Create/Update/Publish/Delete Template
+- **Campaigns**: List/Get/Create/Send or Schedule/Cancel Campaign
+- **Automations**: List Automations, Trigger Automation, Exit Contact from Automation
+- **Forms & Segments**: List Forms, Get Form, List Segments, List Segment Contacts
+- **Domains**: List/Get/Create/Verify/Delete Domain
+- **Email Verification**: Verify Email Address, Create/Get Bulk Verification List, Get Verification Results
+- **Events**: Track Custom Event, Track Custom Events (Batch), List Events
+- **eCommerce (Pro+)**: Create or Sync Product, Track Order, Upsert Cart
+- **Custom API Call**: Call any Emailit v2 REST endpoint directly
 
 ## Configuration
 
-1. Get your API key from [Emailit App](https://app.emailit.com/)
-2. Add the Emailit piece to your flow
-3. Configure the required fields:
-   - **API Key**: Your Emailit API key
-   - **Sender Name**: Display name for the sender
-   - **Sender Email**: Sender email address
-   - **To**: Recipient email addresses (array, up to 50 total)
-   - **Subject**: Email subject line
-   - **Content Type**: Plain text or HTML
-   - **Content**: Email body content
-
-4. Optional fields:
-   - **CC**: Carbon copy recipients
-   - **BCC**: Blind carbon copy recipients
-   - **Reply-To**: Alternative reply address
-   - **Track Opens**: Enable open tracking
-   - **Track Clicks**: Enable click tracking
+1. Create an API key in [Emailit Workspace Settings](https://app.emailit.com/settings/api-keys) (use a **Full Access** key for webhook triggers and management actions; **Sending Only** keys work with sending actions).
+2. Connect your Emailit API key in Activepieces.
 
 ## API Documentation
 
-For more information about Emailit's API, visit [Emailit Documentation](https://emailit.com/docs/api-reference)
+For full details, visit the [Emailit API Documentation](https://emailit.com/docs/api-reference).

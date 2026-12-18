@@ -50,12 +50,29 @@ function domainLabel(item: Record<string, unknown>): string {
   return `${name}${status}`;
 }
 
+function formLabel(item: Record<string, unknown>): string {
+  const name = typeof item['name'] === 'string' && item['name'].trim() !== '' ? item['name'] : '(unnamed form)';
+  const status = typeof item['status'] === 'string' && item['status'].trim() !== '' ? ` (${item['status']})` : '';
+  return `${name}${status}`;
+}
+
 function audience() {
   return Property.Dropdown({
     auth: emailitAuth,
     displayName: 'Audience',
     description: 'The subscriber list.',
     required: true,
+    refreshers: ['auth'],
+    options: async ({ auth }) => options({ auth, path: '/audiences', label: audienceLabel }),
+  });
+}
+
+function audienceFilter({ description }: { description?: string } = {}) {
+  return Property.Dropdown({
+    auth: emailitAuth,
+    displayName: 'Audience',
+    description: description ?? 'Optional. Only trigger for this specific audience. Leave blank for all audiences.',
+    required: false,
     refreshers: ['auth'],
     options: async ({ auth }) => options({ auth, path: '/audiences', label: audienceLabel }),
   });
@@ -83,6 +100,17 @@ function domain() {
   });
 }
 
-export const emailitDropdowns = { audience, audiences, domain, listAll };
+function formFilter({ description }: { description?: string } = {}) {
+  return Property.Dropdown({
+    auth: emailitAuth,
+    displayName: 'Form',
+    description: description ?? 'Optional. Only trigger on submissions for this specific Emailit form. Leave blank for any form.',
+    required: false,
+    refreshers: ['auth'],
+    options: async ({ auth }) => options({ auth, path: '/forms', label: formLabel }),
+  });
+}
+
+export const emailitDropdowns = { audience, audienceFilter, audiences, domain, formFilter, listAll };
 
 type DropdownState = { disabled: boolean; options: { label: string; value: string }[]; placeholder: string };
