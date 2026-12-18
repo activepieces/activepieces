@@ -1,6 +1,6 @@
 import { PieceAuth } from '@activepieces/pieces-framework';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
-import { BLOTATO_API_BASE_URL } from './client';
+import { BLOTATO_API_BASE_URL, getBlotatoHeaders } from './client';
 
 export const blotatoAuth = PieceAuth.SecretText({
   displayName: 'API Key',
@@ -22,9 +22,7 @@ To get your Blotato API key:
       await httpClient.sendRequest({
         method: HttpMethod.GET,
         url: `${BLOTATO_API_BASE_URL}/users/me/accounts`,
-        headers: {
-          'blotato-api-key': apiKey,
-        },
+        headers: getBlotatoHeaders(apiKey),
         followRedirects: false,
       });
       return { valid: true };

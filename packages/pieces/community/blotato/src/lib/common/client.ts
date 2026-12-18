@@ -71,6 +71,13 @@ export function requireHttpsUrl(value: unknown, message: string): string {
   return text;
 }
 
+export function getBlotatoHeaders(apiKey: string): Record<string, string> {
+  return {
+    'blotato-api-key': apiKey,
+    [BLOTATO_CLIENT_HEADER]: BLOTATO_CLIENT_NAME,
+  };
+}
+
 export async function blotatoApiCall<T extends HttpMessageBody>({
   auth,
   method,
@@ -84,9 +91,7 @@ export async function blotatoApiCall<T extends HttpMessageBody>({
   body?: unknown;
   queryParams?: QueryParams;
 }): Promise<HttpResponse<T>> {
-  const headers: Record<string, string> = {
-    'blotato-api-key': getApiKey(auth),
-  };
+  const headers: Record<string, string> = getBlotatoHeaders(getApiKey(auth));
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -102,3 +107,5 @@ export async function blotatoApiCall<T extends HttpMessageBody>({
 
 export const BLOTATO_API_ORIGIN = 'https://backend.blotato.com';
 export const BLOTATO_API_BASE_URL = `${BLOTATO_API_ORIGIN}/v2`;
+export const BLOTATO_CLIENT_HEADER = 'x-blotato-client';
+export const BLOTATO_CLIENT_NAME = 'activepieces';

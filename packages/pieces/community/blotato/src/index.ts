@@ -5,6 +5,7 @@ import {
   assertBlotatoUrl,
   BLOTATO_API_BASE_URL,
   getApiKey,
+  getBlotatoHeaders,
 } from './lib/common/client';
 import { createPost } from './lib/actions/create-post';
 import { getPostStatus } from './lib/actions/get-post-status';
@@ -59,9 +60,7 @@ export const blotato = createPiece({
             ? urlProp.url
             : '';
         assertBlotatoUrl(rawUrl);
-        return {
-          'blotato-api-key': getApiKey(auth),
-        };
+        return getBlotatoHeaders(getApiKey(auth));
       },
       props: {
         url: {

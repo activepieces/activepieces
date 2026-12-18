@@ -83,7 +83,10 @@ describe('blotatoAuth.validate', () => {
     expect(spy.mock.calls[0][0]).toMatchObject({
       method: HttpMethod.GET,
       url: 'https://backend.blotato.com/v2/users/me/accounts',
-      headers: { 'blotato-api-key': 'test-key-123' },
+      headers: {
+        'blotato-api-key': 'test-key-123',
+        'x-blotato-client': 'activepieces',
+      },
       followRedirects: false,
     });
 
@@ -253,9 +256,20 @@ describe('createPost', () => {
     });
 
     expect(out).toEqual({ id: 'sub-1', postSubmissionId: 'sub-1' });
+    expect(spy.mock.calls[0][0]).toMatchObject({
+      headers: {
+        'blotato-api-key': 'test-key',
+        'x-blotato-client': 'activepieces',
+      },
+    });
     expect(spy.mock.calls[1][0]).toMatchObject({
       method: HttpMethod.POST,
       url: 'https://backend.blotato.com/v2/posts',
+      headers: {
+        'blotato-api-key': 'test-key',
+        'x-blotato-client': 'activepieces',
+        'Content-Type': 'application/json',
+      },
       followRedirects: false,
       body: {
         post: {
@@ -317,7 +331,10 @@ describe('custom_api_call security guards', () => {
     expect(out).toMatchObject({ status: 200, body: { connectedAccounts: 3 } });
     expect(spy.mock.calls[0][0]).toMatchObject({
       url: 'https://backend.blotato.com/v2/users/me/usage',
-      headers: { 'blotato-api-key': 'test-key' },
+      headers: {
+        'blotato-api-key': 'test-key',
+        'x-blotato-client': 'activepieces',
+      },
       followRedirects: false,
     });
   });
@@ -452,7 +469,10 @@ describe('uploadFile and uploadMedia', () => {
     expect(spy.mock.calls[0][0]).toMatchObject({
       method: HttpMethod.POST,
       url: 'https://backend.blotato.com/v2/media/uploads',
-      headers: { 'blotato-api-key': 'test-key' },
+      headers: {
+        'blotato-api-key': 'test-key',
+        'x-blotato-client': 'activepieces',
+      },
       body: { filename: 'cover.png' },
     });
     expect(spy.mock.calls[1][0]).toMatchObject({
@@ -463,6 +483,7 @@ describe('uploadFile and uploadMedia', () => {
       followRedirects: false,
     });
     expect(spy.mock.calls[1][0].headers).not.toHaveProperty('blotato-api-key');
+    expect(spy.mock.calls[1][0].headers).not.toHaveProperty('x-blotato-client');
   });
 
   it('rejects empty files, invalid filenames, and non-HTTPS uploadMedia URLs', async () => {
