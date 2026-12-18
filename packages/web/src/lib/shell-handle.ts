@@ -48,6 +48,12 @@ const shellHandles = {
   },
   chat: { shell: 'project', chat: 'full', crumb: () => t('Chat') },
   builder: { shell: 'builder' },
+  automationEditor: {
+    shell: 'builder',
+    crumb: () => t('Automations'),
+    crumbHref: '/automations',
+  },
+  runDetails: { shell: 'builder', crumb: () => t('Runs'), crumbHref: '/runs' },
   platform: { shell: 'platform' },
 } satisfies Record<string, RouteHandle>;
 
@@ -73,4 +79,5 @@ export type RouteHandle = {
   standalone?: 'sharedTemplate';
   redirectOnly?: true;
   crumb?: () => string;
+  crumbHref?: string;
 };

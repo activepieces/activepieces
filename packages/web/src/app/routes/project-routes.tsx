@@ -140,7 +140,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleFlow,
-    handle: shellHandles.builder,
+    handle: shellHandles.automationEditor,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
         <PageTitle title="Builder">
@@ -158,7 +158,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleRun,
-    handle: shellHandles.builder,
+    handle: shellHandles.runDetails,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_RUN}>
         <PageTitle title="Flow Run">
@@ -202,7 +202,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleTable,
-    handle: shellHandles.builder,
+    handle: shellHandles.automationEditor,
     element: (
       <HideTablesGuard>
         <RoutePermissionGuard requiredPermissions={Permission.READ_TABLE}>

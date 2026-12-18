@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShellHeader } from '@/app/components/shell-header';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
 import { RouteHandle, shellHandles } from '@/lib/shell-handle';
 
 const state = vi.hoisted(() => ({
@@ -82,9 +84,33 @@ describe('ShellHeader', () => {
     expect(crumbs.join(' / ')).toBe(trail);
   });
 
-  it('shows no trail in the builder, which has its own', () => {
-    renderAt('/projects/p1/flows/f1', shellHandles.builder);
-    expect(screen.queryByRole('navigation')).toBeNull();
+  it('carries the name a builder screen puts in the trail', () => {
+    render(
+      <>
+        {header('/projects/p1/flows/f1', shellHandles.automationEditor)}
+        <FlowName />
+      </>,
+    );
+    const nav = screen.getByRole('navigation');
+    const crumbs = within(nav)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+    expect(crumbs).toEqual(['Northwind', 'Automations', 'Daily report']);
+    expect(
+      within(nav).getByRole('link', { name: 'Automations' }),
+    ).toMatchObject({ pathname: '/projects/p1/automations' });
+  });
+
+  it('leaves the name in the builder bar on phones', () => {
+    vi.stubGlobal('innerWidth', 390);
+    render(
+      <>
+        {header('/projects/p1/runs/r1', shellHandles.runDetails)}
+        <FlowName />
+      </>,
+    );
+    expect(screen.queryByText('Daily report')).toBeNull();
+    vi.stubGlobal('innerWidth', 1440);
   });
 
   it('opens and closes the chat', () => {
@@ -156,6 +182,11 @@ describe('ShellHeader', () => {
     expect(screen.getByRole('button').dataset.waiting).toBe('seen');
   });
 });
+
+function FlowName() {
+  const slot = useShellCrumbSlot();
+  return slot && createPortal(<span>Daily report</span>, slot);
+}
 
 function renderAt(path: string, handle: RouteHandle) {
   return render(header(path, handle));

@@ -33,6 +33,7 @@ import {
 } from '@/features/projects';
 import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { ShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import {
   useChatWaiting,
@@ -50,7 +51,7 @@ export function ShellHeader({ handle }: { handle: RouteHandle }) {
   );
   return (
     <header className="@container/header flex h-13 shrink-0 items-center gap-3 pr-2 pb-1 pl-2 max-md:hidden">
-      {handle.shell !== 'builder' && <ShellBreadcrumb handle={handle} />}
+      <ShellBreadcrumb handle={handle} />
       <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
         {showCommunity && (
           <>
@@ -84,7 +85,13 @@ function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
   if (isNil(projectId)) return <Crumbs page={page} />;
   return (
     <Suspense fallback={null}>
-      <ProjectCrumbs projectId={projectId} page={page} />
+      <ProjectCrumbs
+        projectId={projectId}
+        page={page}
+        pageHref={
+          handle.crumbHref && `/projects/${projectId}${handle.crumbHref}`
+        }
+      />
     </Suspense>
   );
 }
@@ -92,14 +99,17 @@ function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
 function ProjectCrumbs({
   projectId,
   page,
+  pageHref,
 }: {
   projectId: string;
   page: string | null;
+  pageHref?: string;
 }) {
   const { project } = projectCollectionUtils.useCurrentProjectOrNull();
   return (
     <Crumbs
       page={page}
+      pageHref={pageHref}
       rootHref={`/projects/${projectId}`}
       root={
         project && (
@@ -123,11 +133,13 @@ function Crumbs({
   rootLabel = '',
   rootHref,
   page,
+  pageHref,
 }: {
   root?: ReactNode;
   rootLabel?: string;
   rootHref?: string;
   page: string | null;
+  pageHref?: string;
 }) {
   if (!root && !page) return null;
   return (
@@ -135,7 +147,9 @@ function Crumbs({
       <BreadcrumbList className="flex-nowrap">
         {root && (
           <>
-            <BreadcrumbItem className="min-w-0">
+            <BreadcrumbItem
+              className={cn('min-w-0', pageHref && 'max-w-2/5 shrink-0')}
+            >
               {rootHref ? (
                 <RootCrumb href={rootHref} label={rootLabel}>
                   {root}
@@ -153,8 +167,27 @@ function Crumbs({
         )}
         {page && (
           <BreadcrumbItem className="shrink-0">
-            <BreadcrumbPage className="font-medium">{page}</BreadcrumbPage>
+            {pageHref ? (
+              <BreadcrumbLink
+                asChild
+                className="rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-gray-8/50"
+              >
+                <Link to={pageHref}>{page}</Link>
+              </BreadcrumbLink>
+            ) : (
+              <BreadcrumbPage className="font-medium">{page}</BreadcrumbPage>
+            )}
           </BreadcrumbItem>
+        )}
+        {pageHref && (
+          <>
+            <BreadcrumbSeparator className="text-gray-8 [&:has(+li>[data-shell-crumb-slot]:empty)]:hidden">
+              /
+            </BreadcrumbSeparator>
+            <BreadcrumbItem className="min-w-16">
+              <ShellCrumbSlot />
+            </BreadcrumbItem>
+          </>
         )}
       </BreadcrumbList>
     </Breadcrumb>
