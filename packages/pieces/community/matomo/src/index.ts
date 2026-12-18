@@ -1,7 +1,7 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { addAnnotationAction } from './lib/actions/add-annotation';
+import { matomoCustomApiCall } from './lib/actions/custom-api-call';
 import { matomoAuth } from './lib/auth';
 
 export const matomo = createPiece({
@@ -9,19 +9,13 @@ export const matomo = createPiece({
   description: 'Open source alternative to Google Analytics',
 
   auth: matomoAuth,
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/matomo.png',
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
   authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud"],
   actions: [
     addAnnotationAction,
-    createCustomApiCallAction({
-      baseUrl: (auth) => (auth?.props .domain ?? ''),
-      auth: matomoAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${(auth ).props .tokenAuth}`,
-      }),
-    }),
+    matomoCustomApiCall,
   ],
   triggers: [],
 });
