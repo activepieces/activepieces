@@ -66,7 +66,7 @@ Rename `AP_FLOW_WORKER_CONCURRENCY` to `AP_WORKER_CONCURRENCY` on the app and ev
 
 ## Step 3: Choose a check, or none
 
-A check runs read-only on the admin's instance before they upgrade and lists what the change will hit. Pick the narrowest kind that answers "is this instance affected?". See [references/check-kinds.md](./references/check-kinds.md) for every field.
+A check runs read-only on the admin's instance before they upgrade and lists what the change will hit. Pick the narrowest kind that answers "is this instance affected?". See [references/check-kinds.md](./references/check-kinds.md) for where the fields are defined and one example per kind.
 
 | The change hits instances that... | Kind |
 |---|---|
@@ -89,7 +89,7 @@ Then write the entry without `check`, and put one sentence in the PR description
 
 ### Rules a check must follow
 
-- **Strict schema.** Every object is strict: a field the schema does not know makes the check fail validation now, and on an older instance it makes the check `unsupported`, which shows as "review by hand". Use only the fields in check-kinds.md, and always set `schemaVersion: 1` on the root.
+- **Strict schema.** Every object is strict: a field the schema does not know makes the check fail validation now, and on an older instance it makes the check `unsupported`, which shows as "review by hand". Use only the fields in the `UpgradeCheck` schema, and always set `schemaVersion: 1` on the root.
 - **Worker env limit.** The app checks its own env fully. Workers report only the names of their `AP_*` variables, so on workers `present` and `absent` work for any variable, but value comparisons (`in`, `notIn`, `gt`, `gte`, `lt`, `lte`) work only for `AP_EXECUTION_MODE`, `AP_WORKER_CONCURRENCY`, `AP_SANDBOX_MEMORY_LIMIT` and `AP_REUSE_SANDBOX`. A value comparison on any other variable with `on: workers` or `on: all` comes back `unsupported`. Use `on: app` for a value only the app reads.
 - **Rows rules.** `rows` reads only tables with a `platformId` or `projectId` column that are not excluded (personal data, sensitive config, log-sized tables such as `flow_run`, and tables with no scope). It never reads secret columns (`value` of `app_connection` and `variable`, and any column named like secret, password, token, apiKey, hash, salt, credential, auth). It returns counts and IDs only, never row contents: `subject.column` must be `id` or a `<name>Id` column, and `subject.field` names it as a `flowId` or a `connectionId`; or `subject: { field: projectId, column: projectId }` names the projects the rows belong to, on an entity with a `projectId` column. The full lists are in `packages/core/shared/src/lib/core/upgrade-check/upgrade-rows-rules.ts`.
 - **Match the affected, not the population.** A check that matches every instance is noise. `absent` is right only when the missing variable is what makes the instance affected (a default that changes under it).
