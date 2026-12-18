@@ -37,7 +37,7 @@ export const importRelationships = createAction({
     {
       key: 'people',
       display: 'section',
-      label: 'People',
+      label: 'Who to Import',
       icon: 'users',
       props: ['info', 'people'],
     },

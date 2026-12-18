@@ -53,7 +53,7 @@ export const updateList = createAction({
     if (typeof description === 'string' && description.trim() !== '') body['description'] = description;
 
     if (Object.keys(body).length === 0) {
-      throw new Error('At least one field must be provided for update (title or description)');
+      throw new Error('Fill in at least one of Title or Description.');
     }
 
     const response = await httpClient.sendRequest({

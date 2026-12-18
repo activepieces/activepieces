@@ -8,7 +8,7 @@ export const searchCompanies = createAction({
   classification: 'SEARCH',
   displayName: 'Search Companies',
   description:
-    'Find companies with a plain-language prompt, structured filters, or both. Results are scored for relevance and connection.',
+    'Find companies with a plain-language prompt, filters, or both, scored for relevance and connection.',
   audience: 'both',
   aiMetadata: {
     description:
