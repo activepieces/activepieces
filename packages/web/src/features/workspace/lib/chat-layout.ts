@@ -22,14 +22,21 @@ function widthFor({
   return phone ? 'sheet' : mode;
 }
 
-function toastPlacementFor(chatWidth: ChatWidth | null): ToastPlacement {
+function toastPlacementFor(
+  chatWidth: ChatWidth | null,
+  cardLeft: number | null = null,
+): ToastPlacement {
   switch (chatWidth) {
     case 'full':
       return { position: 'top-center', offset: { top: FULL_TOAST_TOP } };
     case 'sheet':
       return { position: 'top-center', offset: undefined };
     case 'right':
-      return { position: 'bottom-left', offset: undefined };
+      return {
+        position: 'bottom-left',
+        offset:
+          cardLeft === null ? undefined : { left: cardLeft + TOAST_CARD_INSET },
+      };
     default:
       return { position: 'bottom-right', offset: undefined };
   }
@@ -94,6 +101,8 @@ const PANEL_ID = 'ap-chat-panel';
 const SHELL_HEADER_HEIGHT = 52;
 const FULL_PAGE_TOAST_GAP = 68;
 const FULL_TOAST_TOP = SHELL_HEADER_HEIGHT + FULL_PAGE_TOAST_GAP;
+const TOAST_CARD_INSET = 16;
+const PAGE_CARD_SELECTOR = '[data-page-card]';
 
 const EASE_OUT: CubicBezier = [0.23, 1, 0.32, 1];
 const EASE_DRAWER: CubicBezier = [0.32, 0.72, 0, 1];
@@ -141,6 +150,7 @@ const chatLayoutUtils = {
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
+  PAGE_CARD_SELECTOR,
   motionCssVars,
   applyMotionVars,
   DOCK_MIN_WIDTH,

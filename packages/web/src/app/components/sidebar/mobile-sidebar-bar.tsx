@@ -1,5 +1,7 @@
+import { isNil } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import { Menu } from 'lucide-react';
+import { useParams } from 'react-router-dom';
 
 import {
   ChatSparkIcon,
@@ -8,6 +10,8 @@ import {
 } from '@/components/icons/chat-spark';
 import { Button } from '@/components/ui/button';
 import { useSidebar } from '@/components/ui/sidebar-shadcn';
+import { getProjectName, projectCollectionUtils } from '@/features/projects';
+import { ApProjectDisplay } from '@/features/projects/components/ap-project-display';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
 import { flagsHooks } from '@/hooks/flags-hooks';
@@ -18,6 +22,7 @@ import { useChatSheet, useChatWidth } from '../chat-panel/chat-window';
 export function MobileSidebarBar() {
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const branding = flagsHooks.useWebsiteBranding();
+  const { projectId } = useParams();
   const chatOn = useChatOn();
   const fullPage = useChatWidth() === 'full';
 
@@ -43,11 +48,37 @@ export function MobileSidebarBar() {
         className="size-5 shrink-0"
         draggable={false}
       />
-      <span className="truncate text-sm font-medium text-gray-12">
-        {branding.websiteName}
-      </span>
+      {isNil(projectId) ? (
+        <span className="truncate text-sm font-medium text-gray-12">
+          {branding.websiteName}
+        </span>
+      ) : (
+        <MobileProjectName fallback={branding.websiteName} />
+      )}
       {chatOn && !fullPage && <MobileChatButton />}
     </div>
+  );
+}
+
+function MobileProjectName({ fallback }: { fallback: string }) {
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  if (!project) {
+    return (
+      <span className="truncate text-sm font-medium text-gray-12">
+        {fallback}
+      </span>
+    );
+  }
+  return (
+    <ApProjectDisplay
+      title={getProjectName(project)}
+      icon={project.icon}
+      projectType={project.type}
+      containerClassName="min-w-0"
+      titleClassName="text-sm font-medium text-gray-12"
+      iconClassName="size-5"
+      maxLengthToNotShowTooltip={Infinity}
+    />
   );
 }
 

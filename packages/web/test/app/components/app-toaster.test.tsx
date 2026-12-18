@@ -3,7 +3,15 @@
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { AppToaster } from '@/app/components/app-toaster';
 import { ChatPanel } from '@/app/components/chat-panel/chat-window';
@@ -40,6 +48,17 @@ vi.mock('@/app/components/chat-panel/chat-chrome', () => ({
 }));
 
 describe('AppToaster', () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
   beforeEach(() => {
     window.innerWidth = 1280;
     useChatPanel.setState({ open: true, mode: 'right' });

@@ -60,13 +60,24 @@ export function useShellHeaderShown(handle: RouteHandle): boolean {
   );
 }
 
-export function ShellHeader({ handle }: { handle: RouteHandle }) {
+export function ShellHeader({
+  handle,
+  tight,
+}: {
+  handle: RouteHandle;
+  tight: boolean;
+}) {
   const chatOn = useChatOn();
   const { data: showCommunity } = flagsHooks.useFlag<boolean>(
     ApFlagId.SHOW_COMMUNITY,
   );
   return (
-    <header className="@container/header flex h-13 shrink-0 items-center gap-3 pr-2 pb-1 pl-2 max-md:hidden">
+    <header
+      className={cn(
+        '@container/header flex h-13 shrink-0 items-center gap-3 pb-1 max-md:hidden',
+        tight ? 'pr-2.5 pl-0.5' : 'pr-2 pl-2',
+      )}
+    >
       <ShellBreadcrumb handle={handle} />
       <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
         {showCommunity && (

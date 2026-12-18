@@ -163,8 +163,11 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   (tightInset ? 'md:pt-1.5' : 'md:pt-3'),
               )}
             >
-              {headerShown && <ShellHeader handle={handle} />}
+              {headerShown && (
+                <ShellHeader handle={handle} tight={tightInset} />
+              )}
               <div
+                data-page-card=""
                 className={cn(
                   'relative flex min-h-0 flex-1 overflow-clip [view-transition-name:ap-card]',
                   isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',

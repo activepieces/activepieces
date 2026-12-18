@@ -259,7 +259,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
     <div
       className="@container"
       style={{
-        height: `$${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
+        height: `${flowCanvasConsts.BUILDER_HEADER_HEIGHT}px`,
       }}
     >
       {crumbSlot &&
@@ -269,7 +269,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
         title={crumbSlot ? null : titleContent}
         rightContent={rightContent}
         leftContent={leftContent}
-        className="select-none border-b"
+        className="h-full select-none border-b py-0"
       />
     </div>
   );

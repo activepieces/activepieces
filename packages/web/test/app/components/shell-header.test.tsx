@@ -232,9 +232,9 @@ function header(path: string, handle: RouteHandle) {
         <Routes>
           <Route
             path="/projects/:projectId/*"
-            element={<ShellHeader handle={handle} />}
+            element={<ShellHeader handle={handle} tight={false} />}
           />
-          <Route path="*" element={<ShellHeader handle={handle} />} />
+          <Route path="*" element={<ShellHeader handle={handle} tight={false} />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>

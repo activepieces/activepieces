@@ -149,7 +149,11 @@ export const ProjectDashboardLayoutHeader = () => {
     <div className="flex flex-col">
       {!embedState.hideSideNav && (
         <Tabs className="@container/project-tabs flex items-center gap-3 border-b px-3 pt-2">
-          <TabsList variant="outline" className="min-w-0">
+          <TabsList
+            ref={trackScrollFade}
+            variant="outline"
+            className="relative min-w-0 overflow-x-auto scrollbar-none data-[fade-end]:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] data-[fade-start]:[mask-image:linear-gradient(to_right,transparent,black_24px)] data-[fade-start]:data-[fade-end]:[mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]"
+          >
             {visiblePrimaryTabs.map((tab) => (
               <AnimatedTab
                 key={tab.to}
@@ -192,3 +196,29 @@ type ProjectDashboardLayoutHeaderTab = {
   beta?: boolean;
   badgeCount?: number;
 };
+
+function trackScrollFade(list: HTMLElement | null) {
+  if (!list) return;
+  const update = () => {
+    list.toggleAttribute('data-fade-start', list.scrollLeft > 0);
+    list.toggleAttribute(
+      'data-fade-end',
+      list.scrollLeft + list.clientWidth < list.scrollWidth - 1,
+    );
+  };
+  const active = list.querySelector<HTMLElement>('[data-state=active]');
+  if (active) {
+    list.scrollLeft = Math.max(
+      0,
+      active.offsetLeft + active.offsetWidth - list.clientWidth,
+    );
+  }
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(list);
+  list.addEventListener('scroll', update, { passive: true });
+  return () => {
+    observer.disconnect();
+    list.removeEventListener('scroll', update);
+  };
+}
