@@ -17,8 +17,8 @@ export const getQuestion = createAction({
   classification: 'READ',
   auth: metabaseAuth,
   requireAuth: true,
-  displayName: 'Get question',
-  description: 'Fetch the results of a Metabase question',
+  displayName: 'Get Question',
+  description: 'Run a saved Metabase question and return its rows.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,14 +27,34 @@ export const getQuestion = createAction({
   },
   props: {
     questionId: Property.ShortText({
-      displayName: 'Metabase question ID',
+      displayName: 'Question ID',
+      description: "The number after /question/ in the question's URL.",
+      placeholder: '42',
       required: true,
     }),
     parameters: Property.Object({
-      displayName: 'Parameters (slug name -> value)',
+      displayName: 'Filter Values',
+      description:
+        'Values keyed by filter slug. Slugs the question lacks are ignored.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'question',
+      display: 'section',
+      label: 'Question',
+      icon: 'file',
+      props: ['questionId'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['parameters'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const questionId = propsValue.questionId.split('-')[0];
     const card = await queryMetabaseApi(
