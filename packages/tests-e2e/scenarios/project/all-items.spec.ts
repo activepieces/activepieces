@@ -6,6 +6,7 @@ import { e2eFlows } from '../../fixtures/flows';
 import { test as flowsListTest } from '../../fixtures/flows-list';
 import { test as listResponseTest } from '../../fixtures/list-response';
 import { AllItemsPage } from '../../pages/all-items.page';
+import { BuilderPage } from '../../pages/builder.page';
 
 const test = mergeTests(listResponseTest, flowsListTest, allItemsTest);
 
@@ -69,6 +70,32 @@ test.describe('All items › workflows', { tag: ['@feature:all-items', '@surface
       await expect(allItemsPage.row(publishedNames[0])).toBeVisible();
       await allItemsPage.expectTabCounts({ all: 1, on: 1, drafts: 0 });
     });
+  });
+
+  test('all flows switches between table and cards', async ({ page, flowsList }) => {
+    const [{ flowId, flowName }] = await flowsList.seedFlows({ prefix: flowsList.newPrefix(), count: 1, publish: false });
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(flowName);
+
+    await expect(allItemsPage.viewButton('table')).toHaveAttribute('aria-pressed', 'true');
+    await expect(allItemsPage.row(flowName)).toBeVisible();
+    await expect(allItemsPage.card(flowName)).toBeHidden();
+
+    await allItemsPage.switchView('cards');
+    await expect(allItemsPage.card(flowName)).toBeVisible();
+    await expect(allItemsPage.row(flowName)).toBeHidden();
+    await expect(allItemsPage.table()).toBeHidden();
+    await expect(allItemsPage.searchInput()).toHaveValue(flowName);
+
+    await allItemsPage.switchView('table');
+    await expect(allItemsPage.row(flowName)).toBeVisible();
+    await expect(allItemsPage.card(flowName)).toBeHidden();
+
+    await allItemsPage.switchView('cards');
+    await allItemsPage.openCard(flowName);
+    await expect(page).toHaveURL(new RegExp(`/flows/${flowId}`));
+    await expect(new BuilderPage(page).step('trigger')).toBeVisible();
   });
 
   test('all flows toggles a flow from the list', async ({ page, request, session, flowsList }) => {
