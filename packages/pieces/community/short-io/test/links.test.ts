@@ -107,4 +107,9 @@ describe('Greptile follow-ups', () => {
     await run({ action: updateShortLinkAction, props: { domain: DOMAIN_PROP, linkId: 'link_a_b', tags: [] } });
     expect(seen[0].body).toEqual({ tags: [] });
   });
+  test('update-short-link ignores the empty info and warning banners', async () => {
+    const seen = stubFetch(replies([{ body: link() }]));
+    await run({ action: updateShortLinkAction, props: { domain: DOMAIN_PROP, linkId: 'link_a_b', tags: [], changesInfo: '', settingsWarning: '' } });
+    expect(seen[0].body).toEqual({ tags: [] });
+  });
 });

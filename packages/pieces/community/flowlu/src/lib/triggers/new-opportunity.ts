@@ -16,7 +16,10 @@ export const newOpportunityTrigger = createTrigger({
       'Fires once for each new Flowlu opportunity (deal) created after the trigger was turned on, optionally only in one sales pipeline. Each run carries one opportunity record.',
   },
   props: {
-    pipeline_id: flowluCommon.pipeline_id(false),
+    pipeline_id: {
+      ...flowluCommon.pipeline_id(false),
+      description: 'Only opportunities in this pipeline.',
+    },
   },
   type: TriggerStrategy.POLLING,
   ...flowluPollingHooks({

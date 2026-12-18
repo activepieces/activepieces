@@ -24,7 +24,7 @@ export const getRecordAction = createAction({
     record_id: odooProps.recordDropdown(),
     fields: Property.Array({
       displayName: 'Fields',
-      description: 'Optional. Field names to return, for example name, email. Leave empty for all fields except files and images.',
+      description: 'Field names to return. Empty: all except files and images.',
       required: false,
     }),
   },

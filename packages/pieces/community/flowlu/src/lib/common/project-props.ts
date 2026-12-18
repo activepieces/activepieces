@@ -10,7 +10,7 @@ export const flowluProjectProps = {
     manager_id: flowluCommon.user_id(false, 'Project Manager'),
     customer_id: flowluCommon.organization_id(
       false,
-      'Customer (Organization)',
+      'Customer Organization',
       'The CRM organization the project is for.'
     ),
     customer_crm_contact_id: flowluCommon.contact_id(
@@ -21,13 +21,15 @@ export const flowluProjectProps = {
     crm_lead_id: flowluCommon.opportunity_id(false),
     startdate: Property.DateTime({
       displayName: 'Start Date',
-      description: 'Only the date part is used.',
+      description: 'Only the date is saved.',
       required: false,
+      width: 'half',
     }),
     enddate: Property.DateTime({
       displayName: 'End Date',
-      description: 'Only the date part is used.',
+      description: 'Only the date is saved.',
       required: false,
+      width: 'half',
     }),
     priority: Property.StaticDropdown({
       displayName: 'Priority',
@@ -41,16 +43,17 @@ export const flowluProjectProps = {
         ],
       },
     }),
-    portfolio_id: flowluCommon.portfolio_id(false),
-    tasks_workflow_id: flowluCommon.workflow_id(false),
+    portfolio_id: flowluCommon.halfWidth(flowluCommon.portfolio_id(false)),
+    tasks_workflow_id: flowluCommon.halfWidth(flowluCommon.workflow_id(false)),
     estimated_revenue: Property.Number({
-      displayName: 'Contract Amount',
-      description: 'Planned revenue for the project.',
+      displayName: 'Planned Revenue',
       required: false,
+      width: 'half',
     }),
     estimated_expenses: Property.Number({
       displayName: 'Planned Expenses',
       required: false,
+      width: 'half',
     }),
   }),
 };

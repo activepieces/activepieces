@@ -19,7 +19,7 @@ export const constantContact = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/constant-contact.png',
   categories: [PieceCategory.MARKETING],
-  authors: ['kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'OdaiAhmed99'],
+  authors: ['kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'OdaiAhmed99', 'Talaljaber'],
   auth: constantContactAuth,
   actions: [
     createOrUpdateContact,

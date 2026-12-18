@@ -131,16 +131,29 @@ const associationBatchResultFields: OutputSchema['fields'] = [
 
 export const createAssociationsOutputSchema: OutputSchema = {
 	fields: [
-		{ key: 'totalAssociations', label: 'Total Associations', format: 'number' },
+		{ key: 'totalAssociations', label: 'Total Associations', format: 'number', description: 'Links HubSpot actually created.' },
+		{ key: 'requestedAssociations', label: 'Requested Associations', format: 'number' },
+		{ key: 'numErrors', label: 'Number of Errors', format: 'number' },
+		{
+			key: 'errors',
+			label: 'Errors',
+			listItems: [
+				{ key: 'status', label: 'Status' },
+				{ key: 'category', label: 'Category' },
+				{ key: 'message', label: 'Message' },
+			],
+		},
 		{ key: 'batchCount', label: 'Batch Count', format: 'number' },
 		{
 			key: 'responses',
 			label: 'Batch Responses',
 			listItems: [
 				{ key: 'status', label: 'Status' },
+				{ key: 'requestedAt', label: 'Requested At', format: 'datetime' },
 				{ key: 'startedAt', label: 'Started At', format: 'datetime' },
 				{ key: 'completedAt', label: 'Completed At', format: 'datetime' },
 				{ key: 'results', label: 'Results', listItems: associationBatchResultFields },
+				{ key: 'links', label: 'Links' },
 			],
 		},
 	],

@@ -111,7 +111,6 @@ export const projectIdProp = Property.Dropdown<
 >({
   auth: bigQueryAuth,
   displayName: 'Project',
-  description: 'Select your Google Cloud project',
   refreshers: [],
   required: true,
   options: async ({ auth }) => {
@@ -163,7 +162,6 @@ export const datasetIdProp = Property.Dropdown<
 >({
   auth: bigQueryAuth,
   displayName: 'Dataset',
-  description: 'Select the BigQuery dataset',
   refreshers: ['project_id'],
   required: true,
   options: async ({ auth, project_id }) => {
@@ -196,7 +194,9 @@ export const datasetIdProp = Property.Dropdown<
         });
         for (const ds of response.body.datasets ?? []) {
           datasets.push({
-            label: ds.friendlyName ?? ds.datasetReference.datasetId,
+            label: ds.friendlyName
+              ? `${ds.friendlyName} (${ds.datasetReference.datasetId})`
+              : ds.datasetReference.datasetId,
             value: ds.datasetReference.datasetId,
           });
         }
@@ -217,7 +217,6 @@ export const tableIdProp = Property.Dropdown<string, true, typeof bigQueryAuth>(
   {
     auth: bigQueryAuth,
     displayName: 'Table',
-    description: 'Select the BigQuery table',
     refreshers: ['project_id', 'dataset_id'],
     required: true,
     options: async ({ auth, project_id, dataset_id }) => {
@@ -358,7 +357,7 @@ export async function runDmlQuery(
   // Submit via jobs.query (supports DML, waits up to 10 s synchronously)
   const submitResp = await httpClient.sendRequest<{
     jobComplete: boolean;
-    jobReference: { projectId: string; jobId: string };
+    jobReference: { projectId: string; jobId: string; location?: string };
   }>({
     method: HttpMethod.POST,
     url: `${BASE_URL}/projects/${projectId}/queries`,
@@ -372,6 +371,7 @@ export async function runDmlQuery(
   });
 
   const jobId = submitResp.body.jobReference.jobId;
+  const jobLocation = location || submitResp.body.jobReference.location;
 
   // Poll jobs.get until DONE (up to 2 minutes)
   for (let i = 0; i < 60; i++) {
@@ -390,7 +390,7 @@ export async function runDmlQuery(
       method: HttpMethod.GET,
       url: `${BASE_URL}/projects/${projectId}/jobs/${jobId}`,
       headers: { Authorization: `Bearer ${token}` },
-      queryParams: { ...(location ? { location } : {}) },
+      queryParams: { ...(jobLocation ? { location: jobLocation } : {}) },
     });
 
     if (jobResp.body.status.state === 'DONE') {

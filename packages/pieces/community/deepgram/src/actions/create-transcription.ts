@@ -1,4 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { deepgramAudio } from '../common/audio';
 import { deepgramAuth } from '../common/auth';
 import { deepgramClient } from '../common/client';
@@ -23,34 +27,44 @@ export const createTranscriptionCallbackAction = createAction({
   props: {
     audioFile: Property.File({
       displayName: 'Audio File',
-      description:
-        'The audio or video file to transcribe. Use this or Audio URL.',
+      description: 'The audio or video file to transcribe.',
       required: false,
     }),
     audioUrl: Property.ShortText({
       displayName: 'Audio URL',
       description:
-        'A public link to the audio or video file. Deepgram downloads it directly. Use this or Audio File.',
+        'A public link to the audio or video file. Deepgram downloads it.',
+      placeholder: 'https://example.com/call.mp3',
       required: false,
+    }),
+    audioInfo: Property.MarkDown({
+      value: 'Give an audio URL or a file, not both.',
+      variant: MarkdownVariant.INFO,
     }),
     model: deepgramProps.sttModel({
       description:
-        'Leave empty for nova (Nova-1, English, Spanish and Hindi only). For other languages choose nova-3-general or nova-2-general.',
+        'Empty: nova (Nova-1: English, Spanish, Hindi). Pick nova-3 for other languages.',
     }),
     language: Property.StaticDropdown({
       displayName: 'Language',
       required: false,
       description:
-        'Spoken language. Leave empty for en. The default model nova only supports en, es and hi-Latn; pick a nova-3 or nova-2 model for other languages.',
+        'Empty: en. The default nova model supports only en, es and hi-Latn.',
       options: {
         disabled: false,
         options: LANG_OPTIONS,
       },
     }),
+    callbackInfo: Property.MarkDown({
+      value:
+        'This step returns a request ID. Deepgram sends the transcript to the callback URL when it is ready.',
+      variant: MarkdownVariant.INFO,
+    }),
     callbackUrl: Property.ShortText({
       displayName: 'Callback URL',
       description:
-        'URL to receive the transcription when ready. Must use port 80, 443, 8080 or 8443. Basic-auth credentials (https://user:password@host) are allowed and hidden in the output.',
+        'Must use port 80, 443, 8080 or 8443. user:password@ in the URL is hidden in the output.',
+      placeholder: 'https://example.com/deepgram-callback',
       required: true,
     }),
     callbackMethod: Property.StaticDropdown({
@@ -69,26 +83,63 @@ export const createTranscriptionCallbackAction = createAction({
       displayName: 'Smart Format',
       description:
         'Add punctuation, capitals and readable numbers, dates and currency.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     diarize: Property.Checkbox({
       displayName: 'Identify Speakers',
       description: 'Label who speaks when.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     paragraphs: Property.Checkbox({
       displayName: 'Paragraphs',
+      description: 'Also return the transcript split into paragraphs.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     utterances: Property.Checkbox({
       displayName: 'Utterances',
+      description:
+        'Also return the transcript as timed sentences or speaker turns.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'audio',
+      display: 'section',
+      label: 'Audio',
+      icon: 'file',
+      props: ['audioUrl', 'audioFile', 'audioInfo'],
+    },
+    {
+      key: 'model',
+      display: 'section',
+      label: 'Model and Language',
+      icon: 'type',
+      props: ['model', 'language'],
+    },
+    {
+      key: 'callback',
+      display: 'section',
+      label: 'Callback',
+      icon: 'send',
+      props: ['callbackInfo', 'callbackUrl', 'callbackMethod'],
+    },
+    {
+      key: 'formatting',
+      display: 'section',
+      label: 'Formatting',
+      icon: 'text',
+      props: ['smartFormat', 'diarize', 'paragraphs', 'utterances'],
+    },
+  ],
   async run(context) {
     const props = context.propsValue;
     const model = props.model || 'nova';

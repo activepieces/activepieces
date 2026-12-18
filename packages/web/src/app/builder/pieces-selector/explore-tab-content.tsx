@@ -1,9 +1,11 @@
 import { FlowOperationType } from '@activepieces/shared';
+import { t } from 'i18next';
 
 import {
   CardListItem,
   CardListItemSkeleton,
 } from '@/components/custom/card-list';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   PieceIcon,
@@ -26,21 +28,36 @@ const ExploreTabContent = ({
   const { selectedTab, selectedPieceInExplore, setSelectedPieceInExplore } =
     usePieceSelectorTabs();
   const flowVersion = useBuilderStateContext((state) => state.flowVersion);
-  const { data: categories, isLoading: isLoadingPieces } =
-    piecesHooks.usePiecesSearch({
-      shouldCaptureEvent: false,
-      searchQuery: '',
-      type:
-        operation.type === FlowOperationType.UPDATE_TRIGGER
-          ? 'trigger'
-          : 'action',
-      hiddenStepTypes: pieceSelectorUtils.getHiddenStepTypes({
-        operation,
-        flowVersion,
-      }),
-    });
+  const {
+    data: categories,
+    isLoading: isLoadingPieces,
+    isError,
+    refetch,
+  } = piecesHooks.usePiecesSearch({
+    shouldCaptureEvent: false,
+    searchQuery: '',
+    type:
+      operation.type === FlowOperationType.UPDATE_TRIGGER
+        ? 'trigger'
+        : 'action',
+    hiddenStepTypes: pieceSelectorUtils.getHiddenStepTypes({
+      operation,
+      flowVersion,
+    }),
+  });
   if (selectedTab !== PieceSelectorTabType.EXPLORE) {
     return null;
+  }
+  if (isError) {
+    return (
+      <ScrollArea className="h-full w-full">
+        <DataFetchErrorState
+          entity={t('pieces')}
+          onRetry={refetch}
+          className="py-6"
+        />
+      </ScrollArea>
+    );
   }
   if (isLoadingPieces) {
     return (
@@ -74,6 +91,7 @@ const ExploreTabContent = ({
                 className="rounded-md py-3"
                 key={pieceMetadata.displayName}
                 onClick={() => setSelectedPieceInExplore(pieceMetadata)}
+                data-testid={`piece-selector-explore-${pieceMetadata.displayName}`}
               >
                 <div className="flex gap-2 items-center h-full">
                   <PieceIcon
