@@ -11,7 +11,7 @@ export const createAiAvatarPhoto = createAction({
   name: 'createAiAvatarPhoto',
   classification: 'WRITE',
   displayName: 'Create AI Avatar Photo',
-  description: 'Creates an AI avatar photo using JoggAI API',
+  description: 'Generates an AI avatar photo from the traits you choose.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,10 +19,33 @@ export const createAiAvatarPhoto = createAction({
     idempotent: false,
   },
   auth: joggAiAuth,
+  propertyGroups: [
+    {
+      key: 'person',
+      display: 'section',
+      label: 'Person',
+      icon: 'user',
+      props: ['age', 'gender', 'ethnicity'],
+    },
+    {
+      key: 'look',
+      display: 'section',
+      label: 'Look',
+      icon: 'sliders',
+      props: ['avatar_style', 'model', 'aspect_ratio'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'text',
+      props: ['appearance', 'background', 'image_url'],
+    },
+  ],
   props: {
     age: Property.StaticDropdown({
       displayName: 'Age',
-      description: 'The age group for the avatar',
+      display: 'cards',
       required: true,
       options: {
         options: [
@@ -33,41 +56,19 @@ export const createAiAvatarPhoto = createAction({
         ],
       },
     }),
-    appearance: Property.LongText({
-      displayName: 'Appearance',
-      description: 'Description of the appearance',
-      required: false,
-    }),
-    aspect_ratio: Property.StaticDropdown({
-      displayName: 'Aspect Ratio',
-      description: 'Photo aspect ratio',
+    gender: Property.StaticDropdown({
+      displayName: 'Gender',
+      display: 'cards',
       required: true,
       options: {
         options: [
-          { label: 'Portrait [9:16]', value: 0 },
-          { label: 'Landscape [16:9]', value: 1 },
+          { label: 'Female', value: 'Female' },
+          { label: 'Male', value: 'Male' },
         ],
       },
-    }),
-    avatar_style: Property.StaticDropdown({
-      displayName: 'Avatar Style',
-      description: 'Style of the avatar',
-      required: true,
-      options: {
-        options: [
-          { label: 'Professional', value: 'Professional' },
-          { label: 'Social', value: 'Social' },
-        ],
-      },
-    }),
-    background: Property.LongText({
-      displayName: 'Background',
-      description: 'Description of the background',
-      required: false,
     }),
     ethnicity: Property.StaticDropdown({
       displayName: 'Ethnicity',
-      description: 'The ethnicity for the avatar',
       required: false,
       options: {
         options: [
@@ -81,25 +82,20 @@ export const createAiAvatarPhoto = createAction({
         ],
       },
     }),
-    gender: Property.StaticDropdown({
-      displayName: 'Gender',
-      description: 'The gender for the avatar',
+    avatar_style: Property.StaticDropdown({
+      displayName: 'Style',
+      display: 'cards',
       required: true,
       options: {
         options: [
-          { label: 'Female', value: 'Female' },
-          { label: 'Male', value: 'Male' },
+          { label: 'Professional', value: 'Professional' },
+          { label: 'Social', value: 'Social' },
         ],
       },
     }),
-    image_url: Property.ShortText({
-      displayName: 'Image URL',
-      description: 'URL of an existing image to use as reference',
-      required: false,
-    }),
     model: Property.StaticDropdown({
       displayName: 'Model',
-      description: 'The AI model to use',
+      display: 'cards',
       required: true,
       options: {
         options: [
@@ -107,6 +103,35 @@ export const createAiAvatarPhoto = createAction({
           { label: 'Modern', value: 'modern' },
         ],
       },
+    }),
+    aspect_ratio: Property.StaticDropdown({
+      displayName: 'Aspect Ratio',
+      display: 'cards',
+      required: true,
+      options: {
+        options: [
+          { label: 'Portrait', description: '9:16', value: 0 },
+          { label: 'Landscape', description: '16:9', value: 1 },
+        ],
+      },
+    }),
+    appearance: Property.LongText({
+      displayName: 'Appearance',
+      description: 'Face, hair, clothing or anything else about the person.',
+      placeholder: 'Short curly hair, navy blazer, warm smile',
+      required: false,
+    }),
+    background: Property.LongText({
+      displayName: 'Background',
+      description: 'The setting behind the person.',
+      placeholder: 'Bright modern office with plants',
+      required: false,
+    }),
+    image_url: Property.ShortText({
+      displayName: 'Reference Photo URL',
+      description: 'A photo for JoggAI to base the avatar on.',
+      placeholder: 'https://example.com/photo.jpg',
+      required: false,
     }),
   },
 

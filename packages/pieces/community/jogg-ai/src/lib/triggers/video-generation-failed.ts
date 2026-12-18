@@ -35,7 +35,7 @@ export const videoGenerationFailed = createTrigger({
     try {
       const response = await httpClient.sendRequest({
         method: HttpMethod.POST,
-        url: 'https://api.jogg.ai/v1/webhook/endpoint',
+        url: 'https://api.jogg.ai/v1/endpoint',
         headers: {
           'x-api-key': context.auth.secret_text,
           'Content-Type': 'application/json',
@@ -63,12 +63,12 @@ export const videoGenerationFailed = createTrigger({
         throw new Error(message);
       }
 
-      const webhookData = response.body;
-      if (webhookData.endpoint_id) {
+      const endpointId = response.body.endpoint_id ?? response.body.data?.endpoint_id;
+      if (endpointId) {
         await context.store?.put<WebhookInfo>(
           '_video_generation_failed_webhook',
           {
-            endpoint_id: webhookData.endpoint_id,
+            endpoint_id: endpointId,
           }
         );
       } else {
@@ -92,7 +92,7 @@ export const videoGenerationFailed = createTrigger({
       if (webhookInfo?.endpoint_id) {
         await httpClient.sendRequest({
           method: HttpMethod.DELETE,
-          url: `https://api.jogg.ai/v1/webhook/endpoint/${webhookInfo.endpoint_id}`,
+          url: `https://api.jogg.ai/v1/endpoint/${webhookInfo.endpoint_id}`,
           headers: {
             'x-api-key': context.auth.secret_text,
           },
