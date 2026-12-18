@@ -40,6 +40,7 @@ async function postComment({
 function messageProp() {
 	return Property.LongText({
 		displayName: 'Message',
+		description: 'Plain text. Each line becomes a paragraph.',
 		required: true,
 	});
 }
@@ -66,6 +67,10 @@ export const addComment = createAction({
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'record', display: 'section', label: 'Record', icon: 'tag', props: ['solutionId', 'tableId', 'recordId'] },
+		{ key: 'comment', display: 'section', label: 'Comment', icon: 'reply', props: ['message', 'assignedTo'] },
+	],
 	outputSchema: outputSchemas['comment'],
 	async run({ auth, propsValue }) {
 		return postComment({ credentials: smartSuiteClient.credentialsOf(auth), ...propsValue });

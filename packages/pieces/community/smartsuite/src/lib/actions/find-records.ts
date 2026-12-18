@@ -12,7 +12,7 @@ export const findRecords = createAction({
 	name: 'find_records',
 	classification: 'SEARCH',
 	displayName: 'Find Records',
-	description: 'Searches for records in the specified table based on criteria.',
+	description: 'Finds records where a field equals a value.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Finds SmartSuite records where one chosen field equals a value, keyed by field label. Agents should use List Records (by Table ID) with a filter instead. Read-only and idempotent.',
@@ -22,17 +22,27 @@ export const findRecords = createAction({
 	props: {
 		solutionId: smartsuiteCommon.solutionId,
 		tableId: smartsuiteCommon.tableId,
-		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true }),
+		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true, width: 'half' }),
 		searchValue: Property.ShortText({
 			displayName: 'Search Value',
+			description: 'Returns records whose field equals this value.',
 			required: true,
+			width: 'half',
 		}),
 		maxRecords: Property.Number({
 			displayName: 'Max Records',
-			description: `Stop after this many matches (1-${HARD_MAX_RECORDS}). Leave empty to return all matches up to ${HARD_MAX_RECORDS}; Has More tells you if more exist.`,
+			description: 'Stop after this many matches. Empty returns up to 10,000.',
 			required: false,
+			display: 'stepper',
+			min: 1,
+			max: HARD_MAX_RECORDS,
+			step: 1,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'file', props: ['solutionId', 'tableId'] },
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['searchField', 'searchValue', 'maxRecords'] },
+	],
 	outputSchema: outputSchemas['findRecords'],
 	async run({ auth, propsValue }) {
 		const { tableId, searchField, searchValue } = propsValue;

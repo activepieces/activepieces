@@ -9,7 +9,9 @@ export const smartsuiteCommon = {
 	solutionId: Property.Dropdown({
 		auth: smartsuiteAuth,
 		displayName: 'Solution',
+		description: 'The workspace that holds your tables.',
 		required: true,
+		width: 'half',
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
@@ -48,6 +50,7 @@ export const smartsuiteCommon = {
 		auth: smartsuiteAuth,
 		displayName: 'Table',
 		required: true,
+		width: 'half',
 		refreshers: ['solutionId'],
 		options: async ({ auth, solutionId }) => {
 			if (!auth) {
@@ -80,12 +83,13 @@ export const smartsuiteCommon = {
 		},
 	}),
 
-	tableFieldDropdown: ({ displayName, description, required, onlyTypes }: { displayName: string; description?: string; required: boolean; onlyTypes?: string[] }) =>
+	tableFieldDropdown: ({ displayName, description, required, onlyTypes, width }: { displayName: string; description?: string; required: boolean; onlyTypes?: string[]; width?: 'half' | 'full' }) =>
 		Property.Dropdown({
 			auth: smartsuiteAuth,
 			displayName,
 			description,
 			required,
+			width,
 			refreshers: ['solutionId', 'tableId'],
 			options: async ({ auth, tableId }) => {
 				if (!auth) {
@@ -255,6 +259,8 @@ export const smartsuiteCommon = {
 
 	recordId: Property.ShortText({
 		displayName: 'Record ID',
+		description: "The record's ID, from a trigger or an earlier step.",
+		placeholder: '64f1c2a3b4d5e6f7a8b9c0d1',
 		required: true,
 	}),
 
