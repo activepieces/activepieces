@@ -9,8 +9,8 @@ export const searchLead = createAction({
   auth: lemlistAuth,
   name: 'searchLead',
   classification: 'READ',
-  displayName: 'Search Lead',
-  description: 'Look up a lead by email and campaign.',
+  displayName: 'Find Lead by Email',
+  description: 'Look up a lead by email, in one campaign or all of them.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -18,10 +18,14 @@ export const searchLead = createAction({
     idempotent: true,
   },
   props: {
-    campaignId: campaignsDropdown({ refreshers: ['auth'], required: false }),
+    campaignId: campaignsDropdown({
+      refreshers: ['auth'],
+      required: false,
+      description: 'Leave empty to search every campaign.',
+    }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to look up',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },

@@ -7,8 +7,8 @@ export const markLeadFromAllCampaignAsInterested = createAction({
   auth: lemlistAuth,
   name: 'markLeadFromAllCampaignAsInterested',
   classification: 'WRITE',
-  displayName: 'Mark Lead From All Campaign as Interested',
-  description: 'Mark a lead as “interested” across all campaigns.',
+  displayName: 'Mark Lead as Interested in All Campaigns',
+  description: 'Mark a lead as interested in every campaign it is in.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const markLeadFromAllCampaignAsInterested = createAction({
   props: {
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to mark as interested.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },
