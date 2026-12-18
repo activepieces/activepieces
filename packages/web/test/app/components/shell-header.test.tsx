@@ -104,6 +104,7 @@ describe('ShellHeader', () => {
       name: 'Ask AI, your chat is waiting for you',
     });
     expect(askAi.dataset.waiting).toBe('new');
+    expect(askAi.querySelectorAll('svg path')).toHaveLength(4);
     expect(document.title).toBe('● Runs | Activepieces');
 
     act(() => useChatPanel.setState({ open: true }));

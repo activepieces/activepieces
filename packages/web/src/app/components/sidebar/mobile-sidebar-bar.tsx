@@ -2,7 +2,8 @@ import { t } from 'i18next';
 import { Menu } from 'lucide-react';
 
 import {
-  ChatWaitingIcon,
+  ChatSparkIcon,
+  ChatWaitingDot,
   chatWaitingLabel,
 } from '@/components/icons/chat-spark';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ import { useSidebar } from '@/components/ui/sidebar-shadcn';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useChatWaiting } from '@/features/workspace/lib/use-chat-waiting';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { cn } from '@/lib/utils';
 
 import { useChatSheet, useChatWidth } from '../chat-panel/chat-window';
 
@@ -55,12 +57,16 @@ function MobileChatButton() {
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className="relative ml-auto size-8 rounded-md"
+      size="sm"
+      className={cn(
+        'ml-auto gap-1.5 rounded-md transition-[color,background-color,padding] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-colors',
+        needsYou ? 'has-[>svg]:px-2' : 'has-[>svg]:px-4.25',
+      )}
       aria-label={needsYou ? chatWaitingLabel() : t('Chat')}
       onClick={chatSheet.show}
     >
-      <ChatWaitingIcon waiting={needsYou} />
+      <ChatSparkIcon className="size-4" />
+      <ChatWaitingDot waiting={needsYou} />
     </Button>
   );
 }

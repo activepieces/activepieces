@@ -1,7 +1,7 @@
 import { t } from 'i18next';
 import type { SVGProps } from 'react';
 
-import { Dot } from '@/components/custom/dot';
+import { cn } from '@/lib/utils';
 
 export function ChatSparkIcon({
   strokeWidth = 2,
@@ -29,24 +29,15 @@ export function ChatSparkIcon({
   );
 }
 
-export function ChatWaitingIcon({
-  waiting,
-  sparkClassName,
-}: {
-  waiting: boolean;
-  sparkClassName?: string;
-}) {
+export function ChatWaitingDot({ waiting }: { waiting: boolean }) {
   return (
-    <span className="relative flex">
-      <ChatSparkIcon
-        spark={!waiting}
-        sparkClassName={sparkClassName}
-        className="size-4"
-      />
-      {waiting && (
-        <Dot aria-hidden className="absolute top-0 left-2.25 bg-accent-9" />
+    <span
+      aria-hidden
+      className={cn(
+        'h-2 shrink-0 rounded-full bg-accent-9 transition-[width,margin] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
+        waiting ? 'ml-1 w-2' : '-ml-1.5 w-0',
       )}
-    </span>
+    />
   );
 }
 

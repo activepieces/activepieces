@@ -7,7 +7,8 @@ import { Link, useParams } from 'react-router-dom';
 
 import { Shortcut } from '@/components/custom/shortcut';
 import {
-  ChatWaitingIcon,
+  ChatSparkIcon,
+  ChatWaitingDot,
   chatWaitingLabel,
 } from '@/components/icons/chat-spark';
 import {
@@ -40,6 +41,7 @@ import {
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { safeStorage } from '@/lib/safe-storage';
 import { RouteHandle } from '@/lib/shell-handle';
+import { cn } from '@/lib/utils';
 
 export function ShellHeader({ handle }: { handle: RouteHandle }) {
   const chatOn = useChatOn();
@@ -280,13 +282,17 @@ function AskAiButton() {
             });
           }}
           onClick={() => useChatPanel.getState().setOpen(!open)}
-          className="ask-ai ml-2 font-medium transition-[color,box-shadow]"
+          className={cn(
+            'ask-ai ml-2 gap-1.5 font-medium transition-[color,box-shadow,padding] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-[color,box-shadow]',
+            waiting ? 'has-[>svg]:px-2.5' : 'has-[>svg]:px-4.75',
+          )}
         >
-          <ChatWaitingIcon
-            waiting={waiting}
+          <ChatSparkIcon
+            className="size-4"
             sparkClassName="fill-accent-9 stroke-accent-9"
           />
           {t('Ask AI')}
+          <ChatWaitingDot waiting={waiting} />
         </Button>
       </TooltipTrigger>
       <TooltipContent
