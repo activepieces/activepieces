@@ -22,12 +22,11 @@ export const findRecords = createAction({
 	props: {
 		solutionId: smartsuiteCommon.solutionId,
 		tableId: smartsuiteCommon.tableId,
-		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true, width: 'half' }),
+		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true }),
 		searchValue: Property.ShortText({
 			displayName: 'Search Value',
 			description: 'Returns records whose field equals this value.',
 			required: true,
-			width: 'half',
 		}),
 		maxRecords: Property.Number({
 			displayName: 'Max Records',

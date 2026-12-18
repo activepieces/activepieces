@@ -11,7 +11,6 @@ export const smartsuiteCommon = {
 		displayName: 'Solution',
 		description: 'The workspace that holds your tables.',
 		required: true,
-		width: 'half',
 		refreshers: [],
 		options: async ({ auth }) => {
 			if (!auth) {
@@ -50,7 +49,6 @@ export const smartsuiteCommon = {
 		auth: smartsuiteAuth,
 		displayName: 'Table',
 		required: true,
-		width: 'half',
 		refreshers: ['solutionId'],
 		options: async ({ auth, solutionId }) => {
 			if (!auth) {
@@ -83,13 +81,12 @@ export const smartsuiteCommon = {
 		},
 	}),
 
-	tableFieldDropdown: ({ displayName, description, required, onlyTypes, width }: { displayName: string; description?: string; required: boolean; onlyTypes?: string[]; width?: 'half' | 'full' }) =>
+	tableFieldDropdown: ({ displayName, description, required, onlyTypes }: { displayName: string; description?: string; required: boolean; onlyTypes?: string[] }) =>
 		Property.Dropdown({
 			auth: smartsuiteAuth,
 			displayName,
 			description,
 			required,
-			width,
 			refreshers: ['solutionId', 'tableId'],
 			options: async ({ auth, tableId }) => {
 				if (!auth) {

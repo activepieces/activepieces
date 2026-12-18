@@ -72,13 +72,11 @@ export const upsertRecord = createAction({
 			displayName: 'Match Field',
 			description: 'A field with unique values, such as an email.',
 			required: true,
-			width: 'half',
 		}),
 		matchValue: Property.ShortText({
 			displayName: 'Match Value',
 			description: 'The value to look for in that field.',
 			required: true,
-			width: 'half',
 		}),
 		keepNote: Property.MarkDown({
 			value: 'When a record matches, fields you leave empty keep their current value.',
