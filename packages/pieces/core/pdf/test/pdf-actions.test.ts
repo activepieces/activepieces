@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, PDFPage, StandardFonts } from 'pdf-lib';
 import { pageRangeToIndexes } from '../src/lib/actions/extract-pdf-pages';
 
 async function createTestPdf(pageCount = 1, textPerPage?: string[]): Promise<Buffer> {
@@ -17,6 +17,32 @@ async function createTestPdf(pageCount = 1, textPerPage?: string[]): Promise<Buf
 
 function loadFixturePdf(): Buffer {
   return readFileSync(join(__dirname, 'data', '05-versions-space.pdf'));
+}
+
+function decodeIntoSharedPool(bytes: Buffer): Buffer {
+  Buffer.from('occupies the start of the pool');
+  const pooled = Buffer.from(bytes.toString('base64'), 'base64');
+  expect(pooled.byteOffset).toBeGreaterThan(0);
+  expect(pooled.buffer.byteLength).toBeGreaterThan(pooled.length);
+  return pooled;
+}
+
+function createJpegRotated90(): Buffer {
+  const startOfImage = [0xff, 0xd8];
+  const exifSegment = [
+    0xff, 0xe1, 0x00, 0x22,
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+    0x4d, 0x4d, 0x00, 0x2a, 0x00, 0x00, 0x00, 0x08,
+    0x00, 0x01,
+    0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00,
+  ];
+  const frame40x20 = [
+    0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x14, 0x00, 0x28, 0x03,
+    0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00,
+  ];
+  const endOfImage = [0xff, 0xd9];
+  return Buffer.from([...startOfImage, ...exifSegment, ...frame40x20, ...endOfImage]);
 }
 
 function makeFileProperty(buffer: Buffer, filename = 'test.pdf') {
@@ -102,6 +128,58 @@ describe('extractText', () => {
 
     expect(typeof result).toBe('string');
     expect((result as string).length).toBeGreaterThan(0);
+  });
+
+  test('should extract text from a small PDF decoded from base64', async () => {
+    const { extractText } = await import('../src/lib/actions/extract-text');
+    const pdfBuffer = decodeIntoSharedPool(await createTestPdf(1, ['Small PDF']));
+    const ctx = createMockContext({ file: makeFileProperty(pdfBuffer) });
+
+    const result = await extractText.run(ctx as any);
+
+    expect(result).toBe('Small PDF');
+  });
+});
+
+describe('addImageToPdf', () => {
+  test('should add a small JPEG decoded from base64', async () => {
+    const { addImageToPdf } = await import('../src/lib/actions/add-image-to-pdf');
+    const ctx = createMockContext({
+      file: makeFileProperty(await createTestPdf()),
+      imageItems: [
+        {
+          imageFile: { filename: 'photo.jpg', extension: 'jpg', data: decodeIntoSharedPool(createJpegRotated90()) },
+          applyToAllPages: false,
+          pageNumber: 1,
+          distanceFromLeft: 50,
+          distanceFromTop: 50,
+          scale: 1,
+        },
+      ],
+    });
+
+    await addImageToPdf.run(ctx as any);
+
+    expect(ctx.writtenFiles).toHaveLength(1);
+  });
+});
+
+describe('imageToPdf', () => {
+  test.each([
+    { source: 'its own memory', toData: (jpeg: Buffer) => Buffer.from(new Uint8Array(jpeg).buffer) },
+    { source: 'the shared pool', toData: decodeIntoSharedPool },
+  ])('should apply the EXIF rotation of a JPEG stored in $source', async ({ toData }) => {
+    const { imageToPdf } = await import('../src/lib/actions/image-to-pdf');
+    const drawImage = vi.spyOn(PDFPage.prototype, 'drawImage');
+    const image = { filename: 'photo.jpg', extension: 'jpg', data: toData(createJpegRotated90()) };
+
+    try {
+      await imageToPdf.run(createMockContext({ image }) as any);
+
+      expect(drawImage.mock.calls[0][1]?.rotate?.angle).toBe(-90);
+    } finally {
+      drawImage.mockRestore();
+    }
   });
 });
 
