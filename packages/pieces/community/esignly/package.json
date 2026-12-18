@@ -1,0 +1,7 @@
+{
+  "name": "@activepieces/piece-esignly",
+  "version": "0.1.0",
+  "description": "eSignly Electronic Signatures & Templates piece for Activepieces",
+  "main": "src/index.ts",
+  "license": "MIT"
+}
