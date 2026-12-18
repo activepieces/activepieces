@@ -57,6 +57,11 @@ export const sftpAuth = PieceAuth.CustomAuth({
       description: 'The private key to authenticate with. Either this or password is required.',
       required: false,
     }),
+    hostKeyFingerprint: Property.ShortText({
+      displayName: 'Host Key Fingerprint',
+      description: 'SFTP only. The SHA256 fingerprint of the server\'s host key (e.g. SHA256:G5cBbPOy...). When set, any server presenting a different key is refused before logging in. Get it with `ssh-keyscan -p PORT HOST | ssh-keygen -lf -` and copy the ED25519 value, or copy the value shown in the error if it doesn\'t match.',
+      required: false,
+    }),
     algorithm: Property.StaticMultiSelectDropdown({
       displayName: 'Host Key Algorithm',
       description: 'The host key algorithm to use for SFTP connection. Only needed if you want to override the default algorithms (e.g., to support ssh-dss).',
