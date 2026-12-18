@@ -44,7 +44,7 @@ export const smartsuite = createPiece({
 	categories: [PieceCategory.PRODUCTIVITY],
 	auth: smartsuiteAuth,
 	minimumSupportedRelease: '0.88.2',
-	authors: ['Kunal-Darekar', 'kishanprmr'],
+	authors: ['Kunal-Darekar', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		createRecord,
 		updateRecord,
