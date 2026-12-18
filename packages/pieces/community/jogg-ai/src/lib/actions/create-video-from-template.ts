@@ -3,7 +3,7 @@ import {
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 
@@ -11,7 +11,7 @@ export const createVideoFromTemplate = createAction({
   name: 'createVideoFromTemplate',
   classification: 'WRITE',
   displayName: 'Create Video from Template',
-  description: 'Creates a new video from templates',
+  description: 'Starts a video from a JoggAI template and fills in its variables.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,29 +19,52 @@ export const createVideoFromTemplate = createAction({
     idempotent: false,
   },
   auth: joggAiAuth,
+  propertyGroups: [
+    {
+      key: 'template',
+      display: 'section',
+      label: 'Template',
+      icon: 'file',
+      props: ['template_type', 'template_id', 'variables'],
+    },
+    {
+      key: 'speech',
+      display: 'section',
+      label: 'Speech',
+      icon: 'text',
+      props: ['lang', 'voice_id', 'caption'],
+    },
+    {
+      key: 'avatar',
+      display: 'section',
+      label: 'Avatar',
+      icon: 'user',
+      props: ['avatar_info', 'avatar_type', 'avatar_id'],
+    },
+  ],
   props: {
     template_type: Property.StaticDropdown({
-      displayName: 'Template Type',
-      description: 'Template source type',
+      displayName: 'Template Source',
+      display: 'cards',
       required: true,
       options: {
         options: [
-          { label: 'Common (Template Library)', value: 'common' },
-          { label: 'User (My Templates)', value: 'user' },
+          { label: 'Template Library', value: 'common' },
+          { label: 'My Templates', value: 'user' },
         ],
       },
     }),
     template_id: Property.Dropdown({
       auth: joggAiAuth,
       displayName: 'Template',
-      description: 'Select a template to use',
+      description: 'The template the video is built from.',
       required: true,
       refreshers: ['template_type'],
       async options({ auth, template_type }) {
         if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Connect your Jogg AI account first',
+            placeholder: 'Connect your JoggAI account first',
             options: [],
           };
         }
@@ -85,70 +108,84 @@ export const createVideoFromTemplate = createAction({
         }
       },
     }),
-    lang: Property.ShortText({
-      displayName: 'Language',
-      description: 'Language for text-to-speech conversion',
-      required: true,
-      defaultValue: 'english',
-    }),
     variables: Property.Array({
       displayName: 'Variables',
-      description: 'Variables to replace in the template',
+      description: 'Values for the placeholders in the template.',
       required: false,
       properties: {
         type: Property.StaticDropdown({
-          displayName: 'Variable Type',
-          description: 'Type of variable content',
+          displayName: 'Type',
           required: true,
           options: {
             options: [
-              { label: 'Text content', value: 'text' },
-              { label: 'Image content', value: 'image' },
-              { label: 'Video content', value: 'video' },
-              { label: 'Script content', value: 'script' },
+              { label: 'Text', value: 'text' },
+              { label: 'Image', value: 'image' },
+              { label: 'Video', value: 'video' },
+              { label: 'Script', value: 'script' },
             ],
           },
         }),
         name: Property.ShortText({
-          displayName: 'Variable Name',
-          description:
-            'Name of the variable to replace (as defined in template)',
+          displayName: 'Name',
+          description: 'Variable name as it appears in the template.',
           required: true,
         }),
         content: Property.LongText({
           displayName: 'Content',
-          description: 'Content for text/script variables',
+          description: 'For text and script variables.',
           required: false,
         }),
         url: Property.ShortText({
           displayName: 'URL',
-          description: 'URL for image/video variables',
+          description: 'For image and video variables.',
+          placeholder: 'https://example.com/image.png',
           required: false,
         }),
       },
     }),
+    lang: Property.ShortText({
+      displayName: 'Language',
+      description: 'Voiceover language as a lowercase name.',
+      placeholder: 'spanish',
+      required: true,
+      defaultValue: 'english',
+      width: 'half',
+    }),
+    voice_id: Property.ShortText({
+      displayName: 'Voice ID',
+      description: "Leave empty to use the template's voice.",
+      required: false,
+      width: 'half',
+    }),
+    caption: Property.Checkbox({
+      displayName: 'Captions',
+      required: false,
+      defaultValue: true,
+    }),
+    avatar_info: Property.MarkDown({
+      value: "Leave the avatar empty to keep the template's own.",
+      variant: MarkdownVariant.INFO,
+    }),
     avatar_type: Property.StaticDropdown({
-      displayName: 'Avatar Type',
-      description: 'Source type of the avatar',
+      displayName: 'Avatar Source',
       required: false,
       options: {
         options: [
-          { label: 'Public avatars', value: 0 },
-          { label: 'Custom avatars', value: 1 },
+          { label: 'JoggAI Avatars', value: 0 },
+          { label: 'My Avatars', value: 1 },
         ],
       },
     }),
-    avatar_id: Property.Dropdown({  
+    avatar_id: Property.Dropdown({
       auth: joggAiAuth,
       displayName: 'Avatar',
-      description: 'Select an avatar to use',
       required: false,
       refreshers: ['avatar_type'],
       async options({ auth, avatar_type }) {
         if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Connect your Jogg AI account first',
+            placeholder: 'Connect your JoggAI account first',
             options: [],
           };
         }
@@ -177,8 +214,12 @@ export const createVideoFromTemplate = createAction({
           const avatars = response.body.data?.avatars || [];
           return {
             options: avatars.map(
-              (avatar: { avatar_id: number; name: string }) => ({
-                label: avatar.name,
+              (avatar: {
+                avatar_id: number;
+                name: string;
+                status?: number;
+              }) => ({
+                label: `${avatar.name}${avatarStatusSuffix(avatar.status)}`,
                 value: avatar.avatar_id,
               })
             ),
@@ -192,26 +233,18 @@ export const createVideoFromTemplate = createAction({
         }
       },
     }),
-    voice_id: Property.ShortText({
-      displayName: 'Voice ID',
-      description: 'Voice ID for text-to-speech (optional)',
-      required: false,
-    }),
-    caption: Property.Checkbox({
-      displayName: 'Enable Captions',
-      description: 'Whether to enable captions',
-      required: false,
-      defaultValue: true,
-    }),
     music_id: Property.Number({
       displayName: 'Music ID',
-      description: 'Background music ID (optional)',
+      description: "Background music ID. Leave empty to use the template's music.",
       required: false,
+      advanced: true,
     }),
     video_name: Property.ShortText({
       displayName: 'Video Name',
-      description: 'Name of the generated video (optional)',
+      description: 'Name of the video in your JoggAI projects.',
+      placeholder: 'Spring launch promo',
       required: false,
+      advanced: true,
     }),
   },
 
@@ -346,3 +379,10 @@ export const createVideoFromTemplate = createAction({
     return response.body;
   },
 });
+
+function avatarStatusSuffix(status: number | undefined): string {
+  if (status === 1) return ' (Ready)';
+  if (status === 0) return ' (Processing)';
+  if (status === 2) return ' (Failed)';
+  return '';
+}

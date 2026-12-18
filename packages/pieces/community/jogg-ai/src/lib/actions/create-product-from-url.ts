@@ -22,7 +22,8 @@ export const createProductFromUrl = createAction({
   props: {
     url: Property.ShortText({
       displayName: 'Product URL',
-      description: 'URL of the product to crawl and extract information from',
+      description: 'JoggAI reads the product details from this page.',
+      placeholder: 'https://example.com/products/blue-mug',
       required: true,
     }),
   },
