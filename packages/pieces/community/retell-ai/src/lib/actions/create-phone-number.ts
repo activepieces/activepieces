@@ -11,7 +11,7 @@ export const createPhoneNumber = createAction({
   name: 'create_phone_number',
   classification: 'WRITE',
   displayName: 'Create Phone Number',
-  description: 'Buys a new phone number and binds agents.',
+  description: 'Buys a new phone number and assigns agents to it.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -19,40 +19,34 @@ export const createPhoneNumber = createAction({
     idempotent: false,
   },
   props: {
-    inboundAgentId: agentIdDropdown({ displayName: 'Inbound Agent' }),
-    outboundAgentId: agentIdDropdown({ displayName: 'Outbound Agent' }),
-    inboundAgentVersion: Property.Number({
-      displayName: 'Inbound Agent Version',
-      description: 'Version of the inbound agent to bind to the number. If not provided, will default to latest version.',
-      required: false,
+    nickname: Property.ShortText({
+      displayName: 'Nickname',
+      description: 'A name for this number, for your reference.',
+      required: true,
+      placeholder: 'Support line',
     }),
-    outboundAgentVersion: Property.Number({
-      displayName: 'Outbound Agent Version',
-      description: 'Version of the outbound agent to bind to the number. If not provided, will default to latest version.',
-      required: false,
+    numberInfo: Property.MarkDown({
+      value: 'Set an area code or an exact number, not both.',
     }),
     areaCode: Property.Number({
       displayName: 'Area Code',
-      description: '3-digit US area code. Leave empty when Phone Number is set.',
+      description: '3-digit area code, for example 415.',
       required: false,
+      width: 'half',
     }),
-    nickname: Property.ShortText({
-      displayName: 'Nickname',
-      description: 'Nickname of the number. This is for your reference only.',
-      required: true,
-    }),
-    inboundWebhookUrl: Property.ShortText({
-      displayName: 'Inbound Webhook URL',
-      description:
-        'If set, will send a webhook for inbound calls, where you can to override agent id, set dynamic variables and other fields specific to that call.',
+    phoneNumber: Property.ShortText({
+      displayName: 'Phone Number',
+      description: 'Exact number to buy, in E.164 format.',
       required: false,
+      placeholder: '+14155550123',
+      width: 'half',
     }),
-    numberProvider: numberProviderDropdown,
     countryCode: Property.StaticDropdown({
-      displayName: 'Country Code',
-      description: 'The country code for the phone number',
+      displayName: 'Country',
+      description: 'Country the number belongs to.',
       required: false,
       defaultValue: 'US',
+      width: 'half',
       options: {
         options: [
           { label: 'United States', value: 'US' },
@@ -60,18 +54,61 @@ export const createPhoneNumber = createAction({
         ],
       },
     }),
+    numberProvider: numberProviderDropdown,
     tollFree: Property.Checkbox({
       displayName: 'Toll Free',
-      description: 'Whether to purchase a toll-free number. Toll-free numbers incur higher costs.',
+      description: 'Buy a toll-free number. These cost more.',
       required: false,
       defaultValue: false,
     }),
-    phoneNumber: Property.ShortText({
-      displayName: 'Phone Number',
-      description: 'Exact E.164 number to buy. Leave empty when Area Code is set.',
+    inboundAgentId: agentIdDropdown({
+      displayName: 'Inbound Agent',
+      description: 'Agent that answers calls to this number.',
+    }),
+    inboundAgentVersion: Property.Number({
+      displayName: 'Inbound Agent Version',
+      description: 'Empty = the latest version.',
+      required: false,
+    }),
+    inboundWebhookUrl: Property.ShortText({
+      displayName: 'Inbound Webhook URL',
+      description: 'URL Retell calls before each inbound call to set agent or variables.',
+      required: false,
+      placeholder: 'https://example.com/retell-inbound',
+    }),
+    outboundAgentId: agentIdDropdown({
+      displayName: 'Outbound Agent',
+      description: 'Agent that handles calls made from this number.',
+    }),
+    outboundAgentVersion: Property.Number({
+      displayName: 'Outbound Agent Version',
+      description: 'Empty = the latest version.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'number',
+      display: 'section',
+      label: 'Number',
+      icon: 'tag',
+      props: ['nickname', 'numberInfo', 'areaCode', 'phoneNumber', 'countryCode', 'numberProvider', 'tollFree'],
+    },
+    {
+      key: 'inbound',
+      display: 'section',
+      label: 'Inbound Calls',
+      icon: 'inbox',
+      props: ['inboundAgentId', 'inboundAgentVersion', 'inboundWebhookUrl'],
+    },
+    {
+      key: 'outbound',
+      display: 'section',
+      label: 'Outbound Calls',
+      icon: 'send',
+      props: ['outboundAgentId', 'outboundAgentVersion'],
+    },
+  ],
   outputSchema: retellSchemas.rawPhoneNumber,
   async run({ propsValue, auth }) {
     return retellApiCall({
