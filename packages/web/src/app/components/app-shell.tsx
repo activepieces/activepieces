@@ -52,7 +52,7 @@ import {
 } from './chat-panel/chat-window';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
-import { ShellHeader } from './shell-header';
+import { ShellHeader, useShellHeaderShown } from './shell-header';
 import { AppSidebar } from './sidebar/app-sidebar';
 
 export function AppShellRoute() {
@@ -115,6 +115,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const chatWidth = useChatWidth();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
+  const headerShown = useShellHeaderShown(handle) && !embedded;
   const headerProjectId =
     handle.projectHeader === true && !isNil(projectId) && projectId !== ''
       ? projectId
@@ -157,9 +158,12 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   (tightInset
                     ? 'px-1.5 pb-1.5 max-md:pt-1.5'
                     : 'pr-2 pb-3 max-md:pl-2 max-md:pt-2'),
+                !embedded &&
+                  !headerShown &&
+                  (tightInset ? 'md:pt-1.5' : 'md:pt-3'),
               )}
             >
-              {!embedded && <ShellHeader handle={handle} />}
+              {headerShown && <ShellHeader handle={handle} />}
               <div
                 className={cn(
                   'relative flex min-h-0 flex-1 overflow-clip [view-transition-name:ap-card]',

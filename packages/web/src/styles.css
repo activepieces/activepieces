@@ -1271,30 +1271,49 @@
   .recurring-chip-gradient { animation: none; }
 }
 
-@property --ask-ai-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
 .ask-ai {
   --ask-ai-rest: var(--gray-1);
   --ask-ai-hover: var(--accent-1);
   --ask-ai-fill: var(--ask-ai-rest);
   --ask-ai-ring: 0 0 0 3px color-mix(in oklab, var(--accent-9) 10%, transparent);
+  position: relative;
   border: 1.5px solid transparent;
   background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
       padding-box,
-    conic-gradient(
-        from var(--ask-ai-angle),
-        transparent 0 70%,
-        var(--accent-7) 80%,
-        var(--accent-9) 94%,
-        transparent 100%
-      )
-      border-box,
     linear-gradient(var(--gray-6), var(--gray-6)) border-box;
+}
+
+.ask-ai-beam {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.ask-ai-beam::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    transparent 0 70%,
+    var(--accent-7) 80%,
+    var(--accent-9) 94%,
+    transparent 100%
+  );
+  transform: translate(-50%, -50%);
   animation: ask-ai-beam 3s linear infinite;
+}
+
+.ask-ai[aria-expanded='true'] .ask-ai-beam,
+.ask-ai[data-waiting] .ask-ai-beam {
+  display: none;
 }
 
 [data-theme='dark'] .ask-ai {
@@ -1309,7 +1328,6 @@
 .ask-ai[data-waiting] {
   border-color: var(--accent-9);
   background: var(--ask-ai-fill);
-  animation: none;
 }
 
 .ask-ai[aria-expanded='true'] {
@@ -1328,7 +1346,7 @@
 
 @keyframes ask-ai-beam {
   to {
-    --ask-ai-angle: 360deg;
+    transform: translate(-50%, -50%) rotate(360deg);
   }
 }
 
@@ -1359,9 +1377,12 @@
         border-box;
   }
 
-  .ask-ai,
   .ask-ai[data-waiting='new'] {
     animation: none;
+  }
+
+  .ask-ai-beam {
+    display: none;
   }
 }
 

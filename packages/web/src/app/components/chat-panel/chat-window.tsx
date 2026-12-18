@@ -215,6 +215,7 @@ export function ChatPanel({
           )}
         />
       )}
+      <ChatAnnouncer />
       <aside
         ref={panelRef}
         id={chatLayoutUtils.PANEL_ID}
@@ -247,7 +248,6 @@ export function ChatPanel({
       >
         <ChatRouterBinding />
         <FollowAlongController chatVisible={visible} />
-        <ChatAnnouncer />
         <div
           style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
           className={cn(

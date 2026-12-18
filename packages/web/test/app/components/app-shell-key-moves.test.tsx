@@ -37,6 +37,7 @@ vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
 }));
 vi.mock('@/app/components/shell-header', () => ({
   ShellHeader: () => null,
+  useShellHeaderShown: () => true,
 }));
 vi.mock(
   '@/app/components/project-layout/project-dashboard-layout-header',

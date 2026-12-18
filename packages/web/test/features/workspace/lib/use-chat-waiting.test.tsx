@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
 import { ErrorCode } from '@activepieces/core-utils';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getPendingGate = vi.hoisted(() => vi.fn());
 vi.mock('@/features/chat/lib/chat-api', () => ({
   chatApi: { getPendingGate },
 }));
 
+vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/features/workspace/lib/use-chat-on', () => ({
   useChatOn: () => true,
 }));
@@ -24,7 +29,8 @@ describe('useChatWaiting', () => {
   );
 
   beforeEach(() => {
-    getPendingGate.mockReset().mockResolvedValue({ id: 'gate' });
+    getPendingGate.mockReset().mockResolvedValue({ gateId: 'gate-1' });
+    sessionStorage.clear();
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -32,7 +38,45 @@ describe('useChatWaiting', () => {
       conversationId: 'conv-1',
       panelMounted: false,
       gateOpen: false,
+      announcement: null,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('checks again when the window regains focus, not on a timer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    renderHook(() => useChatWaiting(), { wrapper });
+    await waitFor(() => expect(getPendingGate).toHaveBeenCalledTimes(1));
+
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(getPendingGate).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(getPendingGate).toHaveBeenCalledTimes(2));
+  });
+
+  it('announces a waiting chat once per question, even after a reload', async () => {
+    const { result, unmount } = renderHook(() => useChatWaiting(), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current).toBe(true));
+    expect(useChatPanel.getState().announcement?.text).toBe(
+      'Your chat is waiting for you',
+    );
+    unmount();
+
+    useChatPanel.setState({ announcement: null });
+    queryClient.clear();
+    const view = renderHook(() => useChatWaiting(), { wrapper });
+    await waitFor(() => expect(view.result.current).toBe(true));
+    expect(getPendingGate).toHaveBeenCalledTimes(2);
+    expect(useChatPanel.getState().announcement).toBeNull();
   });
 
   it('finds a pending gate after a reload, before the panel ever mounts', async () => {

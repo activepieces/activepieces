@@ -6,7 +6,7 @@ export class BuilderPage extends BasePage {
   url = `/flows`;
 
   async nameNewFlow(name: string) {
-    const breadcrumb = this.page.getByRole('navigation', { name: 'breadcrumb' });
+    const breadcrumb = this.page.getByRole('navigation', { name: 'Location' });
     await breadcrumb.getByText('Untitled', { exact: true }).click();
     await this.page.keyboard.press('ControlOrMeta+a');
     await this.page.keyboard.insertText(name);

@@ -1,26 +1,38 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import { createPortal } from 'react-dom';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ShellHeader } from '@/app/components/shell-header';
+import {
+  ShellHeader,
+  useShellHeaderShown,
+} from '@/app/components/shell-header';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { useShellCrumbSlot } from '@/features/workspace/lib/shell-crumb-slot';
 import { RouteHandle, shellHandles } from '@/lib/shell-handle';
 
 const state = vi.hoisted(() => ({
+  chatOn: true,
+  community: true,
   waiting: false,
   gateId: 'gate-1' as string | null,
 }));
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/hooks/flags-hooks', () => ({
-  flagsHooks: { useFlag: () => ({ data: true }) },
+  flagsHooks: { useFlag: () => ({ data: state.community }) },
 }));
 vi.mock('@/features/workspace/lib/use-chat-on', () => ({
-  useChatOn: () => true,
+  useChatOn: () => state.chatOn,
 }));
 vi.mock('@/features/workspace/lib/use-chat-waiting', () => ({
   useChatWaiting: () => state.waiting,
@@ -59,6 +71,8 @@ describe('ShellHeader', () => {
   });
 
   beforeEach(() => {
+    state.chatOn = true;
+    state.community = true;
     state.waiting = false;
     state.gateId = 'gate-1';
     document.title = 'Runs | Activepieces';
@@ -111,6 +125,25 @@ describe('ShellHeader', () => {
     );
     expect(screen.queryByText('Daily report')).toBeNull();
     vi.stubGlobal('innerWidth', 1440);
+  });
+
+  it.each([
+    ['chat is on', { chatOn: true, community: false }, true],
+    ['community links are on', { chatOn: false, community: true }, true],
+    ['neither is on', { chatOn: false, community: false }, false],
+  ])('shows the header off a project page only when %s', (_, flags, shown) => {
+    Object.assign(state, flags);
+    const { result } = renderHook(
+      () => useShellHeaderShown(shellHandles.project),
+      {
+        wrapper: ({ children }) => (
+          <MemoryRouter initialEntries={['/account-settings']}>
+            {children}
+          </MemoryRouter>
+        ),
+      },
+    );
+    expect(result.current).toBe(shown);
   });
 
   it('opens and closes the chat', () => {

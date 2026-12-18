@@ -116,6 +116,7 @@ vi.mock('@/app/components/chat-panel/chat-window', () => ({
 
 vi.mock('@/app/components/shell-header', () => ({
   ShellHeader: () => <header>Shell header</header>,
+  useShellHeaderShown: () => true,
 }));
 
 vi.mock('@/app/components/chat-panel/chat-content-column', () => ({

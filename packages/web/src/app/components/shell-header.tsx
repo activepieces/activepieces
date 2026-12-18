@@ -3,6 +3,7 @@ import { ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import { BookOpen, Megaphone } from 'lucide-react';
 import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { Trans } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 
 import { Shortcut } from '@/components/custom/shortcut';
@@ -43,6 +44,21 @@ import { flagsHooks } from '@/hooks/flags-hooks';
 import { safeStorage } from '@/lib/safe-storage';
 import { RouteHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
+
+export function useShellHeaderShown(handle: RouteHandle): boolean {
+  const chatOn = useChatOn();
+  const { data: showCommunity } = flagsHooks.useFlag<boolean>(
+    ApFlagId.SHOW_COMMUNITY,
+  );
+  const { projectId } = useParams();
+  return (
+    handle.shell === 'platform' ||
+    !isNil(projectId) ||
+    !isNil(handle.crumb) ||
+    showCommunity === true ||
+    (chatOn && handle.chat !== 'full')
+  );
+}
 
 export function ShellHeader({ handle }: { handle: RouteHandle }) {
   const chatOn = useChatOn();
@@ -143,7 +159,10 @@ function Crumbs({
 }) {
   if (!root && !page) return null;
   return (
-    <Breadcrumb className="min-w-0 [view-transition-name:ap-header-crumbs]">
+    <Breadcrumb
+      aria-label={t('Location')}
+      className="min-w-0 [view-transition-name:ap-header-crumbs]"
+    >
       <BreadcrumbList className="flex-nowrap">
         {root && (
           <>
@@ -320,6 +339,7 @@ function AskAiButton() {
             waiting ? 'has-[>svg]:px-2.5' : 'has-[>svg]:px-4.75',
           )}
         >
+          <span aria-hidden className="ask-ai-beam" />
           <ChatSparkIcon
             className="size-4"
             sparkClassName="fill-accent-9 stroke-accent-9"
@@ -352,10 +372,11 @@ function WaitingTip() {
   const { title } = useConversationTitle({ conversationId });
   if (!title) return t('Your chat is waiting for you');
   return (
-    <>
-      <span className="min-w-0 truncate">{title}</span>
-      <span className="shrink-0">{t('is waiting for you')}</span>
-    </>
+    <Trans
+      i18nKey="<chat>{title}</chat> is waiting for you"
+      values={{ title }}
+      components={{ chat: <span className="min-w-0 truncate" /> }}
+    />
   );
 }
 
