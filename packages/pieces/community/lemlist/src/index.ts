@@ -80,7 +80,7 @@ export const lemlist = createPiece({
   auth: lemlistAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/lemlist.png',
-  authors: ['gs03-dev'],
+  authors: ['gs03-dev', 'Talaljaber'],
   actions: [
     markLeadFromOneCampaignAsInterested,
     markLeadFromOneCampaignAsNotInterested,
