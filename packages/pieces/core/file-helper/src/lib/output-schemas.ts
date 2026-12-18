@@ -16,8 +16,22 @@ export const zipFilesActionOutputSchema = fileUrlOutput(
 
 export const checkFileTypeActionOutputSchema: OutputSchema = {
   fields: [
-    { key: 'mimeType', label: 'MIME Type' },
-    { key: 'isMatch', label: 'Is Match', format: 'boolean' },
+    {
+      key: 'extension',
+      label: 'From Extension',
+      children: [
+        { key: 'mimeType', label: 'MIME Type' },
+        { key: 'matched', label: 'Matched', format: 'boolean' },
+      ],
+    },
+    {
+      key: 'content',
+      label: 'From Contents',
+      children: [
+        { key: 'mimeType', label: 'MIME Type' },
+        { key: 'matched', label: 'Matched', format: 'boolean' },
+      ],
+    },
   ],
 };
 

@@ -10869,7 +10869,7 @@
     },
     "packages/pieces/core/file-helper": {
       "name": "@activepieces/piece-file-helper",
-      "version": "0.3.6",
+      "version": "0.4.0",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
@@ -10877,6 +10877,7 @@
         "@activepieces/pieces-framework": "workspace:*",
         "@zip.js/zip.js": "^2.8.15",
         "mime-types": "2.1.35",
+        "wasmagic": "1.0.12",
       },
       "devDependencies": {
         "@types/mime-types": "2.1.1",
@@ -18521,6 +18522,8 @@
     "walk-up-path": ["walk-up-path@4.0.0", "", {}, "sha512-3hu+tD8YzSLGuFYtPRb48vdhKMi0KQV5sn+uWr8+7dMEq/2G/dtLrdDinkLjqq5TIbIBjYJ4Ax/n3YiaW7QM8A=="],
 
     "wasm-feature-detect": ["wasm-feature-detect@1.9.0", "", {}, "sha512-zonE+xlIIYtxPy++L24ow0hAD8CICb4+FgPyROd3buyXIqsJvUEDkBgfCCoXOd1Hu3DUr0GOfnPIdcGV+YpNaA=="],
+
+    "wasmagic": ["wasmagic@1.0.12", "", {}, "sha512-XEhCmRsO/6iYyBr9Vfckj+YfkxBakdf2m6kryhIPr0FaT+tnZU4cokSzSij1S+j2Oy0s2lon7fZX57C9WQ2MIg=="],
 
     "watchpack": ["watchpack@2.5.1", "", { "dependencies": { "glob-to-regexp": "^0.4.1", "graceful-fs": "^4.1.2" } }, "sha512-Zn5uXdcFNIA1+1Ei5McRd+iRzfhENPCe7LeABkJtNulSxjma+l7ltNx55BWZkRlwRnpOgHqxnjyaDgJnNXnqzg=="],
 
