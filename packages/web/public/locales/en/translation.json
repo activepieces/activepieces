@@ -4338,6 +4338,7 @@
   "No written notes.": "No written notes.",
   "See every change in the GitHub Release": "See every change in the GitHub Release",
   "Breaking changes": "Breaking changes",
+  "How to upgrade": "How to upgrade",
   "{title} (does not apply to this instance)": "{title} (does not apply to this instance)",
   "avoid": "avoid",
   "Avoid this release: {reason}": "Avoid this release: {reason}",

@@ -31,6 +31,9 @@ import { DailyHealthStrip } from './daily-health-strip';
 const HARDWARE_DOCS_LINK =
   'https://www.activepieces.com/docs/install/configuration/hardware#technical-specifications';
 
+const UPGRADE_GUIDE_LINK =
+  'https://www.activepieces.com/docs/install/configure-operate/upgrading';
+
 const PRODUCTION_SETUP_LINK =
   'https://www.activepieces.com/docs/install/configure-operate/production-setup#what-it-looks-like';
 
@@ -108,7 +111,7 @@ export function SystemHealthTab({ onSeeRuns }: SystemHealthTabProps) {
       title: t('Version'),
       icon: <Package className="size-4" />,
       status: versionStatus,
-      link: 'https://github.com/activepieces/activepieces/releases',
+      link: UPGRADE_GUIDE_LINK,
       message: (
         <span className="flex flex-wrap items-center gap-x-2">
           <span>

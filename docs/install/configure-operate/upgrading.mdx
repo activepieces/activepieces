@@ -1,0 +1,131 @@
+---
+title: "Upgrading"
+description: "Move a self-hosted instance to a newer release: pick the tag, back up, swap the image, and check it worked"
+icon: "arrow-up"
+---
+
+This page covers what every upgrade has in common, whatever your install method. Read it once before your first upgrade.
+
+## How versions and tags work
+
+Every release is a Docker image tag. The image is published as both `ghcr.io/activepieces/activepieces:<tag>` and `activepieces/activepieces:<tag>`. They are the same image.
+
+| Kind | Tag | What it is |
+|---|---|---|
+| Minor | `0.95.0` | A regular release. It can add features, database migrations and breaking changes. |
+| Patch | `0.95.1` | Fixes on top of a minor release. |
+| Hotfix | `0.94.1-hotfix.1` | An urgent fix on an older line (`0.94` here), for instances that cannot move to the newest release yet. |
+| Release candidate | `0.96.0-rc.1` | A preview of the next minor release. Do not run it in production. |
+
+**Pin an exact tag, never `latest`.** `latest` moves to each new release. With it, a restart or a new node can upgrade you without warning, skip your backup, and leave the app and the workers on different releases.
+
+Each release is listed on [GitHub Releases](https://github.com/activepieces/activepieces/releases). What changed for self-hosters is on [Breaking Changes](/install/reference/breaking-changes).
+
+## Go straight to the target
+
+You do not need to step through every release in between. Go from the version you run straight to the one you want.
+
+- When the app starts, it runs every database migration it has not run yet, in order. Migrations from all the releases you skipped run in the same boot.
+- Some changes are background migrations. They run after the app starts, while flows keep running. If a migration at startup needs a background migration from a release you skipped, the app finishes that one first, then carries on.
+
+The app serves traffic once the startup migrations are done. A big jump can make that first boot slower.
+
+## Back up first
+
+Back up Postgres right before you upgrade. It is the only way back if the upgrade includes a migration that cannot be undone.
+
+```bash
+pg_dump -Fc "$DATABASE_URL" > backup-before-0.95.0.dump
+```
+
+On the one-command Docker Compose install, the database runs in a container:
+
+```bash
+docker compose -p activepieces exec -T postgres pg_dump -U postgres -Fc activepieces > backup-before-0.95.0.dump
+```
+
+<Warning>
+The database backup does **not** include:
+
+- **Your `.env` file or secrets.** Without the same `AP_ENCRYPTION_KEY`, the connections in the backup cannot be decrypted. Keep a copy of `AP_ENCRYPTION_KEY` and `AP_JWT_SECRET` with the backup.
+- **Files in S3.** With `AP_FILE_STORAGE_LOCATION=S3`, run logs and step files live in your bucket, not in Postgres. Use your bucket's versioning or backups.
+- **Redis.** It holds the job queue. Runs that were queued when you took the backup are not in it.
+- **PGLite data.** If you run the embedded database instead of Postgres, copy the `pglite` folder inside `AP_CONFIG_PATH` instead. See [Rollback](/install/configure-operate/rollback#pglite).
+</Warning>
+
+## Upgrade
+
+Set the exact new tag on the app and on every worker, then deploy it the way you normally deploy: Compose, Helm, manifests, ECS or your own tooling. The app and every worker must end on the same version. Upgrade the workers right after the app; until they match, workers get no jobs (see [What happens to runs](#what-happens-to-runs-during-the-swap)).
+
+For setup specifics of each install method, see its page: [Docker Compose](/install/options/docker-compose#upgrade), [Docker](/install/options/docker#upgrade), [Kubernetes (Helm)](/install/options/helm#upgrading), [Railway](/install/options/railway#upgrading), [AWS](/install/options/aws), [GCP](/install/options/gcp), [Easypanel](/install/options/easypanel) and [Elestio](/install/options/elestio).
+
+Then check the app answers on `/api/v1/health`.
+
+## What happens to runs during the swap
+
+A worker only takes jobs from an app on the **same release**. The app checks the worker's version on every poll and gives it no job when they differ. The worker checks too, and pauses polling until it reconnects to an app on its release. It checks again every 10 seconds.
+
+So while the app and workers run different releases:
+
+- New runs wait in the queue. They are not lost, and they start as soon as a worker on the same release connects.
+- A worker that is stopped while its app is still up finishes its running flows first, for up to `AP_FLOW_TIMEOUT_SECONDS` plus 105 seconds.
+- A worker that loses its app (for example when the app restarts) stops the flows it was running. The app puts them back in the queue, and they start again from the first step on a matching worker.
+- Webhooks that wait for a flow's response can time out, because no worker picks the flow up.
+
+System Health shows this on the **Release Integrity** row: how many workers run another release, and which.
+
+## After upgrading: check background migrations
+
+Background migrations keep running after the new app is up. Check that they finish:
+
+```bash
+curl -s https://your-instance-url/api/v1/health/system \
+  -H "Authorization: Bearer $AP_API_KEY" | jq .backgroundMigrations
+```
+
+Call it as a platform admin, with an API key or your session in the browser. `pendingCount` should fall to `0`. If `failedMigration` is set, it names the migration and its error.
+
+<Warning>
+**Rolling deploys** (Kubernetes, ECS, several app instances) run old and new app containers side by side for a while. If `pendingCount` stays above `0` once every app runs the new release, restart one app instance. Each app start queues the pending background migrations again.
+</Warning>
+
+## The way back
+
+Before you go back, check whether the upgrade ran a migration marked `breaking`. The Upgrades page tells you under **Before you upgrade**, and the release notes list them.
+
+- **No breaking migration:** every database change can be undone. Run the rollback command with the new image to undo them, then deploy the previous tag the way you deployed the new one.
+- **A breaking migration ran:** that change cannot be undone. Restore the backup you took, then deploy the previous tag.
+
+The rollback command, the restore commands and the order to run them in are on [Rollback](/install/configure-operate/rollback).
+
+## Read the Upgrades page
+
+<Note>
+Enterprise edition only, under **Platform Admin → Operations → Upgrades**. On other editions, use [Breaking Changes](/install/reference/breaking-changes) and [GitHub Releases](https://github.com/activepieces/activepieces/releases).
+</Note>
+
+The page checks your instance against every release between the version you run and the target you pick.
+
+- **Before you upgrade:** what to do first, found on your instance, plus the migrations each release runs and the way back.
+- **Needs your review:** breaking changes no check could test here. Read each and mark it done or not applicable.
+- **Checked, not found on this instance:** nothing to do.
+- **Copy for support:** your versions and setup, ready to paste into a support request.
+
+## Air-gapped instances
+
+The Upgrades page and the System Health Version row read the release feed from `https://releases.activepieces.com/releases.json`. If your instance cannot reach that host, mirror the feed and set `AP_RELEASE_FEED_URL` to the mirror:
+
+```bash
+AP_RELEASE_FEED_URL=https://mirror.internal.example.com/releases.json
+```
+
+Mirror **both** files, byte for byte:
+
+- `releases.json`
+- `releases.json.sig`, next to it at the same URL with `.sig` added
+
+The instance only uses a feed whose signature verifies. A mirror on a private address must also be in `AP_SSRF_ALLOW_LIST`. See [Environment variables](/install/reference/environment-variables).
+
+## Supported versions
+
+Which older releases still get fixes is not decided yet. When it is, it will be written on this page.
