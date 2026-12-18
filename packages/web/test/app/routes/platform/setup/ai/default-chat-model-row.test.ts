@@ -15,7 +15,7 @@ vi.mock('i18next', () => ({
     `${key}${values ? JSON.stringify(values) : ''}`,
 }));
 
-import { defaultChatModelCardUtils } from '@/app/routes/platform/setup/ai/providers-tab/default-chat-model-card';
+import { defaultChatModelCardUtils } from '@/app/routes/platform/setup/ai/providers-tab/default-chat-model-row';
 
 const key = (
   projectScope: 'all' | 'selected',

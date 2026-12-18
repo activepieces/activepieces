@@ -69,13 +69,13 @@ type FormValues = z.infer<typeof formSchema>;
 export function AiCapabilityDialog({
   capabilityInfo,
   existingConfig,
-  defaultProviderId,
+  savedConfigs,
   onSaved,
   children,
 }: {
   capabilityInfo: AiToolCapabilityInfo;
   existingConfig?: AiToolConfigWithoutSensitiveData;
-  defaultProviderId?: string;
+  savedConfigs: AiToolConfigWithoutSensitiveData[];
   onSaved: () => void;
   children: React.ReactNode;
 }) {
@@ -87,7 +87,7 @@ export function AiCapabilityDialog({
         <CapabilityForm
           capabilityInfo={capabilityInfo}
           existingConfig={existingConfig}
-          defaultProviderId={defaultProviderId}
+          savedConfigs={savedConfigs}
           onClose={() => setOpen(false)}
           onSaved={onSaved}
         />
@@ -99,13 +99,13 @@ export function AiCapabilityDialog({
 function CapabilityForm({
   capabilityInfo,
   existingConfig,
-  defaultProviderId,
+  savedConfigs,
   onClose,
   onSaved,
 }: {
   capabilityInfo: AiToolCapabilityInfo;
   existingConfig?: AiToolConfigWithoutSensitiveData;
-  defaultProviderId?: string;
+  savedConfigs: AiToolConfigWithoutSensitiveData[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -114,7 +114,8 @@ function CapabilityForm({
     capability: capabilityInfo.capability,
     providers,
   });
-  const existingChoice = AiProviderToolConfig.safeParse(existingConfig?.config);
+  const activeConfig = existingConfig?.enabled ? existingConfig : undefined;
+  const existingChoice = AiProviderToolConfig.safeParse(activeConfig?.config);
   const isEmbeddings =
     capabilityInfo.capability === AiToolCapability.EMBEDDINGS;
   const needsModel =
@@ -123,30 +124,38 @@ function CapabilityForm({
   const defaultSource = pickDefaultSource({
     preferred: existingChoice.success
       ? existingChoice.data.aiProviderId
-      : existingConfig?.provider ?? defaultProviderId,
+      : activeConfig?.provider,
     sourceIds: [
       ...aiProviders.map((p) => p.id),
       ...capabilityInfo.providers.map((p) => p.id),
     ],
-    fallback: capabilityInfo.providers[0]?.id ?? aiProviders[0]?.id ?? '',
+    fallback: isNil(existingConfig)
+      ? capabilityInfo.providers[0]?.id ?? aiProviders[0]?.id ?? AUTO_SOURCE
+      : AUTO_SOURCE,
   });
+  const savedRowOf = (sourceId: string) =>
+    savedConfigs.find((config) => config.provider === sourceId);
+  const savedBaseUrl = (sourceId: string): string => {
+    const saved = AiToolServiceConfig.safeParse(savedRowOf(sourceId)?.config);
+    return saved.success ? saved.data.baseUrl : '';
+  };
   const firstEmbeddingModel = (sourceId: string): string => {
     const provider = aiProviders.find((p) => p.id === sourceId);
     return isEmbeddings && !isNil(provider)
       ? aiProviderUtils.embeddingModelIds(provider)[0] ?? ''
       : '';
   };
-  const savedServiceConfig = AiToolServiceConfig.safeParse(
-    existingConfig?.config,
-  );
-  const savedKeyProvider = existingConfig?.hasApiKey
-    ? existingConfig.provider
-    : undefined;
+  const hasSavedKey = (sourceId: string) =>
+    savedRowOf(sourceId)?.hasApiKey === true;
+  const isSaved = (sourceId: string) => !isNil(savedRowOf(sourceId));
   const form = useForm<FormValues>({
     resolver: zodResolver(
       formSchema.superRefine((values, ctx) => {
         const aiSource = aiProviders.some((p) => p.id === values.source);
-        const keepsSavedKey = values.source === savedKeyProvider;
+        if (values.source === AUTO_SOURCE) {
+          return;
+        }
+        const keepsSavedKey = hasSavedKey(values.source);
         const spec = serviceSpecOf(values.source);
         if (
           spec?.baseUrl &&
@@ -186,9 +195,7 @@ function CapabilityForm({
       modelId:
         (existingChoice.success ? existingChoice.data.modelId : undefined) ??
         firstEmbeddingModel(defaultSource),
-      baseUrl: savedServiceConfig.success
-        ? savedServiceConfig.data.baseUrl
-        : '',
+      baseUrl: savedBaseUrl(defaultSource),
     },
   });
   const source = form.watch('source');
@@ -246,13 +253,22 @@ function CapabilityForm({
 
   const handleSubmit = (values: FormValues) => {
     form.clearErrors('root.serverError');
+    if (values.source === AUTO_SOURCE) {
+      if (isNil(activeConfig)) {
+        onClose();
+        return;
+      }
+      reenable({ id: activeConfig.id, request: { enabled: false } });
+      return;
+    }
+    const savedRow = savedRowOf(values.source);
     const reusesSavedKey =
-      !isNil(existingConfig) &&
+      !isNil(savedRow) &&
       !sourceSpec?.baseUrl &&
-      values.source === savedKeyProvider &&
+      savedRow.hasApiKey &&
       values.apiKey.length === 0;
     if (reusesSavedKey) {
-      reenable({ id: existingConfig.id, request: { enabled: true } });
+      reenable({ id: savedRow.id, request: { enabled: true } });
       return;
     }
     const request: CreateAiToolConfigRequest = isNil(selectedAiProvider)
@@ -279,6 +295,7 @@ function CapabilityForm({
     mutate(request);
   };
 
+  const autoNote = autoNoteOf(capabilityInfo.capability);
   const selectedProvider = capabilityInfo.providers.find(
     (p) => p.id === source,
   );
@@ -299,7 +316,7 @@ function CapabilityForm({
             <DialogDescription>{capabilityInfo.description}</DialogDescription>
           </DialogHeader>
 
-          {sourceCount > 1 && (
+          {sourceCount > 0 && (
             <FormField
               control={form.control}
               name="source"
@@ -312,6 +329,7 @@ function CapabilityForm({
                       field.onChange(value);
                       form.setValue('modelId', firstEmbeddingModel(value));
                       form.setValue('apiKey', '');
+                      form.setValue('baseUrl', savedBaseUrl(value));
                     }}
                   >
                     <FormControl>
@@ -320,6 +338,9 @@ function CapabilityForm({
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      <SelectItem value={AUTO_SOURCE}>
+                        {t('Auto (recommended)')}
+                      </SelectItem>
                       {aiProviders.map((provider) => (
                         <SelectItem key={provider.id} value={provider.id}>
                           {provider.name}
@@ -327,7 +348,12 @@ function CapabilityForm({
                       ))}
                       {capabilityInfo.providers.map((provider) => (
                         <SelectItem key={provider.id} value={provider.id}>
-                          {provider.name}
+                          <span className="flex items-center gap-2">
+                            {provider.name}
+                            {isSaved(provider.id) && (
+                              <span className="text-gray-11">{t('Saved')}</span>
+                            )}
+                          </span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -441,7 +467,11 @@ function CapabilityForm({
             />
           )}
 
-          {!selectedAiProvider && sourceCount > 0 && (
+          {source === AUTO_SOURCE && (
+            <p className="text-sm text-gray-11">{autoNote}</p>
+          )}
+
+          {!selectedAiProvider && source !== AUTO_SOURCE && sourceCount > 0 && (
             <FormField
               control={form.control}
               name="apiKey"
@@ -459,7 +489,7 @@ function CapabilityForm({
                       autoComplete="off"
                       data-testid="ai-capability-api-key"
                       placeholder={
-                        source === savedKeyProvider
+                        hasSavedKey(source)
                           ? t('Enter a new key to replace the saved one')
                           : t('Paste your API key')
                       }
@@ -526,6 +556,21 @@ function CapabilityForm({
   );
 }
 
+function autoNoteOf(capability: AiToolCapability): string {
+  switch (capability) {
+    case AiToolCapability.WEB_SEARCH:
+      return t('The chat model searches on its own, when it can.');
+    case AiToolCapability.IMAGE_GENERATION:
+      return t("Images use your chat key's own image model, when it has one.");
+    case AiToolCapability.WEB_SCRAPING:
+      return t(
+        'Pages are read with a basic fetch. JavaScript-heavy pages need Firecrawl or Apify.',
+      );
+    case AiToolCapability.EMBEDDINGS:
+      return t('Knowledge bases use your chat key, then Activepieces credits.');
+  }
+}
+
 function serviceSpecOf(source: string) {
   return isAiToolService(source) ? AI_TOOL_SERVICES[source] : undefined;
 }
@@ -555,6 +600,8 @@ function modelAllowed({
     provider.modelScope !== 'selected' || provider.modelIds.includes(model.id)
   );
 }
+
+const AUTO_SOURCE = 'auto';
 
 type SaveCallbacks = Parameters<
   typeof aiToolConfigMutations.useUpsertAiToolConfig

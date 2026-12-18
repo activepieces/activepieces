@@ -16,8 +16,8 @@ import { platformModelTierService } from './platform-model-tier-service'
 const aiToolConfigRepo = repoFactory<AiToolConfigSchema>(AiToolConfigEntity)
 
 export const aiToolConfigService = (log: FastifyBaseLogger) => ({
-    async list(platformId: PlatformId): Promise<AiToolConfigWithoutSensitiveData[]> {
-        const configs = await aiToolConfigRepo().findBy({ platformId, isDefault: true })
+    async list({ platformId, includeSaved }: { platformId: PlatformId, includeSaved: boolean }): Promise<AiToolConfigWithoutSensitiveData[]> {
+        const configs = await aiToolConfigRepo().findBy({ platformId, ...(includeSaved ? {} : { isDefault: true }) })
         return Promise.all(configs.filter((row) => row.provider === AiToolProvider.AI_PROVIDER || isAiToolService(row.provider)).map(toWithoutSensitiveData))
     },
 
@@ -234,6 +234,7 @@ async function toWithoutSensitiveData(config: AiToolConfigSchema): Promise<AiToo
         provider: config.provider,
         config: config.config,
         enabled: config.enabled,
+        isDefault: config.isDefault,
         hasApiKey: config.provider !== AiToolProvider.AI_PROVIDER && !isNil(await savedApiKey(config)),
     }
 }

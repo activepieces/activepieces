@@ -55,7 +55,11 @@ import {
   KeyScopeImpact,
   modelMeta,
 } from '@/features/agents/ai-model/model-meta';
-import { aiProviderApi, aiProviderKeys } from '@/features/platform-admin';
+import {
+  aiProviderApi,
+  aiProviderKeys,
+  aiToolConfigQueries,
+} from '@/features/platform-admin';
 import {
   aiProviderMutations,
   aiProviderQueries,
@@ -66,6 +70,7 @@ import { formatUtils } from '@/lib/format-utils';
 
 import { AiCenterTrail } from '../components/ai-center-trail';
 
+import { keyAbilities } from './key-ability-chips';
 import { KeyModelList } from './key-model-list';
 import { KeyStatusBadge } from './key-status';
 import { ManualModelList } from './manual-model-list';
@@ -159,6 +164,11 @@ export function ConfigDetail({
   const tiersByModel = tierNamesByModel({
     tiers: tiers ?? [],
     configId: config.id,
+  });
+  const { data: toolConfigs } = aiToolConfigQueries.useAiToolConfigs();
+  const defaultJobs = keyAbilities.defaultsOf({
+    keyId: config.id,
+    toolConfigs: toolConfigs ?? [],
   });
   const usedByTierCount = (tiers ?? []).filter((tier) =>
     tier.entries.some((entry) => entry.configId === config.id),
@@ -324,6 +334,7 @@ export function ConfigDetail({
                 models={draft.modelScope === 'all' ? models : selectableModels}
                 staleIds={staleIds}
                 tiersByModel={tiersByModel}
+                defaultJobs={defaultJobs}
                 selection={{
                   modelScope: draft.modelScope,
                   modelIds: draft.modelIds,
