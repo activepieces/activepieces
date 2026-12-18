@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { lsRequest, pageParams } from '../common/client';
-import { pageProps, storeOptions } from '../common/props';
+import { storeOptions } from '../common/props';
 import { rawSchemas } from '../common/output-schemas';
 export const listProducts = createAction({
   name: 'list_products',
@@ -22,7 +22,23 @@ export const listProducts = createAction({
       refreshers: ['auth'],
       options: async ({ auth }) => storeOptions({ auth }),
     }),
-    ...pageProps('products'),
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Page of results to return, starting at 1.',
+      required: false,
+      advanced: true,
+      defaultValue: 1,
+    }),
+    perPage: Property.Number({
+      displayName: 'Per Page',
+      description: 'How many products to return, from 1 to 100.',
+      required: false,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
+      defaultValue: 10,
+    }),
   },
   async run(context) {
     const { auth, propsValue } = context;
