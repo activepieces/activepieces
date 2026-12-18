@@ -11,7 +11,7 @@ export const getCall = createAction({
   name: 'get_call',
   classification: 'READ',
   displayName: 'Get Call',
-  description: 'Retrieve detailed data of a specific call (e.g., transcript), given a Call ID.',
+  description: 'Gets a call with its transcript, recording and analysis.',
   audience: 'human',
   aiMetadata: {
     description: 'Returns one Retell call with status, transcript, recording and analysis. Read-only.',
@@ -25,7 +25,7 @@ export const getCall = createAction({
     return retellApiCall({
       apiKey: apiKeyOf(auth),
       method: HttpMethod.GET,
-      path: `/v2/get-call/${retellInput.seg({ value: propsValue.callId, label: 'Call ID' })}`,
+      path: `/v2/get-call/${retellInput.seg({ value: propsValue.callId, label: 'Call' })}`,
       retryRateLimit: true,
     });
   },

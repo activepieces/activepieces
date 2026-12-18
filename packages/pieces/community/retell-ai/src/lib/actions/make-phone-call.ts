@@ -11,7 +11,7 @@ export const makePhoneCall = createAction({
   name: 'make_phone_call',
   classification: 'WRITE',
   displayName: 'Make Phone Call',
-  description: 'Initiate a new outbound phone call using Retell AI agents.',
+  description: 'Places an outbound call handled by a Retell voice agent.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,40 +21,61 @@ export const makePhoneCall = createAction({
   props: {
     fromNumber: Property.ShortText({
       displayName: 'From Number',
-      description: 'The number you own in E.164 format. Must be a number purchased from Retell or imported to Retell.',
+      description: 'A number bought from or imported to Retell, in E.164 format.',
       required: true,
+      placeholder: '+14155550123',
+      width: 'half',
     }),
     toNumber: Property.ShortText({
       displayName: 'To Number',
-      description:
-        'The number you want to call, in E.164 format. If using a number purchased from Retell, only US numbers are supported as destination.',
+      description: 'In E.164 format. Numbers bought from Retell can only call the US.',
       required: true,
+      placeholder: '+14155550199',
+      width: 'half',
     }),
-    overrideAgentId: agentIdDropdown({ displayName: 'Agent' }),
+    overrideAgentId: agentIdDropdown({
+      displayName: 'Agent',
+      description: 'Empty = the outbound agent bound to From Number.',
+    }),
     overrideAgentVersion: Property.Number({
-      displayName: 'Override Agent Version',
-      description:
-        'For this particular call, override the agent version used with this version. This does not bind the agent version to this number, this is for one time override.',
-      required: false,
-    }),
-    metadata: Property.Object({
-      displayName: 'Metadata',
-      description:
-        'An arbitrary object for storage purpose only. You can put anything here like your internal customer id associated with the call.',
+      displayName: 'Agent Version',
+      description: 'Agent version for this call only. Empty = the bound version.',
       required: false,
     }),
     dynamicVariables: Property.Object({
       displayName: 'Dynamic Variables',
-      description:
-        'Key-value pairs for the agent prompt. Values are sent as text.',
+      description: 'Values for the variables in the agent prompt, sent as text.',
       required: false,
+    }),
+    metadata: Property.Object({
+      displayName: 'Metadata',
+      description: 'Your own key-value data, stored with the call.',
+      required: false,
+      advanced: true,
     }),
     customSipHeaders: Property.Object({
       displayName: 'Custom SIP Headers',
-      description: 'Add optional custom SIP headers to the call.',
+      description: 'Extra SIP headers to send with the call.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'call',
+      display: 'section',
+      label: 'Call',
+      icon: 'send',
+      props: ['fromNumber', 'toNumber'],
+    },
+    {
+      key: 'agent',
+      display: 'section',
+      label: 'Agent',
+      icon: 'users',
+      props: ['overrideAgentId', 'overrideAgentVersion', 'dynamicVariables'],
+    },
+  ],
   outputSchema: retellSchemas.rawCall,
   async run({ propsValue, auth }) {
     const body: Record<string, unknown> = {
@@ -67,7 +88,7 @@ export const makePhoneCall = createAction({
     }
     const version = retellInput.optionalInteger({
       value: propsValue.overrideAgentVersion,
-      label: 'Override Agent Version',
+      label: 'Agent Version',
       min: 0,
     });
     if (version !== undefined) {
