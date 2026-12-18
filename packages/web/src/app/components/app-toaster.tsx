@@ -8,7 +8,7 @@ import {
 } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
-import { useChatWidth } from './chat-panel/chat-window';
+import { useShownChatWidth } from './chat-panel/chat-window';
 
 export function AppToaster() {
   const panelMounted = useChatPanel((s) => s.panelMounted);
@@ -63,7 +63,7 @@ function ChatWidthProbe({
 }: {
   onChange: (chatWidth: ChatWidth) => void;
 }) {
-  const chatWidth = useChatWidth();
+  const chatWidth = useShownChatWidth();
   useEffect(() => {
     onChange(chatWidth);
   }, [chatWidth, onChange]);

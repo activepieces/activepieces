@@ -8,7 +8,7 @@ import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 const useChatWidth = vi.hoisted(() => vi.fn(() => 'right' as const));
 
 vi.mock('@/app/components/chat-panel/chat-window', () => ({
-  useChatWidth,
+  useShownChatWidth: useChatWidth,
 }));
 
 vi.mock('@/components/ui/sonner', () => ({

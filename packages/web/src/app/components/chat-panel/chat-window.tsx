@@ -47,6 +47,21 @@ function useCardWidth(): number {
   });
 }
 
+function useOverlay(full: boolean): boolean {
+  const cardWidth = useCardWidth();
+  return (
+    useShellHandle().shell === 'builder' &&
+    !full &&
+    chatLayoutUtils.overlaysPage({ cardWidth })
+  );
+}
+
+export function useShownChatWidth(): ChatWidth {
+  const chatWidth = useChatWidth();
+  const overlay = useOverlay(chatWidth === 'full');
+  return chatWidth === 'right' && overlay ? 'left' : chatWidth;
+}
+
 function useDockWidth(dragWidth: number | null = null): number {
   const savedWidth = useChatPanel((s) => s.dockWidth);
   const cardWidth = useCardWidth();
@@ -116,13 +131,10 @@ export function ChatPanel({
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const side = full ? 'left' : mode;
   const width = useDockWidth(dragWidth);
   const cardWidth = useCardWidth();
-  const overlay =
-    useShellHandle().shell === 'builder' &&
-    !full &&
-    chatLayoutUtils.overlaysPage({ cardWidth });
+  const overlay = useOverlay(full);
+  const side = full || overlay ? 'left' : mode;
   const dropZone = useCallback(
     () => (full ? pageRootRef?.current : null) ?? panelRef.current,
     [full, pageRootRef],
