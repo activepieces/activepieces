@@ -1,7 +1,9 @@
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
+import { matchPath } from 'react-router-dom';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
+import { BoxIcon } from '@/components/icons/box';
 import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { FileHeartIcon } from '@/components/icons/file-heart';
 import { FileJson2Icon } from '@/components/icons/file-json2';
@@ -61,6 +63,29 @@ export function PlatformNav() {
           ],
         },
         {
+          to: '/platform/analytics',
+          label: t('Analytics'),
+          icon: ChartColumnBigIcon,
+        },
+      ],
+    },
+    {
+      label: t('Integrations'),
+      items: [
+        {
+          to: '/platform/pieces',
+          label: t('Pieces'),
+          icon: PuzzleIcon,
+          isActive: isPiecesListOrPiecePage,
+        },
+        {
+          to: '/platform/pieces/piece-sets',
+          label: t('Piece sets'),
+          icon: BoxIcon,
+          locked: !platform.plan.managePiecesEnabled,
+          featureKey: PLATFORM_FEATURES.pieces.featureKey,
+        },
+        {
           to: '/platform/connections',
           label: t('Connections'),
           icon: UnplugIcon,
@@ -74,30 +99,11 @@ export function PlatformNav() {
             },
           ],
         },
-        {
-          to: '/platform/analytics',
-          label: t('Analytics'),
-          icon: ChartColumnBigIcon,
-        },
       ],
     },
     {
-      label: t('Catalogue'),
+      label: t('Resources'),
       items: [
-        {
-          to: '/platform/pieces',
-          label: t('Pieces'),
-          icon: PuzzleIcon,
-          subItems: [
-            { to: '/platform/pieces', label: t('Pieces'), end: true },
-            {
-              to: '/platform/pieces/piece-sets',
-              label: t('Piece Sets'),
-              locked: !platform.plan.managePiecesEnabled,
-              featureKey: PLATFORM_FEATURES.pieces.featureKey,
-            },
-          ],
-        },
         {
           to: '/platform/templates',
           label: t('Templates'),
@@ -291,6 +297,7 @@ export function PlatformNav() {
                   icon={item.icon}
                   locked={item.locked}
                   featureKey={item.featureKey}
+                  isActive={item.isActive}
                   subItems={item.subItems}
                 />
               ))}
@@ -302,7 +309,23 @@ export function PlatformNav() {
   );
 }
 
+function isPiecesListOrPiecePage(pathname: string): boolean {
+  if (matchPath({ path: '/platform/pieces', end: true }, pathname)) {
+    return true;
+  }
+  const match = matchPath(
+    { path: '/platform/pieces/:pieceName', end: true },
+    pathname,
+  );
+  return (
+    match !== null &&
+    !PIECES_SECTION_PAGES.includes(match.params.pieceName ?? '')
+  );
+}
+
+const PIECES_SECTION_PAGES = ['piece-sets', 'selector'];
+
 type PlatformNavItem = Pick<
   SidebarItemType,
-  'to' | 'label' | 'icon' | 'locked' | 'featureKey' | 'subItems'
+  'to' | 'label' | 'icon' | 'locked' | 'featureKey' | 'isActive' | 'subItems'
 >;

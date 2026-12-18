@@ -81,6 +81,18 @@ export const adminPageResources = {
       path: 'admin-guide/guides/manage-pieces',
     }),
   ],
+  pieceSets: [
+    docs({
+      label: () => t('Piece sets guide'),
+      path: 'admin-guide/guides/manage-pieces',
+    }),
+  ],
+  pieceSelector: [
+    docs({
+      label: () => t('Piece selector guide'),
+      path: 'admin-guide/guides/manage-pieces#platform-level-management',
+    }),
+  ],
   templates: [
     docs({
       label: () => t('Templates guide'),
