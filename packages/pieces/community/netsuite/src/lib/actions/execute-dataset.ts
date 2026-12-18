@@ -8,7 +8,7 @@ export const executeDataset = createAction({
   classification: 'SEARCH',
   auth: netsuiteAuth,
   displayName: 'Execute Dataset',
-  description: 'Execute Dataset on NetSuite.',
+  description: 'Runs a saved dataset and returns every result row.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,6 +19,7 @@ export const executeDataset = createAction({
     datasetId: Property.Dropdown({
       auth: netsuiteAuth,
       displayName: 'Dataset',
+      description: 'Datasets saved in NetSuite Analytics.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -32,21 +33,38 @@ export const executeDataset = createAction({
 
         const client = new NetSuiteClient(auth.props);
 
-        const items = await client.makePaginatedRequest<{
-          id: string;
-          name: string;
-        }>({
-          method: HttpMethod.GET,
-          url: `${client.baseUrl}/services/rest/query/v1/dataset`,
-        });
+        try {
+          const items = await client.makePaginatedRequest<{
+            id: string;
+            name: string;
+          }>({
+            method: HttpMethod.GET,
+            url: `${client.baseUrl}/services/rest/query/v1/dataset`,
+          });
 
-        return {
-          disabled: false,
-          options: items.map((item) => ({
-            label: item.name,
-            value: item.id,
-          })),
-        };
+          if (items.length === 0) {
+            return {
+              disabled: false,
+              options: [],
+              placeholder:
+                'No datasets found. Create one in NetSuite Analytics first.',
+            };
+          }
+
+          return {
+            disabled: false,
+            options: items.map((item) => ({
+              label: item.name,
+              value: item.id,
+            })),
+          };
+        } catch {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: 'Failed to load datasets. Check your connection.',
+          };
+        }
       },
     }),
   },
