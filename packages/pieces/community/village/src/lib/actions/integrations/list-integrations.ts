@@ -8,7 +8,7 @@ export const listIntegrations = createAction({
   classification: 'SEARCH',
   displayName: 'List Gmail Integrations',
   description:
-    'Get all your connected Gmail integrations, including rate limits, timezone, the default sending account, and whether you can add more based on your plan.',
+    'List your connected Gmail integrations with their limits and settings.',
   audience: 'both',
   aiMetadata: {
     description:

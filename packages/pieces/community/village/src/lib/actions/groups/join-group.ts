@@ -8,7 +8,7 @@ export const joinGroup = createAction({
   classification: 'WRITE',
   displayName: 'Join Group',
   description:
-    'Join a group using an invite link. Once joined, you gain access to the shared network of all group members.',
+    'Join a group with an invite code to share the network of its members.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,7 +18,7 @@ export const joinGroup = createAction({
   props: {
     group_invite_link: Property.ShortText({
       displayName: 'Group Invite Link',
-      description: 'The invite link code shared by a group admin or member',
+      description: 'The invite code shared by a group member.',
       required: true,
     }),
   },

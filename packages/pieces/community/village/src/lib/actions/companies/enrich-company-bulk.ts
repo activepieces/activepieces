@@ -17,7 +17,7 @@ export const enrichCompanyBulk = createAction({
   classification: 'READ',
   displayName: 'Enrich Company (Bulk)',
   description:
-    'Get detailed information for up to 10 companies in a single request. Each result contains either company data or an error.',
+    'Look up profiles for up to 10 companies at once. Each result holds the company data or an error.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -27,7 +27,7 @@ export const enrichCompanyBulk = createAction({
   props: {
     identifiers: Property.Array({
       displayName: 'Identifiers',
-      description: 'Up to 10 companies to look up. Each row specifies an identifier type and value.',
+      description: 'Up to 10 companies, one per row.',
       properties: {
         identifierType: Property.StaticDropdown({
           displayName: 'Identifier Type',
@@ -36,12 +36,14 @@ export const enrichCompanyBulk = createAction({
             options: [
               { label: 'Domain', value: 'domain' },
               { label: 'LinkedIn URL', value: 'linkedin_url' },
-              { label: 'URL (auto-detected)', value: 'url' },
+              { label: 'Any URL', value: 'url' },
             ],
           },
         }),
         identifierValue: Property.ShortText({
           displayName: 'Identifier Value',
+          description: 'The domain, LinkedIn URL or link for this row.',
+          placeholder: 'acme.com',
           required: true,
         }),
       },
@@ -62,7 +64,7 @@ export const enrichCompanyBulk = createAction({
     const identifiers = rows.map((row, index) => {
       if (!row.identifierType || !row.identifierValue) {
         throw new Error(
-          `Identifier at index ${index} is missing identifierType or identifierValue`,
+          `Identifier at index ${index} is missing an Identifier Type or Identifier Value`,
         );
       }
       return { [row.identifierType]: row.identifierValue };

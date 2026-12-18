@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth, VILLAGE_API_BASE_URL } from '../../common/auth';
 
@@ -8,49 +8,48 @@ export const searchPeople = createAction({
   classification: 'SEARCH',
   displayName: 'Search People',
   description:
-    'Search for people using natural language queries. Pass your search text in "prompt" (e.g. "engineers at Google"). Supports cursor-based pagination and structured filters.',
+    'Find people with a plain-language prompt, structured filters, or both.',
   audience: 'both',
   aiMetadata: {
     description:
       'Read-only discovery search for people by a natural-language prompt and/or structured filters (at least one required); scope controls whether you search your network, everyone (global), or a caller-supplied candidate list. Use when you do not already have a specific profile URL — for a known person use Enrich Person instead. Cursor-paginated and safe to retry.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'query',
+      display: 'section',
+      label: 'What to Find',
+      icon: 'users',
+      props: ['info', 'prompt', 'filters'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Search Options',
+      icon: 'sliders',
+      props: ['scope', 'limit', 'specific_list_data'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Describe the people with a prompt, filters, or both.',
+      variant: MarkdownVariant.INFO,
+    }),
     prompt: Property.LongText({
       displayName: 'Prompt',
-      description: 'Natural language search query (e.g. "Find CTOs at SaaS companies in San Francisco")',
+      description: 'What you are looking for, in plain words.',
+      placeholder: 'CTOs at SaaS companies in San Francisco',
       required: false,
     }),
     filters: Property.Json({
       displayName: 'Filters',
-      description:
-        'Structured search filters as JSON (alternative or complement to prompt). Either prompt or filters must be provided.',
+      description: 'Filters such as title, company or location, as JSON.',
       required: false,
-    }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of results per page (1-100, default 25)',
-      required: false,
-      defaultValue: 25,
-    }),
-    mode: Property.StaticDropdown({
-      displayName: 'Mode',
-      description:
-        'Search execution mode. "auto" classifies the query. Use "lookup" for direct matches, "simple" for firmographic queries, and "complex" for multi-step queries.',
-      required: false,
-      options: {
-        options: [
-          { label: 'Auto', value: 'auto' },
-          { label: 'Lookup', value: 'lookup' },
-          { label: 'Simple', value: 'simple' },
-          { label: 'Complex', value: 'complex' },
-        ],
-      },
     }),
     scope: Property.StaticDropdown({
       displayName: 'Scope',
-      description:
-        '"network" searches your connections first, "global" searches everyone, "specific_list" restricts to caller-provided identifiers (requires specific_list_data).',
+      description: 'Your network first, everyone, or only a list you supply.',
       required: false,
       options: {
         options: [
@@ -60,21 +59,41 @@ export const searchPeople = createAction({
         ],
       },
     }),
-    cursor: Property.ShortText({
-      displayName: 'Cursor',
-      description: 'Pagination cursor (encoded string from a previous response)',
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'Results per page, up to 100.',
+      required: false,
+      defaultValue: 25,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
+    }),
+    specific_list_data: Property.Json({
+      displayName: 'Specific List Data',
+      description: 'The people to search within when Scope is Specific List.',
       required: false,
     }),
-    network_filters: Property.Json({
-      displayName: 'Network Filters',
-      description: 'Network filtering options as JSON',
+    mode: Property.StaticDropdown({
+      displayName: 'Mode',
+      description:
+        'Auto picks for you. Lookup finds exact matches; Complex handles multi-step queries.',
       required: false,
+      advanced: true,
+      options: {
+        options: [
+          { label: 'Auto', value: 'auto' },
+          { label: 'Lookup', value: 'lookup' },
+          { label: 'Simple', value: 'simple' },
+          { label: 'Complex', value: 'complex' },
+        ],
+      },
     }),
     include_counts: Property.StaticDropdown({
       displayName: 'Include Counts',
-      description:
-        'Inline count scopes to compute on the first page only. Ignored when cursor is provided and adds latency.',
+      description: 'Also return result counts on the first page; slower.',
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Global', value: 'global' },
@@ -83,11 +102,18 @@ export const searchPeople = createAction({
         ],
       },
     }),
-    specific_list_data: Property.Json({
-      displayName: 'Specific List Data',
-      description:
-        'Required when scope="specific_list". Caller-supplied candidate set (1..50,000 entries). Each entry is a bare LinkedIn identifier or { id, score? }.',
+    network_filters: Property.Json({
+      displayName: 'Network Filters',
+      description: 'Network path and relationship filters as JSON.',
       required: false,
+      advanced: true,
+    }),
+    cursor: Property.ShortText({
+      displayName: 'Cursor',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      required: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -103,20 +129,23 @@ export const searchPeople = createAction({
       specific_list_data,
     } = context.propsValue;
 
-    if (!prompt && !filters) {
-      throw new Error('Either prompt or filters must be provided.');
+    const hasPrompt = typeof prompt === 'string' && prompt.trim() !== '';
+    const hasFilters = hasKeys({ value: filters });
+
+    if (!hasPrompt && !hasFilters) {
+      throw new Error('Enter a prompt, filters, or both.');
     }
 
     const body: Record<string, unknown> = {};
-    if (prompt !== undefined) body['prompt'] = prompt;
-    if (filters !== undefined) body['filters'] = filters;
+    if (hasPrompt) body['prompt'] = prompt;
+    if (hasFilters) body['filters'] = filters;
     if (limit !== undefined) body['limit'] = limit;
     if (mode !== undefined) body['mode'] = mode;
     if (scope !== undefined) body['scope'] = scope;
-    if (cursor !== undefined) body['cursor'] = cursor;
-    if (network_filters !== undefined) body['network_filters'] = network_filters;
+    if (cursor) body['cursor'] = cursor;
+    if (hasKeys({ value: network_filters })) body['network_filters'] = network_filters;
     if (include_counts !== undefined) body['include_counts'] = include_counts;
-    if (specific_list_data !== undefined) body['specific_list_data'] = specific_list_data;
+    if (hasKeys({ value: specific_list_data })) body['specific_list_data'] = specific_list_data;
 
     const response = await httpClient.sendRequest({
       method: HttpMethod.POST,
@@ -127,3 +156,7 @@ export const searchPeople = createAction({
     return response.body;
   },
 });
+
+function hasKeys({ value }: { value: unknown }): boolean {
+  return typeof value === 'object' && value !== null && Object.keys(value).length > 0;
+}

@@ -8,22 +8,32 @@ export const upsertTeam = createAction({
   classification: 'WRITE',
   displayName: 'Create or Update Team',
   description:
-    'Create or update a team. The team ID is derived from the team name; repeated calls with the same name update the same team (requires admin permissions on update).',
+    'Create a team, or update the team that has the same name.',
   audience: 'both',
   aiMetadata: {
     description:
       'Create a team, or update an existing one when a team with the same name already exists since the team ID is derived from the name. Idempotent by stable name: repeating the same name and fields converges to one team rather than creating duplicates (updating requires admin permission on that team).',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'team',
+      display: 'section',
+      label: 'Team',
+      icon: 'users',
+      props: ['name', 'logo'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Team name (max 100 characters)',
+      description: 'Up to 100 characters. An existing team with this name is updated.',
       required: true,
     }),
     logo: Property.ShortText({
       displayName: 'Logo',
-      description: 'URL to the team logo image',
+      description: 'Link to the logo image.',
+      placeholder: 'https://acme.com/logo.png',
       required: false,
     }),
   },
@@ -31,7 +41,7 @@ export const upsertTeam = createAction({
     const { name, logo } = context.propsValue;
 
     const body: Record<string, unknown> = { name };
-    if (logo !== undefined) body['logo'] = logo;
+    if (logo) body['logo'] = logo;
 
     const response = await httpClient.sendRequest({
       method: HttpMethod.POST,

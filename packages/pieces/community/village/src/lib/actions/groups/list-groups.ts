@@ -8,7 +8,7 @@ export const listGroups = createAction({
   classification: 'SEARCH',
   displayName: 'List Groups',
   description:
-    'Get all groups (communities) you are a member of. Groups allow members to share network access with each other, expanding everyone\'s reach.',
+    'List the groups you belong to.',
   audience: 'both',
   aiMetadata: {
     description:
