@@ -57,7 +57,7 @@ export const netsuite = createPiece({
   minimumSupportedRelease: '0.88.2',
   categories: [PieceCategory.ACCOUNTING],
   auth: netsuiteAuth,
-  authors: ['geekyme', 'danielpoonwj'],
+  authors: ['geekyme', 'danielpoonwj', 'Talaljaber'],
   actions: [
     getVendor,
     getCustomer,
