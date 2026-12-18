@@ -17,7 +17,7 @@ export const enrichPersonEmailBulk = createAction({
   classification: 'READ',
   displayName: 'Enrich Person Email (Bulk)',
   description:
-    'Find email addresses for up to 10 people in a single request. Returns email addresses where found, with error messages for failed lookups.',
+    'Find email addresses for up to 10 people in one request.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -27,7 +27,7 @@ export const enrichPersonEmailBulk = createAction({
   props: {
     identifiers: Property.Array({
       displayName: 'Identifiers',
-      description: 'Up to 10 people to look up emails for. Each row is one person.',
+      description: 'Up to 10 people, one per row.',
       required: true,
       defaultValue: [],
       properties: {
@@ -37,14 +37,14 @@ export const enrichPersonEmailBulk = createAction({
           options: {
             options: [
               { label: 'LinkedIn URL', value: IDENTIFIER_TYPE_LINKEDIN },
-              { label: 'URL (auto-detected)', value: IDENTIFIER_TYPE_URL },
+              { label: 'Any URL', value: IDENTIFIER_TYPE_URL },
             ],
           },
         }),
         identifierValue: Property.ShortText({
           displayName: 'Identifier Value',
-          description:
-            'For LinkedIn URL: a LinkedIn person URL. For URL: any URL to auto-detect.',
+          description: 'The LinkedIn URL or link for this row.',
+          placeholder: 'https://www.linkedin.com/in/janedoe',
           required: true,
         }),
       },
@@ -65,7 +65,7 @@ export const enrichPersonEmailBulk = createAction({
       identifiers: rows.map((row, index) => {
         if (!row?.identifierType || !row?.identifierValue) {
           throw new Error(
-            `Identifier at index ${index} is missing identifierType or identifierValue.`,
+            `Identifier at index ${index} is missing an Identifier Type or Identifier Value.`,
           );
         }
         return { [row.identifierType]: row.identifierValue };

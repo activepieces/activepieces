@@ -8,7 +8,7 @@ export const sortPeople = createAction({
   classification: 'READ',
   displayName: 'Sort People',
   description:
-    'Rank a list of LinkedIn profile URLs by how well-connected you are to them. Returns each person sorted by connection strength (highest first), with score (0-100) and score_label.',
+    'Rank LinkedIn profiles by how strongly you are connected to each.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,8 +18,7 @@ export const sortPeople = createAction({
   props: {
     people: Property.Array({
       displayName: 'People',
-      description:
-        'Array of LinkedIn person profile URLs (e.g. https://linkedin.com/in/johndoe). At least one is required.',
+      description: 'LinkedIn profile URLs to rank, highest connection first.',
       required: true,
       defaultValue: [],
     }),

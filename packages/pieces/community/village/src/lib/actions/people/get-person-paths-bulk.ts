@@ -10,7 +10,7 @@ export const getPersonPathsBulk = createAction({
   classification: 'READ',
   displayName: 'Get Person Paths (Bulk)',
   description:
-    'Find introduction paths to multiple people in a single request. Provide up to 100 LinkedIn IDs (the slug after linkedin.com/in/) and get connection paths for each.',
+    'Find introduction paths to up to 100 people in one request.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,8 +20,7 @@ export const getPersonPathsBulk = createAction({
   props: {
     linkedin_ids: Property.Array({
       displayName: 'LinkedIn IDs',
-      description:
-        'LinkedIn identifiers (e.g. "johndoe" from linkedin.com/in/johndoe). Max 100 per request.',
+      description: 'LinkedIn handles, the part after linkedin.com/in/, up to 100.',
       required: true,
       defaultValue: [],
     }),
@@ -40,7 +39,7 @@ export const getPersonPathsBulk = createAction({
       method: HttpMethod.POST,
       url: `${VILLAGE_API_BASE_URL}/v2/people/paths/bulk`,
       headers: { Authorization: `Bearer ${context.auth.secret_text}` },
-      body: { linkedin_ids },
+      body: { linkedin_ids: linkedin_ids.map(String) },
     });
     return response.body;
   },
