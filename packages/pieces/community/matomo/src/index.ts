@@ -12,12 +12,10 @@ export const matomo = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/matomo.png',
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
-  authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud"],
+  authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud","Talaljaber"],
   actions: [
     addAnnotationAction,
     matomoCustomApiCall,
   ],
   triggers: [],
 });
-
-// Matomo API Docs: https://developer.matomo.org/api-reference/reporting-api
