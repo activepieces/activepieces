@@ -362,8 +362,7 @@ function HeaderIconButton({
   );
 }
 
-const BRAND_BUTTON =
-  'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
+const BRAND_BUTTON = 'px-1.5 pr-18 font-medium';
 
 const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width': string;

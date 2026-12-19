@@ -205,6 +205,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
         <div
           className={cn(
             sidebarStyles.expand,
+            'group-data-[collapsible=icon]:hidden',
             showSubItems
               ? 'visible grid-rows-[1fr] opacity-100'
               : 'invisible grid-rows-[0fr] opacity-0',
