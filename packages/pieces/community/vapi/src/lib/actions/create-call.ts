@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { Vapi } from '@vapi-ai/server-sdk';
 import { vapiAuth } from '../auth';
 import { createVapiClient } from '../common/client';
+import { toJsonObject } from '../common/json-object';
 
 export const createCall = createAction({
   auth: vapiAuth,
@@ -11,35 +12,53 @@ export const createCall = createAction({
   description: 'Create an outbound phone call using a Vapi assistant.',
   audience: 'both',
   aiMetadata: { description: 'Place an outbound phone call through Vapi, having the specified AI voice assistant call a customer number. Use to initiate a live voice conversation; requires the assistant ID, a Vapi-registered phone number ID, and the destination number in E.164 format, with optional per-call assistant overrides. Not idempotent: each call places a new phone call.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'from',
+      display: 'section',
+      label: 'Call From',
+      icon: 'send',
+      props: ['assistantId', 'phoneNumberId'],
+    },
+    {
+      key: 'to',
+      display: 'section',
+      label: 'Call To',
+      icon: 'user',
+      props: ['customerNumber'],
+    },
+  ],
   props: {
     assistantId: Property.ShortText({
       displayName: 'Assistant ID',
-      description:
-        'The ID of the Vapi assistant that will handle the call. Get this from your Vapi Dashboard.',
+      description: 'Find it on the Assistants page of your Vapi dashboard.',
+      placeholder: '5b0a4a08-133c-4146-9315-0984f8c6be80',
       required: true,
     }),
     phoneNumberId: Property.ShortText({
       displayName: 'Phone Number ID',
-      description:
-        'The ID of the phone number to make the call from. Must be a number registered in your Vapi account.',
+      description: 'The Vapi number the call comes from, on the Phone Numbers page.',
+      placeholder: '9e4b2c1a-7f3d-4e8b-a2c6-1d5f0b3e7a94',
       required: true,
     }),
     customerNumber: Property.ShortText({
       displayName: 'Customer Phone Number',
-      description:
-        'The phone number to call, in E.164 format (e.g. +14155551234).',
+      description: 'The number to call, in E.164 format.',
+      placeholder: '+14155551234',
       required: true,
     }),
     name: Property.ShortText({
       displayName: 'Call Name',
-      description: 'An optional name for this call for identification.',
+      description: 'A label to find this call later in your Vapi dashboard.',
+      placeholder: 'Follow-up with Jane Doe',
       required: false,
+      advanced: true,
     }),
     assistantOverrides: Property.Json({
       displayName: 'Assistant Overrides',
-      description:
-        'Optional JSON object with assistant configuration overrides for this call (e.g. first message, model settings).',
+      description: 'Assistant settings to change for this call only, as JSON.',
       required: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -54,8 +73,9 @@ export const createCall = createAction({
     };
 
     if (name) request.name = name;
-    if (assistantOverrides) {
-      request.assistantOverrides = assistantOverrides as Vapi.AssistantOverrides;
+    const overrides = toJsonObject(assistantOverrides);
+    if (overrides) {
+      request.assistantOverrides = overrides as Vapi.AssistantOverrides;
     }
 
     const call = await client.calls.create(request);
