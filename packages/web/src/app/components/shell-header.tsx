@@ -1,7 +1,7 @@
 import { isNil } from '@activepieces/core-utils';
 import { ApFlagId, ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { BookOpen, Lock, Megaphone } from 'lucide-react';
+import { BookOpen, Lock } from 'lucide-react';
 import { ReactNode, Suspense, memo, useEffect, useRef, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -80,14 +80,7 @@ export const ShellHeader = memo(function ShellHeader({
       <ShellBreadcrumb handle={handle} />
       <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
         {showCommunity && (
-          <>
-            <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
-            <HeaderLink
-              href={CHANGELOG_URL}
-              icon={<Megaphone />}
-              label={t("What's new")}
-            />
-          </>
+          <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
         )}
         {chatOn && handle.chat !== 'full' && <AskAiButton />}
       </div>
@@ -421,7 +414,6 @@ function useTabTitleMark(waiting: boolean) {
 }
 
 const DOCS_URL = 'https://activepieces.com/docs';
-const CHANGELOG_URL = 'https://github.com/activepieces/activepieces/releases';
 const TOOLTIP_DELAY_MS = 400;
 const TAB_MARK = '● ';
 const GLOWED_KEY = 'chat:waiting-glowed';

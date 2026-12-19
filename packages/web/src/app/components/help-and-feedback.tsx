@@ -22,36 +22,34 @@ export const HelpAndFeedback = () => {
   const items = (
     <>
       {showDocs && (
-        <>
-          <DropdownMenuItem asChild>
-            <Link
-              to="https://activepieces.com/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex justify-between w-full"
-            >
-              <div className="flex items-center gap-2">
-                <BookOpen className="size-4" />
-                <span>{t('Documentation')}</span>
-              </div>
-            </Link>
-          </DropdownMenuItem>
-
-          <DropdownMenuItem asChild>
-            <Link
-              to="https://github.com/activepieces/activepieces/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex justify-between w-full"
-            >
-              <div className="flex items-center gap-2">
-                <History className="size-4" />
-                <span>{t('Changelog')}</span>
-              </div>
-            </Link>
-          </DropdownMenuItem>
-        </>
+        <DropdownMenuItem asChild>
+          <Link
+            to="https://activepieces.com/docs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex justify-between w-full"
+          >
+            <div className="flex items-center gap-2">
+              <BookOpen className="size-4" />
+              <span>{t('Documentation')}</span>
+            </div>
+          </Link>
+        </DropdownMenuItem>
       )}
+
+      <DropdownMenuItem asChild>
+        <Link
+          to="https://github.com/activepieces/activepieces/releases"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex justify-between w-full"
+        >
+          <div className="flex items-center gap-2">
+            <History className="size-4" />
+            <span>{t('Changelog')}</span>
+          </div>
+        </Link>
+      </DropdownMenuItem>
 
       {showCommunity && (
         <>
