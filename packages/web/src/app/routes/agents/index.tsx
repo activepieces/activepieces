@@ -49,6 +49,7 @@ import { blankAgentUtils } from '@/features/agents/lib/blank-agent';
 import { NewBlankAgentButton } from '@/features/agents/new-blank-agent-button';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
+import { useDockShown } from '@/features/workspace/lib/use-dock-shown';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { CHAT_ROUTE } from '@/lib/route-utils';
 import { cn } from '@/lib/utils';
@@ -113,6 +114,7 @@ const AgentsPage = () => {
 const AgentsPageContent = () => {
   const [search, setSearch] = useState('');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const dockOpen = useDockShown();
   const [sort, setSort] = useState<AgentListSort>(AgentListSort.UPDATED);
   const [prompt, setPrompt] = useState('');
   const [viewProjectId, setViewProjectId] = useState<string>(ALL_PROJECTS);
@@ -372,7 +374,7 @@ const AgentsPageContent = () => {
       }) && (
         <section
           className={cn(
-            'flex w-full flex-col gap-5 px-12 pb-12 pt-11',
+            '@container/agents flex w-full flex-col gap-5 px-12 pb-12 pt-11',
             !chatEnabled && 'pt-8',
           )}
         >
@@ -479,7 +481,7 @@ const AgentsPageContent = () => {
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className={agentGridClass(dockOpen)}>
               {[0, 1, 2].map((index) => (
                 <Skeleton key={index} className="h-[151px] rounded-xl" />
               ))}
@@ -504,7 +506,7 @@ const AgentsPageContent = () => {
               onOpen={openAgent}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+            <div className={agentGridClass(dockOpen)}>
               {agents.map((agent: AgentSummary) => (
                 <AgentCard
                   key={agent.id}
@@ -565,5 +567,14 @@ type TemplateStarter = {
   dot: string;
   prompt: string;
 };
+
+function agentGridClass(dockOpen: boolean): string {
+  return cn(
+    'grid grid-cols-1 gap-6',
+    dockOpen
+      ? '@min-[40rem]/agents:grid-cols-2 @min-[62.5rem]/agents:grid-cols-3'
+      : 'md:grid-cols-2 xl:grid-cols-3',
+  );
+}
 
 export { AgentsPage };

@@ -6,7 +6,7 @@ import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 
 import { MOTION, chatLayoutUtils } from './chat-layout';
-import { useChatPanel } from './chat-panel-open';
+import { chatPanelUtils, useChatPanel } from './chat-panel-open';
 import { layoutMove } from './layout-move';
 import { useChatOn } from './use-chat-on';
 import { windowSizeHooks } from './window-size-hooks';
@@ -14,6 +14,7 @@ import { windowSizeHooks } from './window-size-hooks';
 const PREFERENCE_KEY = 'primary-rail-collapsed';
 const SLIDE_SLACK_MS = 50;
 const FOLDED_FOR_CHAT_KEY = 'primary-rail-folded-for-chat';
+const OPEN_WITH_CHAT_KEY = 'primary-rail-open-with-chat';
 
 const AGENT_ROUTES = [
   routesThatRequireProjectId.singleAgent,
@@ -31,7 +32,7 @@ function readFlag({ area, key }: { area: 'local' | 'session'; key: string }) {
 
 function readFoldedForChat(): boolean {
   const chat = useChatPanel.getState();
-  if (!chat.open) return false;
+  if (!chat.open || readOpenWithChat()) return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
   return saved === null
     ? desktop() && chatLayoutUtils.isDocked(chat)
@@ -61,6 +62,17 @@ function update(patch: Partial<RailState>) {
     key: FOLDED_FOR_CHAT_KEY,
     value: String(state.foldedForChat),
   });
+}
+
+function readOpenWithChat(): boolean {
+  const key = chatPanelUtils.userKey(OPEN_WITH_CHAT_KEY);
+  return key !== null && readFlag({ area: 'session', key });
+}
+
+function writeOpenWithChat(value: boolean): void {
+  const key = chatPanelUtils.userKey(OPEN_WITH_CHAT_KEY);
+  if (key === null) return;
+  safeStorage.write({ area: 'session', key, value: String(value) });
 }
 
 function railIsOpen({
@@ -98,18 +110,28 @@ export function useRailOpenState() {
     (next: boolean) => {
       layoutMove.run({
         waitForRoute: false,
-        update: () =>
+        update: () => {
+          writeOpenWithChat(
+            next &&
+              (chatLayoutUtils.isDocked(useChatPanel.getState()) ||
+                readOpenWithChat()),
+          );
           update({
             preference: !next,
             foldedForChat: false,
             openedOn: pathname,
-          }),
+          });
+        },
       });
     },
     [pathname],
   );
 
   return { open, onOpenChange };
+}
+
+function railOpenWithDock(railOpen: boolean): boolean {
+  return railOpen && readOpenWithChat();
 }
 
 function railOpenNow(): boolean {
@@ -121,8 +143,12 @@ function railOpenNow(): boolean {
   });
 }
 
+function foldsForDock(): boolean {
+  return desktop() && railOpenNow() && !readOpenWithChat();
+}
+
 function foldForDock() {
-  if (desktop() && railOpenNow()) {
+  if (foldsForDock()) {
     update({ foldedForChat: true });
   }
 }
@@ -141,7 +167,7 @@ function slideRail() {
 }
 
 useChatPanel.subscribe((chat, prev) => {
-  if (chat.dockPreview && !prev.dockPreview && desktop() && railOpenNow()) {
+  if (chat.dockPreview && !prev.dockPreview && foldsForDock()) {
     foldedForPreview = true;
     slideRail();
     update({ foldedForChat: true });
@@ -191,4 +217,9 @@ type RailState = {
   openedOn: string | null;
 };
 
-export const railUtils = { railIsOpen, store: useRail };
+export const railUtils = {
+  railIsOpen,
+  railOpenWithDock,
+  keptOpenWithChat: readOpenWithChat,
+  store: useRail,
+};
