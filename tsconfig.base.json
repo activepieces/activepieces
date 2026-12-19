@@ -2221,6 +2221,9 @@
       ],
       "@activepieces/piece-connectuc": [
         "packages/pieces/community/connectuc/src/index.ts"
+      ],
+      "@activepieces/piece-lcrs": [
+        "packages/pieces/community/lcrs/src/index.ts"
       ]
     },
     "resolveJsonModule": true
