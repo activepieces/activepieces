@@ -866,7 +866,6 @@
   "Working": "Working",
   "Chat actions": "Chat actions",
   "Couldn't load older chats.": "Couldn't load older chats.",
-  "Chat is waiting for your answer": "Chat is waiting for your answer",
   "Chat": "Chat",
   "Switch chat": "Switch chat",
   "Stop following": "Stop following",
@@ -4722,5 +4721,13 @@
   "<b>{name}</b> refreshed": "<b>{name}</b> refreshed",
   "<b>{name}</b> cleared": "<b>{name}</b> cleared",
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
-  "<b>{name}</b> reset": "<b>{name}</b> reset"
+  "<b>{name}</b> reset": "<b>{name}</b> reset",
+  "Ask AI": "Ask AI",
+  "Open chat": "Open chat",
+  "Ask AI, your chat is waiting for you": "Ask AI, your chat is waiting for you",
+  "<chat>{title}</chat> is waiting for you": "<chat>{title}</chat> is waiting for you",
+  "Location": "Location",
+  "Your chat is waiting for you": "Your chat is waiting for you",
+  "Documentation": "Documentation",
+  "Need Help?": "Need Help?"
 }

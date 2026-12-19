@@ -131,9 +131,9 @@ const CanvasControls = ({
   return (
     <div
       id="canvas-controls"
-      className="z-50 absolute bottom-2 left-0 grid grid-cols-[minmax(max-content,1fr)_auto_minmax(0,1fr)] items-center w-full pointer-events-none "
+      className="z-50 absolute bottom-2 left-0 flex items-center  w-full pointer-events-none "
     >
-      <div className="flex w-fit ml-(--notch-clearance,0.5rem) items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
+      <div className=" absolute flex ml-2 items-center justify-center p-1.5 pointer-events-auto rounded-xl bg-gray-1 border border-gray-6">
         <CanvasControlButton
           tooltip={t('Minimap' + (isMac() ? ' (⌘ + M)' : ' (Ctrl + M)'))}
           icon={Map}
@@ -141,7 +141,9 @@ const CanvasControls = ({
           onClick={() => setShowMinimap(!showMinimap)}
         />
       </div>
-      <div className="col-start-2 bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
+      <div className="grow"></div>
+
+      <div className="bg-gray-1 gap-2 flex items-center shadow-2xl justify-center border border-gray-6 p-1.5 rounded-xl pointer-events-auto">
         <CanvasControlButton
           tooltip={t('Zoom in')}
           icon={Plus}
@@ -193,6 +195,7 @@ const CanvasControls = ({
           />
         )}
       </div>
+      <div className="grow"></div>
     </div>
   );
 };

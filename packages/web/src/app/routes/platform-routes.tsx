@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import React, { Suspense, useMemo } from 'react';
 import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 
@@ -117,6 +118,29 @@ const AI_TAB_PATHS = {
   usage: 'usage',
 };
 const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
+const PLATFORM_CRUMBS: [string, () => string][] = [
+  ['/platform/projects', () => t('Projects')],
+  ['/platform/users', () => t('Users')],
+  ['/platform/connections', () => t('Connections')],
+  ['/platform/analytics', () => t('Analytics')],
+  ['/platform/pieces', () => t('Pieces')],
+  ['/platform/templates', () => t('Templates')],
+  ['/platform/ai', () => t('AI Center')],
+  ['/platform/sso', () => t('Authentication')],
+  ['/platform/secret-managers', () => t('Secret Managers')],
+  ['/platform/audit-log/streaming', () => t('Event Streaming')],
+  ['/platform/audit-log', () => t('Audit Logs')],
+  ['/platform/api-keys', () => t('API Keys')],
+  ['/platform/embedding', () => t('Embedding')],
+  ['/platform/mcp', () => t('MCP Server')],
+  ['/platform/workers', () => t('Workers')],
+  ['/platform/health', () => t('Health')],
+  ['/platform/triggers', () => t('Triggers')],
+  ['/platform/general', () => t('General')],
+  ['/platform/billing', () => t('Billing & subscription')],
+  ['/platform/usage', () => t('Usage')],
+  ['/platform/configurations', () => t('Configurations')],
+];
 
 export const platformRoutes = [
   {
@@ -677,7 +701,16 @@ export const platformRoutes = [
     '/platform/infrastructure/*',
     '/impact',
   ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
-].map((route) => ({ ...route, handle: shellHandles.platform }));
+].map((route) => ({
+  ...route,
+  handle: {
+    ...shellHandles.platform,
+    crumb: PLATFORM_CRUMBS.find(
+      ([prefix]) =>
+        route.path === prefix || route.path.startsWith(`${prefix}/`),
+    )?.[1],
+  },
+}));
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   const page = useAdminPage();

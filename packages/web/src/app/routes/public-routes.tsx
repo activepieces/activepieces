@@ -1,3 +1,4 @@
+import { t } from 'i18next';
 import React, { Suspense } from 'react';
 
 import { PageTitle } from '@/app/components/page-title';
@@ -99,7 +100,7 @@ export const publicRoutes = [
 export const templateRoutes = [
   {
     path: '/templates',
-    handle: shellHandles.publicProject,
+    handle: { ...shellHandles.publicProject, crumb: () => t('Explore') },
     element: (
       <PageTitle title="Templates">
         <SuspenseWrapper>

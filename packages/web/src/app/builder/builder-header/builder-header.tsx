@@ -39,6 +39,7 @@ import { flowHooks } from '@/features/flows';
 import { FlowCreatedByBadge } from '@/features/flows/components/flow-created-by-badge';
 import { foldersHooks } from '@/features/folders';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
+import { useShellShowsProject } from '@/features/workspace/lib/use-shell-shows-project';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -93,6 +94,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
   });
 
   const { embedState } = useEmbedding();
+  const shellShowsProject = useShellShowsProject();
   const { project } = projectCollectionUtils.useCurrentProject();
 
   const { data: folderData } = foldersHooks.useFolder(
@@ -120,7 +122,7 @@ export const BuilderHeader = ({ isFlowLocked }: { isFlowLocked: boolean }) => {
     <div className="flex min-w-0 items-center gap-2 px-4">
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap">
-          {!embedState.disableNavigationInBuilder && (
+          {!embedState.disableNavigationInBuilder && !shellShowsProject && (
             <>
               <BreadcrumbItem className="min-w-0 @max-xl:hidden">
                 <BreadcrumbLink
