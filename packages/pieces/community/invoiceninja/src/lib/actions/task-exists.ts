@@ -13,14 +13,15 @@ export const existsTask = createAction({
   outputSchema: invoiceNinjaOutputSchemas.taskExists,
   props: {
     number: Property.ShortText({
-      displayName: 'Task or Ticket Number',
-      description: 'The task or ticket number to check.',
+      displayName: 'Task Number',
+      description: 'Active and archived tasks are checked.',
+      placeholder: 'T-1042',
       required: true,
     }),
   },
   async run({ auth, propsValue }) {
     const number = invoiceNinjaClient.optionalText(propsValue.number);
-    if (number === undefined) throw new Error('Task or Ticket Number is required.');
+    if (number === undefined) throw new Error('Task Number is required.');
     const result = await invoiceNinjaClient.listPage({
       auth: auth.props,
       entity: 'tasks',

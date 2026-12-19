@@ -15,12 +15,13 @@ export const actionRecurringInvoice = createAction({
   props: {
     recurring_id: Property.ShortText({
       displayName: 'Recurring Invoice ID',
-      description: 'The ID of the recurring invoice in Invoice Ninja.',
+      description: "Find it in the recurring invoice's URL in Invoice Ninja.",
       required: true,
+      placeholder: 'VolejRejNm',
     }),
     actionRecurring: Property.StaticDropdown({
-      displayName: 'Action to perform',
-      description: 'Choose one.',
+      displayName: 'Action',
+      description: 'Delete moves it to the trash; Restore brings it back.',
       defaultValue: 'start',
       required: true,
       options: {

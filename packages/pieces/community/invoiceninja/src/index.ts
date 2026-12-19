@@ -100,6 +100,12 @@ export const invoiceninja = createPiece({
     createCustomApiCallAction({
       auth: invoiceninjaAuth,
       baseUrl: (auth) => (auth ? invoiceNinjaClient.apiBaseUrl(auth.props.base_url) : ''),
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Base URL plus /api/v1.',
+          placeholder: '/invoices',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         const baseUrl = invoiceNinjaClient.apiBaseUrl(auth.props.base_url);
         const urlProp = propsValue['url'];
