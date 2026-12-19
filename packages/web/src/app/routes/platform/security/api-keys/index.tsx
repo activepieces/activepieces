@@ -1,21 +1,12 @@
 import { ApiKeyResponseWithoutValue } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Key, MoreHorizontal, Trash } from 'lucide-react';
+import { Key, MoreHorizontal, Plus, Trash } from 'lucide-react';
 
-import {
-  AdminEmpty,
-  AdminPage,
-  AdminPageHeader,
-  SettingsPanel,
-  SettingsRow,
-  adminPageResources,
-  adminSurface,
-} from '@/app/components/admin';
+import { AdminEmpty, adminSurface } from '@/app/components/admin';
+import { SettingsPage, SettingsPageHeader } from '@/app/components/settings';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';
-import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
-import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -42,24 +33,25 @@ const ApiKeysPage = () => {
   const showLoading = isLoading && !isSample;
 
   return (
-    <AdminPage width="content">
-      <AdminPageHeader
-        title={t('API Keys')}
+    <SettingsPage width="form">
+      <SettingsPageHeader
+        title={t('API keys')}
         description={t('Manage API keys to access Activepieces APIs.')}
-        resources={adminPageResources.apiKeys}
-      >
-        <NewApiKeyDialog onCreate={() => refetch()}>
-          <AnimatedIconButton
-            icon={PlusIcon}
-            iconSize={16}
-            {...adminControl(AdminControl.API_KEYS_API_KEY_OPEN)}
-          >
-            {t('New API Key')}
-          </AnimatedIconButton>
-        </NewApiKeyDialog>
-      </AdminPageHeader>
+        actions={
+          <NewApiKeyDialog onCreate={() => refetch()}>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg px-3"
+              {...adminControl(AdminControl.API_KEYS_API_KEY_OPEN)}
+            >
+              <Plus className="size-4" />
+              {t('New API key')}
+            </Button>
+          </NewApiKeyDialog>
+        }
+      />
 
-      {showLoading && <SkeletonList numberOfItems={3} className="h-18" />}
+      {showLoading && <SkeletonList numberOfItems={3} className="h-15" />}
 
       {isLoadingError && (
         <DataFetchErrorState
@@ -78,37 +70,38 @@ const ApiKeysPage = () => {
       )}
 
       {!showLoading && keys.length > 0 && (
-        <SettingsPanel flush>
+        <div className="flex flex-col overflow-hidden rounded-[10px] border border-gray-6 bg-panel [&>*+*]:border-t [&>*+*]:border-gray-5">
           {keys.map((apiKey) => (
-            <SettingsRow
+            <div
               key={apiKey.id}
-              icon={<Key />}
-              title={apiKey.displayName}
-              description={
-                <span className="text-xs">
-                  <span className="font-mono">
-                    sk-...{apiKey.truncatedValue}
-                  </span>
+              className="group/row flex h-15 items-center gap-3 px-4 hover:bg-gray-3"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-gray-6 bg-panel text-gray-11">
+                <Key className="size-4" />
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm leading-5 font-medium text-gray-12">
+                  {apiKey.displayName}
+                </span>
+                <span className="truncate text-[13px] leading-[18px] text-gray-11">
+                  sk-…{apiKey.truncatedValue}
                   {' · '}
                   {t('Created')}{' '}
                   {formatUtils.formatDateToAgo(new Date(apiKey.created))}
-                  {apiKey.lastUsedAt ? (
-                    <>
-                      {' '}
-                      · {t('Last used')}{' '}
-                      {formatUtils.formatDateToAgo(new Date(apiKey.lastUsedAt))}
-                    </>
-                  ) : (
-                    <> · {t('Never used')}</>
-                  )}
+                  {' · '}
+                  {apiKey.lastUsedAt
+                    ? `${t('Last used')} ${formatUtils.formatDateToAgo(
+                        new Date(apiKey.lastUsedAt)
+                      )}`
+                    : t('Never used')}
                 </span>
-              }
-            >
+              </div>
               <DropdownMenu modal={true}>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="size-7 text-gray-9 group-hover/row:text-gray-12"
                     aria-label={t('Actions')}
                   >
                     <MoreHorizontal className="size-4" />
@@ -119,7 +112,7 @@ const ApiKeysPage = () => {
                     errorTitle={t("Couldn't revoke API key")}
                     title={t('Revoke API Key')}
                     message={t(
-                      'Revoking this API key will immediately break any integrations using it. This action cannot be undone.',
+                      'Revoking this API key will immediately break any integrations using it. This action cannot be undone.'
                     )}
                     entityName={apiKey.displayName}
                     buttonText={t('Revoke')}
@@ -136,7 +129,7 @@ const ApiKeysPage = () => {
                       variant="destructive"
                       onSelect={(e) => e.preventDefault()}
                       {...adminControl(
-                        AdminControl.API_KEYS_API_KEY_REVOKE_OPEN,
+                        AdminControl.API_KEYS_API_KEY_REVOKE_OPEN
                       )}
                     >
                       <Trash className="size-4" />
@@ -145,11 +138,11 @@ const ApiKeysPage = () => {
                   </ConfirmationDeleteDialog>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </SettingsRow>
+            </div>
           ))}
-        </SettingsPanel>
+        </div>
       )}
-    </AdminPage>
+    </SettingsPage>
   );
 };
 

@@ -1,18 +1,15 @@
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
+  ArrowLeft,
   ChevronsUpDown,
+  PanelLeft,
   PanelLeftClose,
-  PanelLeftOpen,
   Search,
 } from 'lucide-react';
-import React, { ComponentType, useRef } from 'react';
+import React, { ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 
-import {
-  ChevronLeftIcon,
-  ChevronLeftIconHandle,
-} from '@/components/icons/chevron-left';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,7 +21,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
-  SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
 import {
@@ -33,10 +29,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import {
-  EnterprisePlanIndicator,
-  SidebarUsageLimits,
-} from '@/features/billing';
+import { SidebarUsageLimits } from '@/features/billing';
 import { InviteRewardCard } from '@/features/members';
 import { PlatformSwitcher } from '@/features/projects';
 import { useRailOpenState } from '@/features/workspace/lib/rail-collapsed';
@@ -73,7 +66,7 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
       keyboardShortcut
       shortcutIgnoresEditable
       className="contents"
-      style={SIDEBAR_STYLE}
+      style={isPlatform ? SETTINGS_SIDEBAR_STYLE : SIDEBAR_STYLE}
     >
       <TooltipProvider delayDuration={300}>
         <MobileSidebarBar />
@@ -83,12 +76,17 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
             className={cn(
               sidebarStyles.scrollArea,
               'group-data-[collapsible=icon]:overflow-y-auto',
-              isPlatform && sidebarStyles.fadeBottom,
+              isPlatform && sidebarStyles.fadeBottom
             )}
           >
             {mode === 'app' ? <AppNav /> : <PlatformNav />}
           </SidebarContent>
-          <SidebarFooter className="gap-1 overflow-hidden">
+          <SidebarFooter
+            className={cn(
+              'gap-1 overflow-hidden',
+              isPlatform && 'gap-2 border-t border-gray-5 pt-2'
+            )}
+          >
             {mode === 'app' ? <AppFooterExtras /> : <PlatformFooterExtras />}
             <SidebarUser />
           </SidebarFooter>
@@ -214,50 +212,102 @@ function AppHeader() {
 function PlatformHeader() {
   const chatOn = useChatEnabled();
   const { checkAccess } = useAuthorization();
-  const { toggleSidebar } = useSidebar();
-  const chevronRef = useRef<ChevronLeftIconHandle>(null);
+  const { toggleSidebar, state, isMobile, setOpenMobile } = useSidebar();
+  const collapsed = state === 'collapsed' && !isMobile;
+  const branding = flagsHooks.useWebsiteBranding();
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
+  const { setOpen: setSearchOpen } = useGlobalSearch();
   const defaultRoute = determineDefaultRoute({
     checkAccess,
     chatEnabled: chatOn,
   });
+  const openSearch = () => {
+    if (isMobile) setOpenMobile(false);
+    setSearchOpen(true);
+  };
+
+  const switcher = (
+    <button
+      type="button"
+      className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1.5 pl-2 text-left text-sm font-semibold text-gray-12 outline-none hover:bg-gray-3 focus-visible:ring-2 focus-visible:ring-accent-9/30"
+    >
+      <img
+        src={branding.logos.logoIconUrl}
+        alt=""
+        className="size-5 max-w-none shrink-0 rounded-[5px]"
+        draggable={false}
+      />
+      <span className="min-w-0 flex-1 truncate">
+        {platform?.name ?? branding.websiteName}
+      </span>
+      <ChevronsUpDown className="size-3.5 shrink-0 text-gray-9" />
+    </button>
+  );
 
   return (
-    <SidebarHeader>
-      <SidebarMenu>
-        <SidebarMenuItem className="flex items-center gap-1">
+    <SidebarHeader className="gap-0 p-0">
+      <div className="flex h-13 items-center gap-0.5 px-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label={collapsed ? t('Open sidebar') : t('Close sidebar')}
+              aria-expanded={!collapsed}
+              onClick={toggleSidebar}
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-11 outline-none hover:bg-gray-3 hover:text-gray-12 focus-visible:ring-2 focus-visible:ring-accent-9/30"
+            >
+              <PanelLeft className="size-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            {collapsed ? t('Open sidebar') : t('Close sidebar')}
+          </TooltipContent>
+        </Tooltip>
+        {!collapsed &&
+          (edition === ApEdition.CLOUD ? (
+            <PlatformSwitcher>{switcher}</PlatformSwitcher>
+          ) : (
+            switcher
+          ))}
+      </div>
+      <SidebarMenu className="px-2">
+        <SidebarMenuItem>
+          {collapsed ? (
+            <SidebarMenuButton
+              tooltip={t('Search')}
+              aria-label={t('Search')}
+              className="text-gray-11"
+              onClick={openSearch}
+            >
+              <Search />
+            </SidebarMenuButton>
+          ) : (
+            <button
+              type="button"
+              onClick={openSearch}
+              className="flex h-8 w-full items-center gap-2 rounded-lg border border-gray-6 bg-panel pr-1.5 pl-2 text-sm text-gray-9 outline-none hover:border-gray-7 focus-visible:ring-2 focus-visible:ring-accent-9/30"
+            >
+              <Search className="size-4 shrink-0" />
+              <span className="flex-1 text-left">{t('Search')}</span>
+              <kbd className="flex h-5 items-center rounded-[5px] border border-gray-6 px-1 font-sans text-[11px] leading-none text-gray-9">
+                ⌘K
+              </kbd>
+            </button>
+          )}
+        </SidebarMenuItem>
+        <SidebarMenuItem className="pt-3">
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
-            className="min-w-0 flex-1"
+            className="h-8 gap-2 rounded-lg px-2 text-gray-11 hover:bg-gray-3 hover:text-gray-12"
           >
-            <Link
-              to={defaultRoute}
-              onMouseEnter={() => chevronRef.current?.startAnimation()}
-              onMouseLeave={() => chevronRef.current?.stopAnimation()}
-            >
-              <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
+            <Link to={defaultRoute}>
+              <ArrowLeft className="size-4" />
               <span className={sidebarStyles.labelFade}>
                 {t('Back to app')}
               </span>
             </Link>
-          </SidebarMenuButton>
-          <div className="shrink-0 group-data-[collapsible=icon]:hidden">
-            <HeaderIconButton
-              label={t('Close sidebar')}
-              icon={PanelLeftClose}
-              onClick={toggleSidebar}
-            />
-          </div>
-        </SidebarMenuItem>
-        <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
-          <SidebarMenuButton
-            tooltip={t('Open sidebar')}
-            aria-label={t('Open sidebar')}
-            aria-expanded={false}
-            className="text-gray-11"
-            onClick={toggleSidebar}
-          >
-            <PanelLeftOpen />
           </SidebarMenuButton>
         </SidebarMenuItem>
       </SidebarMenu>
@@ -304,7 +354,7 @@ function AppFooterExtras() {
         inert={state === 'collapsed' && !isMobile}
         className={cn(
           sidebarStyles.hideWhenCollapsed,
-          '[@media(max-height:600px)]:hidden',
+          '[@media(max-height:600px)]:hidden'
         )}
       >
         <div className="min-h-0 overflow-hidden">
@@ -320,11 +370,22 @@ function AppFooterExtras() {
 }
 
 function PlatformFooterExtras() {
+  const { state, isMobile } = useSidebar();
+
   return (
-    <>
-      <SidebarSeparator className="mx-2 my-1" />
-      <EnterprisePlanIndicator />
-    </>
+    <div
+      inert={state === 'collapsed' && !isMobile}
+      className={cn(
+        sidebarStyles.hideWhenCollapsed,
+        '[@media(max-height:600px)]:hidden'
+      )}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <div className="w-[calc(var(--sidebar-width)-1rem)]">
+          <SidebarUsageLimits />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -370,6 +431,11 @@ const SIDEBAR_STYLE: React.CSSProperties & {
   '--sidebar-width-icon': string;
 } = {
   '--sidebar-width': '15.5rem',
+  '--sidebar-width-icon': '3rem',
+};
+
+const SETTINGS_SIDEBAR_STYLE: typeof SIDEBAR_STYLE = {
+  '--sidebar-width': '15rem',
   '--sidebar-width-icon': '3rem',
 };
 

@@ -104,6 +104,9 @@ const PlatformTemplatesPage = React.lazy(() =>
   })),
 );
 const UsersPage = React.lazy(() => import('./platform/users'));
+const PlatformProjectPage = React.lazy(
+  () => import('./platform/projects/project-page'),
+);
 const PlatformConnectionsPage = React.lazy(
   () => import('./platform/connections'),
 );
@@ -136,6 +139,18 @@ export const platformRoutes = [
         <PageTitle title="Projects">
           <SuspenseWrapper>
             <ProjectsPage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/projects/:projectId',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Project settings">
+          <SuspenseWrapper>
+            <PlatformProjectPage />
           </SuspenseWrapper>
         </PageTitle>
       </PlatformAdminGuard>

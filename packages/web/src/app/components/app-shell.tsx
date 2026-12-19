@@ -55,6 +55,7 @@ import {
 import { useNotchShown } from './chat-panel/use-notch-shown';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
+import { SettingsHeaderBar } from './settings/settings-header-bar';
 import { AppSidebar } from './sidebar/app-sidebar';
 
 export function AppShellRoute() {
@@ -118,6 +119,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const notchShown = useNotchShown();
   useEffect(() => layoutMove.watchKeyPresses(), []);
   const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
+  const settingsShell = isPlatform && !embedded;
   const headerProjectId =
     handle.projectHeader === true && !isNil(projectId) && projectId !== ''
       ? projectId
@@ -137,6 +139,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
     <GlobalSearchProvider>
       <div
         ref={shellRef}
+        data-settings-shell={settingsShell ? '' : undefined}
         className={cn(
           'flex h-full w-full overflow-hidden',
           !embedded && 'max-md:h-svh max-md:flex-col',
@@ -160,14 +163,21 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                 !embedded &&
                   (tightInset
                     ? 'p-1.5'
+                    : settingsShell
+                    ? 'pr-2 pb-2 max-md:pl-2'
                     : 'pr-2 pt-3 pb-3 max-md:pl-2 max-md:pt-2'),
               )}
             >
+              {settingsShell && <SettingsHeaderBar />}
               <div
                 className={cn(
-                  'relative flex h-full overflow-clip [view-transition-name:ap-card]',
+                  'relative flex h-full min-h-0 overflow-clip [view-transition-name:ap-card]',
                   isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',
-                  !embedded && 'rounded-xl shadow-panel border',
+                  !embedded &&
+                    !settingsShell &&
+                    'rounded-xl shadow-panel border',
+                  settingsShell &&
+                    'rounded-xl border border-gray-6 shadow-panel',
                   embedded && isBuilder && 'border-l',
                 )}
               >
@@ -209,7 +219,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   </div>
                 </ChatContentColumn>
               </div>
-              {chatOn && (
+              {chatOn && !settingsShell && (
                 <ChatNotch
                   className={
                     isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
@@ -318,7 +328,7 @@ function ProjectHeader({ projectId }: { projectId: string }) {
 const PAGE_CLASS: Record<RouteHandle['shell'], string> = {
   project: 'flex-1 overflow-auto',
   builder: 'flex min-h-0 flex-1 flex-col',
-  platform: 'flex flex-col flex-1 overflow-auto [scrollbar-gutter:stable]',
+  platform: 'flex flex-col flex-1 overflow-auto',
 };
 
 type ShellVariant = 'shell' | 'bare';

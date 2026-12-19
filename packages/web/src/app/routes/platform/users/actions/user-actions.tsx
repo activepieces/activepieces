@@ -6,7 +6,7 @@ import {
 import { t } from 'i18next';
 import {
   CircleMinus,
-  MoreVertical,
+  MoreHorizontal,
   Pencil,
   RotateCcw,
   Trash,
@@ -62,10 +62,11 @@ export const UserActions = ({
           <Button
             variant="ghost"
             size="icon-sm"
+            className="size-7 text-gray-9 group-hover/row:text-gray-12"
             aria-label={t('Actions')}
             data-testid="platform-user-actions"
           >
-            <MoreVertical className="h-4 w-4" />
+            <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>

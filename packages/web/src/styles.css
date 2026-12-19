@@ -1440,3 +1440,85 @@
     animation-name: chat-switcher-fade-in;
   }
 }
+
+/* Settings shell: one tinted frame, white page card, flat nav. */
+[data-settings-shell] {
+  --admin-page: var(--panel);
+}
+
+[data-settings-shell] [data-slot='sidebar-inner'],
+[data-settings-shell] [data-slot='sidebar-inset'] {
+  background: var(--gray-2);
+}
+
+[data-settings-nav] [data-sidebar='group'] {
+  padding: 20px 8px 0;
+}
+
+[data-settings-nav] [data-sidebar='group-label'] {
+  height: 16px;
+  margin-bottom: 5px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--gray-9);
+}
+
+[data-settings-nav] [data-sidebar='menu'],
+[data-settings-nav] [data-sidebar='menu-sub'] {
+  gap: 1px;
+}
+
+[data-settings-nav] [data-sidebar='menu-sub'] {
+  margin: 0;
+  padding: 1px 0 0;
+  border: 0;
+}
+
+[data-settings-nav] [data-sidebar='menu-button'],
+[data-settings-nav] [data-sidebar='menu-sub-button'] {
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gray-11);
+}
+
+[data-settings-nav] [data-sidebar='menu-button'] {
+  gap: 8px;
+  padding-left: 8px;
+}
+
+[data-settings-nav] [data-sidebar='menu-sub-button'] {
+  padding-left: 32px;
+}
+
+[data-settings-nav] [data-sidebar='menu-button'] svg {
+  color: var(--gray-11);
+}
+
+[data-settings-nav] [data-sidebar='menu-button']:hover,
+[data-settings-nav] [data-sidebar='menu-sub-button']:hover {
+  background: var(--gray-3);
+  color: var(--gray-12);
+}
+
+[data-settings-nav] [data-sidebar='menu-button'][data-active='true'],
+[data-settings-nav] [data-sidebar='menu-sub-button'][data-active='true'] {
+  background: var(--gray-4);
+  color: var(--gray-12);
+  font-weight: 500;
+}
+
+[data-settings-nav] [data-sidebar='menu-button'][data-active='true'] svg {
+  color: var(--gray-12);
+}
+
+[data-settings-nav] [data-sidebar='menu-action'] {
+  color: var(--gray-9);
+}
+
+[data-settings-nav] [data-sidebar='menu-action']:hover {
+  background: var(--gray-3);
+}
