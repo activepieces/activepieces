@@ -69,6 +69,21 @@ describe('Record API', () => {
             expect(body.length).toBe(3)
         })
 
+        it('should keep the request order when the records span more than one insert batch', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const values = Array.from({ length: 120 }, (_, index) => `row-${index}`)
+
+            const response = await ctx.post('/v1/records', {
+                tableId: table.id,
+                records: values.map((value) => [{ fieldId: field.id, value }]),
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.CREATED)
+            const body = response?.json()
+            expect(body.map((record: { cells: Record<string, { value: string }> }) => record.cells[field.id].value)).toEqual(values)
+        })
+
         it('should create a record with a numeric value coerced to string', async () => {
             const ctx = await setup()
             const { table, field } = await createTableWithField(ctx)

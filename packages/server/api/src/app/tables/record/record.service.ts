@@ -40,11 +40,12 @@ export const recordService = {
         let insertedRecordIds: string[] = []
         insertedRecordIds = await transaction(async (entityManager: EntityManager) => {
             const batches = chunk(validRecords, MAX_BATCH_SIZE)
-            const records: RecordSchema[] = []
             const insertedRecordIds: string[] = []
+            const baseTime = new Date().getTime()
+            let insertedCount = 0
 
             for (const batch of batches) {
-                const now = new Date(new Date().getTime() + records.length)
+                const now = new Date(baseTime + insertedCount)
                 const recordInsertions = prepareRecordInsertions(batch, request.tableId, projectId, now)
                 await entityManager.getRepository(RecordEntity).insert(recordInsertions)
 
@@ -52,6 +53,7 @@ export const recordService = {
                 await entityManager.getRepository(CellEntity).insert(cellInsertions)
 
                 insertedRecordIds.push(...recordInsertions.map((r) => r.id))
+                insertedCount += batch.length
             }
 
             return insertedRecordIds
