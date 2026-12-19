@@ -1,9 +1,17 @@
 import type { AppConnectionType } from '@activepieces/pieces-framework';
 
-export type BirdAuthValue = {
-  type: AppConnectionType.SECRET_TEXT;
-  secret_text: string;
-};
+export type BirdAuthValue =
+  | {
+      type: AppConnectionType.SECRET_TEXT;
+      secret_text: string;
+    }
+  | {
+      type:
+        | AppConnectionType.OAUTH2
+        | AppConnectionType.CLOUD_OAUTH2
+        | AppConnectionType.PLATFORM_OAUTH2;
+      access_token: string;
+    };
 
 export type BirdWorkspace = { name?: string };
 

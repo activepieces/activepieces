@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { AppConnectionType, PieceAuth } from '@activepieces/pieces-framework';
+import {
+  AppConnectionType,
+  OAuth2AuthorizationMethod,
+  PieceAuth,
+} from '@activepieces/pieces-framework';
 import { birdClient } from './common/client';
 import type { BirdAuthValue, BirdWorkspace } from './common/types';
 
@@ -42,7 +46,38 @@ async function connectionIdentifier({ auth }: { auth: BirdAuthValue }) {
   }
 }
 
-export const birdAuth = PieceAuth.SecretText({
+const birdOAuth2 = PieceAuth.OAuth2({
+  displayName: 'Bird Account',
+  description:
+    'Sign in to Bird and choose the workspace to connect. Using the older app.bird.com platform? Use the **MessageBird** piece instead.',
+  authUrl: 'https://platform.bird.com/v1/oauth/authorize',
+  tokenUrl: 'https://platform.bird.com/v1/oauth/token',
+  scope: [
+    'workspace:read',
+    'emails:write',
+    'sms:write',
+    'whatsapp:write',
+    'verify:write',
+    'email_management:read',
+    'sms_management:read',
+    'whatsapp_management:read',
+  ],
+  pkce: true,
+  pkceMethod: 'S256',
+  authorizationMethod: OAuth2AuthorizationMethod.BODY,
+  prompt: 'omit',
+  required: true,
+  validate: ({ auth }) =>
+    validateConnection({
+      auth: { type: AppConnectionType.OAUTH2, access_token: auth.access_token },
+    }),
+  getConnectionIdentifier: ({ auth }) =>
+    connectionIdentifier({
+      auth: { type: AppConnectionType.OAUTH2, access_token: auth.access_token },
+    }),
+});
+
+const birdApiKey = PieceAuth.SecretText({
   displayName: 'API Key',
   description: `To get your API key:
 1. Sign in to your [Bird dashboard](https://bird.com/dashboard) and go to **Platform tools > API keys**.
@@ -64,3 +99,4 @@ Using the older app.bird.com platform? Use the **MessageBird** piece instead.`,
     }),
 });
 
+export const birdAuth = [birdOAuth2, birdApiKey];
