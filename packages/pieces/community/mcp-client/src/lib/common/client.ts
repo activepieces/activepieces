@@ -11,6 +11,8 @@ import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { mcpAuth } from '../auth';
 
+const MAX_TOOL_PAGES = 100;
+
 async function connect(auth: McpClientAuthValue): Promise<Client> {
   const headers = buildAuthHeaders(toAuthConfig(auth));
   const { serverUrl, protocol } = resolveServerConfig(auth);
@@ -107,8 +109,6 @@ function parseHeaders(raw: string | undefined): Record<string, string> {
     Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
   );
 }
-
-const MAX_TOOL_PAGES = 100;
 
 export const mcpClient = { connect, listTools };
 
