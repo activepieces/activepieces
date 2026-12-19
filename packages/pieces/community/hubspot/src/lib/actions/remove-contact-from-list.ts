@@ -1,9 +1,9 @@
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { staticListsDropdown } from '../common/props';
-import { HttpMethod } from '@activepieces/pieces-common';
 import { Client } from '@hubspot/api-client';
-import { FilterOperatorEnum, HubSpotAddContactsToListResponse } from '../common/types';
+import { FilterOperatorEnum } from '../common/types';
+import { resolveListId, updateListMemberships } from '../common/lists';
 
 export const removeContactFromListAction = createAction({
 	auth: hubspotAuth,
@@ -44,7 +44,8 @@ export const removeContactFromListAction = createAction({
 	async run(context) {
 		const { listId, email } = context.propsValue;
 
-		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
+		const accessToken = getHubspotAccessToken(context.auth);
+		const client = new Client({ accessToken });
 
 		const contact = await client.crm.contacts.searchApi.doSearch({
 			limit: 1,
@@ -57,19 +58,15 @@ export const removeContactFromListAction = createAction({
 				`No contact with email '${email}' was found. Unable to remove unknown contact from list.`,
 			);
 		}
-		const apiResponse = await client.apiRequest({
-			path: `/contacts/v1/lists/${listId}/remove`,
-			method: HttpMethod.POST,
-			body: { vids: [contact.results[0].id] },
-			defaultJson: true,
-		});
-
-		const parsedResponse =(await apiResponse.json()) as HubSpotAddContactsToListResponse;
-		if(parsedResponse.updated.length === 0) {
+		const v3ListId = await resolveListId(accessToken, listId);
+		const response = await updateListMemberships(accessToken, v3ListId, 'remove', [
+			contact.results[0].id,
+		]);
+		if (!response.recordIdsRemoved || response.recordIdsRemoved.length === 0) {
 			throw new Error(
 				`Contact with email '${email}' wasn't a member of list with id '${listId}'.`,
 			);
 		}
-        return parsedResponse;
+		return response;
 	},
 });

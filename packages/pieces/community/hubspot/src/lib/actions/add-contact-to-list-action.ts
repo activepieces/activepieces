@@ -1,7 +1,9 @@
 import { staticListsDropdown } from '../common/props';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
-import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { Client } from '@hubspot/api-client';
+import { FilterOperatorEnum } from '../common/types';
+import { resolveListId, updateListMemberships } from '../common/lists';
 
 export const hubSpotListsAddContactAction = createAction({
 	auth: hubspotAuth,
@@ -39,18 +41,20 @@ export const hubSpotListsAddContactAction = createAction({
 	async run(context) {
 		const { listId, email } = context.propsValue;
 
-		const response = await httpClient.sendRequest({
-			method: HttpMethod.POST,
-			url: `https://api.hubapi.com/contacts/v1/lists/${listId}/add`,
-			body: {
-				emails: [email],
-			},
-			authentication: {
-				type: AuthenticationType.BEARER_TOKEN,
-				token: getHubspotAccessToken(context.auth),
-			},
-		})
+		const accessToken = getHubspotAccessToken(context.auth);
+		const client = new Client({ accessToken });
 
-		return response.body;
+		const contact = await client.crm.contacts.searchApi.doSearch({
+			limit: 1,
+			filterGroups: [
+				{ filters: [{ propertyName: 'email', operator: FilterOperatorEnum.Eq, value: email }] },
+			],
+		});
+		if (contact.results.length === 0) {
+			throw new Error(`No contact with email '${email}' was found. Unable to add unknown contact to list.`);
+		}
+
+		const v3ListId = await resolveListId(accessToken, listId);
+		return await updateListMemberships(accessToken, v3ListId, 'add', [contact.results[0].id]);
 	},
 });
