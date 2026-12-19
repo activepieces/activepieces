@@ -10,7 +10,7 @@ import { safeStorage } from '@/lib/safe-storage';
 import { parseHandle } from '@/lib/shell-handle';
 
 import { FloatAnchor, FloatSize, chatLayoutUtils } from './chat-layout';
-import { layoutMove } from './layout-move';
+import { LayoutMotion, layoutMove } from './layout-move';
 import { windowSizeHooks } from './window-size-hooks';
 
 function bindRouter(next: ChatRouter): () => void {
@@ -80,6 +80,17 @@ function openBeside({
       : t('Opened {name} beside the chat.', { name }),
   );
   return true;
+}
+
+function openMotion({
+  open,
+  floats,
+}: {
+  open: boolean;
+  floats: boolean;
+}): LayoutMotion {
+  if (floats) return open ? 'float-open' : 'float-close';
+  return open ? 'open' : 'close';
 }
 
 function place(target: ChatPlace): void {
@@ -340,7 +351,10 @@ const initChatPanel = (
       if (open === get().open) return;
       layoutMove.run({
         waitForRoute: false,
-        motion: open ? 'open' : 'close',
+        motion: openMotion({
+          open,
+          floats: get().floating && chatLayoutUtils.canFloat(),
+        }),
         update: () => update({ open }),
       });
     },

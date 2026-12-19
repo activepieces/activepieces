@@ -109,4 +109,18 @@ describe('dock and full page moves', () => {
 
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
   });
+
+  it('marks a floating open and close apart from docked ones', async () => {
+    const start = stubViewTransitions();
+    window.innerHeight = 900;
+    useChatPanel.setState({ open: false, floating: true });
+
+    useChatPanel.getState().setOpen(true);
+    expect(document.documentElement.dataset.chatMove).toBe('float-open');
+    await start.mock.results[0].value.finished;
+
+    useChatPanel.getState().setOpen(false);
+    expect(document.documentElement.dataset.chatMove).toBe('float-close');
+    await start.mock.results[1].value.finished;
+  });
 });

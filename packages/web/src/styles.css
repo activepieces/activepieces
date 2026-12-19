@@ -1430,7 +1430,8 @@
 
 :root[data-chat-move] [data-slot='sidebar-gap'],
 :root[data-chat-move] [data-slot='sidebar-container'],
-:root[data-chat-move] #ap-chat-panel {
+:root[data-chat-move] #ap-chat-panel,
+:root[data-chat-move] #ap-chat-panel * {
   transition: none;
 }
 
@@ -1528,6 +1529,47 @@
 :root[data-chat-move='close']::view-transition-old(ap-chat),
 :root[data-chat-move='close']::view-transition-new(ap-chat) {
   animation-name: none;
+}
+
+:root[data-chat-move='float-open']::view-transition-group(*),
+:root[data-chat-move='float-open']::view-transition-old(*),
+:root[data-chat-move='float-open']::view-transition-new(*) {
+  animation-duration: var(--dur-open);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='float-close']::view-transition-group(*),
+:root[data-chat-move='float-close']::view-transition-old(*),
+:root[data-chat-move='float-close']::view-transition-new(*) {
+  animation-duration: var(--dur-close);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='close']::view-transition-old(ap-chat),
+:root[data-chat-move='float-close']::view-transition-old(ap-chat) {
+  display: block;
+}
+
+:root[data-chat-move='float-open']::view-transition-new(ap-chat) {
+  animation-name: ap-float-in;
+}
+
+:root[data-chat-move='float-close']::view-transition-old(ap-chat) {
+  animation-name: ap-float-out;
+}
+
+@keyframes ap-float-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+@keyframes ap-float-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
