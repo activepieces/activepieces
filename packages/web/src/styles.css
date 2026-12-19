@@ -1287,9 +1287,12 @@
 }
 
 :root[data-chat-move] [data-slot='sidebar-gap'],
-:root[data-chat-move] [data-slot='sidebar-container'],
 :root[data-chat-move] #ap-chat-panel {
   transition: none;
+}
+
+:root[data-chat-move] [data-slot='sidebar-container'] {
+  transition: width var(--dur-move) var(--ease-ap-out);
 }
 
 ::view-transition-group(*) {
@@ -1301,27 +1304,23 @@
   z-index: 3;
 }
 
-::view-transition-group(ap-rail) {
-  z-index: 2;
-}
-
 ::view-transition-group(ap-page) {
   z-index: 1;
 }
 
+::view-transition-group(ap-notch) {
+  z-index: 2;
+}
+
 ::view-transition-group(ap-chat),
-::view-transition-group(ap-rail),
 ::view-transition-group(ap-card),
 ::view-transition-image-pair(ap-chat),
-::view-transition-image-pair(ap-rail),
 ::view-transition-image-pair(ap-card) {
   overflow: clip;
 }
 
 ::view-transition-old(ap-chat),
 ::view-transition-new(ap-chat),
-::view-transition-old(ap-rail),
-::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
 ::view-transition-new(ap-card),
 ::view-transition-old(ap-page),
@@ -1342,8 +1341,6 @@
 
 ::view-transition-old(ap-page),
 ::view-transition-new(ap-page),
-::view-transition-old(ap-rail),
-::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
 ::view-transition-new(ap-card) {
   animation-duration: var(--dur-move);

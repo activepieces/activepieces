@@ -141,7 +141,10 @@ export const ApSidebarItem = (item: SidebarItemType) => {
   const label = (
     <span
       className={cn(
-        'flex min-w-0 flex-1 items-center gap-1.5',
+        'flex flex-1 items-center gap-1.5',
+        hasSubItems
+          ? sidebarStyles.iconRowLabelBesideAction
+          : sidebarStyles.iconRowLabel,
         sidebarStyles.labelFade,
       )}
     >
@@ -169,7 +172,12 @@ export const ApSidebarItem = (item: SidebarItemType) => {
         {icon}
         {label}
         {item.badge && (
-          <span className={cn('ml-auto flex', sidebarStyles.labelFade)}>
+          <span
+            className={cn(
+              'absolute inset-y-0 right-2 flex items-center md:right-[calc(100%-var(--sidebar-width)+1.5rem)]',
+              sidebarStyles.labelFade,
+            )}
+          >
             {item.badge}
           </span>
         )}
@@ -193,7 +201,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
           aria-hidden={isCollapsed || undefined}
           tabIndex={isCollapsed ? -1 : undefined}
           onClick={toggleGroup}
-          className="text-gray-9"
+          className="text-gray-9 md:right-auto md:left-[calc(var(--sidebar-width)-1rem-1.75rem)]"
         >
           <ChevronRight
             aria-hidden
@@ -205,6 +213,7 @@ export const ApSidebarItem = (item: SidebarItemType) => {
         <div
           className={cn(
             sidebarStyles.expand,
+            'group-data-[collapsible=icon]:invisible group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0',
             showSubItems
               ? 'visible grid-rows-[1fr] opacity-100'
               : 'invisible grid-rows-[0fr] opacity-0',
@@ -222,7 +231,12 @@ export const ApSidebarItem = (item: SidebarItemType) => {
                       aria-current={active ? 'page' : undefined}
                       onClick={() => handleSubItemClick(subItem)}
                     >
-                      <span className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'flex flex-1 items-center gap-1.5 whitespace-nowrap',
+                          sidebarStyles.iconRowLabel,
+                        )}
+                      >
                         <span className="truncate">{subItem.label}</span>
                         {shut && !isPremium && (
                           <PremiumMark className="size-3.5" />
