@@ -3,9 +3,9 @@ import { t } from 'i18next';
 import {
   ArrowLeft,
   History,
-  Maximize2,
   PanelLeft,
   PanelRight,
+  PictureInPicture2,
   Plus,
   X,
 } from 'lucide-react';
@@ -19,13 +19,6 @@ import { Shortcut, ShortcutProps } from '@/components/custom/shortcut';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -33,7 +26,7 @@ import {
 import { chatConversations } from '@/features/chat/lib/chat-conversations';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatQueryKeys } from '@/features/chat/lib/chat-query-keys';
-import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { MOTION, chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import {
   chatPanelUtils,
   useChatPanel,
@@ -48,7 +41,10 @@ import {
   useActiveConversationId,
   useChatSheet,
   useChatWidth,
+  useFloating,
+  useOverlay,
 } from './chat-window';
+import { floatMove } from './use-float-move';
 
 export function ChatChrome() {
   const full = useChatWidth() === 'full';
@@ -120,8 +116,13 @@ function ChatPane({
   const reduced = useReducedMotion();
   const full = layout === 'full';
   const sheet = layout === 'sheet';
-  const chatShown = layout !== 'closed';
+  const { canFloat } = useFloating();
   const phone = windowSizeHooks.useIsPhone();
+  const placed =
+    !phone &&
+    (layout === 'left' || layout === 'right' || layout === 'floating');
+  const movable = placed && canFloat;
+  const chatShown = layout !== 'closed';
   const railed = full && !phone;
 
   if (railed && historyOpen) {
@@ -196,9 +197,26 @@ function ChatPane({
     <>
       <div
         data-chat-header
+        {...(movable && {
+          role: 'group',
+          tabIndex: 0,
+          'aria-label': t('Chat header'),
+          'aria-description': t(
+            'Press arrow keys to move, Alt+Left or Alt+Right to dock',
+          ),
+          'aria-keyshortcuts':
+            'ArrowLeft ArrowRight ArrowUp ArrowDown Alt+ArrowLeft Alt+ArrowRight',
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (event.target === event.currentTarget)
+              floatMove.moveByKey(event);
+          },
+        })}
         className={cn(
-          'relative flex h-14 shrink-0 items-center gap-2 pr-3 pl-1 @chat-sm/chat:pl-4',
+          'relative flex h-14 shrink-0 items-center gap-2 @chat-sm/chat:pl-4',
+          movable ? 'px-4' : 'pr-3 pl-1',
           sheet && 'touch-none select-none',
+          movable &&
+            'cursor-grab touch-none outline-none in-data-floating:rounded-t-[11px] select-none focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset [&_button]:cursor-pointer',
         )}
       >
         {sheet && (
@@ -257,7 +275,7 @@ function ChatPane({
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {!railed && <NewChatButton onClick={startFresh} />}
-          {!phone && !embedded && !full && <LayoutMenu />}
+          {!phone && !embedded && <FloatToggle />}
           {!full && (
             <HeaderButton
               label={t('Close')}
@@ -282,7 +300,7 @@ function ChatPane({
                 reduced,
                 instant: switcher.openedBy === 'keyboard',
               })}
-              className="absolute inset-0 z-10 bg-gray-1"
+              className="absolute inset-0 z-10 bg-gray-1 in-data-floating:bg-panel"
             >
               <ChatHistoryList
                 selectedId={conversationId}
@@ -358,47 +376,62 @@ const ChatBody = memo(function ChatBody({
   );
 });
 
-function LayoutMenu() {
+function FloatToggle() {
+  const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <HeaderButton label={t('Chat layout')}>
-          <PanelLeft />
-        </HeaderButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-44"
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <DropdownMenuRadioGroup
-          value={mode}
-          onValueChange={(value) => {
-            if (value === mode) return;
-            if (value === 'full') {
-              chatPanelUtils.expand();
-            } else if (value === 'left' || value === 'right') {
-              chatPanelUtils.collapse(value);
-            }
-          }}
-        >
-          <DropdownMenuRadioItem value="left">
-            <PanelLeft className="size-4" />
-            {t('On the left')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="right">
-            <PanelRight className="size-4" />
-            {t('On the right')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="full">
-            <Maximize2 className="size-4" />
-            {t('Full page')}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+  const { canFloat } = useFloating();
+  const overlay = useOverlay({ full: layout === 'full', folded: true });
+  const floatsLeft = useChatPanel((s) =>
+    chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
   );
+  if (layout === 'full') return null;
+  if (layout === 'floating') {
+    return (
+      <HeaderButton
+        label={t('Dock to the side')}
+        onClick={() =>
+          useChatPanel.getState().dock(overlay ? 'left' : nearestSide() ?? mode)
+        }
+      >
+        {overlay || floatsLeft ? <PanelLeft /> : <PanelRight />}
+      </HeaderButton>
+    );
+  }
+  if (!canFloat) {
+    if (overlay) return null;
+    const other = mode === 'left' ? 'right' : 'left';
+    return (
+      <HeaderButton
+        label={
+          other === 'left' ? t('Move to the left') : t('Move to the right')
+        }
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        onKeyDown={floatMove.moveByKey}
+        onClick={() => useChatPanel.getState().dock(other)}
+      >
+        {other === 'left' ? <PanelLeft /> : <PanelRight />}
+      </HeaderButton>
+    );
+  }
+  return (
+    <HeaderButton
+      label={t('Float over the page')}
+      onClick={() => useChatPanel.getState().float()}
+    >
+      <PictureInPicture2 />
+    </HeaderButton>
+  );
+}
+
+function nearestSide(): 'left' | 'right' | null {
+  const panel = document.getElementById(chatLayoutUtils.PANEL_ID);
+  const card = panel?.parentElement;
+  if (!panel || !card) return null;
+  const own = panel.getBoundingClientRect();
+  const page = card.getBoundingClientRect();
+  return own.left + own.width / 2 < page.left + page.width / 2
+    ? 'left'
+    : 'right';
 }
 
 function focusRailSearch() {
@@ -441,11 +474,14 @@ function NewChatButton({ onClick }: { onClick: () => void }) {
 
 function HeaderButton({
   label,
+  tooltip,
   shortcut,
+  className,
   children,
   ...props
 }: React.ComponentProps<typeof Button> & {
   label: string;
+  tooltip?: string;
   shortcut?: ShortcutProps;
 }) {
   return (
@@ -455,7 +491,10 @@ function HeaderButton({
           variant="ghost"
           size="icon-sm"
           aria-label={label}
-          className="text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12 active:bg-gray-5 aria-pressed:bg-gray-4 aria-pressed:text-gray-12 data-[state=open]:bg-gray-4 data-[state=open]:text-gray-12"
+          className={cn(
+            'text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12 active:bg-gray-5 aria-pressed:bg-gray-4 aria-pressed:text-gray-12 data-[state=open]:bg-gray-4 data-[state=open]:text-gray-12',
+            className,
+          )}
           {...props}
         >
           {children}
@@ -466,7 +505,7 @@ function HeaderButton({
         sideOffset={4}
         className="pointer-events-none flex items-center gap-2"
       >
-        {label}
+        {tooltip ?? label}
         {shortcut && <Shortcut variant="compact" {...shortcut} />}
       </TooltipContent>
     </Tooltip>

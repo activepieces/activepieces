@@ -29,6 +29,7 @@ import {
 } from '@/features/members';
 import { projectCollectionUtils } from '@/features/projects';
 import { templatesHooks } from '@/features/templates';
+import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { layoutMove } from '@/features/workspace/lib/layout-move';
 import { useChatOn } from '@/features/workspace/lib/use-chat-on';
@@ -50,6 +51,7 @@ import {
   useChatSheet,
   useChatWidth,
 } from './chat-panel/chat-window';
+import { floatMove } from './chat-panel/use-float-move';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
 import { ShellHeader, useShellHeaderShown } from './shell-header';
@@ -232,10 +234,15 @@ function ShellFrame({
   children: React.ReactNode;
 }) {
   const chatWidth = useChatWidth();
+  const dockPreview = useChatPanel((s) => s.dockPreview);
   const tight =
-    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
+    handle.shell === 'builder' &&
+    chatWidth !== 'left' &&
+    chatWidth !== 'right' &&
+    dockPreview === null;
   return (
     <div
+      data-shell-inset
       className={cn(
         'relative flex-1 flex flex-col overflow-hidden',
         !embedded &&
@@ -271,6 +278,15 @@ export function ChatPanelError({
   const navigate = useNavigate();
   const { key } = useLocation();
   const sheet = useChatSheet();
+  const anchor = useChatPanel((s) => s.floatAnchor);
+  const size = useChatPanel((s) => s.floatSize);
+  const ref = useRef<HTMLDivElement>(null);
+  const floating = chatWidth === 'floating';
+  const bounds = floatMove.useFloatBounds({ panelRef: ref, enabled: floating });
+  const rect = bounds && chatLayoutUtils.floatRectFor({ anchor, size, bounds });
+  const top = (
+    anchor ?? chatLayoutUtils.FLOAT_DEFAULT_ANCHOR
+  ).corner.startsWith('top');
   if (chatWidth === 'closed') return null;
   const close = () => {
     if (chatWidth === 'sheet') sheet.hide();
@@ -284,12 +300,30 @@ export function ChatPanelError({
   };
   return (
     <div
+      ref={ref}
       role="alert"
+      style={
+        floating && rect && bounds
+          ? {
+              left: rect.x,
+              width: rect.w,
+              ...(top
+                ? { top: rect.y }
+                : { bottom: bounds.height - rect.y - rect.h }),
+            }
+          : undefined
+      }
       className={cn(
         'flex shrink-0 flex-col items-start gap-3 bg-gray-1 p-4',
         chatWidth === 'full' ? 'flex-1' : 'w-72',
+        floating &&
+          'absolute z-50 rounded-xl border bg-panel shadow-lg dark:border-gray-7',
+        floating && !rect && 'invisible',
         chatWidth === 'right' && 'order-last border-l',
-        chatWidth !== 'right' && chatWidth !== 'full' && 'border-r',
+        chatWidth !== 'right' &&
+          chatWidth !== 'full' &&
+          chatWidth !== 'floating' &&
+          'border-r',
       )}
     >
       <p className="text-sm text-gray-11">

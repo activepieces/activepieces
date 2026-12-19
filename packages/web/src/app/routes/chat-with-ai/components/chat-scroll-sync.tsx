@@ -6,25 +6,31 @@ export function MatchScrollGutter({
 }: {
   footerRef: RefObject<HTMLDivElement | null>;
 }) {
-  const { scrollRef } = useStickToBottomContext();
+  const probeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const scroller = scrollRef.current;
+    const probe = probeRef.current;
     const footer = footerRef.current;
-    if (!scroller || !footer) return;
+    if (!probe || !footer) return;
     const measure = () =>
       footer.style.setProperty(
         GUTTER_PROPERTY,
-        `${scroller.offsetWidth - scroller.clientWidth}px`,
+        `${probe.offsetWidth - probe.clientWidth}px`,
       );
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
+    window.addEventListener('resize', measure);
     return () => {
-      observer.disconnect();
+      window.removeEventListener('resize', measure);
       footer.style.removeProperty(GUTTER_PROPERTY);
     };
-  }, [scrollRef, footerRef]);
-  return null;
+  }, [footerRef]);
+  return (
+    <div
+      ref={probeRef}
+      aria-hidden
+      data-chat-gutter-probe
+      className="pointer-events-none invisible absolute h-px w-10 overflow-y-scroll [scrollbar-gutter:stable_both-edges]"
+    />
+  );
 }
 
 export function KeepBottomOnFooterGrowth({

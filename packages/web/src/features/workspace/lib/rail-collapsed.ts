@@ -5,12 +5,14 @@ import { create } from 'zustand';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 
+import { MOTION, chatLayoutUtils } from './chat-layout';
 import { useChatPanel } from './chat-panel-open';
 import { layoutMove } from './layout-move';
 import { useChatOn } from './use-chat-on';
 import { windowSizeHooks } from './window-size-hooks';
 
 const PREFERENCE_KEY = 'primary-rail-collapsed';
+const SLIDE_SLACK_MS = 50;
 const FOLDED_FOR_CHAT_KEY = 'primary-rail-folded-for-chat';
 
 const AGENT_ROUTES = [
@@ -28,9 +30,12 @@ function readFlag({ area, key }: { area: 'local' | 'session'; key: string }) {
 }
 
 function readFoldedForChat(): boolean {
-  if (!useChatPanel.getState().open) return false;
+  const chat = useChatPanel.getState();
+  if (!chat.open) return false;
   const saved = safeStorage.read({ area: 'session', key: FOLDED_FOR_CHAT_KEY });
-  return saved === null ? desktop() : saved === 'true';
+  return saved === null
+    ? desktop() && chatLayoutUtils.isDocked(chat)
+    : saved === 'true';
 }
 
 function desktop(): boolean {
@@ -122,8 +127,35 @@ function foldForDock() {
   }
 }
 
+let foldedForPreview = false;
+let slideTimer = 0;
+
+function slideRail() {
+  const root = document.documentElement;
+  root.dataset.railSlide = '';
+  clearTimeout(slideTimer);
+  slideTimer = window.setTimeout(
+    () => delete root.dataset.railSlide,
+    MOTION.fast * 1000 + SLIDE_SLACK_MS,
+  );
+}
+
 useChatPanel.subscribe((chat, prev) => {
-  if (chat.open && (!prev.open || chat.docks !== prev.docks)) {
+  if (chat.dockPreview && !prev.dockPreview && desktop() && railOpenNow()) {
+    foldedForPreview = true;
+    slideRail();
+    update({ foldedForChat: true });
+  } else if (!chat.dockPreview && prev.dockPreview && foldedForPreview) {
+    foldedForPreview = false;
+    if (!chatLayoutUtils.isDocked(chat)) {
+      slideRail();
+      update({ foldedForChat: false });
+    }
+  }
+  if (
+    chatLayoutUtils.isDocked(chat) &&
+    (!chatLayoutUtils.isDocked(prev) || chat.docks !== prev.docks)
+  ) {
     foldForDock();
   } else if (!chat.open && prev.open && useRail.getState().foldedForChat) {
     update({ foldedForChat: false });
@@ -131,12 +163,17 @@ useChatPanel.subscribe((chat, prev) => {
 });
 
 let wasDesktop = desktop();
+let couldFloat = chatLayoutUtils.canFloat();
 windowSizeHooks.subscribe(() => {
   const now = desktop();
-  if (now && !wasDesktop && useChatPanel.getState().open) {
+  const canFloat = chatLayoutUtils.canFloat();
+  const chat = useChatPanel.getState();
+  const lostFloat = couldFloat && !canFloat && chat.floating;
+  if (now && chatLayoutUtils.isDocked(chat) && (!wasDesktop || lostFloat)) {
     foldForDock();
   }
   wasDesktop = now;
+  couldFloat = canFloat;
 });
 
 function isChatPageHandle(handle: unknown): boolean {

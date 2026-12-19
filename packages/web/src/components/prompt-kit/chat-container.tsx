@@ -45,7 +45,7 @@ function ChatContainerContent({
   return (
     <StickToBottom.Content
       scrollClassName={cn(
-        'overflow-y-auto [scrollbar-gutter:stable]!',
+        'overflow-y-auto [scrollbar-gutter:stable_both-edges]!',
         scrollClassName,
       )}
       className={cn('flex w-full flex-col', className)}

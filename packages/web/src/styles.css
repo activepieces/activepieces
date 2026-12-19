@@ -1401,9 +1401,37 @@
   }
 }
 
+:root[data-chat-drag] {
+  user-select: none;
+}
+
+:root[data-chat-drag] * {
+  cursor: inherit !important;
+}
+
+:root[data-chat-drag] iframe,
+:root[data-chat-drag] canvas {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-rail-slide] [data-slot='sidebar-gap'],
+  :root[data-rail-slide] [data-slot='sidebar-container'],
+  :root[data-rail-slide] [data-shell-inset] {
+    transition-property: width, padding;
+    transition-duration: var(--dur-fast);
+    transition-timing-function: var(--ease-ap-out);
+  }
+}
+
+:root[data-rail-slide] [data-slot='sidebar-container'] {
+  overflow: clip;
+}
+
 :root[data-chat-move] [data-slot='sidebar-gap'],
 :root[data-chat-move] [data-slot='sidebar-container'],
-:root[data-chat-move] #ap-chat-panel {
+:root[data-chat-move] #ap-chat-panel,
+:root[data-chat-move] #ap-chat-panel * {
   transition: none;
 }
 
@@ -1428,7 +1456,9 @@
 ::view-transition-group(ap-chat),
 ::view-transition-group(ap-rail),
 ::view-transition-group(ap-card),
+::view-transition-group(ap-page),
 ::view-transition-image-pair(ap-chat),
+::view-transition-image-pair(ap-page),
 ::view-transition-image-pair(ap-rail),
 ::view-transition-image-pair(ap-card) {
   overflow: clip;
@@ -1448,16 +1478,21 @@
   object-position: left top;
 }
 
-::view-transition-old(ap-chat) {
-  animation: ap-view-fade-out calc(var(--dur-move) * 0.4) var(--ease-ap-out) both;
+::view-transition-group(ap-chat),
+::view-transition-group(ap-page) {
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
-::view-transition-new(ap-chat) {
-  animation: ap-view-fade-in var(--dur-move) var(--ease-ap-out) both;
+::view-transition-old(ap-chat),
+::view-transition-old(ap-page) {
+  display: none;
 }
 
-::view-transition-old(ap-page),
-::view-transition-new(ap-page),
+::view-transition-new(ap-chat),
+::view-transition-new(ap-page) {
+  animation: none;
+}
+
 ::view-transition-old(ap-rail),
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
@@ -1472,15 +1507,6 @@
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-old(ap-page) {
-  animation: none;
-  opacity: 0;
-}
-
-::view-transition-new(ap-page) {
   animation: none;
 }
 
@@ -1505,15 +1531,44 @@
   animation-name: none;
 }
 
-@keyframes ap-view-fade-out {
-  to {
+:root[data-chat-move='float-open']::view-transition-group(*),
+:root[data-chat-move='float-open']::view-transition-old(*),
+:root[data-chat-move='float-open']::view-transition-new(*) {
+  animation-duration: var(--dur-open);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='float-close']::view-transition-group(*),
+:root[data-chat-move='float-close']::view-transition-old(*),
+:root[data-chat-move='float-close']::view-transition-new(*) {
+  animation-duration: var(--dur-close);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='close']::view-transition-old(ap-chat),
+:root[data-chat-move='float-close']::view-transition-old(ap-chat) {
+  display: block;
+}
+
+:root[data-chat-move='float-open']::view-transition-new(ap-chat) {
+  animation-name: ap-float-in;
+}
+
+:root[data-chat-move='float-close']::view-transition-old(ap-chat) {
+  animation-name: ap-float-out;
+}
+
+@keyframes ap-float-in {
+  from {
     opacity: 0;
+    scale: 0.97;
   }
 }
 
-@keyframes ap-view-fade-in {
-  from {
+@keyframes ap-float-out {
+  to {
     opacity: 0;
+    scale: 0.97;
   }
 }
 

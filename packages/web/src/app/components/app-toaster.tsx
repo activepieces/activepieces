@@ -13,14 +13,25 @@ import { useShownChatWidth } from './chat-panel/chat-window';
 export function AppToaster() {
   const panelMounted = useChatPanel((s) => s.panelMounted);
   const [chatWidth, setChatWidth] = useState<ChatWidth | null>(null);
-  const target = panelMounted ? chatWidth : null;
+  const floatsLeft = useChatPanel((s) =>
+    chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
+  );
+  const floatSide = floatsLeft ? 'floating-left' : 'floating-right';
+  const target = panelMounted
+    ? chatWidth === 'floating'
+      ? floatSide
+      : chatWidth
+    : null;
   const showing = useSonner().toasts.length > 0;
-  const [placedFor, setPlacedFor] = useState(target);
+  const [placedFor, setPlacedFor] = useState<ToastTarget>(target);
   if (!showing && placedFor !== target) {
     setPlacedFor(target);
   }
   const cardLeft = useCardLeft(placedFor === 'right');
-  const placement = chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);
+  const placement =
+    placedFor === 'floating-left' || placedFor === 'floating-right'
+      ? besideFloatingCard(placedFor)
+      : chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);
   return (
     <>
       {panelMounted && <ChatWidthProbe onChange={setChatWidth} />}
@@ -58,6 +69,26 @@ function cardLeftEdge(): number | null {
   return card ? Math.round(card.getBoundingClientRect().left) : null;
 }
 
+function besideFloatingCard(target: 'floating-left' | 'floating-right') {
+  const card = document
+    .getElementById(chatLayoutUtils.PANEL_ID)
+    ?.parentElement?.getBoundingClientRect();
+  const edge = chatLayoutUtils.FLOAT_INSET + 1;
+  const bottom = card ? window.innerHeight - card.bottom + edge : edge;
+  return target === 'floating-left'
+    ? {
+        position: 'bottom-right' as const,
+        offset: {
+          right: card ? window.innerWidth - card.right + edge : edge,
+          bottom,
+        },
+      }
+    : {
+        position: 'bottom-left' as const,
+        offset: { left: card ? card.left + edge : edge, bottom },
+      };
+}
+
 function ChatWidthProbe({
   onChange,
 }: {
@@ -69,3 +100,5 @@ function ChatWidthProbe({
   }, [chatWidth, onChange]);
   return null;
 }
+
+type ToastTarget = ChatWidth | 'floating-left' | 'floating-right' | null;

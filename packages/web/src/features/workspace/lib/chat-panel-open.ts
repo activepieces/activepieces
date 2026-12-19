@@ -9,8 +9,8 @@ import { CHAT_ROUTE } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 import { parseHandle } from '@/lib/shell-handle';
 
-import { chatLayoutUtils } from './chat-layout';
-import { layoutMove } from './layout-move';
+import { FloatAnchor, FloatSize, chatLayoutUtils } from './chat-layout';
+import { LayoutMotion, layoutMove } from './layout-move';
 import { windowSizeHooks } from './window-size-hooks';
 
 function bindRouter(next: ChatRouter): () => void {
@@ -30,21 +30,6 @@ function useChatRoute(): string {
 
 function isFullPage(): boolean {
   return router?.isFullPage() ?? false;
-}
-
-function expand(): void {
-  const current = router;
-  if (!current || current.isFullPage()) return;
-  layoutMove.run({
-    waitForRoute: true,
-    update: () => {
-      keepComposerFocus.keep();
-      current.navigate({
-        to: routeFor(useChatPanel.getState().conversationId),
-        replace: false,
-      });
-    },
-  });
 }
 
 function isSheetEntry(state: unknown): boolean {
@@ -70,7 +55,7 @@ function openBeside({
     hash === SHEET_HASH || (current.isFullPage() && windowSizeHooks.isPhone());
   const show = () => {
     keepComposerFocus.keep();
-    if (current.isFullPage()) panel.dock(panel.mode);
+    if (current.isFullPage()) place(panel.floating ? 'floating' : panel.mode);
     const ownsSheet =
       behind && (push || isSheetEntry(current.location().state));
     if (ownsSheet) {
@@ -90,14 +75,28 @@ function openBeside({
   panel.announce(
     behind
       ? t('Opened {name} behind the chat.', { name })
+      : !chatLayoutUtils.isDocked({ open: true, floating: panel.floating })
+      ? t('Opened {name}.', { name })
       : t('Opened {name} beside the chat.', { name }),
   );
   return true;
 }
 
-function collapse(side: ChatPanelSide): void {
-  keepComposerFocus.keep();
-  useChatPanel.getState().dock(side);
+function openMotion({
+  open,
+  floats,
+}: {
+  open: boolean;
+  floats: boolean;
+}): LayoutMotion {
+  if (floats) return open ? 'float-open' : 'float-close';
+  return open ? 'open' : 'close';
+}
+
+function place(target: ChatPlace): void {
+  const panel = useChatPanel.getState();
+  if (target === 'floating') panel.float();
+  else panel.dock(target);
 }
 
 function startNewChat(): void {
@@ -152,7 +151,35 @@ function readSaved(): SavedChatPanel {
       typeof prefs.dockWidth === 'number'
         ? chatLayoutUtils.dockWidthFor(prefs.dockWidth)
         : DEFAULTS.dockWidth,
+    floating: prefs.floating === true,
+    floatAnchor: readFloatAnchor(prefs.floatAnchor),
+    floatSize: readFloatSize(prefs.floatSize),
   };
+}
+
+function readFloatAnchor(value: unknown): FloatAnchor | null {
+  if (!isObject(value)) return null;
+  const { corner, dx, dy } = value;
+  const known = chatLayoutUtils.FLOAT_CORNERS.find((c) => c === corner);
+  if (!known || !isOffset(dx) || !isOffset(dy)) return null;
+  return { corner: known, dx, dy };
+}
+
+function readFloatSize(value: unknown): FloatSize | null {
+  if (!isObject(value)) return null;
+  const { w, h } = value;
+  if (!isOffset(w) || !isOffset(h)) return null;
+  return {
+    w: Math.min(
+      Math.max(w, chatLayoutUtils.FLOAT_MIN_WIDTH),
+      chatLayoutUtils.FLOAT_MAX_WIDTH,
+    ),
+    h: Math.max(h, chatLayoutUtils.FLOAT_MIN_HEIGHT),
+  };
+}
+
+function isOffset(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
 function readOpen(): boolean {
@@ -160,11 +187,18 @@ function readOpen(): boolean {
   return isObject(view) && view.open === true;
 }
 
-function save({ open, mode, dockWidth }: SavedChatPanel) {
+function save({
+  open,
+  mode,
+  dockWidth,
+  floating,
+  floatAnchor,
+  floatSize,
+}: SavedChatPanel) {
   safeStorage.writeJson({
     area: 'local',
     key: STORAGE_KEY,
-    value: { side: mode, dockWidth },
+    value: { side: mode, dockWidth, floating, floatAnchor, floatSize },
   });
   safeStorage.writeJson({
     area: 'session',
@@ -279,6 +313,9 @@ const DEFAULTS: SavedChatPanel = {
   open: false,
   mode: 'right',
   dockWidth: chatLayoutUtils.DOCK_DEFAULT_WIDTH,
+  floating: false,
+  floatAnchor: null,
+  floatSize: null,
 };
 
 const initChatPanel = (
@@ -305,6 +342,7 @@ const initChatPanel = (
     autoFollow: readAutoFollow(),
     panelMounted: false,
     docks: 0,
+    dockPreview: null,
     gateOpen: false,
     announcement: null,
     newChatToken: 0,
@@ -313,18 +351,49 @@ const initChatPanel = (
       if (open === get().open) return;
       layoutMove.run({
         waitForRoute: false,
-        motion: open ? 'open' : 'close',
+        motion: openMotion({
+          open,
+          floats: get().floating && chatLayoutUtils.canFloat(),
+        }),
         update: () => update({ open }),
       });
     },
-    dock: (side) =>
+    dock: (side) => {
+      const state = get();
+      const docked = chatLayoutUtils.isDocked(state);
+      if (docked && state.mode === side && !router?.isFullPage()) return;
+      const floating = state.floating && !chatLayoutUtils.canFloat();
       layoutMove.run({
         waitForRoute: false,
         update: () => {
           set({ docks: get().docks + 1 });
-          update({ open: true, mode: side });
+          update({ open: true, mode: side, floating });
         },
-      }),
+      });
+      get().announce(
+        side === 'left' ? t('Chat docked left') : t('Chat docked right'),
+      );
+    },
+    float: () => {
+      layoutMove.run({
+        waitForRoute: false,
+        update: () => update({ open: true, floating: true }),
+      });
+      get().announce(t('Chat is floating over the page'));
+    },
+    placeFloat: ({ anchor, size }) => {
+      const wasFloating = get().floating;
+      update({
+        open: true,
+        floating: true,
+        floatAnchor: anchor,
+        floatSize: size,
+      });
+      if (!wasFloating) get().announce(t('Chat is floating over the page'));
+    },
+    previewDock: (dockPreview) => {
+      if (dockPreview !== get().dockPreview) set({ dockPreview });
+    },
     setDockWidth: (width) =>
       update({ dockWidth: chatLayoutUtils.dockWidthFor(width) }),
     newChat: (prompt) => {
@@ -388,8 +457,6 @@ export const chatPanelUtils = {
   useChatRoute,
   openBeside,
   isFullPage,
-  expand,
-  collapse,
   startNewChat,
   showOnFullPage,
   forgetConversation,
@@ -401,6 +468,7 @@ export const chatPanelUtils = {
 };
 
 export type ChatPanelSide = 'left' | 'right';
+type ChatPlace = ChatPanelSide | 'floating';
 type ChatRouter = {
   navigate: (target: ChatNavTarget) => void;
   location: () => {
@@ -437,6 +505,9 @@ type SavedChatPanel = {
   open: boolean;
   mode: ChatPanelSide;
   dockWidth: number;
+  floating: boolean;
+  floatAnchor: FloatAnchor | null;
+  floatSize: FloatSize | null;
 };
 
 type ChatPanelState = SavedChatPanel & {
@@ -446,12 +517,16 @@ type ChatPanelState = SavedChatPanel & {
   autoFollow: boolean;
   panelMounted: boolean;
   docks: number;
+  dockPreview: ChatPanelSide | null;
   gateOpen: boolean;
   announcement: { text: string; id: number } | null;
   newChatToken: number;
   pendingPrompt?: string;
   setOpen: (open: boolean) => void;
   dock: (side: ChatPanelSide) => void;
+  float: () => void;
+  placeFloat: (place: { anchor: FloatAnchor; size: FloatSize }) => void;
+  previewDock: (side: ChatPanelSide | null) => void;
   setDockWidth: (width: number) => void;
   newChat: (prompt?: string) => void;
   conversationCreated: (conversationId: string) => void;

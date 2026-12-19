@@ -120,7 +120,7 @@ export const layoutMove = {
   watchKeyPresses,
 };
 
-type LayoutMotion = '' | 'open' | 'close';
+export type LayoutMotion = '' | 'open' | 'close' | 'float-open' | 'float-close';
 
 type LayoutTransition = {
   finished: Promise<void>;

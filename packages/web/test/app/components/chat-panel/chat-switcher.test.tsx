@@ -62,6 +62,13 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
   useChatOn: () => true,
 }));
 
+vi.mock('@/app/components/chat-panel/chat-window', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/app/components/chat-panel/chat-window')
+  >()),
+  useFloating: () => ({ canFloat: true, floating: false }),
+}));
+
 vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
   FollowAlongController: () => null,
 }));
@@ -153,14 +160,16 @@ describe('ChatSwitcher', () => {
     mocks.waitingIds.clear();
   });
 
-  it('keeps only New, Layout and Close beside the title', async () => {
+  it('keeps only New, Float and Close beside the title', async () => {
     renderChrome();
     await titleButton();
 
     expect(screen.queryByRole('button', { name: 'History' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Chat layout' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Float over the page' }),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 

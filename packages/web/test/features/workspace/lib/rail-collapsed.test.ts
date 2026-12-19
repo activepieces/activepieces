@@ -49,7 +49,7 @@ describe('railIsOpen', () => {
 
 describe('folding the rail for the dock', () => {
   beforeEach(() => {
-    useChatPanel.setState({ open: false });
+    useChatPanel.setState({ open: false, floating: false });
     railUtils.store.setState({
       preference: false,
       foldedForChat: false,
@@ -77,11 +77,81 @@ describe('folding the rail for the dock', () => {
     expect(railUtils.store.getState().foldedForChat).toBe(false);
   });
 
-  it('folds again when the chat is docked again', () => {
+  it('folds again when the chat docks on the other side', () => {
     window.innerWidth = 1440;
+    useChatPanel.setState({ mode: 'right' });
     useChatPanel.getState().setOpen(true);
     railUtils.store.setState({ foldedForChat: false });
     useChatPanel.getState().dock('left');
     expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('leaves the rail alone when a floating chat opens', () => {
+    window.innerWidth = 1440;
+    useChatPanel.setState({ floating: true });
+    useChatPanel.getState().setOpen(true);
+    expect(railUtils.store.getState().foldedForChat).toBe(false);
+  });
+
+  it('folds when a saved floating chat shows docked below 1024px', () => {
+    window.innerWidth = 1000;
+    useChatPanel.setState({ floating: true });
+    useChatPanel.getState().setOpen(true);
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('folds when the window shrinks under a floating chat', () => {
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event('resize'));
+    useChatPanel.setState({ floating: true });
+    useChatPanel.getState().setOpen(true);
+    window.innerWidth = 1000;
+    window.dispatchEvent(new Event('resize'));
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('keeps the page still when a docked chat starts floating', () => {
+    window.innerWidth = 1440;
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().float();
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+    useChatPanel.getState().setOpen(false);
+    expect(railUtils.store.getState().foldedForChat).toBe(false);
+  });
+
+  it('folds live while a floating chat previews a dock, and unfolds on pull back', () => {
+    window.innerWidth = 1440;
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+    expect(document.documentElement.dataset.railSlide).toBe('');
+    useChatPanel.getState().previewDock('right');
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState().foldedForChat).toBe(false);
+  });
+
+  it('keeps the rail folded when the previewed dock lands', () => {
+    window.innerWidth = 1440;
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    useChatPanel.getState().dock('left');
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('does not unfold a rail the user had already collapsed', () => {
+    window.innerWidth = 1440;
+    railUtils.store.setState({ preference: true });
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState()).toMatchObject({
+      preference: true,
+      foldedForChat: false,
+    });
   });
 });
