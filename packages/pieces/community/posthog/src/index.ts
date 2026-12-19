@@ -99,6 +99,6 @@ export const posthog = createPiece({
     listSessionRecordings,
     posthogCustomApiCall,
   ],
-  authors: ['kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'Tosh94', 'OdaiAhmed99'],
+  authors: ['kishanprmr', 'MoShizzle', 'khaledmashaly', 'abuaboud', 'Tosh94', 'OdaiAhmed99', 'Talaljaber'],
   triggers: [posthogNewEvent],
 });
