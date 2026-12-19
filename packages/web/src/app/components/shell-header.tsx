@@ -4,7 +4,7 @@ import { t } from 'i18next';
 import { BookOpen, Lock } from 'lucide-react';
 import { ReactNode, Suspense, memo, useEffect, useRef, useState } from 'react';
 import { Trans } from 'react-i18next';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { Shortcut } from '@/components/custom/shortcut';
 import {
@@ -44,6 +44,8 @@ import { safeStorage } from '@/lib/safe-storage';
 import { RouteHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
+import { shellDocs } from './shell-docs';
+
 export function useShellHeaderShown(handle: RouteHandle): boolean {
   const chatOn = useChatOn();
   const { data: showCommunity } = flagsHooks.useFlag<boolean>(
@@ -79,9 +81,7 @@ export const ShellHeader = memo(function ShellHeader({
     >
       <ShellBreadcrumb handle={handle} />
       <div className="ml-auto flex shrink-0 items-center gap-1 [view-transition-name:ap-header-actions]">
-        {showCommunity && (
-          <HeaderLink href={DOCS_URL} icon={<BookOpen />} label={t('Docs')} />
-        )}
+        {showCommunity && <DocsLink />}
         {chatOn && handle.chat !== 'full' && <AskAiButton />}
       </div>
     </header>
@@ -298,6 +298,17 @@ function HeaderLink({
   );
 }
 
+function DocsLink() {
+  const { pathname } = useLocation();
+  return (
+    <HeaderLink
+      href={shellDocs.urlFor({ pathname })}
+      icon={<BookOpen />}
+      label={t('Docs')}
+    />
+  );
+}
+
 function AskAiButton() {
   const open = useChatPanel((s) => s.open);
   const conversationId = useChatPanel((s) => s.conversationId);
@@ -413,7 +424,6 @@ function useTabTitleMark(waiting: boolean) {
   }, [waiting]);
 }
 
-const DOCS_URL = 'https://activepieces.com/docs';
 const TOOLTIP_DELAY_MS = 400;
 const TAB_MARK = '● ';
 const GLOWED_KEY = 'chat:waiting-glowed';

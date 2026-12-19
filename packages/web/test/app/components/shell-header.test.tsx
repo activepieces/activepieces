@@ -96,6 +96,20 @@ describe('ShellHeader', () => {
     expect(crumbs.join(' / ')).toBe(trail);
   });
 
+  it('opens the docs page for the current page in a new tab', () => {
+    renderAt('/projects/p1/runs', runs);
+    expect(screen.getByRole('link', { name: 'Docs' })).toMatchObject({
+      href: 'https://activepieces.com/docs/flows/debugging-runs',
+      target: '_blank',
+    });
+  });
+
+  it('hides Docs when the platform hides community links', () => {
+    state.community = false;
+    renderAt('/projects/p1/runs', runs);
+    expect(screen.queryByRole('link', { name: 'Docs' })).toBeNull();
+  });
+
   it.each([
     [
       'the builder',
