@@ -10,6 +10,7 @@ export const ListProjectMembersRequestQuery = z.object({
     projectRoleId: z.string().optional(),
     cursor: z.string().optional(),
     limit: z.coerce.number().optional(),
+    search: z.string().trim().max(100).optional(),
 })
 
 export type ListProjectMembersRequestQuery = z.infer<typeof ListProjectMembersRequestQuery>

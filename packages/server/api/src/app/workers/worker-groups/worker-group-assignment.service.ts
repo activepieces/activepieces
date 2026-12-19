@@ -21,6 +21,7 @@ import { databaseConnection } from '../../database/database-connection'
 import { distributedLock } from '../../database/redis-connections'
 import { flowRepo } from '../../flows/flow/flow.repo'
 import { flowVersionRepo } from '../../flows/flow-version/flow-version.service'
+import { likePattern } from '../../helper/like-pattern'
 import { projectRepo } from '../../project/project-repo'
 import { QueueName } from '../job'
 import { projectConcurrencyDefaults } from '../job-queue/interceptors/rate-limiter-interceptor'
@@ -594,10 +595,6 @@ function toPage<T>({ data, offset, limit, total }: { data: T[], offset: number, 
         offset,
         total,
     }
-}
-
-function likePattern(value: string): string {
-    return `%${value.replace(/[\\%_]/g, (match) => `\\${match}`)}%`
 }
 
 const PROJECT_ORDER: SortKey[] = [['project.id', 'ASC']]
