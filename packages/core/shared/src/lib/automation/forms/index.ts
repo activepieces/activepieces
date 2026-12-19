@@ -30,7 +30,7 @@ export function createKeyForFormInput(displayName: string) {
         .replace(/^(.)/, letter => letter.toLowerCase())
 
     /**We do this because react form inputs must not contain quotes */
-    return inputKey.replaceAll(/[\\"''\n\r\t]/g, '')
+    return inputKey.replaceAll(/[\\"''\n\r\t.[\]]/g, '')
 }
 
 
