@@ -126,7 +126,12 @@ function AppHeader() {
     />
   );
   const brandName = (
-    <span className={sidebarStyles.labelFade}>
+    <span
+      className={cn(
+        'md:min-w-[calc(var(--sidebar-width)-7.625rem)]',
+        sidebarStyles.labelFade,
+      )}
+    >
       {showSwitcher
         ? currentPlatform?.name ?? t('platform')
         : branding.websiteName}
@@ -139,7 +144,10 @@ function AppHeader() {
         <SidebarMenuButton className={BRAND_BUTTON}>
           {logo}
           <span
-            className={cn('min-w-0 flex-1 truncate', sidebarStyles.labelFade)}
+            className={cn(
+              'min-w-0 flex-1 truncate md:min-w-[calc(var(--sidebar-width)-9.125rem)]',
+              sidebarStyles.labelFade,
+            )}
           >
             {currentPlatform?.name ?? t('platform')}
           </span>
@@ -222,13 +230,13 @@ function PlatformHeader() {
   });
 
   return (
-    <SidebarHeader>
+    <SidebarHeader className="gap-0 overflow-hidden">
       <SidebarMenu>
-        <SidebarMenuItem className="flex items-center gap-1">
+        <SidebarMenuItem className="flex items-center">
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
-            className="min-w-0 flex-1"
+            className="mr-9 min-w-0 flex-1 group-data-[collapsible=icon]:mr-0"
           >
             <Link
               to={defaultRoute}
@@ -236,42 +244,56 @@ function PlatformHeader() {
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
               <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
-              <span className={sidebarStyles.labelFade}>
+              <span
+                className={cn(
+                  'md:min-w-[calc(var(--sidebar-width)-5.75rem)]',
+                  sidebarStyles.labelFade,
+                )}
+              >
                 {t('Back to app')}
               </span>
             </Link>
           </SidebarMenuButton>
-          <div className="shrink-0 group-data-[collapsible=icon]:hidden">
+          <HeaderActions className="max-md:right-0 max-md:left-auto">
             <HeaderIconButton
               label={t('Close sidebar')}
               icon={PanelLeftClose}
               onClick={toggleSidebar}
             />
-          </div>
-        </SidebarMenuItem>
-        <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
-          <SidebarMenuButton
-            tooltip={t('Open sidebar')}
-            aria-label={t('Open sidebar')}
-            aria-expanded={false}
-            className="text-gray-11"
-            onClick={toggleSidebar}
-          >
-            <PanelLeftOpen />
-          </SidebarMenuButton>
+          </HeaderActions>
         </SidebarMenuItem>
       </SidebarMenu>
+      <CollapsedOnlyRow>
+        <SidebarMenuButton
+          tooltip={t('Open sidebar')}
+          aria-label={t('Open sidebar')}
+          aria-expanded={false}
+          className="text-gray-11"
+          onClick={toggleSidebar}
+        >
+          <PanelLeftOpen />
+        </SidebarMenuButton>
+      </CollapsedOnlyRow>
     </SidebarHeader>
   );
 }
 
-function HeaderActions({ children }: { children: React.ReactNode }) {
+function HeaderActions({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   const { state, isMobile } = useSidebar();
 
   return (
     <div
       inert={state === 'collapsed' && !isMobile}
-      className="absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] items-center justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none"
+      className={cn(
+        'absolute top-0 left-[calc(var(--sidebar-width)-1rem-4.125rem)] flex w-[4.125rem] items-center justify-end gap-0.5 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none',
+        className,
+      )}
     >
       {children}
     </div>
@@ -320,10 +342,21 @@ function AppFooterExtras() {
 }
 
 function PlatformFooterExtras() {
+  const { state, isMobile } = useSidebar();
+
   return (
     <>
       <SidebarSeparator className="mx-2 my-1" />
-      <EnterprisePlanIndicator />
+      <div
+        inert={state === 'collapsed' && !isMobile}
+        className={cn(sidebarStyles.hideWhenCollapsed, '-mt-1')}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className={cn('has-[*]:pt-1', sidebarStyles.fullRow)}>
+            <EnterprisePlanIndicator />
+          </div>
+        </div>
+      </div>
     </>
   );
 }
