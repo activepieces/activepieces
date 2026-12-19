@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { actionRecurringInvoice } from './lib/actions/action-recurring';
 import { archiveClient, deleteClient, findClients, getClientAi, restoreClient, updateClient } from './lib/actions/ai/clients';
@@ -13,12 +12,12 @@ import { createClient } from './lib/actions/create-client';
 import { createInvoice } from './lib/actions/create-invoice';
 import { createRecurringInvoice } from './lib/actions/create-recurring';
 import { createTask } from './lib/actions/create-task';
+import { invoiceNinjaCustomApiCall } from './lib/actions/custom-api-call';
 import { getClient } from './lib/actions/get-client';
 import { getInvoices } from './lib/actions/get-invoices';
 import { getReport } from './lib/actions/get-report';
 import { existsTask } from './lib/actions/task-exists';
 import { invoiceninjaAuth } from './lib/common/auth';
-import { invoiceNinjaClient } from './lib/common/client';
 
 export const invoiceninja = createPiece({
   displayName: 'Invoice Ninja',
@@ -97,30 +96,7 @@ export const invoiceninja = createPiece({
     listVendors,
     createVendor,
     runReport,
-    createCustomApiCallAction({
-      auth: invoiceninjaAuth,
-      baseUrl: (auth) => (auth ? invoiceNinjaClient.apiBaseUrl(auth.props.base_url) : ''),
-      props: {
-        url: {
-          description: 'Full URL, or a path relative to your Base URL plus /api/v1.',
-          placeholder: '/invoices',
-        },
-      },
-      authMapping: async (auth, propsValue) => {
-        const baseUrl = invoiceNinjaClient.apiBaseUrl(auth.props.base_url);
-        const urlProp = propsValue['url'];
-        const url = invoiceNinjaClient.isRecord(urlProp) && typeof urlProp['url'] === 'string' ? urlProp['url'].trim() : '';
-        if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
-          if (!invoiceNinjaClient.isSameOrigin({ url, baseUrl })) {
-            throw new Error('The URL must be on the Invoice Ninja Base URL of the connection.');
-          }
-        }
-        if (url.split(/[/?#]/).some((part) => part === '..' || part.toLowerCase().includes('%2e'))) {
-          throw new Error('The URL must not contain ".." segments.');
-        }
-        return invoiceNinjaClient.authHeaders(auth.props);
-      },
-    }),
+    invoiceNinjaCustomApiCall,
   ],
   triggers: [],
 });
