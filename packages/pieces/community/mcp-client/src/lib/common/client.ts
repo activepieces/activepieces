@@ -31,11 +31,26 @@ async function connect(auth: McpClientAuthValue): Promise<Client> {
 async function listTools(auth: McpClientAuthValue): Promise<McpToolInfo[]> {
   const client = await connect(auth);
   try {
-    const { tools } = await client.listTools();
-    return tools;
+    return await fetchTools(client);
   } finally {
     await client.close();
   }
+}
+
+async function fetchTools(client: Client): Promise<McpToolInfo[]> {
+  const collected: McpToolInfo[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_TOOL_PAGES; page++) {
+    const { tools, nextCursor } = await client.listTools(cursor ? { cursor } : undefined);
+    collected.push(...tools);
+    if (!nextCursor || seenCursors.has(nextCursor)) {
+      break;
+    }
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
+  }
+  return collected;
 }
 
 function toAuthConfig(auth: McpClientAuthValue): McpAuthConfig {
@@ -92,6 +107,8 @@ function parseHeaders(raw: string | undefined): Record<string, string> {
     Object.entries(parsed as Record<string, unknown>).map(([key, value]) => [key, String(value)]),
   );
 }
+
+const MAX_TOOL_PAGES = 100;
 
 export const mcpClient = { connect, listTools };
 
