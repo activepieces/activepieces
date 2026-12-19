@@ -14,7 +14,7 @@ export const vapi = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/vapi.png',
   categories: [PieceCategory.COMMUNICATION],
-  authors: ['Harmatta'],
+  authors: ['Harmatta', 'Talaljaber'],
   actions: [
     createCall,
     getCall,

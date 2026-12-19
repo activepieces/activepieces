@@ -63,7 +63,7 @@ export const createCall = createAction({
   },
   async run(context) {
     const client = createVapiClient(context.auth.secret_text);
-    const { assistantId, phoneNumberId, customerNumber, name, assistantOverrides } =
+    const { assistantId, phoneNumberId, customerNumber, name, assistantOverrides: rawAssistantOverrides } =
       context.propsValue;
 
     const request: Vapi.CreateCallDto = {
@@ -73,9 +73,9 @@ export const createCall = createAction({
     };
 
     if (name) request.name = name;
-    const overrides = toJsonObject(assistantOverrides);
-    if (overrides) {
-      request.assistantOverrides = overrides as Vapi.AssistantOverrides;
+    const assistantOverrides = toJsonObject(rawAssistantOverrides);
+    if (assistantOverrides) {
+      request.assistantOverrides = assistantOverrides as Vapi.AssistantOverrides;
     }
 
     const call = await client.calls.create(request);
