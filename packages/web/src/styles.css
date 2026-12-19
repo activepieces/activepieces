@@ -1420,7 +1420,8 @@
   z-index: 2;
 }
 
-::view-transition-group(ap-page) {
+::view-transition-group(ap-page),
+::view-transition-group(ap-header-crumbs) {
   z-index: 1;
 }
 
@@ -1472,6 +1473,36 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
+}
+
+::view-transition-old(ap-page) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(ap-page) {
+  animation: none;
+}
+
+:root[data-chat-move='open']::view-transition-group(*),
+:root[data-chat-move='open']::view-transition-old(*),
+:root[data-chat-move='open']::view-transition-new(*) {
+  animation-duration: var(--dur-open);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='close']::view-transition-group(*),
+:root[data-chat-move='close']::view-transition-old(*),
+:root[data-chat-move='close']::view-transition-new(*) {
+  animation-duration: var(--dur-close);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='open']::view-transition-old(ap-chat),
+:root[data-chat-move='open']::view-transition-new(ap-chat),
+:root[data-chat-move='close']::view-transition-old(ap-chat),
+:root[data-chat-move='close']::view-transition-new(ap-chat) {
+  animation-name: none;
 }
 
 @keyframes ap-view-fade-out {

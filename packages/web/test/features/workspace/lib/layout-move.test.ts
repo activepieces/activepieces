@@ -96,4 +96,19 @@ describe('dock and full page moves', () => {
     expect(useChatPanel.getState().mode).toBe('right');
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
   });
+
+  it('marks an open and a close so each gets its own timing', async () => {
+    const start = stubViewTransitions();
+    useChatPanel.setState({ open: false });
+
+    useChatPanel.getState().setOpen(true);
+    expect(document.documentElement.dataset.chatMove).toBe('open');
+    await start.mock.results[0].value.finished;
+
+    useChatPanel.getState().setOpen(false);
+    expect(document.documentElement.dataset.chatMove).toBe('close');
+    await start.mock.results[1].value.finished;
+
+    expect(document.documentElement.dataset.chatMove).toBeUndefined();
+  });
 });

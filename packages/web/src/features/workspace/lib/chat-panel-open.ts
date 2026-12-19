@@ -346,7 +346,11 @@ const initChatPanel = (
     pendingPrompt: undefined,
     setOpen: (open) => {
       if (open === get().open) return;
-      layoutMove.run({ waitForRoute: false, update: () => update({ open }) });
+      layoutMove.run({
+        waitForRoute: false,
+        motion: open ? 'open' : 'close',
+        update: () => update({ open }),
+      });
     },
     dock: (side) =>
       layoutMove.run({

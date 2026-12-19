@@ -191,7 +191,7 @@ describe('ShellHeader', () => {
     expect(screen.getByRole('button').dataset.waiting).toBe('seen');
 
     state.gateId = 'gate-1';
-    rerender(header('/projects/p1/runs', runs));
+    rerender(header('/projects/p1/runs', { ...runs }));
     expect(screen.getByRole('button').dataset.waiting).toBe('new');
   });
 

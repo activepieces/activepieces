@@ -2,7 +2,7 @@ import { isNil } from '@activepieces/core-utils';
 import { ApFlagId, ProjectType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { BookOpen, Lock, Megaphone } from 'lucide-react';
-import { ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { ReactNode, Suspense, memo, useEffect, useRef, useState } from 'react';
 import { Trans } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 
@@ -59,7 +59,7 @@ export function useShellHeaderShown(handle: RouteHandle): boolean {
   );
 }
 
-export function ShellHeader({
+export const ShellHeader = memo(function ShellHeader({
   handle,
   tight,
 }: {
@@ -93,7 +93,7 @@ export function ShellHeader({
       </div>
     </header>
   );
-}
+});
 
 function ShellBreadcrumb({ handle }: { handle: RouteHandle }) {
   const { projectId } = useParams();

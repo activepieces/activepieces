@@ -222,8 +222,8 @@ export function ChatPanel({
           className={cn(
             'fixed inset-0 z-40 cursor-default bg-scrim transition-opacity motion-reduce:duration-(--dur-fast)',
             sheetOpen
-              ? 'duration-(--dur-sheet) ease-(--ease-ap-drawer)'
-              : 'pointer-events-none opacity-0 duration-(--dur-move) ease-(--ease-ap-out)',
+              ? 'duration-(--dur-sheet) ease-(--ease-ap-move)'
+              : 'pointer-events-none opacity-0 duration-(--dur-base) ease-(--ease-ap-move)',
           )}
         />
       )}
@@ -246,8 +246,8 @@ export function ChatPanel({
             ? [
                 'fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-xl border bg-gray-1 shadow-over transition-[translate,opacity,visibility] motion-reduce:transition-[opacity,visibility] motion-reduce:duration-(--dur-fast)',
                 sheetOpen
-                  ? 'transition-[translate,opacity] duration-(--dur-sheet) ease-(--ease-ap-drawer) motion-reduce:transition-opacity'
-                  : 'invisible translate-y-full duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:translate-y-0 motion-reduce:opacity-0',
+                  ? 'transition-[translate,opacity] duration-(--dur-sheet) ease-(--ease-ap-move) motion-reduce:transition-opacity'
+                  : 'invisible translate-y-full duration-(--dur-base) ease-(--ease-ap-move) motion-reduce:translate-y-0 motion-reduce:opacity-0',
               ]
             : [
                 'relative flex shrink-0 flex-col overflow-hidden bg-gray-1 [view-transition-name:ap-chat]',

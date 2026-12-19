@@ -112,9 +112,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatformAdmin = useIsPlatformAdmin();
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
-  const chatWidth = useChatWidth();
   useEffect(() => layoutMove.watchKeyPresses(), []);
-  const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
   const headerShown = useShellHeaderShown(handle) && !embedded;
   const headerProjectId =
     handle.projectHeader === true && !isNil(projectId) && projectId !== ''
@@ -140,9 +138,9 @@ function AppShell({ handle }: { handle: RouteHandle }) {
           !embedded && 'max-md:h-svh max-md:flex-col',
         )}
       >
-        <div className="contents" inert={chatWidth === 'sheet'}>
+        <BehindChatSheet>
           <AppSidebar mode={isPlatform ? 'platform' : 'app'} />
-        </div>
+        </BehindChatSheet>
         <div
           className={cn(
             'flex h-svh flex-1 min-w-0',
@@ -151,21 +149,11 @@ function AppShell({ handle }: { handle: RouteHandle }) {
           )}
         >
           <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
-            <div
-              className={cn(
-                'relative flex-1 flex flex-col overflow-hidden',
-                !embedded &&
-                  (tightInset
-                    ? 'px-1.5 pb-1.5 max-md:pt-1.5'
-                    : 'pr-2 pb-3 max-md:pl-2 max-md:pt-2'),
-                !embedded &&
-                  !headerShown &&
-                  (tightInset ? 'md:pt-1.5' : 'md:pt-3'),
-              )}
+            <ShellFrame
+              handle={handle}
+              embedded={embedded}
+              headerShown={headerShown}
             >
-              {headerShown && (
-                <ShellHeader handle={handle} tight={tightInset} />
-              )}
               <div
                 data-page-card=""
                 className={cn(
@@ -213,13 +201,53 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   </div>
                 </ChatContentColumn>
               </div>
-            </div>
+            </ShellFrame>
           </SidebarInset>
         </div>
       </div>
       {edition !== ApEdition.COMMUNITY && <ManagePlanDialog />}
       <SelfServeTrialDialog />
     </GlobalSearchProvider>
+  );
+}
+
+function BehindChatSheet({ children }: { children: React.ReactNode }) {
+  const sheet = useChatWidth() === 'sheet';
+  return (
+    <div className="contents" inert={sheet}>
+      {children}
+    </div>
+  );
+}
+
+function ShellFrame({
+  handle,
+  embedded,
+  headerShown,
+  children,
+}: {
+  handle: RouteHandle;
+  embedded: boolean;
+  headerShown: boolean;
+  children: React.ReactNode;
+}) {
+  const chatWidth = useChatWidth();
+  const tight =
+    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
+  return (
+    <div
+      className={cn(
+        'relative flex-1 flex flex-col overflow-hidden',
+        !embedded &&
+          (tight
+            ? 'px-1.5 pb-1.5 max-md:pt-1.5'
+            : 'pr-2 pb-3 max-md:pl-2 max-md:pt-2'),
+        !embedded && !headerShown && (tight ? 'md:pt-1.5' : 'md:pt-3'),
+      )}
+    >
+      {headerShown && <ShellHeader handle={handle} tight={tight} />}
+      {children}
+    </div>
   );
 }
 
