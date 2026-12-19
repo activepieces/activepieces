@@ -83,7 +83,10 @@ const CatchWebhookAuthSettings = z.object({
       authType: z.enum(['none', 'basic', 'header', 'hmac']),
       authFields: z
         .object({
+          username: z.string().optional(),
+          password: z.string().optional(),
           headerName: z.string().optional(),
+          headerValue: z.string().optional(),
           hmacHeaderName: z.string().optional(),
         })
         .optional(),
@@ -118,6 +121,7 @@ const TestTriggerWebhookDialog = ({
   );
   const flowId = useBuilderStateContext((state) => state.flow.id);
   const authRequirement = describeAuthRequirement(currentStep);
+  const authHeaders = getAuthHeaders(currentStep);
   const {
     mutate: sendRequest,
     isPending,
@@ -174,6 +178,7 @@ const TestTriggerWebhookDialog = ({
           showMethodDropdown={true}
           onSubmit={sendRequest}
           isLoading={isPending}
+          defaultHeaders={authHeaders}
         />
       </DialogContent>
     </Dialog>
@@ -217,17 +222,18 @@ type TestingWebhookFunctionalityFormProps = {
   onSubmit: (data: z.infer<typeof WebhookRequest>) => void;
   isLoading: boolean;
   showMethodDropdown: boolean;
+  defaultHeaders?: Record<string, string>;
 };
 
 const TestWebhookFunctionalityForm = (
   req: TestingWebhookFunctionalityFormProps,
 ) => {
-  const { showMethodDropdown, onSubmit, isLoading } = req;
+  const { showMethodDropdown, onSubmit, isLoading, defaultHeaders } = req;
   const form = useForm<z.infer<typeof WebhookRequest>>({
     defaultValues: {
       bodyType: BodyType.JSON,
       body: {},
-      headers: {},
+      headers: defaultHeaders ?? {},
       queryParams: {},
       method: HttpMethod.GET,
     },
@@ -455,6 +461,50 @@ function toLiteralHeaderName(headerName: string | undefined): string | null {
     return null;
   }
   return trimmed;
+}
+
+function getAuthHeaders(trigger: FlowTrigger): Record<string, string> {
+  const parsed = CatchWebhookAuthSettings.safeParse(trigger);
+  if (!parsed.success) {
+    return {};
+  }
+  const { authType, authFields } = parsed.data.settings.input;
+  switch (authType) {
+    case 'basic': {
+      const username = toLiteralAuthValue(authFields?.username);
+      const password = toLiteralAuthValue(authFields?.password);
+      if (isNil(username) || isNil(password)) {
+        return {};
+      }
+      return { Authorization: `Basic ${encodeBasicAuth(username, password)}` };
+    }
+    case 'header': {
+      const headerName = toLiteralHeaderName(authFields?.headerName);
+      const headerValue = toLiteralAuthValue(authFields?.headerValue);
+      if (isNil(headerName) || isNil(headerValue)) {
+        return {};
+      }
+      return { [headerName]: headerValue };
+    }
+    default:
+      return {};
+  }
+}
+
+function toLiteralAuthValue(value: string | undefined): string | null {
+  if (isNil(value) || value === '' || value.includes('{{')) {
+    return null;
+  }
+  return value;
+}
+
+function encodeBasicAuth(username: string, password: string): string {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary);
 }
 
 TestWebhookDialog.displayName = 'TestWebhookDialog';
