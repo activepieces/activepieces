@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatChrome } from '@/app/components/chat-panel/chat-chrome';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
-  chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
 
@@ -71,7 +70,6 @@ vi.mock('@/features/workspace/lib/chat-panel-open', () => {
     chatPanelUtils: {
       startNewChat: vi.fn(),
       showOnFullPage: vi.fn(),
-      collapse: vi.fn(),
     },
   };
 });
@@ -146,12 +144,15 @@ describe('ChatChrome layout button', () => {
     expect(useChatPanel.getState().dock).toHaveBeenCalledWith('right');
   });
 
-  it('keeps the chat floating when leaving the full page', () => {
+  it('shows no layout button on the full page', () => {
     layout.width = 'full';
-    layout.floating = true;
     render(view());
-    click('Float over the page');
-    expect(chatPanelUtils.collapse).toHaveBeenCalledWith('floating');
+    expect(screen.queryByRole('button', { name: 'Float over the page' })).toBe(
+      null,
+    );
+    expect(screen.queryByRole('button', { name: 'Dock to the side' })).toBe(
+      null,
+    );
   });
 });
 

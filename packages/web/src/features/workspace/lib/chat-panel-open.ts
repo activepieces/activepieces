@@ -82,29 +82,6 @@ function openBeside({
   return true;
 }
 
-function collapse(target: ChatPlace): void {
-  const current = router;
-  if (!current) return;
-  if (!current.isFullPage()) {
-    keepComposerFocus.keep();
-    place(target);
-    return;
-  }
-  layoutMove.run({
-    waitForRoute: true,
-    update: () => {
-      keepComposerFocus.keep();
-      place(target);
-      current.navigate({
-        to:
-          useChatPanel.getState().lastPage ??
-          authenticationSession.appendProjectRoutePrefix('/automations'),
-        replace: false,
-      });
-    },
-  });
-}
-
 function place(target: ChatPlace): void {
   const panel = useChatPanel.getState();
   if (target === 'floating') panel.float();
@@ -466,7 +443,6 @@ export const chatPanelUtils = {
   useChatRoute,
   openBeside,
   isFullPage,
-  collapse,
   startNewChat,
   showOnFullPage,
   forgetConversation,

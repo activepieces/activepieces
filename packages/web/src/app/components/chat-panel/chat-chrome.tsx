@@ -379,27 +379,12 @@ const ChatBody = memo(function ChatBody({
 function FloatToggle() {
   const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const { canFloat, floating } = useFloating();
+  const { canFloat } = useFloating();
   const overlay = useOverlay({ full: layout === 'full', folded: true });
   const floatsLeft = useChatPanel((s) =>
     chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
   );
-  if (layout === 'full') {
-    return (
-      <HeaderButton
-        label={floating ? t('Float over the page') : t('Dock to the side')}
-        onClick={() => chatPanelUtils.collapse(floating ? 'floating' : mode)}
-      >
-        {floating ? (
-          <PictureInPicture2 />
-        ) : mode === 'left' ? (
-          <PanelLeft />
-        ) : (
-          <PanelRight />
-        )}
-      </HeaderButton>
-    );
-  }
+  if (layout === 'full') return null;
   if (layout === 'floating') {
     return (
       <HeaderButton
