@@ -76,7 +76,7 @@ export function AppSidebar({ mode }: { mode: AppSidebarMode }) {
             className={cn(
               sidebarStyles.scrollArea,
               'group-data-[collapsible=icon]:overflow-y-auto',
-              isPlatform && sidebarStyles.fadeBottom
+              isPlatform && [sidebarStyles.fadeBottom, 'pt-0']
             )}
           >
             {mode === 'app' ? <AppNav /> : <PlatformNav />}
@@ -296,7 +296,7 @@ function PlatformHeader() {
             </button>
           )}
         </SidebarMenuItem>
-        <SidebarMenuItem className="pt-3">
+        <SidebarMenuItem className="pt-2">
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
