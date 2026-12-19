@@ -333,7 +333,7 @@ describe('chatPanelUtils.showOnFullPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps the docked-chat mark when the full page swaps chats', () => {
+  it('swaps chats on the full page in place', () => {
     const navigations: ChatNavTarget[] = [];
     const unbind = chatPanelUtils.bindRouter({
       navigate: (target) => navigations.push(target),
@@ -341,7 +341,7 @@ describe('chatPanelUtils.showOnFullPage', () => {
         pathname: '/chat',
         search: '',
         hash: '',
-        state: { chatExpanded: true },
+        state: null,
       }),
       isFullPage: () => true,
     });
@@ -350,27 +350,9 @@ describe('chatPanelUtils.showOnFullPage', () => {
     unbind();
 
     expect(navigations).toEqual([
-      { to: '/chat/c1', replace: true, state: { chatExpanded: true } },
-      { to: '/chat', replace: true, state: { chatExpanded: true } },
+      { to: '/chat/c1', replace: true },
+      { to: '/chat', replace: true },
     ]);
-  });
-
-  it('goes back to the page under the chat after the first message', () => {
-    const navigations: ChatNavTarget[] = [];
-    let state: unknown = { chatExpanded: true };
-    const unbind = chatPanelUtils.bindRouter({
-      navigate: (target) => {
-        navigations.push(target);
-        if ('to' in target) state = target.state;
-      },
-      location: () => ({ pathname: '/chat', search: '', hash: '', state }),
-      isFullPage: () => true,
-    });
-    chatPanelUtils.showOnFullPage('c1');
-    chatPanelUtils.collapse('right');
-    unbind();
-
-    expect(navigations.at(-1)).toEqual({ back: true });
   });
 });
 

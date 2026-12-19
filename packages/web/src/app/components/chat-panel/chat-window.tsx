@@ -445,13 +445,8 @@ function ChatRouterBinding() {
   useEffect(
     () =>
       chatPanelUtils.bindRouter({
-        navigate: (target) => {
-          if ('back' in target) {
-            navigate(-1);
-            return;
-          }
-          navigate(target.to, { replace: target.replace, state: target.state });
-        },
+        navigate: (target) =>
+          navigate(target.to, { replace: target.replace, state: target.state }),
         location: () => latest.current.location,
         isFullPage: () => latest.current.fullPage,
       }),

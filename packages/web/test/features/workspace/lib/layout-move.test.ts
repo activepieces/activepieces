@@ -9,17 +9,17 @@ import {
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
-function bind({ fullPage }: { fullPage: boolean }) {
+function bind() {
   const navigations: ChatNavTarget[] = [];
   const unbind = chatPanelUtils.bindRouter({
     navigate: (target) => navigations.push(target),
     location: () => ({
-      pathname: fullPage ? '/chat' : '/projects/p1/automations',
+      pathname: '/projects/p1/automations',
       search: '',
       hash: '',
-      state: fullPage ? { chatExpanded: true } : null,
+      state: null,
     }),
-    isFullPage: () => fullPage,
+    isFullPage: () => false,
   });
   return { navigations, unbind };
 }
@@ -52,48 +52,27 @@ describe('dock and full page moves', () => {
   });
 
   it('switches at once when the browser has no View Transitions', () => {
-    const expanding = bind({ fullPage: false });
+    const expanding = bind();
     chatPanelUtils.expand();
     expanding.unbind();
 
-    const collapsing = bind({ fullPage: true });
-    chatPanelUtils.collapse('right');
-    collapsing.unbind();
-
     expect(expanding.navigations).toEqual([
-      {
-        to: chatPanelUtils.routeFor(null),
-        replace: false,
-        state: { chatExpanded: true },
-      },
+      { to: chatPanelUtils.routeFor(null), replace: false },
     ]);
-    expect(collapsing.navigations).toEqual([{ back: true }]);
-    expect(useChatPanel.getState()).toMatchObject({
-      open: true,
-      mode: 'right',
-    });
   });
 
-  it('runs expand and collapse inside a View Transition when there is one', async () => {
+  it('runs expand inside a View Transition when there is one', async () => {
     const start = stubViewTransitions();
 
-    const expanding = bind({ fullPage: false });
+    const expanding = bind();
     chatPanelUtils.expand();
     expect(document.documentElement.dataset.chatMove).toBe('');
     chatPanelUtils.routeCommitted();
     await start.mock.results[0].value.finished;
     expanding.unbind();
 
-    const collapsing = bind({ fullPage: true });
-    chatPanelUtils.collapse('right');
-    chatPanelUtils.routeCommitted();
-    await start.mock.results[1].value.finished;
-    collapsing.unbind();
-
-    expect(start).toHaveBeenCalledTimes(2);
+    expect(start).toHaveBeenCalledTimes(1);
     expect(expanding.navigations).toHaveLength(1);
-    expect(collapsing.navigations).toEqual([{ back: true }]);
-    expect(useChatPanel.getState().mode).toBe('right');
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
   });
 
