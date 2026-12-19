@@ -6,25 +6,31 @@ export const getEstimates = createAction({
   auth: housecallProAuth,
   name: "get_estimates",
   classification: 'SEARCH',
-  displayName: "Get estimates",
-  description: "Get a list of estimates with filtering and pagination",
+  displayName: "Get Estimates",
+  description: "Lists estimates, with optional filters.",
   audience: 'both',
   aiMetadata: { description: "List Housecall Pro estimates with filtering (customer, employees, locations, work status, scheduled-time ranges), sorting, and pagination. Read-only and idempotent. Use this to search or browse estimates; use get-estimate-by-id when you already know the estimate's ID.", idempotent: true },
+  propertyGroups: [
+    { key: "filters", display: "section", label: "Filters", icon: "filter", props: ["customer_id", "employee_ids", "location_ids", "work_status"] },
+    { key: "schedule", display: "section", label: "Schedule", icon: "calendar", props: ["scheduled_start_min", "scheduled_start_max", "scheduled_end_min", "scheduled_end_max"] },
+    { key: "results", display: "section", label: "Results", icon: "sliders", props: ["sort_by", "sort_direction", "page", "page_size"] },
+  ],
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
-      description: "Filter estimates by a single customer ID",
+      description: "Only return results for this customer.",
       required: false,
     }),
     employee_ids: Property.Array({
       displayName: "Employee IDs",
-      description: "Filter estimates by assigned employee IDs",
+      description: "Only return results assigned to these employees.",
       required: false,
     }),
     expand: Property.StaticMultiSelectDropdown({
-      displayName: "Expand",
-      description: "Array of strings to expand response body",
+      displayName: "Include Related Data",
+      description: "Extra data to add to the response.",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: "Customer", value: "customer" },
@@ -37,45 +43,45 @@ export const getEstimates = createAction({
     }),
     location_ids: Property.Array({
       displayName: "Location IDs",
-      description: "IDs of locations to retrieve estimates from",
+      description: "Only return results from these locations.",
       required: false,
     }),
     page: Property.Number({
       displayName: "Page",
-      description: "The paginated page number",
       required: false,
+      width: "half",
       defaultValue: 1,
     }),
     page_size: Property.Number({
       displayName: "Page Size",
-      description: "The number of estimates returned per page",
       required: false,
+      width: "half",
       defaultValue: 50,
     }),
     scheduled_end_max: Property.DateTime({
-      displayName: "Scheduled End Max",
-      description: "Filters estimates with an end time less than or equal to the date sent",
+      displayName: "Ends On or Before",
       required: false,
+      width: "half",
     }),
     scheduled_end_min: Property.DateTime({
-      displayName: "Scheduled End Min",
-      description: "Filters estimates with an end time greater than or equal to the date sent",
+      displayName: "Ends On or After",
       required: false,
+      width: "half",
     }),
     scheduled_start_max: Property.DateTime({
-      displayName: "Scheduled Start Max",
-      description: "Filters estimates with a starting time less than or equal to the date sent",
+      displayName: "Starts On or Before",
       required: false,
+      width: "half",
     }),
     scheduled_start_min: Property.DateTime({
-      displayName: "Scheduled Start Min",
-      description: "Filters estimates with a starting time greater than or equal to the date sent",
+      displayName: "Starts On or After",
       required: false,
+      width: "half",
     }),
     sort_by: Property.StaticDropdown({
       displayName: "Sort By",
-      description: "The attribute to sort the results by",
       required: false,
+      width: "half",
       options: {
         options: [
           { label: "Created At", value: "created_at" },
@@ -86,8 +92,8 @@ export const getEstimates = createAction({
     }),
     sort_direction: Property.StaticDropdown({
       displayName: "Sort Direction",
-      description: "The sorting order",
       required: false,
+      width: "half",
       options: {
         options: [
           { label: "Ascending", value: "asc" },
@@ -97,7 +103,7 @@ export const getEstimates = createAction({
     }),
     work_status: Property.StaticMultiSelectDropdown({
       displayName: "Work Status",
-      description: "Filters estimates by their work status",
+      description: "Empty returns every status.",
       required: false,
       options: {
         options: [

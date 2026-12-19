@@ -7,30 +7,32 @@ export const getCustomers = createAction({
   name: 'get_customers',
   classification: 'SEARCH',
   displayName: 'Get Customers',
-  description: 'Retrieves a list of customers from Housecall Pro.',
+  description: 'Lists customers, with optional search and filters.',
   audience: 'both',
   aiMetadata: { description: "List Housecall Pro customers with optional full-text search (name, email, mobile, address), location filtering, sorting, and pagination. Read-only and idempotent. Use the q search query to locate a customer by name or contact details before referencing their ID in other actions.", idempotent: true },
   props: {
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number for pagination (starts from 1)',
       required: false,
       defaultValue: 1,
     }),
     page_size: Property.Number({
       displayName: 'Page Size',
-      description: 'Number of customers per page (max 100)',
       required: false,
       defaultValue: 50,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
     q: Property.ShortText({
-      displayName: 'Search Query',
-      description: 'Search customers by name, email, mobile number, and address',
+      displayName: 'Search',
+      description: 'Matches name, email, mobile number or address.',
       required: false,
     }),
     expand: Property.StaticMultiSelectDropdown({
-      displayName: 'Expand',
-      description: 'Expand related data',
+      displayName: 'Include Related Data',
+      description: 'Extra data to add to the response.',
       required: false,
       options: {
         options: [
@@ -38,15 +40,15 @@ export const getCustomers = createAction({
           { label: 'Do Not Service', value: 'do_not_service' },
         ],
       },
+      advanced: true,
     }),
     location_ids: Property.Array({
       displayName: 'Location IDs',
-      description: 'IDs of locations from which to pull customers',
+      description: 'Only return results from these locations.',
       required: false,
     }),
     sort_by: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'The customer attribute by which to sort the results',
       required: false,
       options: {
         options: [
@@ -55,10 +57,10 @@ export const getCustomers = createAction({
           { label: 'Last Name', value: 'last_name' },
         ],
       },
+      width: 'half',
     }),
     sort_direction: Property.StaticDropdown({
       displayName: 'Sort Direction',
-      description: 'The order of sorting (ascending or descending)',
       required: false,
       options: {
         options: [
@@ -66,9 +68,14 @@ export const getCustomers = createAction({
           { label: 'Descending', value: 'desc' },
         ],
       },
+      width: 'half',
     }),
   },
 
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['q', 'location_ids'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sort_by', 'sort_direction', 'page', 'page_size'] },
+  ],
   async run({ auth, propsValue }) {
     const queryParams: Record<string, string> = {
       page: (propsValue.page || 1).toString(),

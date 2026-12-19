@@ -7,61 +7,68 @@ export const getLeads = createAction({
   name: "get_leads",
   classification: 'SEARCH',
   displayName: "Get Leads",
-  description: "Get a list of leads",
+  description: "Lists leads, with optional filters.",
   audience: 'both',
   aiMetadata: { description: "List Housecall Pro leads with filtering by customer, employees, locations, lead source, status, and tags, plus sorting and pagination. Read-only and idempotent. Use to find leads before converting one into an estimate or job.", idempotent: true },
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
-      description: "Filter leads by a single customer ID (String)",
+      description: "Only return results for this customer.",
       required: false,
     }),
     employee_ids: Property.Array({
       displayName: "Employee IDs",
-      description: "Filter leads by a list of employee IDs (String array)",
+      description: "Only return results assigned to these employees.",
       required: false,
     }),
     lead_source: Property.ShortText({
       displayName: "Lead Source",
-      description: "Filter leads by a single lead_source",
       required: false,
+      width: "half",
+      placeholder: "Google",
     }),
     location_ids: Property.Array({
       displayName: "Location IDs",
-      description: "If a location you want to get from / If a Company-kit header is set, location_ids will be ignored",
+      description: "Only return results from these locations.",
       required: false,
     }),
     page: Property.Number({
       displayName: "Page",
-      description: "Paginated page number",
       required: false,
+      width: "half",
     }),
     page_size: Property.Number({
       displayName: "Page Size",
-      description: "Number of leads returned per page",
       required: false,
+      width: "half",
     }),
     sort_by: Property.ShortText({
       displayName: "Sort By",
-      description: "Attribute to sort by",
       required: false,
+      width: "half",
+      placeholder: "created_at",
     }),
     sort_direction: Property.ShortText({
       displayName: "Sort Direction",
-      description: "Allowed values: asc, desc",
       required: false,
+      width: "half",
+      placeholder: "asc or desc",
     }),
     status: Property.ShortText({
       displayName: "Status",
-      description: "Filter leads by status",
       required: false,
+      width: "half",
     }),
     tag_ids: Property.Array({
       displayName: "Tag IDs",
-      description: "Filter leads by a list of tags",
+      description: "Only return leads with these tags.",
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: "filters", display: "section", label: "Filters", icon: "filter", props: ["customer_id", "employee_ids", "location_ids", "tag_ids", "lead_source", "status"] },
+    { key: "results", display: "section", label: "Results", icon: "sliders", props: ["sort_by", "sort_direction", "page", "page_size"] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
 

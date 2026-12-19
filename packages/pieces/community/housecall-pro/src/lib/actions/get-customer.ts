@@ -7,7 +7,7 @@ export const getCustomer = createAction({
   name: "get_customer",
   classification: 'READ',
   displayName: "Get Customer",
-  description: "Retrieves the customer by ID.",
+  description: "Gets a customer by ID.",
   audience: 'both',
   aiMetadata: {
     description: "Fetch one Housecall Pro customer by its customer ID, optionally expanding attachments and do-not-service status. Read-only and repeatable. Requires a known customer ID; it does not search by name or email.",
@@ -16,12 +16,12 @@ export const getCustomer = createAction({
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
-      description: "The ID of the customer to retrieve.",
+      description: "ID of the customer, e.g. from a Get Customers step.",
       required: true,
     }),
     expand: Property.StaticMultiSelectDropdown({
-      displayName: "Expand",
-      description: "Expand related data",
+      displayName: "Include Related Data",
+      description: "Extra data to add to the response.",
       required: false,
       options: {
         options: [

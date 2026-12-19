@@ -7,55 +7,61 @@ export const createJob = createAction({
   name: 'create_job',
   classification: 'WRITE',
   displayName: 'Create Job',
-  description: 'Creates a job with the ID for an already existing address and customer.',
+  description: 'Creates a job for an existing customer and address.',
   audience: 'both',
   aiMetadata: {
     description: 'Create a new Housecall Pro job for an existing customer and address, with optional schedule, assigned employees, tags, line items, and pricing/job fields. Not idempotent: each call creates a separate job. Requires existing customer ID and address ID; the customer and address must be created first.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'who', label: 'Customer and Address', display: 'section', icon: 'users', props: ['customer_id', 'address_id'] },
+    { key: 'schedule', label: 'Schedule', display: 'section', icon: 'calendar', props: ['scheduled_start', 'scheduled_end', 'arrival_window', 'assigned_employee_ids'] },
+    { key: 'details', label: 'Details', display: 'section', icon: 'text', props: ['invoice_number', 'lead_source', 'notes', 'tags', 'line_items'] },
+  ],
   props: {
     customer_id: Property.ShortText({
       displayName: 'Customer ID',
-      description: 'The ID of the customer this job is for',
+      description: 'ID of the customer, e.g. from a Get Customers step.',
       required: true,
     }),
     address_id: Property.ShortText({
       displayName: 'Address ID',
-      description: 'The ID of the address for this job',
+      description: 'ID of the address, e.g. from a Get Customer Addresses step.',
       required: true,
     }),
     invoice_number: Property.Number({
       displayName: 'Invoice Number',
-      description: 'Invoice number must be unique across all of a company\'s jobs. If left blank, one will be automatically generated.',
+      description: 'Must be unique. Leave empty to number it automatically.',
       required: false,
     }),
     scheduled_start: Property.DateTime({
       displayName: 'Scheduled Start',
-      description: 'Start time of job in ISO8601 format (e.g., 2021-01-14T20:14:00)',
+      width: 'half',
       required: false,
     }),
     scheduled_end: Property.DateTime({
       displayName: 'Scheduled End',
-      description: 'End time of job in ISO8601 format (e.g., 2021-01-14T21:14:00)',
+      width: 'half',
       required: false,
     }),
     arrival_window: Property.Number({
-      displayName: 'Arrival Window (minutes)',
-      description: 'Integer value in minutes of arrival window',
+      displayName: 'Arrival Window',
+      description: 'Length of the customer\'s arrival window, in minutes.',
       required: false,
     }),
     assigned_employee_ids: Property.Array({
       displayName: 'Assigned Employee IDs',
-      description: 'Array of employee IDs to assign to the job',
+      description: 'IDs of the employees to assign.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Array of tags to assign to the job',
+      description: 'Tag names to add.',
       required: false,
     }),
     lead_source: Property.ShortText({
       displayName: 'Lead Source',
+      placeholder: 'Google',
       required: false,
     }),
     notes: Property.LongText({
@@ -64,18 +70,20 @@ export const createJob = createAction({
     }),
     line_items: Property.Array({
       displayName: 'Line Items',
-      description: 'Array of line items for the job',
+      description: 'Each item is a line item object with name, unit_price and quantity.',
       required: false,
     }),
     pricing_form: Property.Json({
       displayName: 'Pricing Form',
-      description: 'Pricing form object with fields and options (use UUIDs from GET price form endpoint)',
+      description: 'Pricing form object with field and option IDs.',
       required: false,
+      advanced: true,
     }),
     job_fields: Property.Json({
       displayName: 'Job Fields',
-      description: 'Job fields object (e.g., job_type_id, business_unit_id)',
+      description: 'Object with job_type_id and business_unit_id.',
       required: false,
+      advanced: true,
     }),
   },
 

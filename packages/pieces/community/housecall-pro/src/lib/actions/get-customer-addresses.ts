@@ -6,8 +6,8 @@ export const getCustomerAddresses = createAction({
   auth: housecallProAuth,
   name: "get_customer_addresses",
   classification: 'SEARCH',
-  displayName: "Get All of a Customer's Addresses",
-  description: "Retrieves all of a customer's addresses.",
+  displayName: "Get Customer Addresses",
+  description: "Lists a customer's addresses.",
   audience: 'both',
   aiMetadata: {
     description: "List all addresses belonging to a given Housecall Pro customer, with pagination and sorting by created/updated time. Read-only and repeatable. Requires a known customer ID.",
@@ -16,24 +16,23 @@ export const getCustomerAddresses = createAction({
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
-      description: "The ID of the customer",
+      description: "ID of the customer, e.g. from a Get Customers step.",
       required: true,
     }),
     page: Property.Number({
       displayName: "Page",
-      description: "Paginated page number",
       required: false,
       defaultValue: 1,
+      width: "half",
     }),
     page_size: Property.Number({
       displayName: "Page Size",
-      description: "Number of addresses returned per page",
       required: false,
       defaultValue: 50,
+      width: "half",
     }),
     sort_by: Property.StaticDropdown({
       displayName: "Sort By",
-      description: "Address attribute to sort by",
       required: false,
       options: {
         options: [
@@ -41,10 +40,10 @@ export const getCustomerAddresses = createAction({
           { label: "Updated At", value: "updated_at" },
         ],
       },
+      width: "half",
     }),
     sort_direction: Property.StaticDropdown({
       displayName: "Sort Direction",
-      description: "Ascending or descending",
       required: false,
       options: {
         options: [
@@ -52,8 +51,13 @@ export const getCustomerAddresses = createAction({
           { label: "Descending", value: "desc" },
         ],
       },
+      width: "half",
     }),
   },
+  propertyGroups: [
+    { key: "customer", display: "section", label: "Customer", icon: "users", props: ["customer_id"] },
+    { key: "results", display: "section", label: "Results", icon: "sliders", props: ["sort_by", "sort_direction", "page", "page_size"] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
 
