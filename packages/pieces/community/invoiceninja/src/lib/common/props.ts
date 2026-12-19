@@ -42,7 +42,7 @@ function clientDropdown({ required, displayName }: { required: boolean; displayN
   return Property.Dropdown({
     auth: invoiceninjaAuth,
     displayName: displayName ?? 'Client',
-    description: 'The Invoice Ninja client.',
+    description: 'Only active clients are listed.',
     required,
     refreshers: [],
     options: async ({ auth }) =>
@@ -58,7 +58,7 @@ function projectDropdown({ required }: { required: boolean }) {
   return Property.Dropdown({
     auth: invoiceninjaAuth,
     displayName: 'Project',
-    description: 'The Invoice Ninja project (optional).',
+    description: 'Only active projects are listed.',
     required,
     refreshers: [],
     options: async ({ auth }) =>
