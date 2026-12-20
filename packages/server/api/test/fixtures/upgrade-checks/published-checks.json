@@ -4,6 +4,7 @@
   { "id": "example-env-in-set", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_EXECUTION_MODE", "op": "in", "values": ["UNSANDBOXED", "SANDBOX_CODE_ONLY"], "on": "app" } },
   { "id": "example-env-numeric", "check": { "schemaVersion": 1, "kind": "env", "name": "AP_WORKER_CONCURRENCY", "op": "gte", "value": 10, "on": "all" } },
   { "id": "example-steps-actions", "check": { "schemaVersion": 1, "kind": "steps", "pieceName": "@activepieces/piece-slack", "versionRange": "<0.10.0", "actions": ["send_message"] } },
+  { "id": "example-steps-removed-route", "check": { "schemaVersion": 1, "kind": "steps", "pieceName": "@activepieces/piece-microsoft-teams-bot", "versionRange": "<0.1.0" } },
   { "id": "example-steps-triggers", "check": { "schemaVersion": 1, "kind": "steps", "pieceName": "@activepieces/piece-gmail", "versionRange": ">=0.5.0 <0.6.0", "triggers": ["new_email"] } },
   { "id": "example-code", "check": { "schemaVersion": 1, "kind": "code", "pattern": "child_process|process\\.env", "ignoreCase": true, "runtime": "node" } },
   { "id": "example-connections", "check": { "schemaVersion": 1, "kind": "connections", "pieceName": "@activepieces/piece-google-sheets", "authType": "PLATFORM_OAUTH2" } },
