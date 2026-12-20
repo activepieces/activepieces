@@ -10,7 +10,7 @@ export const getPersonPaths = createAction({
   classification: 'READ',
   displayName: 'Get Person Paths',
   description:
-    'Find introduction paths to reach a specific person through your professional network. Provide a LinkedIn URL and get back direct connections, mutual contacts, and connection strength scores (0-100).',
+    'Find introduction paths to reach a specific person through your professional network. Provide a LinkedIn URL and get back direct connections, mutual contacts, and connection strength scores (higher is warmer).',
   audience: 'both',
   aiMetadata: {
     description:

@@ -39,7 +39,7 @@ export const searchCompanies = createAction({
     mode: Property.StaticDropdown({
       displayName: 'Mode',
       description:
-        'Search mode: auto (let system decide), lookup (direct match), simple (LLM-powered), or complex (thinking + high-reasoning SQL generation).',
+        'Search mode for prompt-only searches: auto (let system decide), lookup (direct match), simple (LLM-powered), or complex (thinking + high-reasoning SQL generation). Ignored when filters are set.',
       required: false,
       options: {
         options: [
