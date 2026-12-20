@@ -12,7 +12,7 @@ export const MAX_BATCH = 1000;
 
 // Flags only a key on a paid plan, or a new account's trial, carries. An answer missing any is partial, so a
 // missing flag never reads as false. A bogon (a private or reserved address) is never partial: nothing to check.
-const KEYED_FLAGS = ['is_hosting', 'is_cdn', 'is_resproxy', 'is_dcproxy', 'is_mobproxy', 'is_pubproxy'];
+const KEYED_FLAGS = ['is_hosting', 'is_cdn', 'is_resproxy', 'is_dcproxy', 'is_mobproxy', 'is_ispproxy', 'is_pubproxy'];
 
 export type LookupResult = Record<string, unknown> & { ip: string };
 

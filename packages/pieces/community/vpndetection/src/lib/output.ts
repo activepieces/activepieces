@@ -9,6 +9,7 @@ const answerFields: OutputSchema['fields'] = [
   { key: 'is_resproxy', label: 'Residential Proxy', format: 'boolean' },
   { key: 'is_dcproxy', label: 'Datacenter Proxy', format: 'boolean' },
   { key: 'is_mobproxy', label: 'Mobile Proxy', format: 'boolean' },
+  { key: 'is_ispproxy', label: 'ISP Proxy', format: 'boolean' },
   { key: 'is_pubproxy', label: 'Public Proxy', format: 'boolean' },
   { key: 'is_cdn', label: 'CDN', format: 'boolean' },
   { key: 'is_bot', label: 'Bot', format: 'boolean' },

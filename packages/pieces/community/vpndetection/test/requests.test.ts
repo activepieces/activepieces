@@ -5,7 +5,16 @@ import { API_KEY, stubFetch } from './helpers';
 afterEach(() => vi.unstubAllGlobals());
 
 const KEYLESS = { ip: '185.220.101.1', is_bogon: false, is_vpn: false, is_relay: false, is_tor: true, is_bot: false };
-const FULL = { ...KEYLESS, is_hosting: true, is_cdn: false, is_resproxy: false, is_dcproxy: false, is_mobproxy: false, is_pubproxy: false };
+const FULL = {
+  ...KEYLESS,
+  is_hosting: true,
+  is_cdn: false,
+  is_resproxy: false,
+  is_dcproxy: false,
+  is_mobproxy: false,
+  is_ispproxy: false,
+  is_pubproxy: false,
+};
 
 describe('lookup ip', () => {
   test('sends the key as a Bearer header and the brand first in the User-Agent to GET /{ip}', async () => {
@@ -20,6 +29,7 @@ describe('lookup ip', () => {
 
   test('an answer missing a keyed flag is partial, a bogon never', () => {
     expect(withPartial(KEYLESS).partial).toBe(true);
+    expect(withPartial({ ...FULL, is_ispproxy: undefined }).partial).toBe(true);
     expect(withPartial({ ...KEYLESS, ip: '192.168.1.1', is_bogon: true, is_tor: false }).partial).toBe(false);
   });
 

@@ -17,6 +17,15 @@ describe('piece metadata', () => {
     }
   });
 
+  test("Lookup IP's output and AI hint name every proxy flag the API answers", () => {
+    const lookupIp = actions.find((a) => a.name === 'lookup_ip');
+    const keys = lookupIp?.outputSchema?.fields.map((field) => field.key);
+    const proxyFlags = ['is_resproxy', 'is_dcproxy', 'is_mobproxy', 'is_ispproxy', 'is_pubproxy'];
+    expect(keys).toEqual(expect.arrayContaining(proxyFlags));
+    const hint = lookupIp?.aiMetadata?.description;
+    expect(hint).toContain('five proxy flags (residential, datacenter, mobile, ISP, public)');
+  });
+
   test("the User-Agent's version is package.json's", () => {
     const pkg = JSON.parse(readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')) as { version: string };
     expect(PIECE_VERSION).toBe(pkg.version);

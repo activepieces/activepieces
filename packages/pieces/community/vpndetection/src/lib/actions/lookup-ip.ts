@@ -12,7 +12,7 @@ export const lookupIpAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Look up one IPv4 or IPv6 address in VPNDetection: is_vpn, is_tor and is_relay, plus is_hosting, is_cdn, is_bot and the four proxy flags (residential, datacenter, mobile, public) on a paid plan, each with its provider and confidence, and the location and ASN. ' +
+      'Look up one IPv4 or IPv6 address in VPNDetection: is_vpn, is_tor and is_relay, plus is_hosting, is_cdn, is_bot and the five proxy flags (residential, datacenter, mobile, ISP, public) on a paid plan, each with its provider and confidence, and the location and ASN. ' +
       'A flag missing from the answer was not checked on this plan, and `partial` is true then: never read a missing flag as false. ' +
       'A private or reserved address answers is_bogon true. Read-only and safe to repeat. Use Lookup IPs for many addresses at once.',
     idempotent: true,
