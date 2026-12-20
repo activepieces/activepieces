@@ -164,6 +164,13 @@ describe('place_call', () => {
     ).rejects.toThrow('E.164');
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it('throws when Vapi blocked the call for lack of a concurrency slot', async () => {
+    mockOk({ body: { id: 'c9', status: 'queued', subscriptionLimits: { concurrencyBlocked: true } } });
+    await expect(
+      run({ action: placeCall, propsValue: { assistantId: 'a1', phoneNumberId: 'p1', customerNumber: '+14155551234' } })
+    ).rejects.toThrow('every concurrent call slot');
+  });
 });
 
 describe('create_call', () => {

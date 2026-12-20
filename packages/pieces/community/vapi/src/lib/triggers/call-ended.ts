@@ -6,7 +6,7 @@ import { vapiOutputSchemas } from '../common/output-schemas';
 
 const STATE_KEY = 'vapi_call_ended_state';
 const LOOKBACK_MS = 10 * 60 * 1000;
-const PAGE_SIZE = 1000;
+const PAGE_SIZE = 100;
 const MAX_REQUESTS = 20;
 const RESUME_WINDOW_MS = 60 * 60 * 1000;
 

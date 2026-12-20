@@ -129,7 +129,7 @@ describe('call_ended trigger', () => {
     expect(spy.mock.calls[0][0].queryParams).toEqual({
       updatedAtGe: new Date(T0 - LOOKBACK_MS).toISOString(),
       updatedAtLe: new Date(T0 + 60_000).toISOString(),
-      limit: '1000',
+      limit: '100',
     });
     const again = await invoke({ fn: callEnded.run, context });
     expect(again).toEqual([]);
@@ -140,7 +140,7 @@ describe('call_ended trigger', () => {
   });
 
   it('splits a full window in halves regardless of sort order and keeps every call', async () => {
-    const full = Array.from({ length: 1000 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 + i }));
+    const full = Array.from({ length: 100 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 + i }));
     const spy = vi
       .spyOn(httpClient, 'sendRequest')
       .mockResolvedValueOnce({ status: 200, headers: {}, body: full })
@@ -160,7 +160,7 @@ describe('call_ended trigger', () => {
   });
 
   it('stops at the page budget and resumes from the first window it did not read', async () => {
-    const full = Array.from({ length: 1000 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 }));
+    const full = Array.from({ length: 100 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 }));
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: full });
     const { reachedUntil } = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 10_000_000 });
     expect(reachedUntil).toBeGreaterThan(T0);

@@ -81,6 +81,14 @@ describe('create_function_tool', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
+  it('rejects a function name longer than 40 characters', async () => {
+    const spy = mockOk({ body: {} });
+    await expect(
+      run({ action: createFunctionTool, propsValue: { name: 'a'.repeat(41), serverUrl: 'https://x.test' } })
+    ).rejects.toThrow('max 40 characters');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
   it('accepts only https server URLs', async () => {
     const spy = mockOk({ body: {} });
     await expect(

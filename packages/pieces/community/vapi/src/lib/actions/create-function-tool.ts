@@ -4,7 +4,7 @@ import { vapiAuth } from '../auth';
 import { vapiApi, vapiUtils } from '../common/vapi-api';
 import { vapiOutputSchemas } from '../common/output-schemas';
 
-const FUNCTION_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+const FUNCTION_NAME_PATTERN = /^[a-zA-Z0-9_-]{1,40}$/;
 
 export const createFunctionTool = createAction({
   auth: vapiAuth,
@@ -17,7 +17,7 @@ export const createFunctionTool = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Function Name',
-      description: 'Letters, digits, underscores and dashes only, up to 64 characters (e.g. get_order_status).',
+      description: 'Letters, digits, underscores and dashes only, up to 40 characters (e.g. get_order_status).',
       required: true,
     }),
     description: Property.LongText({
@@ -40,7 +40,7 @@ export const createFunctionTool = createAction({
     const { name, description, parameters, serverUrl } = context.propsValue;
     const functionName = name.trim();
     if (!FUNCTION_NAME_PATTERN.test(functionName)) {
-      throw new Error('Function Name may contain only letters, digits, underscores and dashes (max 64 characters).');
+      throw new Error('Function Name may contain only letters, digits, underscores and dashes (max 40 characters).');
     }
     let url: URL;
     try {
