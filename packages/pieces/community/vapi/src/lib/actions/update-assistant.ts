@@ -104,11 +104,16 @@ async function updateAssistantWithMerge({
   return vapiUtils.stripSecrets(updated);
 }
 
+function messageText(value: string | undefined | null): string | undefined {
+  const text = optionalText(value);
+  return text === undefined ? undefined : vapiUtils.withVapiVariables(text);
+}
+
 function optionalText(value: string | undefined | null): string | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
-  return value.trim() === '' ? undefined : vapiUtils.withVapiVariables(value);
+  return value.trim() === '' ? undefined : value;
 }
 
 export const updateAssistant = createAction({
@@ -174,8 +179,8 @@ export const updateAssistant = createAction({
     }
     const fields: Record<string, unknown> = {};
     const nameValue = optionalText(name);
-    const firstMessageValue = optionalText(firstMessage);
-    const endCallMessageValue = optionalText(endCallMessage);
+    const firstMessageValue = messageText(firstMessage);
+    const endCallMessageValue = messageText(endCallMessage);
     if (nameValue !== undefined) fields['name'] = nameValue;
     if (firstMessageValue !== undefined) fields['firstMessage'] = firstMessageValue;
     if (endCallMessageValue !== undefined) fields['endCallMessage'] = endCallMessageValue;
@@ -186,7 +191,7 @@ export const updateAssistant = createAction({
       overrides: vapiUtils.parseJsonObject({ value: overrides, fieldName: 'Additional Overrides' }),
       provider: providerValue,
       model: modelValue,
-      systemPrompt: optionalText(instructions),
+      systemPrompt: messageText(instructions),
     });
   },
 });
@@ -195,4 +200,5 @@ export const assistantUpdater = {
   mergeModel: mergeAssistantModel,
   update: updateAssistantWithMerge,
   optionalText,
+  messageText,
 };

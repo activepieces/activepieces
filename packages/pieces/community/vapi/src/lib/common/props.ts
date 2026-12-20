@@ -31,10 +31,10 @@ async function findResources<T>({
   matches: (item: T) => boolean;
   limit: number;
 }): Promise<{ items: T[]; truncated: boolean }> {
-  const items = await listResources({ apiKey, path, operation, limit: FINDER_SCAN_LIMIT + 1 });
-  const truncated = items.length > FINDER_SCAN_LIMIT;
+  const items = await listResources({ apiKey, path, operation, limit: FINDER_SCAN_LIMIT });
+  const truncated = items.length >= FINDER_SCAN_LIMIT;
   const result: T[] = [];
-  for (const item of items.slice(0, FINDER_SCAN_LIMIT)) {
+  for (const item of items) {
     const flat = flatten(item);
     if (matches(flat)) {
       result.push(flat);
@@ -94,8 +94,7 @@ function resourceDropdown({
         return { disabled: true, options: [], placeholder: 'Connect your Vapi account first.' };
       }
       try {
-        const fetched = await listResources({ apiKey: auth.secret_text, path, operation: `list ${noun}`, limit: FINDER_SCAN_LIMIT + 1 });
-        const items = fetched.slice(0, FINDER_SCAN_LIMIT);
+        const items = await listResources({ apiKey: auth.secret_text, path, operation: `list ${noun}`, limit: FINDER_SCAN_LIMIT });
         return {
           disabled: false,
           options: items
@@ -104,7 +103,7 @@ function resourceDropdown({
           placeholder:
             items.length === 0
               ? `No ${noun} found in this Vapi organization.`
-              : fetched.length > FINDER_SCAN_LIMIT
+              : items.length >= FINDER_SCAN_LIMIT
                 ? `Showing the first ${FINDER_SCAN_LIMIT}; enter the ID manually if yours isn't listed.`
                 : undefined,
         };

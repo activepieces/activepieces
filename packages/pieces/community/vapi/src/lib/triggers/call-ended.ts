@@ -9,7 +9,6 @@ const LOOKBACK_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 100;
 const TIED_WINDOW_LIMIT = 1000;
 const MAX_REQUESTS = 20;
-const RESUME_WINDOW_MS = 60 * 60 * 1000;
 
 function endedAtMs(call: Record<string, unknown>): number | null {
   if (call['status'] !== 'ended' || typeof call['endedAt'] !== 'string') {
@@ -49,8 +48,8 @@ function selectNewCalls({
     fresh.push({ call, endedAt, id });
   }
   fresh.sort((a, b) => a.endedAt - b.endedAt);
-  const nextWindowStart = reachedUntil < pollStartedAt ? reachedUntil : pollStartedAt - LOOKBACK_MS;
-  const nextLastPollAt = reachedUntil < pollStartedAt ? reachedUntil + LOOKBACK_MS : pollStartedAt;
+  const nextLastPollAt = reachedUntil < pollStartedAt ? Math.max(reachedUntil, state.lastPollAt + 1) : pollStartedAt;
+  const nextWindowStart = nextLastPollAt - LOOKBACK_MS;
   const nextEmitted = [...emitted.entries()]
     .filter(([, endedAt]) => endedAt >= nextWindowStart)
     .map(([id, endedAt]) => ({ id, endedAt }));
@@ -183,14 +182,17 @@ export const callEnded = createTrigger({
   async onEnable(context) {
     const now = Date.now();
     const existing = readState(await context.store.get(STATE_KEY));
-    if (existing !== null && now - existing.lastPollAt <= RESUME_WINDOW_MS) {
+    if (existing !== null && context.isRepublish === true) {
       return;
     }
     const state: CallEndedState = { enabledAt: now, lastPollAt: now, emitted: [] };
     await context.store.put(STATE_KEY, state);
   },
-  async onDisable() {
-    return;
+  async onDisable(context) {
+    if (context.isRepublish === true) {
+      return;
+    }
+    await context.store.delete(STATE_KEY);
   },
   async test(context) {
     const response = await vapiApi.request<unknown>({

@@ -28,7 +28,7 @@ export const placeCall = createAction({
     firstMessage: Property.LongText({ displayName: 'First Message', description: 'Optional opening line for this call only. Write [[orderId]] to use a value from Variable Values.', required: false }),
     variableValues: Property.LongText({
       displayName: 'Variable Values',
-      description: 'Optional JSON object of values for the variables in the assistant prompt, e.g. {"orderId":"123"}. Write a variable as [[orderId]] in a prompt or first message.',
+      description: 'Optional JSON object of values for the variables in the assistant prompt, e.g. {"orderId":"123"}. In this step\'s First Message, write a variable as [[orderId]]; prompts saved in the Vapi dashboard keep the usual double-brace form.',
       required: false,
     }),
   },
@@ -45,7 +45,7 @@ export const placeCall = createAction({
       customer['name'] = customerName.trim();
     }
     const overrides: Record<string, unknown> = {};
-    if (firstMessage && firstMessage !== '') {
+    if (firstMessage && firstMessage.trim() !== '') {
       overrides['firstMessage'] = vapiUtils.withVapiVariables(firstMessage);
     }
     const variables = vapiUtils.parseJsonObject({ value: variableValues, fieldName: 'Variable Values' });

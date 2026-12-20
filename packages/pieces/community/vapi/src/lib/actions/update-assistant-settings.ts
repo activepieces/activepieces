@@ -22,14 +22,14 @@ export const updateAssistantSettings = createAction({
     name: Property.ShortText({ displayName: 'Name', required: false }),
     firstMessage: Property.LongText({ displayName: 'First Message', description: 'What the assistant says first on a call. For a Vapi variable, write [[customerName]].', required: false }),
     systemPrompt: Property.LongText({ displayName: 'System Prompt', description: "Replaces the assistant's system prompt. For a Vapi variable, write [[customerName]].", required: false }),
-    endCallMessage: Property.LongText({ displayName: 'End Call Message', description: 'What the assistant says before hanging up.', required: false }),
+    endCallMessage: Property.LongText({ displayName: 'End Call Message', description: 'What the assistant says before hanging up. For a Vapi variable, write [[customerName]].', required: false }),
   },
   async run(context) {
     const { assistantId, name, firstMessage, systemPrompt, endCallMessage } = context.propsValue;
     const fields: Record<string, unknown> = {};
     const nameValue = assistantUpdater.optionalText(name);
-    const firstMessageValue = assistantUpdater.optionalText(firstMessage);
-    const endCallMessageValue = assistantUpdater.optionalText(endCallMessage);
+    const firstMessageValue = assistantUpdater.messageText(firstMessage);
+    const endCallMessageValue = assistantUpdater.messageText(endCallMessage);
     if (nameValue !== undefined) fields['name'] = nameValue;
     if (firstMessageValue !== undefined) fields['firstMessage'] = firstMessageValue;
     if (endCallMessageValue !== undefined) fields['endCallMessage'] = endCallMessageValue;
@@ -37,7 +37,7 @@ export const updateAssistantSettings = createAction({
       apiKey: context.auth.secret_text,
       assistantId,
       fields,
-      systemPrompt: assistantUpdater.optionalText(systemPrompt),
+      systemPrompt: assistantUpdater.messageText(systemPrompt),
     });
     return vapiFlatten.assistantSettings(assistant);
   },

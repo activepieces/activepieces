@@ -33,7 +33,7 @@ export const createAssistant = createAction({
     model: Property.ShortText({ displayName: 'Model', description: 'e.g. gpt-4o. Give together with Model Provider.', required: false }),
     voiceProvider: Property.ShortText({ displayName: 'Voice Provider', description: 'e.g. vapi, 11labs, openai. Give together with Voice ID.', required: false }),
     voiceId: Property.ShortText({ displayName: 'Voice ID', description: 'e.g. Elliot (vapi). Give together with Voice Provider.', required: false }),
-    endCallMessage: Property.LongText({ displayName: 'End Call Message', required: false }),
+    endCallMessage: Property.LongText({ displayName: 'End Call Message', description: 'What the assistant says before hanging up. For a Vapi variable, write [[customerName]].', required: false }),
   },
   async run(context) {
     const { name, firstMessage, systemPrompt, endCallMessage } = context.propsValue;

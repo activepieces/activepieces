@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 describe('resource dropdowns', () => {
-  it('labels assistants by name and id and asks Vapi for one more than it shows', async () => {
+  it('labels assistants by name and id and asks Vapi for at most 1000', async () => {
     const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [{ id: 'a1', name: 'Riley' }, { id: 'a2' }] });
     const result = await loadOptions({ auth: AUTH });
     expect(result).toEqual({
@@ -55,17 +55,13 @@ describe('resource dropdowns', () => {
       ],
       placeholder: undefined,
     });
-    expect(spy.mock.calls[0][0].queryParams).toEqual({ limit: '1001' });
+    expect(spy.mock.calls[0][0].queryParams).toEqual({ limit: '1000' });
   });
 
-  it('shows the first-1000 note only when more than 1000 exist', async () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `a${i}`, name: `bot ${i}` }));
-    vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce({ status: 200, headers: {}, body: many(1000) });
-    expect(await loadOptions({ auth: AUTH })).toMatchObject({ placeholder: undefined });
-    vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce({ status: 200, headers: {}, body: many(1001) });
-    const result = await loadOptions({ auth: AUTH });
-    expect(result).toMatchObject({ placeholder: expect.stringContaining('Showing the first 1000') });
-    expect(Reflect.get(Object(result), 'options')).toHaveLength(1000);
+  it('shows the first-1000 note when Vapi returns the full 1000', async () => {
+    const many = Array.from({ length: 1000 }, (_, i) => ({ id: `a${i}`, name: `bot ${i}` }));
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: many });
+    expect(await loadOptions({ auth: AUTH })).toMatchObject({ placeholder: expect.stringContaining('Showing the first 1000') });
   });
 
   it('asks for a connection first and shows a load error as text', async () => {

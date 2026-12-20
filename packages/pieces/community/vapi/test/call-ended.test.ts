@@ -77,7 +77,7 @@ describe('selectNewCalls', () => {
 });
 
 describe('call_ended trigger', () => {
-  it('keeps the checkpoint through disable and republish, and resets it after an hour off', async () => {
+  it('keeps the checkpoint on republish and resets it when the flow is turned off and on', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const store = makeStore();
@@ -89,15 +89,10 @@ describe('call_ended trigger', () => {
     await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: true } });
     await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: true } });
     expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
-    await invoke({ fn: callEnded.onDisable, context });
-    expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
-    vi.setSystemTime(T0 + 2 * 60 * 60 * 1000);
-    await invoke({ fn: callEnded.onEnable, context });
-    expect(store.data.get('vapi_call_ended_state')).toEqual({
-      enabledAt: T0 + 2 * 60 * 60 * 1000,
-      lastPollAt: T0 + 2 * 60 * 60 * 1000,
-      emitted: [],
-    });
+    await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: undefined } });
+    expect(store.data.has('vapi_call_ended_state')).toBe(false);
+    await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: undefined } });
+    expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 60_000, lastPollAt: T0 + 60_000, emitted: [] });
   });
 
   it('outputSchema covers every sampleData key', () => {
@@ -170,7 +165,7 @@ describe('call_ended trigger', () => {
     expect(spy.mock.calls[1][0].queryParams).toMatchObject({ limit: '1000' });
   });
 
-  it('stops at the page budget and resumes from the first window it did not read', async () => {
+  it('stops at the page budget and keeps the lookback before the first window it did not read', async () => {
     const full = Array.from({ length: 100 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 }));
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: full });
     const { reachedUntil } = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 10_000_000 });
@@ -182,6 +177,14 @@ describe('call_ended trigger', () => {
       pollStartedAt: T0 + 10_000_000,
       reachedUntil,
     });
-    expect(result.nextState.lastPollAt - LOOKBACK_MS).toBe(reachedUntil);
+    expect(result.nextState.lastPollAt).toBe(reachedUntil);
+  });
+
+  it('emits next poll a call that ended before the cut-off but was updated after it', () => {
+    const cutOff = T0 + 600_000;
+    const first = selectNewCalls({ calls: [], state: { enabledAt: T0, lastPollAt: T0, emitted: [] }, pollStartedAt: T0 + 900_000, reachedUntil: cutOff });
+    const late = call({ id: 'late', status: 'ended', endedAtMs: cutOff - 5_000 });
+    const second = selectNewCalls({ calls: [late], state: first.nextState, pollStartedAt: T0 + 960_000 });
+    expect(second.emit.map((c) => c['id'])).toEqual(['late']);
   });
 });

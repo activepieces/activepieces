@@ -32,7 +32,7 @@ export const vapiAuth = PieceAuth.SecretText({
       const status = error instanceof VapiApiError && error.status > 0 ? error.status : 'unknown';
       return {
         valid: false,
-        error: `Could not connect to Vapi API (status: ${status})${error instanceof Error && error.message ? `: ${error.message}` : '.'}`,
+        error: error instanceof Error && error.message ? `Could not connect to Vapi API: ${error.message}` : `Could not connect to Vapi API (status: ${status}).`,
       };
     }
   },
