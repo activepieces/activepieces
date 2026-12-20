@@ -1,7 +1,7 @@
 import { AiProviderKeyStatus, AIProviderName, ErrorCode, formatPieceError, isFallbackWorthy, isNil, isObject, isProviderBillingError, isTransientProviderError, ProviderOutcomeSignal, spreadIfDefined, toError, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiTraceScrubber, ContentPartLike, largeResultUtils, READ_RESULT_TOOL_NAME, SaveFullOutput } from '@activepieces/server-utils'
 import { AgentPhase, AgentRunSource, agentToolClassification, agentToolPhases, agentToolSkills, AI_PROVIDER_ENTITY_TYPES, aiProviderUtils, apErrorOf, CARD_TITLE_KEYS, CHAT_CREDITS_PER_TOOL_CALL, chatBilling, ChatToolCall, LAZY_TOOL_NAME, PersistedAgentPart, SkillSurface, TASK_COMPLETION_TOOL_NAME } from '@activepieces/shared'
-import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet } from 'ai'
+import { APICallError, generateText, isLoopFinished, isStepCount, LanguageModel, LanguageModelUsage, ModelMessage, NoSuchToolError, RetryError, StepResultPerformance, StopCondition, streamText, ToolChoice, ToolExecutionOptions, ToolSet, TypeValidationError } from 'ai'
 import { buildSkillSurface, decodeReroutedInput } from './tools/skill-tools'
 import { isMissingConnectionResult, SHAPED_OUTPUT_TOOL_NAMES } from './tools/tool-primitives'
 
@@ -285,7 +285,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         },
         onError: ({ error }) => {
             log.error({ error }, 'Chat streamText error')
-            streamError = toError(error)
+            streamError = error instanceof Error ? error : new ProviderStreamError(error)
         },
     })
 
@@ -567,12 +567,16 @@ export function classifyAgentRunError({ error, provider }: { error: unknown, pro
     if (saysOutOfMoney) {
         return 'credit'
     }
+    const customGateway = provider === AIProviderName.CUSTOM || provider === AIProviderName.LITELLM
     if (isNil(apiError)) {
+        if (customGateway && sentByProviderStream(cause)) {
+            return 'provider'
+        }
         const missingUserConfig = apError?.code === ErrorCode.ENTITY_NOT_FOUND && USER_CONFIG_ENTITY_TYPES.has(apError.entityType ?? '')
         const rejectedWithReason = USER_FACING_ERROR_CODES.has(apError?.code ?? '')
         return missingUserConfig || rejectedWithReason ? 'user' : 'internal'
     }
-    const rejectedByCustomGateway = apiError.statusCode === 400 && (provider === AIProviderName.CUSTOM || provider === AIProviderName.LITELLM)
+    const rejectedByCustomGateway = apiError.statusCode === 400 && customGateway
     if (rejectedByCustomGateway) {
         return 'user'
     }
@@ -600,6 +604,17 @@ export function looksEmptyResultText(text: string): boolean {
     return /"found"\s*:\s*false|\bempty result\b|no results matched|"result"\s*:\s*\[\s*\]|"results"\s*:\s*\[\s*\]/i.test(text)
 }
 
+
+function sentByProviderStream(error: unknown): boolean {
+    return error instanceof ProviderStreamError || TypeValidationError.isInstance(error)
+}
+
+class ProviderStreamError extends Error {
+    constructor(value: unknown) {
+        super(toError(value).message, { cause: value })
+        this.name = 'ProviderStreamError'
+    }
+}
 
 function redactedToolInput(text: string): unknown {
     const { data, error } = tryCatchSync((): unknown => JSON.parse(text))
