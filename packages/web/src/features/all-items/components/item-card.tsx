@@ -11,16 +11,18 @@ export function ItemCard({
   label,
   testId,
   onOpen,
+  menu,
   children,
 }: {
   project: ProjectWithLimits;
   label: string;
   testId: string;
   onOpen: () => void;
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="group relative h-full">
+    <div className="group relative h-full" data-testid={`${testId}-shell`}>
       <button
         type="button"
         aria-label={label}
@@ -42,6 +44,7 @@ export function ItemCard({
         />
         <div className="relative flex h-full flex-col gap-4">{children}</div>
       </button>
+      {menu && <div className="absolute end-3 top-3 z-10">{menu}</div>}
     </div>
   );
 }

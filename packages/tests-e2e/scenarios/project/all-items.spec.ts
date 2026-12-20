@@ -99,6 +99,22 @@ test.describe('All items › workflows', { tag: ['@feature:all-items', '@surface
     await expect(new BuilderPage(page).step('trigger')).toBeVisible();
   });
 
+  test('all flows renames a flow from its card menu', async ({ page, flowsList }) => {
+    const [{ flowName }] = await flowsList.seedFlows({ prefix: flowsList.newPrefix(), count: 1, publish: false });
+    const renamed = `${flowName} renamed`;
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(flowName);
+    await allItemsPage.switchView('cards');
+
+    await allItemsPage.renameCard({ from: flowName, to: renamed });
+    await expect(allItemsPage.card(renamed)).toBeVisible();
+
+    await page.reload();
+    await allItemsPage.search(renamed);
+    await expect(allItemsPage.row(renamed)).toBeVisible();
+  });
+
   test('all flows toggles a flow from the list', async ({ page, request, session, flowsList }) => {
     const prefix = flowsList.newPrefix();
     const [[live], [draft]] = await Promise.all([

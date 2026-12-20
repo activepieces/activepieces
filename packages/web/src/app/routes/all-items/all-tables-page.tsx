@@ -12,14 +12,13 @@ import { SearchInput } from '@/components/custom/search-input';
 import { SortMenu } from '@/components/custom/sort-menu';
 import { ViewToggle } from '@/components/custom/view-toggle';
 import {
+  AllItemsCards,
   AllItemsEntry,
   AllItemsLayout,
   AllItemsList,
   AllItemsStatus,
   AllItemsTableSkeleton,
   ItemCardsSkeleton,
-  ProjectSection,
-  TableCard,
   TableItem,
   allItemsEntries,
   allItemsHooks,
@@ -146,23 +145,7 @@ export function AllTablesPage() {
           onOpen={open}
         />
       ) : (
-        allItemsEntries.groupByProject({ entries, projects }).map((group) => (
-          <ProjectSection
-            key={group.project.id}
-            project={group.project}
-            count={group.entries.length}
-          >
-            {group.entries.map((entry) =>
-              entry.kind === 'table' ? (
-                <TableCard
-                  key={allItemsEntries.key(entry)}
-                  item={entry.item}
-                  onOpen={() => open(entry)}
-                />
-              ) : null,
-            )}
-          </ProjectSection>
-        ))
+        <AllItemsCards entries={entries} projects={projects} onOpen={open} />
       )}
     </AllItemsLayout>
   );

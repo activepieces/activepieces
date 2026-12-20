@@ -5,7 +5,7 @@ import {
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { Workflow } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, ReactNode } from 'react';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { piecesHooks } from '@/features/pieces';
@@ -20,9 +20,11 @@ import { Chip, ItemCard, ProjectChip } from './item-card';
 export function FlowCard({
   item,
   onOpen,
+  menu,
 }: {
   item: FlowItem;
   onOpen: () => void;
+  menu?: ReactNode;
 }) {
   const { flow, project } = item;
   const steps = flowStructureUtil.getAllSteps(flow.version.trigger);
@@ -43,6 +45,7 @@ export function FlowCard({
       label={t('Open {name}', { name: flow.version.displayName })}
       testId="all-items-card"
       onOpen={onOpen}
+      menu={menu}
     >
       <div className="flex items-center gap-3.5">
         <span
@@ -64,7 +67,7 @@ export function FlowCard({
             <Workflow className="size-5 text-gray-11" />
           )}
         </span>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 pe-7">
           <span className="line-clamp-1 text-base font-semibold leading-5">
             {flow.version.displayName}
           </span>
