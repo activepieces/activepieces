@@ -19,7 +19,7 @@ const GetUpgradeReportRouteConfig = {
     },
     schema: {
         tags: ['upgrades'],
-        description: 'Evaluates the upgrade checks of every release note between the running version and the target against this platform',
+        description: 'Evaluates the upgrade checks of every breaking change between the running version and the target against this platform',
         querystring: GetUpgradeReportRequest,
         response: {
             200: UpgradeReport,

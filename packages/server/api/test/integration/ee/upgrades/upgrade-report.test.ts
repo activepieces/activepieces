@@ -2,6 +2,7 @@ import { FlowActionType, FlowTrigger, FlowTriggerType } from '@activepieces/core
 import { apId } from '@activepieces/core-utils'
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
+    BreakingChange,
     BreakingChangeEdition,
     BreakingChangeImpact,
     BreakingChangeInstallMethod,
@@ -12,7 +13,6 @@ import {
     PrincipalType,
     ReleaseFeedEntry,
     ReleaseKind,
-    ReleaseNote,
     UpgradeCheckResult,
     UpgradeCheckStatus,
     UpgradeFindingLevel,
@@ -205,7 +205,7 @@ describe('Upgrade checks part 2', () => {
     })
 
     describe('GET /v1/upgrades/report', () => {
-        it('evaluates every note in (running, target], returns the rest as review and carries the install method', async () => {
+        it('evaluates every breaking change in (running, target], returns the rest as review and carries the install method', async () => {
             const ctx = await createTestContext(app!)
             for (const name of ENV_MARKERS) {
                 vi.stubEnv(name, undefined)
@@ -213,11 +213,11 @@ describe('Upgrade checks part 2', () => {
             vi.stubEnv('AP_INSTALL_METHOD', 'compose')
             vi.stubEnv(TEST_ENV, 'on')
             feed.entries = [
-                entry({ tag: running, notes: [note({ id: 'already-running', check: envPresent })] }),
-                entry({ tag: tagAt(1), notes: [note({ id: 'no-check' }), note({ id: 'env-set', check: envPresent }), note({ id: 'future-kind', check: { schemaVersion: 1, kind: 'egress', host: 'example.com' } })] }),
-                entry({ tag: `${tagAt(2)}-rc.1`, kind: ReleaseKind.RC, notes: [note({ id: 'rc-only', check: envPresent })] }),
-                entry({ tag: tagAt(2), notes: [note({ id: 'excluded-entity', check: { schemaVersion: 1, kind: 'rows', entity: 'user_identity', where: [], min: 1, subject: { field: 'connectionId', column: 'id' } } }), note({ id: 'no-connections', check: { schemaVersion: 1, kind: 'connections', pieceName: SLACK } })] }),
-                entry({ tag: tagAt(3), notes: [note({ id: 'after-target', check: envPresent })] }),
+                entry({ tag: running, breakingChanges: [breakingChange({ id: 'already-running', check: envPresent })] }),
+                entry({ tag: tagAt(1), breakingChanges: [breakingChange({ id: 'no-check' }), breakingChange({ id: 'env-set', check: envPresent }), breakingChange({ id: 'future-kind', check: { schemaVersion: 1, kind: 'egress', host: 'example.com' } })] }),
+                entry({ tag: `${tagAt(2)}-rc.1`, kind: ReleaseKind.RC, breakingChanges: [breakingChange({ id: 'rc-only', check: envPresent })] }),
+                entry({ tag: tagAt(2), breakingChanges: [breakingChange({ id: 'excluded-entity', check: { schemaVersion: 1, kind: 'rows', entity: 'user_identity', where: [], min: 1, subject: { field: 'connectionId', column: 'id' } } }), breakingChange({ id: 'no-connections', check: { schemaVersion: 1, kind: 'connections', pieceName: SLACK } })] }),
+                entry({ tag: tagAt(3), breakingChanges: [breakingChange({ id: 'after-target', check: envPresent })] }),
             ]
 
             const response = await ctx.get('/v1/upgrades/report', { target: tagAt(2) })
@@ -225,7 +225,7 @@ describe('Upgrade checks part 2', () => {
             expect(response?.statusCode).toBe(StatusCodes.OK)
             const report = UpgradeReport.parse(response?.json())
             expect(report).toMatchObject({ runningTag: running, target: tagAt(2), installMethod: UpgradeInstallMethod.COMPOSE, feedStatus: 'ok' })
-            expect(report.items.map((item) => [item.noteId, item.release, item.status, item.reviewReason])).toEqual([
+            expect(report.items.map((item) => [item.itemId, item.release, item.status, item.reviewReason])).toEqual([
                 ['no-check', tagAt(1), UpgradeReportItemStatus.REVIEW, UpgradeReviewReason.NO_CHECK],
                 ['env-set', tagAt(1), UpgradeReportItemStatus.AFFECTED, undefined],
                 ['future-kind', tagAt(1), UpgradeReportItemStatus.REVIEW, UpgradeReviewReason.UNSUPPORTED],
@@ -234,23 +234,23 @@ describe('Upgrade checks part 2', () => {
             ])
             const envSet = report.items[1]
             expect(envSet).toMatchObject({ title: 'env-set changed', impact: BreakingChangeImpact.FLOWS_FAIL })
-            expect(envSet.findings).toEqual([expect.objectContaining({ noteId: 'env-set', checkId: 'check', level: UpgradeFindingLevel.AFFECTED, detail: `${TEST_ENV} is set on the app` })])
+            expect(envSet.findings).toEqual([expect.objectContaining({ itemId: 'env-set', checkId: 'check', level: UpgradeFindingLevel.AFFECTED, detail: `${TEST_ENV} is set on the app` })])
             expect(report.items[2]).toMatchObject({ runnableFrom: tagAt(1) })
         })
 
-        it('never drops a note because of install method or edition, and passes affects through for the page to filter', async () => {
+        it('never drops a breaking change because of install method or edition, and passes affects through for the page to filter', async () => {
             const ctx = await createTestContext(app!)
             for (const name of ENV_MARKERS) {
                 vi.stubEnv(name, undefined)
             }
             const helmOnly = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] }
             const ceOnly = { editions: [BreakingChangeEdition.CE] }
-            feed.entries = [entry({ tag: tagAt(1), notes: [note({ id: 'helm-only', affects: helmOnly }), note({ id: 'every-method', affects: ceOnly }), note({ id: 'no-affects' })] })]
+            feed.entries = [entry({ tag: tagAt(1), breakingChanges: [breakingChange({ id: 'helm-only', affects: helmOnly }), breakingChange({ id: 'every-method', affects: ceOnly }), breakingChange({ id: 'no-affects' })] })]
 
             const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report', { target: tagAt(1) }))?.json())
 
             expect(report.installMethod).toBe(UpgradeInstallMethod.OTHER)
-            expect(report.items.filter((item) => ['helm-only', 'every-method', 'no-affects'].includes(item.noteId)).map((item) => [item.noteId, item.affects])).toEqual([
+            expect(report.items.filter((item) => ['helm-only', 'every-method', 'no-affects'].includes(item.itemId)).map((item) => [item.itemId, item.affects])).toEqual([
                 ['helm-only', helmOnly],
                 ['every-method', ceOnly],
                 ['no-affects', undefined],
@@ -259,14 +259,14 @@ describe('Upgrade checks part 2', () => {
 
         it('evaluates at most 200 checks, counting each check inside a composite, and returns the rest as review', async () => {
             const ctx = await createTestContext(app!)
-            const composite = note({ id: 'composite', check: { schemaVersion: 1, kind: 'anyOf', checks: [envPresent, envPresent, { kind: 'allOf', checks: [envPresent] }] } })
-            feed.entries = [entry({ tag: tagAt(1), notes: [composite, ...Array.from({ length: 199 }, (_, index) => note({ id: `note-${index}`, check: envPresent }))] })]
+            const composite = breakingChange({ id: 'composite', check: { schemaVersion: 1, kind: 'anyOf', checks: [envPresent, envPresent, { kind: 'allOf', checks: [envPresent] }] } })
+            feed.entries = [entry({ tag: tagAt(1), breakingChanges: [composite, ...Array.from({ length: 199 }, (_, index) => breakingChange({ id: `note-${index}`, check: envPresent }))] })]
 
             const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report', { target: tagAt(1) }))?.json())
 
             expect(report.items).toHaveLength(200)
-            expect(report.items[0]).toMatchObject({ noteId: 'composite', status: UpgradeReportItemStatus.PASS })
-            expect(report.items.filter((item) => item.status === UpgradeReportItemStatus.REVIEW).map((item) => [item.noteId, item.reviewReason])).toEqual([
+            expect(report.items[0]).toMatchObject({ itemId: 'composite', status: UpgradeReportItemStatus.PASS })
+            expect(report.items.filter((item) => item.status === UpgradeReportItemStatus.REVIEW).map((item) => [item.itemId, item.reviewReason])).toEqual([
                 ['note-197', UpgradeReviewReason.CHECK_LIMIT],
                 ['note-198', UpgradeReviewReason.CHECK_LIMIT],
             ])
@@ -285,12 +285,12 @@ describe('Upgrade checks part 2', () => {
         it('evaluates a full report over 20k flow versions in under 60 s', async () => {
             const ctx = await createTestContext(app!)
             await seedFlowVersions({ projectId: ctx.project.id, flows: 10_000 })
-            feed.entries = [entry({ tag: tagAt(1), notes: [
-                note({ id: 'slack-steps', check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0' } }),
-                note({ id: 'fs-in-code', check: { schemaVersion: 1, kind: 'code', pattern: 'require\\(.fs.\\)' } }),
-                note({ id: 'published-flows', check: { schemaVersion: 1, kind: 'rows', entity: 'flow', where: [{ op: 'notNull', column: 'publishedVersionId' }], min: 1, subject: { field: 'flowId', column: 'id' } } }),
-                note({ id: 'slack-connections', check: { schemaVersion: 1, kind: 'connections', pieceName: SLACK } }),
-                note({ id: 'postgres-floor', check: { schemaVersion: 1, kind: 'infra', probe: 'version', component: 'postgres', min: '12' } }),
+            feed.entries = [entry({ tag: tagAt(1), breakingChanges: [
+                breakingChange({ id: 'slack-steps', check: { schemaVersion: 1, kind: 'steps', pieceName: SLACK, versionRange: '<0.10.0' } }),
+                breakingChange({ id: 'fs-in-code', check: { schemaVersion: 1, kind: 'code', pattern: 'require\\(.fs.\\)' } }),
+                breakingChange({ id: 'published-flows', check: { schemaVersion: 1, kind: 'rows', entity: 'flow', where: [{ op: 'notNull', column: 'publishedVersionId' }], min: 1, subject: { field: 'flowId', column: 'id' } } }),
+                breakingChange({ id: 'slack-connections', check: { schemaVersion: 1, kind: 'connections', pieceName: SLACK } }),
+                breakingChange({ id: 'postgres-floor', check: { schemaVersion: 1, kind: 'infra', probe: 'version', component: 'postgres', min: '12' } }),
             ] })]
 
             const startedAt = Date.now()
@@ -299,7 +299,7 @@ describe('Upgrade checks part 2', () => {
 
             expect(response?.statusCode).toBe(StatusCodes.OK)
             const report = UpgradeReport.parse(response?.json())
-            expect(report.items.map((item) => [item.noteId, item.status])).toEqual([
+            expect(report.items.map((item) => [item.itemId, item.status])).toEqual([
                 ['slack-steps', UpgradeReportItemStatus.AFFECTED],
                 ['fs-in-code', UpgradeReportItemStatus.AFFECTED],
                 ['published-flows', UpgradeReportItemStatus.AFFECTED],
@@ -315,7 +315,7 @@ describe('Upgrade checks part 2', () => {
 })
 
 async function evaluate({ platformId, check }: { platformId: string, check: Record<string, unknown> }): Promise<UpgradeCheckResult> {
-    return upgradeCheckEngine(app!.log).evaluate({ platformId, note: { id: 'note', release: tagAt(1), check: { schemaVersion: 1, ...check } } })
+    return upgradeCheckEngine(app!.log).evaluate({ platformId, breakingChange: { id: 'breaking-change', release: tagAt(1), check: { schemaVersion: 1, ...check } } })
 }
 
 function mcpServer({ platformId, projectId, type }: { platformId: string | null, projectId: string | null, type: McpServerType }): Record<string, unknown> {
@@ -363,7 +363,7 @@ function seededTrigger(): FlowTrigger {
     }
 }
 
-function entry({ tag, kind = ReleaseKind.MINOR, notes }: { tag: string, kind?: ReleaseKind, notes: ReleaseNote[] }): ReleaseFeedEntry {
+function entry({ tag, kind = ReleaseKind.MINOR, breakingChanges }: { tag: string, kind?: ReleaseKind, breakingChanges: BreakingChange[] }): ReleaseFeedEntry {
     return {
         tag,
         kind,
@@ -371,13 +371,13 @@ function entry({ tag, kind = ReleaseKind.MINOR, notes }: { tag: string, kind?: R
         releasedAt: '2026-12-01T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations: { blocking: 0, background: 0, breaking: [] },
-        notes,
+        breakingChanges,
         pieceMigrations: [],
         supportedUntil: null,
     }
 }
 
-function note({ id, check, affects }: { id: string, check?: Record<string, unknown>, affects?: ReleaseNote['affects'] }): ReleaseNote {
+function breakingChange({ id, check, affects }: { id: string, check?: Record<string, unknown>, affects?: BreakingChange['affects'] }): BreakingChange {
     return { id, title: `${id} changed`, impact: BreakingChangeImpact.FLOWS_FAIL, body: 'What you need to do.', ...(check === undefined ? {} : { check }), ...(affects === undefined ? {} : { affects }) }
 }
 

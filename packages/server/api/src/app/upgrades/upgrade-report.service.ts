@@ -1,9 +1,9 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
+    BreakingChange,
     ReleaseFeedEntry,
     ReleaseKind,
-    ReleaseNote,
     releaseVersion,
     UpgradeCheckResult,
     UpgradeCheckStatus,
@@ -23,22 +23,22 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
     async get({ platformId, target }: { platformId: string, target: string }): Promise<UpgradeReport> {
         const feed = await releaseFeedService(log).get()
         const runningTag = apVersionUtil.getRunningTag()
-        const notes = notesBetween({ entries: feed.entries, running: runningTag, target })
+        const breakingChanges = notesBetween({ entries: feed.entries, running: runningTag, target })
         const items: UpgradeReportItem[] = []
         let checksRun = 0
-        for (const note of notes) {
-            if (isNil(note.check)) {
-                items.push(review({ note, reason: UpgradeReviewReason.NO_CHECK }))
+        for (const breakingChange of breakingChanges) {
+            if (isNil(breakingChange.check)) {
+                items.push(review({ breakingChange, reason: UpgradeReviewReason.NO_CHECK }))
                 continue
             }
-            const checks = leafCount({ node: note.check })
+            const checks = leafCount({ node: breakingChange.check })
             if (checksRun + checks > MAX_CHECKS_PER_REPORT) {
-                items.push(review({ note, reason: UpgradeReviewReason.CHECK_LIMIT }))
+                items.push(review({ breakingChange, reason: UpgradeReviewReason.CHECK_LIMIT }))
                 continue
             }
             checksRun += checks
-            const result = await upgradeCheckEngine(log).evaluate({ platformId, note: { id: note.id, release: note.release, impact: note.impact, check: note.check } })
-            items.push(fromResult({ note, result }))
+            const result = await upgradeCheckEngine(log).evaluate({ platformId, breakingChange: { id: breakingChange.id, release: breakingChange.release, impact: breakingChange.impact, check: breakingChange.check } })
+            items.push(fromResult({ breakingChange, result }))
         }
         for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
             items.push(...await runBuiltIn({ builtIn, platformId, runningTag, target, log }))
@@ -47,13 +47,13 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
     },
 })
 
-function notesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReportNote[] {
+function notesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReportBreakingChange[] {
     const inRange = entries
         .filter((entry) => releaseVersion.compare({ a: entry.tag, b: running }) > 0 && releaseVersion.compare({ a: entry.tag, b: target }) <= 0)
         .filter((entry) => entry.kind !== ReleaseKind.RC || entry.tag === target)
         .sort((a, b) => releaseVersion.compare({ a: a.tag, b: b.tag }))
-    const notes = inRange.flatMap((entry) => entry.notes.map((note) => ({ ...note, release: entry.tag })))
-    return notes.filter((note, index) => notes.findIndex((other) => other.id === note.id) === index)
+    const breakingChanges = inRange.flatMap((entry) => entry.breakingChanges.map((breakingChange) => ({ ...breakingChange, release: entry.tag })))
+    return breakingChanges.filter((breakingChange, index) => breakingChanges.findIndex((other) => other.id === breakingChange.id) === index)
 }
 
 function leafCount({ node }: { node: unknown }): number {
@@ -63,19 +63,19 @@ function leafCount({ node }: { node: unknown }): number {
     return Math.max(1, node.checks.reduce((total: number, child: unknown) => total + leafCount({ node: child }), 0))
 }
 
-function fromResult({ note, result }: { note: ReportNote, result: UpgradeCheckResult }): UpgradeReportItem {
+function fromResult({ breakingChange, result }: { breakingChange: ReportBreakingChange, result: UpgradeCheckResult }): UpgradeReportItem {
     if (result.status === UpgradeCheckStatus.UNSUPPORTED) {
-        return { ...review({ note, reason: UpgradeReviewReason.UNSUPPORTED }), runnableFrom: result.runnableFrom, findings: result.findings }
+        return { ...review({ breakingChange, reason: UpgradeReviewReason.UNSUPPORTED }), runnableFrom: result.runnableFrom, findings: result.findings }
     }
-    return { ...itemBase({ note }), status: STATUS_OF_RESULT[result.status], findings: result.findings }
+    return { ...itemBase({ breakingChange }), status: STATUS_OF_RESULT[result.status], findings: result.findings }
 }
 
-function review({ note, reason }: { note: ReportNote, reason: UpgradeReviewReason }): UpgradeReportItem {
-    return { ...itemBase({ note }), status: UpgradeReportItemStatus.REVIEW, reviewReason: reason, findings: [] }
+function review({ breakingChange, reason }: { breakingChange: ReportBreakingChange, reason: UpgradeReviewReason }): UpgradeReportItem {
+    return { ...itemBase({ breakingChange }), status: UpgradeReportItemStatus.REVIEW, reviewReason: reason, findings: [] }
 }
 
-function itemBase({ note }: { note: ReportNote }): Pick<UpgradeReportItem, 'noteId' | 'release' | 'title' | 'impact' | 'affects'> {
-    return { noteId: note.id, release: note.release, title: note.title, ...(isNil(note.impact) ? {} : { impact: note.impact }), ...(isNil(note.affects) ? {} : { affects: note.affects }) }
+function itemBase({ breakingChange }: { breakingChange: ReportBreakingChange }): Pick<UpgradeReportItem, 'itemId' | 'release' | 'title' | 'impact' | 'affects'> {
+    return { itemId: breakingChange.id, release: breakingChange.release, title: breakingChange.title, ...(isNil(breakingChange.impact) ? {} : { impact: breakingChange.impact }), ...(isNil(breakingChange.affects) ? {} : { affects: breakingChange.affects }) }
 }
 
 async function runBuiltIn({ builtIn, platformId, runningTag, target, log }: { builtIn: BuiltInUpgradeCheck, platformId: string, runningTag: string, target: string, log: FastifyBaseLogger }): Promise<UpgradeReportItem[]> {
@@ -85,11 +85,11 @@ async function runBuiltIn({ builtIn, platformId, runningTag, target, log }: { bu
     }
     log.warn({ error, check: { id: builtIn.id } }, 'Built-in upgrade check failed to run')
     return [{
-        noteId: builtIn.id,
+        itemId: builtIn.id,
         release: target,
         title: builtIn.id,
         status: UpgradeReportItemStatus.ERROR,
-        findings: [{ noteId: builtIn.id, checkId: builtIn.id, level: UpgradeFindingLevel.ERROR, subject: {}, detail: 'The check failed to run' }],
+        findings: [{ itemId: builtIn.id, checkId: builtIn.id, level: UpgradeFindingLevel.ERROR, subject: {}, detail: 'The check failed to run' }],
     }]
 }
 
@@ -101,6 +101,6 @@ const STATUS_OF_RESULT: Record<Exclude<UpgradeCheckStatus, UpgradeCheckStatus.UN
     [UpgradeCheckStatus.ERROR]: UpgradeReportItemStatus.ERROR,
 }
 
-type ReportNote = ReleaseNote & {
+type ReportBreakingChange = BreakingChange & {
     release: string
 }
