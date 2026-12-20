@@ -286,8 +286,8 @@ function runSelfCheck(): void {
     const rowsEntry = withCheck('{ schemaVersion: 1, kind: allOf, checks: [{ kind: rows, entity: app_connection, where: [{ op: eq, column: pieceName, value: "@activepieces/piece-slack" }], min: 1, subject: { field: connectionId, column: id } }] }')
     assert.deepStrictEqual(entryCheckProblems({ fileName: 'alpha.md', entry: rowsEntry }), [], 'a well-formed rows check passes, even nested')
     assert.throws(() => withCheck('{ schemaVersion: 1, kind: rows, entity: "flow; drop table flow", where: [], min: 1, subject: { field: flowId, column: id } }'), 'a rows entity must be an identifier')
-    const withNote = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: `sha256:${'b'.repeat(64)}`, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [{ meta: { ...envEntry, release: '0.95.0' }, body: 'Body.' }] })
-    assert.deepStrictEqual(withNote.notes[0].check, envEntry.check, 'the check reaches the feed note')
+    const withBreakingChange = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: `sha256:${'b'.repeat(64)}`, migrations: { blocking: 0, background: 0, breaking: [] }, entries: [{ meta: { ...envEntry, release: '0.95.0' }, body: 'Body.' }] })
+    assert.deepStrictEqual(withBreakingChange.breakingChanges[0].check, envEntry.check, 'the check reaches the feed breaking change')
     console.log('breaking-change-check self-check passed')
 }
 

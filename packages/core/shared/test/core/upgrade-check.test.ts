@@ -1,6 +1,6 @@
 import { AppConnectionType } from '../../src/lib/automation/app-connection/app-connection'
 import { BreakingChangeEntry } from '../../src/lib/core/breaking-change'
-import { ReleaseNote } from '../../src/lib/core/release-feed'
+import { BreakingChange } from '../../src/lib/core/release-feed'
 import {
     UpgradeCheck,
     UpgradeCheckConnectionAuthType,
@@ -81,9 +81,9 @@ describe('BreakingChangeEntry and the release feed', () => {
         expect(entry.success).toBe(false)
     })
 
-    it('keeps a feed note whose check a later image added', () => {
-        const note = ReleaseNote.parse({ id: 'alpha', title: 'x', body: 'Body.', check: { schemaVersion: 2, kind: 'egress', host: 'example.com' } })
-        expect(note.check).toEqual({ schemaVersion: 2, kind: 'egress', host: 'example.com' })
+    it('keeps a feed breaking change whose check a later image added', () => {
+        const breakingChange = BreakingChange.parse({ id: 'alpha', title: 'x', body: 'Body.', check: { schemaVersion: 2, kind: 'egress', host: 'example.com' } })
+        expect(breakingChange.check).toEqual({ schemaVersion: 2, kind: 'egress', host: 'example.com' })
     })
 })
 

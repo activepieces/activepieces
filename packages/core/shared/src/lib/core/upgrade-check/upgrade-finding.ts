@@ -23,7 +23,7 @@ export const UpgradeFindingSubject = z.strictObject({
 })
 
 export const UpgradeFinding = z.object({
-    noteId: z.string(),
+    itemId: z.string(),
     checkId: z.string(),
     impact: z.enum(BreakingChangeImpact).optional(),
     level: z.enum(UpgradeFindingLevel),
@@ -32,7 +32,7 @@ export const UpgradeFinding = z.object({
 })
 
 export const UpgradeCheckResult = z.object({
-    noteId: z.string(),
+    itemId: z.string(),
     status: z.enum(UpgradeCheckStatus),
     runnableFrom: z.string().optional(),
     findings: z.array(UpgradeFinding),

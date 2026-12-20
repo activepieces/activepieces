@@ -18,15 +18,15 @@ import { stepsCheck } from './steps-check'
 import { UpgradeCheckMatch } from './upgrade-check-types'
 
 export const upgradeCheckEngine = (log: FastifyBaseLogger) => ({
-    async evaluate({ platformId, note }: { platformId: string, note: EvaluatedNote }): Promise<UpgradeCheckResult> {
-        const context: EvaluationContext = { platformId, note, log }
-        const result = isRecord(note.check) && note.check.schemaVersion === UPGRADE_CHECK_SCHEMA_VERSION
-            ? await evaluateNode({ raw: note.check, checkId: ROOT_CHECK_ID, context })
+    async evaluate({ platformId, breakingChange }: { platformId: string, breakingChange: EvaluatedBreakingChange }): Promise<UpgradeCheckResult> {
+        const context: EvaluationContext = { platformId, breakingChange, log }
+        const result = isRecord(breakingChange.check) && breakingChange.check.schemaVersion === UPGRADE_CHECK_SCHEMA_VERSION
+            ? await evaluateNode({ raw: breakingChange.check, checkId: ROOT_CHECK_ID, context })
             : unsupported({ checkId: ROOT_CHECK_ID, context })
         return {
-            noteId: note.id,
+            itemId: breakingChange.id,
             status: result.status,
-            ...(result.status === UpgradeCheckStatus.UNSUPPORTED ? { runnableFrom: note.release } : {}),
+            ...(result.status === UpgradeCheckStatus.UNSUPPORTED ? { runnableFrom: breakingChange.release } : {}),
             findings: result.status === UpgradeCheckStatus.PASS ? [] : result.findings,
         }
     },
@@ -53,7 +53,7 @@ async function evaluateNode({ raw, checkId, context }: { raw: unknown, checkId: 
     }
     const { data: matches, error } = await tryCatch(run)
     if (error !== null) {
-        context.log.warn({ error, note: { id: context.note.id }, check: { id: checkId } }, 'Upgrade check failed to run')
+        context.log.warn({ error, breakingChange: { id: context.breakingChange.id }, check: { id: checkId } }, 'Upgrade check failed to run')
         return { status: UpgradeCheckStatus.ERROR, findings: [finding({ checkId, context, level: UpgradeFindingLevel.ERROR, subject: {}, detail: `The check failed to run: ${messageOf({ error })}` })] }
     }
     if (matches.length === 0) {
@@ -103,15 +103,15 @@ function worstOf({ children }: { children: NodeResult[] }): UpgradeCheckStatus {
 function unsupported({ checkId, context }: { checkId: string, context: EvaluationContext }): NodeResult {
     return {
         status: UpgradeCheckStatus.UNSUPPORTED,
-        findings: [finding({ checkId, context, level: UpgradeFindingLevel.UNSUPPORTED, subject: {}, detail: `This version cannot run this check. Activepieces ${context.note.release} or later can.` })],
+        findings: [finding({ checkId, context, level: UpgradeFindingLevel.UNSUPPORTED, subject: {}, detail: `This version cannot run this check. Activepieces ${context.breakingChange.release} or later can.` })],
     }
 }
 
 function finding({ checkId, context, level, subject, detail }: { checkId: string, context: EvaluationContext, level: UpgradeFindingLevel, subject: UpgradeFindingSubject, detail: string }): UpgradeFinding {
     return {
-        noteId: context.note.id,
+        itemId: context.breakingChange.id,
         checkId,
-        ...(context.note.impact === undefined ? {} : { impact: context.note.impact }),
+        ...(context.breakingChange.impact === undefined ? {} : { impact: context.breakingChange.impact }),
         level,
         subject,
         detail,
@@ -137,7 +137,7 @@ const ROOT_CHECK_ID = 'check'
 const COMPOSITE_FIELDS = ['kind', 'schemaVersion', 'checks']
 const MAX_ERROR_LENGTH = 500
 
-type EvaluatedNote = {
+type EvaluatedBreakingChange = {
     id: string
     release: string
     impact?: BreakingChangeImpact
@@ -146,7 +146,7 @@ type EvaluatedNote = {
 
 type EvaluationContext = {
     platformId: string
-    note: EvaluatedNote
+    breakingChange: EvaluatedBreakingChange
     log: FastifyBaseLogger
 }
 

@@ -46,7 +46,7 @@ describe('Upgrade check engine', () => {
             const present = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: TEST_ENV, op: 'present', on: 'app' } })
             expect(present.status).toBe(UpgradeCheckStatus.AFFECTED)
             expect(present.findings).toEqual([{
-                noteId: NOTE_ID,
+                itemId: ITEM_ID,
                 checkId: 'check',
                 impact: BreakingChangeImpact.FLOWS_FAIL,
                 level: UpgradeFindingLevel.AFFECTED,
@@ -296,7 +296,7 @@ describe('Upgrade check engine', () => {
             expect(both.status).toBe(UpgradeCheckStatus.AFFECTED)
             expect(both.findings.map((finding) => finding.checkId)).toEqual(['check.checks.0', 'check.checks.1'])
 
-            expect(await evaluate({ platformId, check: { schemaVersion: 1, kind: 'allOf', checks: [envSet, noSteps] } })).toEqual({ noteId: NOTE_ID, status: UpgradeCheckStatus.PASS, findings: [] })
+            expect(await evaluate({ platformId, check: { schemaVersion: 1, kind: 'allOf', checks: [envSet, noSteps] } })).toEqual({ itemId: ITEM_ID, status: UpgradeCheckStatus.PASS, findings: [] })
 
             const either = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'anyOf', checks: [noSteps, { kind: 'anyOf', checks: [connections] }] } })
             expect(either.status).toBe(UpgradeCheckStatus.AFFECTED)
@@ -311,10 +311,10 @@ describe('Upgrade check engine', () => {
             const { platformId } = await setupPlatform()
             const futureKind = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'egress', host: 'example.com' } })
             expect(futureKind).toEqual({
-                noteId: NOTE_ID,
+                itemId: ITEM_ID,
                 status: UpgradeCheckStatus.UNSUPPORTED,
                 runnableFrom: RELEASE,
-                findings: [{ noteId: NOTE_ID, checkId: 'check', impact: BreakingChangeImpact.FLOWS_FAIL, level: UpgradeFindingLevel.UNSUPPORTED, subject: {}, detail: `This version cannot run this check. Activepieces ${RELEASE} or later can.` }],
+                findings: [{ itemId: ITEM_ID, checkId: 'check', impact: BreakingChangeImpact.FLOWS_FAIL, level: UpgradeFindingLevel.UNSUPPORTED, subject: {}, detail: `This version cannot run this check. Activepieces ${RELEASE} or later can.` }],
             })
 
             expect((await evaluate({ platformId, check: { schemaVersion: 2, kind: 'env', name: TEST_ENV, op: 'absent' } })).status).toBe(UpgradeCheckStatus.UNSUPPORTED)
@@ -377,7 +377,7 @@ describe('Upgrade check engine', () => {
 })
 
 async function evaluate({ platformId, check }: { platformId: string, check: unknown }): Promise<UpgradeCheckResult> {
-    return upgradeCheckEngine(app!.log).evaluate({ platformId, note: { id: NOTE_ID, release: RELEASE, impact: BreakingChangeImpact.FLOWS_FAIL, check } })
+    return upgradeCheckEngine(app!.log).evaluate({ platformId, breakingChange: { id: ITEM_ID, release: RELEASE, impact: BreakingChangeImpact.FLOWS_FAIL, check } })
 }
 
 async function setupPlatform(): Promise<{ platformId: string, projectId: string, ownerId: string }> {
@@ -476,6 +476,6 @@ function sortSubjects<T>(subjects: T[]): T[] {
 }
 
 const TEST_ENV = 'AP_UPGRADE_CHECK_TEST_FLAG'
-const NOTE_ID = 'rename-flow-worker-concurrency'
+const ITEM_ID = 'rename-flow-worker-concurrency'
 const RELEASE = '0.95.0'
 const SLACK = '@activepieces/piece-slack'

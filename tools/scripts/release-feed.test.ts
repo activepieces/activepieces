@@ -147,13 +147,13 @@ describe('buildEntry', () => {
         expect(() => releaseFeed.buildEntry({ tag: '0.95.0-rc.1', releasedAt: '2026-12-05T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [] })).toThrow('idsAtTag')
     })
 
-    it('carries an entry check into its note', () => {
+    it('carries an entry check into its breaking change', () => {
         const withCheck = breakingChangesRender.parseEntryFile({
             fileName: 'renamed.md',
             text: '---\nid: renamed\ntitle: "renamed"\nadded: \'2026-12-03\'\nrelease: 0.95.0\ncheck:\n  schemaVersion: 1\n  kind: anyOf\n  checks:\n    - { kind: env, name: AP_FLOW_WORKER_CONCURRENCY, op: present }\n    - { kind: steps, pieceName: "@activepieces/piece-slack", versionRange: "<0.10.0" }\n---\n\nBody.\n',
         })
         const entry = releaseFeed.buildEntry({ tag: '0.95.0', releasedAt: '2026-12-03T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [withCheck] })
-        expect(entry.notes[0].check).toEqual({
+        expect(entry.breakingChanges[0].check).toEqual({
             schemaVersion: 1,
             kind: 'anyOf',
             checks: [
@@ -163,10 +163,10 @@ describe('buildEntry', () => {
         })
     })
 
-    it('keeps a note whose check this image does not know, so an older image can report it as unsupported', () => {
-        const future = { ...feedEntry({ tag: '0.99.0' }), notes: [{ id: 'future', title: 'Future', body: 'Body.', check: { schemaVersion: 2, kind: 'egress', host: 'example.com' } }] }
+    it('keeps a breaking change whose check this image does not know, so an older image can report it as unsupported', () => {
+        const future = { ...feedEntry({ tag: '0.99.0' }), breakingChanges: [{ id: 'future', title: 'Future', body: 'Body.', check: { schemaVersion: 2, kind: 'egress', host: 'example.com' } }] }
         const [parsed] = releaseFeed.parseFeed({ text: JSON.stringify([future]), source: 'releases.json' })
-        expect(parsed.notes[0].check).toEqual({ schemaVersion: 2, kind: 'egress', host: 'example.com' })
+        expect(parsed.breakingChanges[0].check).toEqual({ schemaVersion: 2, kind: 'egress', host: 'example.com' })
     })
 
     it('rejects a digest that is not a sha256 digest', () => {
