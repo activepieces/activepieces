@@ -97,7 +97,11 @@ describe('call_ended trigger', () => {
     await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: undefined } });
     expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 300_000, lastPollAt: T0 + 300_000, emitted: [] });
     await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: false } });
-    expect(store.data.has('vapi_call_ended_state')).toBe(false);
+    await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: true } });
+    expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 300_000, lastPollAt: T0 + 300_000, emitted: [] });
+    await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: false } });
+    await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: false } });
+    expect(store.data.get('vapi_call_ended_state')).toMatchObject({ emitted: [] });
   });
 
   it('reads every call of a millisecond past 1000 by paging on createdAt', async () => {

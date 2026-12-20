@@ -250,11 +250,9 @@ export const callEnded = createTrigger({
       return;
     }
     const existing = readState(await context.store.get(STATE_KEY));
-    if (existing === null || context.isRepublish === false) {
-      await context.store.delete(STATE_KEY);
-      return;
+    if (existing !== null) {
+      await context.store.put(STATE_KEY, { ...existing, disabledAt: Date.now() });
     }
-    await context.store.put(STATE_KEY, { ...existing, disabledAt: Date.now() });
   },
   async test(context) {
     const response = await vapiApi.request<unknown>({
