@@ -21,6 +21,10 @@ export const createPaymentLinkAction = createAction({
     location_id: squareProps.location({ required: false }),
     ...linkProps(),
   },
+  propertyGroups: [
+    { key: 'payment', display: 'section', label: 'Payment', icon: 'send', props: ['location_id', 'name', 'amount', 'currency'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'text', props: ['description', 'payment_note', 'redirect_url'] },
+  ],
   outputSchema: squareOutputSchemas.paymentLink,
   async run(context) {
     return runCreateLink({ context, locationLabel: 'Location' });
@@ -29,12 +33,12 @@ export const createPaymentLinkAction = createAction({
 
 function linkProps() {
   return {
-    name: Property.ShortText({ displayName: 'Item Name', description: 'What the buyer pays for, shown on the checkout page.', required: true }),
-    amount: Property.ShortText({ displayName: 'Amount', description: 'For example 12.50.', required: true }),
-    currency: Property.ShortText({ displayName: 'Currency', description: 'Leave empty to use the location currency.', required: false }),
+    name: Property.ShortText({ displayName: 'Item Name', description: 'What the buyer pays for, shown on the checkout page.', placeholder: 'Consultation', required: true }),
+    amount: Property.ShortText({ displayName: 'Amount', placeholder: '12.50', required: true, width: 'half' }),
+    currency: Property.ShortText({ displayName: 'Currency', description: 'Leave empty to use the location currency.', placeholder: 'USD', required: false, width: 'half' }),
     description: Property.ShortText({ displayName: 'Description', description: 'Internal description, not shown to the buyer.', required: false }),
     payment_note: Property.ShortText({ displayName: 'Payment Note', description: 'Added to the resulting payment.', required: false }),
-    redirect_url: Property.ShortText({ displayName: 'Redirect URL', description: 'Where to send the buyer after paying.', required: false }),
+    redirect_url: Property.ShortText({ displayName: 'Redirect URL', description: 'Where to send the buyer after paying.', placeholder: 'https://example.com/thanks', required: false }),
     idempotency_key: squareProps.idempotencyKey(),
   };
 }

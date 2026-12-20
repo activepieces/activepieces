@@ -20,6 +20,15 @@ export const deleteTag = createAction({
     workspace_id: togglCommon.workspace_id,
     tag_id: togglCommon.tag_id,
   },
+  propertyGroups: [
+    {
+      key: 'tag',
+      display: 'section',
+      label: 'Tag to delete',
+      icon: 'trash',
+      props: ['workspace_id', 'tag_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.deleted,
   async run(context) {
     const workspaceId = togglApi.requireId({

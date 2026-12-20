@@ -16,6 +16,9 @@ export const reopenTaskAction = createAction({
 			'Marks a completed Taskade task as open again, by project and task ID. Use to undo Complete Task. Reopening an open task changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),

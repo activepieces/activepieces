@@ -1,5 +1,6 @@
 {
   "Manage contacts in Microsoft 365 People": "Manage contacts in Microsoft 365 People",
+  "Connection": "Connection",
   "Cloud Environment": "Cloud Environment",
   "Select your Microsoft cloud environment.": "Select your Microsoft cloud environment.",
   "Commercial (Global)": "Commercial (Global)",
@@ -84,6 +85,9 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Email Address": "Email Address",
+  "Name": "Name",
+  "IM Address": "IM Address",
   "Request": "Request",
   "Data to send": "Data to send",
   "New or Updated Contact": "New or Updated Contact",

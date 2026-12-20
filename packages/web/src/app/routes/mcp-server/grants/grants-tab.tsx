@@ -65,14 +65,18 @@ export function GrantsTab() {
   const { data, isLoading, isError, refetch } = mcpGrantsQueries.useGrants({
     request,
   });
-  const revoke = mcpGrantsMutations.useRevoke();
+  const { mutateAsync: revokeGrants } = mcpGrantsMutations.useRevoke();
 
-  const columns = buildGrantsColumns({
-    currentUserId: currentUser?.id,
-    onRevoke: async (ids) => {
-      await revoke.mutateAsync(ids);
-    },
-  });
+  const columns = useMemo(
+    () =>
+      buildGrantsColumns({
+        currentUserId: currentUser?.id,
+        onRevoke: async (ids) => {
+          await revokeGrants(ids);
+        },
+      }),
+    [currentUser?.id, revokeGrants],
+  );
 
   if (
     !isLoading &&
@@ -82,7 +86,10 @@ export function GrantsTab() {
   ) {
     return (
       <PageBand className="py-8">
-        <Empty className="border border-dashed py-20">
+        <Empty
+          className="border border-dashed py-20"
+          data-testid="mcp-grants-empty"
+        >
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Plug />
@@ -119,6 +126,7 @@ export function GrantsTab() {
           {
             render: (rows, resetSelection) => (
               <ConfirmationDeleteDialog
+                errorTitle={t("Couldn't revoke access")}
                 title={t('Revoke access')}
                 message={t(
                   'Revoking {entityName}. Access ends immediately. The client will ask to sign in again.',
@@ -129,7 +137,7 @@ export function GrantsTab() {
                 isDanger
                 showToast={false}
                 mutationFn={async () => {
-                  await revoke.mutateAsync(rows.map((row) => row.id));
+                  await revokeGrants(rows.map((row) => row.id));
                   resetSelection();
                 }}
               >

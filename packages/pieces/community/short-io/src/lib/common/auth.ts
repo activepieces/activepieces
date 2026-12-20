@@ -3,10 +3,11 @@ import { PieceAuth } from '@activepieces/pieces-framework';
 import { shortIoClient } from './client';
 
 export const shortIoAuth = PieceAuth.CustomAuth({
-  description: 'Enter your Short.io API Key',
+  description: 'Use a secret API key from Short.io > Integrations & API. Public keys only work in a browser.',
   props: {
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
+      description: 'The secret key, not the public one.',
       required: true,
     }),
   },

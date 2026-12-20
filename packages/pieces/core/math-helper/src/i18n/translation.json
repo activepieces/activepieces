@@ -26,5 +26,16 @@
   "Highest whole number that can be returned.": "Highest whole number that can be returned.",
   "Numbers": "Numbers",
   "Range": "Range",
+  "Sum": "Sum",
+  "Difference": "Difference",
+  "Product": "Product",
+  "Quotient": "Quotient",
+  "Remainder": "Remainder",
+  "The first number plus the second number.": "The first number plus the second number.",
+  "The starting number minus the number to subtract.": "The starting number minus the number to subtract.",
+  "The first number multiplied by the second number.": "The first number multiplied by the second number.",
+  "The first number divided by the second number. May be fractional.": "The first number divided by the second number. May be fractional.",
+  "The remainder of the first number divided by the second number.": "The remainder of the first number divided by the second number.",
+  "A random whole number between the minimum and maximum, both included.": "A random whole number between the minimum and maximum, both included.",
   "Math Helper": "Math Helper"
 }

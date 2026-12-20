@@ -1,4 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { flowluAuth } from '../../auth';
 import { flowluCommon, makeClient } from '../../common';
 import { flowluAiBody } from '../../common/ai-props';
@@ -21,6 +25,10 @@ export const updateProjectAction = createAction({
   },
   props: {
     project_id: flowluCommon.project_id(true, 'Project'),
+    update_note: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Name',
       required: false,
@@ -35,11 +43,53 @@ export const updateProjectAction = createAction({
         disabled: false,
         options: [
           { label: 'Archive', value: 'yes' },
-          { label: 'Restore (not archived)', value: 'no' },
+          { label: 'Restore', value: 'no' },
         ],
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Project to Update',
+      icon: 'text',
+      props: ['project_id', 'update_note', 'name', 'description', 'is_archive'],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: [
+        'manager_id',
+        'customer_id',
+        'customer_crm_contact_id',
+        'crm_lead_id',
+      ],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: ['startdate', 'enddate', 'priority'],
+    },
+    {
+      key: 'portfolio',
+      display: 'section',
+      label: 'Portfolio and Workflow',
+      icon: 'inbox',
+      props: ['portfolio_id', 'tasks_workflow_id'],
+    },
+    {
+      key: 'budget',
+      display: 'section',
+      label: 'Budget',
+      icon: 'sliders',
+      props: ['estimated_revenue', 'estimated_expenses'],
+    },
+  ],
   outputSchema: projectOutputSchema,
   async run(context) {
     const id = flowluInput.requireId({

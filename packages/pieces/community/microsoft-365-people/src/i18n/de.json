@@ -66,8 +66,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "Select a parent folder": "Übergeordneten Ordner auswählen",
   "Select a Contact": "Kontakt auswählen",
@@ -84,8 +84,8 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten",
   "New or Updated Contact": "Neuer oder aktualisierter Kontakt",
   "Triggers when a contact is created or updated in Microsoft 365 People.": "Wird ausgelöst, wenn ein Kontakt in Microsoft 365 People erstellt oder aktualisiert wird."
 }

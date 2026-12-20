@@ -1,242 +1,291 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { profileIdDropdown, countryCode } from '../common/props';
-import { klaviyoAuth, KlaviyoAuthValue } from '../common/auth';
-import { makeRequest } from '../common/client';
 import { HttpMethod } from '@activepieces/pieces-common';
+import { klaviyoAuth } from '../common/auth';
+import { klaviyoApi, pathFor } from '../common/client';
+import { klaviyoInputs } from '../common/ai-props';
+import { klaviyoOutputSchemas } from '../common/output-schemas';
+
+const CLEARABLE_FIELDS: { value: string; label: string }[] = [
+  { value: 'email', label: 'Email' },
+  { value: 'phone_number', label: 'Phone Number' },
+  { value: 'external_id', label: 'External ID' },
+  { value: 'anonymous_id', label: 'Anonymous ID' },
+  { value: 'first_name', label: 'First Name' },
+  { value: 'last_name', label: 'Last Name' },
+  { value: 'organization', label: 'Organization' },
+  { value: 'locale', label: 'Locale' },
+  { value: 'title', label: 'Job Title' },
+  { value: 'image', label: 'Image URL' },
+  { value: 'address1', label: 'Address 1' },
+  { value: 'address2', label: 'Address 2' },
+  { value: 'city', label: 'City' },
+  { value: 'country', label: 'Country' },
+  { value: 'region', label: 'Region/State' },
+  { value: 'zip', label: 'Zip Code' },
+  { value: 'timezone', label: 'Timezone' },
+  { value: 'ip', label: 'IP Address' },
+  { value: 'latitude', label: 'Latitude' },
+  { value: 'longitude', label: 'Longitude' },
+];
 
 export const updateProfile = createAction({
   auth: klaviyoAuth,
   name: 'updateProfile',
   classification: 'WRITE',
   displayName: 'Update Profile',
-  description: 'Update existing profile data and preferences.',
-  audience: 'both',
+  description: "Update an existing profile's details.",
+  audience: 'human',
   aiMetadata: {
-    description: 'Updates an existing Klaviyo profile by its profile ID, overwriting only the supplied identity, location, and custom-property fields. Use when modifying a known profile; the profile ID is required, so resolve it first (e.g. via Find Profile by Email/Phone). Idempotent: re-running with the same input leaves the profile in the same state.',
+    description: 'Updates an existing Klaviyo profile by its profile ID, overwriting only the supplied identity, location, and custom-property fields; blank fields keep their value and fields listed in Fields to Clear are erased. Does not change marketing consent. Idempotent: re-running with the same input leaves the profile in the same state.',
     idempotent: true,
   },
+  outputSchema: klaviyoOutputSchemas.rawProfile,
   props: {
+    update_info: Property.MarkDown({
+      value: 'Fields you leave empty keep their current value. To erase one, pick it in Fields to Clear.',
+      variant: MarkdownVariant.INFO,
+    }),
     profile_id: profileIdDropdown,
     email: Property.ShortText({
       displayName: 'Email',
-      description: "Individual's email address",
+      placeholder: 'jane@example.com',
       required: false,
+      width: 'half',
     }),
     phone_number: Property.ShortText({
       displayName: 'Phone Number',
-      description: 'Phone number in E.164 format (e.g., +15005550006)',
+      description: 'E.164 format, with country code.',
+      placeholder: '+15005550006',
       required: false,
+      width: 'half',
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Unique identifier from external system (e.g., POS system)',
+      description: 'Your own ID for this person, from another system.',
       required: false,
+      width: 'half',
     }),
     anonymous_id: Property.ShortText({
       displayName: 'Anonymous ID',
       description: 'Anonymous identifier for the profile',
       required: false,
+      width: 'half',
     }),
     first_name: Property.ShortText({
       displayName: 'First Name',
-      description: "Individual's first name",
+      placeholder: 'Jane',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
       displayName: 'Last Name',
-      description: "Individual's last name",
+      placeholder: 'Doe',
       required: false,
+      width: 'half',
     }),
     organization: Property.ShortText({
       displayName: 'Organization',
-      description: 'Company or organization name',
+      placeholder: 'Acme Inc.',
       required: false,
+      width: 'half',
+    }),
+    title: Property.ShortText({
+      displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
+      required: false,
+      width: 'half',
     }),
     locale: Property.ShortText({
       displayName: 'Locale',
-      description: 'Locale in IETF BCP 47 format (e.g., en-US)',
-      required: false,
-    }),
-    title: Property.ShortText({
-      displayName: 'Title',
-      description: "Individual's job title",
+      description: 'Language tag (IETF BCP 47).',
+      placeholder: 'en-US',
       required: false,
     }),
     image: Property.ShortText({
       displayName: 'Image URL',
-      description: 'URL pointing to profile image location',
-      required: false,
-    }),
-    // Location fields
-    address1: Property.ShortText({
-      displayName: 'Address 1',
-      description: 'First line of street address',
-      required: false,
-    }),
-    address2: Property.ShortText({
-      displayName: 'Address 2',
-      description: 'Second line of street address',
-      required: false,
-    }),
-    city: Property.ShortText({
-      displayName: 'City',
-      description: 'City name',
-      required: false,
-    }),
-    country: countryCode,
-    region: Property.ShortText({
-      displayName: 'Region',
-      description: 'Region within country (state/province)',
-      required: false,
-    }),
-    zip: Property.ShortText({
-      displayName: 'Zip Code',
-      description: 'Postal/zip code',
-      required: false,
-    }),
-    timezone: Property.ShortText({
-      displayName: 'Timezone',
-      description: 'IANA timezone (e.g., America/New_York)',
-      required: false,
-    }),
-    ip: Property.ShortText({
-      displayName: 'IP Address',
-      description: 'IP address of the profile',
-      required: false,
-    }),
-    latitude: Property.Number({
-      displayName: 'Latitude',
-      description: 'Latitude coordinate (4 decimal places recommended)',
-      required: false,
-    }),
-    longitude: Property.Number({
-      displayName: 'Longitude',
-      description: 'Longitude coordinate (4 decimal places recommended)',
+      placeholder: 'https://example.com/jane.jpg',
       required: false,
     }),
     custom_properties: Property.Object({
       displayName: 'Custom Properties',
-      description: 'Key/value pairs for custom profile properties',
+      description: 'Merged into the profile; keys you leave out keep their values.',
       required: false,
+    }),
+    address1: Property.ShortText({
+      displayName: 'Address 1',
+      placeholder: '123 Main St',
+      required: false,
+    }),
+    address2: Property.ShortText({
+      displayName: 'Address 2',
+      placeholder: 'Suite 400',
+      required: false,
+    }),
+    city: Property.ShortText({
+      displayName: 'City',
+      placeholder: 'New York',
+      required: false,
+      width: 'half',
+    }),
+    region: Property.ShortText({
+      displayName: 'Region/State',
+      placeholder: 'NY',
+      required: false,
+      width: 'half',
+    }),
+    zip: Property.ShortText({
+      displayName: 'Zip Code',
+      placeholder: '10001',
+      required: false,
+      width: 'half',
+    }),
+    country: countryCode,
+    timezone: Property.ShortText({
+      displayName: 'Timezone',
+      description: 'IANA timezone name.',
+      placeholder: 'America/New_York',
+      required: false,
+      width: 'half',
+    }),
+    ip: Property.ShortText({
+      displayName: 'IP Address',
+      placeholder: '192.0.2.1',
+      required: false,
+      width: 'half',
+    }),
+    latitude: Property.Number({
+      displayName: 'Latitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
+    }),
+    longitude: Property.Number({
+      displayName: 'Longitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
+    }),
+    clear_fields: Property.StaticMultiSelectDropdown({
+      displayName: 'Fields to Clear',
+      description: 'Fields to erase. Leave them empty above.',
+      required: false,
+      options: {
+        options: CLEARABLE_FIELDS,
+      },
     }),
     include_subscriptions: Property.Checkbox({
       displayName: 'Include Subscriptions',
-      description: 'Include subscription data in response',
+      description: 'Adds subscription status to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
     include_predictive_analytics: Property.Checkbox({
       displayName: 'Include Predictive Analytics',
-      description: 'Include predictive analytics data in response',
+      description: 'Adds predictive analytics to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'profile',
+      display: 'section',
+      label: 'Profile to Update',
+      icon: 'user',
+      props: ['update_info', 'profile_id'],
+    },
+    {
+      key: 'identify',
+      display: 'section',
+      label: 'Identifiers',
+      icon: 'user',
+      props: ['email', 'phone_number', 'external_id', 'anonymous_id'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'type',
+      props: ['first_name', 'last_name', 'organization', 'title', 'locale', 'image', 'custom_properties'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['address1', 'address2', 'city', 'region', 'zip', 'country', 'timezone', 'ip', 'latitude', 'longitude'],
+    },
+    {
+      key: 'erase',
+      display: 'section',
+      label: 'Erase Fields',
+      icon: 'trash',
+      props: ['clear_fields'],
+    },
+  ],
   async run({ auth, propsValue }) {
-    const {
-      profile_id,
-      email,
-      phone_number,
-      external_id,
-      anonymous_id,
-      first_name,
-      last_name,
-      organization,
-      locale,
-      title,
-      image,
-      address1,
-      address2,
-      city,
-      country,
-      region,
-      zip,
-      timezone,
-      ip,
-      latitude,
-      longitude,
-      custom_properties,
-      include_subscriptions,
-      include_predictive_analytics,
-    } = propsValue;
-
-    const attributes: Record<string, any> = {};
-
-    if (email !== undefined) attributes['email'] = email;
-    if (phone_number !== undefined) attributes['phone_number'] = phone_number;
-    if (external_id !== undefined) attributes['external_id'] = external_id;
-    if (anonymous_id !== undefined) attributes['anonymous_id'] = anonymous_id;
-    if (first_name !== undefined) attributes['first_name'] = first_name;
-    if (last_name !== undefined) attributes['last_name'] = last_name;
-    if (organization !== undefined) attributes['organization'] = organization;
-    if (locale !== undefined) attributes['locale'] = locale;
-    if (title !== undefined) attributes['title'] = title;
-    if (image !== undefined) attributes['image'] = image;
-
-    const hasLocationData =
-      address1 !== undefined ||
-      address2 !== undefined ||
-      city !== undefined ||
-      country !== undefined ||
-      region !== undefined ||
-      zip !== undefined ||
-      timezone !== undefined ||
-      ip !== undefined ||
-      latitude !== undefined ||
-      longitude !== undefined;
-
-    if (hasLocationData) {
-      const location: Record<string, any> = {};
-      if (address1 !== undefined) location['address1'] = address1;
-      if (address2 !== undefined) location['address2'] = address2;
-      if (city !== undefined) location['city'] = city;
-      if (country !== undefined) location['country'] = country;
-      if (region !== undefined) location['region'] = region;
-      if (zip !== undefined) location['zip'] = zip;
-      if (timezone !== undefined) location['timezone'] = timezone;
-      if (ip !== undefined) location['ip'] = ip;
-      if (latitude !== undefined) location['latitude'] = latitude;
-      if (longitude !== undefined) location['longitude'] = longitude;
-
+    const profileId = klaviyoInputs.requireText({ value: propsValue.profile_id, label: 'Profile' });
+    const attributes: Record<string, unknown> = {};
+    const toClear = new Set((propsValue.clear_fields ?? []).map(String));
+    const textFields: UpdateTextField[] = ['email', 'phone_number', 'external_id', 'anonymous_id', 'first_name', 'last_name', 'organization', 'locale', 'title', 'image'];
+    for (const field of textFields) {
+      const value = propsValue[field];
+      checkNotBoth({ field, value, toClear });
+      if (toClear.has(field)) {
+        attributes[field] = null;
+      } else if (hasValue(value)) {
+        attributes[field] = value;
+      }
+    }
+    const location: Record<string, unknown> = {};
+    const locationFields: UpdateLocationField[] = ['address1', 'address2', 'city', 'country', 'region', 'zip', 'timezone', 'ip', 'latitude', 'longitude'];
+    for (const field of locationFields) {
+      const value = propsValue[field];
+      checkNotBoth({ field, value, toClear });
+      if (typeof value === 'number' && !Number.isFinite(value)) {
+        throw new Error(`${field === 'latitude' ? 'Latitude' : field === 'longitude' ? 'Longitude' : field} must be a number.`);
+      }
+      if (toClear.has(field)) {
+        location[field] = null;
+      } else if (hasValue(value)) {
+        location[field] = value;
+      }
+    }
+    if (Object.keys(location).length > 0) {
       attributes['location'] = location;
     }
-
-    if (custom_properties !== undefined) {
-      attributes['properties'] = custom_properties;
+    if (propsValue.custom_properties !== undefined) {
+      attributes['properties'] = propsValue.custom_properties;
     }
-
-    const body = {
-      data: {
-        type: 'profile',
-        id: profile_id,
-        attributes,
-      },
-    };
-
-    const queryParams: string[] = [];
-    const additionalFields: string[] = [];
-
-    if (include_subscriptions) {
-      additionalFields.push('subscriptions');
-    }
-    if (include_predictive_analytics) {
-      additionalFields.push('predictive_analytics');
-    }
-
-    if (additionalFields.length > 0) {
-      queryParams.push(
-        `additional-fields[profile]=${additionalFields.join(',')}`
-      );
-    }
-
-    const queryString =
-      queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
-
-    return await makeRequest(
-      auth as KlaviyoAuthValue,
-      HttpMethod.PATCH,
-      `/profiles/${profile_id}${queryString}`,
-      body
-    );
+    const additionalFields = [
+      propsValue.include_subscriptions ? 'subscriptions' : undefined,
+      propsValue.include_predictive_analytics ? 'predictive_analytics' : undefined,
+    ].filter((field): field is string => field !== undefined);
+    const response = await klaviyoApi.send({
+      auth,
+      method: HttpMethod.PATCH,
+      path: pathFor(['profiles', profileId]),
+      query: { 'additional-fields[profile]': additionalFields.join(',') },
+      body: { data: { type: 'profile', id: profileId, attributes } },
+    });
+    return response.body;
   },
 });
+
+function checkNotBoth({ field, value, toClear }: { field: string; value: unknown; toClear: Set<string> }): void {
+  if (toClear.has(field) && hasValue(value)) {
+    const label = CLEARABLE_FIELDS.find((item) => item.value === field)?.label ?? field;
+    throw new Error(`${label} is filled and also picked under Fields to Clear. Empty the field or remove it from Fields to Clear.`);
+  }
+}
+
+function hasValue(value: unknown): boolean {
+  return value !== undefined && value !== null && !(typeof value === 'string' && value.trim() === '');
+}
+
+type UpdateTextField = 'email' | 'phone_number' | 'external_id' | 'anonymous_id' | 'first_name' | 'last_name' | 'organization' | 'locale' | 'title' | 'image';
+
+type UpdateLocationField = 'address1' | 'address2' | 'city' | 'country' | 'region' | 'zip' | 'timezone' | 'ip' | 'latitude' | 'longitude';

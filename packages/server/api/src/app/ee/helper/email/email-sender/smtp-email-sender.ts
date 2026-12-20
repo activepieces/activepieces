@@ -139,6 +139,8 @@ const getEmailSubject = (templateName: EmailTemplateData['name'], vars: Record<s
         'chat-notification': vars.subject,
         'platform-deleted': 'Your platform has been deleted',
         'login-code': `${vars.code} is your sign-in code`,
+        'email-change-code': `${vars.code} is your code to confirm your new email`,
+        'email-changed': 'Your sign-in email was changed',
     }
 
     return templateToSubject[templateName]

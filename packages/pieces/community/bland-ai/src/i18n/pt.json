@@ -1,5 +1,6 @@
 {
   "AI phone calling platform for outbound and conversational voice workflows.": "Plataforma de chamadas AI para fluxos de voz conversacionais e de saída.",
+  "API Key": "Chave de API",
   "To get your API key:\n1. Log in to your [Bland AI dashboard](https://app.bland.ai)\n2. Go to **Profile** (bottom-left menu) -> **Settings**\n3. Click **API Keys** and copy your key": "Para obter sua chave de API:\n1. Entre no seu [Painel de Controle IA Bland](https://app.bland.ai)\n2. Vá para **Perfil** (menu inferior esquerdo) -> **Configurações**\n3. Clique em **Chaves API** e copie sua chave",
   "Send Call": "Enviar chamada",
   "Get Call Details": "Obter detalhes da chamada",
@@ -32,8 +33,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar Erro como Saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The number to call in E.164 format (e.g. +12223334444). Must include the country code.": "O número para ligar no formato E.164 (por exemplo, +12223334444). Deve incluir o código do país.",
   "Instructions for the AI agent — what it should say, ask, or accomplish during the call. Not required if using a Pathway ID.": "Instruções para o agente de IA — o que deve dizer, perguntar ou realizar durante a chamada. Não é necessário se estiver usando o ID do Pathway.",

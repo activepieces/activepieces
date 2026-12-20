@@ -8,7 +8,7 @@ export const me = createAction({
     name: 'me',
     classification: 'READ',
     displayName: "Récupérer mes informations",
-    description: "Récupérer mes informations et mes détails",
+    description: "Récupère le profil de l'utilisateur propriétaire de la clé API.",
     audience: 'both',
     aiMetadata: {
       description:

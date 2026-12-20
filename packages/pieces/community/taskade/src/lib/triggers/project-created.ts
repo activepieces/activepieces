@@ -7,7 +7,7 @@ export const projectCreatedTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'project_created',
 	displayName: 'New Project',
-	description: 'Fires when a project is created. Needs a Taskade Pro plan or above.',
+	description: 'Fires when a project is created.',
 	classification: 'READ',
 	aiMetadata: {
 		description:

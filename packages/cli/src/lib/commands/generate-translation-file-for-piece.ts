@@ -4,9 +4,11 @@ import { Command } from 'commander';
 import { assertPieceExists, buildPackage, findPiece, findPieces, piecesPath } from '../utils/piece-utils';
 import { makeFolderRecursive, readPackageJson } from '../utils/files';
 import { basename, join } from 'node:path';
+import { cwd } from 'node:process';
 import { exec } from '../utils/exec';
 import { Piece, pieceTranslation } from '@activepieces/pieces-framework';
-import { MAX_KEY_LENGTH_FOR_CORWDIN } from '@activepieces/shared';
+import { isNil, MAX_KEY_LENGTH_FOR_CORWDIN } from '@activepieces/shared';
+import { translatableTextByJsonPathUtils } from '../utils/translatable-text-by-json-path-utils';
 
 const findPieceInModule= async (pieceOutputFile: string): Promise<Piece> => {
     const module = await import(pieceOutputFile);
@@ -32,9 +34,17 @@ const installDependencies = async (pieceFolder: string) => {
 
 
 function getPropertyValue(object: Record<string, unknown>, path: string): unknown {
+  if (isNil(object) || typeof object !== 'object') {
+    return undefined;
+  }
   const parsedKeys = path.split('.');
   if (parsedKeys[0] === '*') {
     return Object.values(object).map(item => getPropertyValue(item as Record<string, unknown>, parsedKeys.slice(1).join('.'))).filter(Boolean).flat()
+  }
+  if (parsedKeys[0] === '**') {
+    const atThisDepth = getPropertyValue(object, parsedKeys.slice(1).join('.'))
+    const deeper = Object.values(object).map(item => getPropertyValue(item as Record<string, unknown>, path))
+    return [atThisDepth, ...deeper].filter(Boolean).flat()
   }
   const nextObject = object[parsedKeys[0]] as Record<string, unknown>;
   if (nextObject && parsedKeys.length > 1) {
@@ -52,7 +62,7 @@ const generateTranslationFileFromPiece = (piece: ReturnType<Piece['metadata']>) 
           translation[value.slice(0, MAX_KEY_LENGTH_FOR_CORWDIN)] = value
         }
         else if (Array.isArray(value)) {
-          value.forEach(item => {
+          value.filter((item): item is string => typeof item === 'string').forEach(item => {
             translation[item.slice(0, MAX_KEY_LENGTH_FOR_CORWDIN)] = item
           })
         }
@@ -76,10 +86,12 @@ const generateTranslationFile = async (pieceName: string) => {
   try{
     await installDependencies(pieceRoot)
     const pieceFromModule = await findPieceInModule(pieceRoot);
-    const i18n = generateTranslationFileFromPiece(pieceFromModule.metadata());
+    const metadata = pieceFromModule.metadata();
+    const i18n = generateTranslationFileFromPiece(metadata);
     const i18nFolder = join(pieceRoot, 'src', 'i18n')
     await makeFolderRecursive(i18nFolder);
     await writeFile(join(i18nFolder, 'translation.json'), JSON.stringify(i18n, null, 2));
+    await translatableTextByJsonPathUtils.write({ repoRoot: cwd(), pieceRoot, piece: metadata });
     console.log(chalk.yellow('✨'), `Translation file for piece created in ${i18nFolder}`);
   } catch (error) {
     console.error(chalk.red('❌'), `Error generating translation file for piece ${pieceName}, make sure you built the piece`,error);
@@ -115,3 +127,5 @@ export const generateTranslationFileForPieceCommand = new Command('generate-tran
     }
     console.log(chalk.yellow('✨'), `Total time taken to generate translation files for selected pieces: ${totalTime}s`)
   });
+
+export { generateTranslationFileFromPiece }

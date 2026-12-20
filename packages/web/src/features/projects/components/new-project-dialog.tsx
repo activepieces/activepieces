@@ -1,4 +1,4 @@
-import { ErrorCode } from '@activepieces/core-utils';
+import { ErrorCode, SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   CreatePlatformProjectRequest,
@@ -118,7 +118,13 @@ const NewProjectForm = ({
   const form = useForm<CreatePlatformProjectRequest>({
     resolver: zodResolver(
       z.object({
-        displayName: z.string().min(1, t('Name is required')),
+        displayName: z
+          .string()
+          .min(1, t('Name is required'))
+          .regex(
+            new RegExp(SAFE_STRING_PATTERN),
+            t("Names can't contain a dot or slash"),
+          ),
         alertReceiverEmail: z
           .email(t('Invalid email'))
           .nullable()
@@ -127,6 +133,7 @@ const NewProjectForm = ({
       }),
     ),
     defaultValues: {
+      displayName: '',
       globalConnectionExternalIds: preselectedConnectionExternalIds,
       alertReceiverEmail: '',
       sensitive: false,
@@ -178,7 +185,7 @@ const NewProjectForm = ({
         return;
       }
       console.error(error);
-      internalErrorToast();
+      internalErrorToast({ error });
     },
   );
 
@@ -188,7 +195,7 @@ const NewProjectForm = ({
         <form className="grid space-y-4" onSubmit={submit}>
           <FormField
             name="displayName"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem className="grid space-y-2">
                 <Label htmlFor="displayName" showRequiredIndicator>
                   {t('Project Name')}
@@ -196,8 +203,11 @@ const NewProjectForm = ({
                 <Input
                   {...field}
                   id="displayName"
+                  aria-invalid={!!fieldState.error}
+                  data-testid="new-project-name"
                   placeholder={t('Project Name')}
                 />
+                <FormMessage data-testid="new-project-name-error" />
               </FormItem>
             )}
           />
@@ -297,6 +307,7 @@ const NewProjectForm = ({
             <Button
               disabled={isPending}
               loading={isPending}
+              data-testid="new-project-submit"
               {...adminControl(AdminControl.PROJECTS_NEW_SUBMIT)}
               onClick={(e) => {
                 e.stopPropagation();

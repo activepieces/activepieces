@@ -202,6 +202,20 @@ This connects to Model Studio's international (Singapore) endpoint. A key from t
 `),
   },
   {
+    provider: AIProviderName.VERCEL_GATEWAY,
+    name: 'Vercel AI Gateway',
+    logoUrl: 'https://cdn.activepieces.com/pieces/vercel.png',
+    markdown: () =>
+      t(`Follow these instructions to get your Vercel AI Gateway API Key:
+
+1. Go to https://vercel.com/dashboard and open **AI Gateway**.
+2. Open **API Keys**, click **Create key**, copy the key, and paste it below.
+
+Models load from the gateway, so every text, image and embedding model it serves is ready to use.
+`),
+    dashboardUrl: 'https://vercel.com/dashboard',
+  },
+  {
     provider: AIProviderName.XAI,
     name: 'xAI',
     logoUrl: 'https://cdn.activepieces.com/pieces/grok-xai.png',
@@ -224,6 +238,17 @@ This connects to Model Studio's international (Singapore) endpoint. A key from t
 
 This connects to Z.ai's international endpoint. A key from bigmodel.cn will not authenticate here — add that account through **Other (OpenAI Compatible)** with your China base URL instead.
 `),
+  },
+  {
+    provider: AIProviderName.LITELLM,
+    name: 'LiteLLM',
+    logoUrl: 'https://cdn.activepieces.com/pieces/litellm.png',
+    markdown: () =>
+      t(`Connect your LiteLLM proxy:
+1. Set the base url to your proxy url, e.g. https://litellm.example.com.
+2. Paste a LiteLLM virtual key or the master key as it is, without a 'Bearer ' prefix.
+3. Keep the api key header as 'Authorization', or set it to the header your proxy reads (e.g. 'x-litellm-api-key').
+4. Models load from your proxy when you save. Add a model by hand if your proxy routes it through a wildcard like 'openai/*'.`),
   },
   {
     provider: AIProviderName.CUSTOM,

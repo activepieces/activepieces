@@ -22,9 +22,19 @@ export const listOrganizationUsers = createAction({
     search: Property.ShortText({
       displayName: 'Name or Email',
       description: 'Only members whose name or email contains this text.',
+      placeholder: 'jane@example.com',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'organization',
+      display: 'section',
+      label: 'Organization',
+      icon: 'users',
+      props: ['organization_id', 'search'],
+    },
+  ],
   outputSchema: togglOutputSchemas.organizationUserList,
   async run(context) {
     const auth = context.auth;

@@ -57,6 +57,7 @@ export const airtableUploadFileToColumnAction = createAction({
 
         try {
           const airtable: AirtableTable = await airtableCommon.fetchTable({
+            rateLimitRetries: airtableCommon.dropdownRateLimitRetries,
             token: auth.secret_text,
             baseId: base as string,
             tableId: tableId as string,
@@ -72,11 +73,10 @@ export const airtableUploadFileToColumnAction = createAction({
               })),
           };
         } catch (e) {
-          console.debug(e);
           return {
             disabled: true,
             options: [],
-            placeholder: `Could not load. Check the token's scopes.`,
+            placeholder: airtableCommon.dropdownErrorPlaceholder(e),
           };
         }
       },

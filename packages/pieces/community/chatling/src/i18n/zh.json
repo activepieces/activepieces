@@ -1,5 +1,6 @@
 {
   "Build AI chatbots trained on your data.": "构建在您数据上训练的 AI 聊天bots。",
+  "API Key": "API 密钥",
   "\nTo obtain your API key:\n\n1. Go to your [Chatling account](https://app.chatling.ai)\n2. Open **Project Settings**\n3. Click the **API Keys** tab\n4. Press **New API key** and generate a new key\n5. Copy the key (it's only shown once)\n": "\n要获取您的 API 密钥：\n\n1. 前往您的 [Chatling 账户](https://app.chatling.ai)\n2. 打开 **项目设置**\n3. 点击 **API 密钥** 选项卡\n4. 点击 **新建 API 密钥** 并生成一个新密钥\n5. 复制该密钥（它只会显示一次）\n",
   "Send Message": "发送消息",
   "Create Chatbot": "创建聊天室",
@@ -23,8 +24,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select a chatbot": "选择一个聊天室",
   "The message to send to the AI": "要发送给AI 的消息",

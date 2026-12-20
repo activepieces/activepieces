@@ -1,3 +1,4 @@
+import { mailchimpOutputSchemas } from '../common/output-schemas';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { mailchimpAuth } from '../..';
@@ -10,20 +11,34 @@ export const getCampaignReport = createAction({
   name: 'get_campaign_report',
   classification: 'READ',
   displayName: 'Get Campaign Report',
-  description: 'Get comprehensive report details for a specific sent campaign including opens, clicks, bounces, and performance metrics',
-  audience: 'both',
+  description: 'Get opens, clicks, bounces and other results of a sent campaign',
+  audience: 'human',
   aiMetadata: { description: 'Retrieves the analytics report for a single sent campaign by campaign ID, covering opens, clicks, bounces, unsubscribes, and engagement metrics; optional field include/exclude lists narrow the payload. Use to read performance for a campaign that has already been sent. Read-only and idempotent. Returns a not-found result if the campaign has not been sent or the ID is wrong.', idempotent: true },
+  outputSchema: mailchimpOutputSchemas['campaignReport'],
+  propertyGroups: [
+    {
+      key: 'report',
+      display: 'section',
+      label: 'Report',
+      icon: 'filter',
+      props: ['campaign_id'],
+    },
+  ],
   props: {
     campaign_id: mailchimpCommon.mailChimpCampaignIdDropdown,
     fields: Property.LongText({
       displayName: 'Include Fields',
-      description: 'Comma-separated list of fields to return (e.g., "opens.unique_opens,clicks.click_rate")',
+      description: 'Comma-separated, in dot notation. Empty returns every field.',
+      placeholder: 'opens.unique_opens,clicks.click_rate',
       required: false,
+      advanced: true,
     }),
     exclude_fields: Property.LongText({
       displayName: 'Exclude Fields',
-      description: 'Comma-separated list of fields to exclude (e.g., "timeseries,_links")',
+      description: 'Comma-separated, in dot notation.',
+      placeholder: 'timeseries,_links',
       required: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -40,11 +55,11 @@ export const getCampaignReport = createAction({
       const options: CampaignReportOptions = {};
       
       if (context.propsValue.fields && context.propsValue.fields.trim()) {
-        options.fields = context.propsValue.fields.trim();
+        options.fields = splitFieldList(context.propsValue.fields);
       }
       
       if (context.propsValue.exclude_fields && context.propsValue.exclude_fields.trim()) {
-        options.exclude_fields = context.propsValue.exclude_fields.trim();
+        options.exclude_fields = splitFieldList(context.propsValue.exclude_fields);
       }
 
       const report = await client.reports.getCampaignReport(context.propsValue.campaign_id!, options);
@@ -75,7 +90,7 @@ export const getCampaignReport = createAction({
           ab_split: report.ab_split,
           timewarp: report.timewarp,
           timeseries: report.timeseries,
-          share_report: report.share_report,
+          share_report: report.share_report ? { share_url: report.share_report.share_url } : undefined,
           ecommerce: report.ecommerce,
           delivery_status: report.delivery_status,
           _links: report._links,
@@ -186,7 +201,6 @@ export const getCampaignReport = createAction({
         timeseries_data: report.timeseries || [],
         share_report: report.share_report ? {
           share_url: report.share_report.share_url,
-          share_password: report.share_report.share_password,
         } : null,
       };
     } catch (error: any) {
@@ -203,3 +217,7 @@ export const getCampaignReport = createAction({
     }
   },
 });
+
+function splitFieldList(value: string): string[] {
+  return value.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
+}

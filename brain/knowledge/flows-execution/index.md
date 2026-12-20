@@ -12,6 +12,7 @@ Versioned directed graph (trigger + actions) stored as JSONB. All 26 modificatio
 - Draft/Published split: edits hit DRAFT; `LOCK_AND_PUBLISH` snapshots to LOCKED and can enable. Publishing registers the trigger source; disabling unregisters it.
 - Frontend builder = XYFlow canvas + Zustand state slices. Supports vertical/horizontal layout and PNG export.
 - Gotcha: `createdBy` (MCP/AGENT) drives the "AI" badge; distinct from `ownerId`.
+- Flow Approval (EE, `environmentsEnabled`): in a project marked `sensitive`, a publish by a user without `PUBLISH_SENSITIVE_FLOW_ACCESS` (of the default roles only Admin has it; the role editor cannot add it to a custom role, but the API can) locks the draft into a pending `flow_approval_request` instead of going live. An Admin approves or rejects it on `/approvals` or the builder banner; see the approval gotchas in [Flows](flows.md).
 
 ### Flow Runs
 One execution instance per flow version, trigger → terminal state. 12 statuses (3 non-terminal: QUEUED/RUNNING/PAUSED; 9 terminal incl. FAILED/TIMEOUT/QUOTA_EXCEEDED/MEMORY_LIMIT_EXCEEDED).
@@ -63,6 +64,7 @@ A **waitpoint** is a row recording something a run waits on — `DELAY` / `WEBHO
 - **Signal** — one `waitpoint_signal` row per awaited thing on a barrier, created up front. Deleted on release, so a returning approver sees only "already responded".
 - **Server-side fan-out** — one `POST /v1/waitpoints` hands a barrier its items, and a `fan-out-dispatch` job on the barrier queue creates one child run per signal. See [Server-side fan-out](server-side-fan-out.md).
 - Gotcha: a run can hold a COMPLETED leftover *and* an open PENDING pause at once, so any per-run waitpoint lookup must say which it wants — `findUndeliveredCompletedWaitpoint` declines only while a PENDING **barrier** is held, since delivering a resume never leaves a row at COMPLETED. An earlier form declined while *anything* was pending and hung every run holding a second waitpoint.
+- Run approvals and the approval link: [Waitpoints](waitpoints.md).
 - See [decision 000015](../decisions/000015-fan-in-is-an-event-driven-waitpoint-barrier.md), [decision 000033](../decisions/000033-a-released-barrier-leaves-a-tombstone-until-the-run-ends.md) and the public [Waitpoints](https://www.activepieces.com/docs/install/architecture/waitpoints) page.
 
 ### Folders

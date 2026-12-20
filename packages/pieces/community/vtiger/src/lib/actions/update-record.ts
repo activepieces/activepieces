@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction, tryCatch } from '@activepieces/pieces-framework';
 import { vtigerAuth } from '../auth';
 import {
   DROPDOWN_RECORD_CAP,
@@ -17,7 +17,7 @@ export const updateRecord = createAction({
   classification: 'WRITE',
   auth: vtigerAuth,
   displayName: 'Update Record',
-  description: 'Update a Record',
+  description: 'Change fields on an existing record.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -29,8 +29,8 @@ export const updateRecord = createAction({
     elementType: elementTypeProperty,
     id: Property.Dropdown({
       auth: vtigerAuth,
-      displayName: 'Id',
-      description: `The record's id. Only the first ${DROPDOWN_RECORD_CAP} records of the module are listed; use an expression to pass another id.`,
+      displayName: 'Record',
+      description: `Lists the first ${DROPDOWN_RECORD_CAP} records; use an expression for any other.`,
       required: true,
       refreshers: ['elementType'],
       options: async ({ auth, elementType }) => {
@@ -39,7 +39,7 @@ export const updateRecord = createAction({
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please select the element type and setup authentication to continue.',
+            placeholder: 'Pick a module first.',
           };
         }
         try {
@@ -69,10 +69,14 @@ export const updateRecord = createAction({
         }
       },
     }),
+    changes_note: Property.MarkDown({
+      value:
+        "Fields open with this record's values from when the step was set up. Every value shown is sent, so newer edits in Vtiger can be overwritten.",
+      variant: MarkdownVariant.WARNING,
+    }),
     record: Property.DynamicProperties({
       auth: vtigerAuth,
-      displayName: 'Record Fields',
-      description: 'Fields to update. Values shown are the record values when the step was configured.',
+      displayName: 'Fields',
       required: true,
       refreshers: ['id', 'elementType'],
       props: async ({ auth, id, elementType }) => {
@@ -81,19 +85,30 @@ export const updateRecord = createAction({
           return {};
         }
         const recordId = propText(id);
-        const defaultValue =
-          recordId === ''
-            ? {}
-            : await vtwsLogin(auth.props).then(async (session) =>
-                (
-                  await vtwsCall<Record<string, unknown>>({
-                    creds: auth.props,
-                    session,
-                    operation: 'retrieve',
-                    params: { elementType: assertModuleName(module), id: assertRecordId({ value: recordId }) },
-                  })
-                ).result
-              );
+        if (recordId === '') {
+          return generateElementFields({ auth, elementType: module, defaultValue: {}, skipFields: ['id'] });
+        }
+        const { data: defaultValue, error } = await tryCatch(async () => {
+          const name = assertModuleName(module);
+          const validId = assertRecordId({ value: recordId });
+          const session = await vtwsLogin(auth.props);
+          const retrieved = await vtwsCall<Record<string, unknown>>({
+            creds: auth.props,
+            session,
+            operation: 'retrieve',
+            params: { elementType: name, id: validId },
+          });
+          return retrieved.result;
+        });
+        if (error) {
+          return generateElementFields({
+            auth,
+            elementType: module,
+            defaultValue: {},
+            skipFields: ['id'],
+            skipBooleans: true,
+          });
+        }
         return generateElementFields({
           auth,
           elementType: module,
@@ -103,6 +118,10 @@ export const updateRecord = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Record to Update', icon: 'file', props: ['elementType', 'id'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changes_note', 'record'] },
+  ],
   async run({ propsValue: { elementType, id, record }, auth }) {
     const module = assertModuleName(propText(elementType));
     const recordId = assertRecordId({ value: id });

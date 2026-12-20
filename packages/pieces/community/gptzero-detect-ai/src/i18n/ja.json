@@ -1,5 +1,6 @@
 {
   "Detect AI-generated text with GPTZero API": "GPTZero APIでAI生成されたテキストを検出する",
+  "GPTZero API Key": "GPTZero APIキー",
   "https://app.gptzero.me/app/api to get your API key": "https://app.gptzero.me/app/api APIキーを取得する",
   "Scan File": "ファイルをスキャン",
   "Scan Text": "スキャンテキスト",
