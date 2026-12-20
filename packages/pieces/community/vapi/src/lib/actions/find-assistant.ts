@@ -15,7 +15,7 @@ export const findAssistant = createAction({
   outputSchema: vapiOutputSchemas.findAssistant,
   aiMetadata: {
     description:
-      'Finds Vapi assistants and returns each one\'s ID, name and creation time, newest first. Optional Name Contains matches part of the name, case-insensitive; leave it empty to list all. The name match is done by this tool over the 1000 most recent assistants, because Vapi has no name search. Use the returned ID in Place Call, Get Assistant or Update Assistant Settings. Read-only.',
+      'Finds Vapi assistants and returns each one\'s ID, name and creation time, newest first. Optional Name Contains matches part of the name, case-insensitive; leave it empty to list all. The name match is done by this tool over the 1000 most recent assistants, because Vapi has no name search. If Truncated is true, more assistants exist than were scanned and a match may be missing: use a more specific name or the ID from the Vapi dashboard. Use the returned ID in Place Call, Get Assistant or Update Assistant Settings. Read-only.',
     idempotent: true,
   },
   props: {
