@@ -7,7 +7,7 @@ import { villageSchemas } from '../../common/schemas';
 export const resolveListByName = createAction({
   auth: villageAuth,
   name: 'resolve_list_by_name',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'Resolve List by Name',
   description: 'Find the ID of one of your Village lists by its title. Free.',
   audience: 'ai',
