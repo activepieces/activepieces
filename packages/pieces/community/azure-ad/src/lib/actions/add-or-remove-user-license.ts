@@ -15,7 +15,7 @@ export const addOrRemoveUserLicenseAction = createAction({
             'Assigns and/or removes license SKUs for an existing Microsoft Entra ID user in one call. licensesToAdd and licensesToRemove take skuId values (from List Subscribed Licenses). addLicenses (JSON, [{"skuId","disabledPlans"}]) and removeLicenses (JSON array of skuIds) are still accepted and merged with them; addLicenses wins when the same skuId appears in both add inputs. The same skuId cannot be added and removed at once. The user needs a usageLocation before licenses can be assigned. Idempotent: adding a license the user already holds, or removing one they do not hold, succeeds without change. A brief directory concurrency conflict (common right after Create User) is retried automatically.',
         idempotent: true,
     },
-    outputSchema: { fields: flattenedUserFields },
+    outputSchema: { fields: [...flattenedUserFields, { key: 'assignedLicenses', label: 'Assigned Licenses', description: 'The licenses the user holds after the change.' }] },
     props: {
         userId: userDropdown,
         licensesToAdd: skuMultiSelect({ displayName: 'Licenses to Add', description: 'Licenses to give the user. The user needs a usage location.' }),

@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { azureAdAuth } from '../auth';
-import { clampLimit, fetchGraphPage, GROUP_ITEM_SELECT, groupItemFields, pagingFields, userDropdown } from '../common';
+import { clampLimit, fetchGraphPage, GROUP_ITEM_SELECT, groupItemFields, pagingFields, stripODataKeys, userDropdown } from '../common';
 
 export const listUserGroupsAction = createAction({
     auth: azureAdAuth,
@@ -40,7 +40,7 @@ export const listUserGroupsAction = createAction({
         const { userId, cursor } = context.propsValue;
         const id = String(userId ?? '').trim();
         if (id === '') throw new Error('Select the user whose groups should be listed.');
-        return fetchGraphPage<Record<string, unknown>>({
+        const page = await fetchGraphPage<Record<string, unknown>>({
             accessToken: context.auth.access_token,
             url: `/users/${encodeURIComponent(id)}/memberOf/microsoft.graph.group`,
             query: {
@@ -49,5 +49,6 @@ export const listUserGroupsAction = createAction({
             },
             cursor: cursor ?? undefined,
         });
+        return { ...page, items: page.items.map((item) => stripODataKeys(item)) };
     },
 });
