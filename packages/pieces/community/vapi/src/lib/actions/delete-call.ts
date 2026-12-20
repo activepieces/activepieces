@@ -9,7 +9,7 @@ export const deleteCall = createAction({
   name: 'delete_call',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Call',
-  description: 'Permanently delete a call record, including its transcript and recording.',
+  description: "Delete a call's transcript, recording and analysis. Vapi keeps a short record of the call, marked with the ended reason call-deleted.",
   audience: 'human',
   outputSchema: vapiOutputSchemas.call,
   props: {
