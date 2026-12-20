@@ -436,6 +436,14 @@ describe('update user sign-in', () => {
         respond({ body: { id: 'u1' } });
         await run({ action: updateUserAction, props: { userId: 'u1', accountEnabled: 'yes' } });
         expect(call({ index: 4 }).body).toEqual({ accountEnabled: true });
+        respond({ body: {} });
+        respond({ body: { id: 'u1' } });
+        await run({ action: updateUserAction, props: { userId: 'u1', accountEnabled: 'false' } });
+        expect(call({ index: 6 }).body).toEqual({ accountEnabled: false });
+        respond({ body: {} });
+        respond({ body: { id: 'u1' } });
+        await run({ action: updateUserAction, props: { userId: 'u1', accountEnabled: 'true' } });
+        expect(call({ index: 8 }).body).toEqual({ accountEnabled: true });
     });
 
     it('refuses an update with no fields', async () => {

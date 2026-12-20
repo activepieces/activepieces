@@ -93,7 +93,7 @@ export const updateUserAction = createAction({
 });
 
 function readAccountEnabled(value: unknown): boolean | undefined {
-    if (value === 'yes' || value === true) return true;
-    if (value === 'no') return false;
+    if (value === 'yes' || value === 'true' || value === true) return true;
+    if (value === 'no' || value === 'false') return false;
     return undefined;
 }
