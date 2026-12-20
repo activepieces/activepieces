@@ -757,6 +757,20 @@ describe('implicit string quoting', () => {
         expect(result('contains(the quick brown fox; quick brown)')).toBe(true))
 })
 
+describe('function-shaped text inside string literals', () => {
+    it('does not rewrite if() inside a quoted string', () =>
+        expect(result('uppercase("if(a; b; c)")')).toBe('IF(A; B; C)'))
+
+    it('does not treat gif() inside a quoted string as if()', () =>
+        expect(result('replace("image.gif(1; 2; 3)"; "image"; "photo")')).toBe('photo.gif(1; 2; 3)'))
+
+    it('does not validate empty args inside a quoted string', () =>
+        expect(result('uppercase("sum(1; )")')).toBe('SUM(1; )'))
+
+    it('reports an unknown function by its full name', () =>
+        expect(error('my_if(true; 1; 2)')).toContain('my_if'))
+})
+
 describe('formulaEvaluator wrapper detection', () => {
     it('wrapped pure formula is detected', () =>
         expect(formulaEvaluator.containsWrapper(formulaEvaluator.wrap('trim("hi")'))).toBe(true))
