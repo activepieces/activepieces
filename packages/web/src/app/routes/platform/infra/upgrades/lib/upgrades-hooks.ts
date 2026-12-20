@@ -1,8 +1,8 @@
 import {
   isNil,
   omit,
-  UpgradeNoteStatus,
-  UpgradeNoteStatusRecord,
+  UpgradeItemStatus,
+  UpgradeItemStatusRecord,
   UpgradeReport,
 } from '@activepieces/shared';
 import {
@@ -62,34 +62,34 @@ export const upgradesMutations = {
       },
     });
   },
-  useSetNoteStatus: () => {
+  useSetItemStatus: () => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationFn: ({
-        noteId,
+        itemId,
         status,
       }: {
-        noteId: string;
-        status: UpgradeNoteStatus | null;
-      }) => upgradesApi.setNoteStatus({ noteId, request: { status } }),
-      onMutate: async ({ noteId, status }) => {
+        itemId: string;
+        status: UpgradeItemStatus | null;
+      }) => upgradesApi.setItemStatus({ itemId, request: { status } }),
+      onMutate: async ({ itemId, status }) => {
         await queryClient.cancelQueries({ queryKey: upgradesKeys.all });
         const previous = queryClient
           .getQueriesData<UpgradeReport>({ queryKey: upgradesKeys.all })
           .flatMap(([, report]) => report?.items ?? [])
-          .find((item) => item.noteId === noteId)?.noteStatus;
-        setNoteStatus({
+          .find((item) => item.itemId === itemId)?.itemStatus;
+        setItemStatus({
           queryClient,
-          noteId,
-          noteStatus: isNil(status)
+          itemId,
+          itemStatus: isNil(status)
             ? undefined
-            : optimisticRecord({ noteId, status }),
+            : optimisticRecord({ itemId, status }),
         });
         return { previous };
       },
-      onError: (_error, { noteId }, context) => {
-        setNoteStatus({ queryClient, noteId, noteStatus: context?.previous });
-        toast.error(t('Could not save this note'));
+      onError: (_error, { itemId }, context) => {
+        setItemStatus({ queryClient, itemId, itemStatus: context?.previous });
+        toast.error(t('Could not save this status'));
       },
       onSettled: () =>
         queryClient.invalidateQueries({ queryKey: upgradesKeys.all }),
@@ -97,14 +97,14 @@ export const upgradesMutations = {
   },
 };
 
-function setNoteStatus({
+function setItemStatus({
   queryClient,
-  noteId,
-  noteStatus,
+  itemId,
+  itemStatus,
 }: {
   queryClient: QueryClient;
-  noteId: string;
-  noteStatus: UpgradeNoteStatusRecord | undefined;
+  itemId: string;
+  itemStatus: UpgradeItemStatusRecord | undefined;
 }): void {
   queryClient.setQueriesData<UpgradeReport>(
     { queryKey: upgradesKeys.all },
@@ -112,25 +112,25 @@ function setNoteStatus({
       report && {
         ...report,
         items: report.items.map((item) =>
-          item.noteId !== noteId
+          item.itemId !== itemId
             ? item
-            : isNil(noteStatus)
-            ? omit(item, ['noteStatus'])
-            : { ...item, noteStatus },
+            : isNil(itemStatus)
+            ? omit(item, ['itemStatus'])
+            : { ...item, itemStatus },
         ),
       },
   );
 }
 
 function optimisticRecord({
-  noteId,
+  itemId,
   status,
 }: {
-  noteId: string;
-  status: UpgradeNoteStatus;
-}): UpgradeNoteStatusRecord {
+  itemId: string;
+  status: UpgradeItemStatus;
+}): UpgradeItemStatusRecord {
   return {
-    noteId,
+    itemId,
     status,
     note: null,
     matchCountAtChange: 0,

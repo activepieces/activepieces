@@ -42,13 +42,13 @@ export function releaseFeedReport({ target = '0.97.0' }: { target?: string } = {
     feedStatus: 'ok',
     feedFreshness: { fetchedAt: new Date().toISOString(), ageSeconds: 60, stale: false },
     items: [
-      note({ noteId: 'e2e-env-renamed', release: '0.96.0', title: 'E2E worker variable renamed', impact: 'flows-fail' }),
-      note({ noteId: 'e2e-index-rebuild', release: '0.97.0', title: 'E2E index rebuild needs a privilege', impact: 'blocks-upgrade' }),
+      breakingChange({ itemId: 'e2e-env-renamed', release: '0.96.0', title: 'E2E worker variable renamed', impact: 'flows-fail' }),
+      breakingChange({ itemId: 'e2e-index-rebuild', release: '0.97.0', title: 'E2E index rebuild needs a privilege', impact: 'blocks-upgrade' }),
     ],
     releases: [
-      { tag: '0.97.0', releasedAt: '2026-12-01T00:00:00.000Z', kind: 'minor', releaseNotes: '## E2E highlights\n\nFaster run lists.', notes: [{ id: 'e2e-index-rebuild', title: 'E2E index rebuild needs a privilege' }] },
-      { tag: '0.96.1', releasedAt: '2026-11-20T00:00:00.000Z', kind: 'patch', notes: [] },
-      { tag: '0.96.0', releasedAt: '2026-11-10T00:00:00.000Z', kind: 'minor', notes: [{ id: 'e2e-env-renamed', title: 'E2E worker variable renamed' }] },
+      { tag: '0.97.0', releasedAt: '2026-12-01T00:00:00.000Z', kind: 'minor', releaseNotes: '## E2E highlights\n\nFaster run lists.', breakingChanges: [{ id: 'e2e-index-rebuild', title: 'E2E index rebuild needs a privilege' }] },
+      { tag: '0.96.1', releasedAt: '2026-11-20T00:00:00.000Z', kind: 'patch', breakingChanges: [] },
+      { tag: '0.96.0', releasedAt: '2026-11-10T00:00:00.000Z', kind: 'minor', breakingChanges: [{ id: 'e2e-env-renamed', title: 'E2E worker variable renamed' }] },
     ],
   };
 }
@@ -76,14 +76,14 @@ function compareTags({ a, b }: { a: string; b: string }): number {
   return left.map((part, index) => part - right[index]).find((diff) => diff !== 0) ?? 0;
 }
 
-function note({ noteId, release, title, impact }: { noteId: string; release: string; title: string; impact: string }): FakeReportItem {
+function breakingChange({ itemId, release, title, impact }: { itemId: string; release: string; title: string; impact: string }): FakeReportItem {
   return {
-    noteId,
+    itemId,
     release,
     title,
     impact,
     affects: { editions: ['ce', 'ee'] },
-    body: `Why it changed.\n\n#### What you need to do\n\nRun the E2E step for ${noteId}.`,
+    body: `Why it changed.\n\n#### What you need to do\n\nRun the E2E step for ${itemId}.`,
     status: 'review',
     reviewReason: 'no-check',
     findings: [],
@@ -98,7 +98,7 @@ function isRefreshRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report/refresh');
 }
 
-type FakeReportItem = { noteId: string; release: string; title: string; impact: string; affects: unknown; body: string; status: string; reviewReason: string; findings: unknown[] };
+type FakeReportItem = { itemId: string; release: string; title: string; impact: string; affects: unknown; body: string; status: string; reviewReason: string; findings: unknown[] };
 
 export type FakeReport = {
   runningTag: string;
@@ -111,7 +111,7 @@ export type FakeReport = {
   feedStatus: string;
   feedFreshness: { fetchedAt: string | null; ageSeconds: number | null; stale: boolean };
   items: FakeReportItem[];
-  releases: { tag: string; releasedAt: string; kind: string; releaseNotes?: string; notes: { id: string; title: string }[] }[];
+  releases: { tag: string; releasedAt: string; kind: string; releaseNotes?: string; breakingChanges: { id: string; title: string }[] }[];
 };
 
 type UpgradesReportFake = {

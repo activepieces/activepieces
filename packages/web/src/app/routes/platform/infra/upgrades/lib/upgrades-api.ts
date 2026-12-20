@@ -1,7 +1,7 @@
 import {
   GetDiagnosticsResponse,
-  SetUpgradeNoteStatusRequest,
-  UpgradeNoteStatusRecord,
+  SetUpgradeItemStatusRequest,
+  UpgradeItemStatusRecord,
   UpgradeReport,
 } from '@activepieces/shared';
 
@@ -28,15 +28,15 @@ export const upgradesApi = {
       target ? { target } : {},
     );
   },
-  setNoteStatus({
-    noteId,
+  setItemStatus({
+    itemId,
     request,
   }: {
-    noteId: string;
-    request: SetUpgradeNoteStatusRequest;
-  }): Promise<UpgradeNoteStatusRecord | null> {
-    return api.post<UpgradeNoteStatusRecord | null>(
-      `/v1/upgrades/notes/${encodeURIComponent(noteId)}/status`,
+    itemId: string;
+    request: SetUpgradeItemStatusRequest;
+  }): Promise<UpgradeItemStatusRecord | null> {
+    return api.post<UpgradeItemStatusRecord | null>(
+      `/v1/upgrades/items/${encodeURIComponent(itemId)}/status`,
       request,
     );
   },

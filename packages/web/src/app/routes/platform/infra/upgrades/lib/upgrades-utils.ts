@@ -15,7 +15,7 @@ import {
   UpgradeReportRelease,
 } from '@activepieces/shared';
 
-function notesForReview({
+function breakingChangesForReview({
   report,
   edition,
 }: {
@@ -23,13 +23,13 @@ function notesForReview({
   edition: BreakingChangeEdition;
 }): UpgradeReportItem[] {
   return report.items
-    .filter((item) => !item.noteId.startsWith(BUILT_IN_PREFIX))
+    .filter((item) => !item.itemId.startsWith(BUILT_IN_PREFIX))
     .filter((item) =>
       affectsInstance({ item, edition, installMethod: report.installMethod }),
     )
     .sort(
       (a, b) =>
-        Number(!isNil(a.noteStatus)) - Number(!isNil(b.noteStatus)) ||
+        Number(!isNil(a.itemStatus)) - Number(!isNil(b.itemStatus)) ||
         impactRank({ impact: a.impact }) - impactRank({ impact: b.impact }) ||
         releaseVersion.compare({ a: a.release, b: b.release }) ||
         a.title.localeCompare(b.title),
@@ -51,7 +51,7 @@ function affectsInstance({
   if (!item.affects.editions.includes(edition)) {
     return false;
   }
-  const methods = NOTE_METHODS_OF_INSTALL[installMethod];
+  const methods = BREAKING_CHANGE_METHODS_OF_INSTALL[installMethod];
   if (isNil(item.affects.installMethods) || isNil(methods)) {
     return true;
   }
@@ -135,17 +135,18 @@ function feedProblem({
 
 function supportText({
   report,
-  notes,
+  breakingChanges,
   health,
   diagnostics,
 }: {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
+  breakingChanges: UpgradeReportItem[];
   health: GetSystemHealthChecksResponse | null;
   diagnostics: GetDiagnosticsResponse | null;
 }): string {
   const countOf = ({ impact }: { impact?: BreakingChangeImpact }) =>
-    notes.filter((note) => note.impact === impact).length;
+    breakingChanges.filter((breakingChange) => breakingChange.impact === impact)
+      .length;
   const workers = health?.release.workers;
   const mismatched = isNil(workers)
     ? UNKNOWN
@@ -181,14 +182,18 @@ function supportText({
     ],
     ['Target', report.target],
     [
-      'Notes to review',
+      'Breaking changes to review',
       IMPACT_ORDER.map((impact) => `${impact} ${countOf({ impact })}`)
         .concat(`no impact set ${countOf({})}`)
         .join(', '),
     ],
     [
       'Marked done or not applicable',
-      String(notes.filter((note) => !isNil(note.noteStatus)).length),
+      String(
+        breakingChanges.filter(
+          (breakingChange) => !isNil(breakingChange.itemStatus),
+        ).length,
+      ),
     ],
   ];
   return lines.map(([label, value]) => `${label}: ${value}`).join('\n');
@@ -202,8 +207,8 @@ function impactRank({
   return isNil(impact) ? IMPACT_ORDER.length : IMPACT_ORDER.indexOf(impact);
 }
 
-function noteElementId({ noteId }: { noteId: string }): string {
-  return `upgrade-note-${noteId.replace(/[^a-zA-Z0-9-]/g, '-')}`;
+function itemElementId({ itemId }: { itemId: string }): string {
+  return `upgrade-item-${itemId.replace(/[^a-zA-Z0-9-]/g, '-')}`;
 }
 
 function githubReleaseUrl({ tag }: { tag: string }): string {
@@ -225,7 +230,7 @@ const IMPACT_ORDER: BreakingChangeImpact[] = [
   BreakingChangeImpact.FEATURE_REMOVED,
 ];
 
-const NOTE_METHODS_OF_INSTALL: Record<
+const BREAKING_CHANGE_METHODS_OF_INSTALL: Record<
   UpgradeInstallMethod,
   BreakingChangeInstallMethod[] | null
 > = {
@@ -247,12 +252,12 @@ export enum FeedProblem {
 }
 
 export const upgradesUtils = {
-  notesForReview,
+  breakingChangesForReview,
   whatYouNeedToDo,
   releasesInRange,
   isUpToDate,
   feedProblem,
   supportText,
   githubReleaseUrl,
-  noteElementId,
+  itemElementId,
 };

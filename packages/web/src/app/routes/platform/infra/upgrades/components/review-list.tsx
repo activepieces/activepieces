@@ -2,7 +2,7 @@ import {
   BreakingChangeImpact,
   isNil,
   MarkdownVariant,
-  UpgradeNoteStatus,
+  UpgradeItemStatus,
   UpgradeReport,
   UpgradeReportItem,
 } from '@activepieces/shared';
@@ -28,9 +28,9 @@ import { upgradesUtils } from '../lib/upgrades-utils';
 
 export function ReviewList({
   report,
-  notes,
-  openNoteId,
-  onOpenNoteChange,
+  breakingChanges,
+  openItemId,
+  onOpenItemChange,
 }: ReviewListProps) {
   const hasNewer = report.target !== report.runningTag;
   return (
@@ -52,9 +52,9 @@ export function ReviewList({
       }
       flush
     >
-      {notes.length === 0 ? (
+      {breakingChanges.length === 0 ? (
         <p
-          data-testid="upgrades-no-notes"
+          data-testid="upgrades-no-breaking-changes"
           className="px-5 py-4 text-sm text-gray-11"
         >
           {hasNewer
@@ -64,12 +64,14 @@ export function ReviewList({
             : t('Nothing to review until a newer release comes out.')}
         </p>
       ) : (
-        notes.map((note) => (
+        breakingChanges.map((breakingChange) => (
           <ReviewRow
-            key={note.noteId}
-            note={note}
-            open={openNoteId === note.noteId}
-            onOpenChange={(open) => onOpenNoteChange(open ? note.noteId : null)}
+            key={breakingChange.itemId}
+            breakingChange={breakingChange}
+            open={openItemId === breakingChange.itemId}
+            onOpenChange={(open) =>
+              onOpenItemChange(open ? breakingChange.itemId : null)
+            }
           />
         ))
       )}
@@ -78,23 +80,25 @@ export function ReviewList({
 }
 
 function ReviewRow({
-  note,
+  breakingChange,
   open,
   onOpenChange,
 }: {
-  note: UpgradeReportItem;
+  breakingChange: UpgradeReportItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const steps = upgradesUtils.whatYouNeedToDo({ body: note.body ?? '' });
-  const { mutate: setStatus, isPending } = upgradesMutations.useSetNoteStatus();
+  const steps = upgradesUtils.whatYouNeedToDo({
+    body: breakingChange.body ?? '',
+  });
+  const { mutate: setStatus, isPending } = upgradesMutations.useSetItemStatus();
   return (
     <Collapsible
-      id={upgradesUtils.noteElementId({ noteId: note.noteId })}
+      id={upgradesUtils.itemElementId({ itemId: breakingChange.itemId })}
       data-testid="upgrades-review-row"
       open={open}
       onOpenChange={onOpenChange}
-      className={cn(!isNil(note.noteStatus) && 'bg-gray-2')}
+      className={cn(!isNil(breakingChange.itemStatus) && 'bg-gray-2')}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
         <CollapsibleTrigger asChild>
@@ -110,40 +114,46 @@ function ReviewRow({
               )}
             />
             <span className="min-w-0 text-sm font-medium text-gray-12">
-              {note.title}
+              {breakingChange.title}
             </span>
           </button>
         </CollapsibleTrigger>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-11">{note.release}</span>
-          {note.impact && <ImpactBadge impact={note.impact} />}
-          {note.noteStatus ? (
+          <span className="text-xs text-gray-11">{breakingChange.release}</span>
+          {breakingChange.impact && (
+            <ImpactBadge impact={breakingChange.impact} />
+          )}
+          {breakingChange.itemStatus ? (
             <>
               <StatusBadge
-                status={note.noteStatus.status}
-                text={NOTE_STATUS_LABEL[note.noteStatus.status]()}
+                status={breakingChange.itemStatus.status}
+                text={ITEM_STATUS_LABEL[breakingChange.itemStatus.status]()}
               />
               <Button
-                {...adminControl(AdminControl.UPGRADES_NOTE_REOPEN_RUN)}
+                {...adminControl(AdminControl.UPGRADES_ITEM_REOPEN_RUN)}
                 variant="ghost"
                 size="sm"
                 disabled={isPending}
-                onClick={() => setStatus({ noteId: note.noteId, status: null })}
+                onClick={() =>
+                  setStatus({ itemId: breakingChange.itemId, status: null })
+                }
               >
                 {t('Reopen')}
               </Button>
             </>
           ) : (
-            NOTE_ACTIONS.map(({ status, control, variant }) => (
+            ITEM_ACTIONS.map(({ status, control, variant }) => (
               <Button
                 key={status}
                 {...adminControl(control)}
                 variant={variant}
                 size="sm"
                 disabled={isPending}
-                onClick={() => setStatus({ noteId: note.noteId, status })}
+                onClick={() =>
+                  setStatus({ itemId: breakingChange.itemId, status })
+                }
               >
-                {NOTE_STATUS_LABEL[status]()}
+                {ITEM_STATUS_LABEL[status]()}
               </Button>
             ))
           )}
@@ -155,7 +165,7 @@ function ReviewRow({
             {t('What you need to do')}
           </p>
           <CopyButton
-            {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
+            {...adminControl(AdminControl.UPGRADES_ITEM_STEPS_COPY)}
             value={steps}
             variant="ghost"
             size="sm"
@@ -178,20 +188,20 @@ function ImpactBadge({ impact }: { impact: BreakingChangeImpact }) {
   return <Badge variant={variant}>{label()}</Badge>;
 }
 
-const NOTE_STATUS_LABEL: Record<UpgradeNoteStatus, () => string> = {
-  [UpgradeNoteStatus.DONE]: () => t('Done'),
-  [UpgradeNoteStatus.NOT_APPLICABLE]: () => t('Not applicable'),
+const ITEM_STATUS_LABEL: Record<UpgradeItemStatus, () => string> = {
+  [UpgradeItemStatus.DONE]: () => t('Done'),
+  [UpgradeItemStatus.NOT_APPLICABLE]: () => t('Not applicable'),
 };
 
-const NOTE_ACTIONS = [
+const ITEM_ACTIONS = [
   {
-    status: UpgradeNoteStatus.DONE,
-    control: AdminControl.UPGRADES_NOTE_DONE_RUN,
+    status: UpgradeItemStatus.DONE,
+    control: AdminControl.UPGRADES_ITEM_DONE_RUN,
     variant: 'outline',
   },
   {
-    status: UpgradeNoteStatus.NOT_APPLICABLE,
-    control: AdminControl.UPGRADES_NOTE_NOT_APPLICABLE_RUN,
+    status: UpgradeItemStatus.NOT_APPLICABLE,
+    control: AdminControl.UPGRADES_ITEM_NOT_APPLICABLE_RUN,
     variant: 'ghost',
   },
 ] as const;
@@ -227,7 +237,7 @@ const IMPACT_LOOK: Record<
 
 type ReviewListProps = {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
-  openNoteId: string | null;
-  onOpenNoteChange: (noteId: string | null) => void;
+  breakingChanges: UpgradeReportItem[];
+  openItemId: string | null;
+  onOpenItemChange: (itemId: string | null) => void;
 };

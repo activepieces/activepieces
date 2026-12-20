@@ -23,13 +23,15 @@ import { upgradesUtils } from '../lib/upgrades-utils';
 
 export function ReleaseNotesSheet({
   report,
-  notes,
+  breakingChanges,
   open,
   onOpenChange,
-  onSelectNote,
+  onSelectItem,
 }: ReleaseNotesSheetProps) {
   const releases = upgradesUtils.releasesInRange({ report });
-  const reviewIds = new Set(notes.map((note) => note.noteId));
+  const reviewIds = new Set(
+    breakingChanges.map((breakingChange) => breakingChange.itemId),
+  );
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
@@ -85,26 +87,26 @@ export function ReleaseNotesSheet({
                   </a>
                 </p>
               )}
-              {release.notes.length > 0 && (
+              {release.breakingChanges.length > 0 && (
                 <div className="flex flex-col gap-1">
                   <p className="text-xs font-semibold text-gray-11">
                     {t('Breaking changes')}
                   </p>
                   <ul className="flex flex-col gap-1">
-                    {release.notes.map((note) => (
-                      <li key={note.id} className="text-sm">
-                        {reviewIds.has(note.id) ? (
+                    {release.breakingChanges.map((breakingChange) => (
+                      <li key={breakingChange.id} className="text-sm">
+                        {reviewIds.has(breakingChange.id) ? (
                           <button
                             type="button"
                             className="text-left text-gray-12 underline underline-offset-4"
-                            onClick={() => onSelectNote(note.id)}
+                            onClick={() => onSelectItem(breakingChange.id)}
                           >
-                            {note.title}
+                            {breakingChange.title}
                           </button>
                         ) : (
                           <span className="text-gray-11">
                             {t('{title} (does not apply to this instance)', {
-                              title: note.title,
+                              title: breakingChange.title,
                             })}
                           </span>
                         )}
@@ -123,8 +125,8 @@ export function ReleaseNotesSheet({
 
 type ReleaseNotesSheetProps = {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
+  breakingChanges: UpgradeReportItem[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSelectNote: (noteId: string) => void;
+  onSelectItem: (itemId: string) => void;
 };

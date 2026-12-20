@@ -13,7 +13,7 @@ import { upgradesUtils } from '../lib/upgrades-utils';
 
 export function CopyForSupportButton({
   report,
-  notes,
+  breakingChanges,
 }: CopyForSupportButtonProps) {
   const [isCopying, setIsCopying] = useState(false);
   const copy = async () => {
@@ -25,7 +25,7 @@ export function CopyForSupportButton({
     await clipboardUtils.copy({
       value: upgradesUtils.supportText({
         report,
-        notes,
+        breakingChanges,
         health: health.status === 'fulfilled' ? health.value : null,
         diagnostics:
           diagnostics.status === 'fulfilled' ? diagnostics.value : null,
@@ -50,5 +50,5 @@ export function CopyForSupportButton({
 
 type CopyForSupportButtonProps = {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
+  breakingChanges: UpgradeReportItem[];
 };

@@ -257,30 +257,30 @@ describe('Upgrade checks part 2', () => {
             ])
         })
 
-        it('defaults the target to the newest release and returns the running digest, each note body and every newer release', async () => {
+        it('defaults the target to the newest release and returns the running digest, each breaking change body and every newer release', async () => {
             const ctx = await createTestContext(app!)
             const runningDigest = `sha256:${'b'.repeat(64)}`
             feed.entries = [
-                { ...entry({ tag: running, notes: [] }), imageDigest: runningDigest },
-                { ...entry({ tag: tagAt(1), notes: [note({ id: 'renamed-env' })] }), releaseNotes: '## Highlights' },
-                entry({ tag: `${tagAt(2)}-rc.1`, kind: ReleaseKind.RC, notes: [] }),
-                { ...entry({ tag: tagAt(2), notes: [] }), avoid: { reason: 'Broken migration' } },
+                { ...entry({ tag: running, breakingChanges: [] }), imageDigest: runningDigest },
+                { ...entry({ tag: tagAt(1), breakingChanges: [breakingChange({ id: 'renamed-env' })] }), releaseNotes: '## Highlights' },
+                entry({ tag: `${tagAt(2)}-rc.1`, kind: ReleaseKind.RC, breakingChanges: [] }),
+                { ...entry({ tag: tagAt(2), breakingChanges: [] }), avoid: { reason: 'Broken migration' } },
             ]
 
             const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report'))?.json())
 
             expect(report).toMatchObject({ runningImageDigest: runningDigest, latestTag: tagAt(1), hotfixTag: null, target: tagAt(1) })
-            expect(report.items.map((item) => [item.noteId, item.body])).toEqual([['renamed-env', 'What you need to do.']])
+            expect(report.items.map((item) => [item.itemId, item.body])).toEqual([['renamed-env', 'What you need to do.']])
             expect(report.releases).toEqual([
-                { tag: tagAt(2), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, avoid: { reason: 'Broken migration' }, notes: [] },
-                { tag: `${tagAt(2)}-rc.1`, releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.RC, notes: [] },
-                { tag: tagAt(1), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, releaseNotes: '## Highlights', notes: [{ id: 'renamed-env', title: 'renamed-env changed' }] },
+                { tag: tagAt(2), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, avoid: { reason: 'Broken migration' }, breakingChanges: [] },
+                { tag: `${tagAt(2)}-rc.1`, releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.RC, breakingChanges: [] },
+                { tag: tagAt(1), releasedAt: '2026-12-01T14:00:00Z', kind: ReleaseKind.MINOR, releaseNotes: '## Highlights', breakingChanges: [{ id: 'renamed-env', title: 'renamed-env changed' }] },
             ])
         })
 
         it('targets the running version when the feed has nothing newer', async () => {
             const ctx = await createTestContext(app!)
-            feed.entries = [entry({ tag: running, notes: [note({ id: 'already-running' })] })]
+            feed.entries = [entry({ tag: running, breakingChanges: [breakingChange({ id: 'already-running' })] })]
 
             const report = UpgradeReport.parse((await ctx.get('/v1/upgrades/report'))?.json())
 

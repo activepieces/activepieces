@@ -44,7 +44,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.refreshMessage()).toHaveText('Checked less than a minute ago');
   });
 
-  test('every note between the running and the target version appears under Breaking changes', async ({ page, upgradesReport }) => {
+  test('every breaking change between the running and the target version appears under Breaking changes', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: releaseFeedReport() });
     const upgradesPage = new UpgradesPage(page);
 
@@ -87,7 +87,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     expect(text).toContain(`Published image digest for 0.95.0: sha256:${'e'.repeat(64)}`);
     expect(text).toContain('Target: 0.97.0');
     expect(text).toMatch(/^Postgres: \d+/m);
-    expect(text).toContain('Notes to review: blocks-upgrade 1, flows-fail 1');
+    expect(text).toContain('Breaking changes to review: blocks-upgrade 1, flows-fail 1');
     expect(text).not.toMatch(/https?:\/\//);
   });
 

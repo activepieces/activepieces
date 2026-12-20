@@ -7,7 +7,7 @@ import {
   ReleaseFeedStatus,
   ReleaseKind,
   UpgradeInstallMethod,
-  UpgradeNoteStatus,
+  UpgradeItemStatus,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -20,38 +20,38 @@ import {
   upgradesUtils,
 } from '@/app/routes/platform/infra/upgrades/lib/upgrades-utils';
 
-describe('upgradesUtils.notesForReview', () => {
-  it('keeps notes for this edition, drops built-in check items and orders by impact, then release', () => {
+describe('upgradesUtils.breakingChangesForReview', () => {
+  it('keeps breaking changes for this edition, drops built-in check items and orders by impact, then release', () => {
     const report = buildReport({
       items: [
-        item({ noteId: 'removed', release: '0.95.0', impact: BreakingChangeImpact.FEATURE_REMOVED }),
-        item({ noteId: 'late-blocker', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
-        item({ noteId: 'early-blocker', release: '0.95.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
-        item({ noteId: 'no-impact', release: '0.95.0' }),
-        item({ noteId: 'ce-only', release: '0.95.0', affects: { editions: [BreakingChangeEdition.CE] } }),
-        item({ noteId: 'built-in/migrations/0.95.0', release: '0.95.0', impact: BreakingChangeImpact.FLOWS_MAY_FAIL }),
-        item({ noteId: 'built-in/statement-timeout', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+        item({ itemId: 'removed', release: '0.95.0', impact: BreakingChangeImpact.FEATURE_REMOVED }),
+        item({ itemId: 'late-blocker', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+        item({ itemId: 'early-blocker', release: '0.95.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
+        item({ itemId: 'no-impact', release: '0.95.0' }),
+        item({ itemId: 'ce-only', release: '0.95.0', affects: { editions: [BreakingChangeEdition.CE] } }),
+        item({ itemId: 'built-in/migrations/0.95.0', release: '0.95.0', impact: BreakingChangeImpact.FLOWS_MAY_FAIL }),
+        item({ itemId: 'built-in/statement-timeout', release: '0.96.0', impact: BreakingChangeImpact.BLOCKS_UPGRADE }),
       ],
     });
 
     expect(ids({ report })).toEqual(['early-blocker', 'late-blocker', 'removed', 'no-impact']);
   });
 
-  it('moves notes marked done or not applicable below the open ones', () => {
+  it('moves breaking changes marked done or not applicable below the open ones', () => {
     const report = buildReport({
       items: [
-        item({ noteId: 'done-blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, status: UpgradeNoteStatus.DONE }),
-        item({ noteId: 'open-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES }),
+        item({ itemId: 'done-blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, status: UpgradeItemStatus.DONE }),
+        item({ itemId: 'open-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES }),
       ],
     });
 
     expect(ids({ report })).toEqual(['open-behavior', 'done-blocker']);
   });
 
-  it('narrows by install method only when the note names methods and the method is detected', () => {
+  it('narrows by install method only when the breaking change names methods and the method is detected', () => {
     const helmOnly = { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.HELM] };
     const composeOnly = { editions: [BreakingChangeEdition.EE], installMethods: [BreakingChangeInstallMethod.COMPOSE] };
-    const items = [item({ noteId: 'helm', affects: helmOnly }), item({ noteId: 'compose', affects: composeOnly }), item({ noteId: 'every' })];
+    const items = [item({ itemId: 'helm', affects: helmOnly }), item({ itemId: 'compose', affects: composeOnly }), item({ itemId: 'every' })];
 
     expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.KUBERNETES }) })).toEqual(['every', 'helm']);
     expect(ids({ report: buildReport({ items, installMethod: UpgradeInstallMethod.COMPOSE }) })).toEqual(['compose', 'every']);
@@ -105,18 +105,18 @@ describe('upgradesUtils.isUpToDate and feedProblem', () => {
 });
 
 describe('upgradesUtils.supportText', () => {
-  it('lists versions, infra, feed, target and note counts, with no URL or secret', () => {
+  it('lists versions, infra, feed, target and breaking change counts, with no URL or secret', () => {
     const report = buildReport({
       target: '0.96.0',
       items: [
-        item({ noteId: 'a', impact: BreakingChangeImpact.FLOWS_FAIL }),
-        item({ noteId: 'b', impact: BreakingChangeImpact.FLOWS_FAIL, status: UpgradeNoteStatus.DONE }),
-        item({ noteId: 'c' }),
+        item({ itemId: 'a', impact: BreakingChangeImpact.FLOWS_FAIL }),
+        item({ itemId: 'b', impact: BreakingChangeImpact.FLOWS_FAIL, status: UpgradeItemStatus.DONE }),
+        item({ itemId: 'c' }),
       ],
     });
-    const notes = upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE });
+    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
 
-    const text = upgradesUtils.supportText({ report, notes, health: HEALTH, diagnostics: DIAGNOSTICS });
+    const text = upgradesUtils.supportText({ report, breakingChanges, health: HEALTH, diagnostics: DIAGNOSTICS });
 
     expect(text.split('\n')).toEqual([
       `Running version: ${RUNNING}`,
@@ -130,14 +130,14 @@ describe('upgradesUtils.supportText', () => {
       'pgvector: 0.8.0',
       'Release feed: ok, fetched 2026-12-08T09:00:00.000Z',
       'Target: 0.96.0',
-      'Notes to review: blocks-upgrade 0, flows-fail 2, flows-may-fail 0, behavior-changes 0, feature-removed 0, no impact set 1',
+      'Breaking changes to review: blocks-upgrade 0, flows-fail 2, flows-may-fail 0, behavior-changes 0, feature-removed 0, no impact set 1',
       'Marked done or not applicable: 1',
     ]);
     expect(text).not.toMatch(/https?:|s3\.internal|secret/i);
   });
 
   it('writes unknown for anything health or diagnostics could not answer', () => {
-    const text = upgradesUtils.supportText({ report: buildReport({ digest: null, installMethod: UpgradeInstallMethod.OTHER }), notes: [], health: null, diagnostics: null });
+    const text = upgradesUtils.supportText({ report: buildReport({ digest: null, installMethod: UpgradeInstallMethod.OTHER }), breakingChanges: [], health: null, diagnostics: null });
 
     expect(text).toContain(`Published image digest for ${RUNNING}: unknown`);
     expect(text).toContain('Install method: not detected');
@@ -147,7 +147,7 @@ describe('upgradesUtils.supportText', () => {
 });
 
 function ids({ report }: { report: UpgradeReport }): string[] {
-  return upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }).map((note) => note.noteId);
+  return upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }).map((breakingChange) => breakingChange.itemId);
 }
 
 function buildReport({
@@ -185,30 +185,30 @@ function buildReport({
 }
 
 function item({
-  noteId,
+  itemId,
   release = '0.96.0',
   impact,
   affects = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE] },
   status,
 }: {
-  noteId: string;
+  itemId: string;
   release?: string;
   impact?: BreakingChangeImpact;
   affects?: UpgradeReportItem['affects'];
-  status?: UpgradeNoteStatus;
+  status?: UpgradeItemStatus;
 }): UpgradeReportItem {
   return {
-    noteId,
+    itemId,
     release,
-    title: noteId,
+    title: itemId,
     ...(impact ? { impact } : {}),
     affects,
     status: UpgradeReportItemStatus.REVIEW,
     findings: [],
     ...(status
       ? {
-          noteStatus: {
-            noteId,
+          itemStatus: {
+            itemId,
             status,
             note: null,
             matchCountAtChange: 0,
@@ -221,7 +221,7 @@ function item({
 }
 
 function release({ tag, kind = ReleaseKind.MINOR }: { tag: string; kind?: ReleaseKind }): UpgradeReportRelease {
-  return { tag, kind, releasedAt: '2026-12-01T00:00:00.000Z', notes: [] };
+  return { tag, kind, releasedAt: '2026-12-01T00:00:00.000Z', breakingChanges: [] };
 }
 
 const RUNNING = '0.95.0';

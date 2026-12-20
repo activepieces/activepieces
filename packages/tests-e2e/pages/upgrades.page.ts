@@ -52,8 +52,8 @@ export class UpgradesPage extends BasePage {
     return this.page.getByTestId('upgrades-feed-banner');
   }
 
-  noNotes(): Locator {
-    return this.page.getByTestId('upgrades-no-notes');
+  noBreakingChanges(): Locator {
+    return this.page.getByTestId('upgrades-no-breaking-changes');
   }
 
   reviewRows(): Locator {

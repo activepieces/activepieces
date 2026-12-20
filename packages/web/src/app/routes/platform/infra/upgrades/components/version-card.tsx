@@ -30,7 +30,7 @@ import { CopyForSupportButton } from './copy-for-support-button';
 
 export function VersionCard({
   report,
-  notes,
+  breakingChanges,
   selectedTarget,
   onTargetChange,
 }: VersionCardProps) {
@@ -67,7 +67,7 @@ export function VersionCard({
       </div>
       <CardFooter
         report={report}
-        notes={notes}
+        breakingChanges={breakingChanges}
         selectedTarget={selectedTarget}
       />
     </section>
@@ -252,11 +252,11 @@ function TargetPicker({
 
 function CardFooter({
   report,
-  notes,
+  breakingChanges,
   selectedTarget,
 }: {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
+  breakingChanges: UpgradeReportItem[];
   selectedTarget: string | undefined;
 }) {
   const {
@@ -315,7 +315,7 @@ function CardFooter({
           )}
         </span>
       </div>
-      <CopyForSupportButton report={report} notes={notes} />
+      <CopyForSupportButton report={report} breakingChanges={breakingChanges} />
     </div>
   );
 }
@@ -350,7 +350,7 @@ const INSTALL_METHOD_LABEL: Record<
 
 type VersionCardProps = {
   report: UpgradeReport;
-  notes: UpgradeReportItem[];
+  breakingChanges: UpgradeReportItem[];
   selectedTarget: string | undefined;
   onTargetChange: (target: string) => void;
 };

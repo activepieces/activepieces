@@ -32,7 +32,7 @@ export default function UpgradesPage() {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
   const isEnterprise = edition === ApEdition.ENTERPRISE;
   const [target, setTarget] = useState<string | undefined>(undefined);
-  const [openNoteId, setOpenNoteId] = useState<string | null>(null);
+  const [openItemId, setOpenItemId] = useState<string | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
   const {
     data: report,
@@ -45,19 +45,19 @@ export default function UpgradesPage() {
     return <Navigate to="/platform/health" replace />;
   }
 
-  const notes = report
-    ? upgradesUtils.notesForReview({
+  const breakingChanges = report
+    ? upgradesUtils.breakingChangesForReview({
         report,
         edition: BreakingChangeEdition.EE,
       })
     : [];
 
-  const selectNote = (noteId: string) => {
+  const selectItem = (itemId: string) => {
     setNotesOpen(false);
-    setOpenNoteId(noteId);
+    setOpenItemId(itemId);
     requestAnimationFrame(() =>
       document
-        .getElementById(upgradesUtils.noteElementId({ noteId }))
+        .getElementById(upgradesUtils.itemElementId({ itemId }))
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
     );
   };
@@ -97,22 +97,22 @@ export default function UpgradesPage() {
           <FeedBanner report={report} />
           <VersionCard
             report={report}
-            notes={notes}
+            breakingChanges={breakingChanges}
             selectedTarget={target}
             onTargetChange={setTarget}
           />
           <ReviewList
             report={report}
-            notes={notes}
-            openNoteId={openNoteId}
-            onOpenNoteChange={setOpenNoteId}
+            breakingChanges={breakingChanges}
+            openItemId={openItemId}
+            onOpenItemChange={setOpenItemId}
           />
           <ReleaseNotesSheet
             report={report}
-            notes={notes}
+            breakingChanges={breakingChanges}
             open={notesOpen}
             onOpenChange={setNotesOpen}
-            onSelectNote={selectNote}
+            onSelectItem={selectItem}
           />
         </>
       )}

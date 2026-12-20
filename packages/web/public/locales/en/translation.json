@@ -4265,7 +4265,7 @@
   "The release feed signature does not verify, so this page shows the last copy that did.": "The release feed signature does not verify, so this page shows the last copy that did.",
   "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance",
-  "Could not save this note": "Could not save this note",
+  "Could not save this status": "Could not save this status",
   "Copy for support": "Copy for support",
   "No breaking changes between your version and {target}": "No breaking changes between your version and {target}",
   "Nothing to review until a newer release comes out.": "Nothing to review until a newer release comes out.",

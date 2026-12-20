@@ -106,7 +106,7 @@ function entry({ tag }: { tag: string }): ReleaseFeedEntry {
         releasedAt: '2026-11-24T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations: { blocking: 0, background: 0, breaking: [] },
-        notes: [],
+        breakingChanges: [],
         pieceMigrations: [],
         supportedUntil: null,
     }
