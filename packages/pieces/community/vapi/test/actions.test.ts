@@ -260,6 +260,31 @@ describe('upload_file', () => {
   });
 });
 
+describe('upload_file names', () => {
+  const sent = async (fileName: string | undefined) => {
+    vi.restoreAllMocks();
+    const spy = mockOk({ body: { id: 'f1' } });
+    await run({ action: uploadFile, propsValue: { file: { filename: 'kb.pdf', extension: 'pdf', data: Buffer.from('x') }, fileName } });
+    const body = spy.mock.calls[0][0].body;
+    return body instanceof FormData ? body.getBuffer().toString() : '';
+  };
+
+  it('appends the original extension to a name without a supported one', async () => {
+    expect(await sent('Q3 v1.2')).toContain('filename="Q3 v1.2.pdf"');
+    expect(await sent('report.')).toContain('filename="report.pdf"');
+  });
+
+  it('keeps a supported extension and types the file by the stored name', async () => {
+    const raw = await sent('notes.txt');
+    expect(raw).toContain('filename="notes.txt"');
+    expect(raw).toContain('Content-Type: text/plain');
+  });
+
+  it('ignores inherited object keys as extensions', async () => {
+    expect(await sent('a.constructor')).toContain('filename="a.constructor.pdf"');
+  });
+});
+
 describe('file bytes', () => {
   it('reads numeric-string bytes', () => {
     expect(vapiFlatten.fileSummary({ id: 'f', bytes: '20' }).bytes).toBe(20);

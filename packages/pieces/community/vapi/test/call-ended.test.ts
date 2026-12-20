@@ -181,13 +181,15 @@ describe('call_ended trigger', () => {
     expect(result.nextState.resumeFrom).toBe(reachedUntil);
   });
 
-  it('keeps at most 5000 ids, newest first, during a long catch-up', () => {
+  it('keeps at most 5000 ids, newest first, only while a catch-up is partial', () => {
     const calls = Array.from({ length: 6000 }, (_, i) => call({ id: `c${i}`, status: 'ended', endedAtMs: T0 + 1000 + i }));
     const state = { enabledAt: T0, lastPollAt: T0 + 60_000, emitted: [] };
     const result = selectNewCalls({ calls, state, pollStartedAt: T0 + 120_000, reachedUntil: T0 + 30_000 });
     expect(result.emit).toHaveLength(6000);
     expect(result.nextState.emitted).toHaveLength(5000);
     expect(result.nextState.emitted[0].id).toBe('c5999');
+    const done = selectNewCalls({ calls, state, pollStartedAt: T0 + 120_000 });
+    expect(done.nextState.emitted).toHaveLength(6000);
   });
 
   it('moves the scan cursor forward on every budget stop, even inside a busy lookback', () => {

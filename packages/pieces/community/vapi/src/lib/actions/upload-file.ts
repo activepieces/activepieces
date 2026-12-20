@@ -20,13 +20,14 @@ const MIME_TYPES: Record<string, string> = {
   tsv: 'text/tab-separated-values',
 };
 
-function hasExtension({ name, extension }: { name: string; extension: string }): boolean {
-  return name.toLowerCase().endsWith(`.${extension.replace(/^\./, '').toLowerCase()}`);
+function hasKnownExtension(name: string): boolean {
+  const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
+  return ext !== undefined && ext !== '' && Object.hasOwn(MIME_TYPES, ext);
 }
 
 function mimeTypeFor({ filename, extension }: { filename: string; extension?: string }): string {
   const fromName = filename.includes('.') ? filename.split('.').pop() : undefined;
-  const candidates = [extension, fromName].map((value) => value?.trim().replace(/^\./, '').toLowerCase());
+  const candidates = [fromName, extension].map((value) => value?.trim().replace(/^\./, '').toLowerCase());
   for (const candidate of candidates) {
     if (candidate && Object.hasOwn(MIME_TYPES, candidate)) {
       return MIME_TYPES[candidate];
@@ -72,7 +73,7 @@ export const uploadFile = createAction({
     const originalExtension = file.extension ?? (file.filename.includes('.') ? file.filename.split('.').pop() : undefined);
     const filename =
       customName && customName !== ''
-        ? !originalExtension || hasExtension({ name: customName, extension: originalExtension })
+        ? !originalExtension || hasKnownExtension(customName)
           ? customName
           : `${customName}.${originalExtension.replace(/^\./, '')}`
         : file.filename;
