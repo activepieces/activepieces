@@ -98,4 +98,13 @@ describe('vapiUtils', () => {
     expect(() => vapiUtils.clampLimit({ value: 0, defaultValue: 20, max: 100 })).toThrow();
     expect(() => vapiUtils.clampLimit({ value: 2.5, defaultValue: 20, max: 100 })).toThrow();
   });
+  it('warns that a write may have been applied when Vapi answers 5xx, but not on a read', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 503, responseBody: { message: 'unavailable' } }));
+    await expect(
+      vapiApi.request({ apiKey: 'k', method: HttpMethod.POST, path: '/call', operation: 'create call', body: {} })
+    ).rejects.toThrow('may still have been applied');
+    const read = vapiApi.request({ apiKey: 'k', method: HttpMethod.GET, path: '/call', operation: 'list calls' });
+    await expect(read).rejects.toThrow('(503): unavailable');
+    await expect(read).rejects.not.toThrow('may still have been applied');
+  });
 });

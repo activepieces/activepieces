@@ -1,6 +1,7 @@
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 
 const VAPI_BASE_URL = 'https://api.vapi.ai';
+const MAYBE_APPLIED = ' The change may still have been applied; check Vapi before retrying.';
 const WRITE_METHODS: HttpMethod[] = [HttpMethod.POST, HttpMethod.PATCH, HttpMethod.PUT, HttpMethod.DELETE];
 
 function extractVendorMessage(body: unknown): string | undefined {
@@ -92,15 +93,14 @@ async function request<T>({
     if (error instanceof HttpError) {
       const status = error.response.status;
       const vendorMessage = extractVendorMessage(error.response.body) ?? 'no error message returned';
+      const maybeApplied = WRITE_METHODS.includes(method) && status >= 500 ? MAYBE_APPLIED : '';
       throw new VapiApiError({
-        message: `Vapi ${operation} failed (${status}): ${vendorMessage}`,
+        message: `Vapi ${operation} failed (${status}): ${vendorMessage}${maybeApplied}`,
         status,
         responseBody: error.response.body,
       });
     }
-    const suffix = WRITE_METHODS.includes(method)
-      ? ' The change may still have been applied; check Vapi before retrying.'
-      : '';
+    const suffix = WRITE_METHODS.includes(method) ? MAYBE_APPLIED : '';
     throw new VapiApiError({
       message: `Vapi ${operation} failed: ${describeTransportError(error)}.${suffix}`,
       status: 0,
