@@ -20,6 +20,10 @@ const callFields: OutputSchemaField[] = [
   { key: 'startedAt', label: 'Started At', format: 'datetime' },
   { key: 'endedAt', label: 'Ended At', format: 'datetime' },
   { key: 'cost', label: 'Cost (USD)', format: 'number' },
+  { key: 'transcript', label: 'Transcript (top level)' },
+  { key: 'summary', label: 'Summary (top level)' },
+  { key: 'messages', label: 'Messages', listItems: [{ key: 'role', label: 'Role' }, { key: 'message', label: 'Message' }] },
+  { key: 'assistantOverrides', label: 'Assistant Overrides' },
   {
     key: 'artifact',
     label: 'Artifact',
@@ -55,6 +59,16 @@ const assistantFields: OutputSchemaField[] = [
       { key: 'provider', label: 'Model Provider' },
       { key: 'model', label: 'Model Name' },
       { key: 'temperature', label: 'Temperature', format: 'number' },
+      { key: 'messages', label: 'Model Messages', listItems: [{ key: 'role', label: 'Role' }, { key: 'content', label: 'Content' }] },
+    ],
+  },
+  {
+    key: 'transcriber',
+    label: 'Transcriber',
+    children: [
+      { key: 'provider', label: 'Transcriber Provider' },
+      { key: 'model', label: 'Transcriber Model' },
+      { key: 'language', label: 'Language' },
     ],
   },
   {
@@ -97,6 +111,7 @@ const toolFields: OutputSchemaField[] = [
     children: [
       { key: 'name', label: 'Function Name' },
       { key: 'description', label: 'Function Description' },
+      { key: 'parameters', label: 'Function Parameters' },
     ],
   },
   {
@@ -127,6 +142,8 @@ const fileFields: OutputSchemaField[] = [
   { key: 'name', label: 'Name' },
   { key: 'originalName', label: 'Original Name' },
   { key: 'mimetype', label: 'MIME Type' },
+  { key: 'object', label: 'Object Type' },
+  { key: 'purpose', label: 'Purpose' },
   { key: 'bytes', label: 'Size', format: 'filesize' },
   { key: 'status', label: 'Status', description: 'processing, done or failed.' },
   { key: 'url', label: 'URL', format: 'url' },
