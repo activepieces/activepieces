@@ -22,7 +22,24 @@ const callFields: OutputSchemaField[] = [
   { key: 'cost', label: 'Cost (USD)', format: 'number' },
   { key: 'transcript', label: 'Transcript (top level)' },
   { key: 'summary', label: 'Summary (top level)' },
-  { key: 'messages', label: 'Messages', listItems: [{ key: 'role', label: 'Role' }, { key: 'message', label: 'Message' }] },
+  {
+    key: 'messages',
+    label: 'Messages',
+    listItems: [
+      { key: 'role', label: 'Role' },
+      { key: 'message', label: 'Message' },
+      { key: 'assistantId', label: 'Assistant ID' },
+      { key: 'assistantName', label: 'Assistant Name' },
+      { key: 'confidence', label: 'Confidence' },
+      { key: 'confidenceSource', label: 'Confidence Source' },
+      { key: 'duration', label: 'Duration' },
+      { key: 'endTime', label: 'End Time' },
+      { key: 'metadata', label: 'Metadata' },
+      { key: 'secondsFromStart', label: 'Seconds From Start' },
+      { key: 'source', label: 'Source' },
+      { key: 'time', label: 'Time' },
+    ],
+  },
   { key: 'assistantOverrides', label: 'Assistant Overrides' },
   {
     key: 'artifact',
@@ -31,6 +48,17 @@ const callFields: OutputSchemaField[] = [
       { key: 'transcript', label: 'Transcript' },
       { key: 'recordingUrl', label: 'Recording URL', format: 'url' },
       { key: 'stereoRecordingUrl', label: 'Stereo Recording URL', format: 'url' },
+    { key: 'assistantActivations', label: 'Assistant Activations' },
+    { key: 'logUrl', label: 'Log URL', format: 'url' },
+    { key: 'messages', label: 'Messages' },
+    { key: 'messagesOpenAIFormatted', label: 'Messages Open AIFormatted' },
+    { key: 'nodes', label: 'Nodes' },
+    { key: 'performanceMetrics', label: 'Performance Metrics' },
+    { key: 'recording', label: 'Recording' },
+    { key: 'scorecards', label: 'Scorecards' },
+    { key: 'transfers', label: 'Transfers' },
+    { key: 'variableValues', label: 'Variable Values' },
+    { key: 'variables', label: 'Variables' },
     ],
   },
   {
@@ -44,6 +72,36 @@ const callFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'assistant', label: 'Assistant' },
+  { key: 'assistantOverride', label: 'Assistant Override' },
+  { key: 'assistantVersion', label: 'Assistant Version' },
+  { key: 'assistants', label: 'Assistants' },
+  { key: 'costBreakdown', label: 'Cost Breakdown' },
+  { key: 'costs', label: 'Costs' },
+  { key: 'destination', label: 'Destination' },
+  { key: 'ended_message', label: 'Ended message' },
+  { key: 'forwardedPhoneNumber', label: 'Forwarded Phone Number' },
+  { key: 'maxDurationSeconds', label: 'Max Duration Seconds' },
+  { key: 'metadata', label: 'Metadata' },
+  { key: 'monitor', label: 'Monitor' },
+  { key: 'phoneCallProvider', label: 'Phone Call Provider' },
+  { key: 'phoneCallProviderBypassEnabled', label: 'Phone Call Provider Bypass Enabled' },
+  { key: 'phoneCallProviderDetails', label: 'Phone Call Provider Details' },
+  { key: 'phoneCallProviderId', label: 'Phone Call Provider ID' },
+  { key: 'phoneCallTransport', label: 'Phone Call Transport' },
+  { key: 'phoneNumber', label: 'Phone Number' },
+  { key: 'recordingUrl', label: 'Recording URL', format: 'url' },
+  { key: 'schedulePlan', label: 'Schedule Plan' },
+  { key: 'squad', label: 'Squad' },
+  { key: 'squad_overrides', label: 'Squad overrides' },
+  { key: 'stereoRecordingUrl', label: 'Stereo Recording URL', format: 'url' },
+  { key: 'transport', label: 'Transport' },
+  { key: 'twilioCallSid', label: 'Twilio Call SID' },
+  { key: 'twilioCallStatus', label: 'Twilio Call Status' },
+  { key: 'webCallSipUri', label: 'Web Call SIP Uri' },
+  { key: 'workflow', label: 'Workflow' },
+  { key: 'workflowId', label: 'Workflow ID' },
+  { key: 'workflowOverrides', label: 'Workflow Overrides' },
 ];
 
 const assistantFields: OutputSchemaField[] = [
@@ -69,6 +127,7 @@ const assistantFields: OutputSchemaField[] = [
       { key: 'provider', label: 'Transcriber Provider' },
       { key: 'model', label: 'Transcriber Model' },
       { key: 'language', label: 'Language' },
+      { key: 'languages', label: 'Languages' },
     ],
   },
   {
@@ -77,6 +136,7 @@ const assistantFields: OutputSchemaField[] = [
     children: [
       { key: 'provider', label: 'Voice Provider' },
       { key: 'voiceId', label: 'Voice ID' },
+      { key: 'version', label: 'Voice Version' },
     ],
   },
   {
@@ -87,6 +147,17 @@ const assistantFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'analysisPlan', label: 'Analysis Plan' },
+  { key: 'backgroundDenoisingEnabled', label: 'Background Denoising Enabled' },
+  { key: 'clientMessages', label: 'Client Messages' },
+  { key: 'endCallPhrases', label: 'End Call Phrases' },
+  { key: 'fallbackWarnings', label: 'Fallback Warnings' },
+  { key: 'hipaaEnabled', label: 'HIPAA Enabled' },
+  { key: 'latestVersion', label: 'Latest Version' },
+  { key: 'metadata', label: 'Metadata' },
+  { key: 'serverMessages', label: 'Server Messages' },
+  { key: 'startSpeakingPlan', label: 'Start Speaking Plan' },
+  { key: 'voicemailMessage', label: 'Voicemail Message' },
 ];
 
 const phoneNumberFields: OutputSchemaField[] = [
@@ -100,6 +171,7 @@ const phoneNumberFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'providerResourceId', label: 'Provider Resource ID' },
 ];
 
 const toolFields: OutputSchemaField[] = [
@@ -122,6 +194,7 @@ const toolFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'latestVersion', label: 'Latest Version' },
 ];
 
 const squadFields: OutputSchemaField[] = [
@@ -135,6 +208,7 @@ const squadFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'latestVersion', label: 'Latest Version' },
 ];
 
 const fileFields: OutputSchemaField[] = [
@@ -150,6 +224,9 @@ const fileFields: OutputSchemaField[] = [
   { key: 'orgId', label: 'Organization ID' },
   { key: 'createdAt', label: 'Created At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
+  { key: 'bucket', label: 'Bucket' },
+  { key: 'metadata', label: 'Metadata' },
+  { key: 'path', label: 'Path' },
 ];
 
 const placedCallFields: OutputSchemaField[] = [
