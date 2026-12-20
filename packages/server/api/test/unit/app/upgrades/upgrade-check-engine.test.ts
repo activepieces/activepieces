@@ -39,7 +39,7 @@ function envCheck({ schemaVersion }: { schemaVersion?: number }): Record<string,
 }
 
 function evaluate({ check }: { check: unknown }) {
-    return upgradeCheckEngine(log).evaluate({ platformId: 'platform-id', note: { id: 'note-id', release: RELEASE, check } })
+    return upgradeCheckEngine(log).evaluate({ platformId: 'platform-id', breakingChange: { id: 'note-id', release: RELEASE, check } })
 }
 
 const TEST_ENV = 'AP_UPGRADE_CHECK_ENGINE_UNIT_FLAG'

@@ -108,7 +108,7 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.path()).not.toContainText('You run the newest release');
   });
 
-  test('a note whose check matches moves to Before you upgrade', async ({ page, upgradesReport }) => {
+  test('a breaking change whose check matches moves to Before you upgrade', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: checkedReport() });
     const upgradesPage = new UpgradesPage(page);
 
@@ -145,14 +145,14 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
     await expect(upgradesPage.migrationsRow().getByTestId('upgrades-going-back')).toContainText('Restore the database backup you took before upgrading');
   });
 
-  test('database changes can be marked done like a note, and stay marked through a re-check', async ({ page, upgradesReport }) => {
+  test('database changes can be marked done like a breaking change, and stay marked through a re-check', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: checkedReport(), refreshed: checkedReport() });
     const upgradesPage = new UpgradesPage(page);
     await upgradesPage.open();
     const migrations = upgradesPage.migrationsRow();
     await upgradesPage.expandRow(migrations, 'Database changes');
 
-    const marked = page.waitForResponse((response) => response.request().method() === 'POST' && decodeURIComponent(new URL(response.url()).pathname).endsWith('/v1/upgrades/notes/built-in/migrations/target/0.97.0/status'));
+    const marked = page.waitForResponse((response) => response.request().method() === 'POST' && decodeURIComponent(new URL(response.url()).pathname).endsWith('/v1/upgrades/items/built-in/migrations/target/0.97.0/status'));
     await migrations.getByRole('button', { name: 'Mark as done' }).click();
     expect((await marked).status()).toBe(200);
 
@@ -178,11 +178,11 @@ test.describe('Upgrades', { tag: ['@feature:upgrades', '@surface'] }, () => {
 
     await expect(future).toContainText('This check needs 0.97.0 or later to run here.');
     await expect(future.getByRole('button', { name: 'Not applicable' })).toBeVisible();
-    await expect(upgradesPage.needsReview().getByTestId('upgrades-report-row').filter({ hasText: 'E2E note without a check' })).toBeVisible();
+    await expect(upgradesPage.needsReview().getByTestId('upgrades-report-row').filter({ hasText: 'E2E breaking change without a check' })).toBeVisible();
     await expect(upgradesPage.beforeYouUpgrade()).not.toContainText('E2E check from a newer release');
   });
 
-  test('a note whose check matches nothing goes to the collapsed not-found section', async ({ page, upgradesReport }) => {
+  test('a breaking change whose check matches nothing goes to the collapsed not-found section', async ({ page, upgradesReport }) => {
     await upgradesReport.answer({ report: checkedReport() });
     const upgradesPage = new UpgradesPage(page);
     await upgradesPage.open();

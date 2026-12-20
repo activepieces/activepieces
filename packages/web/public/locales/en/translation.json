@@ -4302,7 +4302,7 @@
   "Could not check here": "Could not check here",
   "Flow {flow}": "Flow {flow}",
   "Connection {connection}": "Connection {connection}",
-  "Parts of this instance could not run this check, so review this note yourself.": "Parts of this instance could not run this check, so review this note yourself.",
+  "Parts of this instance could not run this check, so review this breaking change yourself.": "Parts of this instance could not run this check, so review this breaking change yourself.",
   "Marked as done.": "Marked as done.",
   "Marked as not applicable.": "Marked as not applicable.",
   "Mark as done": "Mark as done",

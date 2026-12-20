@@ -181,27 +181,27 @@ describe('upgradesUtils database changes', () => {
     expect(upgradesUtils.isOpenAction({ row })).toBe(false);
   });
 
-  it('treats marked database changes and a marked statement_timeout check like marked notes: handled, never an action, ranked with the handled rows', () => {
-    const done = { noteId: 'built-in/migrations/target/0.97.0', status: UpgradeNoteStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' };
+  it('treats marked database changes and a marked statement_timeout check like marked breaking changes: handled, never an action, ranked with the handled rows', () => {
+    const done = { itemId: 'built-in/migrations/target/0.97.0', status: UpgradeItemStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' };
     const report = buildReport({
       target: '0.97.0',
       items: [
-        item({ noteId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-        { ...migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), noteStatus: done },
-        { ...migrations({ release: '0.97.0', breaking: [] }), noteStatus: done },
+        item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        { ...migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), itemStatus: done },
+        { ...migrations({ release: '0.97.0', breaking: [] }), itemStatus: done },
         {
-          ...item({ noteId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
-          noteStatus: { ...done, noteId: 'built-in/statement-timeout', status: UpgradeNoteStatus.NOT_APPLICABLE },
+          ...item({ itemId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+          itemStatus: { ...done, itemId: 'built-in/statement-timeout', status: UpgradeItemStatus.NOT_APPLICABLE },
         },
       ],
     });
 
-    const before = upgradesUtils.reportSections({ report, notes: upgradesUtils.notesForReview({ report, edition: BreakingChangeEdition.EE }) }).before;
+    const before = upgradesUtils.reportSections({ report, breakingChanges: upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }) }).before;
 
-    expect(before.map((row) => [row.kind, upgradesUtils.rowNoteStatus({ row })?.status])).toEqual([
-      [BeforeRowKind.NOTE, undefined],
-      [BeforeRowKind.STATEMENT_TIMEOUT, UpgradeNoteStatus.NOT_APPLICABLE],
-      [BeforeRowKind.MIGRATIONS, UpgradeNoteStatus.DONE],
+    expect(before.map((row) => [row.kind, upgradesUtils.rowItemStatus({ row })?.status])).toEqual([
+      [BeforeRowKind.BREAKING_CHANGE, undefined],
+      [BeforeRowKind.STATEMENT_TIMEOUT, UpgradeItemStatus.NOT_APPLICABLE],
+      [BeforeRowKind.MIGRATIONS, UpgradeItemStatus.DONE],
     ]);
     expect(before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
   });

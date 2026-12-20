@@ -4,8 +4,8 @@ import {
   MarkdownVariant,
   UpgradeFinding,
   UpgradeFindingLevel,
-  UpgradeNoteStatus,
-  UpgradeNoteStatusRecord,
+  UpgradeItemStatus,
+  UpgradeItemStatusRecord,
   UpgradeReportItem,
 } from '@activepieces/shared';
 import { t } from 'i18next';
@@ -104,21 +104,21 @@ export function ReportRow({
 
 export function rowLook({
   impact,
-  noteStatus,
+  itemStatus,
   passed = false,
   backupSuggested = false,
 }: {
   impact: BreakingChangeImpact | undefined;
-  noteStatus?: UpgradeNoteStatus;
+  itemStatus?: UpgradeItemStatus;
   passed?: boolean;
   backupSuggested?: boolean;
 }): RowLook {
-  if (!isNil(noteStatus)) {
-    const label = NOTE_STATUS_LABEL[noteStatus]();
+  if (!isNil(itemStatus)) {
+    const label = ITEM_STATUS_LABEL[itemStatus]();
     return {
       tone: RowTone.DONE,
       label,
-      pill: <StatusBadge status={noteStatus} text={label} />,
+      pill: <StatusBadge status={itemStatus} text={label} />,
     };
   }
   if (passed) {
@@ -339,7 +339,7 @@ export function WhatToDo({ steps }: { steps: string }) {
       title={t('What you need to do')}
       action={
         <CopyButton
-          {...adminControl(AdminControl.UPGRADES_NOTE_STEPS_COPY)}
+          {...adminControl(AdminControl.UPGRADES_ITEM_STEPS_COPY)}
           value={steps}
           variant="ghost"
           size="icon-xs"
@@ -357,26 +357,26 @@ export function WhatToDo({ steps }: { steps: string }) {
   );
 }
 
-export function NoteActions({
-  noteId,
-  noteStatus,
+export function ItemActions({
+  itemId,
+  itemStatus,
 }: {
-  noteId: string;
-  noteStatus: UpgradeNoteStatusRecord | undefined;
+  itemId: string;
+  itemStatus: UpgradeItemStatusRecord | undefined;
 }) {
-  const { mutate: setStatus, isPending } = upgradesMutations.useSetNoteStatus();
-  if (noteStatus) {
+  const { mutate: setStatus, isPending } = upgradesMutations.useSetItemStatus();
+  if (itemStatus) {
     return (
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-gray-11">
-          {NOTE_STATUS_MARKED[noteStatus.status]()}
+          {ITEM_STATUS_MARKED[itemStatus.status]()}
         </span>
         <Button
-          {...adminControl(AdminControl.UPGRADES_NOTE_REOPEN_RUN)}
+          {...adminControl(AdminControl.UPGRADES_ITEM_REOPEN_RUN)}
           variant="ghost"
           size="sm"
           disabled={isPending}
-          onClick={() => setStatus({ noteId, status: null })}
+          onClick={() => setStatus({ itemId, status: null })}
         >
           {t('Reopen')}
         </Button>
@@ -385,14 +385,14 @@ export function NoteActions({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {NOTE_ACTIONS.map(({ status, control, variant, label }) => (
+      {ITEM_ACTIONS.map(({ status, control, variant, label }) => (
         <Button
           key={status}
           {...adminControl(control)}
           variant={variant}
           size="sm"
           disabled={isPending}
-          onClick={() => setStatus({ noteId, status })}
+          onClick={() => setStatus({ itemId, status })}
         >
           {label()}
         </Button>
@@ -401,37 +401,44 @@ export function NoteActions({
   );
 }
 
-export function NoteRow({
-  note,
+export function BreakingChangeRow({
+  breakingChange,
   open,
   onOpenChange,
   reason,
   checkedClean = false,
-}: NoteRowProps) {
+}: BreakingChangeRowProps) {
   const summary = summaryText({
-    summary: upgradesUtils.subjectSummary({ findings: note.findings }),
+    summary: upgradesUtils.subjectSummary({
+      findings: breakingChange.findings,
+    }),
   });
   const look = rowLook({
-    impact: note.impact,
-    noteStatus: note.noteStatus?.status,
+    impact: breakingChange.impact,
+    itemStatus: breakingChange.itemStatus?.status,
   });
   return (
     <ReportRow
-      id={upgradesUtils.noteElementId({ noteId: note.noteId })}
-      title={note.title}
-      version={note.release}
+      id={upgradesUtils.itemElementId({ itemId: breakingChange.itemId })}
+      title={breakingChange.title}
+      version={breakingChange.release}
       summary={summary}
       look={checkedClean ? { ...look, tone: RowTone.CLEAR } : look}
       open={open}
       onOpenChange={onOpenChange}
     >
       {reason && <p className="max-w-[72ch] text-sm text-gray-11">{reason}</p>}
-      <SubjectList findings={note.findings} />
+      <SubjectList findings={breakingChange.findings} />
       <WhatToDo
-        steps={upgradesUtils.whatYouNeedToDo({ body: note.body ?? '' })}
+        steps={upgradesUtils.whatYouNeedToDo({
+          body: breakingChange.body ?? '',
+        })}
       />
       {!checkedClean && (
-        <NoteActions noteId={note.noteId} noteStatus={note.noteStatus} />
+        <ItemActions
+          itemId={breakingChange.itemId}
+          itemStatus={breakingChange.itemStatus}
+        />
       )}
     </ReportRow>
   );
@@ -456,26 +463,26 @@ const ROW_ICON: Record<RowTone, { icon: LucideIcon; iconClassName: string }> = {
   [RowTone.CLEAR]: { icon: CircleCheck, iconClassName: 'text-gray-11' },
 };
 
-const NOTE_STATUS_LABEL: Record<UpgradeNoteStatus, () => string> = {
-  [UpgradeNoteStatus.DONE]: () => t('Done'),
-  [UpgradeNoteStatus.NOT_APPLICABLE]: () => t('Not applicable'),
+const ITEM_STATUS_LABEL: Record<UpgradeItemStatus, () => string> = {
+  [UpgradeItemStatus.DONE]: () => t('Done'),
+  [UpgradeItemStatus.NOT_APPLICABLE]: () => t('Not applicable'),
 };
 
-const NOTE_STATUS_MARKED: Record<UpgradeNoteStatus, () => string> = {
-  [UpgradeNoteStatus.DONE]: () => t('Marked as done.'),
-  [UpgradeNoteStatus.NOT_APPLICABLE]: () => t('Marked as not applicable.'),
+const ITEM_STATUS_MARKED: Record<UpgradeItemStatus, () => string> = {
+  [UpgradeItemStatus.DONE]: () => t('Marked as done.'),
+  [UpgradeItemStatus.NOT_APPLICABLE]: () => t('Marked as not applicable.'),
 };
 
-const NOTE_ACTIONS = [
+const ITEM_ACTIONS = [
   {
-    status: UpgradeNoteStatus.DONE,
-    control: AdminControl.UPGRADES_NOTE_DONE_RUN,
+    status: UpgradeItemStatus.DONE,
+    control: AdminControl.UPGRADES_ITEM_DONE_RUN,
     variant: 'outline',
     label: () => t('Mark as done'),
   },
   {
-    status: UpgradeNoteStatus.NOT_APPLICABLE,
-    control: AdminControl.UPGRADES_NOTE_NOT_APPLICABLE_RUN,
+    status: UpgradeItemStatus.NOT_APPLICABLE,
+    control: AdminControl.UPGRADES_ITEM_NOT_APPLICABLE_RUN,
     variant: 'ghost',
     label: () => t('Not applicable'),
   },
@@ -543,8 +550,8 @@ type RowSectionProps = {
   children: ReactNode;
 };
 
-type NoteRowProps = {
-  note: UpgradeReportItem;
+type BreakingChangeRowProps = {
+  breakingChange: UpgradeReportItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reason?: string;

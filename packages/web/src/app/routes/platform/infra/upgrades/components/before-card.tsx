@@ -1,7 +1,7 @@
 import {
   BuiltInUpgradeCheckId,
   isNil,
-  upgradeBuiltInNoteId,
+  upgradeBuiltInItemId,
   UpgradeReport,
   UpgradeReportItem,
   UpgradeReportItemStatus,
@@ -34,8 +34,8 @@ import {
 } from '../lib/upgrades-utils';
 
 import {
-  NoteActions,
-  NoteRow,
+  BreakingChangeRow,
+  ItemActions,
   ReportRow,
   rowLook,
   SubjectList,
@@ -104,11 +104,11 @@ export function BeforeCard({
             const onOpenChange = (next: boolean) =>
               onOpenRowChange(next ? id : null);
             switch (row.kind) {
-              case BeforeRowKind.NOTE:
+              case BeforeRowKind.BREAKING_CHANGE:
                 return (
-                  <NoteRow
+                  <BreakingChangeRow
                     key={id}
-                    note={row.item}
+                    breakingChange={row.item}
                     open={open}
                     onOpenChange={onOpenChange}
                   />
@@ -211,7 +211,7 @@ function MigrationsRow({
   );
   const back = upgradesUtils.goingBack({ migrations: withCounts });
   const backup = upgradesUtils.backupSuggested({ items });
-  const noteStatus = upgradesUtils.rowNoteStatus({
+  const itemStatus = upgradesUtils.rowItemStatus({
     row: { kind: BeforeRowKind.MIGRATIONS, items },
   });
   return (
@@ -233,7 +233,7 @@ function MigrationsRow({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.MIGRATIONS, items },
         }),
-        noteStatus: noteStatus?.status,
+        itemStatus: itemStatus?.status,
         backupSuggested: backup,
       })}
       open={open}
@@ -251,7 +251,7 @@ function MigrationsRow({
             </TableHeader>
             <TableBody>
               {withCounts.map((item) => (
-                <TableRow key={item.noteId}>
+                <TableRow key={item.itemId}>
                   <TableCell className="whitespace-nowrap">
                     {item.release}
                   </TableCell>
@@ -289,9 +289,9 @@ function MigrationsRow({
           {goingBackText({ kind: back.kind, running: report.runningTag })}
         </span>
       </p>
-      <NoteActions
-        noteId={upgradeBuiltInNoteId.databaseChanges({ target: report.target })}
-        noteStatus={noteStatus}
+      <ItemActions
+        itemId={upgradeBuiltInItemId.databaseChanges({ target: report.target })}
+        itemStatus={itemStatus}
       />
     </ReportRow>
   );
@@ -318,7 +318,7 @@ function StatementTimeoutRow({
         impact: upgradesUtils.beforeRowImpact({
           row: { kind: BeforeRowKind.STATEMENT_TIMEOUT, item },
         }),
-        noteStatus: item.noteStatus?.status,
+        itemStatus: item.itemStatus?.status,
         passed,
       })}
       open={open}
@@ -345,7 +345,7 @@ function StatementTimeoutRow({
         </>
       )}
       {!passed && (
-        <NoteActions noteId={item.noteId} noteStatus={item.noteStatus} />
+        <ItemActions itemId={item.itemId} itemStatus={item.itemStatus} />
       )}
     </ReportRow>
   );
@@ -391,9 +391,9 @@ function recheckMessage({
 
 export function rowId({ row }: { row: BeforeRow }): string {
   switch (row.kind) {
-    case BeforeRowKind.NOTE:
+    case BeforeRowKind.BREAKING_CHANGE:
     case BeforeRowKind.STATEMENT_TIMEOUT:
-      return row.item.noteId;
+      return row.item.itemId;
     case BeforeRowKind.MIGRATIONS:
       return BuiltInUpgradeCheckId.MIGRATIONS;
   }
