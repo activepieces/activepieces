@@ -45,10 +45,12 @@ export const useAuthorization = (projectId?: string) => {
 export const useProjectsAuthorization = (projectIds: string[]) => {
   const { data: edition } = flagsHooks.useFlag(ApFlagId.EDITION);
   const { platform } = platformHooks.useCurrentPlatform();
+  const isPrivileged = useIsPlatformPrivileged();
   const rolesApply =
     !isNil(edition) &&
     edition !== ApEdition.COMMUNITY &&
-    platform.plan.projectRolesEnabled;
+    platform.plan.projectRolesEnabled &&
+    !isPrivileged;
   const roles = useQueries({
     queries: projectIds.map((projectId) => ({
       queryKey: ['project-role', projectId],
