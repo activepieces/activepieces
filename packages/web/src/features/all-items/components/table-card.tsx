@@ -1,5 +1,6 @@
 import { t } from 'i18next';
 import { Table2 } from 'lucide-react';
+import { ReactNode } from 'react';
 
 import { formatUtils } from '@/lib/format-utils';
 
@@ -11,9 +12,11 @@ import { ItemCard, ProjectChip } from './item-card';
 export function TableCard({
   item,
   onOpen,
+  menu,
 }: {
   item: TableItem;
   onOpen: () => void;
+  menu?: ReactNode;
 }) {
   const { table, project } = item;
   const fieldNames = table.fieldNames ?? [];
@@ -25,6 +28,7 @@ export function TableCard({
       label={t('Open {name}', { name: table.name })}
       testId="all-items-card"
       onOpen={onOpen}
+      menu={menu}
     >
       <div className="flex items-center gap-3.5">
         <span
@@ -36,7 +40,7 @@ export function TableCard({
         >
           <Table2 className="size-5" />
         </span>
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1 pe-7">
           <span className="line-clamp-1 text-base font-semibold leading-5">
             {table.name}
           </span>

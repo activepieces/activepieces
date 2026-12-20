@@ -168,6 +168,16 @@ export class AllItemsPage extends BasePage {
 
   async renameItem({ from, to }: { from: string; to: string }): Promise<void> {
     await this.openRowMenu(from);
+    await this.submitRename(to);
+  }
+
+  async renameCard({ from, to }: { from: string; to: string }): Promise<void> {
+    await this.card(from).hover();
+    await this.page.getByTestId('all-items-card-shell').filter({ has: this.card(from) }).getByRole('button', { name: 'Actions', exact: true }).click();
+    await this.submitRename(to);
+  }
+
+  private async submitRename(to: string): Promise<void> {
     await this.page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
     const dialog = this.page.getByRole('dialog', { name: 'Rename', exact: true });
     await dialog.getByRole('textbox').fill(to);

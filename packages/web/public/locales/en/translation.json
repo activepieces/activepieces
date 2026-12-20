@@ -1,4 +1,9 @@
 {
+  "Could not save your favorites in this browser.": "Could not save your favorites in this browser.",
+  "Deleted": "Deleted",
+  "New table": "New table",
+  "Failed to create table": "Failed to create table",
+  "New workflow": "New workflow",
   "Open {name}": "Open {name}",
   "{rows} rows · {fields} fields": "{rows} rows · {fields} fields",
   "No fields yet": "No fields yet",
