@@ -83,7 +83,7 @@ describe('kindOf', () => {
 })
 
 describe('buildEntry', () => {
-    it('takes notes from the entry files whose release is the tag, in the docs order', () => {
+    it('takes breaking changes from the entry files whose release is the tag, in the docs order', () => {
         const entry = releaseFeed.buildEntry({
             tag: '0.94.0',
             releasedAt: '2026-11-24T14:00:00Z',
@@ -96,8 +96,8 @@ describe('buildEntry', () => {
                 entryFile({ id: 'unreleased', impact: 'flows-fail' }),
             ],
         })
-        expect(entry.notes.map((note) => note.id)).toEqual(['blocker', 'behavior'])
-        expect(entry.notes[0]).toEqual({
+        expect(entry.breakingChanges.map((breakingChange) => breakingChange.id)).toEqual(['blocker', 'behavior'])
+        expect(entry.breakingChanges[0]).toEqual({
             id: 'blocker',
             title: 'blocker changed',
             impact: 'blocks-upgrade',
@@ -116,14 +116,14 @@ describe('buildEntry', () => {
         expect(entry.avoid).toBeUndefined()
     })
 
-    it('keeps a note without installMethods, which means every install method', () => {
+    it('keeps a breaking change without installMethods, which means every install method', () => {
         const editionsOnly = breakingChangesRender.parseEntryFile({
             fileName: 'ee-only.md',
             text: '---\nid: ee-only\ntitle: "ee-only changed"\nadded: \'2026-12-06\'\nimpact: flows-fail\naffects:\n  editions: [ee]\nrelease: 0.94.0\n---\n\nBody of ee-only.\n',
         })
         const entry = releaseFeed.buildEntry({ tag: '0.94.0', releasedAt: '2026-11-24T14:00:00Z', imageDigest: DIGEST, migrations: MIGRATIONS, entries: [editionsOnly] })
-        expect(entry.notes).toEqual([{ id: 'ee-only', title: 'ee-only changed', impact: 'flows-fail', affects: { editions: ['ee'] }, body: 'Body of ee-only.' }])
-        expect(ReleaseFeedEntry.parse(JSON.parse(JSON.stringify(entry))).notes[0].affects?.installMethods).toBeUndefined()
+        expect(entry.breakingChanges).toEqual([{ id: 'ee-only', title: 'ee-only changed', impact: 'flows-fail', affects: { editions: ['ee'] }, body: 'Body of ee-only.' }])
+        expect(ReleaseFeedEntry.parse(JSON.parse(JSON.stringify(entry))).breakingChanges[0].affects?.installMethods).toBeUndefined()
     })
 
     it('gives a release candidate the unreleased entries contained in its tag', () => {
@@ -140,7 +140,7 @@ describe('buildEntry', () => {
             idsAtTag: new Set(['in-rc', 'shipped']),
         })
         expect(entry.kind).toBe(ReleaseKind.RC)
-        expect(entry.notes.map((note) => note.id)).toEqual(['in-rc'])
+        expect(entry.breakingChanges.map((breakingChange) => breakingChange.id)).toEqual(['in-rc'])
     })
 
     it('refuses to build a release candidate without the entries contained in its tag', () => {

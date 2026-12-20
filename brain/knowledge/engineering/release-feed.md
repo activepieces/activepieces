@@ -6,7 +6,7 @@ icon: 📡
 
 Operating it (missing release, `avoid`, "Feed signature invalid", key rotation) is the [Release Feed playbook](https://www.activepieces.com/docs/handbook/engineering/playbooks/release-feed).
 
-`releases.json` is the list of published self-hosted releases, with their notes, `avoid` and migration counts. Instances read it to show the latest release and a hotfix on their line (SRE-350). The repo file is the source; the served copy is a signed, published copy of it.
+`releases.json` is the list of published self-hosted releases, with their breaking changes, `avoid` and migration counts. Instances read it to show the latest release and a hotfix on their line (SRE-350). The repo file is the source; the served copy is a signed, published copy of it.
 
 **Release feed**: `releases.json` plus `releases.json.sig`, served together. _Avoid_: "the CDN feed".
 **Signature file**: `releases.json.sig`, `{ sha256, keyId, signature }` over the exact feed bytes.

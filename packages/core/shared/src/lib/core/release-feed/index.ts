@@ -19,7 +19,7 @@ export enum ReleaseFeedStatus {
 
 export const ReleaseTag = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(rc|hotfix)\.(0|[1-9]\d*))?$/)
 
-export const ReleaseNote = z.object({
+export const BreakingChange = z.object({
     id: z.string().min(1),
     title: z.string().min(1),
     impact: z.enum(BreakingChangeImpact).optional(),
@@ -53,7 +53,7 @@ export const ReleaseFeedEntry = z.object({
     }).optional(),
     releaseNotes: z.string().min(1).optional(),
     migrations: ReleaseMigrations,
-    notes: z.array(ReleaseNote),
+    breakingChanges: z.array(BreakingChange),
     pieceMigrations: z.array(ReleasePieceMigration),
     supportedUntil: z.iso.date().nullable(),
 })
@@ -77,7 +77,7 @@ export const GetReleaseFeedResponse = z.object({
     entries: ReleaseFeed,
 })
 
-export type ReleaseNote = z.infer<typeof ReleaseNote>
+export type BreakingChange = z.infer<typeof BreakingChange>
 export type ReleaseMigrations = z.infer<typeof ReleaseMigrations>
 export type ReleasePieceMigration = z.infer<typeof ReleasePieceMigration>
 export type ReleaseFeedEntry = z.infer<typeof ReleaseFeedEntry>

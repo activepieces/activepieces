@@ -4,7 +4,7 @@ import { join } from 'path'
 import { parseArgs } from 'util'
 import { tryCatchSync } from '../../packages/core/utils/src/lib/try-catch'
 import { RELEASE_FEED_PUBLIC_KEYS, ReleaseFeedPublicKey } from '../../packages/server/api/src/app/release-feed/release-feed-keys'
-import { ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNote, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
+import { BreakingChange, ReleaseFeed, ReleaseFeedEntry, ReleaseFeedSignature, ReleaseKind, ReleaseMigrations, ReleaseNoteFile, ReleaseTag, releaseVersion } from '../../packages/core/shared/src/lib/core/release-feed'
 import { breakingChangesRender, Entry, ENTRIES_DIR } from './breaking-changes-render'
 import { breakingChangesRollover } from './breaking-changes-rollover'
 import { FeedOps, releaseFeedPublish, SignatureCheck } from './release-feed-publish'
@@ -27,9 +27,9 @@ function lineOf({ tag }: { tag: string }): string {
     return tag.split('.').slice(0, 2).join('.')
 }
 
-function notesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag: string, idsAtTag?: Set<string> }): ReleaseNote[] {
+function breakingChangesFor({ entries, tag, idsAtTag }: { entries: Entry[], tag: string, idsAtTag?: Set<string> }): BreakingChange[] {
     if (kindOf({ tag }) === ReleaseKind.RC && idsAtTag === undefined) {
-        throw new Error(`${tag}: a release candidate takes its notes from the entries contained in the tag, so pass idsAtTag`)
+        throw new Error(`${tag}: a release candidate takes its breaking changes from the entries contained in the tag, so pass idsAtTag`)
     }
     return breakingChangesRender.sortEntries({ entries: entries.filter((entry) => isInRelease({ entry, tag, idsAtTag })) }).map((entry) => ({
         id: entry.meta.id,
@@ -55,7 +55,7 @@ function buildEntry({ tag, releasedAt, imageDigest, migrations, entries, idsAtTa
         kind: kindOf({ tag }),
         imageDigest,
         migrations,
-        notes: notesFor({ entries, tag, idsAtTag }),
+        breakingChanges: breakingChangesFor({ entries, tag, idsAtTag }),
         pieceMigrations: [],
         supportedUntil: null,
     })
@@ -226,7 +226,7 @@ async function main(): Promise<void> {
         const feed = append({ feed: readFeed({ file }), entry, releaseNotes: readReleaseNoteFiles({ dir: notesDir }) })
         writeFileSync(file, serialize({ feed }))
         const written = feed.find((candidate) => candidate.tag === entry.tag)
-        console.log(`${file}: ${entry.tag} (${entry.kind}, line ${entry.line}) with ${entry.notes.length} note(s), ${entry.migrations.blocking} blocking and ${entry.migrations.background} background migration(s), ${written?.releaseNotes === undefined ? 'no' : 'with'} written release notes${written?.avoid === undefined ? '' : ', marked avoid'}.`)
+        console.log(`${file}: ${entry.tag} (${entry.kind}, line ${entry.line}) with ${entry.breakingChanges.length} breaking change(s), ${entry.migrations.blocking} blocking and ${entry.migrations.background} background migration(s), ${written?.releaseNotes === undefined ? 'no' : 'with'} written release notes${written?.avoid === undefined ? '' : ', marked avoid'}.`)
         return
     }
     if (command === 'merge') {
@@ -317,7 +317,7 @@ const VERIFY_EXIT_CODES: Record<SignatureCheck, number> = { verified: 0, mismatc
 export const RELEASES_FILE = 'releases.json'
 export const RELEASE_NOTES_DIR = 'docs/install/reference/releases'
 
-export const releaseFeed = { kindOf, lineOf, notesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize, sign, verify }
+export const releaseFeed = { kindOf, lineOf, breakingChangesFor, buildEntry, append, merge, rebuild, parseReleaseNoteFile, readReleaseNoteFiles, parseFeed, serialize, sign, verify }
 
 export type WrittenReleaseNote = {
     version: string

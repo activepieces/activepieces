@@ -3,11 +3,11 @@ title: 'Release Feed'
 icon: 'rss'
 ---
 
-The release feed is the signed list of published self-hosted releases that every instance reads. It drives the System Health Version row ("Latest", "Hotfix available on your line") and, from the Upgrades page on, the notes and checks shown before an upgrade. This page is how to operate it. The design and its reasons are on the [Release Feed brain page](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/release-feed.md).
+The release feed is the signed list of published self-hosted releases that every instance reads. It drives the System Health Version row ("Latest", "Hotfix available on your line") and, from the Upgrades page on, the breaking changes and checks shown before an upgrade. This page is how to operate it. The design and its reasons are on the [Release Feed brain page](https://github.com/activepieces/activepieces/blob/main/brain/knowledge/engineering/release-feed.md).
 
 ## What it is
 
-- **`releases.json`**: one entry per published tag, with its kind (minor, patch, hotfix, rc), image digest, migration counts, breaking-change notes, written release notes and `avoid`.
+- **`releases.json`**: one entry per published tag, with its kind (minor, patch, hotfix, rc), image digest, migration counts, breaking changes, written release notes and `avoid`.
 - **`releases.json.sig`**: an Ed25519 signature over the exact bytes of `releases.json`.
 - Both are served from `https://releases.activepieces.com/` (a dedicated Cloudflare R2 bucket, `activepieces-releases`). The repo's `releases.json` on `main` is the source; the served pair is its signed, published copy.
 - Instances fetch the pair every hour and only use a feed whose signature verifies with a key built into the image. Self-hosters who cannot reach the domain point `AP_RELEASE_FEED_URL` at a mirror (see [Environment variables](/install/reference/environment-variables)).
