@@ -79,6 +79,7 @@ import { platformPlanModule } from './ee/platform/platform-plan/platform-plan.mo
 import { platformTeardownJobs } from './ee/platform/platform-teardown-jobs'
 import { eventDestinationEntitlementHooks } from './ee/platform-webhooks/event-destination-entitlement-hooks'
 import { platformWebhooksModule } from './ee/platform-webhooks/platform-webhooks.module'
+import { projectAccessEnterpriseHooks } from './ee/projects/ee-project-access-hooks'
 import { projectEnterpriseHooks } from './ee/projects/ee-project-hooks'
 import { personalProjectsModule } from './ee/projects/personal-projects/personal-projects.module'
 import { personalProjectsService } from './ee/projects/personal-projects/personal-projects.service'
@@ -136,6 +137,7 @@ import { billingProvider } from './platform/billing-provider'
 import { piecesReportModule } from './platform/pieces-report/pieces-report.module'
 import { platformConfigurationModule } from './platform/platform-configuration.module'
 import { platformModule } from './platform/platform.module'
+import { projectAccessHooks } from './project/project-access-hooks'
 import { projectHooks } from './project/project-hooks'
 import { storeEntryModule } from './store-entry/store-entry.module'
 import { tablesModule } from './tables/tables.module'
@@ -420,6 +422,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             setPlatformOAuthService(platformOAuth2Service(app.log))
             projectHooks.set(projectEnterpriseHooks)
             mcpToolHooks.set(agentMcpTools)
+            projectAccessHooks.set(projectAccessEnterpriseHooks)
             userHooks.set(userEnterpriseHooks)
             flagHooks.set(enterpriseFlagsHooks)
             publishHooksFactory.set(eeFlowPublishHook)
@@ -476,6 +479,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             setPlatformOAuthService(platformOAuth2Service(app.log))
             projectHooks.set(projectEnterpriseHooks)
             mcpToolHooks.set(agentMcpTools)
+            projectAccessHooks.set(projectAccessEnterpriseHooks)
             userHooks.set(userEnterpriseHooks)
             flagHooks.set(enterpriseFlagsHooks)
             publishHooksFactory.set(eeFlowPublishHook)
