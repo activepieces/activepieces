@@ -26,7 +26,7 @@ import { pieceSelectorCustomization } from '../utils/piece-selector-customizatio
 import { pieceSelectorPreviewUtils } from '../utils/piece-selector-preview-utils';
 import { stepUtils } from '../utils/step-utils';
 
-import { PieceIcon } from './piece-icon';
+import { PieceSelectorAiActions } from './piece-selector-ai-actions';
 import {
   PieceSelectorEmptyTab,
   PieceSelectorGroupList,
@@ -75,6 +75,8 @@ export const PieceSelectorEditor = ({
   const activeTab =
     tabs.find((tab) => tab.key === selectedTabKey) ?? tabs[0] ?? null;
   const searching = searchQuery.trim().length > 0;
+  const showsAiActions =
+    !searching && activeTab?.type === PieceSelectorTabType.AI_AND_AGENTS;
 
   const steps = useMemo(
     () => pieceSelectorPreviewUtils.buildStepsMetadata(pieces ?? []),
@@ -94,17 +96,18 @@ export const PieceSelectorEditor = ({
     [allPieces],
   );
 
-  const groups = activeTab
-    ? pieceSelectorPreviewUtils.buildGroups({
-        tabType: activeTab.type,
-        customTabId: activeTab.customTabId ?? null,
-        config,
-        steps,
-        pinnedPieces,
-        searchQuery,
-        environment,
-      })
-    : [];
+  const groups =
+    activeTab && !showsAiActions
+      ? pieceSelectorPreviewUtils.buildGroups({
+          tabType: activeTab.type,
+          customTabId: activeTab.customTabId ?? null,
+          config,
+          steps,
+          pinnedPieces,
+          searchQuery,
+          environment,
+        })
+      : [];
   const visibleSteps = groups.flatMap((group) => group.metadata);
   const selectedStep =
     (selectedStepKey &&
@@ -148,6 +151,7 @@ export const PieceSelectorEditor = ({
           value={searchQuery}
           onChange={setSearchQuery}
           placeholder={t('Search')}
+          data-testid="piece-selector-search"
         />
         <PieceSelectorTabStrip
           tabs={tabs}
@@ -162,7 +166,9 @@ export const PieceSelectorEditor = ({
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        {isError || isAllPiecesError ? (
+        {showsAiActions ? (
+          <PieceSelectorAiActions previewPieceSet={previewPieceSet} />
+        ) : isError || isAllPiecesError ? (
           <DataFetchErrorState
             entity={t('pieces')}
             onRetry={async () => {
@@ -186,7 +192,7 @@ export const PieceSelectorEditor = ({
               <PieceSelectorGroupList
                 tab={searching ? null : activeTab}
                 groups={groups}
-                edit={searching ? undefined : listEdit}
+                edit={listEdit}
                 selectedKey={
                   selectedStep ? stepUtils.getStepKey(selectedStep) : null
                 }
@@ -246,28 +252,14 @@ const StepDetails = ({
     : [];
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <PieceIcon
-          logoUrl={step.logoUrl}
-          displayName={step.displayName}
-          showTooltip={false}
-          size="lg"
-          border
-        />
-        <div className="flex min-w-0 flex-col">
-          <span className="truncate text-base font-medium text-gray-12">
-            {step.displayName}
-          </span>
-          {isPiece && pieceModel && (
-            <span className="text-xs text-gray-11">
-              {t('pieceActionCount', {
-                count: actions.length,
-              })}
-            </span>
-          )}
-        </div>
-      </div>
+    <div className="flex flex-col gap-2">
+      {isPiece && pieceModel && (
+        <span className="text-xs font-medium text-gray-11">
+          {t('pieceActionCount', {
+            count: actions.length,
+          })}
+        </span>
+      )}
       {!isPiece && <p className="text-sm text-gray-11">{step.description}</p>}
       {isPiece && isLoading && (
         <div className="flex flex-col gap-3">

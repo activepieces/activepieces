@@ -9,6 +9,7 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
 
   test('pin a piece, group pieces in a new tab, and the builder shows the tab', { tag: '@platform-state' }, async ({ page, session, seed, pieceSelector }) => {
     expect(pieceSelector.before.pinnedPieces, 'A test pinned Webhook and did not unpin it').not.toContain(WEBHOOK.name);
+    expect(pieceSelector.before.pinnedPieces, 'A test pinned Storage and did not unpin it').not.toContain(STORAGE.name);
     const tabName = e2eApi.uniqueName('tab');
     const sectionName = e2eApi.uniqueName('section');
     const selectorPage = new PlatformPieceSelectorPage(page);
@@ -16,6 +17,8 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
 
     await selectorPage.pinPiece({ search: WEBHOOK.displayName, pieceName: WEBHOOK.name });
     await expect(selectorPage.pinnedRow(WEBHOOK.displayName)).toBeVisible();
+    await selectorPage.pinFromSearch(STORAGE.displayName);
+    await expect(selectorPage.pinnedRow(STORAGE.displayName)).toBeVisible();
     await selectorPage.addTab(tabName);
     await selectorPage.addSection(sectionName);
     await selectorPage.addPieceToSection({ search: HTTP.displayName, pieceName: HTTP.name });
@@ -24,7 +27,7 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
     await selectorPage.save();
 
     const saved = await pieceSelector.read();
-    expect(saved.pinnedPieces).toContain(WEBHOOK.name);
+    expect(saved.pinnedPieces).toEqual(expect.arrayContaining([WEBHOOK.name, STORAGE.name]));
     expect(saved.pieceSelectorConfig?.tabs.find((tab) => tab.title === tabName)).toMatchObject({
       kind: 'CUSTOM',
       hidden: false,
@@ -66,3 +69,4 @@ test.describe('Piece selector', { tag: ['@feature:piece-selector', '@surface'] }
 
 const HTTP = { name: '@activepieces/piece-http', displayName: 'HTTP' };
 const WEBHOOK = { name: '@activepieces/piece-webhook', displayName: 'Webhook' };
+const STORAGE = { name: '@activepieces/piece-store', displayName: 'Storage' };

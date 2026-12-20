@@ -13,6 +13,14 @@ export class PlatformPieceSelectorPage extends BasePage {
     await this.pickPiece({ trigger: this.page.getByTestId('piece-selector-pin-piece'), ...piece });
   }
 
+  async pinFromSearch(displayName: string): Promise<void> {
+    const search = this.page.getByTestId('piece-selector-search');
+    await search.fill(displayName);
+    await this.pieceRow(displayName).getByRole('button', { name: 'Pin', exact: true }).click();
+    await expect(this.pinnedRow(displayName), 'A pinned search result offers Unpin').toBeVisible();
+    await search.clear();
+  }
+
   async addPieceToSection(piece: PieceToPick): Promise<void> {
     await this.pickPiece({ trigger: this.page.getByTestId('piece-selector-add-piece'), ...piece });
   }
