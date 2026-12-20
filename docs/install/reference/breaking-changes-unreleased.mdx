@@ -8,6 +8,14 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Vapi 0.2.0: three actions are no longer AI agent tools
+
+**Create Call**, **Get Call** and **Update Assistant** are now shown only in the flow builder. AI agents and MCP clients get **Place Call**, **Get Call Result** and **Update Assistant Settings** instead. Existing flow steps keep working unchanged.
+
+#### What you need to do
+
+- Agents that used Create Call, Get Call or Update Assistant as tools: switch to Place Call, Get Call Result or Update Assistant Settings.
+
 #### Village 0.5.0: ten actions are no longer AI agent tools
 
 **Search People**, **Search Companies**, **List People**, **List Companies**, **Add Items to List**, **Import Relationships**, **Enrich Person (Bulk)**, **Enrich Company (Bulk)**, **Enrich Person Email (Bulk)** and **Get Person Paths (Bulk)** are now shown only in the flow builder. AI agents and MCP clients get **Find People**, **Find Companies**, **List Network People**, **List Network Companies**, **Add Person to List**, **Add Relationship** and the single-item Enrich / Get Person Paths actions instead. Existing flow steps keep working; they now reject a few inputs Village would also reject (for example a non-numeric score) with a clear message before calling Village.
