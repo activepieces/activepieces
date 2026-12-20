@@ -15,6 +15,7 @@ A **Project** is the workspace within a platform where flows, connections, table
 - `create({ displayName, ownerId, platformId, type, callPostCreateHooks?, postCreateContext?, ... })` — random icon color, fires `projectHooks.postCreate`. `postCreateContext` carries `alertReceiverEmail` for auto-subscribing an alert receiver on team projects.
 - `update` — TEAM allows `displayName` + `icon`; PERSONAL allows neither.
 - `getOne`/`getOneOrThrow`, `getAllForUser` (admins see all platform projects, members see assigned), `getUserProjectOrThrow` (CE list), `getProjectIdsByPlatform`, `countByPlatformIdAndType` (limit enforcement).
+- `projectAccess(log).listReadable({ platformId, userId, permission })` (`project/project-access.ts`) — the projects a user can read *with a given permission*, for any cross-project list (`GET /v1/flows` and `GET /v1/tables` without a `projectId`). The role check is the `projectAccessHooks` hook: CE keeps every project from `getAllForUser`, EE and Cloud keep the user's own projects plus those whose role grants the permission. Reuse it instead of calling `projectMemberService` from CE code.
 
 ### Endpoints
 Every edition registers the same `/v1/projects` routes from `platformProjectModule`.

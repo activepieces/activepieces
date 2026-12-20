@@ -87,6 +87,10 @@ type UsePieceNamesProps = {
   names: string[];
 };
 
+type UsePieceSummariesByNamesProps = UsePieceNamesProps & {
+  skipProjectFilter?: boolean;
+};
+
 type UseMultiplePiecesProps = UsePieceNamesProps & {
   audience?: PieceAudienceFilter;
 };
@@ -226,8 +230,11 @@ export const piecesHooks = {
       combine: piecesByNameFromResults,
     });
   },
-  usePieceSummariesByNames: ({ names }: UsePieceNamesProps) => {
-    const { pieces, isLoading } = piecesHooks.usePieces({});
+  usePieceSummariesByNames: ({
+    names,
+    skipProjectFilter = false,
+  }: UsePieceSummariesByNamesProps) => {
+    const { pieces, isLoading } = piecesHooks.usePieces({ skipProjectFilter });
     const summaries = useMemo(() => {
       if (!pieces) return [];
       const byName = new Map(pieces.map((p) => [p.name, p]));
