@@ -8,6 +8,7 @@ const STATE_KEY = 'vapi_call_ended_state';
 const LOOKBACK_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 1000;
 const MAX_REQUESTS = 20;
+const RESUME_WINDOW_MS = 60 * 60 * 1000;
 
 function endedAtMs(call: Record<string, unknown>): number | null {
   if (call['status'] !== 'ended' || typeof call['endedAt'] !== 'string') {
@@ -21,10 +22,12 @@ function selectNewCalls({
   calls,
   state,
   pollStartedAt,
+  reachedUntil = pollStartedAt,
 }: {
   calls: Record<string, unknown>[];
   state: CallEndedState;
   pollStartedAt: number;
+  reachedUntil?: number;
 }): { emit: Record<string, unknown>[]; nextState: CallEndedState } {
   const windowStart = state.lastPollAt - LOOKBACK_MS;
   const floor = Math.max(windowStart, state.enabledAt);
@@ -45,13 +48,14 @@ function selectNewCalls({
     fresh.push({ call, endedAt, id });
   }
   fresh.sort((a, b) => a.endedAt - b.endedAt);
-  const nextWindowStart = pollStartedAt - LOOKBACK_MS;
+  const nextWindowStart = reachedUntil < pollStartedAt ? reachedUntil : pollStartedAt - LOOKBACK_MS;
+  const nextLastPollAt = reachedUntil < pollStartedAt ? reachedUntil + LOOKBACK_MS : pollStartedAt;
   const nextEmitted = [...emitted.entries()]
     .filter(([, endedAt]) => endedAt >= nextWindowStart)
     .map(([id, endedAt]) => ({ id, endedAt }));
   return {
     emit: fresh.map((item) => item.call),
-    nextState: { enabledAt: state.enabledAt, lastPollAt: pollStartedAt, emitted: nextEmitted },
+    nextState: { enabledAt: state.enabledAt, lastPollAt: nextLastPollAt, emitted: nextEmitted },
   };
 }
 
@@ -78,32 +82,25 @@ async function fetchCallsUpdatedSince({
   apiKey: string;
   since: number;
   until: number;
-}): Promise<Record<string, unknown>[]> {
+}): Promise<{ calls: Record<string, unknown>[]; reachedUntil: number }> {
   const byId = new Map<string, Record<string, unknown>>();
   const pending: { from: number; to: number }[] = [{ from: since, to: until }];
   let requests = 0;
+  let windowsRead = 0;
   while (pending.length > 0) {
-    const window = pending.pop();
-    if (!window) {
-      break;
+    const window = pending[pending.length - 1];
+    if (requests >= MAX_REQUESTS && windowsRead > 0) {
+      return { calls: [...byId.values()], reachedUntil: window.from };
     }
-    if (requests >= MAX_REQUESTS) {
-      throw new Error(
-        `Too many Vapi calls changed since the last check (over ${MAX_REQUESTS} pages); the trigger stopped so no ended call is skipped.`
-      );
-    }
+    pending.pop();
     requests++;
     const calls = await fetchWindow({ apiKey, from: window.from, to: window.to });
-    if (calls.length >= PAGE_SIZE) {
-      if (window.to - window.from < 2) {
-        throw new Error(
-          `More than ${PAGE_SIZE} Vapi calls changed within one millisecond; the trigger stopped so no ended call is skipped.`
-        );
-      }
+    if (calls.length >= PAGE_SIZE && window.to - window.from >= 2) {
       const middle = Math.floor((window.from + window.to) / 2);
-      pending.push({ from: window.from, to: middle }, { from: middle + 1, to: window.to });
+      pending.push({ from: middle + 1, to: window.to }, { from: window.from, to: middle });
       continue;
     }
+    windowsRead++;
     for (const call of calls) {
       const id = call['id'];
       if (typeof id === 'string' && !byId.has(id)) {
@@ -111,7 +108,7 @@ async function fetchCallsUpdatedSince({
       }
     }
   }
-  return [...byId.values()];
+  return { calls: [...byId.values()], reachedUntil: until };
 }
 
 function readState(value: unknown): CallEndedState | null {
@@ -169,16 +166,16 @@ export const callEnded = createTrigger({
     updatedAt: '2026-11-17T10:01:10.000Z',
   },
   async onEnable(context) {
+    const now = Date.now();
     const existing = readState(await context.store.get(STATE_KEY));
-    if (existing !== null) {
+    if (existing !== null && now - existing.lastPollAt <= RESUME_WINDOW_MS) {
       return;
     }
-    const now = Date.now();
     const state: CallEndedState = { enabledAt: now, lastPollAt: now, emitted: [] };
     await context.store.put(STATE_KEY, state);
   },
-  async onDisable(context) {
-    await context.store.delete(STATE_KEY);
+  async onDisable() {
+    return;
   },
   async test(context) {
     const response = await vapiApi.request<unknown>({
@@ -201,12 +198,12 @@ export const callEnded = createTrigger({
       lastPollAt: pollStartedAt,
       emitted: [],
     };
-    const calls = await fetchCallsUpdatedSince({
+    const { calls, reachedUntil } = await fetchCallsUpdatedSince({
       apiKey: context.auth.secret_text,
       since: state.lastPollAt - LOOKBACK_MS,
       until: pollStartedAt,
     });
-    const { emit, nextState } = selectNewCalls({ calls, state, pollStartedAt });
+    const { emit, nextState } = selectNewCalls({ calls, state, pollStartedAt, reachedUntil });
     await context.store.put(STATE_KEY, nextState);
     return emit;
   },

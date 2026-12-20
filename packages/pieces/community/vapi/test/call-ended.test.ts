@@ -77,7 +77,7 @@ describe('selectNewCalls', () => {
 });
 
 describe('call_ended trigger', () => {
-  it('onEnable keeps saved state on republish and resets after disable', async () => {
+  it('keeps the checkpoint through disable and republish, and resets it after an hour off', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(T0);
     const store = makeStore();
@@ -86,11 +86,18 @@ describe('call_ended trigger', () => {
     const saved = { enabledAt: T0, lastPollAt: T0 + 5000, emitted: [{ id: 'c1', endedAt: T0 + 1000 }] };
     await store.put('vapi_call_ended_state', saved);
     vi.setSystemTime(T0 + 60_000);
+    await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: true } });
     await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: true } });
     expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
     await invoke({ fn: callEnded.onDisable, context });
+    expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
+    vi.setSystemTime(T0 + 2 * 60 * 60 * 1000);
     await invoke({ fn: callEnded.onEnable, context });
-    expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 60_000, lastPollAt: T0 + 60_000, emitted: [] });
+    expect(store.data.get('vapi_call_ended_state')).toEqual({
+      enabledAt: T0 + 2 * 60 * 60 * 1000,
+      lastPollAt: T0 + 2 * 60 * 60 * 1000,
+      emitted: [],
+    });
   });
 
   it('outputSchema covers every sampleData key', () => {
@@ -139,23 +146,31 @@ describe('call_ended trigger', () => {
       .mockResolvedValueOnce({ status: 200, headers: {}, body: full })
       .mockResolvedValueOnce({ status: 200, headers: {}, body: [call({ id: 'late', status: 'ended', endedAtMs: T0 + 900 })] })
       .mockResolvedValueOnce({ status: 200, headers: {}, body: [call({ id: 'early', status: 'ended', endedAtMs: T0 + 10 })] });
-    const calls = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 1000 });
+    const { calls, reachedUntil } = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 1000 });
     expect(calls.map((c) => c['id']).sort()).toEqual(['early', 'late']);
+    expect(reachedUntil).toBe(T0 + 1000);
     expect(spy.mock.calls[1][0].queryParams).toMatchObject({
-      updatedAtGe: new Date(T0 + 501).toISOString(),
-      updatedAtLe: new Date(T0 + 1000).toISOString(),
-    });
-    expect(spy.mock.calls[2][0].queryParams).toMatchObject({
       updatedAtGe: new Date(T0).toISOString(),
       updatedAtLe: new Date(T0 + 500).toISOString(),
     });
+    expect(spy.mock.calls[2][0].queryParams).toMatchObject({
+      updatedAtGe: new Date(T0 + 501).toISOString(),
+      updatedAtLe: new Date(T0 + 1000).toISOString(),
+    });
   });
 
-  it('throws instead of skipping when windows stay full', async () => {
+  it('stops at the page budget and resumes from the first window it did not read', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 }));
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: full });
-    await expect(callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 1 })).rejects.toThrow(
-      'no ended call is skipped'
-    );
+    const { reachedUntil } = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 10_000_000 });
+    expect(reachedUntil).toBeGreaterThan(T0);
+    expect(reachedUntil).toBeLessThan(T0 + 10_000_000);
+    const result = selectNewCalls({
+      calls: [],
+      state: { enabledAt: T0, lastPollAt: T0, emitted: [] },
+      pollStartedAt: T0 + 10_000_000,
+      reachedUntil,
+    });
+    expect(result.nextState.lastPollAt - LOOKBACK_MS).toBe(reachedUntil);
   });
 });
