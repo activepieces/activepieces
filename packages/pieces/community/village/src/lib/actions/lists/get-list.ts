@@ -10,7 +10,7 @@ export const getList = createAction({
   classification: 'READ',
   displayName: 'Get a list',
   description:
-    'Get a list with all its items. Returns the list metadata plus paginated items. For people lists you own, items are sorted by connection strength (warmth score); a list opened by its public identifier has no warmth order.',
+    'Get a list and one page of its items (20 by default). For people lists you own, items are sorted by connection strength (warmth score); a list opened by its public identifier has no warmth order.',
   audience: 'both',
   aiMetadata: {
     description:
