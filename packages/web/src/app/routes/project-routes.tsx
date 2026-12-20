@@ -4,7 +4,6 @@ import { Navigate, useLocation } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
-import { useEmbedding } from '@/components/providers/embed-provider';
 import { ApTableStateProvider } from '@/features/tables';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
@@ -12,6 +11,7 @@ import { shellHandles } from '@/lib/shell-handle';
 
 import { AfterImportFlowRedirect } from '../guards/after-import-flow-redirect';
 import { AgentsFlagGuard } from '../guards/agents-flag-guard';
+import { HideTablesGuard } from '../guards/hide-tables-guard';
 import { RoutePermissionGuard } from '../guards/permission-guard';
 import { ProjectRouterWrapper } from '../guards/project-route-wrapper';
 
@@ -75,14 +75,6 @@ const SettingsRerouter = () => {
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<RouteLoadingBar />}>{children}</Suspense>;
-}
-
-function HideTablesGuard({ children }: { children: React.ReactNode }) {
-  const { embedState } = useEmbedding();
-  if (embedState.hideTables) {
-    return <Navigate to={routesThatRequireProjectId.automations} replace />;
-  }
-  return <>{children}</>;
 }
 
 const automationsPagePermissions = [
