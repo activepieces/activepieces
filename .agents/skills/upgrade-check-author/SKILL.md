@@ -112,15 +112,3 @@ The second command runs the same schema, check and rows rules as CI, and fails u
 That fixture is replayed against every future engine, so a later change to the check format cannot silently break a check that is already published. Never edit or remove a line for an entry that has shipped.
 
 Commit the entry, `breaking-changes-unreleased.mdx` and the fixture together. In the PR: tick `yes — technical` or `yes — functional`, apply the `⛓️‍💥 breaking-change` label, and say in the description which check you wrote and why it matches exactly the affected instances (or why there is none).
-
-## Step 5 (optional): Try the check on your local instance
-
-When a dev stack is running (`npm run dev` with `AP_EDITION=ee`, since the Upgrades endpoints are EE-only, and `AP_ENVIRONMENT=dev`), run the check against it:
-
-```bash
-bun tools/scripts/upgrade-check-try.ts --entry docs/install/reference/breaking-changes/entries/<id>.md
-```
-
-It signs in as the seeded dev user (`dev@ap.com`), posts the check to the development-only `POST /api/v1/upgrades/checks/try`, and prints the status and one line per finding. `--url` changes the instance (default `http://localhost:4200`), and `--token`, or `--email` and `--password`, sign in as another platform admin. The endpoint answers 404 unless `AP_ENVIRONMENT=dev`, and runs the same read-only evaluators the Upgrades page does.
-
-Seed the case the check is for (a flow with the old piece version, the old env var set), see it reported as `affected`, then remove it and see `pass`. Skip this step when no dev stack is up; the validation in step 4 is what CI requires.

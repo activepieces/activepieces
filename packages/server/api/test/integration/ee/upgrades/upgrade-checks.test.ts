@@ -18,6 +18,7 @@ import { databaseConnection } from '../../../../src/app/database/database-connec
 import { pieceUpgradeRegister } from '../../../../src/app/flows/flow-version/piece-upgrade-register'
 import { upgradeCheckEngine } from '../../../../src/app/upgrades/checks/upgrade-check-engine'
 import { workerMachineCache } from '../../../../src/app/workers/machine/machine-cache'
+import publishedChecks from '../../../fixtures/upgrade-checks/published-checks.json'
 import { createMockConnection, createMockFlow, createMockFlowVersion, createMockOAuthApp, mockAndSaveBasicSetup } from '../../../helpers/mocks'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -220,6 +221,22 @@ describe('Upgrade check engine', () => {
             const saved = await databaseConnection().getRepository('flow_version').findOneByOrFail({ id: stored.id })
             expect(saved.schemaVersion).toBe('23')
             expect(saved.trigger.nextAction.settings.pieceVersion).toBe('0.9.0')
+        })
+
+        it('matches the published Teams Bot check on steps still on the version that calls the removed route, and nothing on a clean platform', async () => {
+            const seeded = await setupPlatform()
+            const clean = await setupPlatform()
+            const affected = await saveFlow({ projectId: seeded.projectId, published: emptyTrigger({ next: teamsBotAction({ version: '0.0.2' }) }) })
+            await saveFlow({ projectId: seeded.projectId, published: emptyTrigger({ next: teamsBotAction({ version: '0.1.0' }) }) })
+            const check = publishedChecks.find((published) => published.id === 'example-steps-removed-route')?.check
+
+            const seededResult = await evaluate({ platformId: seeded.platformId, check })
+            const cleanResult = await evaluate({ platformId: clean.platformId, check })
+
+            expect(seededResult.status).toBe(UpgradeCheckStatus.AFFECTED)
+            expect(sortedSubjects({ result: seededResult })).toEqual([{ flowId: affected, stepName: 'step_1', pieceName: TEAMS_BOT }])
+            expect(cleanResult.status).toBe(UpgradeCheckStatus.PASS)
+            expect(cleanResult.findings).toEqual([])
         })
 
         it('pages through more flows than one batch', async () => {
@@ -442,6 +459,17 @@ function pieceAction({ name, actionName, version }: { name: string, actionName: 
     }
 }
 
+function teamsBotAction({ version }: { version: string }): FlowAction {
+    return {
+        type: FlowActionType.PIECE,
+        name: 'step_1',
+        displayName: 'Send Channel Message as Bot',
+        valid: true,
+        lastUpdatedDate: dayjs().toISOString(),
+        settings: { pieceName: TEAMS_BOT, pieceVersion: version, actionName: 'microsoft_teams_send_channel_message_as_bot', input: {}, propertySettings: {}, errorHandlingOptions: {} },
+    }
+}
+
 function codeAction({ name, code, useDeno }: { name: string, code: string, useDeno?: boolean }): FlowAction {
     return {
         type: FlowActionType.CODE,
@@ -480,3 +508,4 @@ const TEST_ENV = 'AP_UPGRADE_CHECK_TEST_FLAG'
 const ITEM_ID = 'rename-flow-worker-concurrency'
 const RELEASE = '0.95.0'
 const SLACK = '@activepieces/piece-slack'
+const TEAMS_BOT = '@activepieces/piece-microsoft-teams-bot'
