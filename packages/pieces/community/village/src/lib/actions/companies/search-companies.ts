@@ -10,11 +10,11 @@ export const searchCompanies = createAction({
   classification: 'SEARCH',
   displayName: 'Search Companies',
   description:
-    'Search for companies using natural language (in the "prompt" field) and/or structured filters. Returns matching companies with relevance and connection-strength scores; supports cursor-based pagination. Costs 2 Village credits per 10 results.',
+    'Search for companies using natural language (in the "prompt" field) or structured filters (not both). Returns matching companies with relevance and connection-strength scores; supports cursor-based pagination. Costs 2 Village credits per 10 results.',
   audience: 'human',
   aiMetadata: {
     description:
-      'Read-only discovery search for companies by a natural-language prompt and/or structured firmographic filters (at least one required); scope restricts to your network or searches globally. Use when you do not already have a domain or URL — for a known company use Enrich Company. Cursor-paginated. Costs 2 Village credits per 10 results, so each retry is charged again.',
+      'Read-only discovery search for companies by a natural-language prompt or structured firmographic filters (exactly one; Village rejects both together); scope restricts to your network or searches globally. Use when you do not already have a domain or URL — for a known company use Enrich Company. Cursor-paginated. Costs 2 Village credits per 10 results, so each retry is charged again.',
     idempotent: true,
   },
   outputSchema: villageSchemas.searchCompanies,
@@ -22,7 +22,7 @@ export const searchCompanies = createAction({
     prompt: Property.LongText({
       displayName: 'Prompt',
       description:
-        'Natural language search query, e.g. "Find B2B SaaS companies with 50-200 employees in California". Either prompt or filters must be provided.',
+        'Natural language search query, e.g. "Find B2B SaaS companies with 50-200 employees in California". Provide either a prompt or filters, not both.',
       required: false,
     }),
     filters: Property.Json({
@@ -39,7 +39,7 @@ export const searchCompanies = createAction({
     mode: Property.StaticDropdown({
       displayName: 'Mode',
       description:
-        'Search mode for prompt-only searches: auto (let system decide), lookup (direct match), simple (LLM-powered), or complex (thinking + high-reasoning SQL generation). Ignored when filters are set.',
+        'Search mode for prompt searches: auto (let system decide), lookup (direct match), simple (LLM-powered), or complex (thinking + high-reasoning SQL generation).',
       required: false,
       options: {
         options: [
@@ -99,6 +99,9 @@ export const searchCompanies = createAction({
 
     if (!prompt && !filters) {
       throw new Error('Either prompt or filters must be provided.');
+    }
+    if (prompt && filters) {
+      throw new Error('Village accepts either a prompt or filters, not both. Clear one of them.');
     }
 
     const body: Record<string, unknown> = {};

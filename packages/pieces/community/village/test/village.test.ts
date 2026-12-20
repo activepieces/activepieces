@@ -5,6 +5,7 @@ import { village } from '../src/index';
 import { villageApi } from '../src/lib/common/client';
 import { enrichPerson } from '../src/lib/actions/people/enrich-person';
 import { enrichCompanyBulk } from '../src/lib/actions/companies/enrich-company-bulk';
+import { searchCompanies } from '../src/lib/actions/companies/search-companies';
 import { findPeople } from '../src/lib/actions/ai/find-people';
 import { listNetworkPeople } from '../src/lib/actions/ai/list-network-people';
 import { resolveListByName } from '../src/lib/actions/ai/resolve-list-by-name';
@@ -92,6 +93,14 @@ describe('enrich mode', () => {
     const spy = mockOk({ data: [] });
     await runStep({ step: enrichCompanyBulk, props: { identifiers: [{ identifierType: 'domain', identifierValue: 'stripe.com' }] } });
     expect(spy.mock.calls[0][0].body).not.toHaveProperty('mode');
+  });
+
+  it('Search Companies refuses a prompt and filters together before calling Village', async () => {
+    const spy = mockOk({ data: [] });
+    await expect(
+      runStep({ step: searchCompanies, props: { prompt: 'fintech', filters: { industry: ['Financial Services'] } } }),
+    ).rejects.toThrow('either a prompt or filters, not both');
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 
