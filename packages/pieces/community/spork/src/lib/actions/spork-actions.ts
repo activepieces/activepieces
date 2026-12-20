@@ -70,7 +70,6 @@ export const takeScreenshot = createAction({
           { label: 'Desktop', value: 'desktop' },
           { label: 'Mobile', value: 'mobile' },
           { label: 'Tablet', value: 'tablet' },
-          { label: 'OG Image (1200x630)', value: 'og' },
         ],
       },
     }),
