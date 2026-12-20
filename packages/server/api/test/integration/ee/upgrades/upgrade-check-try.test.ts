@@ -56,7 +56,7 @@ describe('Trying an upgrade check on a development instance', () => {
         expect(seededResult.status).toBe(UpgradeCheckStatus.AFFECTED)
         expect(seededResult.findings.map((finding) => finding.subject.flowId)).toEqual([affected])
         expect(seededResult.findings[0].subject.stepName).toBe('step_1')
-        expect(cleanResult).toEqual({ noteId: 'try', status: UpgradeCheckStatus.PASS, findings: [] })
+        expect(cleanResult).toEqual({ itemId: 'try', status: UpgradeCheckStatus.PASS, findings: [] })
     })
 
     it('matches a renamed env var only while the app still sets it', async () => {

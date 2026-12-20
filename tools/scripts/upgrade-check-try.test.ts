@@ -19,10 +19,10 @@ describe('upgrade-check-try', () => {
     })
 
     it('prints the status and one line per finding', () => {
-        expect(upgradeCheckTry.describeResult({ entryId: 'teams-bot', result: { noteId: 'try', status: 'pass', findings: [] } })).toBe('teams-bot: pass')
+        expect(upgradeCheckTry.describeResult({ entryId: 'teams-bot', result: { itemId: 'try', status: 'pass', findings: [] } })).toBe('teams-bot: pass')
         expect(upgradeCheckTry.describeResult({
             entryId: 'teams-bot',
-            result: { noteId: 'try', status: 'affected', findings: [{ detail: 'Step "Send" uses @activepieces/piece-microsoft-teams-bot 0.0.2', subject: { flowId: 'f1', stepName: 'step_1' } }] },
+            result: { itemId: 'try', status: 'affected', findings: [{ detail: 'Step "Send" uses @activepieces/piece-microsoft-teams-bot 0.0.2', subject: { flowId: 'f1', stepName: 'step_1' } }] },
         })).toBe('teams-bot: affected (1 finding)\n  - Step "Send" uses @activepieces/piece-microsoft-teams-bot 0.0.2 [flowId=f1, stepName=step_1]')
     })
 
@@ -32,7 +32,7 @@ describe('upgrade-check-try', () => {
             port: 0,
             async fetch(request) {
                 received.push({ path: new URL(request.url).pathname, authorization: request.headers.get('authorization'), body: await request.json() })
-                return Response.json({ noteId: 'try', status: 'affected', findings: [{ detail: 'AP_FLOW_WORKER_CONCURRENCY is set on the app', subject: { envVar: 'AP_FLOW_WORKER_CONCURRENCY' } }] })
+                return Response.json({ itemId: 'try', status: 'affected', findings: [{ detail: 'AP_FLOW_WORKER_CONCURRENCY is set on the app', subject: { envVar: 'AP_FLOW_WORKER_CONCURRENCY' } }] })
             },
         })
         const file = join(dir, 'rename-flow-worker-concurrency.md')
