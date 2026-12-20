@@ -159,6 +159,17 @@ describe('call_ended trigger', () => {
     });
   });
 
+  it('refetches a one-millisecond window that fills a page with the larger limit', async () => {
+    const tied = Array.from({ length: 150 }, (_, i) => call({ id: `t${i}`, status: 'ended', endedAtMs: T0 }));
+    const spy = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: tied.slice(0, 100) })
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: tied });
+    const { calls } = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0, until: T0 + 1 });
+    expect(calls).toHaveLength(150);
+    expect(spy.mock.calls[1][0].queryParams).toMatchObject({ limit: '1000' });
+  });
+
   it('stops at the page budget and resumes from the first window it did not read', async () => {
     const full = Array.from({ length: 100 }, (_, i) => call({ id: `a${i}`, status: 'ended', endedAtMs: T0 }));
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: full });

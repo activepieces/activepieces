@@ -7,6 +7,7 @@ import { vapiOutputSchemas } from '../common/output-schemas';
 const STATE_KEY = 'vapi_call_ended_state';
 const LOOKBACK_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 100;
+const TIED_WINDOW_LIMIT = 1000;
 const MAX_REQUESTS = 20;
 const RESUME_WINDOW_MS = 60 * 60 * 1000;
 
@@ -59,7 +60,17 @@ function selectNewCalls({
   };
 }
 
-async function fetchWindow({ apiKey, from, to }: { apiKey: string; from: number; to: number }): Promise<Record<string, unknown>[]> {
+async function fetchWindow({
+  apiKey,
+  from,
+  to,
+  limit,
+}: {
+  apiKey: string;
+  from: number;
+  to: number;
+  limit: number;
+}): Promise<Record<string, unknown>[]> {
   const response = await vapiApi.request<unknown>({
     apiKey,
     method: HttpMethod.GET,
@@ -68,7 +79,7 @@ async function fetchWindow({ apiKey, from, to }: { apiKey: string; from: number;
     query: {
       updatedAtGe: new Date(from).toISOString(),
       updatedAtLe: new Date(to).toISOString(),
-      limit: PAGE_SIZE,
+      limit,
     },
   });
   return vapiUtils.asArray(response);
@@ -94,7 +105,11 @@ async function fetchCallsUpdatedSince({
     }
     pending.pop();
     requests++;
-    const calls = await fetchWindow({ apiKey, from: window.from, to: window.to });
+    let calls = await fetchWindow({ apiKey, from: window.from, to: window.to, limit: PAGE_SIZE });
+    if (calls.length >= PAGE_SIZE && window.to - window.from < 2) {
+      requests++;
+      calls = await fetchWindow({ apiKey, from: window.from, to: window.to, limit: TIED_WINDOW_LIMIT });
+    }
     if (calls.length >= PAGE_SIZE && window.to - window.from >= 2) {
       const middle = Math.floor((window.from + window.to) / 2);
       pending.push({ from: middle + 1, to: window.to }, { from: window.from, to: middle });
