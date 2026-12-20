@@ -22,13 +22,13 @@ export const searchCompanies = createAction({
     prompt: Property.LongText({
       displayName: 'Prompt',
       description:
-        'Natural language search query, e.g. "Find B2B SaaS companies with 50-200 employees in California". Provide either a prompt or filters, not both.',
+        'Natural language search query, e.g. "Find B2B SaaS companies with 50-200 employees in California". Leave empty if you use Filters: Village rejects a prompt and filters together.',
       required: false,
     }),
     filters: Property.Json({
       displayName: 'Filters',
       description:
-        'Structured filters. Supported keys: name, domain, linkedinUrl, linkedinId, industry, companySize, companyType, country, city, foundedAfter, foundedBefore, keywords.',
+        'Structured filters. Supported keys: name, domain, linkedinUrl, linkedinId, industry, companySize, companyType, country, city, foundedAfter, foundedBefore, keywords. Leave empty if you use Prompt: Village rejects a prompt and filters together.',
       required: false,
     }),
     limit: Property.Number({
