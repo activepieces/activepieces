@@ -24,7 +24,7 @@ export const findPhoneNumber = createAction({
   },
   async run(context) {
     const needle = context.propsValue.numberOrNameContains?.trim() ?? '';
-    const needleDigits = needle.replace(/\D/g, '');
+    const needleDigits = /^[\d\s()+.-]+$/.test(needle) ? needle.replace(/\D/g, '') : '';
     const { items: phoneNumbers, truncated } = await vapiResources.find({
       apiKey: context.auth.secret_text,
       path: '/phone-number',

@@ -7,6 +7,15 @@ import { callQuery } from './list-calls';
 
 const FINDER_SCAN_LIMIT = 1000;
 
+function sameNumber({ stored, searched }: { stored: string; searched: string }): boolean {
+  if (stored === searched) {
+    return true;
+  }
+  const shorter = stored.length < searched.length ? stored : searched;
+  const longer = shorter === stored ? searched : stored;
+  return shorter.length >= 7 && longer.endsWith(shorter.replace(/^0+/, ''));
+}
+
 function digitsOf(value: string): string {
   return value.replace(/\D/g, '');
 }
@@ -45,12 +54,13 @@ export const findCalls = createAction({
       assistantId: assistantId ?? undefined,
       phoneNumberId: phoneNumberId ?? undefined,
       createdAfter: createdAfter ?? undefined,
-      limit: numberDigits === '' ? max : FINDER_SCAN_LIMIT,
+      limit: numberDigits === '' ? max : FINDER_SCAN_LIMIT + 1,
     });
-    const matching = calls.map((call) => vapiFlatten.callSummary(call)).filter(
-      (call) => numberDigits === '' || (call.customerNumber !== null && digitsOf(call.customerNumber) === numberDigits)
+    const scanned = calls.slice(0, numberDigits === '' ? max : FINDER_SCAN_LIMIT);
+    const matching = scanned.map((call) => vapiFlatten.callSummary(call)).filter(
+      (call) => numberDigits === '' || (call.customerNumber !== null && sameNumber({ stored: digitsOf(call.customerNumber), searched: numberDigits }))
     );
-    const truncated = numberDigits !== '' && calls.length >= FINDER_SCAN_LIMIT && matching.length < max;
+    const truncated = numberDigits !== '' && calls.length > FINDER_SCAN_LIMIT && matching.length < max;
     return { calls: matching.slice(0, max), truncated };
   },
 });

@@ -4,6 +4,18 @@ import { vapiAuth } from '../auth';
 import { vapiApi, vapiUtils } from '../common/vapi-api';
 import { vapiOutputSchemas } from '../common/output-schemas';
 
+function memberIdOf(value: unknown): string {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Member Assistant IDs must be assistant IDs (text). Map the id field of each assistant, not the whole object.');
+  }
+  const record = Object.fromEntries(Object.entries(value));
+  const id = record['id'] ?? record['assistantId'];
+  if (typeof id !== 'string' || id.trim() === '') {
+    throw new Error('Member Assistant IDs must be assistant IDs (text). Map the id field of each assistant, not the whole object.');
+  }
+  return id.trim();
+}
+
 function parseIdList(value: unknown): unknown[] {
   if (Array.isArray(value)) {
     return value;
@@ -44,7 +56,7 @@ export const createSquad = createAction({
   async run(context) {
     const { name, assistantIds } = context.propsValue;
     const ids = parseIdList(assistantIds)
-      .map((value) => (typeof value === 'string' ? value.trim() : ''))
+      .map((value) => (typeof value === 'string' ? value.trim() : memberIdOf(value)))
       .filter((value) => value !== '');
     if (ids.length === 0) {
       throw new Error('Add at least one Member Assistant ID.');

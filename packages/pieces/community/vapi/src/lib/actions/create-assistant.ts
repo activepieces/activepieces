@@ -55,8 +55,8 @@ export const createAssistant = createAction({
       throw new Error('Name is required.');
     }
     const body: Record<string, unknown> = { name: name.trim() };
-    if (firstMessage) body['firstMessage'] = firstMessage;
-    if (endCallMessage) body['endCallMessage'] = endCallMessage;
+    if (firstMessage && firstMessage.trim() !== '') body['firstMessage'] = firstMessage;
+    if (endCallMessage && endCallMessage.trim() !== '') body['endCallMessage'] = endCallMessage;
     if (modelProvider !== undefined && model !== undefined) {
       body['model'] = {
         provider: modelProvider,

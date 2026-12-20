@@ -65,8 +65,14 @@ export const uploadFile = createAction({
   async run(context) {
     const file = readFile(context.propsValue.file);
     const customName = context.propsValue.fileName?.trim();
-    const filename = customName && customName !== '' ? customName : file.filename;
-    const type = mimeTypeFor({ filename, extension: customName && customName !== '' ? undefined : file.extension });
+    const originalExtension = file.extension ?? (file.filename.includes('.') ? file.filename.split('.').pop() : undefined);
+    const filename =
+      customName && customName !== ''
+        ? customName.includes('.') || !originalExtension
+          ? customName
+          : `${customName}.${originalExtension.replace(/^\./, '')}`
+        : file.filename;
+    const type = mimeTypeFor({ filename, extension: originalExtension });
     const form = new FormData();
     form.append('file', Buffer.from(file.data), { filename, contentType: type });
     const uploaded = await vapiApi.request<unknown>({

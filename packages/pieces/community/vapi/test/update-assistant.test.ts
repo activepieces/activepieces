@@ -41,7 +41,7 @@ describe('assistantUpdater.mergeModel', () => {
 
   it('refuses a system prompt when the assistant has no model', () => {
     expect(() => assistantUpdater.mergeModel({ existingModel: undefined, systemPrompt: 'x' })).toThrow(
-      'no model configured'
+      'Set a model first'
     );
   });
 });

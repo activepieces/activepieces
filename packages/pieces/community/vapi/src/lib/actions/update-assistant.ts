@@ -42,7 +42,7 @@ function mergeAssistantModel({
   }
   if (typeof merged['provider'] !== 'string' || typeof merged['model'] !== 'string') {
     throw new Error(
-      'This assistant has no model configured yet. Provide both Model and Provider to set its model and system prompt.'
+      'This assistant has no model yet, so its system prompt cannot be set. Set a model first: Update Assistant takes Model and Provider.'
     );
   }
   return merged;
@@ -105,7 +105,10 @@ async function updateAssistantWithMerge({
 }
 
 function optionalText(value: string | undefined | null): string | undefined {
-  return value === undefined || value === null || value === '' ? undefined : value;
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return value.trim() === '' ? undefined : value;
 }
 
 export const updateAssistant = createAction({
