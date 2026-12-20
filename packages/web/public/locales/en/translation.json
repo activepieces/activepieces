@@ -4266,6 +4266,7 @@
   "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed never reached; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance": "Release feed not reached since {date}; set AP_RELEASE_FEED_URL for an air-gapped instance",
   "Could not save this status": "Could not save this status",
+  "Could not dismiss the upgrade notice": "Could not dismiss the upgrade notice",
   "Before you upgrade": "Before you upgrade",
   "{count, plural, =1 {# action to take first.} other {# actions to take first.}}": "{count, plural, =1 {# action to take first.} other {# actions to take first.}}",
   "Nothing blocks the upgrade.": "Nothing blocks the upgrade.",
@@ -4365,5 +4366,6 @@
   "{version} is not in this instance’s piece catalogue, so these steps fail to load after the upgrade. Run piece sync before upgrading.": "{version} is not in this instance’s piece catalogue, so these steps fail to load after the upgrade. Run piece sync before upgrading.",
   "Step": "Step",
   "Published and draft": "Published and draft",
-  "Showing {shown} of {count} steps.": "Showing {shown} of {count} steps."
+  "Showing {shown} of {count} steps.": "Showing {shown} of {count} steps.",
+  "{version} is available. See what it changes for this instance.": "{version} is available. See what it changes for this instance."
 }
