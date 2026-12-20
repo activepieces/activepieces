@@ -255,11 +255,11 @@ describe('piece migrations in Before you upgrade', () => {
     const blocking = pieceMigrations({ groups: [group({ piece: SHEETS, targetInCatalogue: false })] });
     const marked = {
       ...blocking,
-      noteStatus: { noteId: blocking.noteId, status: UpgradeNoteStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' },
+      itemStatus: { itemId: blocking.itemId, status: UpgradeItemStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' },
     };
     const row: BeforeRow = { kind: BeforeRowKind.PIECE_MIGRATIONS, item: marked };
 
-    expect(upgradesUtils.rowNoteStatus({ row })?.status).toBe(UpgradeNoteStatus.DONE);
+    expect(upgradesUtils.rowItemStatus({ row })?.status).toBe(UpgradeItemStatus.DONE);
     expect(upgradesUtils.isOpenAction({ row })).toBe(false);
   });
 

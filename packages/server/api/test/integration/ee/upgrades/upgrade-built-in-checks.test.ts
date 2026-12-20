@@ -13,7 +13,7 @@ import {
     ReleaseKind,
     ReleaseMigrations,
     ReleasePieceMigration,
-    UpgradeNoteStatus,
+    UpgradeItemStatus,
     UpgradeReport,
     UpgradeReportItemStatus,
 } from '@activepieces/shared'
@@ -217,15 +217,15 @@ describe('Built-in upgrade checks', () => {
         feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }] })]
         await reportFor({ ctx, target: tagAt(1) })
 
-        const marked = await ctx.post(`/v1/upgrades/notes/${encodeURIComponent('built-in/piece-migrations')}/status`, { status: UpgradeNoteStatus.DONE })
+        const marked = await ctx.post(`/v1/upgrades/items/${encodeURIComponent('built-in/piece-migrations')}/status`, { status: UpgradeItemStatus.DONE })
 
         expect(marked?.statusCode).toBe(StatusCodes.OK)
-        expect(marked?.json()).toMatchObject({ noteId: 'built-in/piece-migrations', status: UpgradeNoteStatus.DONE, matchCountAtChange: 1 })
-        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus?.status).toBe(UpgradeNoteStatus.DONE)
+        expect(marked?.json()).toMatchObject({ itemId: 'built-in/piece-migrations', status: UpgradeItemStatus.DONE, matchCountAtChange: 1 })
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.itemStatus?.status).toBe(UpgradeItemStatus.DONE)
 
         feed.entries = [entry({ tag: tagAt(1), pieceMigrations: [{ piece: DRIVE, from: '0.7.9', to: '0.7.10' }, { piece: JIRA, from: '1.1.0', to: '1.2.0' }] })]
 
-        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.noteStatus).toBeUndefined()
+        expect(pieceMigrationsItem({ report: await reportFor({ ctx, target: tagAt(1) }) })?.itemStatus).toBeUndefined()
     })
 
     it('passes when the moves in range match no step, and adds no item when no release in range moves a piece', async () => {

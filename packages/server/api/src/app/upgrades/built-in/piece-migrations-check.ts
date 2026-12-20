@@ -177,7 +177,7 @@ function itemFor({ target, pieceMoves }: { target: string, pieceMoves: UpgradePi
     const { stepCount, groups } = pieceMoves
     const blocks = groups.some((group) => !group.targetInCatalogue)
     const base = {
-        noteId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
+        itemId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
         release: target,
         title: `Piece migrations: ${stepCount} ${stepCount === 1 ? 'step moves to a newer piece version' : 'steps move to newer piece versions'}`,
         impact: blocks ? BreakingChangeImpact.BLOCKS_UPGRADE : BreakingChangeImpact.BEHAVIOR_CHANGES,
@@ -192,7 +192,7 @@ function itemFor({ target, pieceMoves }: { target: string, pieceMoves: UpgradePi
 function findingFor({ group }: { group: UpgradePieceMoveGroup }): UpgradeFinding {
     const moves = `${group.stepCount} ${group.stepCount === 1 ? 'step' : 'steps'} in ${group.flowCount} ${group.flowCount === 1 ? 'flow' : 'flows'} move from ${group.pieceDisplayName ?? group.piece} ${group.from} to ${group.to}`
     return {
-        noteId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
+        itemId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
         checkId: BuiltInUpgradeCheckId.PIECE_MIGRATIONS,
         impact: group.targetInCatalogue ? BreakingChangeImpact.BEHAVIOR_CHANGES : BreakingChangeImpact.BLOCKS_UPGRADE,
         level: UpgradeFindingLevel.AFFECTED,
