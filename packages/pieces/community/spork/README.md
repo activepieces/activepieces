@@ -6,6 +6,6 @@ Official [Spork](https://spork.run) piece for Activepieces: website screenshots,
 
 ## Setup
 
-1. Sign up free at [spork.run](https://spork.run) (100 free trial credits, no card required).
+1. Sign up free at [spork.run](https://spork.run) (1,000 free trial credits, no card required).
 2. Create a scoped API key at [spork.run/app/keys](https://spork.run/app/keys).
 3. Paste your `spork_live_...` API key in the Spork connection dialog.
