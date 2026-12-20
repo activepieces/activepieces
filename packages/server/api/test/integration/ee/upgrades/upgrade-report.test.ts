@@ -272,9 +272,10 @@ describe('Upgrade checks part 2', () => {
             ])
         })
 
-        it('answers only platform admins and rejects a target that is not a release tag', async () => {
+        it('answers only platform admins and rejects a target that is not a release tag or not in the feed', async () => {
             const ctx = await createTestContext(app!)
             expect((await ctx.get('/v1/upgrades/report', { target: 'latest' }))?.statusCode).toBe(StatusCodes.BAD_REQUEST)
+            expect((await ctx.get('/v1/upgrades/report', { target: tagAt(1) }))?.statusCode).toBe(StatusCodes.CONFLICT)
 
             const { mockUser } = await mockBasicUser({ user: { platformId: ctx.platform.id, platformRole: PlatformRole.MEMBER } })
             const token = await generateMockToken({ type: PrincipalType.USER, id: mockUser.id, platform: { id: ctx.platform.id } })

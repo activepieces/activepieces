@@ -1,4 +1,4 @@
-import { isNil, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { apVersionUtil } from '@activepieces/server-utils'
 import {
     BreakingChange,
@@ -30,6 +30,7 @@ import { upgradeItemStatusService } from './store/upgrade-item-status.service'
 export const upgradeReportService = (log: FastifyBaseLogger) => ({
     async get({ platformId, target, refresh = false }: { platformId: string, target: string, refresh?: boolean }): Promise<UpgradeReport> {
         const feed = await releaseFeedService(log).get()
+        assertInFeed({ entries: feed.entries, target })
         const runningTag = apVersionUtil.getRunningTag()
         const run = await upgradeCheckRunService(log).current({
             platformId,
@@ -38,17 +39,19 @@ export const upgradeReportService = (log: FastifyBaseLogger) => ({
             refresh,
             runChecks: ({ previous }) => runChecks({ platformId, runningTag, entries: feed.entries, previous, log }),
         })
-        const statuses = new Map((await upgradeItemStatusService(log).list({ platformId })).map((status) => [status.itemId, status]))
-        const databaseChanges = statuses.get(upgradeBuiltInItemId.databaseChanges({ target }))
         const stored = new Map(run.results.breakingChanges.map((item) => [breakingChangeKey({ breakingChange: { id: item.itemId, release: item.release } }), item]))
         const breakingChanges = breakingChangesOf({ entries: entriesBetween({ entries: feed.entries, running: runningTag, target }) })
-        const items = [
+        const reportItems = [
             ...breakingChanges.flatMap((breakingChange) => {
                 const item = stored.get(breakingChangeKey({ breakingChange }))
                 return isNil(item) ? [] : [{ ...item, ...itemBase({ breakingChange }) }]
             }),
-            ...builtInsFor({ results: run.results, target }),
-        ].map((item) => withStatus({ item, status: statuses.get(item.itemId) ?? (upgradeBuiltInItemId.isMigrations({ itemId: item.itemId }) ? databaseChanges : undefined) }))
+            ...(run.results.builtIns.find((builtIn) => builtIn.target === target)?.items ?? []),
+        ]
+        const databaseChangesId = upgradeBuiltInItemId.databaseChanges({ target })
+        const statuses = new Map((await upgradeItemStatusService(log).listForItems({ platformId, itemIds: [...reportItems.map((item) => item.itemId), databaseChangesId] })).map((status) => [status.itemId, status]))
+        const databaseChanges = statuses.get(databaseChangesId)
+        const items = reportItems.map((item) => withStatus({ item, status: statuses.get(item.itemId) ?? (upgradeBuiltInItemId.isMigrations({ itemId: item.itemId }) ? databaseChanges : undefined) }))
         return { runningTag, target, checkedAt: dayjs(run.checkedAt).toISOString(), installMethod: installMethod.detect({ env: process.env }), feedStatus: feed.status, feedFreshness: freshness({ fetchedAt: feed.fetchedAt, now: Date.now() }), items }
     },
 })
@@ -107,9 +110,13 @@ function breakingChangeKey({ breakingChange }: { breakingChange: { id: string, r
     return `${breakingChange.release} ${breakingChange.id}`
 }
 
-function builtInsFor({ results, target }: { results: UpgradeCheckRunResults, target: string }): UpgradeReportItem[] {
-    const candidates = results.builtIns.filter((builtIn) => releaseVersion.compare({ a: builtIn.target, b: target }) <= 0)
-    return (candidates.find((builtIn) => builtIn.target === target) ?? candidates.at(-1))?.items ?? []
+function assertInFeed({ entries, target }: { entries: ReleaseFeedEntry[], target: string }): void {
+    if (!entries.some((entry) => entry.tag === target)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.VALIDATION,
+            params: { message: `Release ${target} is not in the release feed` },
+        })
+    }
 }
 
 function entriesBetween({ entries, running, target }: { entries: ReleaseFeedEntry[], running: string, target: string }): ReleaseFeedEntry[] {

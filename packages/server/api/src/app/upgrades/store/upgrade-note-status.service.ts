@@ -13,8 +13,11 @@ const statusRepo = repoFactory(UpgradeNoteStatusEntity)
 const runRepo = repoFactory(UpgradeCheckRunEntity)
 
 export const upgradeNoteStatusService = (log: FastifyBaseLogger) => ({
-    async list({ platformId }: { platformId: string }): Promise<UpgradeNoteStatusRecord[]> {
-        const rows = await statusRepo().findBy({ platformId })
+    async listForNotes({ platformId, noteIds }: { platformId: string, noteIds: string[] }): Promise<UpgradeNoteStatusRecord[]> {
+        if (noteIds.length === 0) {
+            return []
+        }
+        const rows = await statusRepo().findBy({ platformId, noteId: In(noteIds) })
         return rows.map((row) => toRecord({ row }))
     },
 
@@ -24,13 +27,14 @@ export const upgradeNoteStatusService = (log: FastifyBaseLogger) => ({
 
     async reconcile({ platformId, runningTag, entries, results, entityManager }: ReconcileParams): Promise<void> {
         const counts = matchCountsOf({ results })
-        const passed = passedNoteIds({ runningTag, entries })
-        const statuses = await statusRepo(entityManager).findBy({ platformId })
-        const removed = statuses
-            .filter((row) => (passed.has(row.noteId) && !counts.has(row.noteId)) || (counts.get(row.noteId) ?? 0) > row.matchCountAtChange)
-            .map((row) => row.id)
-        if (removed.length > 0) {
-            await statusRepo(entityManager).delete({ platformId, id: In(removed) })
+        const passedWithoutResult = [...passedNoteIds({ runningTag, entries })].filter((noteId) => !counts.has(noteId))
+        if (passedWithoutResult.length > 0) {
+            await statusRepo(entityManager).delete({ platformId, noteId: In(passedWithoutResult) })
+        }
+        const counted = counts.size === 0 ? [] : await statusRepo(entityManager).findBy({ platformId, noteId: In([...counts.keys()]) })
+        const reopened = counted.filter((row) => (counts.get(row.noteId) ?? 0) > row.matchCountAtChange).map((row) => row.id)
+        if (reopened.length > 0) {
+            await statusRepo(entityManager).delete({ platformId, id: In(reopened) })
         }
     },
 })

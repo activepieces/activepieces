@@ -78,6 +78,17 @@ describe('Built-in upgrade checks', () => {
         expect(report.items.filter((item) => item.itemId.startsWith('built-in/'))).toEqual([])
     })
 
+    it('rejects a target that is not in the feed instead of showing the built-in items of another release', async () => {
+        const ctx = await createTestContext(app!)
+        const rc = `${tagAt(1)}-rc.1`
+        feed.entries = [entry({ tag: rc, migrations: { blocking: 1, background: 0, breaking: ['DropRcColumn1790000000000'] } })]
+
+        const missing = await ctx.get('/v1/upgrades/report', { target: tagAt(1) })
+
+        expect(missing?.statusCode).toBe(StatusCodes.CONFLICT)
+        expect((await reportFor({ ctx, target: rc })).items.map((item) => item.noteId)).toContain(`built-in/migrations/${rc}`)
+    })
+
     it('blocks the upgrade when the role or database sets statement_timeout and the target runs migrations, honouring a more specific override', async () => {
         const ctx = await createTestContext(app!)
         feed.entries = [entry({ tag: tagAt(1), migrations: { blocking: 3, background: 1, breaking: [] } })]
@@ -143,6 +154,7 @@ describe('Built-in upgrade checks', () => {
 
     it('marks the feed stale when the last good fetch is older than 24 h, with its age and state', async () => {
         const ctx = await createTestContext(app!)
+        feed.entries = [entry({ tag: tagAt(1), migrations: { blocking: 0, background: 0, breaking: [] } })]
         feed.fetchedAt = dayjs().subtract(25, 'hour').toISOString()
         feed.status = ReleaseFeedStatus.UNREACHABLE
 
@@ -188,7 +200,7 @@ function timeoutItem({ report }: { report: UpgradeReport }): UpgradeReport['item
 function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations }): ReleaseFeedEntry {
     return {
         tag,
-        kind: tag.includes('-hotfix.') ? ReleaseKind.HOTFIX : ReleaseKind.MINOR,
+        kind: kindOf({ tag }),
         line: tag.split('.').slice(0, 2).join('.'),
         releasedAt: '2026-12-01T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,
@@ -197,6 +209,13 @@ function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations
         pieceMigrations: [],
         supportedUntil: null,
     }
+}
+
+function kindOf({ tag }: { tag: string }): ReleaseKind {
+    if (tag.includes('-hotfix.')) {
+        return ReleaseKind.HOTFIX
+    }
+    return tag.includes('-rc.') ? ReleaseKind.RC : ReleaseKind.MINOR
 }
 
 type FeedState = {
