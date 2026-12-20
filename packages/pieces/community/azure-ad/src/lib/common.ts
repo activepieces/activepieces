@@ -752,6 +752,8 @@ export const flattenedUserFields: OutputSchema['fields'] = [
     { key: 'accountEnabled', label: 'Account Enabled', format: 'boolean' },
 ];
 
+export const USER_PROFILE_SELECT = 'id,displayName,userPrincipalName,mail,givenName,surname,jobTitle,mobilePhone,businessPhones,officeLocation,preferredLanguage,accountEnabled';
+
 export const flattenedGroupFields: OutputSchema['fields'] = [
     { key: 'id', label: 'Group ID' },
     { key: 'displayName', label: 'Display Name' },

@@ -46,7 +46,9 @@ export const listUserGroupsAction = createAction({
             query: {
                 $select: GROUP_ITEM_SELECT,
                 $top: String(clampLimit({ value: context.propsValue.limit, max: 100, fallback: 25 })),
+                $count: 'true',
             },
+            headers: { ConsistencyLevel: 'eventual' },
             cursor: cursor ?? undefined,
         });
         return { ...page, items: page.items.map((item) => stripODataKeys(item)) };

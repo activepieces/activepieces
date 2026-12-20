@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { azureAdAuth } from '../auth';
-import { callGraphApi, clampLimit, flattenedUserFields, flattenUser } from '../common';
+import { callGraphApi, clampLimit, flattenedUserFields, flattenUser, USER_PROFILE_SELECT } from '../common';
 
 export const listUsersAction = createAction({
     auth: azureAdAuth,
@@ -33,7 +33,7 @@ export const listUsersAction = createAction({
     async run(context) {
         const token = context.auth.access_token;
         const { filter } = context.propsValue;
-        const query: Record<string, string> = { $top: String(clampLimit({ value: context.propsValue.top, max: 999, fallback: 100 })) };
+        const query: Record<string, string> = { $select: USER_PROFILE_SELECT, $top: String(clampLimit({ value: context.propsValue.top, max: 999, fallback: 100 })) };
         if (filter) query['$filter'] = filter;
         const result = await callGraphApi<{ value?: Record<string, unknown>[] }>(token, {
             method: HttpMethod.GET,

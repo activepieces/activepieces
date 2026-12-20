@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { azureAdAuth } from '../auth';
-import { callGraphApi, clampLimit, flattenedUserFields, flattenUser } from '../common';
+import { callGraphApi, clampLimit, flattenedUserFields, flattenUser, USER_PROFILE_SELECT } from '../common';
 
 export const getEnabledUsersAction = createAction({
     auth: azureAdAuth,
@@ -31,6 +31,7 @@ export const getEnabledUsersAction = createAction({
             url: '/users',
             query: {
                 $filter: 'accountEnabled eq true',
+                $select: USER_PROFILE_SELECT,
                 $top: String(top),
             },
         });

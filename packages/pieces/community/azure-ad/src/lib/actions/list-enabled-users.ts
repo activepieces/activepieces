@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { azureAdAuth } from '../auth';
-import { clampLimit, fetchAllGraphPages, flattenedUserFields, flattenUser } from '../common';
+import { clampLimit, fetchAllGraphPages, flattenedUserFields, flattenUser, USER_PROFILE_SELECT } from '../common';
 
 const MAX_PAGES = 50;
 
@@ -29,7 +29,7 @@ export const listEnabledUsersAction = createAction({
         const users = await fetchAllGraphPages<Record<string, unknown>>({
             accessToken: context.auth.access_token,
             url: '/users',
-            query: { $filter: 'accountEnabled eq true', $top: String(pageSize) },
+            query: { $filter: 'accountEnabled eq true', $select: USER_PROFILE_SELECT, $top: String(pageSize) },
             maxPages: MAX_PAGES,
             tooManyMessage: `More than ${MAX_PAGES} pages of ${pageSize} enabled users exist. Raise Page Size (max 999) or use Get Enabled Users / Custom API Call to page manually.`,
         });

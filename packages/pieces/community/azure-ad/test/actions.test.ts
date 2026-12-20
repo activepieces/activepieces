@@ -134,7 +134,8 @@ describe('list_groups / list_user_groups', () => {
     it('list_user_groups reads memberOf cast to groups', async () => {
         respond({ body: { value: [] } });
         const out = await run({ action: listUserGroupsAction, props: { userId: 'ada@x.com', limit: 10 } });
-        expect(call({ index: 0 }).url).toMatch(new RegExp(`^${G}/users/ada@x.com/memberOf/microsoft.graph.group\\?\\$select=.*&\\$top=10$`));
+        expect(call({ index: 0 }).url).toMatch(new RegExp(`^${G}/users/ada@x.com/memberOf/microsoft.graph.group\\?\\$select=.*&\\$top=10&\\$count=true$`));
+        expect(call({ index: 0 }).headers.ConsistencyLevel).toBe('eventual');
         expect(out).toEqual({ items: [], next_cursor: null, has_more: false });
     });
 });
@@ -375,6 +376,7 @@ describe('create_group', () => {
         respond({ body: { '@odata.context': 'x', id: 'u1' } });
         const out = await run({ action: getUserByIdAction, props: { userId: 'u1' } });
         expect(Object.keys(out instanceof Object ? out : {}).some((k) => k.startsWith('@odata.'))).toBe(false);
+        expect(call({ index: 0 }).url).toContain('$select=id,displayName,userPrincipalName,mail,givenName,surname,jobTitle,mobilePhone,businessPhones,officeLocation,preferredLanguage,accountEnabled');
     });
 });
 
