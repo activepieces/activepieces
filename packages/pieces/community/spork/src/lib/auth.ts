@@ -5,7 +5,7 @@ import { sporkRequest } from './common/client';
 const markdownDescription = `
 Follow these steps to create a scoped Spork API key:
 
-1. Sign in or create a free account at [spork.run](https://spork.run/app/keys) (100 free trial credits, no card required).
+1. Sign in or create a free account at [spork.run](https://spork.run/app/keys) (1,000 free trial credits, no card required).
 2. Mint a scoped API key (optionally restricting tools and daily credit caps).
 3. Paste your \`spork_live_...\` key below.
 `;
