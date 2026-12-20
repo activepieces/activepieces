@@ -1261,69 +1261,117 @@ const newVillageEvent: OutputSchema = {
   ],
 };
 
+const metadataField: OutputSchema['fields'][number] = {
+  key: 'metadata',
+  label: 'Metadata',
+  children: [{ key: 'request_id', label: 'Request ID' }],
+};
+
+function withMetadata(schema: OutputSchema): OutputSchema {
+  const hasData = schema.fields.some((field) => field.key === 'data');
+  const hasMetadata = schema.fields.some((field) => field.key === 'metadata');
+  return hasData && !hasMetadata ? { ...schema, fields: [...schema.fields, metadataField] } : schema;
+}
+
+function withFields({ schema, path, keys }: { schema: OutputSchema; path: string; keys: string[] }): OutputSchema {
+  return { ...schema, fields: addAtPath({ fields: schema.fields, segments: path.split('.'), keys }) };
+}
+
+function addAtPath({
+  fields,
+  segments,
+  keys,
+}: {
+  fields: OutputSchema['fields'];
+  segments: string[];
+  keys: string[];
+}): OutputSchema['fields'] {
+  if (segments.length === 0) {
+    const existing = new Set(fields.map((field) => field.key));
+    return [...fields, ...keys.filter((key) => !existing.has(key)).map((key) => ({ key, label: labelFor(key) }))];
+  }
+  const [head, ...rest] = segments;
+  const isList = head.endsWith('[]');
+  const key = isList ? head.slice(0, -2) : head;
+  return fields.map((field) => {
+    if (field.key !== key) {
+      return field;
+    }
+    if (isList) {
+      return { ...field, listItems: addAtPath({ fields: field.listItems ?? [], segments: rest, keys }) };
+    }
+    return { ...field, children: addAtPath({ fields: field.children ?? [], segments: rest, keys }) };
+  });
+}
+
+function labelFor(key: string): string {
+  const words = key.split('_').filter((word) => word.length > 0);
+  return words.map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word)).join(' ');
+}
+
 export const villageSchemas = {
-  getAppInfo,
-  getCurrentUser,
-  getUserStatus,
-  importRelationships,
-  importRelationshipsFromList,
-  listWorkOverlaps,
-  getWorkOverlapStats,
-  checkCompanyPaths,
-  checkCompanyPathsBulk,
-  enrichCompany,
-  enrichCompanyBulk,
-  getCompanyPaths,
-  listCompanies,
-  searchCompanies,
-  sortCompanies,
-  listGroups,
-  listTeams,
-  upsertTeamOrGroup,
-  successResult,
-  joinTeam,
-  leaveTeam,
-  discoverTeamsByDomain,
-  singleList,
-  listLists,
-  getList,
-  addListItems,
-  removeListItems,
-  checkListMembership,
-  messageResult,
-  refreshList,
-  enrichPerson,
-  enrichPersonBulk,
-  enrichPersonEmail,
-  enrichPersonEmailBulk,
-  getPersonPaths,
-  getPersonPathsBulk,
-  getPersonPosts,
-  listPeople,
-  searchPeople,
-  sortPeople,
-  singleWebhook,
-  createWebhook,
-  listWebhooks,
-  listSequences,
-  getSequence,
-  createSequence,
-  listSequenceLeads,
-  addSequenceLeads,
-  listSequenceEmails,
-  listEmailActivities,
-  aiFindPeople,
-  aiFindCompanies,
-  aiNetworkPeople,
-  aiNetworkCompanies,
-  aiAddPersonToList,
-  aiAddRelationship,
-  aiAddLeadToSequence,
-  aiResolveByName,
-  archiveSequence,
-  deleteSequenceLead,
-  refreshJobs,
-  listIntegrations,
-  integrationResult,
-  newVillageEvent,
+  getAppInfo: withMetadata(getAppInfo),
+  getCurrentUser: withMetadata(getCurrentUser),
+  getUserStatus: withMetadata(getUserStatus),
+  importRelationships: withMetadata(withFields({ schema: importRelationships, path: 'data.results[]', keys: ['person'] })),
+  importRelationshipsFromList: withMetadata(importRelationshipsFromList),
+  listWorkOverlaps: withMetadata(withFields({ schema: withFields({ schema: listWorkOverlaps, path: 'data[]', keys: ['avatar', 'connection', 'other_connections'] }), path: 'data[].companies[]', keys: ['company_id', 'company_linkedin', 'company_logo'] })),
+  getWorkOverlapStats: withMetadata(getWorkOverlapStats),
+  checkCompanyPaths: withMetadata(checkCompanyPaths),
+  checkCompanyPathsBulk: withMetadata(checkCompanyPathsBulk),
+  enrichCompany: withMetadata(enrichCompany),
+  enrichCompanyBulk: withMetadata(enrichCompanyBulk),
+  getCompanyPaths: withMetadata(getCompanyPaths),
+  listCompanies: withMetadata(listCompanies),
+  searchCompanies: withMetadata(searchCompanies),
+  sortCompanies: withMetadata(sortCompanies),
+  listGroups: withMetadata(listGroups),
+  listTeams: withMetadata(listTeams),
+  upsertTeamOrGroup: withMetadata(upsertTeamOrGroup),
+  successResult: withMetadata(withFields({ schema: successResult, path: 'data', keys: ['warnings'] })),
+  joinTeam: withMetadata(joinTeam),
+  leaveTeam: withMetadata(leaveTeam),
+  discoverTeamsByDomain: withMetadata(discoverTeamsByDomain),
+  singleList: withMetadata(singleList),
+  listLists: withMetadata(listLists),
+  getList: withMetadata(withFields({ schema: getList, path: 'data', keys: ['criteria', 'viewer_can_manage'] })),
+  addListItems: withMetadata(addListItems),
+  removeListItems: withMetadata(removeListItems),
+  checkListMembership: withMetadata(checkListMembership),
+  messageResult: withMetadata(messageResult),
+  refreshList: withMetadata(refreshList),
+  enrichPerson: withMetadata(enrichPerson),
+  enrichPersonBulk: withMetadata(enrichPersonBulk),
+  enrichPersonEmail: withMetadata(enrichPersonEmail),
+  enrichPersonEmailBulk: withMetadata(withFields({ schema: enrichPersonEmailBulk, path: 'data[]', keys: ['email_sha256'] })),
+  getPersonPaths: withMetadata(getPersonPaths),
+  getPersonPathsBulk: withMetadata(withFields({ schema: withFields({ schema: getPersonPathsBulk, path: 'data[].paths[]', keys: ['score_meta', 'starters'] }), path: 'data[].target', keys: ['id', 'identity_id', 'first_name', 'last_name', 'village_person_url'] })),
+  getPersonPosts: withMetadata(withFields({ schema: getPersonPosts, path: 'data[].repost', keys: ['author'] })),
+  listPeople: withMetadata(listPeople),
+  searchPeople: withMetadata(withFields({ schema: searchPeople, path: 'data[]', keys: ['about_me', 'last_enrichment_at'] })),
+  sortPeople: withMetadata(sortPeople),
+  singleWebhook: withMetadata(singleWebhook),
+  createWebhook: withMetadata(createWebhook),
+  listWebhooks: withMetadata(listWebhooks),
+  listSequences: withMetadata(listSequences),
+  getSequence: withMetadata(withFields({ schema: getSequence, path: 'data', keys: ['total_leads', 'active_leads', 'scheduled_count', 'sent_count', 'opened_count', 'replied_count', 'open_rate', 'click_rate', 'reply_rate', 'forward_rate'] })),
+  createSequence: withMetadata(createSequence),
+  listSequenceLeads: withMetadata(withFields({ schema: withFields({ schema: withFields({ schema: withFields({ schema: listSequenceLeads, path: 'data[]', keys: ['latest_update'] }), path: 'data[].person', keys: ['location'] }), path: 'data[].person.position', keys: ['start_date', 'end_date'] }), path: 'data[].person.position.company', keys: ['id', 'linkedin_url'] })),
+  addSequenceLeads: withMetadata(addSequenceLeads),
+  listSequenceEmails: withMetadata(withFields({ schema: listSequenceEmails, path: 'data.emails[]', keys: ['sequence_id', 'person', 'recipient', 'content', 'created_at'] })),
+  listEmailActivities: withMetadata(withFields({ schema: listEmailActivities, path: 'data.activities[]', keys: ['person', 'sequence', 'sequence_lead', 'email_outgoing', 'introducer_data', 'ai_prompt', 'confidence_evaluation', 'decision_confirmed_at', 'staleness'] })),
+  aiFindPeople: withMetadata(aiFindPeople),
+  aiFindCompanies: withMetadata(aiFindCompanies),
+  aiNetworkPeople: withMetadata(aiNetworkPeople),
+  aiNetworkCompanies: withMetadata(aiNetworkCompanies),
+  aiAddPersonToList: withMetadata(aiAddPersonToList),
+  aiAddRelationship: withMetadata(aiAddRelationship),
+  aiAddLeadToSequence: withMetadata(aiAddLeadToSequence),
+  aiResolveByName: withMetadata(aiResolveByName),
+  archiveSequence: withMetadata(archiveSequence),
+  deleteSequenceLead: withMetadata(deleteSequenceLead),
+  refreshJobs: withMetadata(refreshJobs),
+  listIntegrations: withMetadata(listIntegrations),
+  integrationResult: withMetadata(integrationResult),
+  newVillageEvent: withMetadata(newVillageEvent),
 };
