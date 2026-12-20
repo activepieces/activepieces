@@ -123,7 +123,7 @@ function entry({ tag, kind = ReleaseKind.MINOR }: { tag: string, kind?: ReleaseK
         releasedAt: '2026-12-01T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations: { blocking: 0, background: 0, breaking: [] },
-        notes: [],
+        breakingChanges: [],
         pieceMigrations: [],
         supportedUntil: null,
     }
