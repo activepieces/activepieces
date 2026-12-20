@@ -180,21 +180,21 @@ export const tableV2RecordService = {
 
     async delete({ projectId, tableExternalId, recordIds, source, log }: DeleteParams): Promise<string[]> {
         assertCountWithinRange({ count: recordIds.length, max: MAX_RECORDS_PER_REQUEST })
-        const { tableId, deleted, deleteWebhooks } = await tablesV2TransactionsHelper.transaction({
+        const { tableId, deletedRecords, recordDeletedWebhooks } = await tablesV2TransactionsHelper.transaction({
             access: TablesAccess.WRITE,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                const deleteWebhooks = await tableV2WebhookService.listForEvent({ tableId: table.id, event: TableWebhookEventType.RECORD_DELETED, manager })
-                const returnedFields = deleteWebhooks.length > 0 ? fields : []
+                const recordDeletedWebhooks = await tableV2WebhookService.listForEvent({ tableId: table.id, event: TableWebhookEventType.RECORD_DELETED, manager })
+                const returnedFields = recordDeletedWebhooks.length > 0 ? fields : []
                 const rows = await dataTableDml.deleteRows({ manager, tableId: table.id, fields: returnedFields, recordIds })
                 if (rows.length > 0) {
                     await dataTableDml.decreaseRecordCount({ manager, tableId: table.id, count: rows.length })
                 }
-                return { tableId: table.id, deleted: recordValues.keyFieldValuesByFieldExternalId({ rows, fields: returnedFields }), deleteWebhooks }
+                return { tableId: table.id, deletedRecords: recordValues.keyFieldValuesByFieldExternalId({ rows, fields: returnedFields }), recordDeletedWebhooks }
             },
         })
-        await tableV2RecordEvents.sendToWebhooks({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deleted, webhooks: deleteWebhooks, source, log })
-        return deleted.map((record) => record.id)
+        await tableV2RecordEvents.sendToWebhooks({ tableId, event: TableWebhookEventType.RECORD_DELETED, records: deletedRecords, webhooks: recordDeletedWebhooks, source, log })
+        return deletedRecords.map((record) => record.id)
     },
 
     async clear({ projectId, tableExternalId }: ClearParams): Promise<number> {
