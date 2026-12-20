@@ -199,7 +199,6 @@ const getAppInfo: OutputSchema = {
         { key: 'logo', label: 'Logo', format: 'image' },
         { key: 'is_active', label: 'Is Active', format: 'boolean' },
         { key: 'payer', label: 'Payer' },
-        { key: 'mode', label: 'Mode' },
         { key: 'trusted', label: 'Trusted', format: 'boolean' },
         { key: 'team_id', label: 'Team ID' },
         { key: 'public_key', label: 'Public Key' },
@@ -841,15 +840,16 @@ const listPeople: OutputSchema = {
         { key: 'avatar', label: 'Avatar', format: 'image' },
         { key: 'headline', label: 'Headline' },
         { key: 'location', label: 'Location' },
-        { key: 'work_relevant', label: 'Current Role', children: workFields },
+        {
+          key: 'work_relevant',
+          label: 'Current Role',
+          children: workFields.filter((field) => field.key !== 'description' && field.key !== 'location'),
+        },
         { key: 'score', label: 'Score', format: 'number' },
         { key: 'score_label', label: 'Score Label' },
       ],
     },
-    {
-      ...paginationField,
-      children: [...(paginationField.children ?? []), { key: 'limit', label: 'Limit', format: 'number' }],
-    },
+    paginationField,
   ],
 };
 
