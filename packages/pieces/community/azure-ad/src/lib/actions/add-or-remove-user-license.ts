@@ -15,7 +15,7 @@ export const addOrRemoveUserLicenseAction = createAction({
             'Assigns and/or removes license SKUs for an existing Microsoft Entra ID user in one call. licensesToAdd and licensesToRemove take skuId values (from List Subscribed Licenses). addLicenses (JSON, [{"skuId","disabledPlans"}]) and removeLicenses (JSON array of skuIds) are still accepted and merged with them; addLicenses wins when the same skuId appears in both add inputs. The same skuId cannot be added and removed at once. The user needs a usageLocation before licenses can be assigned. Idempotent: adding a license the user already holds, or removing one they do not hold, succeeds without change. A brief directory concurrency conflict (common right after Create User) is retried automatically.',
         idempotent: true,
     },
-    outputSchema: { fields: [...flattenedUserFields, { key: 'assignedLicenses', label: 'Assigned Licenses', description: 'The licenses the user holds after the change.' }] },
+    outputSchema: { fields: [...flattenedUserFields, { key: 'assignedLicenses', label: 'Assigned Licenses', description: 'Comma-separated skuIds the user holds after the change, or null when Microsoft Graph does not return them.' }] },
     props: {
         userId: userDropdown,
         licensesToAdd: skuMultiSelect({ displayName: 'Licenses to Add', description: 'Licenses to give the user. The user needs a usage location.' }),
@@ -43,7 +43,7 @@ export const addOrRemoveUserLicenseAction = createAction({
         for (let attempt = 1; ; attempt++) {
             try {
                 const user = await callGraphApi<Record<string, unknown>>(token, { method: HttpMethod.POST, url, body });
-                return flattenUser(user);
+                return { ...flattenUser(user), assignedLicenses: skuIdList(user['assignedLicenses']) };
             } catch (error) {
                 if (attempt > CONCURRENCY_RETRY_DELAYS_MS.length || !isConcurrencyViolation(error)) {
                     throw error;
@@ -100,6 +100,15 @@ function toSkuId({ entry, index }: { entry: unknown; index: number }): string {
 
 function uniqueBySku(list: LicenseAssignment[]): LicenseAssignment[] {
     return list.filter((a, i) => list.findIndex((b) => b.skuId === a.skuId) === i);
+}
+
+function skuIdList(value: unknown): string | null {
+    if (!Array.isArray(value)) return null;
+    return value.flatMap((entry) => (isRecord(entry) && typeof entry['skuId'] === 'string' ? [entry['skuId']] : [])).join(', ');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
 }
 
 function stringList(value: unknown): string[] {

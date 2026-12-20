@@ -194,7 +194,13 @@ describe('add_or_remove_user_license', () => {
         expect(addOrRemoveUserLicenseAction.aiMetadata?.idempotent).toBe(true);
         expect(call({ index: 0 })).toMatchObject({ method: 'POST', url: `${G}/users/u1/assignLicense`, body: { addLicenses: [{ skuId: 's1' }], removeLicenses: ['s2'] } });
         expect(out).not.toHaveProperty('@odata.context');
-        expect(out).toMatchObject({ id: 'u1', mail: null, officeLocation: null, preferredLanguage: null, jobTitle: null, accountEnabled: null });
+        expect(out).toMatchObject({ id: 'u1', mail: null, officeLocation: null, preferredLanguage: null, jobTitle: null, accountEnabled: null, assignedLicenses: null });
+    });
+
+    it('returns assignedLicenses as comma-separated skuIds when Graph sends them', async () => {
+        respond({ body: { ...graphUser, assignedLicenses: [{ skuId: 's1', disabledPlans: [] }, { skuId: 's3', disabledPlans: ['p'] }] } });
+        const out = await run({ action: addOrRemoveUserLicenseAction, props: { userId: 'u1', licensesToAdd: ['s1'] } });
+        expect(out).toMatchObject({ assignedLicenses: 's1, s3' });
     });
 
     it('retries a 409 Directory_ConcurrencyViolation with backoff', async () => {

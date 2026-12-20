@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { azureAdAuth } from '../auth';
-import { callGraphApi, flattenedUserFields, flattenUser, userDropdown } from '../common';
+import { callGraphApi, flattenedUserFields, flattenUser, userDropdown, USER_PROFILE_SELECT } from '../common';
 
 export const updateUserAction = createAction({
     auth: azureAdAuth,
@@ -86,7 +86,7 @@ export const updateUserAction = createAction({
         const user = await callGraphApi<Record<string, unknown>>(token, {
             method: HttpMethod.GET,
             url: `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(String(userId))}`,
-            query: { $select: 'id,displayName,givenName,surname,userPrincipalName,mail,jobTitle,mobilePhone,officeLocation,preferredLanguage,businessPhones,accountEnabled' },
+            query: { $select: USER_PROFILE_SELECT },
         });
         return flattenUser(user);
     },
