@@ -117,14 +117,14 @@ function stripQuery(path: string): string {
 
 function encodePathId(id: string): string {
   const trimmed = id.trim();
-  if (trimmed === '.' || trimmed === '..') {
-    throw new Error(`"${trimmed}" is not a valid ID.`);
-  }
   let decoded = trimmed;
   try {
     decoded = decodeURIComponent(trimmed);
   } catch {
     decoded = trimmed;
+  }
+  if (decoded.trim() === '.' || decoded.trim() === '..') {
+    throw new Error(`"${trimmed}" is not a valid ID.`);
   }
   return encodeURIComponent(decoded);
 }

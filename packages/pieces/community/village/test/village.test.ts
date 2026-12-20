@@ -303,6 +303,7 @@ describe('client list helpers and token', () => {
     expect(villageApi.clampLimit({ value: '' as unknown as number, max: 50, fallback: 25 })).toBe(25);
     expect(() => villageApi.clampLimit({ value: 0, max: 50, fallback: 25 })).toThrow('Limit must be between 1 and 50.');
     expect(() => villageApi.encodePathId('..')).toThrow('not a valid ID');
+    expect(() => villageApi.encodePathId('%2e%2e')).toThrow('not a valid ID');
     expect(villageApi.rowNumber({ row: { score: '7' }, key: 'score' })).toBe(7);
     expect(() => villageApi.rowNumber({ row: { score: '1,000' }, key: 'score' })).toThrow('"score" must be a number');
   });
