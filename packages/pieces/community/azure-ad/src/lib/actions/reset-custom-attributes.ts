@@ -78,6 +78,10 @@ export const resetCustomAttributesAction = createAction({
         const explicit = typeof extensionNames === 'string'
             ? Array.from(new Set(extensionNames.split(',').map((s) => s.trim()).filter(Boolean)))
             : [];
+        const notExtension = explicit.filter((name) => !name.startsWith('extension_'));
+        if (notExtension.length > 0) {
+            throw new Error(`Only directory extension attributes (names starting with extension_) can be cleared here: ${notExtension.join(', ')}.`);
+        }
         let keysToClear: string[];
         if (explicit.length > 0) {
             await callGraphApi<Record<string, unknown>>(token, {

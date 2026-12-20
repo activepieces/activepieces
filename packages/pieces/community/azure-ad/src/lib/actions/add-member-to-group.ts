@@ -29,13 +29,14 @@ export const addMemberToGroupAction = createAction({
     },
     async run(context) {
         const token = context.auth.access_token;
-        const { groupId, memberId } = context.propsValue;
+        const groupId = String(context.propsValue.groupId).trim();
+        const memberId = String(context.propsValue.memberId).trim();
 
         await callGraphApi(token, {
             method: HttpMethod.POST,
-            url: `https://graph.microsoft.com/v1.0/groups/${encodeURIComponent(String(groupId))}/members/$ref`,
+            url: `https://graph.microsoft.com/v1.0/groups/${encodeURIComponent(groupId)}/members/$ref`,
             body: {
-                '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${encodeURIComponent(String(memberId).trim())}`,
+                '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${encodeURIComponent(memberId)}`,
             },
         });
         return { success: true, message: 'Member added to group.', group_id: groupId, member_id: memberId };

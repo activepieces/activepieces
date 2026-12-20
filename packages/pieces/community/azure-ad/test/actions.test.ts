@@ -406,6 +406,11 @@ describe('extension attributes', () => {
         expect(out).toMatchObject({ success: true, id: 'u1', cleared: [EXT] });
     });
 
+    it('reset_custom_attributes refuses a standard field name and sends nothing', async () => {
+        await expect(run({ action: resetCustomAttributesAction, props: { resourceType: 'users', resourceId: 'u1', extensionNames: `${EXT}, jobTitle` } })).rejects.toThrow('names starting with extension_');
+        expect(sendRequest).not.toHaveBeenCalled();
+    });
+
     it('reset_custom_attributes with no names clears only attributes that have a value', async () => {
         const other = 'extension_0123456789abcdef0123456789abcdef_empty';
         respond({ body: { value: [{ name: EXT, targetObjects: ['User'] }, { name: other, targetObjects: ['User'] }] } });
