@@ -6,13 +6,17 @@ import { useNavigate } from 'react-router-dom';
 import { ProjectFilter } from '@/components/custom/project-filter';
 import { SearchInput } from '@/components/custom/search-input';
 import { SortMenu } from '@/components/custom/sort-menu';
+import { ViewToggle } from '@/components/custom/view-toggle';
 import {
   AllItemsEntry,
   AllItemsLayout,
   AllItemsList,
   AllItemsStatus,
   AllItemsTableSkeleton,
+  ItemCardsSkeleton,
+  FlowCard,
   FlowItem,
+  ProjectSection,
   SegmentedTabs,
   allItemsEntries,
   allItemsHooks,
@@ -92,14 +96,26 @@ export function AllFlowsPage() {
             options={allItemsToolbar.sortOptions()}
             testId="all-items-sort"
           />
+          <ViewToggle
+            value={view.view}
+            onChange={view.setView}
+            options={allItemsToolbar.viewOptions()}
+            testIdPrefix="all-items-view"
+          />
         </>
       }
       action={null}
     >
-      {isLoading || isError || entries.length === 0 ? (
+      {isLoading || view.isSwitchingView || isError || entries.length === 0 ? (
         <AllItemsStatus
-          isLoading={isLoading}
-          skeleton={<AllItemsTableSkeleton kind="flow" />}
+          isLoading={isLoading || view.isSwitchingView}
+          skeleton={
+            view.view === 'table' ? (
+              <AllItemsTableSkeleton kind="flow" />
+            ) : (
+              <ItemCardsSkeleton kind="flow" />
+            )
+          }
           isError={isError}
           entity={t('workflows')}
           emptyTitle={
@@ -112,12 +128,30 @@ export function AllFlowsPage() {
           }
           onRetry={refetch}
         />
-      ) : (
+      ) : view.renderedView === 'table' ? (
         <AllItemsList
           key={`${view.listKey}|${tab}`}
           entries={entries}
           onOpen={open}
         />
+      ) : (
+        allItemsEntries.groupByProject({ entries, projects }).map((group) => (
+          <ProjectSection
+            key={group.project.id}
+            project={group.project}
+            count={group.entries.length}
+          >
+            {group.entries.map((entry) =>
+              entry.kind === 'flow' ? (
+                <FlowCard
+                  key={allItemsEntries.key(entry)}
+                  item={entry.item}
+                  onOpen={() => open(entry)}
+                />
+              ) : null,
+            )}
+          </ProjectSection>
+        ))
       )}
     </AllItemsLayout>
   );

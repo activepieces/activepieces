@@ -78,4 +78,30 @@ test.describe('All items › projects', { tag: ['@feature:all-items', '@surface'
     }
   });
 
+
+  test('all flows filters by project and groups cards by project', async ({ page, flowsList, secondProject, allItems }) => {
+    const prefix = flowsList.newPrefix();
+    const [own] = await flowsList.seedFlows({ prefix, count: 1, publish: false });
+    const [other] = await flowsList.seedFlows({ prefix, count: 1, publish: false, session: secondProject.session });
+    const otherProjectName = await allItems.projectDisplayName({ projectId: secondProject.id });
+    const allItemsPage = new AllItemsPage(page);
+    await allItemsPage.visitFlows();
+    await allItemsPage.search(prefix);
+    await expect(allItemsPage.rowsMatching(prefix)).toHaveCount(2);
+
+    await expect(allItemsPage.projectFilter()).toBeVisible();
+    await allItemsPage.filterByProject(otherProjectName);
+    await expect(allItemsPage.row(other.flowName)).toBeVisible();
+    await expect(allItemsPage.row(own.flowName)).toBeHidden();
+    await expect(allItemsPage.rowsMatching(prefix)).toHaveCount(1);
+
+    await allItemsPage.filterByProject('All projects');
+    await expect(allItemsPage.rowsMatching(prefix)).toHaveCount(2);
+
+    await allItemsPage.switchView('cards');
+    await expect(allItemsPage.cardsMatching(prefix)).toHaveCount(2);
+    await expect(allItemsPage.card(own.flowName)).toBeVisible();
+    await expect(allItemsPage.card(other.flowName)).toBeVisible();
+    await expect(allItemsPage.projectSection(otherProjectName)).toBeVisible();
+  });
 });

@@ -1,6 +1,8 @@
 import { t } from 'i18next';
+import { LayoutGrid, List } from 'lucide-react';
 
 import { SortMenuOption } from '@/components/custom/sort-menu';
+import { ViewToggleOption } from '@/components/custom/view-toggle';
 import { cn } from '@/lib/utils';
 
 import { AllItemsSort } from '../lib/all-items-entries';
@@ -46,4 +48,13 @@ function sortOptions(): SortMenuOption<AllItemsSort>[] {
   ];
 }
 
-export const allItemsToolbar = { sortOptions };
+function viewOptions(): ViewToggleOption<AllItemsView>[] {
+  return [
+    { value: 'table', label: t('Table view'), icon: List },
+    { value: 'cards', label: t('Card view'), icon: LayoutGrid },
+  ];
+}
+
+export const allItemsToolbar = { sortOptions, viewOptions };
+
+export type AllItemsView = 'table' | 'cards';
