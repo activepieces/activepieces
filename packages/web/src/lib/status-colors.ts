@@ -6,6 +6,7 @@ import {
   McpActivityStatus,
   PieceSelectionMode,
   StepOutputStatus,
+  UpgradeItemStatus,
   UserStatus,
 } from '@activepieces/shared';
 
@@ -44,6 +45,7 @@ function colorsOf(status: Status): StatusColors {
     case SignInMethodStatus.CONNECTED:
     case DomainVerificationStatus.VERIFIED:
     case SecretManagerStatus.CONNECTED:
+    case UpgradeItemStatus.DONE:
       return SUCCESS;
     case FlowRunStatus.FAILED:
     case FlowRunStatus.INTERNAL_ERROR:
@@ -98,6 +100,7 @@ function colorsOf(status: Status): StatusColors {
     case BatchChildStatus.LOGS_UNAVAILABLE:
     case ChatStatus.INTERRUPTED:
     case ChatStatus.UNREAD:
+    case UpgradeItemStatus.NOT_APPLICABLE:
       return NEUTRAL;
     case FlowRunStatus.RUNNING:
     case StepOutputStatus.RUNNING:
@@ -191,7 +194,8 @@ export type Status =
   | SecretManagerStatus
   | SaveBarStatus
   | BatchChildStatus
-  | ChatStatus;
+  | ChatStatus
+  | UpgradeItemStatus;
 
 export type StatusColors = {
   text: string;
