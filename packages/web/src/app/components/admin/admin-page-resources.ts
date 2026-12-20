@@ -151,6 +151,10 @@ export const adminPageResources = {
   ],
   upgrades: [
     docs({
+      label: () => t('How to upgrade'),
+      path: 'install/configure-operate/upgrading',
+    }),
+    docs({
       label: () => t('Breaking changes'),
       path: 'install/reference/breaking-changes',
     }),
