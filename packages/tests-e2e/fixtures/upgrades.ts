@@ -5,19 +5,33 @@ export const test = base.extend<{ upgradesReport: UpgradesReportFake }>({
   upgradesReport: async ({ page }, use) => {
     let hits = 0;
     let answered = false;
+    const statuses = new Map<string, FakeItemStatus>();
     await use({
-      answer: async ({ report }) => {
+      answer: async ({ report, refreshed }) => {
         answered = true;
         await page.unroute(isReportRequest);
         await page.route(isReportRequest, async (route: Route) => {
           hits += 1;
           const target = new URL(route.request().url()).searchParams.get('target') ?? report.target;
-          await route.fulfill({ status: 200, json: forTarget({ report, target }) });
+          await route.fulfill({ status: 200, json: withStatuses({ report: forTarget({ report, target }), statuses }) });
         });
         await page.unroute(isRefreshRequest);
         await page.route(isRefreshRequest, async (route: Route) => {
           const body: { target?: string } = route.request().postDataJSON() ?? {};
-          await route.fulfill({ status: 200, json: forTarget({ report, target: body.target ?? report.target }) });
+          await route.fulfill({ status: 200, json: withStatuses({ report: forTarget({ report: refreshed ?? report, target: body.target ?? report.target }), statuses }) });
+        });
+        await page.unroute(isStatusRequest);
+        await page.route(isStatusRequest, async (route: Route) => {
+          const itemId = decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-2) ?? '');
+          const body: { status: string | null } = route.request().postDataJSON();
+          if (body.status === null) {
+            statuses.delete(itemId);
+            await route.fulfill({ status: 200, json: null });
+            return;
+          }
+          const record = { itemId, status: body.status, note: null, matchCountAtChange: 0, statusChangedBy: null, statusChangedAt: new Date().toISOString() };
+          statuses.set(itemId, record);
+          await route.fulfill({ status: 200, json: record });
         });
       },
       hits: () => hits,
@@ -49,6 +63,41 @@ export function releaseFeedReport({ target = '0.97.0' }: { target?: string } = {
       { tag: '0.97.0', releasedAt: '2026-12-01T00:00:00.000Z', kind: 'minor', releaseNotes: '## E2E highlights\n\nFaster run lists.', breakingChanges: [{ id: 'e2e-index-rebuild', title: 'E2E index rebuild needs a privilege' }] },
       { tag: '0.96.1', releasedAt: '2026-11-20T00:00:00.000Z', kind: 'patch', breakingChanges: [] },
       { tag: '0.96.0', releasedAt: '2026-11-10T00:00:00.000Z', kind: 'minor', breakingChanges: [{ id: 'e2e-env-renamed', title: 'E2E worker variable renamed' }] },
+    ],
+  };
+}
+
+export function checkedReport({ queueVariableSet = true }: { queueVariableSet?: boolean } = {}): FakeReport {
+  const base = releaseFeedReport();
+  const queueBreakingChange = breakingChange({ itemId: 'e2e-queue-variable', release: '0.96.0', title: 'E2E queue variable is renamed', impact: 'flows-fail' });
+  return {
+    ...base,
+    checkedAt: queueVariableSet ? new Date().toISOString() : new Date(Date.now() - 5 * 60_000).toISOString(),
+    items: [
+      queueVariableSet
+        ? { ...queueBreakingChange, status: 'affected', reviewReason: undefined, findings: [finding({ itemId: queueBreakingChange.itemId, subject: { envVar: 'AP_E2E_QUEUE_MODE' }, detail: 'AP_E2E_QUEUE_MODE is set on the app' })] }
+        : { ...queueBreakingChange, status: 'pass', reviewReason: undefined },
+      {
+        ...breakingChange({ itemId: 'e2e-sheets-trigger', release: '0.97.0', title: 'E2E sheets trigger skips bulk rows', impact: 'flows-may-fail' }),
+        status: 'affected',
+        reviewReason: undefined,
+        findings: [
+          finding({ itemId: 'e2e-sheets-trigger', subject: { flowId: E2E_FLOW_ID, projectId: E2E_PROJECT_ID, stepName: 'trigger', pieceName: '@activepieces/piece-google-sheets' }, detail: 'Step "New Row Added" uses @activepieces/piece-google-sheets 0.21.4 in flow "E2E invoices", published version' }),
+          finding({ itemId: 'e2e-sheets-trigger', subject: { connectionId: 'e2e-connection', pieceName: '@activepieces/piece-google-sheets' }, detail: 'Connection "E2E sheets" (OAUTH2)' }),
+        ],
+      },
+      { ...breakingChange({ itemId: 'e2e-future-check', release: '0.97.0', title: 'E2E check from a newer release', impact: 'flows-may-fail' }), reviewReason: 'unsupported', runnableFrom: '0.97.0', findings: [finding({ itemId: 'e2e-future-check', subject: {}, detail: 'This version cannot run this check.', level: 'unsupported' })] },
+      { ...breakingChange({ itemId: 'e2e-clean-check', release: '0.96.0', title: 'E2E index privilege is missing', impact: 'blocks-upgrade' }), status: 'pass', reviewReason: undefined },
+      breakingChange({ itemId: 'e2e-no-check', release: '0.96.0', title: 'E2E breaking change without a check', impact: 'behavior-changes' }),
+      {
+        itemId: 'built-in/migrations/0.97.0',
+        release: '0.97.0',
+        title: '0.97.0 runs 3 blocking migrations at startup and 1 background migration after it',
+        backupSuggested: true,
+        status: 'affected',
+        migrations: { blocking: 3, background: 1, breaking: ['E2EDropColumn1765000000000'] },
+        findings: [finding({ itemId: 'built-in/migrations/0.97.0', subject: {}, detail: 'Migration E2EDropColumn1765000000000 cannot be rolled back' })],
+      },
     ],
   };
 }
@@ -90,15 +139,55 @@ function breakingChange({ itemId, release, title, impact }: { itemId: string; re
   };
 }
 
+function finding({ itemId, subject, detail, level = 'affected' }: { itemId: string; subject: Record<string, string>; detail: string; level?: string }): FakeFinding {
+  return { itemId, checkId: 'check', level, subject, detail };
+}
+
 function isReportRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report');
+}
+
+function isStatusRequest(url: URL): boolean {
+  return /\/v1\/upgrades\/items\/[^/]+\/status$/.test(url.pathname);
+}
+
+function withStatuses({ report, statuses }: { report: FakeReport; statuses: Map<string, FakeItemStatus> }): FakeReport {
+  const databaseChanges = statuses.get(`built-in/migrations/target/${report.target}`);
+  return {
+    ...report,
+    items: report.items.map((item) => {
+      const itemStatus = statuses.get(item.itemId) ?? (item.itemId.startsWith('built-in/migrations/') ? databaseChanges : undefined);
+      return itemStatus === undefined ? item : { ...item, itemStatus };
+    }),
+  };
 }
 
 function isRefreshRequest(url: URL): boolean {
   return url.pathname.endsWith('/v1/upgrades/report/refresh');
 }
 
-type FakeReportItem = { itemId: string; release: string; title: string; impact: string; affects: unknown; body: string; status: string; reviewReason: string; findings: unknown[] };
+type FakeItemStatus = { itemId: string; status: string; note: null; matchCountAtChange: number; statusChangedBy: null; statusChangedAt: string };
+
+type FakeFinding = { itemId: string; checkId: string; level: string; subject: Record<string, string>; detail: string };
+
+type FakeReportItem = {
+  itemId: string;
+  release: string;
+  title: string;
+  impact?: string;
+  affects?: unknown;
+  body?: string;
+  status: string;
+  reviewReason?: string;
+  runnableFrom?: string;
+  migrations?: { blocking: number; background: number; breaking: string[] };
+  backupSuggested?: boolean;
+  itemStatus?: FakeItemStatus;
+  findings: FakeFinding[];
+};
+
+export const E2E_FLOW_ID = 'e2eUpgradesFlow00000001';
+export const E2E_PROJECT_ID = 'e2eUpgradesProject00001';
 
 export type FakeReport = {
   runningTag: string;
@@ -115,7 +204,7 @@ export type FakeReport = {
 };
 
 type UpgradesReportFake = {
-  answer: (params: { report: FakeReport }) => Promise<void>;
+  answer: (params: { report: FakeReport; refreshed?: FakeReport }) => Promise<void>;
   hits: () => number;
 };
 

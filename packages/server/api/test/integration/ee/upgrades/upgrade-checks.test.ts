@@ -50,7 +50,7 @@ describe('Upgrade check engine', () => {
                 checkId: 'check',
                 impact: BreakingChangeImpact.FLOWS_FAIL,
                 level: UpgradeFindingLevel.AFFECTED,
-                subject: {},
+                subject: { envVar: TEST_ENV },
                 detail: `${TEST_ENV} is set on the app`,
             }])
 
@@ -80,7 +80,7 @@ describe('Upgrade check engine', () => {
             const result = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_WORKER_CONCURRENCY', op: 'gte', value: 10, on: 'workers' } })
 
             expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
-            expect(result.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'shared-high' }])
+            expect(result.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'shared-high', envVar: 'AP_WORKER_CONCURRENCY' }])
         })
 
         it('checks a renamed variable on workers by the names each worker reports, and never passes a worker that reports none', async () => {
@@ -92,16 +92,16 @@ describe('Upgrade check engine', () => {
             const result = await evaluate({ platformId, check: present })
 
             expect(result.status).toBe(UpgradeCheckStatus.AFFECTED)
-            expect(result.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'still-old-name' }, UpgradeFindingLevel.AFFECTED]])
+            expect(result.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'still-old-name', envVar: 'AP_FLOW_WORKER_CONCURRENCY' }, UpgradeFindingLevel.AFFECTED]])
 
             const absent = await evaluate({ platformId, check: { ...present, name: 'AP_WORKER_CONCURRENCY', op: 'absent' } })
-            expect(absent.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'still-old-name' }])
+            expect(absent.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'still-old-name', envVar: 'AP_WORKER_CONCURRENCY' }])
 
             await workerMachineCache().upsert({ id: 'older-worker', information: machineInfo({ workerId: 'older-worker', concurrency: '5' }), type: 'SHARED' })
             await workerMachineCache().delete(['still-old-name'])
             const withOlderWorker = await evaluate({ platformId, check: present })
             expect(withOlderWorker.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
-            expect(withOlderWorker.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'older-worker' }, UpgradeFindingLevel.UNSUPPORTED]])
+            expect(withOlderWorker.findings.map((finding) => [finding.subject, finding.level])).toEqual([[{ workerId: 'older-worker', envVar: 'AP_FLOW_WORKER_CONCURRENCY' }, UpgradeFindingLevel.UNSUPPORTED]])
         })
 
         it('compares values on workers only for the props they report, and REUSE_SANDBOX only when it is set', async () => {
@@ -110,11 +110,11 @@ describe('Upgrade check engine', () => {
             await workerMachineCache().upsert({ id: 'reuse-set', information: machineInfo({ workerId: 'reuse-set', concurrency: '5', apEnvNames: ['AP_REUSE_SANDBOX'], reuseSandbox: 'false' }), type: 'SHARED' })
 
             const reuse = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_REUSE_SANDBOX', op: 'in', values: ['false'], on: 'workers' } })
-            expect(reuse.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'reuse-set' }])
+            expect(reuse.findings.map((finding) => finding.subject)).toEqual([{ workerId: 'reuse-set', envVar: 'AP_REUSE_SANDBOX' }])
 
             const unreported = await evaluate({ platformId, check: { schemaVersion: 1, kind: 'env', name: 'AP_FRONTEND_URL', op: 'in', values: ['x'], on: 'workers' } })
             expect(unreported.status).toBe(UpgradeCheckStatus.UNSUPPORTED)
-            expect(sortSubjects(unreported.findings.map((finding) => finding.subject))).toEqual([{ workerId: 'reuse-default' }, { workerId: 'reuse-set' }])
+            expect(sortSubjects(unreported.findings.map((finding) => finding.subject))).toEqual([{ workerId: 'reuse-default', envVar: 'AP_FRONTEND_URL' }, { workerId: 'reuse-set', envVar: 'AP_FRONTEND_URL' }])
         })
     })
 
@@ -143,6 +143,7 @@ describe('Upgrade check engine', () => {
                 { flowId: draftMovedOn, stepName: 'step_1', pieceName: SLACK },
                 { flowId: both, stepName: 'step_1', pieceName: SLACK },
             ]))
+            expect(result.findings.map((finding) => finding.subject.projectId)).toEqual([projectId, projectId, projectId])
             const merged = result.findings.find((finding) => finding.subject.flowId === both)
             expect(merged?.detail).toContain('published and draft version')
             const published = result.findings.find((finding) => finding.subject.flowId === draftMovedOn)
@@ -468,7 +469,7 @@ function machineInfo({ workerId, concurrency, apEnvNames, reuseSandbox }: { work
 }
 
 function sortedSubjects({ result }: { result: UpgradeCheckResult }): UpgradeCheckResult['findings'][number]['subject'][] {
-    return sortSubjects(result.findings.map((finding) => finding.subject))
+    return sortSubjects(result.findings.map(({ subject: { projectId: _projectId, ...subject } }) => subject))
 }
 
 function sortSubjects<T>(subjects: T[]): T[] {

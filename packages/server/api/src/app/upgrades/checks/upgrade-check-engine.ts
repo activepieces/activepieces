@@ -6,6 +6,7 @@ import {
     UpgradeCheckLeaf,
     UpgradeCheckResult,
     UpgradeCheckStatus,
+    upgradeCheckVersion,
     UpgradeFinding,
     UpgradeFindingLevel,
     UpgradeFindingSubject,
@@ -22,9 +23,10 @@ import { UnsupportedCheckError, UpgradeCheckMatch } from './upgrade-check-types'
 export const upgradeCheckEngine = (log: FastifyBaseLogger) => ({
     async evaluate({ platformId, breakingChange }: { platformId: string, breakingChange: EvaluatedBreakingChange }): Promise<UpgradeCheckResult> {
         const context: EvaluationContext = { platformId, breakingChange, log }
-        const result = isRecord(breakingChange.check) && breakingChange.check.schemaVersion === UPGRADE_CHECK_SCHEMA_VERSION
-            ? await evaluateNode({ raw: breakingChange.check, checkId: ROOT_CHECK_ID, context })
-            : unsupported({ checkId: ROOT_CHECK_ID, context })
+        const check = upgradeCheckVersion.toCurrent({ check: breakingChange.check })
+        const result = check === null
+            ? unsupported({ checkId: ROOT_CHECK_ID, context })
+            : await evaluateNode({ raw: check, checkId: ROOT_CHECK_ID, context })
         return {
             itemId: breakingChange.id,
             status: result.status,

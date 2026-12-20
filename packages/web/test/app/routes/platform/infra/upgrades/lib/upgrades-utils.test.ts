@@ -6,6 +6,8 @@ import {
   GetSystemHealthChecksResponse,
   ReleaseFeedStatus,
   ReleaseKind,
+  UpgradeFinding,
+  UpgradeFindingLevel,
   UpgradeInstallMethod,
   UpgradeItemStatus,
   UpgradeReport,
@@ -13,12 +15,21 @@ import {
   UpgradeReportItemStatus,
   UpgradeReportRelease,
 } from '@activepieces/shared';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
+  BeforeRow,
+  BeforeRowKind,
   FeedProblem,
+  GoingBackKind,
   upgradesUtils,
 } from '@/app/routes/platform/infra/upgrades/lib/upgrades-utils';
+
+import { icuI18n } from '../../../../../../i18n/icu-i18n';
+
+beforeAll(async () => {
+  await icuI18n.init();
+});
 
 describe('upgradesUtils.breakingChangesForReview', () => {
   it('keeps breaking changes for this edition, drops built-in check items and orders by impact, then release', () => {
@@ -59,6 +70,209 @@ describe('upgradesUtils.breakingChangesForReview', () => {
   });
 });
 
+describe('upgradesUtils.reportSections', () => {
+  it('puts matched breaking changes and the built-in items in Before you upgrade by impact, unchecked or failed breaking changes in review, and clean checks in not found', () => {
+    const report = buildReport({
+      target: '0.97.0',
+      items: [
+        item({ itemId: 'matched-behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ itemId: 'matched-blocker', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        item({ itemId: 'matched-done', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED, status: UpgradeItemStatus.DONE }),
+        item({ itemId: 'no-check' }),
+        item({ itemId: 'failed', reportStatus: UpgradeReportItemStatus.ERROR }),
+        item({ itemId: 'clean', reportStatus: UpgradeReportItemStatus.PASS }),
+        migrations({ release: '0.97.0', breaking: [] }),
+        migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }),
+        item({ itemId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.PASS }),
+      ],
+    });
+    const breakingChanges = upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE });
+
+    const sections = upgradesUtils.reportSections({ report, breakingChanges });
+
+    expect(sections.before.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? row.items.map((migration) => migration.itemId).join('+') : row.item.itemId))).toEqual([
+      'matched-blocker',
+      'built-in/migrations/0.96.0+built-in/migrations/0.97.0',
+      'matched-behavior',
+      'matched-done',
+      'built-in/statement-timeout',
+    ]);
+    expect(sections.before.filter((row) => upgradesUtils.isOpenAction({ row })).length).toBe(1);
+    expect(sections.review.map((breakingChange) => breakingChange.itemId)).toEqual(['failed', 'no-check']);
+    expect(sections.notFound.map((breakingChange) => breakingChange.itemId)).toEqual(['clean']);
+  });
+});
+
+describe('upgradesUtils.isOpenAction', () => {
+  it('counts only open breaking changes that block the upgrade or make flows fail, never behavior changes, removed features or handled breaking changes', () => {
+    const report = buildReport({
+      items: [
+        affected({
+          itemId: 'blocker',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+        }),
+        affected({ itemId: 'fails', impact: BreakingChangeImpact.FLOWS_FAIL }),
+        affected({
+          itemId: 'may-fail',
+          impact: BreakingChangeImpact.FLOWS_MAY_FAIL,
+        }),
+        affected({
+          itemId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          itemId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
+        affected({
+          itemId: 'done',
+          impact: BreakingChangeImpact.BLOCKS_UPGRADE,
+          status: UpgradeItemStatus.DONE,
+        }),
+        affected({
+          itemId: 'not-applicable',
+          impact: BreakingChangeImpact.FLOWS_FAIL,
+          status: UpgradeItemStatus.NOT_APPLICABLE,
+        }),
+      ],
+    });
+
+    expect(openActionIds({ report })).toEqual([
+      'blocker',
+      'fails',
+      'may-fail',
+    ]);
+  });
+
+  it('counts nothing when only behavior changes and removed features matched', () => {
+    const report = buildReport({
+      items: [
+        affected({
+          itemId: 'behavior',
+          impact: BreakingChangeImpact.BEHAVIOR_CHANGES,
+        }),
+        affected({
+          itemId: 'removed',
+          impact: BreakingChangeImpact.FEATURE_REMOVED,
+        }),
+      ],
+    });
+
+    expect(openActionIds({ report })).toEqual([]);
+  });
+});
+
+describe('upgradesUtils database changes', () => {
+  it('suggests a backup when a migration in range cannot be undone, without making it an action or giving it an impact', () => {
+    const items = [migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), migrations({ release: '0.97.0', breaking: [] })];
+    const row: BeforeRow = { kind: BeforeRowKind.MIGRATIONS, items };
+
+    expect(upgradesUtils.backupSuggested({ items })).toBe(true);
+    expect(upgradesUtils.beforeRowImpact({ row })).toBeUndefined();
+    expect(upgradesUtils.isOpenAction({ row })).toBe(false);
+  });
+
+  it('stays informational when every migration in range can be rolled back', () => {
+    const items = [migrations({ release: '0.97.0', breaking: [] })];
+    const row: BeforeRow = { kind: BeforeRowKind.MIGRATIONS, items };
+
+    expect(upgradesUtils.backupSuggested({ items })).toBe(false);
+    expect(upgradesUtils.beforeRowImpact({ row })).toBeUndefined();
+    expect(upgradesUtils.isOpenAction({ row })).toBe(false);
+  });
+
+  it('treats marked database changes and a marked statement_timeout check like marked breaking changes: handled, never an action, ranked with the handled rows', () => {
+    const done = { itemId: 'built-in/migrations/target/0.97.0', status: UpgradeItemStatus.DONE, note: null, matchCountAtChange: 1, statusChangedBy: null, statusChangedAt: '2026-12-08T09:00:00.000Z' };
+    const report = buildReport({
+      target: '0.97.0',
+      items: [
+        item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+        { ...migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] }), itemStatus: done },
+        { ...migrations({ release: '0.97.0', breaking: [] }), itemStatus: done },
+        {
+          ...item({ itemId: 'built-in/statement-timeout', impact: BreakingChangeImpact.BLOCKS_UPGRADE, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+          itemStatus: { ...done, itemId: 'built-in/statement-timeout', status: UpgradeItemStatus.NOT_APPLICABLE },
+        },
+      ],
+    });
+
+    const before = upgradesUtils.reportSections({ report, breakingChanges: upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }) }).before;
+
+    expect(before.map((row) => [row.kind, upgradesUtils.rowItemStatus({ row })?.status])).toEqual([
+      [BeforeRowKind.BREAKING_CHANGE, undefined],
+      [BeforeRowKind.STATEMENT_TIMEOUT, UpgradeItemStatus.NOT_APPLICABLE],
+      [BeforeRowKind.MIGRATIONS, UpgradeItemStatus.DONE],
+    ]);
+    expect(before.filter((row) => upgradesUtils.isOpenAction({ row }))).toEqual([]);
+  });
+
+  it('places the database changes after the actions and before behavior changes when a backup is suggested, and with the informational rows otherwise', () => {
+    const breakingChanges = [
+      item({ itemId: 'behavior', impact: BreakingChangeImpact.BEHAVIOR_CHANGES, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+      item({ itemId: 'may-fail', impact: BreakingChangeImpact.FLOWS_MAY_FAIL, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+      item({ itemId: 'removed', impact: BreakingChangeImpact.FEATURE_REMOVED, reportStatus: UpgradeReportItemStatus.AFFECTED }),
+    ];
+    const order = ({ breaking }: { breaking: string[] }) => {
+      const report = buildReport({ items: [...breakingChanges, migrations({ release: '0.96.0', breaking })] });
+      return upgradesUtils
+        .reportSections({ report, breakingChanges: upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }) })
+        .before.map((row) => (row.kind === BeforeRowKind.MIGRATIONS ? 'database-changes' : row.item.itemId));
+    };
+
+    expect(order({ breaking: ['DropOldColumn1700000000000'] })).toEqual(['may-fail', 'database-changes', 'behavior', 'removed']);
+    expect(order({ breaking: [] })).toEqual(['may-fail', 'behavior', 'removed', 'database-changes']);
+  });
+});
+
+describe('upgradesUtils.subjectSummary', () => {
+  it('counts flows, projects and connections once each, leaves a flow\'s own project out of projects, names where an env var is set, and ignores findings that are not matches', () => {
+    const summary = upgradesUtils.subjectSummary({
+      findings: [
+        finding({ subject: { flowId: 'f1', stepName: 'step_1', projectId: 'p1' } }),
+        finding({ subject: { flowId: 'f1', stepName: 'step_2', projectId: 'p1' } }),
+        finding({ subject: { flowId: 'f2', stepName: 'step_1', projectId: 'p1' } }),
+        finding({ subject: { connectionId: 'c1', pieceName: 'slack' } }),
+        finding({ subject: { pieceName: 'gmail' } }),
+        finding({ subject: { projectId: 'p2' } }),
+        finding({ subject: { projectId: 'p3' } }),
+        finding({ subject: { envVar: 'AP_X', workerId: 'w1' } }),
+        finding({ subject: { setting: 'statement_timeout' } }),
+        finding({ subject: { envVar: 'AP_Y' }, level: UpgradeFindingLevel.ERROR }),
+      ],
+    });
+
+    expect(summary).toEqual({ flows: 2, projects: 2, connections: 2, envOnApp: false, envOnWorkers: true, settings: ['statement_timeout'], findings: 9 });
+  });
+});
+
+describe('upgradesUtils.cannotCheck', () => {
+  it('keeps the unsupported findings that name what could not be checked, and leaves out matches and the whole-check notice', () => {
+    const worker = finding({ subject: { envVar: 'AP_X', workerId: 'w1' }, level: UpgradeFindingLevel.UNSUPPORTED });
+    const unchecked = upgradesUtils.cannotCheck({
+      findings: [
+        worker,
+        finding({ subject: {}, level: UpgradeFindingLevel.UNSUPPORTED }),
+        finding({ subject: { envVar: 'AP_X' } }),
+        finding({ subject: { envVar: 'AP_X', workerId: 'w2' }, level: UpgradeFindingLevel.ERROR }),
+      ],
+    });
+
+    expect(unchecked).toEqual([worker]);
+  });
+});
+
+describe('upgradesUtils.goingBack', () => {
+  it('needs the backup for a breaking migration and the rollback command otherwise, however many releases are in range', () => {
+    const breaking = migrations({ release: '0.96.0', breaking: ['DropOldColumn1700000000000'] });
+    const plain = migrations({ release: '0.96.0', breaking: [] });
+    const later = migrations({ release: '0.97.0', breaking: [] });
+
+    expect(upgradesUtils.goingBack({ migrations: [breaking, later] })).toEqual({ kind: GoingBackKind.RESTORE, breaking: ['DropOldColumn1700000000000'] });
+    expect(upgradesUtils.goingBack({ migrations: [plain, later] }).kind).toBe(GoingBackKind.ROLLBACK);
+    expect(upgradesUtils.goingBack({ migrations: [plain] }).kind).toBe(GoingBackKind.ROLLBACK);
+  });
+});
+
 describe('upgradesUtils.whatYouNeedToDo', () => {
   it('returns the section under the heading, up to the next heading of the same level', () => {
     const body = 'Context first.\n\n#### What you need to do\n\nRename `A` to `B`.\n\n```sh\nexport B=1\n```\n\n#### Background\n\nWhy it changed.';
@@ -84,6 +298,52 @@ describe('upgradesUtils.releasesInRange', () => {
 
     expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0' }) }).map((r) => r.tag)).toEqual(['0.96.0', '0.95.1']);
     expect(upgradesUtils.releasesInRange({ report: buildReport({ releases, target: '0.96.0-rc.1' }) }).map((r) => r.tag)).toEqual(['0.96.0-rc.1', '0.95.1']);
+  });
+
+  it('skips hotfixes on the running version line, unless one is the target', () => {
+    const releases = [
+      release({ tag: '0.95.0' }),
+      release({ tag: '0.94.1', kind: ReleaseKind.PATCH }),
+      release({ tag: '0.94.0' }),
+      release({ tag: '0.93.0-hotfix.1', kind: ReleaseKind.HOTFIX }),
+    ];
+    const tagsFor = ({ target }: { target: string }) =>
+      upgradesUtils
+        .releasesInRange({
+          report: buildReport({ releases, runningTag: '0.93.0', target }),
+        })
+        .map((r) => r.tag);
+
+    expect(tagsFor({ target: '0.95.0' })).toEqual([
+      '0.95.0',
+      '0.94.1',
+      '0.94.0',
+    ]);
+    expect(tagsFor({ target: '0.93.0-hotfix.1' })).toEqual([
+      '0.93.0-hotfix.1',
+    ]);
+  });
+});
+
+describe('upgradesUtils.checkedAgo', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('says just now under a minute, then the relative time', () => {
+    const now = new Date('2026-12-08T09:00:30.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:00.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T09:00:30.000Z', now }),
+    ).toBe('just now');
+    expect(
+      upgradesUtils.checkedAgo({ checkedAt: '2026-12-08T08:59:30.000Z', now }),
+    ).toBe('1m ago');
   });
 });
 
@@ -146,11 +406,42 @@ describe('upgradesUtils.supportText', () => {
   });
 });
 
+function openActionIds({ report }: { report: UpgradeReport }): string[] {
+  const breakingChanges = upgradesUtils.breakingChangesForReview({
+    report,
+    edition: BreakingChangeEdition.EE,
+  });
+  return upgradesUtils
+    .reportSections({ report, breakingChanges })
+    .before.filter((row) => upgradesUtils.isOpenAction({ row }))
+    .flatMap((row) =>
+      row.kind === BeforeRowKind.MIGRATIONS ? [] : [row.item.itemId],
+    );
+}
+
+function affected({
+  itemId,
+  impact,
+  status,
+}: {
+  itemId: string;
+  impact: BreakingChangeImpact;
+  status?: UpgradeItemStatus;
+}): UpgradeReportItem {
+  return item({
+    itemId,
+    impact,
+    status,
+    reportStatus: UpgradeReportItemStatus.AFFECTED,
+  });
+}
+
 function ids({ report }: { report: UpgradeReport }): string[] {
   return upgradesUtils.breakingChangesForReview({ report, edition: BreakingChangeEdition.EE }).map((breakingChange) => breakingChange.itemId);
 }
 
 function buildReport({
+  runningTag = RUNNING,
   items = [],
   releases = [],
   target = RUNNING,
@@ -160,6 +451,7 @@ function buildReport({
   stale = false,
   digest = DIGEST,
 }: {
+  runningTag?: string;
   items?: UpgradeReportItem[];
   releases?: UpgradeReportRelease[];
   target?: string;
@@ -170,7 +462,7 @@ function buildReport({
   digest?: string | null;
 }): UpgradeReport {
   return {
-    runningTag: RUNNING,
+    runningTag,
     runningImageDigest: digest,
     latestTag: '0.96.0',
     hotfixTag: null,
@@ -190,12 +482,14 @@ function item({
   impact,
   affects = { editions: [BreakingChangeEdition.CE, BreakingChangeEdition.EE] },
   status,
+  reportStatus = UpgradeReportItemStatus.REVIEW,
 }: {
   itemId: string;
   release?: string;
   impact?: BreakingChangeImpact;
   affects?: UpgradeReportItem['affects'];
   status?: UpgradeItemStatus;
+  reportStatus?: UpgradeReportItemStatus;
 }): UpgradeReportItem {
   return {
     itemId,
@@ -203,7 +497,7 @@ function item({
     title: itemId,
     ...(impact ? { impact } : {}),
     affects,
-    status: UpgradeReportItemStatus.REVIEW,
+    status: reportStatus,
     findings: [],
     ...(status
       ? {
@@ -218,6 +512,22 @@ function item({
         }
       : {}),
   };
+}
+
+function migrations({ release, breaking }: { release: string; breaking: string[] }): UpgradeReportItem {
+  return {
+    itemId: `built-in/migrations/${release}`,
+    release,
+    title: `${release} migrations`,
+    ...(breaking.length > 0 ? { backupSuggested: true } : {}),
+    status: breaking.length > 0 ? UpgradeReportItemStatus.AFFECTED : UpgradeReportItemStatus.PASS,
+    migrations: { blocking: 2, background: 1, breaking },
+    findings: [],
+  };
+}
+
+function finding({ subject, level = UpgradeFindingLevel.AFFECTED }: { subject: UpgradeFinding['subject']; level?: UpgradeFindingLevel }): UpgradeFinding {
+  return { itemId: 'breaking-change', checkId: 'check', level, subject, detail: 'detail' };
 }
 
 function release({ tag, kind = ReleaseKind.MINOR }: { tag: string; kind?: ReleaseKind }): UpgradeReportRelease {

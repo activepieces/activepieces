@@ -33,7 +33,7 @@ async function run({ runningTag, runningEntry, target, entries, statementTimeout
             checkId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
             impact: BreakingChangeImpact.BLOCKS_UPGRADE,
             level: UpgradeFindingLevel.AFFECTED,
-            subject: {},
+            subject: { setting: 'statement_timeout' },
             detail: `statement_timeout is ${parts.join(', and ')}. Postgres cancels any statement that runs longer, so set statement_timeout to 0 for that database role before upgrading`,
         }],
     }]

@@ -1,9 +1,11 @@
 import {
   isNil,
   omit,
+  upgradeBuiltInItemId,
   UpgradeItemStatus,
   UpgradeItemStatusRecord,
   UpgradeReport,
+  UpgradeReportItem,
 } from '@activepieces/shared';
 import {
   QueryClient,
@@ -76,8 +78,12 @@ export const upgradesMutations = {
         await queryClient.cancelQueries({ queryKey: upgradesKeys.all });
         const previous = queryClient
           .getQueriesData<UpgradeReport>({ queryKey: upgradesKeys.all })
-          .flatMap(([, report]) => report?.items ?? [])
-          .find((item) => item.itemId === itemId)?.itemStatus;
+          .flatMap(([, report]) =>
+            (report?.items ?? []).filter((item) =>
+              statusAppliesTo({ report, item, itemId }),
+            ),
+          )
+          .find((item) => !isNil(item.itemStatus))?.itemStatus;
         setItemStatus({
           queryClient,
           itemId,
@@ -112,13 +118,33 @@ function setItemStatus({
       report && {
         ...report,
         items: report.items.map((item) =>
-          item.itemId !== itemId
+          !statusAppliesTo({ report, item, itemId })
             ? item
             : isNil(itemStatus)
             ? omit(item, ['itemStatus'])
             : { ...item, itemStatus },
         ),
       },
+  );
+}
+
+function statusAppliesTo({
+  report,
+  item,
+  itemId,
+}: {
+  report: UpgradeReport | undefined;
+  item: UpgradeReportItem;
+  itemId: string;
+}): boolean {
+  if (item.itemId === itemId) {
+    return true;
+  }
+  return (
+    !isNil(report) &&
+    itemId ===
+      upgradeBuiltInItemId.databaseChanges({ target: report.target }) &&
+    upgradeBuiltInItemId.isMigrations({ itemId: item.itemId })
   );
 }
 
