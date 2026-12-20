@@ -155,10 +155,10 @@ export const resumeService = (log: FastifyBaseLogger) => ({
             status: StatusCodes.NO_CONTENT,
             body: {},
             headers: {},
-        })
+        }, flowRun.projectId)
     },
 
-    async legacySyncResume({ runId, payload, correlationId }: LegacySyncResumeParams): Promise<EngineHttpResponse> {
+    async legacySyncResume({ runId, payload, correlationId, projectId }: LegacySyncResumeParams): Promise<EngineHttpResponse> {
         const refusal = await distributedLock(log).runExclusive({
             key: `runs_metadata_${runId}`,
             timeoutInSeconds: 30,
@@ -199,7 +199,7 @@ export const resumeService = (log: FastifyBaseLogger) => ({
             status: StatusCodes.NO_CONTENT,
             body: {},
             headers: {},
-        })
+        }, projectId)
     },
 })
 
@@ -278,6 +278,7 @@ type LegacySyncResumeParams = {
     runId: string
     payload: SyncResumePayload
     correlationId: string
+    projectId: string
 }
 
 type ResumeFromWaitpointParams = {

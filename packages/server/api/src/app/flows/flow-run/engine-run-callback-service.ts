@@ -20,10 +20,10 @@ export const engineRunCallbackService = (log: FastifyBaseLogger) => ({
         websocketService.to(projectId).emit(WebsocketClientEvent.TEST_STEP_PROGRESS, request)
     },
 
-    async sendFlowResponse({ request }: SendFlowResponseParams): Promise<void> {
+    async sendFlowResponse({ projectId, request }: SendFlowResponseParams): Promise<void> {
         await pubsub.publish(
             `engine-run:sync:${request.workerHandlerId}`,
-            JSON.stringify({ requestId: request.httpRequestId, response: request.runResponse }),
+            JSON.stringify({ requestId: request.httpRequestId, projectId, response: request.runResponse }),
         )
     },
 
@@ -59,6 +59,7 @@ export const engineRunCallbackService = (log: FastifyBaseLogger) => ({
 
         if (!isNil(request.status) && FAILED_RUN_SYNC_STATUSES.includes(request.status) && !isNil(request.workerHandlerId) && !isNil(request.httpRequestId)) {
             await engineRunCallbackService(log).sendFlowResponse({
+                projectId,
                 request: {
                     workerHandlerId: request.workerHandlerId,
                     httpRequestId: request.httpRequestId,
@@ -143,6 +144,7 @@ type UpdateStepProgressParams = {
 }
 
 type SendFlowResponseParams = {
+    projectId: string
     request: SendFlowResponseRequest
 }
 

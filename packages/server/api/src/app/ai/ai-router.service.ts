@@ -24,7 +24,7 @@ export const aiRouterService = (log: FastifyBaseLogger) => ({
         const execution = aiExecution(log)
         const requestId = apId()
         const callContext = await aiCallContext.forFlowRun({ flowRunId: request.flowRunId, projectId })
-        const answer = execution.waitForAnswer({ requestId, timeoutMs: WAIT_MS })
+        const answer = execution.waitForAnswer({ requestId, timeoutMs: WAIT_MS, projectId })
         await execution.enqueue(routeJob({ request, requestId, platformId, projectId, provider, webserverId: execution.serverId(), callContext }))
 
         const { output, failure } = await answer

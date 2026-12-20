@@ -35,7 +35,7 @@ export const aiExecuteController: FastifyPluginAsyncZod = async (app) => {
         const callContext = await aiCallContext.forFlowRun({ flowRunId: body.flowRunId, projectId })
         const answerInThisRequest = isNil(body.waitpointId)
         const timeoutMs = system.getNumberOrThrow(AppSystemProp.FLOW_TIMEOUT_SECONDS) * 1000
-        const answer = answerInThisRequest ? execution.waitForAnswer({ requestId, timeoutMs }) : undefined
+        const answer = answerInThisRequest ? execution.waitForAnswer({ requestId, timeoutMs, projectId }) : undefined
 
         await execution.enqueue(aiJobFor({
             body,

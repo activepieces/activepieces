@@ -1,8 +1,8 @@
-import { apId } from '@activepieces/core-utils'
+import { apId, isNil } from '@activepieces/core-utils'
 import { FastifyBaseLogger } from 'fastify'
 import { pubsub } from '../helper/pubsub'
 
-type EngineResponseWithId<T> = { requestId: string, response: T }
+type EngineResponseWithId<T> = { requestId: string, projectId?: string, response: T }
 
 const listeners = new Map<string, (flowResponse: EngineResponseWithId<unknown>) => void>()
 const SERVER_ID = apId()
@@ -32,7 +32,7 @@ export const engineResponseWatcher = (log: FastifyBaseLogger) => ({
         )
     },
 
-    async oneTimeListener<T>(requestId: string, timeoutRequest: boolean, timeoutMs: number | undefined, defaultResponse: T | undefined): Promise<T> {
+    async oneTimeListener<T>(requestId: string, timeoutRequest: boolean, timeoutMs: number | undefined, defaultResponse: T | undefined, projectId?: string): Promise<T> {
         log.info('[engineWatcher#listen]')
 
         return new Promise<T>((resolve) => {
@@ -47,6 +47,10 @@ export const engineResponseWatcher = (log: FastifyBaseLogger) => ({
             }
 
             const responseHandler = (flowResponse: EngineResponseWithId<unknown>) => {
+                if (!isNil(projectId) && !isNil(flowResponse.projectId) && flowResponse.projectId !== projectId) {
+                    log.warn({ requestId, project: { id: flowResponse.projectId } }, '[engineWatcher#listen] Ignored a response published for another project')
+                    return
+                }
                 if (timeout) {
                     clearTimeout(timeout)
                 }

@@ -323,7 +323,7 @@ async function handleSync(params: SyncWebhookParams): Promise<EngineHttpResponse
         status: StatusCodes.REQUEST_TIMEOUT,
         body: {},
         headers: {},
-    })
+    }, projectId)
     return listenerResult
 }
 

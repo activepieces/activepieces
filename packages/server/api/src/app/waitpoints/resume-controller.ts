@@ -88,7 +88,7 @@ export const resumeController: FastifyPluginAsyncZod = async (app) => {
             await handleSyncResume({ flowRunId: req.params.id, waitpointId: waitpoint.id, body: req.body, headers, queryParams, log: req.log, reply, correlationId: waitpoint.workerHandlerId ?? waitpoint.id })
         }
         else {
-            await handleLegacySyncResume({ flowRunId: req.params.id, body: req.body, headers, queryParams, log: req.log, reply, correlationId: req.params.requestId })
+            await handleLegacySyncResume({ flowRunId: req.params.id, projectId: flowRun.projectId, body: req.body, headers, queryParams, log: req.log, reply, correlationId: req.params.requestId })
         }
     })
 }
@@ -274,11 +274,12 @@ async function handleLegacyAsyncResume({ flowRunId, body, headers, queryParams, 
     await reply.send({ message: stale ? EXPIRED_MESSAGE : RECORDED_MESSAGE })
 }
 
-async function handleLegacySyncResume({ flowRunId, body, headers, queryParams, log, reply, correlationId }: LegacyResumeHandlerParams & { correlationId: string }): Promise<void> {
+async function handleLegacySyncResume({ flowRunId, projectId, body, headers, queryParams, log, reply, correlationId }: LegacyResumeHandlerParams & { correlationId: string, projectId: string }): Promise<void> {
     const response = await resumeService(log).legacySyncResume({
         runId: flowRunId,
         payload: { body, headers, queryParams },
         correlationId,
+        projectId,
     })
     await webhookResponse.send({ reply, response })
 }

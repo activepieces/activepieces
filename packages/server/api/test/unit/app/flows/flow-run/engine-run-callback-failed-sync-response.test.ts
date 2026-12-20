@@ -70,6 +70,7 @@ describe('uploadRunLog answering a waiting sync request', () => {
         expect(channel).toBe('engine-run:sync:server-1')
         expect(JSON.parse(message)).toEqual({
             requestId: 'req-1',
+            projectId: 'proj-1',
             response: {
                 status: StatusCodes.INTERNAL_SERVER_ERROR,
                 body: { message: 'The flow has failed and there is no response returned' },

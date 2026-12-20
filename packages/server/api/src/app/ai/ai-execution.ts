@@ -11,8 +11,8 @@ export const aiExecution = (log: FastifyBaseLogger) => ({
     async enqueue(data: ExecuteAiJobData): Promise<void> {
         await jobQueue(log).add({ id: apId(), type: JobType.ONE_TIME, data })
     },
-    async waitForAnswer({ requestId, timeoutMs }: { requestId: string, timeoutMs: number }): Promise<AiStepAnswer> {
-        const response = await engineResponseWatcher(log).oneTimeListener<WorkerResponse | undefined>(requestId, true, timeoutMs, undefined)
+    async waitForAnswer({ requestId, timeoutMs, projectId }: { requestId: string, timeoutMs: number, projectId: string }): Promise<AiStepAnswer> {
+        const response = await engineResponseWatcher(log).oneTimeListener<WorkerResponse | undefined>(requestId, true, timeoutMs, undefined, projectId)
         if (isNil(response)) {
             return { failure: 'The AI step did not finish in time' }
         }

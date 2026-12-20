@@ -97,6 +97,7 @@ export const flowEngineWorker: FastifyPluginAsyncZod = async (app) => {
 
     app.post('/flow-response', FlowResponseRequest, async (request, reply) => {
         await engineRunCallbackService(request.log).sendFlowResponse({
+            projectId: request.principal.projectId,
             request: request.body,
         })
         return reply.status(StatusCodes.OK).send()

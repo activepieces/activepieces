@@ -23,7 +23,7 @@ export const userInteractionWatcher = {
         const timeoutMs = request.jobType === WorkerJobType.EXECUTE_ACTION
             ? (request.expiresAt - Date.now()) + WATCHER_GRACE_MS
             : WATCHER_SAFETY_TIMEOUT_MS
-        const result = await engineResponseWatcher(log).oneTimeListener<T>(id, true, timeoutMs, undefined)
+        const result = await engineResponseWatcher(log).oneTimeListener<T>(id, true, timeoutMs, undefined, request.projectId)
         if (isNil(result)) {
             throw new ActivepiecesError({
                 code: ErrorCode.ENGINE_OPERATION_FAILURE,
