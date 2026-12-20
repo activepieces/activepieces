@@ -79,6 +79,8 @@ const WebhookRequest = z.object({
 
 const CatchWebhookAuthSettings = z.object({
   settings: z.object({
+    pieceName: z.literal('@activepieces/piece-webhook'),
+    triggerName: z.literal('catch_webhook'),
     input: z.object({
       authType: z.enum(['none', 'basic', 'header', 'hmac']),
       authFields: z
@@ -93,6 +95,10 @@ const CatchWebhookAuthSettings = z.object({
     }),
   }),
 });
+
+type CatchWebhookAuthInput = z.infer<
+  typeof CatchWebhookAuthSettings
+>['settings']['input'];
 
 type TestWaitForNextWebhookDialogProps = {
   currentStep: FlowAction;
@@ -120,8 +126,13 @@ const TestTriggerWebhookDialog = ({
     ApFlagId.WEBHOOK_URL_PREFIX,
   );
   const flowId = useBuilderStateContext((state) => state.flow.id);
-  const authRequirement = describeAuthRequirement(currentStep);
-  const authHeaders = getAuthHeaders(currentStep);
+  const auth = CatchWebhookAuthSettings.safeParse(currentStep);
+  const authInput = auth.success ? auth.data.settings.input : undefined;
+  const authHeaders = authInput ? getAuthHeaders(authInput) : {};
+  const authRequirement =
+    authInput && Object.keys(authHeaders).length === 0
+      ? describeAuthRequirement(authInput)
+      : null;
   const {
     mutate: sendRequest,
     isPending,
@@ -415,12 +426,10 @@ const TestWebhookDialog = (props: TestWebhookDialogProps) => {
   }
 };
 
-function describeAuthRequirement(trigger: FlowTrigger): string | null {
-  const parsed = CatchWebhookAuthSettings.safeParse(trigger);
-  if (!parsed.success) {
-    return null;
-  }
-  const { authType, authFields } = parsed.data.settings.input;
+function describeAuthRequirement({
+  authType,
+  authFields,
+}: CatchWebhookAuthInput): string | null {
   switch (authType) {
     case 'none':
       return null;
@@ -456,19 +465,13 @@ function describeAuthRequirement(trigger: FlowTrigger): string | null {
 }
 
 function toLiteralHeaderName(headerName: string | undefined): string | null {
-  const trimmed = headerName?.trim();
-  if (isNil(trimmed) || trimmed === '' || trimmed.includes('{{')) {
-    return null;
-  }
-  return trimmed;
+  return toLiteralAuthValue(headerName?.trim());
 }
 
-function getAuthHeaders(trigger: FlowTrigger): Record<string, string> {
-  const parsed = CatchWebhookAuthSettings.safeParse(trigger);
-  if (!parsed.success) {
-    return {};
-  }
-  const { authType, authFields } = parsed.data.settings.input;
+function getAuthHeaders({
+  authType,
+  authFields,
+}: CatchWebhookAuthInput): Record<string, string> {
   switch (authType) {
     case 'basic': {
       const username = toLiteralAuthValue(authFields?.username);
@@ -476,7 +479,9 @@ function getAuthHeaders(trigger: FlowTrigger): Record<string, string> {
       if (isNil(username) || isNil(password)) {
         return {};
       }
-      return { Authorization: `Basic ${encodeBasicAuth(username, password)}` };
+      return {
+        Authorization: `Basic ${encodeBasicAuth({ username, password })}`,
+      };
     }
     case 'header': {
       const headerName = toLiteralHeaderName(authFields?.headerName);
@@ -498,7 +503,13 @@ function toLiteralAuthValue(value: string | undefined): string | null {
   return value;
 }
 
-function encodeBasicAuth(username: string, password: string): string {
+function encodeBasicAuth({
+  username,
+  password,
+}: {
+  username: string;
+  password: string;
+}): string {
   const bytes = new TextEncoder().encode(`${username}:${password}`);
   let binary = '';
   bytes.forEach((byte) => {
