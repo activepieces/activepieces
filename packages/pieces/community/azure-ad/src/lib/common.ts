@@ -551,7 +551,7 @@ export async function readDeltaChanges<T>({
 }: {
     accessToken: string;
     url: string;
-}): Promise<{ items: T[]; deltaLink: string }> {
+}): Promise<{ items: T[]; deltaLink: string; pages: number }> {
     const items: T[] = [];
     let nextUrl = url;
     for (let page = 0; page < DELTA_MAX_PAGES; page++) {
@@ -561,7 +561,7 @@ export async function readDeltaChanges<T>({
         });
         items.push(...(res.value ?? []));
         if (res['@odata.deltaLink']) {
-            return { items, deltaLink: res['@odata.deltaLink'] };
+            return { items, deltaLink: res['@odata.deltaLink'], pages: page + 1 };
         }
         if (!res['@odata.nextLink']) {
             throw new Error('Microsoft Graph delta response had neither a next link nor a delta link; the trigger state was not advanced.');

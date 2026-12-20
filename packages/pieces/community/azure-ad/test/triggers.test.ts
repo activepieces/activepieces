@@ -275,7 +275,7 @@ describe('new_deleted_user', () => {
         const { store, data } = memoryStore();
         respond({ body: { value: [], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d0` } });
         await invoke({ trigger: newDeletedUserTrigger, method: 'onEnable', store });
-        expect(data.get('_new_deleted_user_state')).toEqual({ deltaLink: `${G}/users/delta?$deltatoken=d0`, seen: [] });
+        expect(data.get('_new_deleted_user_state')).toEqual({ deltaLink: `${G}/users/delta?$deltatoken=d0`, seen: [], enabledAt: T0 });
 
         respond({ body: { value: [
             { id: 'soft', '@removed': { reason: 'changed' } },
@@ -319,8 +319,8 @@ describe('new_deleted_user', () => {
         vi.setSystemTime(T0 + 10 * 60000);
         respond({ body: { value: [{ id: 'dup', '@removed': { reason: 'deleted' } }], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d3` } });
         sendRequest.mockRejectedValueOnce(new HttpError(undefined, { status: 404, responseBody: {} }));
-        expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([expect.objectContaining({ id: 'dup', removedReason: 'deleted' })]);
-        expect(data.get('_new_deleted_user_state')).toMatchObject({ deltaLink: `${G}/users/delta?$deltatoken=d3`, seen: [{ key: 'dup|changed' }, { key: 'dup|deleted' }] });
+        expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([]);
+        expect(data.get('_new_deleted_user_state')).toMatchObject({ deltaLink: `${G}/users/delta?$deltatoken=d3`, seen: [{ key: 'dup' }] });
 
         vi.setSystemTime(T0 + 25 * HOUR);
         respond({ body: { value: [], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d4` } });
@@ -328,7 +328,7 @@ describe('new_deleted_user', () => {
         expect(data.get('_new_deleted_user_state')).toMatchObject({ seen: [] });
     });
 
-    it('one soft delete fires once whether or not its profile was found, and a later permanent delete fires again', async () => {
+    it('one removed user fires once whether or not its profile was found, even when a permanent delete follows', async () => {
         const { store, data } = memoryStore();
         data.set('_new_deleted_user_state', { deltaLink: `${G}/users/delta?$deltatoken=d0`, seen: [{ key: 'old|2026-11-15T07:12:03Z', at: T0 }] });
         respond({ body: { value: [{ id: 'old', '@removed': { reason: 'changed' } }, { id: 'u', '@removed': { reason: 'changed' } }], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d1` } });
@@ -344,7 +344,17 @@ describe('new_deleted_user', () => {
         vi.setSystemTime(T0 + 120000);
         respond({ body: { value: [{ id: 'u', '@removed': { reason: 'deleted' } }], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d3` } });
         sendRequest.mockRejectedValueOnce(new HttpError(undefined, { status: 404, responseBody: {} }));
-        expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([expect.objectContaining({ id: 'u', removedReason: 'deleted' })]);
+        expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([]);
+    });
+
+    it('skips users deleted before the trigger was enabled', async () => {
+        const { store, data } = memoryStore();
+        data.set('_new_deleted_user_state', { deltaLink: `${G}/users/delta?$deltatoken=d0`, seen: [], enabledAt: T0 });
+        respond({ body: { value: [{ id: 'old', '@removed': { reason: 'changed' } }, { id: 'new', '@removed': { reason: 'changed' } }], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d1` } });
+        respond({ body: { id: 'old', deletedDateTime: '2026-11-13T10:00:00Z' } });
+        respond({ body: { id: 'new', deletedDateTime: '2026-11-14T10:05:00Z' } });
+        expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([expect.objectContaining({ id: 'new' })]);
+        expect(data.get('_new_deleted_user_state')).toMatchObject({ enabledAt: T0, seen: [{ key: 'old' }, { key: 'new' }] });
     });
 
     it('dedupes a repeat past the lookup cap the same as one inside it', async () => {
@@ -352,7 +362,7 @@ describe('new_deleted_user', () => {
         data.set('_new_deleted_user_state', { deltaLink: `${G}/users/delta?$deltatoken=d0`, seen: [] });
         const removed = Array.from({ length: 101 }, (_, i) => ({ id: `u${i + 1}`, '@removed': { reason: 'changed' } }));
         respond({ body: { value: removed, '@odata.deltaLink': `${G}/users/delta?$deltatoken=d1` } });
-        for (let i = 0; i < 100; i++) respond({ body: { id: `u${i + 1}`, deletedDateTime: '2026-11-15T07:12:03Z' } });
+        for (let i = 0; i < 94; i++) respond({ body: { id: `u${i + 1}`, deletedDateTime: '2026-11-15T07:12:03Z' } });
         expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toHaveLength(101);
         vi.setSystemTime(T0 + 60000);
         respond({ body: { value: [{ id: 'u101', '@removed': { reason: 'changed' } }], '@odata.deltaLink': `${G}/users/delta?$deltatoken=d2` } });
@@ -360,19 +370,19 @@ describe('new_deleted_user', () => {
         expect(await invoke({ trigger: newDeletedUserTrigger, method: 'run', store })).toEqual([]);
     });
 
-    it('marks removals past the 100-lookup cap with profileLookedUp=false', async () => {
+    it('keeps lookups within the request budget and marks the rest profileLookedUp=false', async () => {
         const { store, data } = memoryStore();
         data.set('_delta_link_new_deleted_user', `${G}/users/delta?$deltatoken=d0`);
         const removed = Array.from({ length: 101 }, (_, i) => ({ id: `u${i + 1}`, '@removed': { reason: 'changed' } }));
         respond({ body: { value: removed, '@odata.deltaLink': `${G}/users/delta?$deltatoken=d1` } });
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < 94; i++) {
             respond({ body: { id: `u${i + 1}`, displayName: `U${i + 1}`, deletedDateTime: '2026-11-14T10:00:00Z' } });
         }
         const out = await invoke({ trigger: newDeletedUserTrigger, method: 'run', store });
         const events = Array.isArray(out) ? out : [];
         expect(events).toHaveLength(101);
-        expect(sendRequest).toHaveBeenCalledTimes(101);
-        expect(events[99]).toMatchObject({ id: 'u100', displayName: 'U100', profileLookedUp: true });
+        expect(sendRequest).toHaveBeenCalledTimes(95);
+        expect(events[93]).toMatchObject({ id: 'u94', displayName: 'U94', profileLookedUp: true });
         expect(events[100]).toEqual({ id: 'u101', displayName: null, userPrincipalName: null, mail: null, givenName: null, surname: null, deletedDateTime: null, removedReason: 'changed', profileLookedUp: false });
     });
 

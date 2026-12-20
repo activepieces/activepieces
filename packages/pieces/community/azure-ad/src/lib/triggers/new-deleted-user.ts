@@ -7,6 +7,7 @@ const STATE_KEY = '_new_deleted_user_state';
 const LEGACY_STORE_KEY = '_delta_link_new_deleted_user';
 const USER_SELECT = 'id,displayName,userPrincipalName,mail,givenName,surname';
 const LOOKUP_CAP = 100;
+const REQUEST_BUDGET = 95;
 
 export const newDeletedUserTrigger = createTrigger({
     auth: azureAdAuth,
@@ -15,7 +16,7 @@ export const newDeletedUserTrigger = createTrigger({
     displayName: 'New Deleted User',
     description: 'Triggers when a user is deleted from Microsoft Entra ID.',
     aiMetadata: {
-        description: 'Fires when a user account is removed from Microsoft Entra ID, detected by polling the Microsoft Graph users delta query. Each event is one user with id, displayName, userPrincipalName, mail, givenName, surname, deletedDateTime and removedReason: "changed" means soft-deleted (restorable for 30 days), "deleted" means permanently deleted, in which case the profile fields are null. Profile fields are also null, with profileLookedUp false, for removals past the first 100 in one poll. The same deletion is reported once even if Microsoft Graph repeats it within 24 hours; a soft delete followed by a permanent delete fires twice.',
+        description: 'Fires when a user account is removed from Microsoft Entra ID, detected by polling the Microsoft Graph users delta query. Each event is one user with id, displayName, userPrincipalName, mail, givenName, surname, deletedDateTime and removedReason: "changed" means soft-deleted (restorable for 30 days), "deleted" means permanently deleted, in which case the profile fields are null. Profile fields are also null, with profileLookedUp false, for removals past the first 100 in one poll (fewer when the poll read many pages of changes). Each removed user fires once: a permanent delete that follows a soft delete within 24 hours does not fire again, and users deleted before the trigger was enabled are skipped.',
     },
     type: TriggerStrategy.POLLING,
     props: {},
@@ -28,8 +29,8 @@ export const newDeletedUserTrigger = createTrigger({
             { key: 'givenName', label: 'Given Name' },
             { key: 'surname', label: 'Surname' },
             { key: 'deletedDateTime', label: 'Deleted At', format: 'datetime' },
-            { key: 'removedReason', label: 'Removed Reason', description: '"changed" = soft-deleted (restorable), "deleted" = permanently deleted. Profile fields are null for permanent deletes and when more than 100 users are removed in one poll.' },
-            { key: 'profileLookedUp', label: 'Profile Looked Up', format: 'boolean', description: 'False when the profile was not fetched because more than 100 users were removed in one poll.' },
+            { key: 'removedReason', label: 'Removed Reason', description: '"changed" = soft-deleted (restorable), "deleted" = permanently deleted. Profile fields are null for permanent deletes and when profiles could not be looked up in one poll.' },
+            { key: 'profileLookedUp', label: 'Profile Looked Up', format: 'boolean', description: 'False when the profile was not fetched because too many users were removed in one poll.' },
         ],
     },
     sampleData: {
@@ -48,7 +49,7 @@ export const newDeletedUserTrigger = createTrigger({
             return;
         }
         const deltaLink = await seedDeltaLink({ accessToken: context.auth.access_token, deltaPath: '/users/delta', select: USER_SELECT });
-        await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink, seen: [] });
+        await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink, seen: [], enabledAt: Date.now() });
     },
     async onDisable(context) {
         if (context.isRepublish) {
@@ -72,29 +73,30 @@ export const newDeletedUserTrigger = createTrigger({
         const state = await loadState({ store: context.store });
         if (state === null) {
             const seeded = await seedDeltaLink({ accessToken: token, deltaPath: '/users/delta', select: USER_SELECT });
-            await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink: seeded, seen: [] });
+            await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink: seeded, seen: [], enabledAt: startedAt });
             return [];
         }
-        const { items, deltaLink } = await readDeltaChanges<DirectoryObject>({ accessToken: token, url: state.deltaLink });
+        const { items, deltaLink, pages } = await readDeltaChanges<DirectoryObject>({ accessToken: token, url: state.deltaLink });
         const removed = items.filter((item) => item['@removed'] !== undefined && typeof item.id === 'string');
         const seenKeys = new Set(state.seen.map((s) => s.key));
         const events: DeletedUser[] = [];
         const newlySeen: { key: string; at: number }[] = [];
         for (const [index, item] of removed.entries()) {
             const reason = typeof item['@removed']?.reason === 'string' ? item['@removed'].reason : null;
-            const profileLookedUp = index < LOOKUP_CAP;
+            const profileLookedUp = index < Math.min(LOOKUP_CAP, Math.max(0, REQUEST_BUDGET - pages));
             const profile = profileLookedUp ? await lookupDeletedUser({ accessToken: token, id: item.id }) : null;
             const event = toDeletedUser({ id: item.id, profile, reason, profileLookedUp });
             const key = dedupeKey(event);
             if (seenKeys.has(key)) continue;
             seenKeys.add(key);
             newlySeen.push({ key, at: startedAt });
+            if (deletedBeforeEnable({ event, enabledAt: state.enabledAt })) continue;
             events.push(event);
         }
         const seen = [...state.seen, ...newlySeen]
             .filter((s) => s.at >= startedAt - NEW_OBJECT_LAG_MS)
             .slice(-NEW_OBJECT_SEEN_CAP);
-        await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink, seen });
+        await context.store.put<DeletedUserState>(STATE_KEY, { deltaLink, seen, enabledAt: state.enabledAt });
         return events;
     },
 });
@@ -108,14 +110,18 @@ async function loadState({ store }: { store: Store }): Promise<DeletedUserState 
 }
 
 function dedupeKey(event: DeletedUser): string {
-    return `${event.id}|${event.removedReason === 'deleted' ? 'deleted' : 'changed'}`;
+    return event.id;
 }
 
 function migrateSeenKey(key: string): string {
-    const cut = key.lastIndexOf('|');
-    if (cut < 0) return key;
-    const suffix = key.slice(cut + 1);
-    return suffix === 'deleted' || suffix === 'changed' ? key : `${key.slice(0, cut)}|changed`;
+    const cut = key.indexOf('|');
+    return cut < 0 ? key : key.slice(0, cut);
+}
+
+function deletedBeforeEnable({ event, enabledAt }: { event: DeletedUser; enabledAt: number | undefined }): boolean {
+    if (enabledAt === undefined || event.deletedDateTime === null) return false;
+    const deletedAt = Date.parse(event.deletedDateTime);
+    return Number.isFinite(deletedAt) && deletedAt < enabledAt;
 }
 
 async function lookupDeletedUser({ accessToken, id }: { accessToken: string; id: string }): Promise<Record<string, unknown> | null> {
@@ -164,4 +170,5 @@ type DeletedUser = {
 type DeletedUserState = {
     deltaLink: string;
     seen: { key: string; at: number }[];
+    enabledAt?: number;
 };
