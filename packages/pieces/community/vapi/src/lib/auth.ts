@@ -3,10 +3,10 @@ import {
   HttpMethod,
   httpClient,
   AuthenticationType,
+  HttpError,
 } from '@activepieces/pieces-common';
 
 export const VAPI_BASE_URL = 'https://api.vapi.ai';
-
 
 export const vapiAuth = PieceAuth.SecretText({
   displayName: 'API Key',
@@ -25,11 +25,19 @@ export const vapiAuth = PieceAuth.SecretText({
         url: `${VAPI_BASE_URL}/call?limit=1`,
         authentication: {
           type: AuthenticationType.BEARER_TOKEN,
-          token: auth,
+          token: auth.trim(),
         },
       });
       return { valid: true };
     } catch (error: unknown) {
+      const status = error instanceof HttpError ? error.response.status : undefined;
+      if (status === 401) {
+        return {
+          valid: false,
+          error:
+            'Invalid API key. Use the Private key from Organization Settings → API Keys.',
+        };
+      }
       return {
         valid: false,
         error: `Could not connect to Vapi API (status: ${

@@ -13,7 +13,8 @@ export const getCall = createAction({
   props: {
     callId: Property.ShortText({
       displayName: 'Call ID',
-      description: 'The unique identifier of the call to retrieve.',
+      description: 'Returned by Create Call, or shown on the Calls page in Vapi.',
+      placeholder: '2f6a1c3e-8b4d-4f2a-9e7c-5d1b0a3f6c82',
       required: true,
     }),
   },
