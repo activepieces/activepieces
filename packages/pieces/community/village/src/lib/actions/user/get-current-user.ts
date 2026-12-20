@@ -8,7 +8,7 @@ export const getCurrentUser = createAction({
   classification: 'READ',
   displayName: 'Get Current User',
   description:
-    "Get profile information for the authenticated user — id, email, name, account creation date, sync completion status, and active flag. Useful for verifying auth and checking whether the user's network data is ready.",
+    'Get the signed-in Village account, including whether network sync has finished.',
   audience: 'both',
   aiMetadata: {
     description:

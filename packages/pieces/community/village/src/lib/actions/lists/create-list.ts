@@ -6,41 +6,60 @@ export const createList = createAction({
   auth: villageAuth,
   name: 'create_list',
   classification: 'WRITE',
-  displayName: 'Create a list',
+  displayName: 'Create a List',
   description:
-    'Create a new list to organize people or companies. The creator becomes the list owner. List creation may be limited based on your subscription plan.',
+    'Create a new list for people or companies. Your plan may limit how many lists you can have.',
   audience: 'both',
   aiMetadata: {
     description:
       'Create a new people or company list, making the caller its owner. Not idempotent: each call creates a separate list even with the same title, and the entity type is fixed at creation. Subscription plan limits may cap how many lists can exist.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'details',
+      display: 'section',
+      label: 'List Details',
+      icon: 'text',
+      props: ['title', 'description'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['type', 'is_public'],
+    },
+  ],
   props: {
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'List title',
+      description: 'The name of the list.',
+      placeholder: 'Q3 target accounts',
       required: true,
     }),
     type: Property.StaticDropdown({
       displayName: 'Type',
-      description: 'Type of entities in the list',
+      description: 'What the list holds.',
+      width: 'half',
       required: false,
       defaultValue: 'people',
       options: {
         options: [
           { label: 'People', value: 'people' },
-          { label: 'Company', value: 'company' },
+          { label: 'Companies', value: 'company' },
         ],
       },
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Optional list description',
+      description: 'Shown under the list title.',
       required: false,
     }),
     is_public: Property.Checkbox({
-      displayName: 'Is Public',
-      description: 'Whether the list is publicly accessible',
+      displayName: 'Public',
+      description: 'Make the list public.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),

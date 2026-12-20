@@ -8,7 +8,7 @@ export const listTeams = createAction({
   classification: 'SEARCH',
   displayName: 'List Teams',
   description:
-    'Get all teams you are a member of. Each team includes id, name, logo, invite_link, and an is_admin flag indicating your admin status.',
+    'List the teams you belong to, with your admin status in each.',
   audience: 'both',
   aiMetadata: {
     description:
