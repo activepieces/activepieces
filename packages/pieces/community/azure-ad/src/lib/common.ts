@@ -787,6 +787,9 @@ export const flattenedGroupFields: OutputSchema['fields'] = [
     { key: 'resourceProvisioningOptions', label: 'Resource Provisioning Options', description: 'Comma-separated list.' },
     { key: 'theme', label: 'Theme' },
     { key: 'uniqueName', label: 'Unique Name' },
+    { key: 'infoCatalogs', label: 'Info Catalogs', description: 'Comma-separated list.' },
+    { key: 'onPremisesProvisioningErrors', label: 'On-premises Provisioning Errors' },
+    { key: 'serviceProvisioningErrors', label: 'Service Provisioning Errors' },
 ];
 
 export const userItemFields: OutputSchema['fields'] = [
