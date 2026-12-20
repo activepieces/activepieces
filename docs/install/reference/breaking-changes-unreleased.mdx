@@ -8,6 +8,13 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Village 0.5.0: ten actions are no longer AI agent tools
+
+**Search People**, **Search Companies**, **List People**, **List Companies**, **Add Items to List**, **Import Relationships**, **Enrich Person (Bulk)**, **Enrich Company (Bulk)**, **Enrich Person Email (Bulk)** and **Get Person Paths (Bulk)** are now shown only in the flow builder. AI agents and MCP clients get **Find People**, **Find Companies**, **List Network People**, **List Network Companies**, **Add Person to List**, **Add Relationship** and the single-item Enrich / Get Person Paths actions instead. Existing flow steps keep working; they now reject a few inputs Village would also reject (for example a non-numeric score) with a clear message before calling Village.
+
+#### What you need to do
+
+- Agents that used any of these ten actions as tools: switch to the agent actions listed above.
 
 #### Azure Active Directory 0.4.0: three list actions are no longer AI agent tools
 
