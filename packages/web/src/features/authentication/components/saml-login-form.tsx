@@ -35,17 +35,19 @@ type SamlLoginFormProps = {
   // The auth card supplies its own back affordance, so it opts out of this
   // one rather than showing two.
   showBackButton?: boolean;
+  defaultEmail?: string;
 };
 
 export const SamlLoginForm = ({
   onBack,
   showBackButton = true,
+  defaultEmail = '',
 }: SamlLoginFormProps) => {
   const startSamlLogin = useStartSamlLogin();
   const captcha = useCaptcha({ surface: 'saml-discover' });
   const form = useForm<FormValues>({
     resolver: zodResolver(FormValues),
-    defaultValues: { email: '' },
+    defaultValues: { email: defaultEmail },
     mode: 'onChange',
   });
 
@@ -97,6 +99,7 @@ export const SamlLoginForm = ({
                 type="text"
                 placeholder="jdoe@acme.com"
                 autoFocus
+                data-testid="saml-login-email"
               />
               <FormMessage />
             </FormItem>
