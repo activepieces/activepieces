@@ -300,7 +300,7 @@ describe('client list helpers and token', () => {
   });
 
   it('clampLimit, encodePathId, rowNumber and readVendorDetail edge cases', async () => {
-    expect(villageApi.clampLimit({ value: '' as unknown as number, max: 50, fallback: 25 })).toBe(25);
+    expect(villageApi.clampLimit({ value: JSON.parse('""'), max: 50, fallback: 25 })).toBe(25);
     expect(() => villageApi.clampLimit({ value: 0, max: 50, fallback: 25 })).toThrow('Limit must be between 1 and 50.');
     expect(() => villageApi.encodePathId('..')).toThrow('not a valid ID');
     expect(() => villageApi.encodePathId('%2e%2e')).toThrow('not a valid ID');
