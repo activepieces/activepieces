@@ -16,6 +16,18 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 - Agents that used any of these ten actions as tools: switch to the agent actions listed above.
 
+#### Azure Active Directory 0.4.0: three list actions are no longer AI agent tools
+
+Azure Active Directory "List Users", "Get Enabled Users" and "List Enabled Users" are now available in the flow builder only, not as agent/MCP tools. Agents should use the new "Find Users" tool instead, which searches by name, email or user principal name, filters enabled accounts and pages with a cursor.
+
+#### What you need to do
+
+- If an agent or MCP client used one of the 3 actions as a tool, switch it to "Find Users".
+- Update User's "Account Enabled" checkbox is now a "Sign-in" choice (Allow / Block). An unticked checkbox no longer blocks sign-in; steps that relied on it to block a user should pick "Block sign-in" or use "Enable or Disable User".
+- Get Group Custom Attributes no longer repeats each `extension_…` value as a top-level output key; read it from `attributes` instead (for example `attributes.extension_<appId>_<name>`), which the data picker shows.
+- List Enabled Users now stops with an error after 50 pages (5,000 users at the default Page Size of 100) instead of loading every page. On a larger tenant, raise Page Size (up to 999) or use Find Users with its cursor.
+- Flow steps that use these actions keep working unchanged. Steps keep running on the version they were built with until you upgrade them.
+
 #### Trello 0.10.0: Card Deadline now fires for every card entering the window
 
 **Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
