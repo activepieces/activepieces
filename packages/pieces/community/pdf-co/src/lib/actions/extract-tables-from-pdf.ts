@@ -2,14 +2,14 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { pdfCoAuth } from '../auth';
 import { pdfCoClient } from '../common/client';
-import { commonProps } from '../common/props';
+import { commonProps, pdfCoProps } from '../common/props';
 import { pdfCoOutputSchemas } from '../output-schemas';
 
 export const extractTablesFromPdf = createAction({
 	name: 'extract_tables_from_pdf',
 	classification: 'READ',
 	displayName: 'Extract Tables from PDF (using Template)',
-	description: 'Extracts table data from a PDF using a predefined PDF.co Document Parser template.',
+	description: 'Pull the tables a Document Parser template finds in a PDF.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -18,26 +18,32 @@ export const extractTablesFromPdf = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.extractTables,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{ key: 'template', display: 'section', label: 'Template', icon: 'code', props: ['templateId'] },
+	],
 	props: {
 		url: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to extract tables from.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
+		}),
+		pages: pdfCoProps.pages({
+			base: 0,
+			description: "Comma-separated; first page is 0. Overrides the template's pages.",
 		}),
 		templateId: Property.ShortText({
 			displayName: 'Template ID',
-			description: 'The ID of your Document Parser template (created in PDF.co dashboard) designed to extract the table(s).',
+			description: 'ID of a Document Parser template that finds the tables.',
+			placeholder: '12345',
 			required: true,
-		}),
-		pages: Property.ShortText({
-			displayName: 'Pages',
-			description: 'Comma-separated page indexes or ranges (first page is 0), e.g. "0,2,5-10". Overrides template settings if provided.',
-			required: false,
 		}),
 		profiles: Property.Json({
 			displayName: 'Profiles',
-			description: 'JSON object for additional configurations.',
+			description: 'Extra PDF.co options as JSON.',
 			required: false,
+			advanced: true,
 		}),
 		...commonProps,
 	},

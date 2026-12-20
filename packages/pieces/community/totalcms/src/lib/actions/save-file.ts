@@ -18,10 +18,14 @@ export const saveFileAction = createAction({
     idempotent: true,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'file', label: 'File' }),
-    object_id: totalcmsProps.objectIdText({ description: 'The ID of the file object. A new ID creates the object.' }),
-    ...totalcmsUpload.fileProps({ fileLabel: 'File' }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'file', label: 'File', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'price-list', width: 'half' }),
+    ...totalcmsUpload.fileProps({ fileLabel: 'File', urlPlaceholder: 'https://example.com/report.pdf' }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'file', display: 'section', label: 'File to Upload', icon: 'paperclip', props: ['file', 'file_url'] },
+  ],
   outputSchema: totalcmsOutputSchemas.file,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

@@ -7,37 +7,39 @@ export const createNewUser = createAction({
   name: 'create_new_user',
   classification: 'WRITE',
   auth: brilliantDirectoriesAuth,
-  displayName: 'Create new User',
-  description: 'Creates a new user in your brilliant directories site',
+  displayName: 'Create User',
+  description: 'Creates a new member account on your Brilliant Directories site.',
   audience: 'both',
   aiMetadata: { description: 'Registers a new member account on a Brilliant Directories site via the v2 user/create API. Use to onboard a member when you have their email, password, and a subscription ID that maps to a membership plan; extra profile fields can be passed through the Meta object. Not idempotent — each call creates a new account, so calling twice with the same email may produce a duplicate or fail.', idempotent: false },
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Email address for the users account',
+      description: 'The email address the new member signs in with.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
     password: Property.ShortText({
       displayName: 'Password',
-      description: 'Password for the new user account',
+      description: 'The password the new member signs in with.',
       required: true,
     }),
     subscription: Property.ShortText({
-      displayName: 'Subscription ID',
-      description: 'The subscription ID from your website',
+      displayName: 'Membership Plan ID',
+      description: 'ID of a plan listed under Finance > Membership Plans in your admin.',
+      placeholder: '3',
       required: true,
     }),
     meta: Property.Json({
-      displayName: 'Meta',
-      description: 'Additional fields for the new user account',
+      displayName: 'Extra Profile Fields',
+      description: "More profile fields as JSON, keyed by your site's field names.",
       required: false,
+      advanced: true,
     }),
   },
 
   async run(context) {
     const siteUrl = parseDirectoryURL(context.auth.props.site_url);
 
-    // Compile the request
     const CREATE_NEW_USER_URL = siteUrl + '/v2/user/create';
     const headers = {
       accept: 'application/json',
@@ -51,7 +53,6 @@ export const createNewUser = createAction({
       ...context.propsValue.meta,
     };
 
-    // send the request
     const request = await httpClient.sendRequest<string[]>({
       method: HttpMethod.POST,
       url: CREATE_NEW_USER_URL,
@@ -59,7 +60,6 @@ export const createNewUser = createAction({
       body: body,
     });
 
-    // return the request
     return request;
   },
 });

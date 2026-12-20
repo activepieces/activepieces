@@ -188,7 +188,7 @@ function isForcedToolFailure(error: Error): error is Error & { usage: LanguageMo
 }
 
 function createBillingInfo({ context, generationId, providerMetadata, usage, headers }: CreateBillingInfoParams): ActivepiecesAiCall | undefined {
-    const costUsd = openRouterCostOf(providerMetadata) ?? gatewayHeaderCostOf({ provider: context.provider, headers })
+    const costUsd = openRouterCostOf(providerMetadata) ?? vercelGatewayCostOf(providerMetadata) ?? gatewayHeaderCostOf({ provider: context.provider, headers })
     const tokens = { ...tokensOf(usage), observedCostUsd: costUsd }
     if (context.basis === AiChargeBasis.FIXED_CREDITS) {
         return { ...createFixedCreditChargeInfo({ generationId }), ...tokens }
@@ -203,7 +203,7 @@ function createBillingInfo({ context, generationId, providerMetadata, usage, hea
 }
 
 function createEmbeddingBillingInfo({ context, result, generationId }: CreateEmbeddingBillingInfoParams): ActivepiecesAiCall | undefined {
-    const costUsd = openRouterCostOf(result.providerMetadata)
+    const costUsd = openRouterCostOf(result.providerMetadata) ?? vercelGatewayCostOf(result.providerMetadata)
     const tokens = { inputTokens: result.usage?.tokens, observedCostUsd: costUsd }
     if (context.basis === AiChargeBasis.USAGE_ONLY) {
         return { charge: AiChargeBasis.USAGE_ONLY, generationId, ...tokens }
@@ -240,8 +240,15 @@ function openRouterCostOf(providerMetadata: SharedV4ProviderMetadata | undefined
     return parseOrUndefined(OpenRouterUsage, usage)?.cost
 }
 
+function vercelGatewayCostOf(providerMetadata: Record<string, unknown> | undefined): number | undefined {
+    const gateway = providerMetadata?.['gateway']
+    const reported = isJSONObject(gateway) ? gateway['cost'] : undefined
+    const cost = typeof reported === 'string' && reported.trim().length > 0 ? Number(reported) : reported
+    return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : undefined
+}
+
 function gatewayHeaderCostOf({ provider, headers }: { provider: AIProviderName, headers: ResponseHeaders }): number | undefined {
-    if (provider !== AIProviderName.CUSTOM || isNil(headers)) {
+    if (!LITELLM_COST_HEADER_PROVIDERS.has(provider) || isNil(headers)) {
         return undefined
     }
     const cost = Number(headers[LITELLM_COST_HEADER])
@@ -324,6 +331,7 @@ const OpenRouterUsage = z.object({
 
 let reporter: ActivepiecesAiCostReporter | undefined
 const LITELLM_COST_HEADER = 'x-litellm-response-cost'
+const LITELLM_COST_HEADER_PROVIDERS: ReadonlySet<AIProviderName> = new Set([AIProviderName.CUSTOM, AIProviderName.LITELLM])
 let unbilledCalls: UnbilledCall[] = []
 
 const FIXED_CREDITS_PER_MODEL_CALL = 1
@@ -339,6 +347,8 @@ export const activepiecesAiCost = {
     reportUsageOnly,
     reportProviderCost,
     openRouterCostOf,
+    vercelGatewayCostOf,
+    gatewayHeaderCostOf,
 }
 
 type BillingContext = {

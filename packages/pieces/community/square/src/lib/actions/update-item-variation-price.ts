@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { squareAuth } from '../auth';
 import { squareIdempotency } from '../common/idempotency';
 import { squareInputs } from '../common/inputs';
@@ -17,13 +17,18 @@ export const updateItemVariationPriceAction = createAction({
     description: 'Updates the price, SKU or name of a variation picked from lists; agents use Update Item Price (by ID). Setting the same values again is safe.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'variation', display: 'section', label: 'Variation', icon: 'tag', props: ['item', 'variation_id'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['keep_info', 'price', 'currency', 'sku', 'name'] },
+  ],
   props: {
     item: squareProps.catalogItem({ required: true }),
     variation_id: squareProps.variation({ required: true }),
-    price: Property.ShortText({ displayName: 'New Price', description: 'For example 12.50. Leave empty to keep the price.', required: false }),
-    currency: Property.ShortText({ displayName: 'Currency', description: 'Leave empty to keep the current currency.', required: false }),
-    sku: Property.ShortText({ displayName: 'New SKU', required: false }),
-    name: Property.ShortText({ displayName: 'New Variation Name', required: false }),
+    keep_info: Property.MarkDown({ value: 'Empty fields keep their current value.', variant: MarkdownVariant.INFO }),
+    price: Property.ShortText({ displayName: 'New Price', placeholder: '12.50', width: 'half', required: false }),
+    currency: Property.ShortText({ displayName: 'Currency', description: 'Used only with New Price.', placeholder: 'USD', width: 'half', required: false }),
+    sku: Property.ShortText({ displayName: 'New SKU', width: 'half', required: false }),
+    name: Property.ShortText({ displayName: 'New Variation Name', width: 'half', required: false }),
   },
   outputSchema: squareOutputSchemas.variation,
   async run(context) {

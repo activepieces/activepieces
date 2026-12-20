@@ -18,8 +18,8 @@ function toPairs(response: unknown): { property: string; value: string }[] {
 export const getLinkOpenGraphAction = createAction({
   auth: shortIoAuth,
   name: 'get_link_open_graph',
-  displayName: 'Get Link Social Preview (OpenGraph)',
-  description: 'Get the custom social-preview (OpenGraph) title, description and image set on a short link.',
+  displayName: 'Get Link Social Preview',
+  description: 'Get the social preview title, description and image of a link.',
   audience: 'both',
   classification: 'READ',
   aiMetadata: {

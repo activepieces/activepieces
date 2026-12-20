@@ -1,12 +1,15 @@
 import { apId } from '@activepieces/core-utils'
-import { AppConnectionScope, AppConnectionType, PackageType, UpsertGlobalConnectionRequestBody } from '@activepieces/shared'
+import { AppConnectionScope, AppConnectionType, DefaultProjectRole, PackageType, PlatformRole, PrincipalType, ProjectType, UpsertGlobalConnectionRequestBody } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { generateMockToken } from '../../../helpers/auth'
 import { db } from '../../../helpers/db'
 import {
     createMockPieceMetadata,
+    createMockProject,
+    mockBasicUser,
 } from '../../../helpers/mocks'
-import { createTestContext } from '../../../helpers/test-context'
+import { createMemberContext, createServiceContext, createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 let app: FastifyInstance | null = null
@@ -75,6 +78,20 @@ async function listGlobalConnections(token: string): Promise<{ data: { id: strin
     })
     expect(response?.statusCode).toBe(StatusCodes.OK)
     return response!.json()
+}
+
+async function lookupConnectionAsEngine({ externalId, projectId, platformId }: { externalId: string, projectId: string, platformId: string }) {
+    const engineToken = await generateMockToken({
+        type: PrincipalType.ENGINE,
+        id: apId(),
+        projectId,
+        platform: { id: platformId },
+    })
+    return app?.inject({
+        method: 'GET',
+        url: `/api/v1/worker/app-connections/${externalId}`,
+        headers: { authorization: `Bearer ${engineToken}` },
+    })
 }
 
 describe('Platform Project Global Connections', () => {
@@ -374,7 +391,7 @@ describe('Platform Project Global Connections', () => {
             expect(p2Conn?.projectIds).not.toContain(newProject.id)
         })
 
-        it('preserves existing project fields when updating connections', async () => {
+        it('preserves existing project fields when updating connections (platform admin)', async () => {
             const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
 
             const conn = await createGlobalConnection(ctx.token, {
@@ -408,6 +425,190 @@ describe('Platform Project Global Connections', () => {
             const { data: connections } = await listGlobalConnections(ctx.token)
             const updatedConn = connections.find((c) => c.id === conn.id)
             expect(updatedConn?.projectIds).toContain(newProject.id)
+        })
+    })
+
+    describe('globalConnectionExternalIds authorization', () => {
+
+        it('ignores the field when a non-admin platform member creates a project', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [ctx.project.id],
+            })
+
+            const { mockUser: member } = await mockBasicUser({
+                user: {
+                    platformId: ctx.platform.id,
+                    platformRole: PlatformRole.MEMBER,
+                },
+            })
+            const memberToken = await generateMockToken({
+                type: PrincipalType.USER,
+                id: member.id,
+                platform: { id: ctx.platform.id },
+            })
+
+            const createResponse = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/projects',
+                headers: { authorization: `Bearer ${memberToken}` },
+                body: {
+                    displayName: 'Member Created Project',
+                    globalConnectionExternalIds: [conn.externalId],
+                },
+            })
+
+            expect(createResponse?.statusCode).toBe(StatusCodes.CREATED)
+            const newProject = createResponse!.json()
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).not.toContain(newProject.id)
+        })
+
+        it('ignores the field when a project admin attaches another project connection', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const otherProjectRes = await app?.inject({
+                method: 'POST',
+                url: '/api/v1/projects',
+                headers: { authorization: `Bearer ${ctx.token}` },
+                body: { displayName: 'Other Project' },
+            })
+            const otherProject = otherProjectRes!.json()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [otherProject.id],
+            })
+
+            const projectAdminCtx = await createMemberContext(app!, ctx, {
+                projectRole: DefaultProjectRole.ADMIN,
+            })
+
+            const updateResponse = await projectAdminCtx.post(`/v1/projects/${ctx.project.id}`, {
+                globalConnectionExternalIds: [conn.externalId],
+            })
+
+            expect(updateResponse?.statusCode).toBe(StatusCodes.OK)
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).not.toContain(ctx.project.id)
+            expect(updatedConn?.projectIds).toContain(otherProject.id)
+        })
+
+        it('ignores an empty field so a project admin cannot detach existing connections', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [ctx.project.id],
+            })
+
+            const projectAdminCtx = await createMemberContext(app!, ctx, {
+                projectRole: DefaultProjectRole.ADMIN,
+            })
+
+            const updateResponse = await projectAdminCtx.post(`/v1/projects/${ctx.project.id}`, {
+                globalConnectionExternalIds: [],
+            })
+
+            expect(updateResponse?.statusCode).toBe(StatusCodes.OK)
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).toContain(ctx.project.id)
+        })
+
+        it('still lets a platform admin attach connections', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [],
+            })
+
+            const updateResponse = await ctx.post(`/v1/projects/${ctx.project.id}`, {
+                globalConnectionExternalIds: [conn.externalId],
+            })
+
+            expect(updateResponse?.statusCode).toBe(StatusCodes.OK)
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).toContain(ctx.project.id)
+        })
+
+        it('still lets a platform api key attach connections', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [],
+            })
+
+            const serviceCtx = await createServiceContext(app!, ctx)
+            const updateResponse = await serviceCtx.post(`/v1/projects/${ctx.project.id}`, {
+                globalConnectionExternalIds: [conn.externalId],
+            })
+
+            expect(updateResponse?.statusCode).toBe(StatusCodes.OK)
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).toContain(ctx.project.id)
+        })
+
+        it('does not let a platform member reach an unshared connection through their personal project', async () => {
+            const { ctx, mockPieceMetadata } = await setupPlatformWithGlobalConnections()
+
+            const conn = await createGlobalConnection(ctx.token, {
+                pieceName: mockPieceMetadata.name,
+                pieceVersion: mockPieceMetadata.version,
+                projectIds: [ctx.project.id],
+            })
+
+            const memberCtx = await createMemberContext(app!, ctx, {
+                projectRole: DefaultProjectRole.VIEWER,
+            })
+            const personalProject = createMockProject({
+                platformId: ctx.platform.id,
+                ownerId: memberCtx.user.id,
+                type: ProjectType.PERSONAL,
+            })
+            await db.save('project', personalProject)
+
+            const updateResponse = await memberCtx.post(`/v1/projects/${personalProject.id}`, {
+                globalConnectionExternalIds: [conn.externalId],
+            })
+
+            expect(updateResponse?.statusCode).toBe(StatusCodes.OK)
+
+            const { data: connections } = await listGlobalConnections(ctx.token)
+            const updatedConn = connections.find((c) => c.id === conn.id)
+            expect(updatedConn?.projectIds).not.toContain(personalProject.id)
+
+            const sharedProjectLookup = await lookupConnectionAsEngine({
+                externalId: conn.externalId,
+                projectId: ctx.project.id,
+                platformId: ctx.platform.id,
+            })
+            expect(sharedProjectLookup?.statusCode).toBe(StatusCodes.OK)
+
+            const personalProjectLookup = await lookupConnectionAsEngine({
+                externalId: conn.externalId,
+                projectId: personalProject.id,
+                platformId: ctx.platform.id,
+            })
+            expect(personalProjectLookup?.statusCode).toBe(StatusCodes.NOT_FOUND)
         })
     })
 })

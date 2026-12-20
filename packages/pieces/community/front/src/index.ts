@@ -32,7 +32,7 @@ import { PieceCategory } from '@activepieces/pieces-framework';
 export const front = createPiece({
   displayName: "Front",
   auth: frontAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.93.0',
   logoUrl: "https://cdn.activepieces.com/pieces/front.jpg",
   authors: ['Niket2035'],
   categories:[PieceCategory.CUSTOMER_SUPPORT],

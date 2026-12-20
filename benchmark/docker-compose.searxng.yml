@@ -1,0 +1,27 @@
+# Overlay that adds a fake SearXNG, so the web search capability spec can save a SearXNG
+# without reaching the internet.
+#
+# Usage (e2e-matrix.yml adds it to the EE configs only, where AI capabilities exist):
+#   docker compose -f benchmark/docker-compose.yml -f benchmark/docker-compose.searxng.yml up -d
+#
+# nginx answers /search with a fixed SearXNG JSON body, and /json-off/search with the 403 a real
+# SearXNG sends when json is not in search.formats. A real SearXNG would query live search
+# engines, which makes results and timing differ from run to run.
+# The static IP is the only address added to AP_SSRF_ALLOW_LIST, so every other private address
+# stays blocked and the spec can check that too.
+services:
+  searxng:
+    image: nginx:1.25
+    volumes:
+      - ./searxng-fake/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      bench:
+        ipv4_address: 172.30.0.12
+
+  app:
+    environment:
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32
+
+  worker:
+    environment:
+      AP_SSRF_ALLOW_LIST: 172.30.0.12/32

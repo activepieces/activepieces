@@ -10,6 +10,7 @@ import { listPosts } from '../src/lib/actions/ai/list-posts';
 import { listIdeas } from '../src/lib/actions/ai/list-ideas';
 import { getPostMetrics } from '../src/lib/actions/ai/get-post-metrics';
 import { bufferQueries } from '../src/lib/common/queries';
+import { bufferCustomApiCall } from '../src/lib/actions/custom-api-call';
 
 const sendRequest = vi.fn();
 
@@ -115,9 +116,7 @@ describe('piece metadata', () => {
       'list_idea_groups', 'list_ideas', 'list_organizations', 'list_posts', 'list_tags',
     ]);
     for (const action of Object.values(actions)) {
-      if (action.name !== 'custom_api_call') {
-        expect(action.outputSchema, action.name).toBeDefined();
-      }
+      expect(action.outputSchema, action.name).toBeDefined();
     }
     for (const trigger of Object.values(buffer.triggers())) {
       expect(trigger.outputSchema, trigger.name).toBeDefined();
@@ -141,7 +140,7 @@ describe('piece metadata', () => {
     expect(createPost.props.youtubeCategoryId.defaultValue).toBeUndefined();
     expect(createPost.props.mode.options.options.map((option) => option.value)).toEqual(['addToQueue', 'shareNext', 'shareNow', 'customScheduled']);
     expect(createPost.props.schedulingType.options.options.map((option) => option.value)).toEqual(['automatic', 'notification']);
-    expect(Object.keys(createIdea.props)).toEqual(['organizationId', 'groupId', 'title', 'text', 'imageUrls', 'aiAssisted']);
+    expect(Object.keys(createIdea.props)).toEqual(['organizationId', 'groupId', 'ideaContentNote', 'title', 'text', 'imageUrls', 'aiAssisted']);
   });
 });
 
@@ -650,5 +649,38 @@ describe('QA round 3: edit_post fill and create_post YouTube check', () => {
     expect(bufferQueries.CREATE_POST_LEGACY).not.toContain('metadata');
     expect(createPost.props.youtubeTitle.required).toBe(false);
     expect(createPost.props.youtubeCategoryId.required).toBe(false);
+  });
+});
+
+describe('custom api call', () => {
+  const files = { write: vi.fn() };
+  const props = (url: string) => ({ url: { url }, method: 'POST', headers: { authorization: 'Bearer other', 'X-Id': 'a' }, queryParams: {}, failsafe: false });
+  const run = (propsValue: Record<string, unknown>) =>
+    Reflect.apply(bufferCustomApiCall.run, undefined, [{ auth: AUTH, propsValue, files }]);
+
+  it('sends through the TLS-checking dispatcher with redacted error bodies and the connection key', async () => {
+    sendRequest.mockResolvedValueOnce({ status: 200, headers: {}, body: { data: {} } });
+    await run(props('/graphql'));
+    const [request, options] = sendRequest.mock.calls[0];
+    const { Agent } = await import('undici');
+    expect(options.dispatcher).toBeInstanceOf(Agent);
+    expect(request.redactBodyInErrors).toBe(true);
+    expect(request.url).toBe('https://api.buffer.com/graphql');
+    expect(request.headers).toEqual({ 'X-Id': 'a', Authorization: 'Bearer key' });
+  });
+
+  it('joins array-valued headers instead of dropping them', async () => {
+    sendRequest.mockResolvedValueOnce({ status: 200, headers: {}, body: {} });
+    await run({ ...props('/graphql'), headers: { Accept: ['application/json', 'text/plain'], Empty: [] } });
+    expect(sendRequest.mock.calls[0][0].headers).toEqual({ Accept: 'application/json, text/plain', Authorization: 'Bearer key' });
+  });
+
+  it('accepts a full URL on api.buffer.com and refuses any other host', async () => {
+    sendRequest.mockResolvedValue({ status: 200, headers: {}, body: {} });
+    await run(props('https://api.buffer.com/'));
+    expect(sendRequest.mock.calls[0][0].url).toBe('https://api.buffer.com/');
+    await expect(run(props('https://evil.example/graphql'))).rejects.toThrow('must be on https://api.buffer.com');
+    await expect(run(props('http://api.buffer.com/'))).rejects.toThrow('must be on');
+    expect(sendRequest).toHaveBeenCalledTimes(1);
   });
 });

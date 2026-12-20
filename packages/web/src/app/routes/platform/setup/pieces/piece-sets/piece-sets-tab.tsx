@@ -57,10 +57,10 @@ export const PieceSetsTab = () => {
   const {
     data: pieceSetsPage,
     isLoading,
-    isError,
+    isLoadingError: isError,
     refetch,
   } = pieceSetQueries.usePieceSets({ cursor, limit, name });
-  const { mutate: deleteSet } = pieceSetMutations.useDeletePieceSet();
+  const { mutateAsync: deleteSet } = pieceSetMutations.useDeletePieceSet();
 
   const pieceSets = useMemo(() => pieceSetsPage?.data ?? [], [pieceSetsPage]);
 
@@ -110,7 +110,7 @@ export const PieceSetsTab = () => {
           const includesNewPieces =
             row.original.config.pieces.mode === PieceSelectionMode.INCLUDE_ALL;
           return (
-            <StatusDot tone={includesNewPieces ? 'success' : 'neutral'}>
+            <StatusDot status={row.original.config.pieces.mode}>
               {includesNewPieces ? t('Yes') : t('No')}
             </StatusDot>
           );
@@ -149,15 +149,16 @@ export const PieceSetsTab = () => {
               <TooltipContent>{t('Duplicate')}</TooltipContent>
             </Tooltip>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete piece set")}
+              buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
               title={t('Delete {name}', { name: row.original.name })}
               entityName={t('Piece Set')}
               controlId={AdminControl.PIECE_SETS_DELETE_CONFIRM}
               message={t(
                 'Projects assigned to this set will be reassigned to the default set.',
               )}
-              mutationFn={async () => {
-                deleteSet(row.original.id);
-              }}
+              mutationFn={() => deleteSet(row.original)}
             >
               <Button
                 {...adminControl(AdminControl.PIECE_SETS_DELETE_OPEN)}

@@ -11,20 +11,20 @@ export const markLessonsCompletedAction = createAction({
   name: 'heartbeat_mark_lessons_completed',
   classification: 'WRITE',
   displayName: 'Mark Lessons Completed',
-  description: "Adds lessons to a member's completed lessons. Never removes completions.",
+  description: "Adds lessons to a member's completed lessons; never removes any.",
   audience: 'both',
   aiMetadata: {
     description: "Marks one or more course lessons (by lesson ID, from List Courses) as completed for a member identified by email, at the given time or now. Use to sync progress from another learning tool. Heartbeat silently ignores unknown lesson IDs, so the result lists them in notConfirmed. If the read-back could not finish (more than 500 completions to scan, or a read error), the unchecked lessons are listed in unverified and checkComplete is false. It only adds completions and never removes any; marking an already completed lesson again changes nothing, so it is idempotent.",
     idempotent: true,
   },
   props: {
-    email: Property.ShortText({ displayName: 'Member Email', required: true }),
+    email: Property.ShortText({ displayName: 'Email', description: 'Email of the member.', required: true }),
     lessonIds: heartbeatProps.ids({ displayName: 'Lesson IDs', description: '1-100 lesson IDs. Use List Courses to find them.', required: true }),
     completedAt: Property.DateTime({ displayName: 'Completed At', description: 'When the lessons were completed. Defaults to now.', required: false }),
   },
   outputSchema: heartbeatOutputSchemas.markedLessons,
   async run({ auth, propsValue }) {
-    const email = heartbeatApi.email({ value: propsValue.email, label: 'Member Email' });
+    const email = heartbeatApi.email({ value: propsValue.email, label: 'Email' });
     const lessonIds = heartbeatApi.uuidList({ value: propsValue.lessonIds, label: 'Lesson IDs', min: 1 });
     const completedAt = heartbeatApi.isoDate({ value: propsValue.completedAt, label: 'Completed At' }) ?? new Date().toISOString();
     await heartbeatApi.request({

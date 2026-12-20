@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient } from '../common';
 import { findUserOutputSchema } from '../output-schemas';
 
@@ -12,14 +12,19 @@ export const findUserAction = createAction({
 	audience: 'human',
 	aiMetadata: { description: 'Look up a single existing user (signed-up contact) by email, Intercom ID, or external user ID. Read-only and repeatable; returns the first match plus a found flag and only matches role=user. To find a prospect instead, use Find Lead.', idempotent: true },
 	props: {
+		info: Property.MarkDown({
+			value: 'Exact match. Returns one user.',
+			variant: MarkdownVariant.INFO,
+		}),
 		searchField: Property.StaticDropdown({
 			displayName: 'Search Field',
+			display: 'cards',
 			required: true,
 			options: {
 				disabled: false,
 				options: [
 					{ label: 'Email', value: 'email' },
-					{ label: 'ID', value: 'id' },
+					{ label: 'Intercom ID', value: 'id' },
 					{ label: 'User ID', value: 'external_id' },
 				],
 			},
@@ -29,6 +34,15 @@ export const findUserAction = createAction({
 			required: true,
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'search',
+			display: 'section',
+			label: 'Search',
+			icon: 'filter',
+			props: ['info', 'searchField', 'searchValue'],
+		},
+	],
 	outputSchema: findUserOutputSchema,
 	async run(context) {
 		const { searchField, searchValue } = context.propsValue;

@@ -10,7 +10,7 @@ export const getDocumentAction = createAction({
   name: 'heartbeat_get_document',
   classification: 'READ',
   displayName: 'Get Document',
-  description: 'Gets one community document (wiki page) with its Markdown content.',
+  description: 'Gets one community document with its Markdown content.',
   audience: 'both',
   aiMetadata: {
     description: "Returns a wiki document's title, link and full Markdown content by ID. Use to read or summarise community knowledge after List Documents. Read-only and idempotent.",

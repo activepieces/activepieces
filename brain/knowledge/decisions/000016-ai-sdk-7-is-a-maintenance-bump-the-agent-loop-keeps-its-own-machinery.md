@@ -34,9 +34,9 @@ API** — bumping it breaks every out-of-tree piece and needs its own PR with th
   draw; revisit on that basis alone, not for the execution model.
 - **`pruneMessages`** — `stripThinkingBlocks` also filters `type: 'thinking'`, which is what
   stops Anthropic rejecting re-sent thinking blocks whose signature didn't survive the DB
-  round-trip. `collapseStaleToolOutputs` never removes a message (keeps `tool_use`/`tool_result`
-  pairing valid), leaves an "omitted … used at the time" marker that stops the model
-  re-fetching, and pins `SCHEMA_TOOL_NAMES`. `pruneMessages` removes outright and indexes by
+  round-trip. `clearStaleToolOutputs` never removes a message (keeps `tool_use`/`tool_result`
+  pairing valid), leaves a "cleared to save context" marker that names any saved file,
+  and pins the schema tools. `pruneMessages` removes outright and indexes by
   message. Strictly worse for us.
 - **`timeout.chunkMs` / `stepMs` / `totalMs`** — display and approval tools legitimately block
   on a human for up to 5 minutes and emit **zero** stream chunks, so these would abort a turn

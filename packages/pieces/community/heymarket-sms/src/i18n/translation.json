@@ -1,5 +1,6 @@
 {
   "Heymarket is a business texting platform that gives you the power to engage with people using shared inboxes. ": "Heymarket is a business texting platform that gives you the power to engage with people using shared inboxes. ",
+  "Heymarket API Key": "Heymarket API Key",
   "Enter your Heymarket API Key. You can find it in your Heymarket account settings.": "Enter your Heymarket API Key. You can find it in your Heymarket account settings.",
   "Create or Update Contact": "Create or Update Contact",
   "Send Custom Message": "Send Custom Message",
@@ -73,6 +74,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Tag ID": "Tag ID",
+  "Unique identifier for the tag": "Unique identifier for the tag",
   "Request": "Request",
   "Data to send": "Data to send",
   "Conversation Started": "Conversation Started",

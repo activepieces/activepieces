@@ -5,21 +5,22 @@ import { FlowluApiError, FlowluClient } from './common/client';
 export const flowluAuth = PieceAuth.CustomAuth({
   required: true,
   description: `
-  1. Log in to your flowlu account.
-  2. Click on your profile-pic(top-right) and navigate to **Portal Settings->API Settings**.
-  3. Create new API key with any name and appropriate scope.
-  4. Copy API Key to your clipboard and paste it in  **API Key** field
-  5. In the Domain field, enter your company from your account URL address. For example, if your account URL address is https://example.flowlu.com, then your domain is **example**.
-  `,
+1. In Flowlu, open **Portal Settings → API Settings**.
+2. Create an API key with the scopes you need.
+3. Paste the key in **API Key**.
+4. In **Domain**, enter your portal name: for https://example.flowlu.com it is **example**.
+`,
   props: {
     domain: Property.ShortText({
       displayName: 'Domain',
       description:
-        'Your portal name only, for example "example" for https://example.flowlu.com. A pasted portal URL such as https://example.flowlu.com is also accepted.',
+        'Your portal name, such as example for example.flowlu.com.',
+      placeholder: 'example',
       required: true,
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
+      description: 'From Portal Settings → API Settings in Flowlu.',
       required: true,
     }),
   },

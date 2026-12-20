@@ -1,8 +1,18 @@
 import { Property } from '@activepieces/pieces-framework';
-import { getCalendars, getColors, getEventsForDropdown } from './helper';
+import { getCalendars, getColors, getEventDropdownState } from './helper';
 import { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken } from '../auth';
 
 export { googleCalendarAuth, GoogleCalendarAuthValue, getAccessToken, createGoogleClient, googleCalendarScopes } from '../auth';
+
+function dropdownPlaceholder({ incomplete, capped }: { incomplete: boolean; capped: boolean }): string | undefined {
+  if (incomplete) {
+    return 'Some events could not be loaded; the list is incomplete.';
+  }
+  if (capped) {
+    return 'Showing the first 250 upcoming events.';
+  }
+  return undefined;
+}
 
 export const googleCalendarCommon = {
   baseUrl: 'https://www.googleapis.com/calendar/v3',
@@ -37,7 +47,7 @@ export const googleCalendarCommon = {
   eventDropdown: (required = false) => {
     return Property.Dropdown<string,boolean,typeof googleCalendarAuth>({
       displayName: 'Event',
-      description: 'Upcoming events in the selected calendar.',
+      description: 'Upcoming events in the next 12 months (first 250).',
       refreshers: ['calendar_id'],
       required: required,
       auth: googleCalendarAuth,
@@ -57,13 +67,21 @@ export const googleCalendarCommon = {
           };
         }
         const authValue = auth as GoogleCalendarAuthValue;
-        const events = await getEventsForDropdown(
-          authValue,
-          calendar_id as string
-        );
+        const state = await getEventDropdownState({
+          authProp: authValue,
+          calendarId: calendar_id as string,
+        });
+        if (state.error !== undefined) {
+          return {
+            disabled: true,
+            placeholder: `Could not load events: ${state.error}`,
+            options: [],
+          };
+        }
         return {
           disabled: false,
-          options: events,
+          options: state.options,
+          placeholder: dropdownPlaceholder(state),
         };
       },
     });

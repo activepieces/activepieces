@@ -23,6 +23,9 @@ vi.mock('../../../../src/app/helper/system/system', () => ({
             if (prop === 'S3_REGION') {
                 return 'us-east-1'
             }
+            if (prop === 'S3_ACCESS_KEY_ID' || prop === 'S3_SECRET_ACCESS_KEY') {
+                return 'test-credential'
+            }
             return undefined
         }),
         getOrThrow: vi.fn((prop: string) => {

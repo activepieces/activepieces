@@ -9,6 +9,7 @@ import {
 	isNil,
 	Property,
 	Store,
+	tryCatch,
 } from '@activepieces/pieces-framework';
 
 import { outlookAtomicCommon } from '../common/atomic-common';
@@ -22,6 +23,7 @@ const TEST_SAMPLE_SIZE = 5;
 const TEST_MAX_MESSAGES = 100;
 const POLL_CURSOR_KEY = 'pollCursor';
 const LEGACY_LAST_POLL_KEY = 'lastPoll';
+const FILE_SIZE_ERROR_NAME = 'FileSizeError';
 
 export const newAttachmentTrigger = createTrigger({
 	auth: microsoftOutlookAuth,
@@ -34,6 +36,22 @@ export const newAttachmentTrigger = createTrigger({
 			'Fires once per attachment when a new email carrying one or more file attachments arrives, optionally scoped to a folder, sender, attachment-name, or file-extension filter. Each fire represents a single attachment from a newly received message.',
 	},
 	outputSchema: newAttachmentTriggerOutputSchema,
+	propertyGroups: [
+		{
+			key: 'folder',
+			display: 'section',
+			label: 'Folder to Watch',
+			icon: 'inbox',
+			props: ['folderId'],
+		},
+		{
+			key: 'filters',
+			display: 'section',
+			label: 'Filters',
+			icon: 'filter',
+			props: ['sender', 'attachmentNameFilter', 'fileExtension'],
+		},
+	],
 	props: {
 		folderId: mailFolderIdDropdown({
 			displayName: 'Folder',
@@ -51,6 +69,7 @@ export const newAttachmentTrigger = createTrigger({
 			description: 'Only attachments whose file name contains this text.',
 			placeholder: 'invoice',
 			required: false,
+			width: 'half',
 		}),
 		fileExtension: Property.ShortText({
 			displayName: 'File Extension',
@@ -58,6 +77,7 @@ export const newAttachmentTrigger = createTrigger({
 				'Only attachments with this extension. Separate several with commas, e.g. pdf, docx.',
 			placeholder: 'pdf',
 			required: false,
+			width: 'half',
 		}),
 	},
 	sampleData: {},
@@ -308,13 +328,17 @@ async function enrichAttachments({
 						attachmentId: attachment.id!,
 				  });
 
-			const file = await files.write({
-				fileName: attachment.name,
-				data,
-			});
+			const fileName = attachment.name;
+			const { data: file, error: fileError } = await tryCatch(() =>
+				files.write({ fileName, data }),
+			);
+			if (!isNil(fileError) && fileError.name !== FILE_SIZE_ERROR_NAME) {
+				throw fileError;
+			}
 
 			attachments.push({
 				file,
+				...(isNil(fileError) ? {} : { fileError: fileError.message }),
 				messageId: message.id!,
 				messageSubject: message.subject,
 				messageSender: message.sender,

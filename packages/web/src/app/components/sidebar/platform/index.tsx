@@ -2,10 +2,11 @@ import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
-import { ChartLineIcon } from '@/components/icons/chart-line';
+import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { FileHeartIcon } from '@/components/icons/file-heart';
 import { FileJson2Icon } from '@/components/icons/file-json2';
 import { FrameIcon } from '@/components/icons/frame';
+import { GaugeIcon } from '@/components/icons/gauge';
 import { KeyRoundIcon } from '@/components/icons/key-round';
 import { LayoutGridIcon } from '@/components/icons/layout-grid';
 import { LogInIcon } from '@/components/icons/log-in';
@@ -73,6 +74,11 @@ export function PlatformNav() {
             },
           ],
         },
+        {
+          to: '/platform/analytics',
+          label: t('Analytics'),
+          icon: ChartColumnBigIcon,
+        },
       ],
     },
     {
@@ -110,13 +116,12 @@ export function PlatformNav() {
               ? undefined
               : [
                   { to: '/platform/ai', label: t('Providers'), end: true },
-                  ...(edition === ApEdition.CLOUD
-                    ? [{ to: '/platform/ai/tiers', label: t('Tiers') }]
-                    : []),
+                  { to: '/platform/ai/tiers', label: t('Tiers') },
                   {
                     to: '/platform/ai/capabilities',
                     label: t('Capabilities'),
                   },
+                  { to: '/platform/ai/usage', label: t('Usage') },
                 ],
         },
       ],
@@ -254,7 +259,7 @@ export function PlatformNav() {
         {
           to: '/platform/usage',
           label: t('Usage'),
-          icon: ChartLineIcon,
+          icon: GaugeIcon,
           locked: edition === ApEdition.COMMUNITY,
         },
         ...(edition === ApEdition.CLOUD

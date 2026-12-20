@@ -9,7 +9,12 @@ import { common } from './lib/common';
 import { newMessageInTopic } from './lib/trigger/new-message-in-topic';
 
 const authDescription = `
-You can get it from the [Google Cloud Console](https://console.cloud.google.com/apis/credentials/serviceaccountkey).
+Connect with a Google Cloud service account key.
+
+1. Open [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) in the Google Cloud Console.
+2. In the project that holds your topics, create or pick a service account and give it the **Pub/Sub Editor** role.
+3. Open its **Keys** tab, then **Add key** → **Create new key** → **JSON**.
+4. Paste the whole downloaded file below.
 `;
 
 export const googlePubsubAuth = PieceAuth.CustomAuth({
@@ -17,7 +22,8 @@ export const googlePubsubAuth = PieceAuth.CustomAuth({
   required: true,
   props: {
     json: Property.LongText({
-      displayName: 'Service Key (JSON)',
+      displayName: 'Service Account Key',
+      description: 'The full contents of the downloaded JSON key file.',
       required: true,
     }),
   },
@@ -57,7 +63,7 @@ export const gcloudPubsub = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/gcloud-pubsub.png',
   categories: [PieceCategory.DEVELOPER_TOOLS],
   auth: googlePubsubAuth,
-  authors: ["DGurskij","kishanprmr","khaledmashaly","abuaboud"],
+  authors: ["DGurskij","kishanprmr","khaledmashaly","abuaboud","Talaljaber"],
   actions: [publishToTopic],
   triggers: [newMessageInTopic],
 });
