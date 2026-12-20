@@ -60,7 +60,7 @@ export const placeCall = createAction({
       assistantOverrides: Object.keys(overrides).length > 0 ? overrides : undefined,
     });
     const limits = call['subscriptionLimits'];
-    if (typeof limits === 'object' && limits !== null && (limits as Record<string, unknown>)['concurrencyBlocked'] === true) {
+    if (vapiUtils.isRecord(limits) && limits['concurrencyBlocked'] === true) {
       throw new Error('Vapi did not start the call: every concurrent call slot of your plan is in use. Try again when a call ends.');
     }
     return vapiFlatten.placedCall(call);
