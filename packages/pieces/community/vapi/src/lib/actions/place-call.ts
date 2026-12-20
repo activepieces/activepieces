@@ -25,10 +25,10 @@ export const placeCall = createAction({
     phoneNumberId: Property.ShortText({ displayName: 'Phone Number ID', description: 'ID of the Vapi phone number to call from.', required: true }),
     customerNumber: Property.ShortText({ displayName: 'Customer Number', description: 'Number to call, E.164 format (e.g. +14155551234).', required: true }),
     customerName: Property.ShortText({ displayName: 'Customer Name', description: 'Optional name of the person being called.', required: false }),
-    firstMessage: Property.LongText({ displayName: 'First Message', description: 'Optional opening line for this call only.', required: false }),
+    firstMessage: Property.LongText({ displayName: 'First Message', description: 'Optional opening line for this call only. Write [[orderId]] to use a value from Variable Values.', required: false }),
     variableValues: Property.LongText({
       displayName: 'Variable Values',
-      description: 'Optional JSON object of values for {{variables}} in the assistant prompt, e.g. {"orderId":"123"}.',
+      description: 'Optional JSON object of values for the variables in the assistant prompt, e.g. {"orderId":"123"}. Write a variable as [[orderId]] in a prompt or first message.',
       required: false,
     }),
   },
@@ -46,7 +46,7 @@ export const placeCall = createAction({
     }
     const overrides: Record<string, unknown> = {};
     if (firstMessage && firstMessage !== '') {
-      overrides['firstMessage'] = firstMessage;
+      overrides['firstMessage'] = vapiUtils.withVapiVariables(firstMessage);
     }
     const variables = vapiUtils.parseJsonObject({ value: variableValues, fieldName: 'Variable Values' });
     if (variables !== undefined) {

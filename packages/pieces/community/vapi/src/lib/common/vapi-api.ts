@@ -218,7 +218,14 @@ export const vapiApi = {
   request,
 };
 
+function withVapiVariables(text: string): string {
+  return text
+    .replace(/\[\[\s*([A-Za-z_][\w.]*)\s*\]\]/g, '{{$1}}')
+    .replace(/\{ \{\s*([A-Za-z_][\w.]*)\s*\}\s?\}/g, '{{$1}}');
+}
+
 export const vapiUtils = {
+  withVapiVariables,
   isRecord,
   parseJsonObject,
   asArray,

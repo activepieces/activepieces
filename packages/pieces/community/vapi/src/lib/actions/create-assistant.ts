@@ -22,13 +22,13 @@ export const createAssistant = createAction({
   outputSchema: vapiOutputSchemas.assistant,
   aiMetadata: {
     description:
-      'Creates a new Vapi voice assistant and returns it, including its new ID. Give a name and optionally a first message (greeting), a system prompt, an end-call message, the LLM (Model Provider + Model, e.g. openai + gpt-4o, always together) and a voice (Voice Provider + Voice ID, always together). A system prompt needs Model Provider and Model. Anything left empty uses Vapi\'s defaults. Each run creates another assistant: not idempotent.',
+      'Creates a new Vapi voice assistant and returns it, including its new ID. Give a name and optionally a first message (greeting), a system prompt, an end-call message, the LLM (Model Provider + Model, e.g. openai + gpt-4o, always together) and a voice (Voice Provider + Voice ID, always together). A system prompt needs Model Provider and Model. Anything left empty uses Vapi\'s defaults. Each run creates another assistant: not idempotent. To insert a Vapi variable in a message or prompt, write it as [[name]]; the tool sends it to Vapi as a variable.',
     idempotent: false,
   },
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
-    firstMessage: Property.LongText({ displayName: 'First Message', description: 'What the assistant says first on a call.', required: false }),
-    systemPrompt: Property.LongText({ displayName: 'System Prompt', description: 'Requires Model Provider and Model.', required: false }),
+    firstMessage: Property.LongText({ displayName: 'First Message', description: 'What the assistant says first on a call. For a Vapi variable, write [[customerName]].', required: false }),
+    systemPrompt: Property.LongText({ displayName: 'System Prompt', description: 'Requires Model Provider and Model. For a Vapi variable, write [[customerName]].', required: false }),
     modelProvider: Property.ShortText({ displayName: 'Model Provider', description: 'e.g. openai, anthropic, google. Give together with Model.', required: false }),
     model: Property.ShortText({ displayName: 'Model', description: 'e.g. gpt-4o. Give together with Model Provider.', required: false }),
     voiceProvider: Property.ShortText({ displayName: 'Voice Provider', description: 'e.g. vapi, 11labs, openai. Give together with Voice ID.', required: false }),
@@ -41,7 +41,7 @@ export const createAssistant = createAction({
     const model = optionalText(context.propsValue.model);
     const voiceProvider = optionalText(context.propsValue.voiceProvider);
     const voiceId = optionalText(context.propsValue.voiceId);
-    const prompt = systemPrompt && systemPrompt.trim() !== '' ? systemPrompt : undefined;
+    const prompt = systemPrompt && systemPrompt.trim() !== '' ? vapiUtils.withVapiVariables(systemPrompt) : undefined;
     if ((modelProvider === undefined) !== (model === undefined)) {
       throw new Error('Model Provider and Model must be given together.');
     }
@@ -55,8 +55,8 @@ export const createAssistant = createAction({
       throw new Error('Name is required.');
     }
     const body: Record<string, unknown> = { name: name.trim() };
-    if (firstMessage && firstMessage.trim() !== '') body['firstMessage'] = firstMessage;
-    if (endCallMessage && endCallMessage.trim() !== '') body['endCallMessage'] = endCallMessage;
+    if (firstMessage && firstMessage.trim() !== '') body['firstMessage'] = vapiUtils.withVapiVariables(firstMessage);
+    if (endCallMessage && endCallMessage.trim() !== '') body['endCallMessage'] = vapiUtils.withVapiVariables(endCallMessage);
     if (modelProvider !== undefined && model !== undefined) {
       body['model'] = {
         provider: modelProvider,

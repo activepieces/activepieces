@@ -126,3 +126,22 @@ describe('fixes from the review', () => {
     expect(patch?.[0].body).toEqual({ firstMessage: 'Hi' });
   });
 });
+
+describe('Vapi variables', () => {
+  it('turns [[name]] and the agent path { {name}} into Vapi {{name}} and leaves other text alone', async () => {
+    const { vapiUtils } = await import('../src/lib/common/vapi-api');
+    expect(vapiUtils.withVapiVariables('Hi [[customerName]], order [[ order.id ]]')).toBe('Hi {{customerName}}, order {{order.id}}');
+    expect(vapiUtils.withVapiVariables('Hi { {customerName}}')).toBe('Hi {{customerName}}');
+    expect(vapiUtils.withVapiVariables('[1, 2] and [[ ]] stay')).toBe('[1, 2] and [[ ]] stay');
+  });
+
+  it('update_assistant_settings sends the system prompt with Vapi variables', async () => {
+    const spy = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { id: 'a1', model: { provider: 'openai', model: 'gpt-4o', messages: [] } } })
+      .mockResolvedValue({ status: 200, headers: {}, body: { id: 'a1' } });
+    await run({ action: updateAssistantSettings, propsValue: { assistantId: 'a1', systemPrompt: 'Greet [[customerName]].' } });
+    const patch = spy.mock.calls.find((call) => call[0].method === 'PATCH');
+    expect(patch?.[0].body).toMatchObject({ model: { messages: [{ role: 'system', content: 'Greet {{customerName}}.' }] } });
+  });
+});

@@ -108,7 +108,7 @@ function optionalText(value: string | undefined | null): string | undefined {
   if (value === undefined || value === null) {
     return undefined;
   }
-  return value.trim() === '' ? undefined : value;
+  return value.trim() === '' ? undefined : vapiUtils.withVapiVariables(value);
 }
 
 export const updateAssistant = createAction({
@@ -133,13 +133,13 @@ export const updateAssistant = createAction({
     }),
     firstMessage: Property.LongText({
       displayName: 'First Message',
-      description: 'The first message the assistant will say when a call starts.',
+      description: 'The first message the assistant will say when a call starts. For a Vapi variable, write [[customerName]].',
       required: false,
     }),
     instructions: Property.LongText({
       displayName: 'System Prompt / Instructions',
       description:
-        "Replaces the assistant's system prompt. Other model settings (tools, temperature, other messages) are kept.",
+        "Replaces the assistant's system prompt. Other model settings (tools, temperature, other messages) are kept. For a Vapi variable, write [[customerName]].",
       required: false,
     }),
     model: Property.ShortText({
