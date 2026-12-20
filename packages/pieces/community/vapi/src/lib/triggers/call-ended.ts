@@ -55,7 +55,7 @@ function selectNewCalls({
   const nextEmitted = [...emitted.entries()]
     .filter(([, endedAt]) => endedAt >= nextWindowStart)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, finished ? undefined : MAX_EMITTED_IDS)
+    .slice(0, MAX_EMITTED_IDS)
     .map(([id, endedAt]) => ({ id, endedAt }));
   return {
     emit: fresh.map((item) => item.call),
