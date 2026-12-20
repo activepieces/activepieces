@@ -177,7 +177,18 @@ describe('call_ended trigger', () => {
       pollStartedAt: T0 + 10_000_000,
       reachedUntil,
     });
-    expect(result.nextState.lastPollAt).toBe(reachedUntil);
+    expect(result.nextState.lastPollAt).toBe(T0);
+    expect(result.nextState.resumeFrom).toBe(reachedUntil);
+  });
+
+  it('moves the scan cursor forward on every budget stop, even inside a busy lookback', () => {
+    const state = { enabledAt: T0, lastPollAt: T0 + 600_000, emitted: [] };
+    const first = selectNewCalls({ calls: [], state, pollStartedAt: T0 + 660_000, reachedUntil: T0 + 100_000 });
+    const second = selectNewCalls({ calls: [], state: first.nextState, pollStartedAt: T0 + 720_000, reachedUntil: T0 + 200_000 });
+    expect(first.nextState.resumeFrom).toBe(T0 + 100_000);
+    expect(second.nextState.resumeFrom).toBe(T0 + 200_000);
+    const done = selectNewCalls({ calls: [], state: second.nextState, pollStartedAt: T0 + 780_000 });
+    expect(done.nextState).toEqual({ enabledAt: T0, lastPollAt: T0 + 780_000, emitted: [] });
   });
 
   it('emits next poll a call that ended before the cut-off but was updated after it', () => {

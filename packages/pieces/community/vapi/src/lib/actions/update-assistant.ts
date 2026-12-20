@@ -159,7 +159,7 @@ export const updateAssistant = createAction({
     }),
     endCallMessage: Property.LongText({
       displayName: 'End Call Message',
-      description: 'The message the assistant says before ending the call.',
+      description: 'The message the assistant says before ending the call. For a Vapi variable, write [[customerName]].',
       required: false,
     }),
     overrides: Property.Json({

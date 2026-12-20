@@ -48,14 +48,17 @@ function selectNewCalls({
     fresh.push({ call, endedAt, id });
   }
   fresh.sort((a, b) => a.endedAt - b.endedAt);
-  const nextLastPollAt = reachedUntil < pollStartedAt ? Math.max(reachedUntil, state.lastPollAt + 1) : pollStartedAt;
+  const finished = reachedUntil >= pollStartedAt;
+  const nextLastPollAt = finished ? pollStartedAt : state.lastPollAt;
   const nextWindowStart = nextLastPollAt - LOOKBACK_MS;
   const nextEmitted = [...emitted.entries()]
     .filter(([, endedAt]) => endedAt >= nextWindowStart)
     .map(([id, endedAt]) => ({ id, endedAt }));
   return {
     emit: fresh.map((item) => item.call),
-    nextState: { enabledAt: state.enabledAt, lastPollAt: nextLastPollAt, emitted: nextEmitted },
+    nextState: finished
+      ? { enabledAt: state.enabledAt, lastPollAt: nextLastPollAt, emitted: nextEmitted }
+      : { enabledAt: state.enabledAt, lastPollAt: nextLastPollAt, resumeFrom: reachedUntil, emitted: nextEmitted },
   };
 }
 
@@ -132,12 +135,14 @@ function readState(value: unknown): CallEndedState | null {
   const enabledAt = value['enabledAt'];
   const lastPollAt = value['lastPollAt'];
   const emitted = value['emitted'];
+  const resumeFrom = value['resumeFrom'];
   if (typeof enabledAt !== 'number' || typeof lastPollAt !== 'number' || !Array.isArray(emitted)) {
     return null;
   }
   return {
     enabledAt,
     lastPollAt,
+    ...(typeof resumeFrom === 'number' ? { resumeFrom } : {}),
     emitted: emitted.flatMap((entry) =>
       vapiUtils.isRecord(entry) && typeof entry['id'] === 'string' && typeof entry['endedAt'] === 'number'
         ? [{ id: entry['id'], endedAt: entry['endedAt'] }]
@@ -217,7 +222,7 @@ export const callEnded = createTrigger({
     };
     const { calls, reachedUntil } = await fetchCallsUpdatedSince({
       apiKey: context.auth.secret_text,
-      since: state.lastPollAt - LOOKBACK_MS,
+      since: state.resumeFrom ?? state.lastPollAt - LOOKBACK_MS,
       until: pollStartedAt,
     });
     const { emit, nextState } = selectNewCalls({ calls, state, pollStartedAt, reachedUntil });
@@ -231,5 +236,6 @@ export const callEndedInternals = { selectNewCalls, fetchCallsUpdatedSince, read
 export type CallEndedState = {
   enabledAt: number;
   lastPollAt: number;
+  resumeFrom?: number;
   emitted: { id: string; endedAt: number }[];
 };
