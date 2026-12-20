@@ -234,6 +234,21 @@ describe('add_or_remove_user_license', () => {
     });
 });
 
+describe('license JSON fields', () => {
+    it('parses Remove Licenses (JSON) given as text, like Add Licenses (JSON)', () => {
+        expect(buildAssignLicenseBody({ addLicenses: undefined, removeLicenses: '["S1"]', licensesToAdd: undefined, licensesToRemove: undefined })).toEqual({ addLicenses: [], removeLicenses: ['s1'] });
+    });
+    it('rejects a single object or bad JSON and names the field', () => {
+        expect(() => buildAssignLicenseBody({ addLicenses: '{"skuId":"s1"}', removeLicenses: undefined, licensesToAdd: ['s2'], licensesToRemove: undefined })).toThrow('Add Licenses (JSON) must be a JSON array.');
+        expect(() => buildAssignLicenseBody({ addLicenses: undefined, removeLicenses: '[1', licensesToAdd: ['s2'], licensesToRemove: undefined })).toThrow('Remove Licenses (JSON) is not valid JSON.');
+        expect(() => buildAssignLicenseBody({ addLicenses: undefined, removeLicenses: [{ skuId: 's1' }], licensesToAdd: ['s2'], licensesToRemove: undefined })).toThrow('Remove Licenses (JSON) entry 1 must be a skuId string.');
+    });
+    it('compares skuIds without case and drops duplicate JSON adds', () => {
+        expect(buildAssignLicenseBody({ addLicenses: [{ skuId: 'AB' }, { skuId: 'ab' }], removeLicenses: undefined, licensesToAdd: undefined, licensesToRemove: undefined })).toEqual({ addLicenses: [{ skuId: 'ab' }], removeLicenses: [] });
+        expect(() => buildAssignLicenseBody({ addLicenses: [{ skuId: 'AB' }], removeLicenses: undefined, licensesToAdd: undefined, licensesToRemove: ['ab'] })).toThrow(/cannot be added and removed/);
+    });
+});
+
 describe('license pickers', () => {
     it('merges picked licenses with the JSON inputs and sends the exact body', async () => {
         respond({ body: { id: 'u1' } });

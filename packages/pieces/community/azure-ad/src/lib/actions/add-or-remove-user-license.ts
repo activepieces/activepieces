@@ -65,10 +65,11 @@ export function buildAssignLicenseBody({
     licensesToAdd: unknown;
     licensesToRemove: unknown;
 }): { addLicenses: LicenseAssignment[]; removeLicenses: string[] } {
-    const jsonAdd = jsonArray(addLicenses).map((entry, i) => toAssignment({ entry, index: i }));
+    const jsonAdd = uniqueBySku(jsonArray({ value: addLicenses, field: 'Add Licenses (JSON)' }).map((entry, i) => toAssignment({ entry, index: i })));
     const pickedAdd = stringList(licensesToAdd).filter((skuId) => !jsonAdd.some((a) => a.skuId === skuId)).map((skuId) => ({ skuId }));
     const add = [...jsonAdd, ...pickedAdd];
-    const remove = Array.from(new Set([...stringList(removeLicenses), ...stringList(licensesToRemove)]));
+    const jsonRemove = jsonArray({ value: removeLicenses, field: 'Remove Licenses (JSON)' }).map((entry, i) => toSkuId({ entry, index: i }));
+    const remove = Array.from(new Set([...jsonRemove, ...stringList(licensesToRemove)]));
     if (add.length === 0 && remove.length === 0) {
         throw new Error('Pick at least one license to add or remove.');
     }
@@ -86,12 +87,24 @@ function toAssignment({ entry, index }: { entry: unknown; index: number }): Lice
     const plans = 'disabledPlans' in entry && Array.isArray(entry.disabledPlans)
         ? entry.disabledPlans.filter((p: unknown): p is string => typeof p === 'string')
         : [];
-    return plans.length > 0 ? { skuId: entry.skuId.trim(), disabledPlans: plans } : { skuId: entry.skuId.trim() };
+    const skuId = entry.skuId.trim().toLowerCase();
+    return plans.length > 0 ? { skuId, disabledPlans: plans } : { skuId };
+}
+
+function toSkuId({ entry, index }: { entry: unknown; index: number }): string {
+    if (typeof entry !== 'string' || entry.trim() === '') {
+        throw new Error(`Remove Licenses (JSON) entry ${index + 1} must be a skuId string.`);
+    }
+    return entry.trim().toLowerCase();
+}
+
+function uniqueBySku(list: LicenseAssignment[]): LicenseAssignment[] {
+    return list.filter((a, i) => list.findIndex((b) => b.skuId === a.skuId) === i);
 }
 
 function stringList(value: unknown): string[] {
     if (!Array.isArray(value)) return [];
-    return value.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter((v) => v !== '');
+    return value.filter((v): v is string => typeof v === 'string').map((v) => v.trim().toLowerCase()).filter((v) => v !== '');
 }
 
 function skuMultiSelect({ displayName, description }: { displayName: string; description: string }) {
@@ -153,12 +166,18 @@ type LicenseAssignment = { skuId: string; disabledPlans?: string[] };
 
 export type SkuOption = { skuId?: string; skuPartNumber?: string; consumedUnits?: number; prepaidUnits?: { enabled?: number } };
 
-function jsonArray(value: unknown): unknown[] {
-    if (Array.isArray(value)) return value;
-    if (typeof value === 'string' && value.trim() !== '') {
-        const parsed: unknown = JSON.parse(value);
-        if (Array.isArray(parsed)) return parsed;
-        throw new Error('Add Licenses (JSON) must be a JSON array.');
+function jsonArray({ value, field }: { value: unknown; field: string }): unknown[] {
+    const parsed = typeof value === 'string' ? parseJson({ text: value, field }) : value;
+    if (parsed === undefined || parsed === null) return [];
+    if (Array.isArray(parsed)) return parsed;
+    throw new Error(`${field} must be a JSON array.`);
+}
+
+function parseJson({ text, field }: { text: string; field: string }): unknown {
+    if (text.trim() === '') return undefined;
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new Error(`${field} is not valid JSON.`);
     }
-    return [];
 }
