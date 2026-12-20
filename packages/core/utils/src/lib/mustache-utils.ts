@@ -16,13 +16,37 @@ export function extractMustacheTokens(input: string): MustacheToken[] {
         if (input[i] === '{' && input[i + 1] === '{') {
             const start = i
             let depth = 1
+            let braces = 0
+            let quote: string | null = null
             i += 2
             while (i < input.length - 1 && depth > 0) {
-                if (input[i] === '{' && input[i + 1] === '{') {
+                const char = input[i]
+                if (quote !== null) {
+                    if (char === '\\') {
+                        i += 2
+                    }
+                    else {
+                        if (char === quote) {
+                            quote = null
+                        }
+                        i++
+                    }
+                }
+                else if (char === '\'' || char === '"' || char === '`') {
+                    quote = char
+                    i++
+                }
+                else if (char === '{' && input[i + 1] === '{') {
                     depth++; i += 2
                 }
-                else if (input[i] === '}' && input[i + 1] === '}') {
+                else if (char === '{') {
+                    braces++; i++
+                }
+                else if (char === '}' && input[i + 1] === '}' && braces === 0) {
                     depth--; i += 2
+                }
+                else if (char === '}') {
+                    braces = Math.max(0, braces - 1); i++
                 }
                 else {
                     i++
