@@ -5,6 +5,7 @@ import { vapiApi, vapiUtils } from '../common/vapi-api';
 import { vapiOutputSchemas } from '../common/output-schemas';
 
 const STATE_KEY = 'vapi_call_ended_state';
+const MAX_EMITTED_IDS = 5000;
 const LOOKBACK_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 100;
 const TIED_WINDOW_LIMIT = 1000;
@@ -53,6 +54,8 @@ function selectNewCalls({
   const nextWindowStart = nextLastPollAt - LOOKBACK_MS;
   const nextEmitted = [...emitted.entries()]
     .filter(([, endedAt]) => endedAt >= nextWindowStart)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MAX_EMITTED_IDS)
     .map(([id, endedAt]) => ({ id, endedAt }));
   return {
     emit: fresh.map((item) => item.call),
