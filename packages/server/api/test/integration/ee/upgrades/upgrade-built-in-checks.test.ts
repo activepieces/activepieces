@@ -86,7 +86,7 @@ describe('Built-in upgrade checks', () => {
         const missing = await ctx.get('/v1/upgrades/report', { target: tagAt(1) })
 
         expect(missing?.statusCode).toBe(StatusCodes.CONFLICT)
-        expect((await reportFor({ ctx, target: rc })).items.map((item) => item.noteId)).toContain(`built-in/migrations/${rc}`)
+        expect((await reportFor({ ctx, target: rc })).items.map((item) => item.itemId)).toContain(`built-in/migrations/${rc}`)
     })
 
     it('blocks the upgrade when the role or database sets statement_timeout and the target runs migrations, honouring a more specific override', async () => {

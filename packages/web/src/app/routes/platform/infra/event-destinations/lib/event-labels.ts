@@ -37,8 +37,8 @@ export const buildEventLabels = (): EventLabelsMap => {
     [ApplicationEventName.AUDIT_LOG_RETENTION_UPDATED]: t(
       'Audit log retention updated',
     ),
-    [ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED]: t(
-      'Upgrade note status updated',
+    [ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED]: t(
+      'Upgrade item status updated',
     ),
     [ApplicationEventName.EMAIL_SIGN_IN_ENABLED]: t('Email sign-in turned on'),
     [ApplicationEventName.EMAIL_SIGN_IN_DISABLED]: t(

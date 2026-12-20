@@ -45,7 +45,7 @@ export const UpgradeCheckRunEntity = new EntitySchema<UpgradeCheckRunSchema>({
 })
 
 export type UpgradeCheckRunResults = {
-    notes: UpgradeReportItem[]
+    breakingChanges: UpgradeReportItem[]
     builtIns: { target: string, items: UpgradeReportItem[] }[]
 }
 

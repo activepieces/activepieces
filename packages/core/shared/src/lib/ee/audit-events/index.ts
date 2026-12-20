@@ -3,7 +3,7 @@ import { BaseModelSchema, DateOrString, isNil, Nullable, OptionalArrayFromQuery,
 import { z } from 'zod'
 import * as zMini from 'zod/mini'
 import { UserIdentityProvider } from '../../core/authentication/user-identity'
-import { UpgradeNoteStatus } from '../../core/upgrade-check/upgrade-note-status'
+import { UpgradeItemStatus } from '../../core/upgrade-check/upgrade-item-status'
 import { UserWithMetaInformation } from '../../core/user/user'
 import { UserInvitation } from '../../management/invitations'
 import { SigningKey } from '../signing-key'
@@ -59,7 +59,7 @@ export enum ApplicationEventName {
     USER_INVITATION_DELETED = 'user.invitation.deleted',
     SIGNING_KEY_CREATED = 'signing.key.created',
     AUDIT_LOG_RETENTION_UPDATED = 'audit.log.retention.updated',
-    UPGRADE_NOTE_STATUS_UPDATED = 'upgrade.note.status.updated',
+    UPGRADE_ITEM_STATUS_UPDATED = 'upgrade.item.status.updated',
     EMAIL_SIGN_IN_ENABLED = 'authentication.email.enabled',
     EMAIL_SIGN_IN_DISABLED = 'authentication.email.disabled',
     GOOGLE_SIGN_IN_ENABLED = 'authentication.google.enabled',
@@ -574,18 +574,18 @@ export const AuditLogRetentionUpdatedEvent = z.object({
 
 export type AuditLogRetentionUpdatedEvent = z.infer<typeof AuditLogRetentionUpdatedEvent>
 
-export const UpgradeNoteStatusUpdatedEvent = z.object({
+export const UpgradeItemStatusUpdatedEvent = z.object({
     ...BaseAuditEventProps,
-    action: z.literal(ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED),
+    action: z.literal(ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED),
     data: z.object({
-        noteId: z.string(),
-        previousStatus: z.enum(UpgradeNoteStatus).nullable(),
-        status: z.enum(UpgradeNoteStatus).nullable(),
+        itemId: z.string(),
+        previousStatus: z.enum(UpgradeItemStatus).nullable(),
+        status: z.enum(UpgradeItemStatus).nullable(),
         note: z.string().nullable(),
     }),
 })
 
-export type UpgradeNoteStatusUpdatedEvent = z.infer<typeof UpgradeNoteStatusUpdatedEvent>
+export type UpgradeItemStatusUpdatedEvent = z.infer<typeof UpgradeItemStatusUpdatedEvent>
 
 export const AuthenticationSettingEvent = z.object({
     ...BaseAuditEventProps,
@@ -809,7 +809,7 @@ export const ApplicationEvent = z.union([
     SignUpEvent,
     SigningKeyEvent,
     AuditLogRetentionUpdatedEvent,
-    UpgradeNoteStatusUpdatedEvent,
+    UpgradeItemStatusUpdatedEvent,
     AuthenticationSettingEvent,
     AuthenticationDomainEvent,
     ProjectRoleEvent,
@@ -910,8 +910,8 @@ export function summarizeApplicationEvent(event: ApplicationEvent) {
             const next = describeAuditLogRetention({ days: retentionDays, instanceLimitDays })
             return `Audit log retention changed from ${previous} to ${next}`
         }
-        case ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED:
-            return `Upgrade note ${event.data.noteId} marked ${event.data.status ?? 'open'}${isNil(event.data.previousStatus) ? '' : ` (was ${event.data.previousStatus})`}`
+        case ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED:
+            return `Upgrade item ${event.data.itemId} marked ${event.data.status ?? 'open'}${isNil(event.data.previousStatus) ? '' : ` (was ${event.data.previousStatus})`}`
         case ApplicationEventName.EMAIL_SIGN_IN_ENABLED:
             return 'Email and password sign-in turned on'
         case ApplicationEventName.EMAIL_SIGN_IN_DISABLED:

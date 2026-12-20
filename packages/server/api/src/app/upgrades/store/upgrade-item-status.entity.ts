@@ -1,16 +1,16 @@
-import { Platform, UpgradeNoteStatusRecord } from '@activepieces/shared'
+import { Platform, UpgradeItemStatusRecord } from '@activepieces/shared'
 import { EntitySchema } from 'typeorm'
 import { ApIdSchema, BaseColumnSchemaPart } from '../../database/database-common'
 
-export const UpgradeNoteStatusEntity = new EntitySchema<UpgradeNoteStatusSchema>({
-    name: 'upgrade_note_status',
+export const UpgradeItemStatusEntity = new EntitySchema<UpgradeItemStatusSchema>({
+    name: 'upgrade_item_status',
     columns: {
         ...BaseColumnSchemaPart,
         platformId: {
             ...ApIdSchema,
             nullable: false,
         },
-        noteId: {
+        itemId: {
             type: String,
             nullable: false,
         },
@@ -37,8 +37,8 @@ export const UpgradeNoteStatusEntity = new EntitySchema<UpgradeNoteStatusSchema>
     },
     indices: [
         {
-            name: 'idx_upgrade_note_status_platform_id_note_id',
-            columns: ['platformId', 'noteId'],
+            name: 'idx_upgrade_item_status_platform_id_item_id',
+            columns: ['platformId', 'itemId'],
             unique: true,
         },
     ],
@@ -50,13 +50,13 @@ export const UpgradeNoteStatusEntity = new EntitySchema<UpgradeNoteStatusSchema>
             onDelete: 'CASCADE',
             joinColumn: {
                 name: 'platformId',
-                foreignKeyConstraintName: 'fk_upgrade_note_status_platform_id',
+                foreignKeyConstraintName: 'fk_upgrade_item_status_platform_id',
             },
         },
     },
 })
 
-export type UpgradeNoteStatusSchema = UpgradeNoteStatusRecord & {
+export type UpgradeItemStatusSchema = UpgradeItemStatusRecord & {
     id: string
     created: string
     updated: string

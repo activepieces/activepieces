@@ -1,7 +1,7 @@
 import { AgentRunSource, FlowOperationType, FlowStatus } from '@activepieces/core-execution'
 import { apId, PlatformId, ProjectId } from '@activepieces/core-utils'
 import { UserIdentityProvider } from '../../core/authentication/user-identity'
-import { UpgradeNoteStatus } from '../../core/upgrade-check/upgrade-note-status'
+import { UpgradeItemStatus } from '../../core/upgrade-check/upgrade-item-status'
 import { PlatformRole } from '../../core/user/index'
 import { InvitationType } from '../../management/invitations'
 import {
@@ -36,7 +36,7 @@ import {
     ProjectRoleEvent,
     SigningKeyEvent,
     SignUpEvent,
-    UpgradeNoteStatusUpdatedEvent,
+    UpgradeItemStatusUpdatedEvent,
     UserEmailChangedEvent,
     UserInvitationEvent,
     UserSignedInEvent,
@@ -352,14 +352,14 @@ export const buildMockEvent = ({ event, platformId, projectId }: BuildMockEventP
             }
             return mock
         }
-        case ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED: {
-            const mock: UpgradeNoteStatusUpdatedEvent = {
+        case ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED: {
+            const mock: UpgradeItemStatusUpdatedEvent = {
                 ...baseEnvelope,
-                action: ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED,
+                action: ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED,
                 data: {
-                    noteId: 'built-in/statement-timeout',
+                    itemId: 'built-in/statement-timeout',
                     previousStatus: null,
-                    status: UpgradeNoteStatus.DONE,
+                    status: UpgradeItemStatus.DONE,
                     note: 'statement_timeout set to 0 on the migration role',
                 },
             }

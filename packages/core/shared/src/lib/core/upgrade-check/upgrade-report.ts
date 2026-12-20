@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { BreakingChangeImpact } from '../breaking-change'
 import { BreakingChange, ReleaseFeedStatus, ReleaseMigrations, ReleaseTag } from '../release-feed'
 import { UpgradeFinding } from './upgrade-finding'
-import { UpgradeNoteStatusRecord } from './upgrade-note-status'
+import { UpgradeItemStatusRecord } from './upgrade-item-status'
 
 export enum UpgradeInstallMethod {
     KUBERNETES = 'kubernetes',
@@ -30,9 +30,9 @@ export enum BuiltInUpgradeCheckId {
     STATEMENT_TIMEOUT = 'built-in/statement-timeout',
 }
 
-export const upgradeBuiltInNoteId = {
+export const upgradeBuiltInItemId = {
     databaseChanges: ({ target }: { target: string }): string => `${BuiltInUpgradeCheckId.MIGRATIONS}/target/${target}`,
-    isMigrations: ({ noteId }: { noteId: string }): boolean => noteId.startsWith(`${BuiltInUpgradeCheckId.MIGRATIONS}/`),
+    isMigrations: ({ itemId }: { itemId: string }): boolean => itemId.startsWith(`${BuiltInUpgradeCheckId.MIGRATIONS}/`),
 }
 
 export const UpgradeReportItem = z.object({
@@ -47,7 +47,7 @@ export const UpgradeReportItem = z.object({
     migrations: ReleaseMigrations.optional(),
     backupSuggested: z.boolean().optional(),
     findings: z.array(UpgradeFinding),
-    noteStatus: UpgradeNoteStatusRecord.optional(),
+    itemStatus: UpgradeItemStatusRecord.optional(),
 })
 
 export const GetUpgradeReportRequest = z.object({

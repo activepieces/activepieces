@@ -669,10 +669,10 @@ function extractEventDetails(event: ApplicationEvent): EventDetailRow[] {
         },
       ];
     }
-    case ApplicationEventName.UPGRADE_NOTE_STATUS_UPDATED: {
-      const { noteId, previousStatus, status, note } = event.data;
+    case ApplicationEventName.UPGRADE_ITEM_STATUS_UPDATED: {
+      const { itemId, previousStatus, status, note } = event.data;
       return [
-        { label: t('Upgrade note'), value: noteId },
+        { label: t('Upgrade item'), value: itemId },
         { label: t('Before'), value: previousStatus ?? t('Open') },
         { label: t('After'), value: status ?? t('Open') },
         ...(isNil(note) ? [] : [{ label: t('Note'), value: note }]),
