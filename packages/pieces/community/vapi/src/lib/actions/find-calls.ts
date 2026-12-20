@@ -34,8 +34,8 @@ export const findCalls = createAction({
     idempotent: true,
   },
   props: {
-    assistantId: Property.ShortText({ displayName: 'Assistant ID', required: false }),
-    phoneNumberId: Property.ShortText({ displayName: 'Phone Number ID', required: false }),
+    assistantId: Property.ShortText({ displayName: 'Assistant ID', description: 'From Find Assistant or the Assistants page of the Vapi dashboard.', required: false }),
+    phoneNumberId: Property.ShortText({ displayName: 'Phone Number ID', description: 'From Find Phone Number or the Phone Numbers page of the Vapi dashboard.', required: false }),
     customerNumber: Property.ShortText({ displayName: 'Customer Number', description: 'E.164 number of the person called.', required: false }),
     createdAfter: Property.ShortText({ displayName: 'Created After', description: 'ISO 8601 date-time, e.g. 2026-01-31T00:00:00Z.', required: false }),
     limit: Property.Number({ displayName: 'Limit', description: 'Maximum calls to return (1-100). Defaults to 20.', required: false }),

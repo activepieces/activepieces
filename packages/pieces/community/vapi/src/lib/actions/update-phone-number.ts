@@ -18,7 +18,7 @@ export const updatePhoneNumber = createAction({
     idempotent: true,
   },
   props: {
-    phoneNumberId: Property.ShortText({ displayName: 'Phone Number ID', required: true }),
+    phoneNumberId: Property.ShortText({ displayName: 'Phone Number ID', description: 'From Find Phone Number or the Phone Numbers page of the Vapi dashboard.', required: true }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
     assistantId: Property.ShortText({ displayName: 'Assistant ID', description: 'Assistant that answers inbound calls.', required: false }),
     squadId: Property.ShortText({ displayName: 'Squad ID', description: 'Squad that answers inbound calls.', required: false }),

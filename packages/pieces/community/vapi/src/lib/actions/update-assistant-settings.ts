@@ -18,7 +18,7 @@ export const updateAssistantSettings = createAction({
     idempotent: true,
   },
   props: {
-    assistantId: Property.ShortText({ displayName: 'Assistant ID', required: true }),
+    assistantId: Property.ShortText({ displayName: 'Assistant ID', description: 'From Find Assistant or the Assistants page of the Vapi dashboard.', required: true }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
     firstMessage: Property.LongText({ displayName: 'First Message', description: 'What the assistant says first on a call. For a Vapi variable, write [[customerName]].', required: false }),
     systemPrompt: Property.LongText({ displayName: 'System Prompt', description: "Replaces the assistant's system prompt. For a Vapi variable, write [[customerName]].", required: false }),
