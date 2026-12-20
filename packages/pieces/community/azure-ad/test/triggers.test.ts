@@ -158,6 +158,15 @@ describe('new_user', () => {
         expect(sendRequest.mock.calls[0][0].headers.ConsistencyLevel).toBe('eventual');
     });
 
+    it('deleted-user test() asks for the newest deletions first', async () => {
+        const { store } = memoryStore();
+        respond({ body: { value: [] } });
+        await invoke({ trigger: newDeletedUserTrigger, method: 'test', store });
+        expect(url({ index: 0 })).toContain(`${G}/directory/deletedItems/microsoft.graph.user?$select=`);
+        expect(url({ index: 0 })).toContain('$orderby=deletedDateTime desc&$top=5&$count=true');
+        expect(sendRequest.mock.calls[0][0].headers.ConsistencyLevel).toBe('eventual');
+    });
+
     it('onDisable clears new and legacy state', async () => {
         const { store, data } = memoryStore();
         data.set('_new_user_state', {});

@@ -61,7 +61,8 @@ export const newDeletedUserTrigger = createTrigger({
         const res = await callGraphApi<{ value?: Record<string, unknown>[] }>(context.auth.access_token, {
             method: HttpMethod.GET,
             url: '/directory/deletedItems/microsoft.graph.user',
-            query: { $select: `${USER_SELECT},deletedDateTime`, $top: '5' },
+            query: { $select: `${USER_SELECT},deletedDateTime`, $orderby: 'deletedDateTime desc', $top: '5', $count: 'true' },
+            headers: { ConsistencyLevel: 'eventual' },
         });
         return (res.value ?? []).map((u) => toDeletedUser({ id: String(u['id']), profile: u, reason: 'changed', profileLookedUp: true }));
     },
