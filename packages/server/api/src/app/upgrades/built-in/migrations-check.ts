@@ -49,7 +49,7 @@ function itemFor({ entry, runningTag, countedInFull }: { entry: ReleaseFeedEntry
     const { blocking, background, breaking } = entry.migrations
     const caveat = countedInFull ? `, counting all of them because ${runningTag} is not in the release feed, so some may already have run` : ''
     const base = {
-        noteId: `${BuiltInUpgradeCheckId.MIGRATIONS}/${entry.tag}`,
+        itemId: `${BuiltInUpgradeCheckId.MIGRATIONS}/${entry.tag}`,
         release: entry.tag,
         title: `${entry.tag} runs ${plural({ count: blocking, noun: 'blocking migration' })} at startup and ${plural({ count: background, noun: 'background migration' })} after it${caveat}`,
         migrations: entry.migrations,
@@ -62,7 +62,7 @@ function itemFor({ entry, runningTag, countedInFull }: { entry: ReleaseFeedEntry
         backupSuggested: true,
         status: UpgradeReportItemStatus.AFFECTED,
         findings: breaking.map((name) => ({
-            noteId: base.noteId,
+            itemId: base.itemId,
             checkId: BuiltInUpgradeCheckId.MIGRATIONS,
             level: UpgradeFindingLevel.AFFECTED,
             subject: {},

@@ -19,13 +19,13 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.79.0', runningEntry: undefined, target: '0.82.0-hotfix.1', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.release, item.status, item.impact, item.backupSuggested, item.migrations])).toEqual([
+        expect(items.map((item) => [item.itemId, item.release, item.status, item.impact, item.backupSuggested, item.migrations])).toEqual([
             ['built-in/migrations/0.80.0', '0.80.0', UpgradeReportItemStatus.PASS, undefined, undefined, { blocking: 3, background: 1, breaking: [] }],
             ['built-in/migrations/0.82.0', '0.82.0', UpgradeReportItemStatus.AFFECTED, undefined, true, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
             ['built-in/migrations/0.82.0-hotfix.1', '0.82.0-hotfix.1', UpgradeReportItemStatus.PASS, undefined, undefined, { blocking: 1, background: 0, breaking: [] }],
         ])
         expect(items[0]).toMatchObject({ title: '0.80.0 runs 3 blocking migrations at startup and 1 background migration after it', findings: [] })
-        expect(items[1].findings).toEqual([expect.objectContaining({ noteId: 'built-in/migrations/0.82.0', checkId: 'built-in/migrations' })])
+        expect(items[1].findings).toEqual([expect.objectContaining({ itemId: 'built-in/migrations/0.82.0', checkId: 'built-in/migrations' })])
         expect(items[1].findings[0].impact).toBeUndefined()
         expect(items[1].findings[0].detail).toContain('DropLegacyColumn1790000000000 cannot be rolled back, so going back to 0.79.0')
     })
@@ -38,7 +38,7 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0', runningEntry: undefined, target: '0.83.0', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.migrations])).toEqual([['built-in/migrations/0.83.0', { blocking: 2, background: 0, breaking: [] }]])
+        expect(items.map((item) => [item.itemId, item.migrations])).toEqual([['built-in/migrations/0.83.0', { blocking: 2, background: 0, breaking: [] }]])
     })
 
     it('adds up the hotfixes after the running tag on the target line', async () => {
@@ -50,7 +50,7 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.82.0-hotfix.1', runningEntry: running, target: '0.82.0-hotfix.3', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.migrations])).toEqual([
+        expect(items.map((item) => [item.itemId, item.migrations])).toEqual([
             ['built-in/migrations/0.82.0-hotfix.3', { blocking: 1, background: 1, breaking: ['DropLegacyColumn1790000000000'] }],
         ])
     })
@@ -63,7 +63,7 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.95.0-rc.1', runningEntry: running, target: '0.95.0', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.status, item.migrations])).toEqual([
+        expect(items.map((item) => [item.itemId, item.status, item.migrations])).toEqual([
             ['built-in/migrations/0.95.0', UpgradeReportItemStatus.AFFECTED, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
         ])
     })
@@ -76,7 +76,7 @@ describe('built-in upgrade checks', () => {
 
         const items = await migrationsCheck.run({ platformId: 'platform', runningTag: '0.95.0-rc.1', runningEntry: undefined, target: '0.96.0', entries, log: LOG })
 
-        expect(items.map((item) => [item.noteId, item.migrations])).toEqual([
+        expect(items.map((item) => [item.itemId, item.migrations])).toEqual([
             ['built-in/migrations/0.95.0', { blocking: 3, background: 0, breaking: [] }],
             ['built-in/migrations/0.96.0', { blocking: 1, background: 0, breaking: [] }],
         ])
@@ -86,7 +86,7 @@ describe('built-in upgrade checks', () => {
 })
 
 function entry({ tag, kind = ReleaseKind.MINOR, migrations }: { tag: string, kind?: ReleaseKind, migrations: ReleaseFeedEntry['migrations'] }): ReleaseFeedEntry {
-    return { tag, kind, line: tag.split('.').slice(0, 2).join('.'), releasedAt: '2026-12-01T14:00:00Z', imageDigest: `sha256:${'a'.repeat(64)}`, migrations, notes: [], pieceMigrations: [], supportedUntil: null }
+    return { tag, kind, line: tag.split('.').slice(0, 2).join('.'), releasedAt: '2026-12-01T14:00:00Z', imageDigest: `sha256:${'a'.repeat(64)}`, migrations, breakingChanges: [], pieceMigrations: [], supportedUntil: null }
 }
 
 const LOG = Fastify({ logger: false }).log

@@ -16,7 +16,7 @@ async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgrade
     const timed = await Promise.all(connections.map(async (connection) => ({ ...connection, timeout: await effectiveTimeout({ ds: connection.ds }) })))
     const active = timed.filter((connection) => connection.timeout.ms !== 0)
     const base = {
-        noteId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
+        itemId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
         release: target,
         title: 'statement_timeout must not cancel the upgrade migrations',
         impact: BreakingChangeImpact.BLOCKS_UPGRADE,
@@ -29,7 +29,7 @@ async function run({ runningTag, runningEntry, target, entries }: BuiltInUpgrade
         ...base,
         status: UpgradeReportItemStatus.AFFECTED,
         findings: [{
-            noteId: base.noteId,
+            itemId: base.itemId,
             checkId: BuiltInUpgradeCheckId.STATEMENT_TIMEOUT,
             impact: BreakingChangeImpact.BLOCKS_UPGRADE,
             level: UpgradeFindingLevel.AFFECTED,

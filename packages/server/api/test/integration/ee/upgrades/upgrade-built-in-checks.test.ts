@@ -56,8 +56,8 @@ describe('Built-in upgrade checks', () => {
 
         const report = await reportFor({ ctx, target: tagAt(3) })
 
-        const migrations = report.items.filter((item) => item.noteId.startsWith('built-in/migrations/'))
-        expect(migrations.map((item) => [item.noteId, item.release, item.status, item.migrations])).toEqual([
+        const migrations = report.items.filter((item) => item.itemId.startsWith('built-in/migrations/'))
+        expect(migrations.map((item) => [item.itemId, item.release, item.status, item.migrations])).toEqual([
             [`built-in/migrations/${tagAt(1)}`, tagAt(1), UpgradeReportItemStatus.PASS, { blocking: 2, background: 1, breaking: [] }],
             [`built-in/migrations/${tagAt(3)}`, tagAt(3), UpgradeReportItemStatus.AFFECTED, { blocking: 1, background: 0, breaking: ['DropLegacyColumn1790000000000'] }],
         ])
@@ -75,7 +75,7 @@ describe('Built-in upgrade checks', () => {
 
         const report = await reportFor({ ctx, target: tagAt(1) })
 
-        expect(report.items.filter((item) => item.noteId.startsWith('built-in/'))).toEqual([])
+        expect(report.items.filter((item) => item.itemId.startsWith('built-in/'))).toEqual([])
     })
 
     it('blocks the upgrade when the role or database sets statement_timeout and the target runs migrations, honouring a more specific override', async () => {
@@ -181,7 +181,7 @@ async function resetRoleTimeout({ database }: { database: string }): Promise<voi
 }
 
 function timeoutItem({ report }: { report: UpgradeReport }): UpgradeReport['items'][number] | undefined {
-    return report.items.find((item) => item.noteId === 'built-in/statement-timeout')
+    return report.items.find((item) => item.itemId === 'built-in/statement-timeout')
 }
 
 function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations }): ReleaseFeedEntry {
@@ -192,7 +192,7 @@ function entry({ tag, migrations }: { tag: string, migrations: ReleaseMigrations
         releasedAt: '2026-12-01T14:00:00Z',
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations,
-        notes: [],
+        breakingChanges: [],
         pieceMigrations: [],
         supportedUntil: null,
     }
