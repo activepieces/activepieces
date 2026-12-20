@@ -17,7 +17,7 @@ export const leaveGroup = createAction({
       'Remove yourself from a group by group_id, a state-changing write that revokes your access to its shared network; if you are the last member the group is deleted entirely. Admins must remove all other members before they can leave. Find the group_id via List Groups.',
     idempotent: false,
   },
-  outputSchema: villageSchemas.successResult,
+  outputSchema: villageSchemas.leaveGroup,
   props: {
     group_id: Property.ShortText({
       displayName: 'Group ID',
