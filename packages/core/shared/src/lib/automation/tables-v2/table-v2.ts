@@ -62,12 +62,14 @@ export type TableV2Webhook = z.infer<typeof TableV2Webhook>
 export enum TableV2RecordEventSourceType {
     USER = 'USER',
     FLOW = 'FLOW',
+    ACTION_RUN = 'ACTION_RUN',
     API_KEY = 'API_KEY',
 }
 
 export const TableV2RecordEventSource = z.discriminatedUnion('type', [
     z.object({ type: z.literal(TableV2RecordEventSourceType.USER), userId: z.string() }),
-    z.object({ type: z.literal(TableV2RecordEventSourceType.FLOW), flowId: Nullable(z.string()), flowRunId: Nullable(z.string()) }),
+    z.object({ type: z.literal(TableV2RecordEventSourceType.FLOW), flowId: z.string(), flowRunId: z.string() }),
+    z.object({ type: z.literal(TableV2RecordEventSourceType.ACTION_RUN) }),
     z.object({ type: z.literal(TableV2RecordEventSourceType.API_KEY), apiKeyId: z.string() }),
 ])
 
