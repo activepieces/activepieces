@@ -102,7 +102,7 @@ function FlowStrip({
       {shown.map((step, index) => {
         const logo = flowStepUtils.isPieceStep(step)
           ? logoOf(step.settings.pieceName)
-          : undefined;
+          : flowStepUtils.coreLogoUrl(step);
         return (
           <Fragment key={step.name}>
             {index > 0 && <span className="h-px w-4 shrink-0 bg-gray-8" />}

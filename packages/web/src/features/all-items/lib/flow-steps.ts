@@ -4,15 +4,23 @@ import {
   flowStructureUtil,
 } from '@activepieces/shared';
 
-function isPieceStep(
-  step: ReturnType<typeof flowStructureUtil.getAllSteps>[number] | undefined,
-): step is Extract<
-  ReturnType<typeof flowStructureUtil.getAllSteps>[number],
-  { type: FlowActionType.PIECE | FlowTriggerType.PIECE }
-> {
+import { extractPieceNamesAndCoreMetadata } from '@/features/pieces';
+
+function isPieceStep(step: FlowStep | undefined): step is PieceStep {
   return (
     step?.type === FlowActionType.PIECE || step?.type === FlowTriggerType.PIECE
   );
 }
 
-export const flowStepUtils = { isPieceStep };
+function coreLogoUrl(step: FlowStep): string | undefined {
+  return extractPieceNamesAndCoreMetadata([step], false).coreMetadata[0]
+    ?.logoUrl;
+}
+
+export const flowStepUtils = { isPieceStep, coreLogoUrl };
+
+type FlowStep = ReturnType<typeof flowStructureUtil.getAllSteps>[number];
+type PieceStep = Extract<
+  FlowStep,
+  { type: FlowActionType.PIECE | FlowTriggerType.PIECE }
+>;
