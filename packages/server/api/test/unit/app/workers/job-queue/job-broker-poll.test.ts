@@ -133,4 +133,19 @@ describe('jobBroker.poll for a worker that is shutting down', () => {
         expect(mockMoveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token-job-2')
         expect(jobAssignmentTracker.takeByConnection('socket-1')).toEqual([])
     })
+
+    it('returns a job to the queue when the worker disconnects while its poll waits', async () => {
+        const socket = { id: 'socket-1', connected: true }
+        mockDispatcherPoll.mockImplementationOnce(async () => {
+            socket.connected = false
+            await jobBroker(log).releaseConnectionJobs('socket-1')
+            return buildJob('job-3')
+        })
+
+        const delivered = await jobBroker(log).poll(QUEUE, socket)
+
+        expect(delivered).toBeNull()
+        expect(mockMoveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'token-job-3')
+        expect(jobAssignmentTracker.takeByConnection('socket-1')).toEqual([])
+    })
 })

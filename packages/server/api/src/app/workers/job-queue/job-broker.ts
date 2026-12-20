@@ -282,7 +282,7 @@ export const jobBroker = (log: FastifyBaseLogger) => ({
         if (isNil(job) || isNil(socket)) {
             return job
         }
-        if (workerShutdownTracker.isShuttingDown(socket.id)) {
+        if (!socket.connected || workerShutdownTracker.isShuttingDown(socket.id)) {
             await returnJobToQueue({ jobId: job.jobId, token: job.token, queueName: job.queueName, log, isDisconnectReclaim: false })
             return null
         }
