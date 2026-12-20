@@ -104,6 +104,28 @@ describe('call_ended trigger', () => {
     expect(store.data.get('vapi_call_ended_state')).toMatchObject({ emitted: [] });
   });
 
+  it('throws instead of dropping calls when 1000+ calls share one createdAt in a millisecond', async () => {
+    const tied = new Date(T0 + 1000).toISOString();
+    const all = Array.from({ length: 1500 }, (_, i) => ({ id: `s${i}`, status: 'ended', endedAt: tied, updatedAt: tied, createdAt: tied }));
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (req) => ({ status: 200, headers: {}, body: all.slice(0, Number(req.queryParams?.['limit'])) }));
+    await expect(callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0 + 1000, until: T0 + 1001 })).rejects.toThrow('same millisecond');
+  });
+
+  it('keeps state only when re-enabled within 60 seconds of a disable with no republish flag', async () => {
+    vi.useFakeTimers();
+    for (const [gap, kept] of [[60_000, true], [60_001, false]] as const) {
+      vi.setSystemTime(T0);
+      const store = makeStore();
+      const context = { auth: { secret_text: 'k' }, propsValue: {}, store, files: {}, server: {}, setSchedule: () => undefined };
+      const saved = { enabledAt: T0 - 5000, lastPollAt: T0 - 1000, emitted: [{ id: 'c1', endedAt: T0 - 2000 }] };
+      await store.put('vapi_call_ended_state', saved);
+      await invoke({ fn: callEnded.onDisable, context });
+      vi.setSystemTime(T0 + gap);
+      await invoke({ fn: callEnded.onEnable, context });
+      expect(store.data.get('vapi_call_ended_state')).toEqual(kept ? saved : { enabledAt: T0 + gap, lastPollAt: T0 + gap, emitted: [] });
+    }
+  });
+
   it('reads every call of a millisecond past 1000 by paging on createdAt', async () => {
     const tied = new Date(T0 + 1000).toISOString();
     const all = Array.from({ length: 2500 }, (_, i) => ({ id: `t${i}`, status: 'ended', endedAt: tied, updatedAt: tied, createdAt: new Date(T0 - i).toISOString() }));

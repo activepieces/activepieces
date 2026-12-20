@@ -121,8 +121,11 @@ async function fetchTiedWindow({
       .map((call) => call['createdAt'])
       .filter((value): value is string => typeof value === 'string')
       .sort()[0];
-    if (page.length < TIED_WINDOW_LIMIT || byId.size === sizeBefore || oldest === undefined) {
+    if (page.length < TIED_WINDOW_LIMIT) {
       return { calls: [...byId.values()], requests };
+    }
+    if (byId.size === sizeBefore || oldest === undefined) {
+      break;
     }
     createdBefore = oldest;
   }
